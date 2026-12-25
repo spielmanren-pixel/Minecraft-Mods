@@ -20,7 +20,7 @@ public final class Library {
 
 	public static void add(int level, Kind kind, String id, String text, Prank.Act act) {
 		String key = kind.key() + "_" + id.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
-		if (ALL.put(key, new Prank(key, level, kind, text, act)) != null) {
+		if (ALL.put(key, new Prank(key, Tuning.level(key, level), kind, text, act)) != null) {
 			PROBLEMS.add("two pranks called " + key);
 		}
 	}
@@ -53,6 +53,7 @@ public final class Library {
 			Blame.add();
 			SlowBurns.add();
 			Chaos.add();
+			Tuning.unused().forEach(id -> PROBLEMS.add("the tuning table has " + id + ", which isn't a prank"));
 		}
 	}
 

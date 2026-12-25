@@ -146,6 +146,9 @@ public final class Chaos {
 		for (String words : CHANTS.split("\\|")) {
 			chaos("chant " + words, "every mob nearby has \"" + words + "\" over its head", c -> {
 				var all = c.around(Mob.class, 24, m -> true);
+				if (all.size() < 2) {
+					return false;
+				}
 				all.forEach(m -> Fx.disguise(c, m, 600, e -> {
 					e.setCustomName(Component.literal(words));
 					e.setCustomNameVisible(true);
@@ -153,7 +156,7 @@ public final class Chaos {
 				for (int i = 0; i < 6; i++) {
 					c.later(1 + i * 20, n -> Fx.play(n.p, "entity.villager.no", n.offset(n.between(0, 359), 4, 1), 1, 0.7f));
 				}
-				return all.size() > 1;
+				return true;
 			});
 		}
 		for (String words : BIG_WORDS.split("\\|")) {

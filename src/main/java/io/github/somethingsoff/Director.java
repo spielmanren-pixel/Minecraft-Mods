@@ -54,11 +54,15 @@ public final class Director {
 			return false;
 		}
 		boolean worked;
+		int before = Sched.size();
 		try {
 			worked = prank.act().go(new Ctx(p));
 		} catch (RuntimeException e) {
 			SomethingsOff.failed(prank.id(), e);
-			return false;
+			worked = false;
+		}
+		if (!worked) {
+			Sched.backTo(before);
 		}
 		if (worked) {
 			LOG.addFirst(new Done(ticks / 1200, p.getScoreboardName(), prank));

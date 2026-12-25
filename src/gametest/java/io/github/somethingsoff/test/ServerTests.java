@@ -98,6 +98,11 @@ public class ServerTests {
 			kinds.merge(p.kind(), 1, Integer::sum);
 		}
 		System.out.println("PRANKS " + Library.all().size() + " by level " + levels + " by kind " + kinds);
+		try {
+			java.nio.file.Files.writeString(java.nio.file.Path.of("pranks.txt"), Library.all().stream().map(p -> p.level() + "|" + p.kind() + "|" + p.id() + "|" + p.text() + "\n").sorted().collect(java.util.stream.Collectors.joining()));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
 		helper.assertTrue(same.isEmpty(), "These read the same as another: " + same);
 		helper.assertTrue(Library.all().size() >= 1000, "Only " + Library.all().size());
 		helper.assertTrue(kinds.size() == Kind.values().length, "Some kinds are empty");
@@ -283,6 +288,36 @@ public class ServerTests {
 		TempMobs.removeAll();
 		done.clear();
 		return packets;
+	}
+
+	/** A prank that can't work right now must do nothing at all, or the picker piles up lots at once while it looks for one that can. */
+	@GameTest
+	public void pranksThatCantRunLeaveNothing(GameTestHelper helper) {
+		Fake a = join(helper, "Robin", helper.absolutePos(new BlockPos(1, 1, 1)));
+		List<String> bad = new ArrayList<>();
+		int refused = 0;
+		for (Prank p : Library.all()) {
+			a.wire.runPendingTasks();
+			a.wire.outboundMessages().clear();
+			int tasks = Sched.size();
+			int waiting = Triggers.waiting(a.p.getUUID());
+			int mobs = TempMobs.count();
+			if (!Director.run(p, a.p)) {
+				refused++;
+				a.wire.runPendingTasks();
+				if (Sched.size() != tasks || Triggers.waiting(a.p.getUUID()) != waiting || TempMobs.count() != mobs || !a.wire.outboundMessages().isEmpty()) {
+					bad.add(p.id());
+				}
+			}
+			Sched.cleanUp(null);
+			Triggers.clear(null);
+			TempMobs.removeAll();
+		}
+		System.out.println("REFUSED " + refused + ", of which left something behind: " + bad.size() + " " + bad);
+		helper.getLevel().getServer().getPlayerList().remove(a.p);
+		helper.assertTrue(refused > 100, "Too few refused to be a fair check: " + refused);
+		helper.assertTrue(bad.isEmpty(), "Couldn't run but still did something: " + bad);
+		helper.succeed();
 	}
 
 	@GameTest

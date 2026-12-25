@@ -47,6 +47,14 @@ public final class Sched {
 		gone.stream().filter(t -> t.undo).forEach(Sched::run);
 	}
 
+	/** Undoes whatever was added since there were {@code size} tasks, for a prank that turned out not to be possible. */
+	static void backTo(int size) {
+		List<Task> added = tasks.subList(Math.min(size, tasks.size()), tasks.size());
+		List<Task> gone = List.copyOf(added);
+		added.clear();
+		gone.stream().filter(t -> t.undo).forEach(Sched::run);
+	}
+
 	public static int size() {
 		return tasks.size();
 	}

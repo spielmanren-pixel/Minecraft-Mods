@@ -97,7 +97,11 @@ public final class Reactions {
 			String[] a = line.split("\\|");
 			On on = On.valueOf(a[0]);
 			for (String s : a[2].split(" ")) {
-				wait(4, on, "always " + on + " " + s, "every time they " + verb(on) + " for 5 minutes: " + nice(s), 400, n -> sound(n, s, Float.parseFloat(a[1])));
+				wait(4, on, "always " + on + " " + s, "now and then when they " + verb(on) + ", for 5 minutes: " + nice(s), 400, n -> {
+					if (n.rnd.nextInt(4) == 0) {
+						sound(n, s, Float.parseFloat(a[1]));
+					}
+				});
 			}
 		}
 

@@ -263,9 +263,12 @@ public final class Bodies {
 		for (int xp : new int[]{1, -1, 5, 69, 1000}) {
 			screen(Math.abs(xp) == 1 ? 1 : xp == 5 ? 2 : xp == 69 ? 3 : 4, "level " + (xp < 0 ? "less " : "more ") + Math.abs(xp), "their level shows " + Math.abs(xp) + (xp < 0 ? " lower" : " higher"), c -> {
 				int show = c.p.experienceLevel + xp;
-				Fx.send(c.p, new ClientboundSetExperiencePacket(c.p.experienceProgress, c.p.totalExperience, Math.max(0, show)));
+				if (show < 0) {
+					return false;
+				}
+				Fx.send(c.p, new ClientboundSetExperiencePacket(c.p.experienceProgress, c.p.totalExperience, show));
 				c.undo(xp > 50 ? 30 : 200, n -> Fx.realXp(n.p));
-				return show >= 0;
+				return true;
 			});
 		}
 		screen(1, "xp bar", "the XP bar jumps to half for a moment", c -> xp(c, 0.5f, 40));

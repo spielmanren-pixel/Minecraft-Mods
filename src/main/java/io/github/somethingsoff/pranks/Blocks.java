@@ -325,15 +325,18 @@ public final class Blocks {
 				var what = Fx.particle(id);
 				String name = id.replace('_', ' ');
 				Library.add(level, Kind.PARTICLE, "one " + id, "a single " + name + " particle drifts past", c -> {
-					Fx.puff(c.p, what, c.offset(c.between(-40, 40), 3, 1.6), 0.1, 1);
+					Fx.puff(c.p, what, c.offset(c.between(-40, 40), 4, 1.6), 0.1, 1);
 					return true;
 				});
 				Library.add(Math.min(4, level + 1), Kind.PARTICLE, "from item " + id, name + " comes off whatever they're holding, for 5 seconds", c -> {
-					c.repeat(10, 100, n -> {
-						Fx.puff(n.p, what, n.offset(28, 0.8, 1.2), 0.02, 1);
+					if (c.p.getMainHandItem().isEmpty()) {
+						return false;
+					}
+					c.repeat(25, 100, n -> {
+						Fx.puff(n.p, what, n.offset(32, 1.6, 1), 0.02, 1);
 						return true;
 					});
-					return !c.p.getMainHandItem().isEmpty();
+					return true;
 				});
 			}
 		}

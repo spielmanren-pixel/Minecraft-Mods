@@ -75,6 +75,11 @@ public final class Triggers {
 		HEARD.computeIfAbsent(c.id(), u -> new ArrayList<>()).add(new Heard(word, now + minutes * 1200L, run));
 	}
 
+	/** How many things are waiting for this person to do something. */
+	public static int waiting(UUID who) {
+		return ARMED.getOrDefault(who, List.of()).size() + HEARD.getOrDefault(who, List.of()).size();
+	}
+
 	public static void clear(UUID who) {
 		if (who == null) {
 			ARMED.clear();
