@@ -33,6 +33,10 @@ public final class Settings {
 	public Set<Kind> mutedKinds = new HashSet<>();
 	/** Single pranks that never get picked. */
 	public Set<String> banned = new HashSet<>();
+	/** The host's favourites, in the order they were added. */
+	public Set<String> stars = new java.util.LinkedHashSet<>();
+	/** Gives the button in the pause menu a boring name. */
+	public boolean disguised = false;
 	/** Only pranks that suit this get picked. Empty means anything. */
 	public String theme = "";
 	/** For /report: how many each level has done to friends, and how many they noticed. Index 0 isn't used. */

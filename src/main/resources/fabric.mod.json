@@ -9,7 +9,8 @@
 	"mixins": ["somethingsoff.mixins.json"],
 	"accessWidener": "somethingsoff.accesswidener",
 	"entrypoints": {
-		"main": ["io.github.somethingsoff.SomethingsOff"]
+		"main": ["io.github.somethingsoff.SomethingsOff"],
+		"client": ["io.github.somethingsoff.client.MenuButton"]
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",

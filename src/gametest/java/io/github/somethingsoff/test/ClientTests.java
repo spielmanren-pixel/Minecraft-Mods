@@ -13,14 +13,14 @@ import java.util.List;
 /** Plays every prank in a real game window, and types the commands as the host. */
 @SuppressWarnings("UnstableApiUsage")
 public class ClientTests implements FabricClientGameTest {
-	private static void type(TestServerContext server, String command) {
+	static void type(TestServerContext server, String command) {
 		server.runOnServer(s -> {
 			ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
 			s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), command);
 		});
 	}
 
-	private static void check(boolean ok, String problem) {
+	static void check(boolean ok, String problem) {
 		if (!ok) {
 			throw new AssertionError(problem);
 		}
@@ -40,12 +40,15 @@ public class ClientTests implements FabricClientGameTest {
 			server.runCommand("give @a bread 20");
 			server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL));
 			context.waitTicks(20);
-			// The two halves can run side by side, in windows of their own.
+			// The parts can run side by side, in windows of their own.
 			String part = System.getenv("TEST_PART");
-			if (!"everything".equals(part)) {
+			if (part == null || part.equals("menu")) {
+				MenuTest.run(context, server);
+			}
+			if (part == null || part.equals("posed")) {
 				posed(context, server);
 			}
-			if (!"posed".equals(part)) {
+			if (part == null || part.equals("everything")) {
 				everything(context, server);
 			}
 		}

@@ -119,6 +119,16 @@ public final class Director {
 		return Math.max(0, (autoUntil - ticks + 1199) / 1200);
 	}
 
+	/** Seconds until auto next pranks them. */
+	static int next(ServerPlayer p) {
+		return NEXT.getOrDefault(p.getUUID(), 0) / 20;
+	}
+
+	/** Minutes since the world opened, to compare with {@link Done#minute}. */
+	static int now() {
+		return ticks / 1200;
+	}
+
 	private static boolean fits(Prank prank, Kind only) {
 		return !Settings.get().banned.contains(prank.id()) && (only != null || Themes.suits(Settings.get().theme, prank));
 	}

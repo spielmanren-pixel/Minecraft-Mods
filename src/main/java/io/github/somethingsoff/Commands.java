@@ -34,6 +34,7 @@ import static net.minecraft.commands.Commands.literal;
 /** The host's control panel. Nobody else can use these, or see that they exist. */
 public final class Commands {
 	private static final String[] HELP = {
+			"/menu, or the button in the Escape menu: all of this, with buttons",
 			"/1 to /5 [who]: a surprise from that level",
 			"/0 [who]: stop and put everything back",
 			"/auto, /auto off: pranks by themselves, starting at level 1",
@@ -74,8 +75,8 @@ public final class Commands {
 			Stream.concat(Stream.of("last"), Library.all().stream().map(Prank::id)), b));
 	private static final SuggestionProvider<CommandSourceStack> BANNED = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
 			Stream.concat(Stream.of("all"), Settings.get().banned.stream()), b));
-	/** How many people out of a hundred should notice, by level. */
-	private static final int[] AIM = {0, 10, 20, 30, 50, 100};
+	/** While the menu is running a command, what it says goes here instead of to the host. */
+	private static List<String> heard;
 	private static final Permission HOST = Permission.Atom.create(SomethingsOff.id("host"));
 	/** Added to the host's own permissions. In a hosted world, operators don't get it, since friends can be operators. */
 	public static final PermissionSet HOST_ONLY = HOST::equals;
@@ -118,7 +119,7 @@ public final class Commands {
 		return 1;
 	}
 
-	private static List<ServerPlayer> find(CommandSourceStack source, String who) {
+	static List<ServerPlayer> find(CommandSourceStack source, String who) {
 		var list = source.getServer().getPlayerList();
 		ServerPlayer me = source.getPlayer();
 		return switch (who.toLowerCase(Locale.ROOT)) {
@@ -138,12 +139,29 @@ public final class Commands {
 		};
 	}
 
+	static String quietly(Runnable command) {
+		List<String> lines = new ArrayList<>();
+		heard = lines;
+		try {
+			command.run();
+		} finally {
+			heard = null;
+		}
+		return String.join("  ", lines);
+	}
+
 	private static void say(CommandContext<CommandSourceStack> c, String text) {
+		if (heard != null) {
+			heard.add(text);
+			return;
+		}
 		c.getSource().sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GRAY), false);
 	}
 
 	private static void tell(CommandContext<CommandSourceStack> c, String text) {
-		if (Settings.get().tell && c.getSource().getPlayer() != null) {
+		if (heard != null) {
+			heard.add(text);
+		} else if (Settings.get().tell && c.getSource().getPlayer() != null) {
 			Fx.hint(c.getSource().getPlayer(), Component.literal(text).withStyle(ChatFormatting.GRAY));
 		}
 	}
@@ -191,7 +209,11 @@ public final class Commands {
 		}
 		d.register(host("0").executes(c -> {
 			stopAll(c.getSource().getServer());
-			Fx.hint(c.getSource().getPlayer(), Component.literal("All stopped and put back.").withStyle(ChatFormatting.GRAY));
+			if (heard != null) {
+				heard.add("All stopped and put back.");
+			} else {
+				Fx.hint(c.getSource().getPlayer(), Component.literal("All stopped and put back.").withStyle(ChatFormatting.GRAY));
+			}
 			return 1;
 		}).then(argument("who", StringArgument.word()).suggests(WHO).executes(c -> go(c, StringArgument.getString(c, "who"), (x, who) -> {
 			who.forEach(p -> {
@@ -202,6 +224,14 @@ public final class Commands {
 			tell(c, "Put back for " + names(who) + ".");
 		}))));
 
+		d.register(host("menu").executes(c -> {
+			if (Panel.open == null) {
+				say(c, "There's no window to open it in.");
+				return 0;
+			}
+			Panel.open.run();
+			return 1;
+		}));
 		d.register(host("auto").executes(Commands::autoOn)
 				.then(literal("on").executes(Commands::autoOn))
 				.then(literal("off").executes(c -> {
@@ -355,7 +385,7 @@ public final class Commands {
 			Settings s = Settings.get();
 			for (int i = 1; i <= 5; i++) {
 				say(c, "Level " + i + ": " + s.done[i] + " done, " + s.noticed[i] + " noticed"
-						+ (s.done[i] == 0 ? "" : " (" + Math.round(100.0 * s.noticed[i] / s.done[i]) + "%)") + ". Aiming for " + AIM[i] + "%.");
+						+ (s.done[i] == 0 ? "" : " (" + Math.round(100.0 * s.noticed[i] / s.done[i]) + "%)") + ". Aiming for " + Panel.AIM.get(i) + "%.");
 			}
 			say(c, "Only friends count, and only what you mark with /noticed.");
 			return 1;

@@ -78,7 +78,10 @@ public class ServerTests {
 	}
 
 	private static Fake join(GameTestHelper helper, String name, BlockPos at) {
-		var level = helper.getLevel();
+		return join(helper.getLevel(), name, at);
+	}
+
+	static Fake join(net.minecraft.server.level.ServerLevel level, String name, BlockPos at) {
 		var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
 		ServerPlayer p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
