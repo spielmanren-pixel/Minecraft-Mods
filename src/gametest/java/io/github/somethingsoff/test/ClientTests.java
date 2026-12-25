@@ -106,6 +106,10 @@ public class ClientTests implements FabricClientGameTest {
 		}
 
 		// The rest of the host's commands do what they say.
+		type(server, "level 4");
+		type(server, "auto");
+		check(server.computeOnServer(s -> Settings.get().auto && Director.autoLevel(s.getPlayerList().getPlayers().getFirst()) == 1), "/auto should turn on at level 1");
+		type(server, "auto off");
 		type(server, "auto for 5");
 		type(server, "theme spooky");
 		type(server, "roulette 2");

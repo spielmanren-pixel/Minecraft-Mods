@@ -36,7 +36,7 @@ public final class Commands {
 	private static final String[] HELP = {
 			"/1 to /5 [who]: a surprise from that level",
 			"/0 [who]: stop and put everything back",
-			"/auto on, /auto off: pranks by themselves",
+			"/auto, /auto off: pranks by themselves, starting at level 1",
 			"/auto every <minutes>: how often, per person",
 			"/auto for <minutes>: pranks for a while, then it stops by itself",
 			"/level <1-5> [who]: how far auto goes, for all or one person",
@@ -202,12 +202,8 @@ public final class Commands {
 			tell(c, "Put back for " + names(who) + ".");
 		}))));
 
-		d.register(host("auto")
-				.then(literal("on").executes(c -> {
-					Settings.get().auto = true;
-					Director.newGaps();
-					return save(c, "Auto is on, about every " + Settings.get().minutes + " minutes each.");
-				}))
+		d.register(host("auto").executes(Commands::autoOn)
+				.then(literal("on").executes(Commands::autoOn))
 				.then(literal("off").executes(c -> {
 					Settings.get().auto = false;
 					Director.autoFor(0);
@@ -216,8 +212,9 @@ public final class Commands {
 				.then(literal("for").then(argument("minutes", IntegerArgument.integer(1, 600)).executes(c -> {
 					int minutes = IntegerArgument.getInteger(c, "minutes");
 					Settings.get().auto = false;
+					Director.autoStart();
 					Director.autoFor(minutes);
-					return save(c, "Auto is on for " + minutes + " minutes, then it stops.");
+					return save(c, "Auto is on for " + minutes + " minutes, starting at level 1.");
 				})))
 				.then(literal("every").then(argument("minutes", DoubleArgument.doubleArg(0.1, 120)).executes(c -> {
 					Settings.get().minutes = DoubleArgument.getDouble(c, "minutes");
@@ -434,6 +431,13 @@ public final class Commands {
 			}
 			return 1;
 		}));
+	}
+
+	private static int autoOn(CommandContext<CommandSourceStack> c) {
+		Settings.get().auto = true;
+		Director.autoFor(0);
+		Director.autoStart();
+		return save(c, "Auto is on from level 1, about every " + Settings.get().minutes + " minutes each. Use /level to change it.");
 	}
 
 	private static void stopAll(MinecraftServer server) {

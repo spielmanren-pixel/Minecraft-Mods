@@ -13,6 +13,10 @@ import java.util.Optional;
 public final class Library {
 	private static final Map<String, Prank> ALL = new LinkedHashMap<>();
 
+	/** These come from all over, but get picked as one kind so they can be kept rare. */
+	private static final java.util.regex.Pattern ACHIEVEMENTS = java.util.regex.Pattern.compile(
+			"text_toast_.*|moment_.*_toast_.*|habit_(count|second_at)_.*|blame_made_.*|gerald_toast|chaos_toast_flood|duo_the_other_one|slowburn_watched");
+
 	private static final List<String> PROBLEMS = new ArrayList<>();
 
 	private Library() {
@@ -20,7 +24,8 @@ public final class Library {
 
 	public static void add(int level, Kind kind, String id, String text, Prank.Act act) {
 		String key = kind.key() + "_" + id.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
-		if (ALL.put(key, new Prank(key, Tuning.level(key, level), kind, text, act)) != null) {
+		Kind sort = ACHIEVEMENTS.matcher(key).matches() ? Kind.ACHIEVEMENT : kind;
+		if (ALL.put(key, new Prank(key, Tuning.level(key, level), sort, text, act)) != null) {
 			PROBLEMS.add("two pranks called " + key);
 		}
 	}

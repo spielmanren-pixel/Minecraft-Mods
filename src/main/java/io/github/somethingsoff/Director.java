@@ -101,6 +101,14 @@ public final class Director {
 		return null;
 	}
 
+	/** Auto always begins gently: everybody back to level 1, climbing from there. */
+	public static void autoStart() {
+		PLAYED.clear();
+		NEXT.clear();
+		Settings.get().level = 0;
+		Settings.get().levels.clear();
+	}
+
 	static void autoFor(int minutes) {
 		autoUntil = minutes == 0 ? 0 : ticks + minutes * 1200;
 		NEXT.clear();
@@ -129,6 +137,9 @@ public final class Director {
 		}
 		Collections.shuffle(kinds, RANDOM);
 		kinds.sort((a, b) -> Boolean.compare(RECENT.contains(a), RECENT.contains(b)));
+		if (level == 5 && RANDOM.nextInt(3) == 0 && kinds.remove(Kind.ACHIEVEMENT)) {
+			kinds.addFirst(Kind.ACHIEVEMENT);
+		}
 		Map<Kind, Deque<Prank>> decks = DECKS.computeIfAbsent(level, l -> new EnumMap<>(Kind.class));
 		// A kind that has run out waits until the others have too, so the small ones don't keep coming round.
 		for (boolean refill : new boolean[]{false, true}) {

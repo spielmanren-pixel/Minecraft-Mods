@@ -98,6 +98,31 @@ public final class Words {
 			4|cow_spawn_egg|The Cows Agree
 			4|painting|It Wasn't Like That Yesterday
 			4|player_head|Two Of You
+			5|egg|Gerald Was Here
+			5|oak_log|Hugged a Tree (It Didn't Like It)
+			5|bread|Ate Bread. Told No One
+			5|dirt|World's Okayest Miner
+			5|clock|Been Playing a While, Haven't We
+			5|bone|Outsmarted by a Skeleton
+			5|white_wool|The Sheep Know Your Name
+			5|water_bucket|Swam With Shoes On
+			5|torch|Afraid of a Small Room
+			5|potato|Potato
+			5|poisonous_potato|Other Potato
+			5|name_tag|Forgot Everyone's Birthday
+			5|lead|Being Led On
+			5|spyglass|Looked Directly at It
+			5|wheat|Out Standing in a Field
+			5|feather|Tickled by Nobody
+			5|barrier|There Is No Achievement
+			5|chest|Opened It and Just Stared
+			5|cooked_chicken|Gerald Saw That
+			5|ender_pearl|Late Everywhere
+			5|cobblestone|Nobody Needs That Much
+			5|goat_horn|Too Loud, According to a Cow
+			5|cake|The Party Was Yesterday
+			5|compass|Lost in Own House
+			5|paper|Read the Terms and Conditions
 			""";
 
 	private static final String HINTS = "2:block.minecraft.set_spawn 2:commands.save.success 3:block.minecraft.bed.occupied 3:block.minecraft.bed.no_sleep 3:block.minecraft.bed.too_far_away 3:block.minecraft.bed.not_safe 3:block.minecraft.bed.obstructed 3:commands.save.saving 3:block.minecraft.spawn.not_valid 4:demo.day.warning 4:demo.day.5 4:multiplayer.disconnect.idling";

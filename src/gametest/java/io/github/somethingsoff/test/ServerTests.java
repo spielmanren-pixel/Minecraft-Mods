@@ -37,6 +37,9 @@ import java.util.Set;
 import java.util.UUID;
 
 public class ServerTests {
+	/** How many achievement pop-ups have been sent to anybody. */
+	private static int achievements;
+
 	/** A friend's game, as far as the server can tell. */
 	private record Fake(ServerPlayer p, EmbeddedChannel wire) {
 		/** Packs and unpacks everything sent, as happens on the way to a friend's computer. */
@@ -65,6 +68,9 @@ public class ServerTests {
 					helper.assertTrue(!buffer.isReadable(), during + " sent leftovers: " + packet);
 					buffer.release();
 					n++;
+					if (packet instanceof net.minecraft.network.protocol.game.ClientboundUpdateAdvancementsPacket) {
+						achievements++;
+					}
 				}
 			}
 			return n;
@@ -211,7 +217,7 @@ public class ServerTests {
 				a.p.getInventory().setItem(s, stack.copyWithCount(Math.min(30, stack.getMaxStackSize())));
 			}
 			List<ItemStack> before = bag(a.p);
-			todo.stream().filter(p -> EnumSet.of(Kind.ITEM, Kind.LOOKS, Kind.CHAOS, Kind.GERALD, Kind.BLAME, Kind.PARTICLE, Kind.HABIT, Kind.DUO).contains(p.kind())).toList().forEach(p -> {
+			todo.stream().filter(p -> EnumSet.of(Kind.ITEM, Kind.LOOKS, Kind.CHAOS, Kind.GERALD, Kind.BLAME, Kind.PARTICLE, Kind.HABIT, Kind.DUO, Kind.ACHIEVEMENT).contains(p.kind())).toList().forEach(p -> {
 				if (Director.run(p, a.p)) {
 					todo.remove(p);
 				}
@@ -278,7 +284,13 @@ public class ServerTests {
 	private static int tryAll(GameTestHelper helper, Fake a, Fake b, Set<Prank> todo, BlockPos mid) {
 		int packets = 0;
 		List<Prank> done = new ArrayList<>();
-		for (Prank p : List.copyOf(todo)) {
+		int last = 0;
+		// Lowest levels first, never mixing the ones that may show achievements with the ones that mustn't.
+		for (Prank p : todo.stream().sorted(java.util.Comparator.comparingInt(Prank::level)).toList()) {
+			if (last < 4 && p.level() >= 4) {
+				packets += finish(helper, a, b, done);
+			}
+			last = p.level();
 			a.p.setPos(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5);
 			a.p.setOnGround(true);
 			if (Director.run(p, a.p)) {
@@ -299,6 +311,7 @@ public class ServerTests {
 		}
 		String names = "One of " + done.getFirst().id() + " to " + done.getLast().id();
 		boolean slow = done.stream().anyMatch(p -> p.kind() == Kind.SLOWBURN || p.kind() == Kind.STORY);
+		int before = achievements;
 		int packets = 0;
 		for (int t = 0; t < (slow ? 74000 : 2700); t++) {
 			if (t == 5 || t == 60) {
@@ -312,6 +325,9 @@ public class ServerTests {
 			}
 		}
 		packets += a.check(helper, names) + b.check(helper, names);
+		if (done.stream().allMatch(p -> p.level() < 4)) {
+			helper.assertTrue(achievements == before, names + " showed an achievement below level 4");
+		}
 		Triggers.clear(null);
 		Sched.cleanUp(null);
 		TempMobs.removeAll();
@@ -345,7 +361,7 @@ public class ServerTests {
 		// And again with a friend close by, for the ones that need two.
 		Fake b = join(helper, "Sam", helper.absolutePos(new BlockPos(3, 1, 1)));
 		for (Prank p : Library.all()) {
-			if (!EnumSet.of(Kind.BLAME, Kind.DUO, Kind.GHOST, Kind.WALKER, Kind.LOOKS).contains(p.kind())) {
+			if (!EnumSet.of(Kind.BLAME, Kind.DUO, Kind.GHOST, Kind.WALKER, Kind.LOOKS, Kind.ACHIEVEMENT).contains(p.kind())) {
 				continue;
 			}
 			for (Fake f : List.of(a, b)) {
@@ -545,6 +561,30 @@ public class ServerTests {
 				helper.getLevel().setBlock(a.p.blockPosition().offset(x, y, 4), Blocks.AIR.defaultBlockState(), 18);
 			}
 		}
+		helper.getLevel().getServer().getPlayerList().remove(a.p);
+		helper.succeed();
+	}
+
+	/** None at 1 to 3, a few at 4, lots at 5. And auto starts gently whatever was set before. */
+	@GameTest
+	public void achievementsAndAuto(GameTestHelper helper) {
+		Fake a = join(helper, "Lee", helper.absolutePos(new BlockPos(1, 1, 1)));
+		for (int level = 1; level <= 5; level++) {
+			int many = 0;
+			for (int i = 0; i < 150; i++) {
+				Prank p = Director.surprise(level, null, a.p);
+				many += p != null && p.kind() == Kind.ACHIEVEMENT ? 1 : 0;
+				Sched.cleanUp(null);
+				Triggers.clear(null);
+				TempMobs.removeAll();
+			}
+			System.out.println("ACHIEVEMENTS " + level + ": " + Library.of(level, Kind.ACHIEVEMENT).size() + " exist, " + many + " of 150 picks");
+			helper.assertTrue(level < 4 ? many == 0 && Library.of(level, Kind.ACHIEVEMENT).isEmpty() : level == 4 ? many >= 1 && many <= 15 : many >= 30, "Wrong amount at level " + level + ": " + many);
+		}
+		Settings.get().level = 4;
+		Settings.get().levels.put(a.p.getUUID(), 5);
+		Director.autoStart();
+		helper.assertTrue(Director.autoLevel(a.p) == 1, "Auto should start at level 1");
 		helper.getLevel().getServer().getPlayerList().remove(a.p);
 		helper.succeed();
 	}
