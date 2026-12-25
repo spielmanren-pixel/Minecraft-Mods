@@ -177,6 +177,46 @@ public final class Chaos {
 				return true;
 			});
 		}
+		for (String s : "Jingle_Bells:sheep Ode_to_Joy:goat The_Can-Can:chicken La_Cucaracha:llama Happy_Birthday,_up_to_the_name:villager Wedding_March:pig Beethoven's_Fifth:cow Yankee_Doodle:cat".split(" ")) {
+			String[] a = s.split(":");
+			String title = a[0].replace('_', ' ');
+			String[] tune = Sounds.tunes().stream().filter(t -> t[0].equalsIgnoreCase(title)).findFirst().orElseThrow(() -> new IllegalStateException("No tune called " + title));
+			chaos("musical " + a[1], "a full stage musical: " + title + ", with an orchestra and eight dancing " + a[1] + "s", c -> {
+				List<net.minecraft.world.entity.Entity> cast = new java.util.ArrayList<>();
+				for (int i = 0; i < 8; i++) {
+					Vec3 at = c.standing(i * 12 - 42, 2, 7, 9);
+					var dancer = at == null ? null : Fx.ghost(c, Fx.mob(a[1]), at, 400, 0, true, e -> {
+					});
+					if (dancer != null) {
+						cast.add(dancer);
+					}
+				}
+				if (cast.isEmpty()) {
+					return false;
+				}
+				Fx.title(c.p, Component.literal("Act One"), Component.literal(title), 40);
+				int length = java.util.Arrays.stream(tune[2].split(" ")).mapToInt(x -> Integer.parseInt(x.split(":")[1])).sum();
+				for (String instrument : new String[]{tune[1], "harp", "bass", "trumpet"}) {
+					for (int round = 0; round < 2; round++) {
+						c.later(20 + round * length, n -> Sounds.tune(n, instrument, tune[2], n.p.position().add(0, 1, 0), 0.8f));
+					}
+				}
+				for (var dancer : cast) {
+					Vec3 home = dancer.position();
+					int[] beat = {cast.indexOf(dancer)};
+					c.repeat(3, Math.min(380, 20 + length * 2), n -> {
+						beat[0]++;
+						Fx.moveTo(n.p, dancer, home.add(0, Math.abs(Math.sin(beat[0] * 0.8)) * 0.8, 0));
+						if (beat[0] % 5 == 0) {
+							Fx.puff(n.p, Fx.particle("note"), home.add(0, 2, 0), 0.4, 2);
+						}
+						return true;
+					});
+				}
+				c.later(Math.min(385, 30 + length * 2), n -> Fx.play(n.p, "entity.villager.celebrate", n.p.position(), 1, 1));
+				return true;
+			});
+		}
 		for (double size : new double[]{0.25, 0.5, 2, 4}) {
 			chaos("size " + (int) (size * 100), "they're " + size + " times their size for 30 seconds", c -> {
 				if (size > 1 && !c.level.noCollision(c.p, c.p.getBoundingBox().inflate(size * 0.35, 0, size * 0.35).expandTowards(0, size * 2, 0).move(0, 0.1, 0))) {

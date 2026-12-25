@@ -160,6 +160,38 @@ public final class Ctx {
 		return null;
 	}
 
+	/** The nearest floor to this spot, up or down three blocks, or null. */
+	public Vec3 floor(Vec3 at) {
+		BlockPos.MutableBlockPos pos = BlockPos.containing(at.x, at.y + 3, at.z).mutable();
+		if (!level.isLoaded(pos)) {
+			return null;
+		}
+		for (int i = 0; i < 7; i++, pos.move(0, -1, 0)) {
+			if (level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
+					&& level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() && level.getFluidState(pos).isEmpty()) {
+				return new Vec3(at.x, pos.getY(), at.z);
+			}
+		}
+		return null;
+	}
+
+	/** Steps along the ground from one spot to another, {@code step} blocks apart. Stops early at a wall or a drop. */
+	public List<Vec3> path(Vec3 from, Vec3 to, double step) {
+		List<Vec3> out = new ArrayList<>();
+		int steps = Math.max(1, (int) (from.distanceTo(to) / step));
+		Vec3 last = from;
+		for (int i = 0; i <= steps; i++) {
+			Vec3 flat = from.lerp(to, i / (double) steps);
+			Vec3 next = floor(new Vec3(flat.x, last.y, flat.z));
+			if (next == null || Math.abs(next.y - last.y) > 1.1) {
+				break;
+			}
+			out.add(next);
+			last = next;
+		}
+		return out;
+	}
+
 	/** True when this spot is well inside their view. */
 	public boolean looking(Vec3 at) {
 		return p.getViewVector(1).dot(at.subtract(p.getEyePosition()).normalize()) > 0.45;

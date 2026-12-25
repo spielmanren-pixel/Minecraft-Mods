@@ -8,14 +8,26 @@ export LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_FORCE_EGL=1
 mkdir -p build
 # The two runs keep separate records of what's built, so build for both first or one rebuilds under the other.
 ./gradlew assemble gametestClasses --console=plain -q || exit 1
-./gradlew classes gametestClasses --console=plain -q --project-cache-dir build/client-cache || exit 1
+for cache in build/client-cache build/client-cache-2; do
+	./gradlew classes gametestClasses --console=plain -q --project-cache-dir $cache || exit 1
+done
+date +"built %T"
 timeout 240 ./gradlew runGameTest --console=plain >build/server.log 2>&1 &
 server=$!
-timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --console=plain --project-cache-dir build/client-cache >build/client.log 2>&1 &
-client=$!
+# Drawing is slow without a graphics card, so the window tests go in two halves.
+window() {
+	TEST_PART=$1 timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest -Ppart="$1" --console=plain --project-cache-dir "$2" >"build/client-$1.log" 2>&1
+}
+window posed build/client-cache &
+posed=$!
+window everything build/client-cache-2 &
+everything=$!
 wait $server; s=$?
-wait $client; c=$?
-echo "server tests: $([ $s = 0 ] && echo passed || echo FAILED, see build/server.log)"
-echo "game window tests: $([ $c = 0 ] && echo passed || echo FAILED, see build/client.log)"
-echo "Screenshots: build/run/clientGameTest/screenshots"
-exit $((s + c))
+wait $posed; p=$?
+wait $everything; e=$?
+say() { echo "$1: $([ "$2" = 0 ] && echo passed || echo "FAILED, see build/$3.log")"; }
+say "server tests" $s server
+say "game window tests, posed" $p client-posed
+say "game window tests, everything" $e client-everything
+echo "Screenshots: build/run/clientGameTest-*/screenshots"
+exit $((s + p + e))

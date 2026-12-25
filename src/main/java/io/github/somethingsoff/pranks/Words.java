@@ -131,6 +131,26 @@ public final class Words {
 		return true;
 	}
 
+	/** A sign nearby seems to say this, split over its lines. */
+	static boolean signSays(Ctx c, String words, int ticks) {
+		SignBlockEntity sign = sign(c);
+		if (sign == null) {
+			return false;
+		}
+		var made = sign.getText(SignTextSlot.FRONT).asMutable();
+		String[] all = words.split(" ");
+		int next = 0;
+		for (int i = 0; i < 4; i++) {
+			StringBuilder line = new StringBuilder();
+			while (next < all.length && (line.isEmpty() || line.length() + all[next].length() < 14)) {
+				line.append(line.isEmpty() ? "" : " ").append(all[next++]);
+			}
+			String text = line.toString();
+			made.modifyLine(i, old -> Component.literal(text));
+		}
+		return fakeSign(c, sign, made.asImmutable(), ticks);
+	}
+
 	private static void signs(int level, String id, String text, UnaryOperator<String> change) {
 		Library.add(level, Kind.SIGN, id, "a sign nearby: " + text, c -> {
 			SignBlockEntity sign = sign(c);

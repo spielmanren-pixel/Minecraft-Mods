@@ -53,6 +53,13 @@ public final class Library {
 			Blame.add();
 			SlowBurns.add();
 			Chaos.add();
+			Walkers.add();
+			Habits.add();
+			Places.add();
+			Moments.add();
+			Games.add();
+			Duos.add();
+			Stories.add();
 			Tuning.unused().forEach(id -> PROBLEMS.add("the tuning table has " + id + ", which isn't a prank"));
 		}
 	}

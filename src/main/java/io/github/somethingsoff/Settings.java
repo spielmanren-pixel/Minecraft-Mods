@@ -31,6 +31,13 @@ public final class Settings {
 	public Set<UUID> off = new HashSet<>();
 	public Map<UUID, Integer> levels = new HashMap<>();
 	public Set<Kind> mutedKinds = new HashSet<>();
+	/** Single pranks that never get picked. */
+	public Set<String> banned = new HashSet<>();
+	/** Only pranks that suit this get picked. Empty means anything. */
+	public String theme = "";
+	/** For /report: how many each level has done to friends, and how many they noticed. Index 0 isn't used. */
+	public int[] done = new int[6];
+	public int[] noticed = new int[6];
 
 	public static Settings get() {
 		return current;
@@ -46,6 +53,10 @@ public final class Settings {
 				Settings read = GSON.fromJson(Files.readString(file()), Settings.class);
 				if (read != null) {
 					current = read;
+					if (current.done == null || current.done.length != 6 || current.noticed == null || current.noticed.length != 6) {
+						current.done = new int[6];
+						current.noticed = new int[6];
+					}
 				}
 			}
 		} catch (IOException | RuntimeException e) {

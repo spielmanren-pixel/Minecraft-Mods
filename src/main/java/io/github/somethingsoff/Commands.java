@@ -38,6 +38,7 @@ public final class Commands {
 			"/0 [who]: stop and put everything back",
 			"/auto on, /auto off: pranks by themselves",
 			"/auto every <minutes>: how often, per person",
+			"/auto for <minutes>: pranks for a while, then it stops by itself",
 			"/level <1-5> [who]: how far auto goes, for all or one person",
 			"/level climb [who]: back to climbing from 1 to 3",
 			"/off [who], /on [who]: leave someone out, or bring them back",
@@ -50,6 +51,13 @@ public final class Commands {
 			"/later <1-5> <minutes> [who]: set one up for later",
 			"/gerald [who]: a visit from Gerald",
 			"/blame <name>: whose name goes on the level 5 title",
+			"/story <name or random> [who]: a prank in several scenes",
+			"/roulette <1-5>: one person gets it. Might be you. I won't say who",
+			"/theme <name>, /theme off: only pranks that suit a mood",
+			"/noticed [who]: they spotted the last one, so go easier on them for 20 minutes",
+			"/report: how often friends notice, by level. /report reset starts again",
+			"/never <prank or last>, /allow <prank or all>: never pick one again, or let it back",
+			"/panic: stop everything, auto off, and clear your chat",
 			"/history, /status, /quiet: what happened, settings, hide these messages",
 	};
 	private static final SuggestionProvider<CommandSourceStack> WHO = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
@@ -58,6 +66,16 @@ public final class Commands {
 			Arrays.stream(Kind.values()).map(Kind::key), b));
 	private static final SuggestionProvider<CommandSourceStack> PRANKS = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
 			Library.all().stream().map(Prank::id), b));
+	private static final SuggestionProvider<CommandSourceStack> STORIES = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
+			Stream.concat(Stream.of("random"), Library.all().stream().filter(p -> p.kind() == Kind.STORY).map(p -> p.id().substring(6))), b));
+	private static final SuggestionProvider<CommandSourceStack> THEMES = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
+			Stream.concat(Stream.of("off"), Themes.names().stream()), b));
+	private static final SuggestionProvider<CommandSourceStack> NEVER = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
+			Stream.concat(Stream.of("last"), Library.all().stream().map(Prank::id)), b));
+	private static final SuggestionProvider<CommandSourceStack> BANNED = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
+			Stream.concat(Stream.of("all"), Settings.get().banned.stream()), b));
+	/** How many people out of a hundred should notice, by level. */
+	private static final int[] AIM = {0, 10, 20, 30, 50, 100};
 	private static final Permission HOST = Permission.Atom.create(SomethingsOff.id("host"));
 	/** Added to the host's own permissions. In a hosted world, operators don't get it, since friends can be operators. */
 	public static final PermissionSet HOST_ONLY = HOST::equals;
@@ -172,10 +190,7 @@ public final class Commands {
 			d.register(who(host("" + i), "random", (c, who) -> surprise(c, level, null, who)));
 		}
 		d.register(host("0").executes(c -> {
-			Sched.cleanUp(null);
-			Triggers.clear(null);
-			TempMobs.removeAll();
-			c.getSource().getServer().getPlayerList().getPlayers().forEach(Commands::clearTitle);
+			stopAll(c.getSource().getServer());
 			Fx.hint(c.getSource().getPlayer(), Component.literal("All stopped and put back.").withStyle(ChatFormatting.GRAY));
 			return 1;
 		}).then(argument("who", StringArgument.word()).suggests(WHO).executes(c -> go(c, StringArgument.getString(c, "who"), (x, who) -> {
@@ -195,8 +210,15 @@ public final class Commands {
 				}))
 				.then(literal("off").executes(c -> {
 					Settings.get().auto = false;
+					Director.autoFor(0);
 					return save(c, "Auto is off.");
 				}))
+				.then(literal("for").then(argument("minutes", IntegerArgument.integer(1, 600)).executes(c -> {
+					int minutes = IntegerArgument.getInteger(c, "minutes");
+					Settings.get().auto = false;
+					Director.autoFor(minutes);
+					return save(c, "Auto is on for " + minutes + " minutes, then it stops.");
+				})))
 				.then(literal("every").then(argument("minutes", DoubleArgument.doubleArg(0.1, 120)).executes(c -> {
 					Settings.get().minutes = DoubleArgument.getDouble(c, "minutes");
 					Director.newGaps();
@@ -296,6 +318,93 @@ public final class Commands {
 			}
 		}));
 
+		d.register(host("story").then(who(argument("name", StringArgument.word()).suggests(STORIES), "random", (c, who) -> {
+			String name = StringArgument.getString(c, "name");
+			Prank story = Library.get("story_" + name);
+			if (story == null && !name.equals("random")) {
+				say(c, "No story called " + name + ".");
+				return;
+			}
+			for (ServerPlayer p : who) {
+				List<Prank> all = Library.all().stream().filter(s -> s.kind() == Kind.STORY && s.level() < 5 && !Settings.get().banned.contains(s.id())).toList();
+				Prank did = story != null ? story : all.get(p.getRandom().nextInt(all.size()));
+				tell(c, p.getScoreboardName() + ": " + (Director.run(did, p) ? did.text() : "can't do that one right now"));
+			}
+		})));
+		d.register(host("roulette").then(level().executes(c -> {
+			List<ServerPlayer> can = Director.targets(c.getSource().getServer());
+			Prank did = can.isEmpty() ? null : Director.surprise(IntegerArgument.getInteger(c, "level"), null, can.get(can.getFirst().getRandom().nextInt(can.size())));
+			tell(c, did == null ? "The wheel landed on nobody" : "Somebody got it. Good luck");
+			return did == null ? 0 : 1;
+		})));
+		d.register(host("theme").then(argument("name", StringArgument.word()).suggests(THEMES).executes(c -> {
+			String name = StringArgument.getString(c, "name").toLowerCase(Locale.ROOT);
+			if (!name.equals("off") && !Themes.names().contains(name)) {
+				say(c, "Themes: " + String.join(", ", Themes.names()) + ", or off.");
+				return 0;
+			}
+			Settings.get().theme = name.equals("off") ? "" : name;
+			return save(c, name.equals("off") ? "Anything goes again." : "Only " + name + " pranks get picked now. /theme off to stop.");
+		})));
+		d.register(host("noticed").executes(c -> {
+			ServerPlayer me = c.getSource().getPlayer();
+			return Director.log().stream().map(Director.Done::who).filter(n -> me == null || !n.equals(me.getScoreboardName())).findFirst()
+					.map(n -> go(c, n, Commands::noticed)).orElseGet(() -> {
+						say(c, "No friend has been pranked yet.");
+						return 0;
+					});
+		}).then(argument("who", StringArgument.word()).suggests(WHO).executes(c -> go(c, StringArgument.getString(c, "who"), Commands::noticed))));
+		d.register(host("report").executes(c -> {
+			Settings s = Settings.get();
+			for (int i = 1; i <= 5; i++) {
+				say(c, "Level " + i + ": " + s.done[i] + " done, " + s.noticed[i] + " noticed"
+						+ (s.done[i] == 0 ? "" : " (" + Math.round(100.0 * s.noticed[i] / s.done[i]) + "%)") + ". Aiming for " + AIM[i] + "%.");
+			}
+			say(c, "Only friends count, and only what you mark with /noticed.");
+			return 1;
+		}).then(literal("reset").executes(c -> {
+			Settings.get().done = new int[6];
+			Settings.get().noticed = new int[6];
+			return save(c, "Counting from zero.");
+		})));
+		d.register(host("never").then(argument("name", StringArgument.word()).suggests(NEVER).executes(c -> {
+			String name = StringArgument.getString(c, "name");
+			Prank prank = !name.equals("last") ? Library.get(name) : Director.log().isEmpty() ? null : Director.log().getFirst().prank();
+			if (prank == null) {
+				say(c, "No prank with that name. Try /find.");
+				return 0;
+			}
+			Settings.get().banned.add(prank.id());
+			return save(c, "Never again: " + prank.text() + ". /allow " + prank.id() + " brings it back.");
+		})));
+		d.register(host("allow").then(argument("name", StringArgument.word()).suggests(BANNED).executes(c -> {
+			String name = StringArgument.getString(c, "name");
+			if (name.equals("all")) {
+				Settings.get().banned.clear();
+				return save(c, "Every prank is allowed again.");
+			}
+			if (!Settings.get().banned.remove(name)) {
+				say(c, name + " wasn't banned.");
+				return 0;
+			}
+			return save(c, name + " is allowed again.");
+		})));
+		d.register(host("panic").executes(c -> {
+			stopAll(c.getSource().getServer());
+			Settings.get().auto = false;
+			Director.autoFor(0);
+			Settings.save();
+			ServerPlayer me = c.getSource().getPlayer();
+			if (me != null) {
+				// Also wipes whatever was last said above the hotbar.
+				Fx.hint(me, Component.empty());
+				for (int i = 0; i < 100; i++) {
+					Fx.chat(me, Component.empty());
+				}
+			}
+			return 1;
+		}));
+
 		d.register(host("blame").then(argument("name", StringArgument.greedyString()).executes(c -> {
 			Settings.get().blameName = StringArgument.getString(c, "name");
 			return save(c, "The title will say: OH MY LORD " + Settings.get().blameName.toUpperCase(Locale.ROOT));
@@ -308,8 +417,9 @@ public final class Commands {
 		}));
 		d.register(host("status").executes(c -> {
 			Settings s = Settings.get();
-			say(c, "Auto " + (s.auto ? "on" : "off") + ", about every " + s.minutes + " minutes. " + Library.all().size() + " pranks loaded."
-					+ (s.mutedKinds.isEmpty() ? "" : " Muted: " + s.mutedKinds));
+			say(c, "Auto " + (s.auto ? "on" : Director.autoLeft() > 0 ? "on for " + Director.autoLeft() + " more minutes" : "off") + ", about every " + s.minutes + " minutes. " + Library.all().size() + " pranks loaded."
+					+ (s.mutedKinds.isEmpty() ? "" : " Muted: " + s.mutedKinds)
+					+ (s.theme.isEmpty() ? "" : " Theme: " + s.theme + ".") + (s.banned.isEmpty() ? "" : " Never picking: " + s.banned.size() + "."));
 			c.getSource().getServer().getPlayerList().getPlayers().forEach(p -> say(c, p.getScoreboardName() + ": "
 					+ (s.off.contains(p.getUUID()) ? "off" : "auto level " + Director.autoLevel(p))));
 			return 1;
@@ -324,6 +434,21 @@ public final class Commands {
 			}
 			return 1;
 		}));
+	}
+
+	private static void stopAll(MinecraftServer server) {
+		Sched.cleanUp(null);
+		Triggers.clear(null);
+		TempMobs.removeAll();
+		server.getPlayerList().getPlayers().forEach(Commands::clearTitle);
+	}
+
+	private static void noticed(CommandContext<CommandSourceStack> c, List<ServerPlayer> who) {
+		for (ServerPlayer p : who) {
+			Prank spotted = Director.noticed(p);
+			tell(c, spotted == null ? p.getScoreboardName() + " hasn't had one to notice" : "Noted. Going easier on " + p.getScoreboardName() + " for 20 minutes");
+		}
+		Settings.save();
 	}
 
 	private static int again(CommandContext<CommandSourceStack> c, String who) {

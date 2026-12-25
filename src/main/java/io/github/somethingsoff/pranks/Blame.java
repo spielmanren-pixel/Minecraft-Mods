@@ -90,8 +90,11 @@ public final class Blame {
 			});
 		}
 		frame(3, "holds yours", "a friend seems to be holding exactly what they're holding", 20, (c, f) -> {
+			if (c.p.getMainHandItem().isEmpty()) {
+				return false;
+			}
 			Fx.fakeWear(c, f, EquipmentSlot.MAINHAND, c.p.getMainHandItem().copy(), 200);
-			return !c.p.getMainHandItem().isEmpty();
+			return true;
 		});
 		for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
 			frame(2, "missing " + slot.getName(), "a friend's " + slot.getName() + " armour looks missing", 24, (c, f) -> {

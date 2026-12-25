@@ -24,6 +24,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.clock.ClockNetworkState;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -189,6 +190,30 @@ public final class Fx {
 			return true;
 		});
 		return e;
+	}
+
+	/** Moves a ghost along a path, one spot every {@code period} ticks. {@code backwards} makes it moonwalk. */
+	public static void walk(Ctx c, Entity e, List<Vec3> path, int period, boolean backwards) {
+		for (int i = 0; i < path.size(); i++) {
+			Vec3 at = path.get(i);
+			Vec3 way = i + 1 < path.size() ? path.get(i + 1).subtract(at) : Vec3.ZERO;
+			c.later(1 + i * period, n -> {
+				if (way.horizontalDistanceSqr() > 0.0001) {
+					float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z)) + (backwards ? 180 : 0);
+					e.setYRot(yaw);
+					e.setYHeadRot(yaw);
+					e.setXRot(0);
+				}
+				moveTo(n.p, e, at);
+			});
+		}
+	}
+
+	public static void moveTo(ServerPlayer p, Entity e, Vec3 at) {
+		e.setPos(at);
+		e.setOnGround(true);
+		send(p, ClientboundEntityPositionSyncPacket.of(e, PositionPath.of(at)));
+		send(p, new ClientboundRotateHeadPacket(e, (byte) (e.getYHeadRot() * 256 / 360)));
 	}
 
 	public static void turn(ServerPlayer p, Entity e) {

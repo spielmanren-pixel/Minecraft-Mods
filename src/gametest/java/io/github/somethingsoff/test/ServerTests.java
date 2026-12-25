@@ -145,6 +145,9 @@ public class ServerTests {
 			level.addFreshEntity(m);
 		}
 		SomethingsOff.failures = 0;
+		remember(a.p, mid);
+		remember(b.p, mid);
+		io.github.somethingsoff.pranks.Places.anywhere = true;
 		Set<Prank> todo = new java.util.LinkedHashSet<>(Library.all());
 		List<net.minecraft.world.level.block.Block> blocks = BuiltInRegistries.BLOCK.stream().filter(x -> !x.defaultBlockState().isAir() && x != Blocks.LAVA && x != Blocks.FIRE).toList();
 		List<Item> items = BuiltInRegistries.ITEM.stream().filter(i -> i != net.minecraft.world.item.Items.AIR).toList();
@@ -173,6 +176,7 @@ public class ServerTests {
 		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
 		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
 		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(net.minecraft.world.item.Items.IRON_BOOTS));
+		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.STICK));
 		level.getEntitiesOfClass(net.minecraft.world.entity.animal.sheep.Sheep.class, a.p.getBoundingBox().inflate(20)).forEach(s -> s.setColor(net.minecraft.world.item.DyeColor.BLUE));
 		Set<Prank> menus = new java.util.LinkedHashSet<>(Library.all().stream().filter(p -> p.kind() == Kind.MENU).toList());
 		todo.addAll(menus);
@@ -207,7 +211,7 @@ public class ServerTests {
 				a.p.getInventory().setItem(s, stack.copyWithCount(Math.min(30, stack.getMaxStackSize())));
 			}
 			List<ItemStack> before = bag(a.p);
-			todo.stream().filter(p -> EnumSet.of(Kind.ITEM, Kind.LOOKS, Kind.CHAOS, Kind.GERALD, Kind.BLAME, Kind.PARTICLE).contains(p.kind())).toList().forEach(p -> {
+			todo.stream().filter(p -> EnumSet.of(Kind.ITEM, Kind.LOOKS, Kind.CHAOS, Kind.GERALD, Kind.BLAME, Kind.PARTICLE, Kind.HABIT, Kind.DUO).contains(p.kind())).toList().forEach(p -> {
 				if (Director.run(p, a.p)) {
 					todo.remove(p);
 				}
@@ -225,6 +229,7 @@ public class ServerTests {
 		helper.assertTrue(SomethingsOff.failures == 0, SomethingsOff.failures + " pranks had errors, see the log");
 		helper.assertTrue(todo.size() < 25, "Too many pranks never ran: " + todo.size());
 
+		io.github.somethingsoff.pranks.Places.anywhere = false;
 		// Afterwards: nothing left over.
 		for (Fake f : List.of(a, b)) {
 			helper.assertTrue(f.p.isAlive() && f.p.getHealth() == (f == a ? 14 : 20), "Somebody got hurt");
@@ -236,6 +241,30 @@ public class ServerTests {
 		level.getServer().getPlayerList().remove(a.p);
 		level.getServer().getPlayerList().remove(b.p);
 		helper.succeed();
+	}
+
+	/** Gives someone a past: things they've done, said, and places they've walked. */
+	private static void remember(ServerPlayer p, BlockPos mid) {
+		var custom = net.minecraft.stats.Stats.CUSTOM;
+		boolean first = p.getScoreboardName().equals("Alex");
+		for (var id : BuiltInRegistries.CUSTOM_STAT) {
+			p.getStats().setValue(p, custom.get(id), first ? 300000 : 400000);
+		}
+		p.getStats().setValue(p, custom.get(net.minecraft.stats.Stats.DEATHS), 3);
+		p.getStats().setValue(p, net.minecraft.stats.Stats.BLOCK_MINED.get(Blocks.STONE), 90);
+		p.getStats().setValue(p, net.minecraft.stats.Stats.ENTITY_KILLED.get(Fx.mob("zombie")), 30);
+		for (var item : BuiltInRegistries.ITEM) {
+			p.getStats().setValue(p, net.minecraft.stats.Stats.ITEM_USED.get(item), 7);
+			p.getStats().setValue(p, net.minecraft.stats.Stats.ITEM_CRAFTED.get(item), 7);
+		}
+		p.setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(p.level().dimension(), mid.offset(20, 0, 12))));
+		p.setRespawnPosition(new ServerPlayer.RespawnConfig(net.minecraft.world.level.storage.LevelData.RespawnData.of(p.level().dimension(), mid.offset(-20, 0, 12), 0, 0), true), false);
+		Triggers.heard(p, "has anyone seen my shovel");
+		for (int i = 0; i < 1000; i++) {
+			p.setPos(mid.getX() + 0.5 + 12 * Math.cos(i / 40.0), mid.getY(), mid.getZ() + 0.5 + 12 * Math.sin(i / 40.0));
+			Triggers.remember(p);
+		}
+		p.setPos(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5);
 	}
 
 	private static List<ItemStack> bag(ServerPlayer p) {
@@ -269,7 +298,7 @@ public class ServerTests {
 			return 0;
 		}
 		String names = "One of " + done.getFirst().id() + " to " + done.getLast().id();
-		boolean slow = done.stream().anyMatch(p -> p.kind() == Kind.SLOWBURN);
+		boolean slow = done.stream().anyMatch(p -> p.kind() == Kind.SLOWBURN || p.kind() == Kind.STORY);
 		int packets = 0;
 		for (int t = 0; t < (slow ? 74000 : 2700); t++) {
 			if (t == 5 || t == 60) {
@@ -313,6 +342,30 @@ public class ServerTests {
 			Triggers.clear(null);
 			TempMobs.removeAll();
 		}
+		// And again with a friend close by, for the ones that need two.
+		Fake b = join(helper, "Sam", helper.absolutePos(new BlockPos(3, 1, 1)));
+		for (Prank p : Library.all()) {
+			if (!EnumSet.of(Kind.BLAME, Kind.DUO, Kind.GHOST, Kind.WALKER, Kind.LOOKS).contains(p.kind())) {
+				continue;
+			}
+			for (Fake f : List.of(a, b)) {
+				f.wire.runPendingTasks();
+				f.wire.outboundMessages().clear();
+			}
+			if (!Director.run(p, a.p)) {
+				refused++;
+				a.wire.runPendingTasks();
+				b.wire.runPendingTasks();
+				if (Sched.size() != 0 || Triggers.waiting(a.p.getUUID()) + Triggers.waiting(b.p.getUUID()) != 0 || TempMobs.count() != 0
+						|| !a.wire.outboundMessages().isEmpty() || !b.wire.outboundMessages().isEmpty()) {
+					bad.add(p.id() + " (with a friend)");
+				}
+			}
+			Sched.cleanUp(null);
+			Triggers.clear(null);
+			TempMobs.removeAll();
+		}
+		helper.getLevel().getServer().getPlayerList().remove(b.p);
 		System.out.println("REFUSED " + refused + ", of which left something behind: " + bad.size() + " " + bad);
 		helper.getLevel().getServer().getPlayerList().remove(a.p);
 		helper.assertTrue(refused > 100, "Too few refused to be a fair check: " + refused);
@@ -343,11 +396,15 @@ public class ServerTests {
 		Fake a = join(helper, "Drew", helper.absolutePos(new BlockPos(1, 1, 1)));
 		Set<String> seen = new HashSet<>();
 		Set<Kind> kinds = EnumSet.noneOf(Kind.class);
+		long slowest = 0;
 		for (int i = 0; i < 60; i++) {
+			long start = System.nanoTime();
 			Prank p = Director.surprise(2, null, a.p);
+			slowest = Math.max(slowest, System.nanoTime() - start);
 			helper.assertTrue(p != null && seen.add(p.id()), "Repeated too soon: " + p);
 			kinds.add(p.kind());
 		}
+		System.out.println("SLOWEST PICK " + slowest / 1000000 + " ms");
 		helper.assertTrue(kinds.size() >= 9, "Too samey: " + kinds);
 		Sched.cleanUp(null);
 		Triggers.clear(null);
@@ -360,8 +417,133 @@ public class ServerTests {
 		Fake a = join(helper, "Emery", helper.absolutePos(new BlockPos(1, 1, 1)));
 		var commands = helper.getLevel().getServer().getCommands().suggestionBox();
 		helper.assertTrue(!commands.parse("help", new ServerPlayerSuggestionContext(a.p)).parseResults().getContext().getNodes().isEmpty(), "This check should be able to find /help");
-		for (String name : "0 1 2 3 4 5 auto level off on again kind mute unmute find prank storm later gerald blame history status quiet pranks".split(" ")) {
+		for (String name : "0 1 2 3 4 5 auto level off on again kind mute unmute find prank storm later gerald blame history status quiet pranks story roulette theme noticed report never allow panic".split(" ")) {
 			helper.assertTrue(commands.parse(name, new ServerPlayerSuggestionContext(a.p)).parseResults().getContext().getNodes().isEmpty(), "A friend can see /" + name);
+		}
+		helper.getLevel().getServer().getPlayerList().remove(a.p);
+		helper.succeed();
+	}
+
+	/** The new things to react to really are spotted from ordinary play, once each. */
+	@GameTest
+	public void momentsAreNoticed(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+		Fake a = join(helper, "Frankie", at);
+		ServerPlayer p = a.p;
+		p.setHealth(20);
+		Triggers.tick(p);
+		List<Triggers.On> heard = new ArrayList<>();
+		for (var on : Triggers.On.values()) {
+			Triggers.arm(new Ctx(p), on, 99, 5, c -> heard.add(on));
+		}
+		Map<Triggers.On, Runnable> does = new LinkedHashMap<>();
+		does.put(Triggers.On.LEVEL_UP, () -> p.experienceLevel++);
+		does.put(Triggers.On.LOW, () -> p.setHealth(4));
+		does.put(Triggers.On.DROP, () -> p.awardStat(net.minecraft.stats.Stats.DROP));
+		does.put(Triggers.On.KILL, () -> p.awardStat(net.minecraft.stats.Stats.MOB_KILLS));
+		Mob pig = (Mob) Fx.mob("pig").create(level, EntitySpawnReason.COMMAND);
+		pig.snapTo(at.getX(), at.getY(), at.getZ(), 0, 0);
+		level.addFreshEntity(pig);
+		does.put(Triggers.On.MOUNT, () -> p.startRiding(pig, true, false));
+		does.put(Triggers.On.DISMOUNT, p::stopRiding);
+		does.put(Triggers.On.SLEEP, () -> p.setPose(net.minecraft.world.entity.Pose.SLEEPING));
+		does.put(Triggers.On.CRAFT, () -> p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, x) -> new net.minecraft.world.inventory.CraftingMenu(id, inventory), net.minecraft.network.chat.Component.literal("Crafting"))));
+		does.remove(Triggers.On.SLEEP);
+		does.forEach((on, run) -> {
+			heard.clear();
+			run.run();
+			Triggers.tick(p);
+			// What was set off happens a moment later.
+			Sched.tick();
+			Sched.tick();
+			helper.assertTrue(heard.contains(on), "Didn't spot: " + on + ", only " + heard);
+			heard.clear();
+			for (int i = 0; i < 12; i++) {
+				Triggers.tick(p);
+				Sched.tick();
+			}
+			helper.assertTrue(!heard.contains(on), "Spotted twice: " + on);
+		});
+		p.closeContainer();
+		pig.discard();
+		Triggers.clear(null);
+		Sched.cleanUp(null);
+		level.getServer().getPlayerList().remove(p);
+		helper.succeed();
+	}
+
+	/** Themes, bans, and going easier on someone who noticed. */
+	@GameTest
+	public void theHostStaysInControl(GameTestHelper helper) {
+		try {
+			control(helper);
+		} finally {
+			// Settings are saved, so a failure here mustn't change the next run.
+			Settings.get().theme = "";
+			Settings.get().banned.clear();
+			Settings.get().levels.clear();
+		}
+	}
+
+	private static void control(GameTestHelper helper) {
+		Fake a = join(helper, "Jules", helper.absolutePos(new BlockPos(1, 1, 1)));
+		Settings s = Settings.get();
+		List<String> thin = new ArrayList<>();
+		for (String theme : Themes.names()) {
+			s.theme = theme;
+			for (int level = 1; level <= 5; level++) {
+				int now = level;
+				long many = Library.all().stream().filter(p -> p.level() == now && Themes.suits(theme, p)).count();
+				if (many < 8) {
+					thin.add(theme + " " + level + ": " + many);
+				}
+			}
+			for (int i = 0; i < 25; i++) {
+				Prank p = Director.surprise(3, null, a.p);
+				helper.assertTrue(p == null || Themes.suits(theme, p), "Doesn't suit " + theme + ": " + p);
+				Sched.cleanUp(null);
+				Triggers.clear(null);
+				TempMobs.removeAll();
+			}
+		}
+		s.theme = "";
+		System.out.println("THIN THEMES " + thin);
+		helper.assertTrue(thin.isEmpty(), "Not enough to pick from: " + thin);
+		Library.of(1, Kind.SOUND).forEach(p -> s.banned.add(p.id()));
+		helper.assertTrue(Director.surprise(1, Kind.SOUND, a.p) == null, "A banned prank got picked");
+		s.banned.clear();
+		Prank did = Director.surprise(3, null, a.p);
+		int before = s.noticed[3];
+		s.levels.put(a.p.getUUID(), 3);
+		helper.assertTrue(Director.noticed(a.p) == did && s.noticed[3] == before + 1, "Noticing wasn't counted");
+		helper.assertTrue(Director.autoLevel(a.p) == 2, "Should go easier after being noticed");
+		s.levels.clear();
+		Sched.cleanUp(null);
+		Triggers.clear(null);
+		TempMobs.removeAll();
+		helper.getLevel().getServer().getPlayerList().remove(a.p);
+		helper.succeed();
+	}
+
+	/** Place pranks only happen in their own sort of place. */
+	@GameTest
+	public void placesAreRight(GameTestHelper helper) {
+		Fake a = join(helper, "Kit", helper.absolutePos(new BlockPos(0, 0, 0)).offset(0, 60, 0));
+		var where = io.github.somethingsoff.pranks.Places.WHERE;
+		for (String no : "cave nether end water riding furnace farm forest desert village home library".split(" ")) {
+			helper.assertTrue(!where.get(no).test(new Ctx(a.p)), "Thinks an empty sky is: " + no);
+		}
+		for (int x = -2; x <= 2; x++) {
+			for (int y = 0; y <= 1; y++) {
+				helper.getLevel().setBlock(a.p.blockPosition().offset(x, y, 4), Blocks.BOOKSHELF.defaultBlockState(), 18);
+			}
+		}
+		helper.assertTrue(where.get("library").test(new Ctx(a.p)), "Didn't see the bookshelves");
+		for (int x = -2; x <= 2; x++) {
+			for (int y = 0; y <= 1; y++) {
+				helper.getLevel().setBlock(a.p.blockPosition().offset(x, y, 4), Blocks.AIR.defaultBlockState(), 18);
+			}
 		}
 		helper.getLevel().getServer().getPlayerList().remove(a.p);
 		helper.succeed();

@@ -8,8 +8,16 @@ import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.stats.Stats;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -25,7 +33,11 @@ public final class Triggers {
 		JUMP("jump"), LAND("land"), SNEAK("sneak"), STAND("stop sneaking"), SPRINT("start sprinting"), STOP("stop walking"), OPEN("open something"),
 		CLOSE("close a menu"), SLOT("switch slots"), BREAK("break a block"), HIT("hit something"), USE("use an item"), TOUCH("click a block"),
 		HURT("get hurt"), LOOK_UP("look straight up"), LOOK_DOWN("look at their feet"), IDLE("stand still for 15 seconds"),
-		WATER("get in water"), EAT("finish eating"), CLOSE_FRIEND("stand next to a friend");
+		WATER("get in water"), EAT("finish eating"), CLOSE_FRIEND("stand next to a friend"),
+		SLEEP("get into bed"), WAKE("get out of bed"), MOUNT("ride something"), DISMOUNT("stop riding"), LEVEL_UP("gain a level"),
+		LOW("drop to three hearts"), DROP("throw an item"), KILL("defeat a mob"), DIVE("put their head underwater"), SURFACE("come up for air"),
+		NIGHT("see night fall"), DAWN("see the sun come up"), RAIN("get rained on"), TRAVEL("change dimension"), CAVE("go deep underground"),
+		CRAFT("open a crafting table"), FURNACE("open a furnace"), TRADE("trade with a villager"), ORE("mine an ore"), LOG("chop a log");
 
 		public final String text;
 
@@ -53,14 +65,31 @@ public final class Triggers {
 
 	private static final class Was {
 		boolean ground = true, sneak, sprint, menu, up, down, water, friend, moving;
-		int slot, food, still;
+		boolean fresh = true, sleep, ride, low, dive, dark, rain, cave;
+		int slot, food, still, level, drops, kills;
 		double x, y, z;
+		Object world;
 	}
 
 	private static final Map<UUID, List<Armed>> ARMED = new HashMap<>();
 	private static final Map<UUID, List<Heard>> HEARD = new HashMap<>();
 	private static final Map<UUID, Was> WAS = new HashMap<>();
+	private static final Map<UUID, ArrayDeque<Spot>> TRAILS = new HashMap<>();
+	private static final Map<UUID, ArrayDeque<String>> SAID = new HashMap<>();
 	private static long now;
+
+	/** Where someone was, four times a second, for the last ten minutes or so. */
+	public record Spot(Level world, Vec3 at) {
+	}
+
+	public static List<Spot> trail(UUID who) {
+		return List.copyOf(TRAILS.getOrDefault(who, new ArrayDeque<>()));
+	}
+
+	/** The last few things they typed, oldest first. */
+	public static List<String> said(UUID who) {
+		return List.copyOf(SAID.getOrDefault(who, new ArrayDeque<>()));
+	}
 
 	private Triggers() {
 	}
@@ -93,6 +122,8 @@ public final class Triggers {
 	static void reset() {
 		clear(null);
 		WAS.clear();
+		TRAILS.clear();
+		SAID.clear();
 	}
 
 	public static void fire(Player player, On on) {
@@ -110,7 +141,14 @@ public final class Triggers {
 		list.removeIf(a -> a.left <= 0 || a.until < now);
 	}
 
-	static void heard(ServerPlayer p, String message) {
+	public static void heard(ServerPlayer p, String message) {
+		var said = SAID.computeIfAbsent(p.getUUID(), u -> new ArrayDeque<>());
+		if (!message.isBlank() && message.length() <= 60) {
+			said.addLast(message);
+			if (said.size() > 8) {
+				said.removeFirst();
+			}
+		}
 		List<Heard> list = HEARD.get(p.getUUID());
 		if (list != null) {
 			String text = message.toLowerCase(Locale.ROOT);
@@ -126,7 +164,14 @@ public final class Triggers {
 	}
 
 	static void register() {
-		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> fire(player, On.BREAK));
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
+			fire(player, On.BREAK);
+			if (state.is(BlockTags.ORES)) {
+				fire(player, On.ORE);
+			} else if (state.is(BlockTags.LOGS)) {
+				fire(player, On.LOG);
+			}
+		});
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			fire(player, On.HIT);
 			return InteractionResult.PASS;
@@ -147,7 +192,7 @@ public final class Triggers {
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, type) -> heard(sender, message.signedContent()));
 	}
 
-	static void tick(ServerPlayer p) {
+	public static void tick(ServerPlayer p) {
 		now = p.level().getServer().getTickCount();
 		Was w = WAS.computeIfAbsent(p.getUUID(), u -> new Was());
 		EnumSet<On> did = EnumSet.noneOf(On.class);
@@ -170,6 +215,13 @@ public final class Triggers {
 		boolean menu = p.containerMenu != p.inventoryMenu;
 		if (menu != w.menu) {
 			did.add(menu ? On.OPEN : On.CLOSE);
+			if (p.containerMenu instanceof CraftingMenu) {
+				did.add(On.CRAFT);
+			} else if (p.containerMenu instanceof AbstractFurnaceMenu) {
+				did.add(On.FURNACE);
+			} else if (p.containerMenu instanceof MerchantMenu) {
+				did.add(On.TRADE);
+			}
 			w.menu = menu;
 		}
 		int slot = p.getInventory().getSelectedSlot();
@@ -208,13 +260,74 @@ public final class Triggers {
 		w.x = p.getX();
 		w.y = p.getY();
 		w.z = p.getZ();
-		if (now % 10 == 0) {
+		if (w.fresh || now % 10 == 0) {
 			boolean friend = p.level().players().stream().anyMatch(o -> o != p && !o.isSpectator() && o.distanceToSqr(p) < 6);
 			if (friend && !w.friend) {
 				did.add(On.CLOSE_FRIEND);
 			}
 			w.friend = friend;
 		}
+		w.sleep = change(did, w.sleep, p.isSleeping(), On.SLEEP, On.WAKE);
+		w.ride = change(did, w.ride, p.isPassenger(), On.MOUNT, On.DISMOUNT);
+		w.low = change(did, w.low, p.getHealth() <= 6, On.LOW, null);
+		w.dive = change(did, w.dive, p.isUnderWater(), On.DIVE, On.SURFACE);
+		int drops = p.getStats().getValue(Stats.CUSTOM.get(Stats.DROP));
+		int kills = p.getStats().getValue(Stats.CUSTOM.get(Stats.MOB_KILLS));
+		if (p.experienceLevel > w.level) {
+			did.add(On.LEVEL_UP);
+		}
+		if (drops > w.drops) {
+			did.add(On.DROP);
+		}
+		if (kills > w.kills) {
+			did.add(On.KILL);
+		}
+		w.level = p.experienceLevel;
+		w.drops = drops;
+		w.kills = kills;
+		if (p.level() != w.world) {
+			did.add(On.TRAVEL);
+			w.world = p.level();
+			w.dark = p.level().isDarkOutside();
+			w.rain = p.level().isRaining();
+		}
+		if (w.fresh || now % 10 == 0) {
+			if (p.level().dimension() == Level.OVERWORLD) {
+				w.dark = change(did, w.dark, p.level().isDarkOutside(), On.NIGHT, On.DAWN);
+				w.rain = change(did, w.rain, p.level().isRaining(), On.RAIN, null);
+			}
+			w.cave = change(did, w.cave, deep(p), On.CAVE, null);
+		}
+		if (now % 5 == 0) {
+			remember(p);
+		}
+		// The first look only finds out how things are. Nothing has happened yet.
+		if (w.fresh) {
+			w.fresh = false;
+			return;
+		}
 		did.forEach(on -> fire(p, on));
+	}
+
+	public static void remember(ServerPlayer p) {
+		var trail = TRAILS.computeIfAbsent(p.getUUID(), u -> new ArrayDeque<>());
+		trail.addLast(new Spot(p.level(), p.position()));
+		if (trail.size() > 2600) {
+			trail.removeFirst();
+		}
+	}
+
+	/** Well below the surface with no sky. */
+	public static boolean deep(ServerPlayer p) {
+		return p.level().dimension() == Level.OVERWORLD && p.getY() < 45 && !p.level().canSeeSky(p.blockPosition());
+	}
+
+	private static boolean change(EnumSet<On> did, boolean was, boolean is, On start, On stop) {
+		if (is && !was) {
+			did.add(start);
+		} else if (was && !is && stop != null) {
+			did.add(stop);
+		}
+		return is;
 	}
 }

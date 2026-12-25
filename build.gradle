@@ -19,6 +19,13 @@ fabricApi {
 	}
 }
 
+// Lets two game window tests run at once, each in a folder of its own.
+if (project.hasProperty("part")) {
+	loom.runs.named("clientGameTest") {
+		runDirectory = layout.buildDirectory.dir("run/clientGameTest-${project.part}")
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"

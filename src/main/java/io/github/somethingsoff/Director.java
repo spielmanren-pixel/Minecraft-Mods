@@ -27,7 +27,10 @@ public final class Director {
 	private static final Map<UUID, Integer> NEXT = new HashMap<>();
 	private static final Map<UUID, Integer> PLAYED = new HashMap<>();
 	private static final Deque<Done> LOG = new ArrayDeque<>();
+	/** People who noticed something get a quieter twenty minutes. */
+	private static final Map<UUID, Integer> CALM = new HashMap<>();
 	private static int ticks;
+	private static int autoUntil;
 
 	private Director() {
 	}
@@ -37,6 +40,8 @@ public final class Director {
 		PLAYED.clear();
 		LOG.clear();
 		RECENT.clear();
+		CALM.clear();
+		autoUntil = 0;
 		ticks = 0;
 	}
 
@@ -50,13 +55,18 @@ public final class Director {
 
 	/** Runs one named prank. Returns false if it isn't possible right now. */
 	public static boolean run(Prank prank, ServerPlayer p) {
+		return run(prank, p, null);
+	}
+
+	/** {@code seen} is what's already known about this moment, so trying lots of pranks doesn't mean looking round lots of times. */
+	private static boolean run(Prank prank, ServerPlayer p, Ctx seen) {
 		if (!allowed(p)) {
 			return false;
 		}
 		boolean worked;
 		int before = Sched.size();
 		try {
-			worked = prank.act().go(new Ctx(p));
+			worked = prank.act().go(seen == null ? new Ctx(p) : seen);
 		} catch (RuntimeException e) {
 			SomethingsOff.failed(prank.id(), e);
 			worked = false;
@@ -69,12 +79,48 @@ public final class Director {
 			while (LOG.size() > 200) {
 				LOG.removeLast();
 			}
+			if (!Commands.isHost(p)) {
+				Settings.get().done[prank.level()]++;
+			}
 		}
 		return worked;
 	}
 
+	/** Someone spotted their last prank. Counts it, and goes easier on them for a while. Null if there's nothing to have noticed. */
+	public static Prank noticed(ServerPlayer p) {
+		for (Done done : LOG) {
+			if (done.who().equals(p.getScoreboardName())) {
+				LOG.remove(done);
+				CALM.put(p.getUUID(), ticks + 24000);
+				if (!Commands.isHost(p)) {
+					Settings.get().noticed[done.prank().level()]++;
+				}
+				return done.prank();
+			}
+		}
+		return null;
+	}
+
+	static void autoFor(int minutes) {
+		autoUntil = minutes == 0 ? 0 : ticks + minutes * 1200;
+		NEXT.clear();
+	}
+
+	/** Minutes left of "/auto for", or 0. */
+	static int autoLeft() {
+		return Math.max(0, (autoUntil - ticks + 1199) / 1200);
+	}
+
+	private static boolean fits(Prank prank, Kind only) {
+		return !Settings.get().banned.contains(prank.id()) && (only != null || Themes.suits(Settings.get().theme, prank));
+	}
+
 	/** Picks something fresh from this level that works right now. */
 	public static Prank surprise(int level, Kind only, ServerPlayer p) {
+		if (!allowed(p)) {
+			return null;
+		}
+		Ctx seen = new Ctx(p);
 		List<Kind> kinds = new ArrayList<>();
 		for (Kind k : only == null ? Kind.values() : new Kind[]{only}) {
 			if (!Library.of(level, k).isEmpty() && (only != null || !Settings.get().mutedKinds.contains(k))) {
@@ -88,16 +134,22 @@ public final class Director {
 		for (boolean refill : new boolean[]{false, true}) {
 			for (Kind kind : kinds) {
 				Deque<Prank> deck = decks.get(kind);
-				if (deck == null || refill && deck.isEmpty()) {
+				if (deck == null || refill && deck.stream().noneMatch(prank -> fits(prank, only))) {
 					List<Prank> fresh = new ArrayList<>(Library.of(level, kind));
 					Collections.shuffle(fresh, RANDOM);
 					deck = new ArrayDeque<>(fresh);
 					decks.put(kind, deck);
 				}
 				// Things that need, say, birch planks nearby go to the back of the deck until there are some.
-				for (int i = Math.min(deck.size(), 150); i > 0; i--) {
+				int tries = 150;
+				for (int i = deck.size(); i > 0 && tries > 0; i--) {
 					Prank prank = deck.removeFirst();
-					if (run(prank, p)) {
+					if (!fits(prank, only)) {
+						deck.addLast(prank);
+						continue;
+					}
+					tries--;
+					if (run(prank, p, seen)) {
 						RECENT.addLast(kind);
 						if (RECENT.size() > 5) {
 							RECENT.removeFirst();
@@ -113,6 +165,11 @@ public final class Director {
 
 	/** The level automatic pranks use for this person: theirs, else everyone's, else climbing 1 to 3 as they play. */
 	public static int autoLevel(ServerPlayer p) {
+		int usual = usualLevel(p);
+		return CALM.getOrDefault(p.getUUID(), 0) > ticks ? Math.max(1, usual - 1) : usual;
+	}
+
+	private static int usualLevel(ServerPlayer p) {
 		Integer own = Settings.get().levels.get(p.getUUID());
 		if (own != null) {
 			return own;
@@ -126,7 +183,7 @@ public final class Director {
 
 	static void tick(MinecraftServer server) {
 		ticks++;
-		if (!Settings.get().auto) {
+		if (!Settings.get().auto && ticks >= autoUntil) {
 			return;
 		}
 		for (ServerPlayer p : targets(server)) {

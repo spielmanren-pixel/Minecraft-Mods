@@ -47,6 +47,7 @@ public class SomethingsOff implements ModInitializer {
 			Triggers.reset();
 			Safe.reset();
 			Director.reset();
+			Settings.save();
 		});
 	}
 }

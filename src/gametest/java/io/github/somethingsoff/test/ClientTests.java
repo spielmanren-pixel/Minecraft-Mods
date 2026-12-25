@@ -40,71 +40,122 @@ public class ClientTests implements FabricClientGameTest {
 			server.runCommand("give @a bread 20");
 			server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL));
 			context.waitTicks(20);
-
-			for (int level = 1; level <= 4; level++) {
-				type(server, level + " me");
-				context.waitTicks(8);
+			// The two halves can run side by side, in windows of their own.
+			String part = System.getenv("TEST_PART");
+			if (!"everything".equals(part)) {
+				posed(context, server);
 			}
-			check(server.computeOnServer(s -> Director.log().size()) == 4, "The host's /1 to /4 should each do one prank");
-			type(server, "0");
-
-			String[] shots = {"giant_chicken", "rain_pig", "crowd_villager", "tower_chicken", "floor_melon", "clones", "hotbar_chicken_spawn_egg_gerald", "bars", "chant_moo"};
-			for (String shot : shots) {
-				type(server, "prank chaos_" + shot + " me");
-				context.waitTicks(shot.startsWith("rain") ? 70 : 12);
-				context.takeScreenshot(shot);
-				type(server, "0");
-				context.waitTicks(3);
+			if (!"posed".equals(part)) {
+				everything(context, server);
 			}
-			// The quiet ones, up close: a wrong sheep, a wrong sign, a wrong name.
-			server.runCommand("kill @e[type=!player]");
-			server.runCommand("execute as @a at @s rotated ~ 0 run summon cow ^1.5 ^ ^4 {NoAI:1b}");
-			server.runCommand("execute as @a at @s rotated ~ 0 run summon sheep ^-1.5 ^ ^4 {NoAI:1b}");
-			server.runCommand("execute as @a at @s run setblock ~ ~ ~5 oak_sign{front_text:{messages:['Storage','Room','','']}}");
-			context.waitTicks(5);
-			context.takeScreenshot("quiet_before");
-			for (String quiet : new String[]{"looks_sheep_pink", "sign_backwards", "sign_line_ask_the_cow", "chaos_chant_moo", "text_toast_hydrated"}) {
-				type(server, "prank " + quiet + " me");
-			}
-			context.waitTicks(12);
-			context.takeScreenshot("quiet_after");
-			type(server, "0");
-			type(server, "prank gerald_boss me");
-			context.waitTicks(25);
-			context.takeScreenshot("gerald_boss");
-			type(server, "0");
-			type(server, "blame Test Name");
-			type(server, "prank chaos_the_lot me");
-			context.waitTicks(20);
-			context.takeScreenshot("the_lot_1");
-			context.waitTicks(40);
-			context.takeScreenshot("the_lot_2");
-			type(server, "0");
-			context.waitTicks(40);
-			context.takeScreenshot("after_cleanup");
-
-			// Now absolutely everything, a few at a time.
-			SomethingsOff.failures = 0;
-			List<Prank> all = List.copyOf(Library.all());
-			for (int i = 0; i < all.size(); i += 12) {
-				int from = i;
-				server.runOnServer(s -> {
-					for (Prank p : all.subList(from, Math.min(from + 12, all.size()))) {
-						Director.run(p, s.getPlayerList().getPlayers().getFirst());
-					}
-				});
-				context.waitTicks(2);
-				check(context.computeOnClient(mc -> mc.player != null && mc.player.isAlive() && mc.getConnection() != null), "The game kicked us or we died near " + all.get(i).id());
-				if (i % 240 == 228) {
-					context.waitTicks(20);
-					type(server, "0");
-				}
-			}
-			type(server, "0");
-			context.waitTicks(20);
-			check(SomethingsOff.failures == 0, SomethingsOff.failures + " pranks had errors");
-			check(server.computeOnServer(s -> TempMobs.count()) == 0, "Mobs left behind");
-			context.takeScreenshot("after_everything");
 		}
+	}
+
+	private static void posed(ClientGameTestContext context, TestServerContext server) {
+		for (int level = 1; level <= 4; level++) {
+			type(server, level + " me");
+			context.waitTicks(8);
+		}
+		check(server.computeOnServer(s -> Director.log().size()) == 4, "The host's /1 to /4 should each do one prank");
+		type(server, "0");
+
+		String[] shots = {"giant_chicken", "rain_pig", "crowd_villager", "tower_chicken", "floor_melon", "clones", "hotbar_chicken_spawn_egg_gerald", "bars", "chant_moo"};
+		for (String shot : shots) {
+			type(server, "prank chaos_" + shot + " me");
+			context.waitTicks(shot.startsWith("rain") ? 70 : 12);
+			context.takeScreenshot(shot);
+			type(server, "0");
+			context.waitTicks(3);
+		}
+		// The quiet ones, up close: a wrong sheep, a wrong sign, a wrong name.
+		server.runCommand("kill @e[type=!player]");
+		server.runCommand("execute as @a at @s rotated ~ 0 run summon cow ^1.5 ^ ^4 {NoAI:1b}");
+		server.runCommand("execute as @a at @s rotated ~ 0 run summon sheep ^-1.5 ^ ^4 {NoAI:1b}");
+		server.runCommand("execute as @a at @s run setblock ~ ~ ~5 oak_sign{front_text:{messages:['Storage','Room','','']}}");
+		context.waitTicks(5);
+		context.takeScreenshot("quiet_before");
+		for (String quiet : new String[]{"looks_sheep_pink", "sign_backwards", "sign_line_ask_the_cow", "chaos_chant_moo", "text_toast_hydrated"}) {
+			type(server, "prank " + quiet + " me");
+		}
+		context.waitTicks(12);
+		context.takeScreenshot("quiet_after");
+		type(server, "0");
+		type(server, "prank gerald_boss me");
+		context.waitTicks(25);
+		context.takeScreenshot("gerald_boss");
+		type(server, "0");
+		type(server, "blame Test Name");
+		type(server, "prank chaos_the_lot me");
+		context.waitTicks(20);
+		context.takeScreenshot("the_lot_1");
+		context.waitTicks(40);
+		context.takeScreenshot("the_lot_2");
+		type(server, "0");
+		context.waitTicks(40);
+		context.takeScreenshot("after_cleanup");
+
+		// Things on the move.
+		server.runCommand("kill @e[type=!player]");
+		server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 5");
+		for (String moving : new String[]{"walker_moonwalk_cow", "walker_parade_chicken", "walker_big_to_small_pig", "walker_own_army", "walker_counting_sheep", "walker_rises_pig", "game_lava_floor", "chaos_musical_chicken", "habit_report_card"}) {
+			type(server, "prank " + moving + " me");
+			context.waitTicks(60);
+			context.takeScreenshot(moving);
+			type(server, "0");
+			context.waitTicks(3);
+		}
+
+		// The rest of the host's commands do what they say.
+		type(server, "auto for 5");
+		type(server, "theme spooky");
+		type(server, "roulette 2");
+		type(server, "status");
+		check(server.computeOnServer(s -> Settings.get().theme).equals("spooky"), "/theme did nothing");
+		type(server, "theme off");
+		check(server.computeOnServer(s -> Settings.get().theme).isEmpty(), "/theme off did nothing");
+		type(server, "prank walker_past_cow me");
+		type(server, "never last");
+		check(server.computeOnServer(s -> Settings.get().banned.size()) == 1, "/never last did nothing");
+		type(server, "allow all");
+		check(server.computeOnServer(s -> Settings.get().banned.isEmpty()), "/allow all did nothing");
+		int before = server.computeOnServer(s -> Director.log().size());
+		type(server, "story the_leak me");
+		type(server, "story random me");
+		check(server.computeOnServer(s -> Director.log().size()) == before + 2, "/story did nothing");
+		type(server, "noticed me");
+		type(server, "report");
+		context.waitTicks(3);
+		context.takeScreenshot("report");
+		type(server, "panic");
+		context.waitTicks(3);
+		check(server.computeOnServer(s -> Sched.size()) == 0, "/panic left something running");
+		context.takeScreenshot("after_panic");
+	}
+
+	private static void everything(ClientGameTestContext context, TestServerContext server) {
+		// Absolutely everything, a few at a time.
+		// Scenery doesn't matter here, and drawing it is what takes the time.
+		context.runOnClient(mc -> mc.options.renderDistance().set(2));
+		SomethingsOff.failures = 0;
+		List<Prank> all = List.copyOf(Library.all());
+		for (int i = 0; i < all.size(); i += 12) {
+			int from = i;
+			server.runOnServer(s -> {
+				for (Prank p : all.subList(from, Math.min(from + 12, all.size()))) {
+					Director.run(p, s.getPlayerList().getPlayers().getFirst());
+				}
+			});
+			context.waitTicks(2);
+			check(context.computeOnClient(mc -> mc.player != null && mc.player.isAlive() && mc.getConnection() != null), "The game kicked us or we died near " + all.get(i).id());
+			if (i % 240 == 228) {
+				context.waitTicks(20);
+				type(server, "0");
+			}
+		}
+		type(server, "0");
+		context.waitTicks(20);
+		check(SomethingsOff.failures == 0, SomethingsOff.failures + " pranks had errors");
+		check(server.computeOnServer(s -> TempMobs.count()) == 0, "Mobs left behind");
+		context.takeScreenshot("after_everything");
 	}
 }

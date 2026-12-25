@@ -73,6 +73,18 @@ public final class Sounds {
 			""";
 
 	/** Lines are: level | name | instrument | note:length pairs, notes counted as note block clicks. */
+	private static final String FAINT = """
+			one harp note, a long way off|harp|13:1
+			two flute notes on the wind|flute|10:14 8:1
+			a faint bell, once|bell|6:1
+			a low hum that could be a tune|didgeridoo|3:16 5:16 3:1
+			someone tunes one guitar string|guitar|10:14 11:14 11:1
+			a chime, then the same chime, a little flat|chime|13:18 12:1
+			three soft xylophone notes, going down|xylophone|15:7 11:7 8:1
+			the last two notes of a song|harp|8:9 6:1
+			a drum, twice, very far away|basedrum|6:12 6:1
+			half a doorbell|bell|10:1
+			""";
 	private static final String TUNES = """
 			2|Twinkle Twinkle|harp|6:6 6:6 13:6 13:6 15:6 15:6 13:12
 			2|Frere Jacques|chime|6:6 8:6 10:6 6:6 6:6 8:6 10:6 6:6
@@ -94,11 +106,21 @@ public final class Sounds {
 			4|Happy Birthday, up to the name|harp|6:4 6:3 8:7 6:7 11:7 10:12 6:4 6:3 8:7 6:7 13:7 11:12
 			""";
 
-	private static void story(Ctx c, String steps, float volume, Vec3 at) {
+	/** Plays "sound@tick~pitch" steps from one spot. */
+	static void story(Ctx c, String steps, float volume, Vec3 at) {
 		for (String step : steps.split(" ")) {
 			String[] a = step.split("[@~]");
 			c.later(Integer.parseInt(a[1]) + 1, n -> Fx.play(n.p, a[0], at, volume, Float.parseFloat(a[2])));
 		}
+	}
+
+	/** Every tune as {name, instrument, notes}. */
+	static java.util.List<String[]> tunes() {
+		return TUNES.strip().lines().map(l -> l.split("\\|")).map(a -> new String[]{a[1], a[2], a[3]}).toList();
+	}
+
+	static float pitch(int note) {
+		return (float) Math.pow(2, (note - 12) / 12.0);
 	}
 
 	static void tune(Ctx c, String instrument, String notes, Vec3 at, float volume) {
@@ -112,6 +134,13 @@ public final class Sounds {
 	}
 
 	public static void add() {
+		for (String line : FAINT.strip().split("\n")) {
+			String[] a = line.split("\\|");
+			Library.add(1, Kind.MUSIC, "faint " + a[0], a[0], c -> {
+				tune(c, a[1], a[2], c.offset(c.between(60, 300), 12, 2), 0.35f);
+				return true;
+			});
+		}
 		for (String line : SINGLE.strip().split("\n")) {
 			String[] a = line.split("\\|");
 			int level = Integer.parseInt(a[0]);
