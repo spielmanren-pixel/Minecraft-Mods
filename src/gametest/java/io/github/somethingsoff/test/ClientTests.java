@@ -51,6 +51,9 @@ public class ClientTests implements FabricClientGameTest {
 			if (part == null || part.equals("everything")) {
 				everything(context, server);
 			}
+			if (part == null || part.equals("impossible")) {
+				impossible(context, server);
+			}
 		}
 	}
 
@@ -139,12 +142,84 @@ public class ClientTests implements FabricClientGameTest {
 		context.takeScreenshot("after_panic");
 	}
 
+	private static final java.util.Set<io.github.somethingsoff.Kind> IMPOSSIBLE = java.util.EnumSet.of(io.github.somethingsoff.Kind.MEMORY, io.github.somethingsoff.Kind.SPACE, io.github.somethingsoff.Kind.TIME, io.github.somethingsoff.Kind.PARADOX, io.github.somethingsoff.Kind.DOUBLE);
+
+	/** The ones about looking away, with a room to look at. */
+	private static void impossible(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("gamerule minecraft:spawn_mobs false");
+		server.runCommand("kill @e[type=!player]");
+		server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 5");
+		String[] things = {"chest", "furnace", "crafting_table", "barrel", "torch", "bookshelf", "oak_log", "lantern", "carved_pumpkin", "oak_trapdoor", "lever[face=floor]", "campfire[lit=false]", "short_grass", "bell"};
+		for (int i = 0; i < things.length; i++) {
+			server.runCommand("execute as @a at @s run setblock ~%d ~ ~%d %s".formatted(i % 7 * 2 - 6, 6 + i / 7 * 2, things[i]));
+		}
+		server.runCommand("execute as @a at @s run fill ~-6 ~ ~10 ~6 ~4 ~10 stone_bricks");
+		for (String mob : "cow sheep pig chicken villager horse cat wolf".split(" ")) {
+			server.runCommand("execute as @a at @s run summon %s ~%d ~ ~8 {NoAI:1b}".formatted(mob, "cow sheep pig chicken villager horse cat wolf".indexOf(mob) / 5 - 4));
+		}
+		context.waitTicks(10);
+		context.takeScreenshot("impossible_before");
+		io.github.somethingsoff.Ctx.hurry = true;
+		for (String id : new String[]{"space_built_a_doorway_with_no_building", "space_built_a_stone_face", "space_built_the_word_no", "space_wall_end_gateway", "space_door_oak", "space_ground_end_portal", "space_loose_corner", "space_loose_huge", "space_model", "space_horizon_chicken",
+				"space_label_chest_evidence", "double_me_ring", "double_me_mirror", "double_ring_horse", "double_stacked_cow", "double_upside_down_cow", "memory_chest_or_cake", "memory_statue_mannequin", "memory_cow_or_warden", "paradox_scenery_jump", "paradox_point_cake", "paradox_sizes_jump"}) {
+			boolean ran = server.computeOnServer(s -> {
+				var p = s.getPlayerList().getPlayers().getFirst();
+				boolean ok = Director.run(Library.get(id), p);
+				return ok;
+			});
+			context.waitTicks(15);
+			server.runOnServer(s -> io.github.somethingsoff.Triggers.fire(s.getPlayerList().getPlayers().getFirst(), io.github.somethingsoff.Triggers.On.JUMP));
+			context.waitTicks(id.contains("huge") ? 90 : 12);
+			context.takeScreenshot(id);
+			System.out.println("SHOT " + id + " " + (ran ? "ran" : "couldn't run"));
+			type(server, "0");
+			context.waitTicks(4);
+		}
+		context.takeScreenshot("impossible_after");
+		context.runOnClient(mc -> mc.options.renderDistance().set(2));
+		SomethingsOff.failures = 0;
+		List<Prank> all = Library.all().stream().filter(p -> IMPOSSIBLE.contains(p.kind())).toList();
+		int ran = 0;
+		for (int i = 0; i < all.size(); i += 10) {
+			int from = i;
+			ran += server.computeOnServer(s -> {
+				int ok = 0;
+				var p = s.getPlayerList().getPlayers().getFirst();
+				for (Prank prank : all.subList(from, Math.min(from + 10, all.size()))) {
+					ok += Director.run(prank, p) ? 1 : 0;
+				}
+				return ok;
+			});
+			context.waitTicks(3);
+			server.runOnServer(s -> {
+				for (var on : io.github.somethingsoff.Triggers.On.values()) {
+					io.github.somethingsoff.Triggers.fire(s.getPlayerList().getPlayers().getFirst(), on);
+				}
+			});
+			context.waitTicks(5);
+			check(context.computeOnClient(mc -> mc.player != null && mc.player.isAlive() && mc.getConnection() != null), "The game kicked us or we died near " + all.get(i).id());
+			type(server, "0");
+			context.waitTicks(1);
+			boolean normal = false;
+			for (int wait = 0; wait < 20 && !normal; wait++) {
+				normal = context.computeOnClient(mc -> mc.level.tickRateManager().runsNormally() && mc.level.tickRateManager().tickrate() == 20);
+				context.waitTicks(1);
+			}
+			check(normal, "Time didn't go back to normal near " + all.get(i).id());
+		}
+		io.github.somethingsoff.Ctx.hurry = false;
+		System.out.println("IMPOSSIBLE " + ran + " of " + all.size() + " ran in a real game");
+		check(ran > all.size() / 2, "Only " + ran + " of " + all.size() + " could run");
+		check(SomethingsOff.failures == 0, SomethingsOff.failures + " pranks had errors");
+		check(server.computeOnServer(s -> TempMobs.count()) == 0, "Mobs left behind");
+	}
+
 	private static void everything(ClientGameTestContext context, TestServerContext server) {
 		// Absolutely everything, a few at a time.
 		// Scenery doesn't matter here, and drawing it is what takes the time.
 		context.runOnClient(mc -> mc.options.renderDistance().set(2));
 		SomethingsOff.failures = 0;
-		List<Prank> all = List.copyOf(Library.all());
+		List<Prank> all = Library.all().stream().filter(p -> !IMPOSSIBLE.contains(p.kind())).toList();
 		for (int i = 0; i < all.size(); i += 12) {
 			int from = i;
 			server.runOnServer(s -> {

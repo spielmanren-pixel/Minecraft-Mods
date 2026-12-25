@@ -115,6 +115,13 @@ public class ServerTests {
 		helper.assertTrue(same.isEmpty(), "These read the same as another: " + same);
 		helper.assertTrue(Library.all().size() >= 1000, "Only " + Library.all().size());
 		helper.assertTrue(kinds.size() == Kind.values().length, "Some kinds are empty");
+		// The impossible ones are spread evenly.
+		for (int level = 1; level <= 5; level++) {
+			int now = level;
+			long many = Library.all().stream().filter(p -> p.level() == now && EnumSet.of(Kind.MEMORY, Kind.SPACE, Kind.TIME, Kind.PARADOX, Kind.DOUBLE).contains(p.kind())).count();
+			System.out.println("IMPOSSIBLE level " + level + ": " + many);
+			helper.assertTrue(many == 200, "Level " + level + " has " + many + " impossible ones");
+		}
 		helper.succeed();
 	}
 
@@ -227,6 +234,25 @@ public class ServerTests {
 		packets += tryAll(helper, a, b, todo, mid);
 		level.setRainLevel(0);
 		clock(level, clock);
+		// A few of the same thing standing about on the ground, for the ones that move or count.
+		for (String thing : new String[]{"crafting_table", "furnace", "barrel", "short_grass", "torch", "chest", "lantern", "pumpkin", "bookshelf", "campfire", "anvil", "melon", "dandelion", "glass"}) {
+			for (int x = -6; x <= 6; x += 3) {
+				level.setBlock(mid.offset(x, 0, -8), Fx.block(thing).defaultBlockState(), 18);
+			}
+			Set<Prank> some = new java.util.LinkedHashSet<>(todo.stream().filter(p -> p.kind() == Kind.MEMORY).toList());
+			packets += tryAll(helper, a, b, some, mid);
+			todo.removeIf(p -> p.kind() == Kind.MEMORY && !some.contains(p));
+		}
+		for (int x = -6; x <= 6; x += 3) {
+			level.setBlock(mid.offset(x, 0, -8), Blocks.AIR.defaultBlockState(), 18);
+		}
+		for (String mob : new String[]{"horse", "donkey", "skeleton", "squid", "cat", "wolf", "spider"}) {
+			Mob m = (Mob) Fx.mob(mob).create(level, EntitySpawnReason.COMMAND);
+			m.snapTo(mid.getX() - 1.5, mid.getY(), mid.getZ() - 4.5, 0, 0);
+			level.addFreshEntity(m);
+			packets += tryAll(helper, a, b, todo, mid);
+			m.discard();
+		}
 		for (int i = 0; i < items.size() && !todo.isEmpty(); i += 9) {
 			for (int s = 0; s < 9; s++) {
 				ItemStack stack = i + s < items.size() ? new ItemStack(items.get(i + s)) : ItemStack.EMPTY;
@@ -236,7 +262,7 @@ public class ServerTests {
 				a.p.getInventory().setItem(s, stack.copyWithCount(Math.min(30, stack.getMaxStackSize())));
 			}
 			List<ItemStack> before = bag(a.p);
-			todo.stream().filter(p -> EnumSet.of(Kind.ITEM, Kind.LOOKS, Kind.CHAOS, Kind.GERALD, Kind.BLAME, Kind.PARTICLE, Kind.HABIT, Kind.DUO, Kind.ACHIEVEMENT, Kind.SLOWBURN).contains(p.kind())).toList().forEach(p -> {
+			todo.stream().filter(p -> EnumSet.of(Kind.ITEM, Kind.LOOKS, Kind.CHAOS, Kind.GERALD, Kind.BLAME, Kind.PARTICLE, Kind.HABIT, Kind.DUO, Kind.ACHIEVEMENT, Kind.SLOWBURN, Kind.MEMORY).contains(p.kind())).toList().forEach(p -> {
 				if (Director.run(p, a.p)) {
 					todo.remove(p);
 				}
@@ -286,6 +312,7 @@ public class ServerTests {
 		p.setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(p.level().dimension(), mid.offset(20, 0, 12))));
 		p.setRespawnPosition(new ServerPlayer.RespawnConfig(net.minecraft.world.level.storage.LevelData.RespawnData.of(p.level().dimension(), mid.offset(-20, 0, 12), 0, 0), true), false);
 		Triggers.heard(p, "has anyone seen my shovel");
+		Triggers.dig(p, p.level(), mid.offset(3, 1, -5), Blocks.STONE.defaultBlockState());
 		for (int i = 0; i < 1000; i++) {
 			p.setPos(mid.getX() + 0.5 + 12 * Math.cos(i / 40.0), mid.getY(), mid.getZ() + 0.5 + 12 * Math.sin(i / 40.0));
 			Triggers.remember(p);
@@ -381,6 +408,118 @@ public class ServerTests {
 		TempMobs.removeAll();
 		done.clear();
 		return packets;
+	}
+
+	/** Whatever changes behind their back really does change behind their back, and time always starts again. */
+	@GameTest
+	public void nobodySeesItChange(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos at = helper.absolutePos(new BlockPos(0, 0, 0)).offset(0, 140, 0);
+		for (BlockPos pos : BlockPos.betweenClosed(at.offset(-24, -1, -24), at.offset(24, -1, 24))) {
+			level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), 18);
+		}
+		int x = -6;
+		for (String thing : new String[]{"chest", "furnace", "crafting_table", "torch", "barrel", "lantern", "oak_log", "dandelion", "short_grass"}) {
+			level.setBlock(at.offset(x, 0, 9), Fx.block(thing).defaultBlockState(), 18);
+			x += 2;
+		}
+		for (int i = -3; i <= 3; i += 3) {
+			level.setBlock(at.offset(i, 0, 11), Blocks.SHORT_GRASS.defaultBlockState(), 18);
+		}
+		var cow = (Mob) Fx.mob("cow").create(level, EntitySpawnReason.COMMAND);
+		cow.setNoAi(true);
+		cow.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 6.5, 0, 0);
+		level.addFreshEntity(cow);
+		Fake a = join(helper, "Wren", at);
+		List<String> caught = new ArrayList<>();
+		List<String> ran = new ArrayList<>();
+		int worked = 0;
+		try {
+			for (Prank p : Library.all().stream().filter(p -> p.kind() == Kind.MEMORY && !p.id().contains("_faces_") && !p.id().contains("chest_") || p.id().startsWith("time_ages_")).toList()) {
+				a.p.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+				a.p.setXRot(8);
+				a.p.setYRot(0);
+				a.wire.runPendingTasks();
+				a.wire.outboundMessages().clear();
+				if (Director.run(p, a.p)) {
+					boolean statue = p.id().contains("_statue_");
+					ran.add(p.id());
+					if (!statue && changes(a, 60) > 0) {
+						caught.add(p.id());
+					}
+					for (int turn = 0; turn < 3; turn++) {
+						a.p.setYRot(180);
+						if (changes(a, 6) > 0) {
+							worked++;
+							ran.remove(p.id());
+						}
+						a.p.setYRot(0);
+						if (changes(a, 20) > 0) {
+							if (statue) {
+								ran.remove(p.id());
+							} else {
+								caught.add(p.id() + " looking back");
+							}
+						}
+					}
+				}
+				Sched.cleanUp(null);
+				Triggers.clear(null);
+				TempMobs.removeAll();
+			}
+			System.out.println("UNSEEN " + worked + " changes behind their back, caught " + caught + ", never changed " + ran);
+			helper.assertTrue(caught.isEmpty(), "Changed right in front of them: " + caught);
+			helper.assertTrue(worked > 130, "Hardly anything changed: " + worked);
+
+			// Every one that slows or stops time says "back to normal" last, even when it's cut short.
+			int stopped = 0;
+			for (Prank p : Library.of(5, Kind.TIME).stream().filter(p -> p.id().startsWith("time_still_") || p.id().startsWith("time_pace_")).toList()) {
+				a.wire.outboundMessages().clear();
+				if (!Director.run(p, a.p)) {
+					continue;
+				}
+				net.minecraft.network.protocol.game.ClientboundTickingStatePacket last = null;
+				int many = 0;
+				for (int t = 0; t < 40; t++) {
+					Sched.tick();
+				}
+				Sched.cleanUp(null);
+				a.wire.runPendingTasks();
+				for (Object o; (o = a.wire.readOutbound()) != null; ) {
+					if (o instanceof net.minecraft.network.protocol.game.ClientboundTickingStatePacket pace) {
+						last = pace;
+						many++;
+					}
+				}
+				helper.assertTrue(last != null && many > 1 && last.tickRate() == 20 && !last.isFrozen(), p.id() + " left time wrong: " + last);
+				stopped++;
+			}
+			helper.assertTrue(stopped >= 4, "Only " + stopped + " stopped time");
+		} finally {
+			Sched.cleanUp(null);
+			Triggers.clear(null);
+			TempMobs.removeAll();
+			cow.discard();
+			for (BlockPos pos : BlockPos.betweenClosed(at.offset(-24, -1, -24), at.offset(24, 1, 24))) {
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18);
+			}
+			level.getServer().getPlayerList().remove(a.p);
+		}
+		helper.succeed();
+	}
+
+	/** Runs the clock and counts blocks and mobs that changed for this person. */
+	private static int changes(Fake a, int ticks) {
+		int many = 0;
+		for (int t = 0; t < ticks; t++) {
+			Sched.tick();
+		}
+		a.wire.runPendingTasks();
+		for (Object o; (o = a.wire.readOutbound()) != null; ) {
+			many += o instanceof net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket || o instanceof net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket || o instanceof net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket
+					|| o instanceof net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket ? 1 : 0;
+		}
+		return many;
 	}
 
 	/** A prank that can't work right now must do nothing at all, or the picker piles up lots at once while it looks for one that can. */

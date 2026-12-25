@@ -133,7 +133,7 @@ public final class Words {
 	}
 
 	/** A sign with something written on it, that they can see the front of. */
-	private static SignBlockEntity sign(Ctx c, boolean now) {
+	static SignBlockEntity sign(Ctx c, boolean now) {
 		List<BlockPos> all = c.seen(s -> s.getBlock() instanceof SignBlock).stream().filter(pos -> c.level.getBlockEntity(pos) instanceof SignBlockEntity sign
 				&& sign.getText(SignTextSlot.FRONT).hasMessage(false) && sign.getSlotPlayerIsFacing(c.p) == SignTextSlot.FRONT).toList();
 		List<BlockPos> front = c.onScreen(all);

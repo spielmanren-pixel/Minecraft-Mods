@@ -62,6 +62,11 @@ final class Look {
 			case SLOWBURN -> "Slow burns";
 			case CHAOS -> "Chaos";
 			case GERALD -> "Gerald";
+			case MEMORY -> "When they look away";
+			case SPACE -> "Impossible places";
+			case TIME -> "Time goes wrong";
+			case PARADOX -> "Cause and effect";
+			case DOUBLE -> "Doubles";
 			case WALKER -> "Walkers";
 			case HABIT -> "Things they do";
 			case PLACE -> "Places";

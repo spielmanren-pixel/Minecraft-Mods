@@ -73,6 +73,11 @@ public final class Library {
 			Games.add();
 			Duos.add();
 			Stories.add();
+			Memory.add();
+			Space.add();
+			Time.add();
+			Paradox.add();
+			Doubles.add();
 			Tuning.unused().forEach(id -> PROBLEMS.add("the tuning table has " + id + ", which isn't a prank"));
 		}
 	}

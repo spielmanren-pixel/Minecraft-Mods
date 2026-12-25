@@ -1,5 +1,7 @@
 package io.github.somethingsoff;
 
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.BlockPos;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -83,6 +85,47 @@ public final class Triggers {
 	public record Spot(Level world, Vec3 at) {
 	}
 
+	/** Something they did, and where and when. */
+	public record Did(On on, Level world, Vec3 at, long when) {
+	}
+
+	/** A block they broke, and when. */
+	public record Dug(Level world, BlockPos pos, BlockState was, long when) {
+	}
+
+	private static final Map<UUID, ArrayDeque<Did>> JOURNAL = new HashMap<>();
+	private static final Map<UUID, ArrayDeque<Dug>> DUG = new HashMap<>();
+
+	/** What they've done lately, oldest first. */
+	public static List<Did> journal(UUID who) {
+		return List.copyOf(JOURNAL.getOrDefault(who, new ArrayDeque<>()));
+	}
+
+	/** The blocks they've broken lately, oldest first. */
+	public static List<Dug> dug(UUID who) {
+		return List.copyOf(DUG.getOrDefault(who, new ArrayDeque<>()));
+	}
+
+	public static long now() {
+		return now;
+	}
+
+	public static void dig(Player player, Level level, BlockPos pos, BlockState was) {
+		var all = DUG.computeIfAbsent(player.getUUID(), u -> new ArrayDeque<>());
+		all.addLast(new Dug(level, pos.immutable(), was, now));
+		if (all.size() > 120) {
+			all.removeFirst();
+		}
+	}
+
+	private static void note(Player player, On on) {
+		var all = JOURNAL.computeIfAbsent(player.getUUID(), u -> new ArrayDeque<>());
+		all.addLast(new Did(on, player.level(), player.position(), now));
+		if (all.size() > 200) {
+			all.removeFirst();
+		}
+	}
+
 	public static List<Spot> trail(UUID who) {
 		return List.copyOf(TRAILS.getOrDefault(who, new ArrayDeque<>()));
 	}
@@ -132,10 +175,15 @@ public final class Triggers {
 		clear(null);
 		WAS.clear();
 		TRAILS.clear();
+		JOURNAL.clear();
+		DUG.clear();
 		SAID.clear();
 	}
 
 	public static void fire(Player player, On on) {
+		if (player instanceof ServerPlayer) {
+			note(player, on);
+		}
 		List<Armed> list = player instanceof ServerPlayer ? ARMED.get(player.getUUID()) : null;
 		if (list == null || list.isEmpty()) {
 			return;
@@ -182,6 +230,7 @@ public final class Triggers {
 
 	static void register() {
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
+			dig(player, level, pos, state);
 			fire(player, On.BREAK);
 			if (state.is(BlockTags.ORES)) {
 				fire(player, On.ORE);

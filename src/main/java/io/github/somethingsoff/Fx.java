@@ -159,7 +159,28 @@ public final class Fx {
 			e.setYHeadRot(e.getYRot());
 		}
 		setup.accept(e);
-		send(c.p, new ClientboundAddEntityPacket(e.getId(), e.getUUID(), at.x, at.y, at.z, e.getXRot(), e.getYRot(), type, 0, Vec3.ZERO, e.getYHeadRot()));
+		appear(c, e);
+		c.undo(ticks, n -> send(n.p, new ClientboundRemoveEntitiesPacket(e.getId())));
+		c.repeat(3, ticks, n -> {
+			double away = n.p.position().distanceTo(e.position());
+			// Goes when their back is turned if possible, or when they get really close.
+			if (away < vanishWithin * 0.6 || away < vanishWithin && !n.looking(e.position())) {
+				send(n.p, new ClientboundRemoveEntitiesPacket(e.getId()));
+				return false;
+			}
+			if (e instanceof LivingEntity && stares) {
+				face(e, n.p.getEyePosition());
+				turn(n.p, e);
+			}
+			return true;
+		});
+		return e;
+	}
+
+	/** Shows them something that only exists for them. */
+	private static void appear(Ctx c, Entity e) {
+		Vec3 at = e.position();
+		send(c.p, new ClientboundAddEntityPacket(e.getId(), e.getUUID(), at.x, at.y, at.z, e.getXRot(), e.getYRot(), e.getType(), 0, Vec3.ZERO, e.getYHeadRot()));
 		var data = e.getEntityData().getNonDefaultValues();
 		if (data != null) {
 			send(c.p, new ClientboundSetEntityDataPacket(e.getId(), data));
@@ -176,21 +197,52 @@ public final class Fx {
 				send(c.p, new ClientboundSetEquipmentPacket(e.getId(), worn));
 			}
 		}
-		c.undo(ticks, n -> send(n.p, new ClientboundRemoveEntitiesPacket(e.getId())));
-		c.repeat(3, ticks, n -> {
-			double away = n.p.position().distanceTo(e.position());
-			// Goes when their back is turned if possible, or when they get really close.
-			if (away < vanishWithin * 0.6 || away < vanishWithin && !n.looking(e.position())) {
-				send(n.p, new ClientboundRemoveEntitiesPacket(e.getId()));
-				return false;
+	}
+
+	/** Takes a ghost away early. */
+	public static void gone(ServerPlayer p, Entity e) {
+		send(p, new ClientboundRemoveEntitiesPacket(e.getId()));
+	}
+
+	/** Hides a real mob from one person. It carries on as normal for everybody else. */
+	public static void hide(Ctx c, Entity real, int ticks) {
+		gone(c.p, real);
+		c.undo(ticks, n -> unhide(n.p, real));
+	}
+
+	public static void unhide(ServerPlayer p, Entity real) {
+		if (!real.isRemoved() && real.level() == p.level()) {
+			var tracked = p.level().getChunkSource().chunkMap.entityMap.get(real.getId());
+			if (tracked != null) {
+				gone(p, real);
+				tracked.serverEntity.sendPairingData(p, packet -> send(p, packet));
 			}
-			if (e instanceof LivingEntity && stares) {
-				face(e, n.p.getEyePosition());
-				turn(n.p, e);
-			}
-			return true;
-		});
-		return e;
+		}
+	}
+
+	/** Tells them about whatever has changed on a ghost since last time. */
+	public static void update(ServerPlayer p, Entity e) {
+		var changed = e.getEntityData().packDirty();
+		if (changed != null) {
+			send(p, new ClientboundSetEntityDataPacket(e.getId(), changed));
+		}
+	}
+
+	/** Turns a real mob's head for one person. The next time it really moves its head it's right again. */
+	public static void headTo(ServerPlayer p, Entity real, Vec3 at) {
+		Vec3 d = at.subtract(real.getEyePosition());
+		send(p, new ClientboundRotateHeadPacket(real, (byte) (Math.toDegrees(Math.atan2(-d.x, d.z)) * 256 / 360)));
+	}
+
+	// ---- time
+
+	/** How fast the game runs on their computer. 20 is normal. Frozen stops everything but people. */
+	public static void pace(ServerPlayer p, float rate, boolean frozen) {
+		send(p, new ClientboundTickingStatePacket(rate, frozen));
+	}
+
+	public static void realPace(ServerPlayer p) {
+		send(p, ClientboundTickingStatePacket.from(p.level().getServer().tickRateManager()));
 	}
 
 	/** Something right behind them, keeping up if they walk on, until they turn round and catch a glimpse of it. */

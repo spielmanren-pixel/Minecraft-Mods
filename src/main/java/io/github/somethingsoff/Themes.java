@@ -17,7 +17,8 @@ public final class Themes {
 		words("farmyard", "\\b(chicken|gerald|egg|cow|pig|sheep|goat|horse|llama|rabbit|crop|hen|rooster|moo)s?\\b");
 		words("musical", "\\b(tune|note|notes|music|song|band|piano|bell|chime|drum|trumpet|trombone|lullaby|flute|harp|jingle|hum|scale|sing|sung|choir|orchestra|performed|xylophone|guitar|ode to joy|disco|dance|dancer|conga|doorbell)s?\\b");
 		words("neighbours", "villager|neighbour|next door|upstairs|downstairs|postman|visitor|trader|someone|somebody|footstep|steps|knock|\\b(door|chest|barrel|gate|trapdoor|house|floorboard)\\b");
-		kinds("glitch", EnumSet.of(Kind.BLOCK, Kind.ITEM, Kind.BODY, Kind.SCREEN, Kind.MENU, Kind.SKY, Kind.LOOKS, Kind.TEXT));
+		kinds("glitch", EnumSet.of(Kind.BLOCK, Kind.ITEM, Kind.BODY, Kind.SCREEN, Kind.MENU, Kind.SKY, Kind.LOOKS, Kind.TEXT, Kind.MEMORY, Kind.TIME));
+		kinds("impossible", EnumSet.of(Kind.MEMORY, Kind.SPACE, Kind.TIME, Kind.PARADOX, Kind.DOUBLE));
 		kinds("people", EnumSet.of(Kind.BLAME, Kind.DUO, Kind.HABIT, Kind.STEPS));
 		kinds("interactive", EnumSet.of(Kind.GAME, Kind.REACTION, Kind.PATTERN, Kind.MOMENT));
 	}

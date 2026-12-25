@@ -187,6 +187,11 @@ public final class Ctx {
 		return facing(at) && clear(at);
 	}
 
+	/** Whatever is at this spot is on their screen, even if it's solid all the way through. */
+	public boolean glimpses(Vec3 at) {
+		return facing(at) && sees(BlockPos.containing(at));
+	}
+
 	public boolean inView(Entity e) {
 		return facing(e.position().add(0, e.getBbHeight() / 2, 0)) && sees(e);
 	}
