@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "friendsmod",
+	"version": "${version}",
+	"name": "Friends Mod (placeholder)",
+	"description": "Blank for now.",
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["io.github.friendsmod.FriendsMod"],
+		"client": ["io.github.friendsmod.client.FriendsModClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
