@@ -3,11 +3,10 @@ plugins {
 }
 
 loom {
-	splitEnvironmentSourceSets()
+	accessWidenerPath = file('src/main/resources/somethingsoff.accesswidener')
 	mods {
-		"friendsmod" {
+		"somethingsoff" {
 			sourceSet sourceSets.main
-			sourceSet sourceSets.client
 		}
 	}
 }
@@ -15,7 +14,7 @@ loom {
 fabricApi {
 	configureTests {
 		createSourceSet = true
-		modId = "friendsmod-test"
+		modId = "somethingsoff-test"
 		eula = true
 	}
 }

@@ -1,14 +1,15 @@
 {
 	"schemaVersion": 1,
-	"id": "friendsmod",
+	"id": "somethingsoff",
 	"version": "${version}",
-	"name": "Friends Mod (placeholder)",
-	"description": "Blank for now.",
+	"name": "Something's Off",
+	"description": "Host-only harmless pranks. Only the person hosting the world needs this.",
 	"license": "MIT",
 	"environment": "*",
+	"mixins": ["somethingsoff.mixins.json"],
+	"accessWidener": "somethingsoff.accesswidener",
 	"entrypoints": {
-		"main": ["io.github.friendsmod.FriendsMod"],
-		"client": ["io.github.friendsmod.client.FriendsModClient"]
+		"main": ["io.github.somethingsoff.SomethingsOff"]
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",

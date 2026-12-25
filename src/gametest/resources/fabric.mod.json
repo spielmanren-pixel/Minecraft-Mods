@@ -1,10 +1,10 @@
 {
 	"schemaVersion": 1,
-	"id": "friendsmod-test",
+	"id": "somethingsoff-test",
 	"version": "1.0.0",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-gametest": ["io.github.friendsmod.test.ServerTests"],
-		"fabric-client-gametest": ["io.github.friendsmod.test.ClientTests"]
+		"fabric-gametest": ["io.github.somethingsoff.test.ServerTests"],
+		"fabric-client-gametest": ["io.github.somethingsoff.test.ClientTests"]
 	}
 }

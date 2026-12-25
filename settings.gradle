@@ -10,4 +10,4 @@ pluginManagement {
 }
 
 // Should match your modid
-rootProject.name = 'friends-mod'
+rootProject.name = 'somethings-off'
