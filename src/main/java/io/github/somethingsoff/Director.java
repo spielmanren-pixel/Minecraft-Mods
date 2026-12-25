@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -43,6 +44,12 @@ public final class Director {
 		CALM.clear();
 		autoUntil = 0;
 		ticks = 0;
+	}
+
+	/** Forgets which pranks have been used. */
+	public static void freshDecks() {
+		DECKS.clear();
+		RECENT.clear();
 	}
 
 	public static boolean allowed(ServerPlayer p) {
@@ -133,6 +140,12 @@ public final class Director {
 		return !Settings.get().banned.contains(prank.id()) && (only != null || Themes.suits(Settings.get().theme, prank));
 	}
 
+	private static Deque<Prank> deck(int level, Kind kind) {
+		List<Prank> fresh = new ArrayList<>(Library.of(level, kind));
+		Collections.shuffle(fresh, RANDOM);
+		return new ArrayDeque<>(fresh);
+	}
+
 	/** Picks something fresh from this level that works right now. */
 	public static Prank surprise(int level, Kind only, ServerPlayer p) {
 		if (!allowed(p)) {
@@ -145,20 +158,30 @@ public final class Director {
 				kinds.add(k);
 			}
 		}
-		Collections.shuffle(kinds, RANDOM);
-		kinds.sort((a, b) -> Boolean.compare(RECENT.contains(a), RECENT.contains(b)));
-		if (level == 5 && RANDOM.nextInt(3) == 0 && kinds.remove(Kind.ACHIEVEMENT)) {
-			kinds.addFirst(Kind.ACHIEVEMENT);
-		}
 		Map<Kind, Deque<Prank>> decks = DECKS.computeIfAbsent(level, l -> new EnumMap<>(Kind.class));
+		// Kinds with more left come up more often, but not by as much as they're bigger. So nothing takes over,
+		// and the little kinds last instead of all being used up at the start.
+		Map<Kind, Double> order = new EnumMap<>(Kind.class);
+		for (Kind kind : kinds) {
+			long left = decks.computeIfAbsent(kind, k -> deck(level, k)).stream().filter(prank -> fits(prank, only)).count();
+			order.put(kind, left == 0 ? Double.MAX_VALUE : -Math.log(1 - RANDOM.nextDouble()) / Math.sqrt(left));
+		}
+		kinds.sort(Comparator.comparing((Kind k) -> RECENT.contains(k)).thenComparing(order::get));
+		// Level 5 is mostly the two loudest kinds, and they never run dry.
+		int roll = level == 5 && only == null ? RANDOM.nextInt(6) : 6;
+		Kind loud = roll < 2 ? Kind.ACHIEVEMENT : roll == 2 ? Kind.CHAOS : null;
+		if (loud != null && kinds.remove(loud)) {
+			kinds.addFirst(loud);
+			if (decks.get(loud).stream().noneMatch(prank -> fits(prank, null))) {
+				decks.put(loud, deck(level, loud));
+			}
+		}
 		// A kind that has run out waits until the others have too, so the small ones don't keep coming round.
 		for (boolean refill : new boolean[]{false, true}) {
 			for (Kind kind : kinds) {
 				Deque<Prank> deck = decks.get(kind);
-				if (deck == null || refill && deck.stream().noneMatch(prank -> fits(prank, only))) {
-					List<Prank> fresh = new ArrayList<>(Library.of(level, kind));
-					Collections.shuffle(fresh, RANDOM);
-					deck = new ArrayDeque<>(fresh);
+				if (refill && deck.stream().noneMatch(prank -> fits(prank, only))) {
+					deck = deck(level, kind);
 					decks.put(kind, deck);
 				}
 				// Things that need, say, birch planks nearby go to the back of the deck until there are some.

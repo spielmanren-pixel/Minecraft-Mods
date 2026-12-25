@@ -568,6 +568,71 @@ public class ServerTests {
 		helper.succeed();
 	}
 
+	/**
+	 * Long sessions at each level, for someone at an ordinary base with a friend, animals and a full hotbar.
+	 * No kind takes over, early or late. Several sessions are added up, so luck doesn't decide it.
+	 */
+	@GameTest
+	public void balance(GameTestHelper helper) {
+		int sessions = 5;
+		var level = helper.getLevel();
+		BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+		Fake a = join(helper, "Bea", at);
+		Fake b = join(helper, "Abe", at.offset(3, 0, 0));
+		String[] items = {"stone_pickaxe", "iron_sword", "torch", "bread", "oak_planks", "cobblestone", "coal", "iron_ingot", "bucket"};
+		for (int i = 0; i < items.length; i++) {
+			a.p.getInventory().setItem(i, new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(items[i]))));
+		}
+		String[] blocks = {"grass_block", "stone", "cobblestone", "oak_log", "oak_planks", "andesite", "gravel", "chest", "furnace", "crafting_table", "oak_sign", "birch_leaves", "oak_fence_gate", "lever", "oak_trapdoor", "white_wool", "glass", "barrel"};
+		List<BlockPos> built = new ArrayList<>();
+		for (int i = 0; i < blocks.length; i++) {
+			BlockPos pos = at.offset(i % 6 - 2, 0, 3 + i / 6 * 2);
+			level.setBlock(pos, BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(blocks[i])).defaultBlockState(), 18);
+			built.add(pos);
+		}
+		List<net.minecraft.world.entity.Entity> animals = new ArrayList<>();
+		for (String name : new String[]{"cow", "sheep", "chicken", "pig"}) {
+			animals.add(BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(name)).spawn(level, at.offset(-3, 0, animals.size()), EntitySpawnReason.COMMAND));
+		}
+		List<String> wrong = new ArrayList<>();
+		for (int l = 1; l <= 5; l++) {
+			List<Map<Kind, Integer>> halves = List.of(new java.util.EnumMap<>(Kind.class), new java.util.EnumMap<>(Kind.class));
+			int repeats = 0;
+			for (int session = 0; session < sessions; session++) {
+				Director.freshDecks();
+				Set<String> seen = new HashSet<>();
+				for (int i = 0; i < 200; i++) {
+					Prank p = Director.surprise(l, null, a.p);
+					helper.assertTrue(p != null, "Nothing to do at level " + l);
+					halves.get(i / 100).merge(p.kind(), 1, Integer::sum);
+					repeats += seen.add(p.id()) ? 0 : 1;
+					Sched.cleanUp(null);
+					Triggers.clear(null);
+					TempMobs.removeAll();
+				}
+			}
+			for (int half = 0; half < 2; half++) {
+				Map<Kind, Integer> percent = halves.get(half);
+				percent.replaceAll((k, n) -> Math.round(n / (float) sessions));
+				System.out.println("BALANCE " + l + (half == 0 ? " early " : " late ") + percent);
+				for (var e : percent.entrySet()) {
+					boolean loud = l == 5 && (e.getKey() == Kind.ACHIEVEMENT || e.getKey() == Kind.CHAOS);
+					if (e.getValue() > (loud ? 40 : 18)) {
+						wrong.add("level " + l + (half == 0 ? " early " : " late ") + e);
+					}
+				}
+			}
+			System.out.println("BALANCE " + l + " repeats " + repeats);
+		}
+		Director.freshDecks();
+		animals.forEach(net.minecraft.world.entity.Entity::discard);
+		built.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18));
+		level.getServer().getPlayerList().remove(a.p);
+		level.getServer().getPlayerList().remove(b.p);
+		helper.assertTrue(wrong.isEmpty(), "Too much of one kind: " + wrong);
+		helper.succeed();
+	}
+
 	/** None at 1 to 3, a few at 4, lots at 5. And auto starts gently whatever was set before. */
 	@GameTest
 	public void achievementsAndAuto(GameTestHelper helper) {
