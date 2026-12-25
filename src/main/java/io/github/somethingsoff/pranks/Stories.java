@@ -18,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** Little plays in several scenes, spread over ten minutes to an hour. */
 public final class Stories {
@@ -27,6 +28,9 @@ public final class Stories {
 	@SafeVarargs
 	private static void story(int level, String id, String text, double minutesApart, Consumer<Ctx>... scenes) {
 		Library.add(level, Kind.STORY, id, text, c -> {
+			if (id.contains("storm") && !Skies.DRY.test(c)) {
+				return false;
+			}
 			for (int i = 0; i < scenes.length; i++) {
 				// Never quite on the beat, so nobody spots the timing.
 				int wait = (int) (i * minutesApart * 1200) + (i == 0 ? 1 : c.rnd.nextInt(400) + 1);
@@ -42,12 +46,17 @@ public final class Stories {
 	}
 
 	private static Consumer<Ctx> see(String mob, double angle, int near, int far, int seconds, double gone, Consumer<Entity> setup) {
-		return n -> {
-			Vec3 at = n.standing(angle, 45, near, far);
-			if (at != null) {
-				Fx.ghost(n, Fx.mob(mob), at, seconds * 20, gone, true, setup);
-			}
-		};
+		return n -> soon(n, 12, m -> {
+			Vec3 at = m.standing(angle, 45, near, far);
+			return at != null && Fx.ghost(m, Fx.mob(mob), at, seconds * 20, gone, true, setup) != null;
+		});
+	}
+
+	/** If there's nowhere they'd see it just now, it tries again every ten seconds, so a story doesn't lose its middle. */
+	private static void soon(Ctx n, int tries, Predicate<Ctx> scene) {
+		if (!scene.test(n) && tries > 0) {
+			n.later(200, m -> soon(m, tries - 1, scene));
+		}
 	}
 
 	private static Consumer<Ctx> see(String mob, double angle, int near, int far, int seconds, double gone) {
@@ -60,12 +69,14 @@ public final class Stories {
 	}
 
 	private static Consumer<Ctx> put(String block, int near, int far) {
-		return n -> {
-			Vec3 at = n.standing(0, 70, near, far);
-			if (at != null && n.level.getBlockState(BlockPos.containing(at)).isAir()) {
-				Fx.fakeBlock(n, BlockPos.containing(at), Fx.block(block).defaultBlockState(), 2400, true);
+		return n -> soon(n, 12, m -> {
+			Vec3 at = m.standing(0, 70, near, far);
+			if (at == null || !m.level.getBlockState(BlockPos.containing(at)).isAir()) {
+				return false;
 			}
-		};
+			Fx.fakeBlock(m, BlockPos.containing(at), Fx.block(block).defaultBlockState(), 2400, true);
+			return true;
+		});
 	}
 
 	private static Consumer<Ctx> toast(String icon, String words) {

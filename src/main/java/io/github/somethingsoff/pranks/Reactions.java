@@ -107,7 +107,11 @@ public final class Reactions {
 
 		// Small physical answers.
 		wait(1, On.LAND, "dust", "a little extra dust when they land", 3, n -> Fx.puff(n.p, ParticleTypes.POOF, n.p.position(), 0.2, 2));
-		wait(1, On.OPEN, "blink", "the next menu flickers as it opens", 1, n -> n.p.containerMenu.sendAllDataToRemote());
+		Library.add(1, Kind.REACTION, "blink", "the next chest flickers as it opens", c -> {
+			Triggers.attempt(c, On.OPEN, 1, 30, n -> n.p.containerMenu != n.p.inventoryMenu && n.p.containerMenu.slots.size() >= 63
+					&& n.p.containerMenu.slots.stream().limit(n.p.containerMenu.slots.size() - 36).anyMatch(s -> s.hasItem()) && Items.blank(n, 3));
+			return true;
+		});
 		wait(2, On.SLOT, "overshoot", "their next slot change goes one too far", 1, n -> {
 			int slot = (n.p.getInventory().getSelectedSlot() + 1) % 9;
 			n.p.getInventory().setSelectedSlot(slot);
@@ -136,7 +140,10 @@ public final class Reactions {
 		hear(3, "bruh", "a cow sighs if they type \"bruh\"", n -> Fx.play(n.p, "entity.cow.ambient", n.offset(180, 4, 0), 0.6f, 0.7f));
 		hear(4, "hear", "silence, then a knock, if they type \"hear\"", n -> n.later(30, m -> Fx.play(m.p, "entity.zombie.attack_wooden_door", m.offset(180, 4, 1), 0.5f, 1.8f)));
 		hear(4, "who", "a villager says \"hmm\" if they type \"who\"", n -> Fx.play(n.p, "entity.villager.no", n.offset(180, 2, 1), 0.7f, 0.9f));
-		hear(4, "glitch", "their screen twitches if they type \"glitch\"", n -> Fx.sky(n.p, 11000));
+		hear(4, "glitch", "their screen twitches if they type \"glitch\"", n -> {
+			Fx.look(n.p, 6, 2);
+			n.later(3, m -> Fx.look(m.p, -6, -2));
+		});
 		hear(4, "mod", "a slow clap of slimes if they type \"mod\"", n -> {
 			for (int i = 0; i < 4; i++) {
 				n.later(1 + i * 14, m -> Fx.play(m.p, "entity.slime.squish", m.offset(180, 4, 1), 0.6f, 1));

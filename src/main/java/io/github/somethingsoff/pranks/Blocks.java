@@ -126,7 +126,6 @@ public final class Blocks {
 			new Switch(1, "plate down", "a pressure plate looks stepped on", BlockStateProperties.POWERED, true, "pressure_plate"),
 			new Switch(1, "lantern hangs", "a lantern floats instead of sitting", BlockStateProperties.HANGING, true, "lantern"),
 			new Switch(1, "snowy", "one grass block looks snowy", BlockStateProperties.SNOWY, true, "grass_block"),
-			new Switch(1, "jukebox", "a jukebox looks like it has a record in", BlockStateProperties.HAS_RECORD, true, "jukebox"),
 			new Switch(1, "piston", "a piston looks extended", BlockStateProperties.EXTENDED, true, "piston"),
 			new Switch(1, "bottle", "a brewing stand grows a bottle", BlockStateProperties.HAS_BOTTLE_0, true, "brewing_stand"),
 			new Switch(2, "books", "a chiseled bookshelf gains a book", BlockStateProperties.SLOT_0_OCCUPIED, true, "chiseled_bookshelf"),
@@ -168,48 +167,52 @@ public final class Blocks {
 		}
 		for (Switch s : SWITCHES) {
 			Library.add(s.level, Kind.GADGET, s.id, s.text + " until they get close", c -> {
-				BlockPos pos = c.any(c.findAll(b -> b.hasProperty(s.property) && b.getValue(s.property) != s.to
-						&& net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b.getBlock()).getPath().endsWith(s.only)));
+				BlockPos pos = c.pick(b -> b.hasProperty(s.property) && b.getValue(s.property) != s.to
+						&& net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b.getBlock()).getPath().endsWith(s.only));
 				return pos != null && two(c, pos, c.level.getBlockState(pos).setValue(s.property, s.to), c.between(800, 1600));
 			});
 		}
-		number(2, "crop grows", "a crop looks fully grown", BlockStateProperties.AGE_7, 7);
-		number(2, "crop shrinks", "a crop looks freshly planted", BlockStateProperties.AGE_7, 0);
-		number(1, "farmland dries", "farmland looks dry", BlockStateProperties.MOISTURE, 0);
-		number(2, "cake bitten", "a cake has a bite out of it", BlockStateProperties.BITES, 2);
-		number(1, "note", "a note block is on another note", BlockStateProperties.NOTE, 13);
-		number(1, "cane", "sugar cane is a different age", BlockStateProperties.AGE_15, 9);
-		number(2, "honey", "a hive looks full of honey", BlockStateProperties.LEVEL_HONEY, 5);
-		number(3, "composter", "a composter looks full", BlockStateProperties.LEVEL_COMPOSTER, 7);
-		number(2, "candles", "a candle has company", BlockStateProperties.CANDLES, 3);
-		number(1, "sign turns", "a sign is slightly turned", BlockStateProperties.ROTATION_16, 3);
+		number(2, "crop grows", "a crop looks fully grown", BlockStateProperties.AGE_7, 7, n -> n < 7);
+		number(2, "crop shrinks", "a crop looks freshly planted", BlockStateProperties.AGE_7, 0, n -> n > 1);
+		number(1, "farmland dries", "farmland looks dry", BlockStateProperties.MOISTURE, 0, n -> n == 7);
+		number(2, "cake bitten", "a cake has a bite out of it", BlockStateProperties.BITES, 2, n -> n < 2);
+		number(2, "honey", "a hive looks full of honey", BlockStateProperties.LEVEL_HONEY, 5, n -> n < 5);
+		number(3, "composter", "a composter looks full", BlockStateProperties.LEVEL_COMPOSTER, 7, n -> n < 7);
+		number(2, "candles", "a candle has company", BlockStateProperties.CANDLES, 3, n -> n < 3);
+		number(1, "sign turns", "a sign is slightly turned", BlockStateProperties.ROTATION_16, 3, n -> n != 3);
 
 		lid(1, "chest lid", "a chest opens by itself for a moment", b -> b.getBlock() instanceof ChestBlock, 14);
 		lid(2, "chest stays open", "a chest stays open for ten seconds", b -> b.getBlock() instanceof ChestBlock, 200);
 		lid(1, "ender lid", "an ender chest opens by itself for a moment", b -> b.getBlock() instanceof EnderChestBlock, 14);
 		lid(1, "shulker lid", "a shulker box peeks open", b -> b.getBlock() instanceof ShulkerBoxBlock, 10);
 		Library.add(1, Kind.GADGET, "barrel", "a barrel opens by itself for a moment", c -> {
-			BlockPos pos = c.any(c.findAll(b -> b.getBlock() instanceof BarrelBlock));
+			BlockPos pos = c.pickNow(b -> b.getBlock() instanceof BarrelBlock && !b.getValue(BlockStateProperties.OPEN));
 			if (pos != null) {
 				Fx.fakeBlock(c, pos, c.level.getBlockState(pos).setValue(BlockStateProperties.OPEN, true), 20, false);
 			}
 			return pos != null;
 		});
 		Library.add(4, Kind.GADGET, "all lids", "every chest nearby opens at once, silently", c -> {
-			List<BlockPos> all = c.findAll(b -> b.getBlock() instanceof ChestBlock);
+			List<BlockPos> all = c.seen(b -> b.getBlock() instanceof ChestBlock);
+			if (all.size() < 2 || c.onScreen(all).isEmpty()) {
+				return false;
+			}
 			all.forEach(pos -> lidNow(c, pos, 30));
-			return all.size() > 1;
+			return true;
 		});
 		Library.add(4, Kind.GADGET, "all doors", "every door nearby swaps open and shut for a second", c -> {
 			List<BlockPos> all = c.findAll(b -> b.hasProperty(BlockStateProperties.OPEN) && b.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF));
+			if (c.pickNow(b -> b.hasProperty(BlockStateProperties.OPEN) && b.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) == null) {
+				return false;
+			}
 			all.forEach(pos -> Fx.fakeBlock(c, pos, c.level.getBlockState(pos).cycle(BlockStateProperties.OPEN), 20, false));
-			return !all.isEmpty();
+			return true;
 		});
 
 		for (int crack = 1; crack <= 9; crack++) {
 			int stage = crack;
 			Library.add(crack < 4 ? 1 : crack < 8 ? 2 : 3, Kind.BLOCK, "crack " + crack, "a block nearby is " + crack + "0% cracked", c -> {
-				BlockPos pos = c.any(c.findAll(BlockState::isSolidRender));
+				BlockPos pos = c.pickNow(BlockState::isSolidRender);
 				if (pos == null) {
 					return false;
 				}
@@ -220,7 +223,7 @@ public final class Blocks {
 			});
 		}
 		Library.add(4, Kind.BLOCK, "mined by nobody", "a block slowly cracks as if someone invisible is mining it, then stops", c -> {
-			BlockPos pos = c.any(c.findAll(BlockState::isSolidRender));
+			BlockPos pos = c.pickNow(BlockState::isSolidRender);
 			if (pos == null) {
 				return false;
 			}
@@ -260,9 +263,10 @@ public final class Blocks {
 		particles();
 	}
 
-	private static void number(int level, String id, String text, IntegerProperty property, int to) {
+	/** {@code which} leaves out the values that look the same as {@code to} already. */
+	private static void number(int level, String id, String text, IntegerProperty property, int to, java.util.function.IntPredicate which) {
 		Library.add(level, Kind.GADGET, id, text + " until they get close", c -> {
-			BlockPos pos = c.any(c.findAll(b -> b.hasProperty(property) && b.getValue(property) != to));
+			BlockPos pos = c.pick(b -> b.hasProperty(property) && which.test(b.getValue(property)));
 			return pos != null && two(c, pos, c.level.getBlockState(pos).setValue(property, to), 1200);
 		});
 	}
@@ -275,7 +279,7 @@ public final class Blocks {
 
 	private static void lid(int level, String id, String text, Predicate<BlockState> which, int ticks) {
 		Library.add(level, Kind.GADGET, id, text, c -> {
-			BlockPos pos = c.any(c.findAll(which));
+			BlockPos pos = c.pickNow(which);
 			if (pos != null) {
 				lidNow(c, pos, ticks);
 			}
@@ -283,9 +287,13 @@ public final class Blocks {
 		});
 	}
 
+	private static BlockPos blink(Ctx c, int ticks, Predicate<BlockState> which) {
+		return ticks > 100 ? c.pick(which) : c.pickNow(which);
+	}
+
 	private static void blink(int level, String id, String text, int ticks, Predicate<BlockState> which) {
 		Library.add(level, Kind.BLOCK, "gone " + id, text, c -> {
-			BlockPos pos = c.any(c.findAll(b -> which.test(b) && !b.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)));
+			BlockPos pos = blink(c, ticks, b -> which.test(b) && !b.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF));
 			if (pos != null) {
 				Fx.fakeBlock(c, pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), ticks, ticks > 100);
 			}
@@ -341,7 +349,7 @@ public final class Blocks {
 			}
 		}
 		Library.add(3, Kind.PARTICLE, "block smokes", "one block nearby smokes a little", c -> {
-			BlockPos pos = c.any(c.findAll(BlockState::isSolidRender));
+			BlockPos pos = c.pickNow(BlockState::isSolidRender);
 			if (pos == null) {
 				return false;
 			}

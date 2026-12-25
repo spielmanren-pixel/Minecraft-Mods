@@ -24,8 +24,10 @@ public final class Duos {
 	/** {@code within} of 0 means anywhere. Both people have to be up for being pranked. */
 	private static void duo(int level, String id, String text, double within, BiPredicate<Ctx, Ctx> act) {
 		Library.add(level, Kind.DUO, id, text, c -> {
+			// How they look to each other only matters if they can see each other.
+			boolean looks = id.startsWith("both") || id.equals("held swap");
 			ServerPlayer friend = c.any(c.friends().stream().filter(Director::allowed)
-					.filter(f -> within <= 0 || f.level() == c.level && f.distanceTo(c.p) < within).toList());
+					.filter(f -> within <= 0 || f.level() == c.level && f.distanceTo(c.p) < within && (!looks || c.sees(f))).toList());
 			return friend != null && act.test(c, new Ctx(friend));
 		});
 	}
@@ -75,11 +77,11 @@ public final class Duos {
 		for (String line : LINKS.strip().split("\n")) {
 			String[] a = line.split("\\|");
 			On on = On.valueOf(a[1]);
-			duo(Integer.parseInt(a[0]), "linked " + a[1] + " " + a[2], "for 5 minutes, now and then when a friend happens to " + on.text + ", only they hear: " + nice(a[2]), 40, (c, f) -> {
+			duo(Integer.parseInt(a[0]), "linked " + a[1] + " " + a[2], "for 5 minutes, now and then when a friend happens to " + on.text + ", only they hear, if they're close enough: " + nice(a[2]), 40, (c, f) -> {
 				UUID hears = c.id();
 				Triggers.arm(f, on, 40, 5, n -> {
 					ServerPlayer p = n.server.getPlayerList().getPlayer(hears);
-					if (p != null && p.level() == n.level && Director.allowed(p) && n.rnd.nextInt(4) == 0) {
+					if (p != null && p.level() == n.level && p.distanceTo(n.p) < 14 && Director.allowed(p) && n.rnd.nextInt(4) == 0) {
 						Fx.play(p, a[2], n.p.position().add(0, 1, 0), Float.parseFloat(a[3]), 1);
 					}
 				});
@@ -91,7 +93,7 @@ public final class Duos {
 			String one = a[1].replace('_', ' '), two = a[2].replace('_', ' ');
 			duo(Integer.parseInt(a[0]), "disagree " + a[1], "in the same spot, one of them sees " + one + " and the other sees " + two, 18, (c, f) -> {
 				Vec3 at = c.standing(0, 60, 5, 9);
-				if (at == null || !c.level.getBlockState(BlockPos.containing(at)).isAir()) {
+				if (at == null || !f.clear(at.add(0, 0.5, 0)) || !c.level.getBlockState(BlockPos.containing(at)).isAir()) {
 					return false;
 				}
 				BlockPos pos = BlockPos.containing(at);
@@ -105,7 +107,7 @@ public final class Duos {
 			String one = a[1].replace('_', ' '), two = a[2].replace('_', ' ');
 			duo(Integer.parseInt(a[0]), "which animal " + a[1], "one of them sees a " + one + ", the other sees a " + two + ", in the same place. Neither is there", 20, (c, f) -> {
 				Vec3 at = c.standing(0, 50, 9, 14);
-				if (at == null) {
+				if (at == null || !f.clear(at.add(0, 0.5, 0))) {
 					return false;
 				}
 				Fx.ghost(c, Fx.mob(a[1]), at, 900, 4, true, e -> {
@@ -130,11 +132,17 @@ public final class Duos {
 		}
 		duo(2, "one gets rain", "it rains on one of them and not on the other, side by side", 30, (c, f) -> {
 			boolean wet = c.level.isRaining();
+			if (!c.rainShows()) {
+				return false;
+			}
 			Fx.rain(c.p, wet ? 0 : 1, 0);
 			c.undo(600, n -> Fx.realRain(n.p));
 			return true;
 		});
 		duo(4, "day and night", "it's midnight for one of them and noon for the other, for fifteen seconds", 40, (c, f) -> {
+			if (!Skies.SKY.test(c) || !Skies.SKY.test(f)) {
+				return false;
+			}
 			long now = c.server.overworld().getDefaultClockTime() % 24000;
 			Fx.sky(c.p, 18000 - now + 24000);
 			Fx.sky(f.p, 6000 - now + 24000);
@@ -158,9 +166,9 @@ public final class Duos {
 			Fx.fakeScale(a, b.p, 0.25, 600);
 			return true;
 		}));
-		duo(4, "watching each other", "each of them sees the other standing far off, staring", 0, (c, f) -> both(c, f, (a, b) -> twin(a, b.p, 0, 20, 28, 300, 14)));
-		duo(4, "right behind", "each of them has the other standing right behind them, until they turn round", 0, (c, f) -> both(c, f, (a, b) -> twin(a, b.p, 180, 3, 5, 400, 2)));
-		duo(3, "swapped steps", "each of them hears footsteps where the other one is", 26, (c, f) -> both(c, f, (a, b) -> {
+		duo(4, "watching each other", "each of them sees the other standing far off, staring", 0, (c, f) -> !c.sees(f.p) && both(c, f, (a, b) -> twin(a, b.p, 0, 20, 28, 300, 14)));
+		duo(4, "right behind", "each of them has the other standing right behind them, until they turn round", 0, (c, f) -> !c.sees(f.p) && both(c, f, (a, b) -> Fx.lurk(a, Fx.mob("mannequin"), 6, e -> Fx.lookLike(e, b.p))));
+		duo(3, "swapped steps", "each of them hears footsteps where the other one is", 13, (c, f) -> both(c, f, (a, b) -> {
 			for (int i = 0; i < 8; i++) {
 				a.later(1 + i * 7, n -> Fx.play(n.p, "block.wood.step", b.p.position(), 0.7f, 1));
 			}
@@ -185,7 +193,7 @@ public final class Duos {
 			Fx.fakeWear(a, b.p, net.minecraft.world.entity.EquipmentSlot.MAINHAND, a.p.getMainHandItem().copy(), 300);
 			return true;
 		}));
-		duo(4, "names swapped", "their names are swapped in the player list, but only for the two of them", 0, (c, f) -> both(c, f, (a, b) -> {
+		duo(4, "names swapped", "their names are swapped in the Tab list, but only for the two of them", 0, (c, f) -> both(c, f, (a, b) -> {
 			Words.tab(a, b.p, 20, Component.literal(a.p.getScoreboardName()), 1200);
 			Words.tab(a, a.p, 20, Component.literal(b.p.getScoreboardName()), 1200);
 			return true;

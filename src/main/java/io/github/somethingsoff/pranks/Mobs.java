@@ -56,23 +56,8 @@ public final class Mobs {
 					}) != null;
 				});
 				Library.add(Math.min(4, level + 1), Kind.GHOST, "behind " + id, "a " + nice(id) + " stands right behind them and is gone when they turn round", c -> {
-					Vec3 at = c.standing(180, 25, 4, 7);
-					if (at == null) {
-						return false;
-					}
-					Entity e = Fx.ghost(c, type, at, 400, 0, true, x -> {
+					return Fx.lurk(c, type, level > 2 ? 6 : 2, e -> {
 					});
-					if (e == null) {
-						return false;
-					}
-					c.repeat(1, 400, n -> {
-						boolean seen = n.looking(at);
-						if (seen) {
-							n.later(level > 2 ? 6 : 2, m -> Fx.send(m.p, new net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket(e.getId())));
-						}
-						return !seen;
-					});
-					return true;
 				});
 			}
 		}
@@ -94,13 +79,14 @@ public final class Mobs {
 
 	// ---- real mobs that look different to one person
 
-	private static LivingEntity near(Ctx c, double range) {
-		return c.any(c.around(LivingEntity.class, range, e -> e instanceof Mob));
+	/** {@code ticks} is how long it lasts. If that's not long, it has to be one they're looking towards. */
+	private static LivingEntity near(Ctx c, int ticks) {
+		return c.one(c.watched(LivingEntity.class, 24, e -> e instanceof Mob), ticks <= 100);
 	}
 
 	private static void look(int level, String id, String text, int ticks, Consumer<Entity> change) {
 		Library.add(level, Kind.LOOKS, id, "a nearby mob " + text, c -> {
-			LivingEntity e = near(c, 24);
+			LivingEntity e = near(c, ticks);
 			return e != null && Fx.disguise(c, e, ticks, change);
 		});
 	}
@@ -115,7 +101,7 @@ public final class Mobs {
 		for (double scale : new double[]{0.95, 1.06, 0.88, 1.15, 0.7, 1.4, 0.4, 2.2}) {
 			int level = Math.abs(scale - 1) < 0.08 ? 1 : Math.abs(scale - 1) < 0.2 ? 2 : Math.abs(scale - 1) < 0.5 ? 3 : 4;
 			Library.add(level, Kind.LOOKS, "size " + (int) (scale * 100), "a nearby mob is " + (int) (scale * 100) + "% of its size", c -> {
-				LivingEntity e = near(c, 24);
+				LivingEntity e = near(c, 1200);
 				if (e != null) {
 					Fx.fakeScale(c, e, scale, 1200);
 				}
@@ -123,9 +109,12 @@ public final class Mobs {
 			});
 		}
 		Library.add(4, Kind.LOOKS, "all sizes", "every mob nearby is a slightly different size", c -> {
-			var all = c.around(LivingEntity.class, 24, e -> e instanceof Mob);
+			var all = c.watched(LivingEntity.class, 24, e -> e instanceof Mob);
+			if (all.size() < 2) {
+				return false;
+			}
 			all.forEach(e -> Fx.fakeScale(c, e, 0.6 + c.rnd.nextDouble() * 0.9, 1200));
-			return all.size() > 1;
+			return true;
 		});
 		look(4, "upside down", "is upside down", 600, e -> {
 			e.setCustomName(Component.literal("Dinnerbone"));
@@ -146,23 +135,23 @@ public final class Mobs {
 		for (DyeColor colour : DyeColor.values()) {
 			boolean ordinary = List.of(DyeColor.WHITE, DyeColor.GRAY, DyeColor.LIGHT_GRAY, DyeColor.BLACK, DyeColor.BROWN).contains(colour);
 			Library.add(ordinary ? 1 : 3, Kind.LOOKS, "sheep " + colour.getName(), "one sheep is " + nice(colour.getName()), c -> {
-				Sheep sheep = c.any(c.around(Sheep.class, 24, s -> s.getColor() != colour));
+				Sheep sheep = c.one(c.watched(Sheep.class, 24, s -> s.getColor() != colour && !s.isSheared()), false);
 				return sheep != null && Fx.disguise(c, sheep, 1200, e -> ((Sheep) e).setColor(colour));
 			});
 		}
 		Library.add(2, Kind.LOOKS, "sheep bald", "one sheep looks sheared", c -> {
-			Sheep sheep = c.any(c.around(Sheep.class, 24, s -> !s.isSheared()));
+			Sheep sheep = c.one(c.watched(Sheep.class, 24, s -> !s.isSheared()), false);
 			return sheep != null && Fx.disguise(c, sheep, 1200, e -> ((Sheep) e).setSheared(true));
 		});
 		Library.add(4, Kind.LOOKS, "sheep disco", "one sheep cycles through every colour", c -> {
-			Sheep sheep = c.any(c.around(Sheep.class, 24, s -> true));
+			Sheep sheep = c.one(c.watched(Sheep.class, 24, s -> !s.isSheared()), false);
 			return sheep != null && Fx.disguise(c, sheep, 300, e -> e.setCustomName(Component.literal("jeb_")));
 		});
 		for (String hat : "carved_pumpkin leather_helmet golden_helmet turtle_helmet creeper_head dragon_head chicken_spawn_egg cake".split(" ")) {
 			var item = Fx.item(hat);
 			Library.add(hat.contains("helmet") ? 2 : 3, Kind.LOOKS, "hat " + hat, "a zombie, skeleton or armour stand wears a " + nice(hat), c -> {
-				LivingEntity e = c.any(c.around(LivingEntity.class, 24, x -> x instanceof net.minecraft.world.entity.monster.zombie.Zombie
-						|| x instanceof net.minecraft.world.entity.monster.skeleton.AbstractSkeleton || x instanceof net.minecraft.world.entity.decoration.ArmorStand));
+				LivingEntity e = c.one(c.watched(LivingEntity.class, 24, x -> !x.getItemBySlot(EquipmentSlot.HEAD).is(item) && (x instanceof net.minecraft.world.entity.monster.zombie.Zombie
+						|| x instanceof net.minecraft.world.entity.monster.skeleton.AbstractSkeleton || x instanceof net.minecraft.world.entity.decoration.ArmorStand)), false);
 				if (e != null) {
 					Fx.fakeWear(c, e, EquipmentSlot.HEAD, new ItemStack(item), 1200);
 				}
@@ -175,11 +164,12 @@ public final class Mobs {
 
 	private static void act(int level, String id, String text, int needs, int period, int ticks, BiConsumer<Ctx, List<Mob>> each) {
 		Library.add(level, Kind.MOB, id, text, c -> {
-			List<Mob> all = c.around(Mob.class, 16, m -> !m.isNoAi() && m.getTarget() == null && !m.isPassenger() && !m.isLeashed());
-			if (all.size() < needs) {
+			List<Mob> all = c.watched(Mob.class, 16, m -> !m.isNoAi() && m.getTarget() == null && !m.isPassenger() && !m.isLeashed());
+			Mob first = c.one(all, ticks <= 200);
+			if (all.size() < needs || first == null) {
 				return false;
 			}
-			List<Mob> chosen = needs == 1 ? List.of(c.any(all)) : all;
+			List<Mob> chosen = needs == 1 ? List.of(first) : all;
 			c.repeat(period, ticks, n -> {
 				each.accept(n, chosen.stream().filter(m -> m.isAlive() && m.getTarget() == null).toList());
 				return true;

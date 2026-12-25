@@ -59,11 +59,28 @@ public final class Chaos {
 		});
 	}
 
+	/** Places to stand all the way round them, as many as there are. */
+	private static List<Vec3> ring(Ctx c, int many, double spread, int near, int far) {
+		List<Vec3> out = new ArrayList<>();
+		for (int i = 0; i < many; i++) {
+			Vec3 at = c.standing(i * 360.0 / many, spread, near, far);
+			if (at != null) {
+				out.add(at);
+			}
+		}
+		return out;
+	}
+
 	private static void stareAt(Ctx c, List<Mob> all, int ticks) {
 		c.repeat(1, ticks, n -> {
 			all.forEach(m -> m.getLookControl().setLookAt(n.p, 60, 60));
 			return true;
 		});
+	}
+
+	private static boolean moving(Ctx c, Consumer<Ctx> run) {
+		c.when(10, Ctx::moving, run);
+		return true;
 	}
 
 	/** Whose fault it all is. */
@@ -88,6 +105,9 @@ public final class Chaos {
 	public static void add() {
 		for (String type : RAIN.split(" ")) {
 			chaos("rain " + type, "it rains " + type.replace('_', ' ') + "s, floating gently down", c -> {
+				if (!c.clear(c.p.getEyePosition().add(0, 9, 0)) || !c.level.getBlockState(c.p.blockPosition().above(12)).isAir()) {
+					return false;
+				}
 				for (int i = 0; i < 25; i++) {
 					c.later(1 + i * 4, n -> {
 						Vec3 at = n.p.position().add(n.rnd.nextInt(17) - 8, 12, n.rnd.nextInt(17) - 8);
@@ -97,27 +117,30 @@ public final class Chaos {
 						}
 					});
 				}
-				return c.level.getBlockState(c.p.blockPosition().above(12)).isAir();
+				return true;
 			});
 		}
 		for (String type : CROWD.split(" ")) {
 			chaos("crowd " + type, "they're surrounded by a silent ring of staring " + type.replace('_', ' ') + "s", c -> {
+				List<Vec3> spots = ring(c, 20, 4, 5, 7);
+				if (spots.size() < 6) {
+					return false;
+				}
 				List<Mob> all = new ArrayList<>();
-				for (int i = 0; i < 20; i++) {
-					Vec3 at = c.standing(i * 18, 4, 5, 7);
-					Mob m = at == null ? null : summon(c, type, at, 1, null, x -> x.setSilent(true));
+				for (Vec3 at : spots) {
+					Mob m = summon(c, type, at, 1, null, x -> x.setSilent(true));
 					if (m != null) {
 						all.add(m);
 					}
 				}
 				stareAt(c, all, 1100);
-				return all.size() > 5;
+				return !all.isEmpty();
 			});
 		}
 		for (String type : GIANT.split(" ")) {
 			chaos("giant " + type, "a house-sized " + type.replace('_', ' ') + " appears and looks at them", c -> {
 				Vec3 at = c.standing(0, 30, 14, 20);
-				Mob m = at == null ? null : summon(c, type, at, 9, null, x -> {
+				Mob m = at == null || !c.clear(at.add(0, 5, 0)) ? null : summon(c, type, at, 9, null, x -> {
 				});
 				if (m != null) {
 					stareAt(c, List.of(m), 1100);
@@ -145,7 +168,7 @@ public final class Chaos {
 		}
 		for (String words : CHANTS.split("\\|")) {
 			chaos("chant " + words, "every mob nearby has \"" + words + "\" over its head", c -> {
-				var all = c.around(Mob.class, 24, m -> true);
+				var all = c.watched(Mob.class, 24, m -> true);
 				if (all.size() < 2) {
 					return false;
 				}
@@ -227,7 +250,7 @@ public final class Chaos {
 		}
 		for (double up : new double[]{1.2, 2.2, 3.4}) {
 			chaos("launch " + (int) (up * 10), "launched " + (up < 2 ? "over a house" : up < 3 ? "high into the sky" : "ridiculously high") + ", landing safely", c -> {
-				if (!Safe.footing(c)) {
+				if (!Safe.footing(c) || !c.clear(c.p.getEyePosition().add(0, 6, 0))) {
 					return false;
 				}
 				Fx.shove(c.p, 0, up, 0);
@@ -237,6 +260,9 @@ public final class Chaos {
 			});
 		}
 		chaos("pogo", "they bounce like a pogo stick for 20 seconds", c -> {
+			if (!c.clear(c.p.getEyePosition().add(0, 3, 0))) {
+				return false;
+			}
 			Safe.fall(c.p, 800);
 			c.repeat(5, 400, n -> {
 				if (n.p.onGround()) {
@@ -247,9 +273,9 @@ public final class Chaos {
 			});
 			return true;
 		});
-		chaos("ice rink", "the whole world is ice for 20 seconds", c -> Fx.stat(c, Bodies.attribute("friction_modifier"), -0.95, Operation.ADD_MULTIPLIED_TOTAL, 400));
-		chaos("zoom", "ridiculously fast for 15 seconds", c -> Fx.stat(c, Attributes.MOVEMENT_SPEED, 3, Operation.ADD_MULTIPLIED_TOTAL, 300));
-		chaos("moon", "almost no gravity for 20 seconds", c -> Fx.stat(c, Attributes.GRAVITY, -0.85, Operation.ADD_MULTIPLIED_TOTAL, 400));
+		chaos("ice rink", "the whole world is ice for 20 seconds, as soon as they're walking", c -> moving(c, n -> Fx.stat(n, Bodies.attribute("friction_modifier"), -0.95, Operation.ADD_MULTIPLIED_TOTAL, 400)));
+		chaos("zoom", "ridiculously fast for 15 seconds, as soon as they're walking", c -> moving(c, n -> Fx.stat(n, Attributes.MOVEMENT_SPEED, 3, Operation.ADD_MULTIPLIED_TOTAL, 300)));
+		chaos("moon", "almost no gravity for 20 seconds, as soon as they're walking", c -> moving(c, n -> Fx.stat(n, Attributes.GRAVITY, -0.85, Operation.ADD_MULTIPLIED_TOTAL, 400)));
 		chaos("spin", "their view spins right round, twice", c -> {
 			c.repeat(1, 48, n -> {
 				Fx.look(n.p, 15, 0);
@@ -308,9 +334,15 @@ public final class Chaos {
 		chaos("parade", "a parade marches past, led by a very large chicken", c -> {
 			String[] march = {"chicken", "cow", "pig", "sheep", "goat", "llama", "villager", "cat", "frog", "camel"};
 			List<Mob> all = new ArrayList<>();
+			List<Vec3> spots = new ArrayList<>();
 			for (int i = 0; i < march.length; i++) {
-				Vec3 at = c.standing(-60, 5, 10 + i, 12 + i);
-				Mob m = at == null ? null : summon(c, march[i], at, i == 0 ? 3 : 1, i == 0 ? "Gerald" : null, x -> {
+				spots.add(c.standing(-60, 5, 10 + i, 12 + i));
+			}
+			if (spots.stream().filter(java.util.Objects::nonNull).count() < 4) {
+				return false;
+			}
+			for (int i = 0; i < march.length; i++) {
+				Mob m = spots.get(i) == null ? null : summon(c, march[i], spots.get(i), i == 0 ? 3 : 1, i == 0 ? "Gerald" : null, x -> {
 				});
 				if (m != null) {
 					all.add(m);
@@ -322,7 +354,7 @@ public final class Chaos {
 				Fx.play(n.p, "block.note_block.basedrum", n.p.position(), 1, 1);
 				return true;
 			});
-			return all.size() > 3;
+			return !all.isEmpty();
 		});
 		chaos("clones", "twelve copies of them stand in a ring, staring", c -> {
 			boolean any = false;
@@ -333,6 +365,9 @@ public final class Chaos {
 			return any;
 		});
 		chaos("storm of storms", "lightning everywhere, all harmless", c -> {
+			if (!Skies.SKY.test(c)) {
+				return false;
+			}
 			Fx.rain(c.p, 1, 1);
 			c.repeat(8, 200, n -> {
 				Vec3 at = n.offset(n.between(0, 359), n.between(8, 25), 0);
@@ -428,7 +463,8 @@ public final class Chaos {
 			Vec3 at = c.standing(0, 60, 7, 12);
 			return at != null && Fx.ghost(c, Fx.mob("item"), at, 900, 3, false, e -> ((net.minecraft.world.entity.item.ItemEntity) e).setItem(new net.minecraft.world.item.ItemStack(Fx.item("feather")))) != null;
 		});
-		gerald(2, "behind", "Gerald stands behind them", c -> see(c, 180, 20, 5, 8, 300, 3, null, 1));
+		gerald(2, "behind", "Gerald stands behind them", c -> Fx.lurk(c, Fx.mob("chicken"), 4, e -> {
+		}));
 		gerald(2, "roof", "Gerald's feet, overhead", c -> {
 			for (int i = 0; i < 8; i++) {
 				Vec3 at = c.p.position().add(i - 4, 4, 0);
@@ -451,13 +487,23 @@ public final class Chaos {
 			}
 			return false;
 		});
-		gerald(3, "pair", "two Geralds, exactly side by side", c -> see(c, 0, 50, 12, 16, 600, 8, null, 1) && see(c, 0, 50, 12, 16, 600, 8, null, 1));
+		gerald(3, "pair", "two Geralds, exactly side by side", c -> {
+			Vec3 at = c.standing(0, 50, 12, 16);
+			if (at == null) {
+				return false;
+			}
+			for (double side : new double[]{0, 0.7}) {
+				Fx.ghost(c, Fx.mob("chicken"), at.add(side, 0, 0), 600, 8, true, e -> {
+				});
+			}
+			return true;
+		});
 		gerald(3, "name", "he's called Gerald now", c -> {
 			Vec3 at = c.standing(0, 50, 14, 20);
 			return at != null && Fx.ghost(c, Fx.mob("chicken"), at, 500, 9, true, e -> e.setCustomName(Component.literal("Gerald"))) != null;
 		});
 		gerald(3, "real one", "a real chicken nearby is called Gerald", c -> {
-			var bird = c.any(c.around(net.minecraft.world.entity.animal.chicken.Chicken.class, 24, e -> true));
+			var bird = c.one(c.watched(net.minecraft.world.entity.animal.chicken.Chicken.class, 24, e -> true), false);
 			return bird != null && Fx.disguise(c, bird, 1200, e -> e.setCustomName(Component.literal("Gerald")));
 		});
 		gerald(3, "steps back", "Gerald follows for 30 seconds, only heard", c -> {

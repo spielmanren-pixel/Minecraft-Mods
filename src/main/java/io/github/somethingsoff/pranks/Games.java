@@ -149,10 +149,19 @@ public final class Games {
 			return true;
 		});
 		game(4, "sky count", "one more cow is floating overhead every time they look up", c -> {
-			each(c, On.LOOK_UP, 12, (n, i) -> {
+			if (!c.openSky()) {
+				return false;
+			}
+			int[] seen = {0};
+			Triggers.attempt(c, On.LOOK_UP, 12, 15, n -> {
+				if (!n.level.canSeeSky(net.minecraft.core.BlockPos.containing(n.p.getEyePosition()))) {
+					return false;
+				}
+				int i = seen[0]++;
 				for (int k = 0; k <= i; k++) {
 					Fx.ghost(n, Fx.mob("cow"), n.p.position().add(n.between(-9, 9), n.between(16, 24), n.between(-9, 9)), 160, 0, false, e -> e.setNoGravity(true));
 				}
+				return true;
 			});
 			return true;
 		});

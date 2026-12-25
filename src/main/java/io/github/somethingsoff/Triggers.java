@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** Lets a prank wait for the victim to do something. */
 public final class Triggers {
@@ -49,10 +50,10 @@ public final class Triggers {
 	private static final class Armed {
 		final On on;
 		final long until;
-		final Consumer<Ctx> run;
+		final Predicate<Ctx> run;
 		int left;
 
-		Armed(On on, int left, long until, Consumer<Ctx> run) {
+		Armed(On on, int left, long until, Predicate<Ctx> run) {
 			this.on = on;
 			this.left = left;
 			this.until = until;
@@ -96,6 +97,14 @@ public final class Triggers {
 
 	/** Runs the next {@code times} times they do this, forgetting about it after {@code minutes}. */
 	public static void arm(Ctx c, On on, int times, int minutes, Consumer<Ctx> run) {
+		attempt(c, on, times, minutes, n -> {
+			run.accept(n);
+			return true;
+		});
+	}
+
+	/** Like {@link #arm}, but when {@code run} returns false nothing came of it, so it waits for the next time. */
+	public static void attempt(Ctx c, On on, int times, int minutes, Predicate<Ctx> run) {
 		ARMED.computeIfAbsent(c.id(), u -> new ArrayList<>()).add(new Armed(on, times, now + minutes * 1200L, run));
 	}
 
@@ -135,7 +144,15 @@ public final class Triggers {
 			if (a.on == on && a.left-- > 0) {
 				// Next tick, so we never meddle in the middle of the game handling the action.
 				Ctx c = new Ctx((ServerPlayer) player);
-				c.later(1, a.run);
+				c.later(1, n -> {
+					if (!a.run.test(n) && a.until > now) {
+						a.left++;
+						var waiting = ARMED.computeIfAbsent(n.id(), u -> new ArrayList<>());
+						if (!waiting.contains(a)) {
+							waiting.add(a);
+						}
+					}
+				});
 			}
 		}
 		list.removeIf(a -> a.left <= 0 || a.until < now);
@@ -289,12 +306,17 @@ public final class Triggers {
 			did.add(On.TRAVEL);
 			w.world = p.level();
 			w.dark = p.level().isDarkOutside();
-			w.rain = p.level().isRaining();
+			w.rain = p.level().isRainingAt(p.blockPosition().above());
 		}
 		if (w.fresh || now % 10 == 0) {
 			if (p.level().dimension() == Level.OVERWORLD) {
 				w.dark = change(did, w.dark, p.level().isDarkOutside(), On.NIGHT, On.DAWN);
-				w.rain = change(did, w.rain, p.level().isRaining(), On.RAIN, null);
+				// Nobody sees night fall from down a mine.
+				if ((did.contains(On.NIGHT) || did.contains(On.DAWN)) && !new Ctx(p).openSky()) {
+					did.remove(On.NIGHT);
+					did.remove(On.DAWN);
+				}
+				w.rain = change(did, w.rain, p.level().isRainingAt(p.blockPosition().above()), On.RAIN, null);
 			}
 			w.cave = change(did, w.cave, deep(p), On.CAVE, null);
 		}

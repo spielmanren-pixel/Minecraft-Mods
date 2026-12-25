@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** One perfectly timed response, the next time they do something in particular. */
 public final class Moments {
@@ -90,6 +91,14 @@ public final class Moments {
 		});
 	}
 
+	/** Like {@link #moment}, but if there's no room for it, or no sky to see it in, it waits for the next time. */
+	private static void maybe(On on, int level, String id, String text, Predicate<Ctx> then) {
+		Library.add(level, Kind.MOMENT, on + " " + id, "next time they " + on.text + ": " + text, c -> {
+			Triggers.attempt(c, on, 1, 45, then);
+			return true;
+		});
+	}
+
 	private static void toast(On on, int level, String icon, String words) {
 		moment(on, level, "toast " + words, "an advancement pops up, \"" + words + "\"", n -> Fx.toast(n, Fx.item(icon), words, AdvancementType.TASK));
 	}
@@ -114,27 +123,31 @@ public final class Moments {
 		toast(On.LOG, 4, "oak_log", "He Had a Family");
 		toast(On.TRADE, 4, "emerald", "Overpaid");
 
-		moment(On.SLEEP, 4, "watcher", "a villager is standing at the end of the bed", n -> {
+		maybe(On.SLEEP, 4, "watcher", "a villager is standing at the end of the bed", n -> {
 			Vec3 at = n.standing(0, 180, 2, 4);
-			if (at != null) {
-				Fx.ghost(n, Fx.mob("villager"), at, 160, 0.5, true, e -> {
-				});
-			}
+			return at != null && Fx.ghost(n, Fx.mob("villager"), at, 160, 0.5, true, e -> {
+			}) != null;
 		});
-		moment(On.WAKE, 3, "watched", "a chicken is standing by the bed. It leaves when noticed", n -> {
+		maybe(On.WAKE, 3, "watched", "a chicken is standing by the bed. It leaves when noticed", n -> {
 			Vec3 at = n.standing(0, 180, 3, 5);
-			if (at != null) {
-				Fx.ghost(n, Fx.mob("chicken"), at, 300, 2, true, e -> {
-				});
-			}
+			return at != null && Fx.ghost(n, Fx.mob("chicken"), at, 300, 2, true, e -> {
+			}) != null;
 		});
-		moment(On.WAKE, 4, "still night", "it still looks like night for ten seconds after they wake up", n -> {
+		maybe(On.WAKE, 4, "still night", "it still looks like night for ten seconds after they wake up", n -> {
+			if (!Skies.SKY.test(n)) {
+				return false;
+			}
 			Fx.sky(n.p, 14000);
 			n.undo(200, m -> Fx.realSky(m.p));
+			return true;
 		});
-		moment(On.WAKE, 3, "slept in", "the sun is already going down when they wake up, for five seconds", n -> {
+		maybe(On.WAKE, 3, "slept in", "the sun is already going down when they wake up, for five seconds", n -> {
+			if (!Skies.SKY.test(n)) {
+				return false;
+			}
 			Fx.sky(n.p, 11500);
 			n.undo(100, m -> Fx.realSky(m.p));
+			return true;
 		});
 		moment(On.KILL, 4, "ghost", "whatever it was floats up towards the sky", n -> {
 			Vec3 at = n.offset(0, 4, 0);
@@ -148,12 +161,10 @@ public final class Moments {
 				Fx.walk(n, e, path, 2, false);
 			}
 		});
-		moment(On.KILL, 3, "witness", "a cow in the distance saw the whole thing", n -> {
+		maybe(On.KILL, 3, "witness", "a cow in the distance saw the whole thing", n -> {
 			Vec3 at = n.standing(0, 50, 14, 20);
-			if (at != null) {
-				Fx.ghost(n, Fx.mob("cow"), at, 500, 9, true, e -> {
-				});
-			}
+			return at != null && Fx.ghost(n, Fx.mob("cow"), at, 500, 9, true, e -> {
+			}) != null;
 		});
 		moment(On.LOW, 3, "red", "the edge of the screen pulses with a heartbeat", n -> {
 			for (int i = 0; i < 4; i++) {
@@ -161,9 +172,13 @@ public final class Moments {
 			}
 		});
 		moment(On.TRAVEL, 5, "welcome", "a big title welcomes them, to the wrong place", n -> Fx.title(n.p, Component.literal("Welcome to Swindon"), Component.literal("Please drive carefully"), 60));
-		moment(On.TRAVEL, 3, "cold", "it seems to be raining when they arrive", n -> {
+		maybe(On.TRAVEL, 3, "cold", "it seems to be raining when they arrive", n -> {
+			if (!Skies.DRY.test(n)) {
+				return false;
+			}
 			Fx.rain(n.p, 1, 0);
 			n.undo(300, m -> Fx.realRain(m.p));
+			return true;
 		});
 		moment(On.LEVEL_UP, 3, "taken back", "the level they just gained disappears for a few seconds", n -> {
 			Fx.send(n.p, new net.minecraft.network.protocol.game.ClientboundSetExperiencePacket(n.p.experienceProgress, n.p.totalExperience, Math.max(0, n.p.experienceLevel - 1)));
@@ -180,8 +195,14 @@ public final class Moments {
 				Fx.walk(n, e, n.path(from, n.p.position(), 0.07), 2, false);
 			}
 		});
-		moment(On.LOG, 4, "tree gone", "the leaves above vanish for two seconds", n -> n.findAll(s -> s.is(net.minecraft.tags.BlockTags.LEAVES)).stream().limit(300)
-				.forEach(pos -> Fx.fakeBlock(n, pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 40, false)));
+		maybe(On.LOG, 4, "tree gone", "the leaves above vanish for two seconds", n -> {
+			var leaves = n.findAll(s -> s.is(net.minecraft.tags.BlockTags.LEAVES));
+			if (n.seen(s -> s.is(net.minecraft.tags.BlockTags.LEAVES)).isEmpty()) {
+				return false;
+			}
+			leaves.stream().limit(300).forEach(pos -> Fx.fakeBlock(n, pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 40, false));
+			return true;
+		});
 		moment(On.ORE, 4, "it was dirt", "what they mined seems to turn into dirt in their hand for a moment", n ->
 				Fx.fakeItem(n, n.p.getInventory().getSelectedSlot(), 30, s -> new net.minecraft.world.item.ItemStack(Fx.item("dirt"))));
 	}

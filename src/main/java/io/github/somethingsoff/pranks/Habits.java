@@ -60,12 +60,10 @@ public final class Habits {
 		return ok;
 	}
 
+	/** Small print on what they're holding now. */
 	private static boolean note(Ctx c, String words) {
-		int slot = c.p.getInventory().getSelectedSlot();
-		return !c.p.getMainHandItem().isEmpty() && Fx.fakeItem(c, slot, 1200, s -> {
-			s.set(DataComponents.LORE, new ItemLore(List.of(Component.literal(words))));
-			return s;
-		});
+		var held = c.p.getMainHandItem().getItem();
+		return !c.p.getMainHandItem().isEmpty() && Items.smallPrint(c, s -> s.is(held), words, 1200);
 	}
 
 	private record Tally(int level, String id, String icon, String words, Identifier stat, int atLeast, int per) {
@@ -123,7 +121,7 @@ public final class Habits {
 			int placed = 0;
 			for (int i = 0; i < 12; i++) {
 				Vec3 at = c.floor(c.p.position().add(Math.cos(i * Math.PI / 6) * 7, 0, Math.sin(i * Math.PI / 6) * 7));
-				if (at != null && c.level.getBlockState(BlockPos.containing(at)).isAir()) {
+				if (at != null && c.clear(at.add(0, 0.5, 0)) && c.level.getBlockState(BlockPos.containing(at)).isAir()) {
 					Fx.fakeBlock(c, BlockPos.containing(at), block.defaultBlockState(), 600, true);
 					placed++;
 				}
@@ -172,8 +170,8 @@ public final class Habits {
 		});
 		habit(4, "avenger", "a nearby mob is named after how many they've defeated", c -> {
 			int kills = count(c.p, Stats.MOB_KILLS);
-			var mobs = c.around(Mob.class, 14, m -> !m.hasCustomName());
-			return kills >= 5 && !mobs.isEmpty() && Fx.disguise(c, c.any(mobs), 900, e -> {
+			var mobs = c.watched(Mob.class, 14, m -> !m.hasCustomName());
+			return kills >= 5 && !mobs.isEmpty() && Fx.disguise(c, c.one(mobs, false), 900, e -> {
 				e.setCustomName(Component.literal("Number " + (kills + 1)));
 				e.setCustomNameVisible(true);
 			});
@@ -187,7 +185,7 @@ public final class Habits {
 			}
 			Vec3 at = Vec3.atBottomCenterOf(spot.get().pos());
 			double away = at.distanceTo(c.p.position());
-			return away > 6 && away < 50 && Fx.ghost(c, Fx.mob("mannequin"), at, 1200, 5, true, e -> Fx.lookLike(e, c.p)) != null;
+			return away > 6 && away < 50 && c.clear(at.add(0, 1, 0)) && Fx.ghost(c, Fx.mob("mannequin"), at, 1200, 5, true, e -> Fx.lookLike(e, c.p)) != null;
 		});
 		habit(3, "death spot chime", "a soft bell from the direction of the place they last died", c -> {
 			var spot = c.p.getLastDeathLocation();
@@ -206,7 +204,7 @@ public final class Habits {
 			BlockPos bed = home.respawnData().pos();
 			double away = Vec3.atCenterOf(bed).distanceTo(c.p.position());
 			Vec3 at = away < 5 || away > 40 ? null : c.floor(Vec3.atBottomCenterOf(bed.offset(1, 0, 1)));
-			return at != null && Fx.ghost(c, Fx.mob("chicken"), at, 1200, 2.5, true, e -> {
+			return at != null && c.clear(at.add(0, 0.5, 0)) && Fx.ghost(c, Fx.mob("chicken"), at, 1200, 2.5, true, e -> {
 			}) != null;
 		});
 		habit(2, "deja vu step", "one footstep, exactly where they were standing two minutes ago", c -> {
@@ -238,8 +236,8 @@ public final class Habits {
 		});
 		habit(4, "quoted mob", "a nearby mob is named after the last thing they typed", c -> {
 			var said = Triggers.said(c.id());
-			var mobs = c.around(Mob.class, 14, m -> !m.hasCustomName());
-			return !said.isEmpty() && !mobs.isEmpty() && Fx.disguise(c, c.any(mobs), 900, e -> {
+			var mobs = c.watched(Mob.class, 14, m -> !m.hasCustomName());
+			return !said.isEmpty() && !mobs.isEmpty() && Fx.disguise(c, c.one(mobs, false), 900, e -> {
 				e.setCustomName(Component.literal(said.getLast()));
 				e.setCustomNameVisible(true);
 			});

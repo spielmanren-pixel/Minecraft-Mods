@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -31,7 +32,7 @@ public final class Places {
 			Map.entry("rain", c -> c.level.isRainingAt(c.p.blockPosition().above())),
 			Map.entry("high", c -> c.p.getY() > 120 && c.level.canSeeSky(c.p.blockPosition())),
 			Map.entry("riding", c -> c.p.isPassenger()),
-			Map.entry("furnace", c -> c.find(Blocks.FURNACE) != null || c.find(Blocks.SMOKER) != null || c.find(Blocks.BLAST_FURNACE) != null),
+			Map.entry("furnace", c -> !c.findAll(s -> s.is(Blocks.FURNACE) || s.is(Blocks.SMOKER) || s.is(Blocks.BLAST_FURNACE)).isEmpty()),
 			Map.entry("farm", c -> c.findAll(s -> s.is(BlockTags.CROPS)).size() > 4),
 			Map.entry("forest", c -> c.level.canSeeSky(c.p.blockPosition().above(20)) && c.findAll(s -> s.is(BlockTags.LEAVES)).size() > 25),
 			Map.entry("desert", c -> c.findAll(s -> s.is(BlockTags.SAND)).size() > 60),
@@ -203,24 +204,33 @@ public final class Places {
 			return true;
 		});
 		place("farm", 3, "crops shrink", "all the crops look freshly planted until they get close", c -> {
-			var crops = c.findAll(s -> s.getBlock() instanceof net.minecraft.world.level.block.CropBlock && s != s.getBlock().defaultBlockState());
+			var crops = c.seen(s -> s.getBlock() instanceof net.minecraft.world.level.block.CropBlock && s != s.getBlock().defaultBlockState());
 			crops.stream().limit(80).forEach(pos -> Fx.fakeBlock(c, pos, c.level.getBlockState(pos).getBlock().defaultBlockState(), 900, true));
 			return !crops.isEmpty();
 		});
 		place("forest", 4, "leaves gone", "every leaf nearby disappears for a second", c -> {
 			var leaves = c.findAll(s -> s.is(BlockTags.LEAVES));
+			if (leaves.size() < 11 || c.onScreen(c.seen(s -> s.is(BlockTags.LEAVES))).size() < 5) {
+				return false;
+			}
 			leaves.stream().limit(400).forEach(pos -> Fx.fakeBlock(c, pos, Blocks.AIR.defaultBlockState(), 20, false));
-			return leaves.size() > 10;
+			return true;
 		});
 		place("forest", 3, "cherry", "a few leaves nearby turn pink", c -> {
-			var leaves = c.findAll(s -> s.is(BlockTags.LEAVES));
+			var leaves = c.seen(s -> s.is(BlockTags.LEAVES));
+			if (leaves.isEmpty()) {
+				return false;
+			}
 			for (int i = 0; i < 12 && !leaves.isEmpty(); i++) {
 				Fx.fakeBlock(c, leaves.remove(c.rnd.nextInt(leaves.size())), Blocks.CHERRY_LEAVES.defaultBlockState(), 900, true);
 			}
 			return true;
 		});
 		place("village", 3, "all look", "every villager turns to look at them, then goes back to normal", c -> {
-			var all = c.around(Villager.class, 24, v -> true);
+			var all = c.watched(Villager.class, 24, v -> true);
+			if (c.one(all, true) == null) {
+				return false;
+			}
 			c.repeat(4, 80, n -> {
 				all.stream().filter(Entity::isAlive).forEach(v -> {
 					float body = v.getYRot(), head = v.getYHeadRot(), pitch = v.getXRot();
@@ -232,17 +242,20 @@ public final class Places {
 				});
 				return true;
 			});
-			return !all.isEmpty();
+			return true;
 		});
 		place("village", 3, "discount", "a villager is called \"50% Off\"", c -> {
-			var all = c.around(Villager.class, 24, v -> !v.hasCustomName());
-			return !all.isEmpty() && Fx.disguise(c, c.any(all), 900, e -> {
+			var all = c.watched(Villager.class, 24, v -> !v.hasCustomName());
+			return !all.isEmpty() && Fx.disguise(c, c.one(all, false), 900, e -> {
 				e.setCustomName(net.minecraft.network.chat.Component.literal("50% Off"));
 				e.setCustomNameVisible(true);
 			});
 		});
 		place("water", 3, "chicken swims", "a chicken swims past, below the surface", c -> {
 			Vec3 from = c.offset(-50, 9, 1), to = c.offset(50, 9, 0);
+			if (!c.mostly(List.of(from, from.lerp(to, 0.25), from.lerp(to, 0.5), from.lerp(to, 0.75), to), 0.6)) {
+				return false;
+			}
 			Entity e = Fx.ghost(c, Fx.mob("chicken"), from, 260, 2, false, x -> {
 			});
 			java.util.List<Vec3> path = new java.util.ArrayList<>();
@@ -256,6 +269,9 @@ public final class Places {
 		});
 		place("high", 3, "cow glides", "a cow drifts past, level with them", c -> {
 			Vec3 from = c.offset(-50, 16, 0), to = c.offset(50, 16, 2);
+			if (!c.mostly(List.of(from, from.lerp(to, 0.25), from.lerp(to, 0.5), from.lerp(to, 0.75), to), 0.6)) {
+				return false;
+			}
 			Entity e = Fx.ghost(c, Fx.mob("cow"), from, 320, 2, false, x -> {
 			});
 			java.util.List<Vec3> path = new java.util.ArrayList<>();

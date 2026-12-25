@@ -26,6 +26,7 @@ import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -130,7 +131,7 @@ public final class Fx {
 			return false;
 		}
 		ItemStack fake = change.apply(c.p.getInventory().getItem(slot).copy());
-		if (fake == null) {
+		if (fake == null || ItemStack.matches(fake, c.p.getInventory().getItem(slot))) {
 			return false;
 		}
 		send(c.p, new ClientboundSetPlayerInventoryPacket(slot, fake));
@@ -192,6 +193,30 @@ public final class Fx {
 		return e;
 	}
 
+	/** Something right behind them, keeping up if they walk on, until they turn round and catch a glimpse of it. */
+	public static boolean lurk(Ctx c, EntityType<?> type, int linger, Consumer<Entity> setup) {
+		Vec3 at = c.standing(180, 25, 4, 7);
+		Entity e = at == null ? null : ghost(c, type, at, 1200, 0, true, setup);
+		if (e == null) {
+			return false;
+		}
+		int[] time = {0};
+		c.repeat(1, 1200, n -> {
+			if (n.inView(e.position().add(0, e.getBbHeight() / 2, 0))) {
+				n.later(linger, m -> send(m.p, new ClientboundRemoveEntitiesPacket(e.getId())));
+				return false;
+			}
+			if (++time[0] % 20 == 0 && n.p.position().distanceTo(e.position()) > 9) {
+				Vec3 next = n.standing(180, 25, 4, 7);
+				if (next != null) {
+					moveTo(n.p, e, next);
+				}
+			}
+			return true;
+		});
+		return true;
+	}
+
 	/** Moves a ghost along a path, one spot every {@code period} ticks. {@code backwards} makes it moonwalk. */
 	public static void walk(Ctx c, Entity e, List<Vec3> path, int period, boolean backwards) {
 		for (int i = 0; i < path.size(); i++) {
@@ -248,6 +273,13 @@ public final class Fx {
 		if (base == null || made == null) {
 			return false;
 		}
+		// Sheep start out white, so without this a blue one could never be made to look white.
+		for (Entity copy : new Entity[]{base, made}) {
+			if (real instanceof Sheep sheep && copy instanceof Sheep same) {
+				same.setColor(sheep.getColor());
+				same.setSheared(sheep.isSheared());
+			}
+		}
 		change.accept(made);
 		List<SynchedEntityData.DataValue<?>> show = new ArrayList<>();
 		List<Integer> ids = new ArrayList<>();
@@ -259,7 +291,8 @@ public final class Fx {
 				ids.add(i);
 			}
 		}
-		if (show.isEmpty()) {
+		// It already looks like that.
+		if (ids.stream().allMatch(i -> real.getEntityData().itemsById[i].getValue().equals(after[i].getValue()))) {
 			return false;
 		}
 		send(c.p, new ClientboundSetEntityDataPacket(real.getId(), show));

@@ -44,13 +44,53 @@ public final class Items {
 		});
 	}
 
+	/** What they're holding if it will do, because a name pops up when it changes. Otherwise any other slot. */
+	static int held(Ctx c, Predicate<ItemStack> which) {
+		ItemStack held = c.p.getMainHandItem();
+		return !held.isEmpty() && which.test(held) ? c.p.getInventory().getSelectedSlot() : slot(c, which);
+	}
+
+	/** Small print only shows when they point at the item, so it appears once they've got a chest or the like open. */
+	static boolean smallPrint(Ctx c, Predicate<ItemStack> which, String words, int ticks) {
+		if (c.p.hasInfiniteMaterials() || slot(c, which) < 0) {
+			return false;
+		}
+		Triggers.attempt(c, Triggers.On.OPEN, 1, 60, n -> {
+			int slot = held(n, which);
+			return slot >= 0 && Fx.fakeItem(n, slot, ticks, s -> {
+				s.set(DataComponents.LORE, new ItemLore(List.of(Component.literal(words))));
+				return s;
+			});
+		});
+		return true;
+	}
+
+	/** The next real chest, barrel or shulker box they open. Furnaces and crafting tables don't use it up. */
+	private static void chest(int level, String id, String text, Predicate<Ctx> then) {
+		Library.add(level, Kind.MENU, id, text, c -> {
+			Triggers.attempt(c, Triggers.On.OPEN, 1, 60, n -> n.p.containerMenu != n.p.inventoryMenu && n.p.containerMenu.slots.size() >= 63 && then.test(n));
+			return true;
+		});
+	}
+
+	private static boolean filled(Ctx n) {
+		var menu = n.p.containerMenu;
+		return menu.slots.stream().limit(menu.slots.size() - 36).anyMatch(s -> s.hasItem());
+	}
+
 	private static String swap(String s, int at) {
 		return s.substring(0, at) + s.charAt(at + 1) + s.charAt(at) + s.substring(at + 2);
 	}
 
 	private static void rename(int level, String id, String text, UnaryOperator<String> change) {
-		fake(level, Kind.ITEM, "name " + id, "a hotbar item's name: " + text, 1200, s -> !s.has(DataComponents.CUSTOM_NAME) && s.getHoverName().getString().length() > 4,
-				(c, s) -> Fx.named(s, change.apply(s.getHoverName().getString())));
+		Predicate<ItemStack> which = s -> {
+			String name = s.getHoverName().getString();
+			return !s.has(DataComponents.CUSTOM_NAME) && name.length() > 4 && !change.apply(name).strip().equals(name);
+		};
+		Library.add(level, Kind.ITEM, "name " + id, "a hotbar item's name: " + text, c -> {
+			int slot = held(c, which);
+			return slot >= 0 && Fx.fakeItem(c, slot, 1200, s -> Fx.named(s, change.apply(s.getHoverName().getString())));
+		});
 	}
 
 	private static final String TITLES = """
@@ -155,16 +195,14 @@ public final class Items {
 		rename(4, "owner", "[item] is labelled as theirs", s -> s + " (reserved)");
 		Library.add(4, Kind.ITEM, "name friend", "an item says it belongs to a friend", c -> {
 			var friend = c.friend();
-			int slot = slot(c, s -> !s.has(DataComponents.CUSTOM_NAME));
+			int slot = held(c, s -> !s.has(DataComponents.CUSTOM_NAME));
 			return friend != null && slot >= 0 && Fx.fakeItem(c, slot, 1200, s -> Fx.named(s, friend.getScoreboardName() + "'s " + s.getHoverName().getString()));
 		});
 
 		for (String line : LORE.strip().split("\n")) {
 			String[] a = line.split("\\|");
-			fake(Integer.parseInt(a[0]), Kind.ITEM, "note " + a[1], "tiny text under an item: \"" + a[1] + "\"", 1800, s -> !s.has(DataComponents.CUSTOM_NAME), (c, s) -> {
-				s.set(DataComponents.LORE, new ItemLore(List.of(Component.literal(a[1]))));
-				return s;
-			});
+			Library.add(Integer.parseInt(a[0]), Kind.ITEM, "note " + a[1], "tiny text under an item, from when they next open a chest: \"" + a[1] + "\"",
+					c -> smallPrint(c, s -> !s.has(DataComponents.CUSTOM_NAME), a[1], 1800));
 		}
 
 		for (String line : SWAPS.strip().split("\n")) {
@@ -185,12 +223,12 @@ public final class Items {
 		fake(3, Kind.ITEM, "count one", "a stack looks like there's only one left", 100, s -> s.getCount() > 5, (c, s) -> s.copyWithCount(1));
 		fake(3, Kind.ITEM, "count same", "a stack looks like exactly 42", 300, s -> s.getMaxStackSize() == 64 && s.getCount() > 1, (c, s) -> s.copyWithCount(42));
 		for (int part : new int[]{90, 75, 50, 25, 5}) {
-			fake(part > 60 ? 1 : part > 20 ? 2 : 3, Kind.ITEM, "wear " + part, "a tool looks " + (100 - part) + "% worn", 300, ItemStack::isDamageableItem, (c, s) -> {
+			fake(part > 60 ? 1 : part > 20 ? 2 : 3, Kind.ITEM, "wear " + part, "a tool looks " + (100 - part) + "% worn", 300, s -> s.isDamageableItem() && Math.abs(s.getDamageValue() * 100 / s.getMaxDamage() - (100 - part)) > 8, (c, s) -> {
 				s.setDamageValue(s.getMaxDamage() * (100 - part) / 100);
 				return s;
 			});
 		}
-		fake(1, Kind.ITEM, "wear new", "a worn tool looks new", 400, ItemStack::isDamaged, (c, s) -> {
+		fake(1, Kind.ITEM, "wear new", "a worn tool looks new", 400, s -> s.isDamaged() && s.getDamageValue() * 100 / s.getMaxDamage() > 8, (c, s) -> {
 			s.setDamageValue(0);
 			return s;
 		});
@@ -233,66 +271,58 @@ public final class Items {
 			Item what = Fx.item(s.substring(2));
 			int level = s.charAt(0) - '0';
 			String name = new ItemStack(what).getHoverName().getString();
-			Library.add(level, Kind.MENU, "extra " + s.substring(2), "the next chest they open seems to have a " + name + " in it", c -> {
-				Triggers.arm(c, Triggers.On.OPEN, 1, 60, n -> {
-					var menu = n.p.containerMenu;
-					if (menu == n.p.inventoryMenu) {
-						return;
+			chest(level, "extra " + s.substring(2), "the next chest they open seems to have a " + name + " in it", n -> {
+				var menu = n.p.containerMenu;
+				List<Integer> empty = new ArrayList<>();
+				for (int i = 0; i < menu.slots.size() - 36; i++) {
+					if (!menu.getSlot(i).hasItem()) {
+						empty.add(i);
 					}
-					int size = menu.slots.size() - 36;
-					List<Integer> empty = new ArrayList<>();
-					for (int i = 0; i < size; i++) {
-						if (!menu.getSlot(i).hasItem()) {
-							empty.add(i);
-						}
-					}
-					if (size >= 9 && !empty.isEmpty()) {
-						Fx.send(n.p, new ClientboundContainerSetSlotPacket(menu.containerId, menu.getStateId(), n.any(empty), new ItemStack(what)));
-						n.undo(200, m -> m.p.containerMenu.sendAllDataToRemote());
-					}
-				});
+				}
+				if (empty.isEmpty()) {
+					return false;
+				}
+				Fx.send(n.p, new ClientboundContainerSetSlotPacket(menu.containerId, menu.getStateId(), n.any(empty), new ItemStack(what)));
+				n.undo(200, m -> m.p.containerMenu.sendAllDataToRemote());
 				return true;
 			});
 		}
 		for (String line : MENU_TITLES.split("\n")) {
 			String[] a = line.split("\\|");
-			Library.add(Integer.parseInt(a[0]), Kind.MENU, "title " + a[0] + " " + a[1].replace("?", " what").replace(".", " dot"), "the next chest is titled \"" + a[1] + "\"", c -> {
-				Triggers.arm(c, Triggers.On.OPEN, 1, 60, n -> {
-					if (n.p.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu) {
-						Fx.send(n.p, new ClientboundOpenScreenPacket(menu.containerId, menu.getType(), Component.literal(a[1])));
-						menu.sendAllDataToRemote();
-					}
-				});
+			chest(Integer.parseInt(a[0]), "title " + a[0] + " " + a[1].replace("?", " what").replace(".", " dot"), "the next chest is titled \"" + a[1] + "\"", n -> {
+				if (!(n.p.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu)) {
+					return false;
+				}
+				Fx.send(n.p, new ClientboundOpenScreenPacket(menu.containerId, menu.getType(), Component.literal(a[1])));
+				menu.sendAllDataToRemote();
 				return true;
 			});
 		}
-		Library.add(3, Kind.MENU, "mirror", "the next chest shows its first row backwards", c -> {
-			Triggers.arm(c, Triggers.On.OPEN, 1, 60, n -> {
-				var menu = n.p.containerMenu;
-				if (menu == n.p.inventoryMenu) {
-					return;
-				}
-				if (menu.slots.size() >= 45) {
-					for (int i = 0; i < 9; i++) {
-						Fx.send(n.p, new ClientboundContainerSetSlotPacket(menu.containerId, menu.getStateId(), i, menu.getSlot(8 - i).getItem().copy()));
-					}
-					n.undo(120, m -> m.p.containerMenu.sendAllDataToRemote());
-				}
-			});
+		chest(3, "mirror", "the next chest shows its first row backwards", n -> {
+			var menu = n.p.containerMenu;
+			boolean differs = false;
+			for (int i = 0; i < 4; i++) {
+				differs |= !ItemStack.matches(menu.getSlot(i).getItem(), menu.getSlot(8 - i).getItem());
+			}
+			if (!differs) {
+				return false;
+			}
+			for (int i = 0; i < 9; i++) {
+				Fx.send(n.p, new ClientboundContainerSetSlotPacket(menu.containerId, menu.getStateId(), i, menu.getSlot(8 - i).getItem().copy()));
+			}
+			n.undo(120, m -> m.p.containerMenu.sendAllDataToRemote());
 			return true;
 		});
-		Library.add(3, Kind.MENU, "empty", "the next chest looks empty for a moment", c -> {
-			Triggers.arm(c, Triggers.On.OPEN, 1, 60, n -> {
-				var menu = n.p.containerMenu;
-				if (menu == n.p.inventoryMenu) {
-					return;
-				}
-				for (int i = 0; i < menu.slots.size() - 36; i++) {
-					Fx.send(n.p, new ClientboundContainerSetSlotPacket(menu.containerId, menu.getStateId(), i, ItemStack.EMPTY));
-				}
-				n.undo(14, m -> m.p.containerMenu.sendAllDataToRemote());
-			});
-			return true;
-		});
+		chest(3, "empty", "the next chest looks empty for a moment", n -> filled(n) && blank(n, 14));
+	}
+
+	/** Shows the open menu with nothing in it, briefly. */
+	static boolean blank(Ctx n, int ticks) {
+		var menu = n.p.containerMenu;
+		for (int i = 0; i < menu.slots.size() - 36; i++) {
+			Fx.send(n.p, new ClientboundContainerSetSlotPacket(menu.containerId, menu.getStateId(), i, ItemStack.EMPTY));
+		}
+		n.undo(ticks, m -> m.p.containerMenu.sendAllDataToRemote());
+		return true;
 	}
 }

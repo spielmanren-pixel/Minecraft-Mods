@@ -132,14 +132,22 @@ public final class Words {
 		Fx.hint(c.p, text);
 	}
 
-	private static SignBlockEntity sign(Ctx c) {
-		BlockPos pos = c.any(c.findAll(s -> s.getBlock() instanceof SignBlock));
-		return pos != null && c.level.getBlockEntity(pos) instanceof SignBlockEntity sign && sign.getText(SignTextSlot.FRONT).hasMessage(false) ? sign : null;
+	/** A sign with something written on it, that they can see the front of. */
+	private static SignBlockEntity sign(Ctx c, boolean now) {
+		List<BlockPos> all = c.seen(s -> s.getBlock() instanceof SignBlock).stream().filter(pos -> c.level.getBlockEntity(pos) instanceof SignBlockEntity sign
+				&& sign.getText(SignTextSlot.FRONT).hasMessage(false) && sign.getSlotPlayerIsFacing(c.p) == SignTextSlot.FRONT).toList();
+		List<BlockPos> front = c.onScreen(all);
+		BlockPos pos = c.any(front.isEmpty() && !now ? all : front);
+		return pos == null ? null : (SignBlockEntity) c.level.getBlockEntity(pos);
+	}
+
+	private static boolean same(SignText a, SignText b) {
+		return a.hasGlowingText() == b.hasGlowingText() && a.getMessages(false).stream().map(Component::getString).toList().equals(b.getMessages(false).stream().map(Component::getString).toList());
 	}
 
 	/** Shows them a sign that says something else. The sign itself keeps its words. */
 	static boolean fakeSign(Ctx c, SignBlockEntity sign, SignText text, int ticks) {
-		if (sign == null) {
+		if (sign == null || same(sign.getText(SignTextSlot.FRONT), text)) {
 			return false;
 		}
 		var level = c.level;
@@ -158,7 +166,7 @@ public final class Words {
 
 	/** A sign nearby seems to say this, split over its lines. */
 	static boolean signSays(Ctx c, String words, int ticks) {
-		SignBlockEntity sign = sign(c);
+		SignBlockEntity sign = sign(c, false);
 		if (sign == null) {
 			return false;
 		}
@@ -178,7 +186,7 @@ public final class Words {
 
 	private static void signs(int level, String id, String text, UnaryOperator<String> change) {
 		Library.add(level, Kind.SIGN, id, "a sign nearby: " + text, c -> {
-			SignBlockEntity sign = sign(c);
+			SignBlockEntity sign = sign(c, false);
 			if (sign == null) {
 				return false;
 			}
@@ -219,7 +227,7 @@ public final class Words {
 		signs(3, "quotes", "in \"quote marks\"", s -> "\"" + s + "\"");
 		signs(3, "first", "only first letters", s -> s.substring(0, 1));
 		Library.add(1, Kind.SIGN, "order", "a sign nearby has its first two lines swapped", c -> {
-			SignBlockEntity sign = sign(c);
+			SignBlockEntity sign = sign(c, false);
 			if (sign == null) {
 				return false;
 			}
@@ -227,14 +235,14 @@ public final class Words {
 			return fakeSign(c, sign, sign.getText(SignTextSlot.FRONT).asMutable().setLine(0, lines.get(1)).setLine(1, lines.get(0)).asImmutable(), 1200);
 		});
 		Library.add(2, Kind.SIGN, "glow", "a sign nearby glows", c -> {
-			SignBlockEntity sign = sign(c);
+			SignBlockEntity sign = sign(c, false);
 			return sign != null && fakeSign(c, sign, sign.getText(SignTextSlot.FRONT).withGlowingText(true), 600);
 		});
-		Library.add(2, Kind.SIGN, "blank", "a sign nearby goes blank for two seconds", c -> fakeSign(c, sign(c), SignText.EMPTY, 40));
+		Library.add(2, Kind.SIGN, "blank", "a sign nearby goes blank for two seconds", c -> fakeSign(c, sign(c, true), SignText.EMPTY, 40));
 		for (String line : SIGN_LINES.strip().split("\n")) {
 			String[] a = line.split("\\|");
 			Library.add(Integer.parseInt(a[0]), Kind.SIGN, "line " + a[1] + (a[1].equals("...") ? "dots" : ""), "a sign nearby gains the words \"" + a[1] + "\"", c -> {
-				SignBlockEntity sign = sign(c);
+				SignBlockEntity sign = sign(c, false);
 				return sign != null && fakeSign(c, sign, sign.getText(SignTextSlot.FRONT).asMutable().setLine(3, Component.literal(a[1])).asImmutable(), 1200);
 			});
 		}
@@ -289,22 +297,22 @@ public final class Words {
 			});
 		}
 		for (int ping : new int[]{160, 400, 900, -1}) {
-			Library.add(ping < 0 ? 2 : 1, Kind.TEXT, "ping " + (ping < 0 ? "none" : ping), "their own signal bars look " + (ping < 0 ? "disconnected" : ping < 200 ? "a bit low" : ping < 500 ? "low" : "nearly empty"), c -> {
+			Library.add(ping < 0 ? 2 : 1, Kind.TEXT, "ping " + (ping < 0 ? "none" : ping), "on the Tab list, their own signal bars look " + (ping < 0 ? "disconnected" : ping < 200 ? "a bit low" : ping < 500 ? "low" : "nearly empty"), c -> {
 				tab(c, c.p, ping, null, 1200);
 				return true;
 			});
 		}
-		Library.add(2, Kind.TEXT, "tab typo", "their name in the player list has a typo", c -> {
+		Library.add(2, Kind.TEXT, "tab typo", "their name in the Tab list has a typo", c -> {
 			String name = c.p.getScoreboardName();
 			tab(c, c.p, 20, Component.literal(name.substring(0, name.length() - 1)), 2400);
 			return true;
 		});
-		Library.add(3, Kind.TEXT, "tab afk", "the player list says they're (away)", c -> {
+		Library.add(3, Kind.TEXT, "tab afk", "the Tab list says they're (away)", c -> {
 			tab(c, c.p, 20, Component.literal(c.p.getScoreboardName() + " (away)"), 1200);
 			return true;
 		});
 		for (String s : "2|Players: \n3|Players (one is lying)\n4|Everyone you know is here".split("\n")) {
-			Library.add(s.charAt(0) - '0', Kind.TEXT, "tab top " + s.charAt(0), "the player list has a heading: \"" + s.substring(2) + "\"", c -> {
+			Library.add(s.charAt(0) - '0', Kind.TEXT, "tab top " + s.charAt(0), "the Tab list has a heading: \"" + s.substring(2) + "\"", c -> {
 				Fx.send(c.p, new ClientboundTabListPacket(Component.literal(s.substring(2)), Component.empty()));
 				c.undo(2400, n -> Fx.send(n.p, new ClientboundTabListPacket(Component.empty(), Component.empty())));
 				return true;

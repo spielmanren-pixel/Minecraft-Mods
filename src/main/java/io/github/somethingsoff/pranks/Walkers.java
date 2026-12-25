@@ -38,7 +38,7 @@ public final class Walkers {
 			Vec3 from = c.floor(c.offset(-55 * side, away, 0));
 			if (from != null) {
 				List<Vec3> path = c.path(from, c.offset(55 * side, away, 0), step);
-				if (path.size() * step > 9) {
+				if (path.size() * step > 9 && c.mostly(path, 0.6)) {
 					return path;
 				}
 			}
@@ -95,7 +95,7 @@ public final class Walkers {
 	}
 
 	/** A stretch of somebody's real walk from a while ago that passes 7 to 30 blocks from the victim. */
-	private static List<Vec3> memory(Ctx c, ServerPlayer who) {
+	private static List<Vec3> memory(Ctx c, ServerPlayer who, boolean heard) {
 		List<Triggers.Spot> all = Triggers.trail(who.getUUID());
 		int length = 80;
 		List<Integer> starts = new ArrayList<>();
@@ -108,7 +108,11 @@ public final class Walkers {
 			double nearest = part.stream().mapToDouble(s -> s.at().distanceTo(c.p.position())).min().orElse(0);
 			double moved = part.getFirst().at().distanceTo(part.getLast().at());
 			if (nearest > 7 && nearest < 30 && moved > 8 && part.stream().allMatch(s -> s.world() == c.level)) {
-				return part.stream().map(Triggers.Spot::at).toList();
+				List<Vec3> path = part.stream().map(Triggers.Spot::at).toList();
+				// Heard, not seen, means near rather than in sight.
+				if (heard ? path.stream().filter(at -> at.distanceTo(c.p.position()) < 14).count() > length / 3 : c.mostly(path, 0.4)) {
+					return path;
+				}
 			}
 		}
 		return null;
@@ -211,7 +215,7 @@ public final class Walkers {
 					}
 					path.add(at);
 				}
-				return send(c, mob, path, 2, 0, false, PLAIN) != null;
+				return c.mostly(path, 0.4) && send(c, mob, path, 2, 0, false, PLAIN) != null;
 			});
 		}
 		walker(3, "square", "a chicken walks in a perfect square", c -> {
@@ -385,16 +389,16 @@ public final class Walkers {
 
 		// People, or something like them.
 		walker(3, "friend jogs", "a friend jogs past, though they're somewhere else", c -> {
-			ServerPlayer friend = c.friend();
+			ServerPlayer friend = c.absentFriend();
 			return friend != null && copy(c, friend, across(c, 18, 26, 0.5), 2);
 		});
 		walker(4, "friend moonwalks", "a friend walks past backwards, though they're somewhere else", c -> {
-			ServerPlayer friend = c.friend();
+			ServerPlayer friend = c.absentFriend();
 			var path = friend == null ? null : across(c, 13, 18, 0.2);
 			return path != null && send(c, "mannequin", path, 2, 0, true, e -> Fx.lookLike(e, friend)) != null;
 		});
 		walker(4, "friend escorted", "a friend walks past, followed closely by a chicken", c -> {
-			ServerPlayer friend = c.friend();
+			ServerPlayer friend = c.absentFriend();
 			var path = friend == null ? null : across(c, 15, 21, 0.25);
 			if (path == null) {
 				return false;
@@ -403,12 +407,12 @@ public final class Walkers {
 			return send(c, "chicken", path, 2, 8, false, PLAIN) != null;
 		});
 		walker(3, "friend replay", "a friend's real walk from a few minutes ago happens again, without the friend", c -> {
-			ServerPlayer friend = c.friend();
-			return friend != null && copy(c, friend, memory(c, friend), 5);
+			ServerPlayer friend = c.absentFriend();
+			return friend != null && copy(c, friend, memory(c, friend, false), 5);
 		});
-		walker(4, "own replay", "a copy of them walks exactly where they walked a few minutes ago", c -> copy(c, c.p, memory(c, c.p), 5));
+		walker(4, "own replay", "a copy of them walks exactly where they walked a few minutes ago", c -> copy(c, c.p, memory(c, c.p, false), 5));
 		walker(4, "own footsteps", "footsteps follow the route they took a few minutes ago", c -> {
-			var path = memory(c, c.p);
+			var path = memory(c, c.p, true);
 			if (path == null) {
 				return false;
 			}

@@ -17,6 +17,10 @@ public final class Library {
 	private static final java.util.regex.Pattern ACHIEVEMENTS = java.util.regex.Pattern.compile(
 			"text_toast_.*|moment_.*_toast_.*|habit_(count|second_at)_.*|blame_made_.*|gerald_toast|chaos_toast_flood|duo_the_other_one|slowburn_watched");
 
+	/** Only show while holding Tab or in third person, and the server can't tell. Never picked at random, only by hand. */
+	private static final java.util.regex.Pattern RARE = java.util.regex.Pattern.compile(
+			"body_camera_distance_.*|slowburn_fov_zoom|text_ping_.*|text_tab_.*|blame_ping_.*|blame_tab_swap|duo_names_swapped");
+
 	private static final List<String> PROBLEMS = new ArrayList<>();
 
 	private Library() {
@@ -28,6 +32,10 @@ public final class Library {
 		if (ALL.put(key, new Prank(key, Tuning.level(key, level), sort, text, act)) != null) {
 			PROBLEMS.add("two pranks called " + key);
 		}
+	}
+
+	public static boolean rarelySeen(Prank prank) {
+		return RARE.matcher(prank.id()).matches();
 	}
 
 	public static List<String> problems() {

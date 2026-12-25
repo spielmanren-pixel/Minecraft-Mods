@@ -3,6 +3,7 @@ package io.github.somethingsoff;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -137,7 +138,7 @@ public final class Director {
 	}
 
 	private static boolean fits(Prank prank, Kind only) {
-		return !Settings.get().banned.contains(prank.id()) && (only != null || Themes.suits(Settings.get().theme, prank));
+		return !Settings.get().banned.contains(prank.id()) && !Library.rarelySeen(prank) && (only != null || Themes.suits(Settings.get().theme, prank));
 	}
 
 	private static Deque<Prank> deck(int level, Kind kind) {
@@ -233,6 +234,10 @@ public final class Director {
 		for (ServerPlayer p : targets(server)) {
 			PLAYED.merge(p.getUUID(), 1, Integer::sum);
 			int left = NEXT.computeIfAbsent(p.getUUID(), u -> gap()) - 1;
+			if (left <= 0 && Util.getMillis() - p.getLastActionTime() > 180000) {
+				// Nobody's at the keyboard. Try again shortly rather than waste it.
+				left = 200;
+			}
 			if (left <= 0) {
 				left = gap();
 				int top = autoLevel(p);

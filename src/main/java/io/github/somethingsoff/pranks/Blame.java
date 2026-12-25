@@ -52,9 +52,11 @@ public final class Blame {
 			4|why are you typing like that
 			""";
 
+	/** {@code within} of 0 means anywhere. Otherwise they have to see it happen, unless it's only a noise. */
 	private static void frame(int level, String id, String text, double within, BiPredicate<Ctx, ServerPlayer> act) {
 		Library.add(level, Kind.BLAME, id, text, c -> {
-			ServerPlayer friend = c.any(c.friends().stream().filter(f -> within <= 0 || f.level() == c.level && f.distanceTo(c.p) < within).toList());
+			ServerPlayer friend = c.any(c.friends().stream().filter(f -> within <= 0 || f.level() == c.level && f.distanceTo(c.p) < within
+					&& (id.startsWith("noise") || (id.startsWith("size") || id.startsWith("missing") ? c.sees(f) : c.inView(f)))).toList());
 			return friend != null && act.test(c, friend);
 		});
 	}
@@ -85,12 +87,15 @@ public final class Blame {
 		for (String s : "2:iron_ingot 2:bread 2:torch 3:diamond 3:tnt 3:flint_and_steel 3:lava_bucket 3:cod 3:chicken_spawn_egg 3:lead 4:dragon_egg 4:cake 4:player_head 4:totem_of_undying".split(" ")) {
 			var item = Fx.item(s.substring(2));
 			frame(s.charAt(0) - '0', "holds " + s.substring(2), "a friend seems to be holding " + s.substring(2).replace('_', ' '), 20, (c, f) -> {
+				if (f.getMainHandItem().is(item)) {
+					return false;
+				}
 				Fx.fakeWear(c, f, EquipmentSlot.MAINHAND, new ItemStack(item), 200);
 				return true;
 			});
 		}
 		frame(3, "holds yours", "a friend seems to be holding exactly what they're holding", 20, (c, f) -> {
-			if (c.p.getMainHandItem().isEmpty()) {
+			if (c.p.getMainHandItem().isEmpty() || f.getMainHandItem().is(c.p.getMainHandItem().getItem())) {
 				return false;
 			}
 			Fx.fakeWear(c, f, EquipmentSlot.MAINHAND, c.p.getMainHandItem().copy(), 200);
@@ -108,6 +113,9 @@ public final class Blame {
 		for (String hat : "carved_pumpkin creeper_head dragon_head cake chicken_spawn_egg oak_leaves".split(" ")) {
 			var item = Fx.item(hat);
 			frame(hat.equals("oak_leaves") ? 3 : 4, "wears " + hat, "a friend seems to be wearing " + hat.replace('_', ' ') + " on their head", 24, (c, f) -> {
+				if (f.getItemBySlot(EquipmentSlot.HEAD).is(item)) {
+					return false;
+				}
 				Fx.fakeWear(c, f, EquipmentSlot.HEAD, new ItemStack(item), 200);
 				return true;
 			});
@@ -157,24 +165,22 @@ public final class Blame {
 			});
 		}
 		for (int ping : new int[]{500, 1200}) {
-			frame(1, "ping " + ping, "a friend's signal bars look " + (ping > 1000 ? "empty" : "low"), 0, (c, f) -> {
+			frame(1, "ping " + ping, "on the Tab list, a friend's signal bars look " + (ping > 1000 ? "empty" : "low"), 0, (c, f) -> {
 				Words.tab(c, f, ping, null, 1200);
 				return true;
 			});
 		}
-		frame(2, "tab swap", "two names in the player list are swapped", 0, (c, f) -> {
+		frame(2, "tab swap", "two names in the Tab list are swapped", 0, (c, f) -> {
 			Words.tab(c, f, 20, Component.literal(c.p.getScoreboardName()), 1200);
 			Words.tab(c, c.p, 20, Component.literal(f.getScoreboardName()), 1200);
 			return true;
 		});
 		frame(3, "lookalike far", "a friend stands in the distance, watching, though they're somewhere else", 0, (c, f) -> {
-			Vec3 at = c.standing(0, 50, 22, 32);
+			Vec3 at = c.sees(f) ? null : c.standing(0, 50, 22, 32);
 			return at != null && Fx.ghost(c, Fx.mob("mannequin"), at, 300, 16, true, e -> Fx.lookLike(e, f)) != null;
 		});
-		frame(4, "lookalike near", "a friend stands behind them, but isn't there", 0, (c, f) -> {
-			Vec3 at = c.standing(180, 20, 4, 6);
-			return at != null && Fx.ghost(c, Fx.mob("mannequin"), at, 160, 2.5, true, e -> Fx.lookLike(e, f)) != null;
-		});
+		frame(4, "lookalike near", "a friend stands right behind them until they turn round, though they're somewhere else", 0,
+				(c, f) -> !c.sees(f) && Fx.lurk(c, Fx.mob("mannequin"), 6, e -> Fx.lookLike(e, f)));
 		Library.add(4, Kind.BLAME, "lookalike self", "they see themselves in the distance", c -> {
 			Vec3 at = c.standing(0, 50, 20, 30);
 			return at != null && Fx.ghost(c, Fx.mob("mannequin"), at, 200, 15, true, e -> Fx.lookLike(e, c.p)) != null;

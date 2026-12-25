@@ -5,6 +5,7 @@ import io.github.somethingsoff.Fx;
 import io.github.somethingsoff.Kind;
 import io.github.somethingsoff.Library;
 import io.github.somethingsoff.Safe;
+import io.github.somethingsoff.Triggers;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.*;
@@ -93,6 +94,42 @@ public final class Bodies {
 		Library.add(level, Kind.SCREEN, id, text, act::test);
 	}
 
+	/** When a changed stat would first be felt. */
+	private static String starts(String stat) {
+		return switch (stat) {
+			case "block_break_speed", "block_interaction_range" -> "from the next block they mine, ";
+			case "submerged_mining_speed" -> "from the next block they mine underwater, ";
+			case "attack_speed", "entity_interaction_range" -> "from the next thing they hit, ";
+			case "sneaking_speed" -> "from when they next sneak, ";
+			case "jump_strength", "gravity", "bounciness" -> "from their next jump, ";
+			case "water_movement_efficiency" -> "from when they next get in water, ";
+			case "movement_speed", "friction_modifier", "step_height" -> "as soon as they're walking, ";
+			case "camera_distance" -> "(only shows in third person) ";
+			default -> "";
+		};
+	}
+
+	/** Mining speed means nothing to someone who's fishing, so it waits until it matters. */
+	private static boolean starting(Ctx c, String stat, Predicate<Ctx> run) {
+		Triggers.On on = switch (stat) {
+			case "block_break_speed", "block_interaction_range", "submerged_mining_speed" -> Triggers.On.BREAK;
+			case "attack_speed", "entity_interaction_range" -> Triggers.On.HIT;
+			case "sneaking_speed" -> Triggers.On.SNEAK;
+			case "jump_strength", "gravity", "bounciness" -> Triggers.On.JUMP;
+			case "water_movement_efficiency" -> Triggers.On.WATER;
+			default -> null;
+		};
+		if (on != null) {
+			Triggers.attempt(c, on, 1, 30, n -> (!stat.equals("submerged_mining_speed") || n.p.isUnderWater()) && run.test(n));
+			return true;
+		}
+		if (stat.equals("movement_speed") || stat.equals("friction_modifier") || stat.equals("step_height")) {
+			c.when(10, Ctx::moving, run::test);
+			return true;
+		}
+		return run.test(c);
+	}
+
 	public static void add() {
 		for (String line : STATS.strip().split("\n")) {
 			String[] a = line.split("\\|");
@@ -100,7 +137,7 @@ public final class Bodies {
 			var how = a[2].charAt(0) == 'x' ? Operation.ADD_MULTIPLIED_TOTAL : Operation.ADD_VALUE;
 			double amount = Double.parseDouble(a[2].substring(1));
 			int ticks = Integer.parseInt(a[3]) * 20;
-			body(Integer.parseInt(a[0]), a[1] + (amount < 0 ? " less " : " more ") + a[2].replaceAll("[^0-9]", ""), a[4] + " for " + a[3] + "s", c -> Fx.stat(c, what, amount, how, ticks));
+			body(Integer.parseInt(a[0]), a[1] + (amount < 0 ? " less " : " more ") + a[2].replaceAll("[^0-9]", ""), starts(a[1]) + a[4] + " for " + a[3] + "s", c -> starting(c, a[1], n -> Fx.stat(n, what, amount, how, ticks)));
 		}
 
 		// Look nudges.
@@ -165,7 +202,7 @@ public final class Bodies {
 		});
 		for (int back : new int[]{6, 14, 30}) {
 			body(back < 10 ? 2 : 3, "rubber band " + back, "snaps back to where they were " + back / 20.0 + " seconds ago, like lag", c -> {
-				if (!c.p.onGround()) {
+				if (!c.p.onGround() || !Ctx.hurry && !c.moving()) {
 					return false;
 				}
 				var from = c.p.position();
@@ -179,6 +216,9 @@ public final class Bodies {
 			});
 		}
 		body(3, "stutter", "a few seconds of bad lag", c -> {
+			if (!Ctx.hurry && !c.moving()) {
+				return false;
+			}
 			for (int i = 1; i <= 4; i++) {
 				c.later(i * 16, n -> {
 					if (n.p.onGround() && !n.p.isPassenger()) {
@@ -211,7 +251,7 @@ public final class Bodies {
 			return true;
 		});
 		body(2, "swing", "their arm swings by itself, once", c -> swing(c, InteractionHand.MAIN_HAND));
-		body(2, "swing off", "their other arm swings by itself, once", c -> swing(c, InteractionHand.OFF_HAND));
+		body(2, "swing off", "their other arm swings by itself, once", c -> !c.p.getOffhandItem().isEmpty() && swing(c, InteractionHand.OFF_HAND));
 		body(4, "wave", "both arms wave for five seconds", c -> {
 			c.repeat(6, 100, n -> swing(n, n.p.tickCount / 6 % 2 == 0 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND));
 			return true;
@@ -223,12 +263,14 @@ public final class Bodies {
 			}
 			return open;
 		});
-		body(3, "sprint stops", "they can't keep sprinting for five seconds", c -> {
-			c.repeat(10, 100, n -> {
-				Fx.health(n.p, n.p.getHealth(), 6);
-				return true;
+		body(3, "sprint stops", "the next time they sprint, they can't keep it up for five seconds", c -> {
+			Triggers.arm(c, Triggers.On.SPRINT, 1, 30, a -> {
+				a.repeat(10, 100, n -> {
+					Fx.health(n.p, n.p.getHealth(), 6);
+					return true;
+				});
+				a.undo(102, n -> Fx.realHealth(n.p));
 			});
-			c.undo(102, n -> Fx.realHealth(n.p));
 			return true;
 		});
 
@@ -236,7 +278,7 @@ public final class Bodies {
 		for (int hearts : new int[]{-1, 1, -4, 3}) {
 			screen(Math.abs(hearts) == 1 ? 1 : 2, "health " + (hearts < 0 ? "less " : "more ") + Math.abs(hearts), "health shows " + Math.abs(hearts) / 2.0 + " hearts " + (hearts < 0 ? "less" : "more") + " for a moment", c -> {
 				float show = c.p.getHealth() + hearts;
-				if (show < 1 || show > c.p.getMaxHealth()) {
+				if (show < 1 || show > c.p.getMaxHealth() || !bars(c)) {
 					return false;
 				}
 				Fx.health(c.p, show, c.p.getFoodData().getFoodLevel());
@@ -245,6 +287,9 @@ public final class Bodies {
 			});
 		}
 		screen(3, "half heart", "health shows half a heart for a blink", c -> {
+			if (!bars(c)) {
+				return false;
+			}
 			Fx.health(c.p, 1, c.p.getFoodData().getFoodLevel());
 			c.undo(6, n -> Fx.realHealth(n.p));
 			return true;
@@ -252,7 +297,7 @@ public final class Bodies {
 		for (int food : new int[]{-1, 2, -5}) {
 			screen(food == -5 ? 2 : 1, "food " + (food < 0 ? "less " : "more ") + Math.abs(food), "food shows " + Math.abs(food) + (food < 0 ? " less" : " more") + " for a moment", c -> {
 				int show = c.p.getFoodData().getFoodLevel() + food;
-				if (show < 1 || show > 20) {
+				if (show < 1 || show > 20 || !bars(c) || c.p.isPassenger()) {
 					return false;
 				}
 				Fx.health(c.p, c.p.getHealth(), show);
@@ -263,7 +308,7 @@ public final class Bodies {
 		for (int xp : new int[]{1, -1, 5, 69, 1000}) {
 			screen(Math.abs(xp) == 1 ? 1 : xp == 5 ? 2 : xp == 69 ? 3 : 4, "level " + (xp < 0 ? "less " : "more ") + Math.abs(xp), "their level shows " + Math.abs(xp) + (xp < 0 ? " lower" : " higher"), c -> {
 				int show = c.p.experienceLevel + xp;
-				if (show < 0) {
+				if (show < 0 || !bars(c)) {
 					return false;
 				}
 				Fx.send(c.p, new ClientboundSetExperiencePacket(c.p.experienceProgress, c.p.totalExperience, show));
@@ -274,6 +319,9 @@ public final class Bodies {
 		screen(1, "xp bar", "the XP bar jumps to half for a moment", c -> xp(c, 0.5f, 40));
 		screen(1, "xp full", "the XP bar looks nearly full", c -> xp(c, 0.97f, 160));
 		screen(3, "xp backwards", "the XP bar slowly drains and comes back", c -> {
+			if (!bars(c)) {
+				return false;
+			}
 			for (int i = 0; i < 20; i++) {
 				float show = 1 - i / 20f;
 				c.later(1 + i * 3, n -> Fx.send(n.p, new ClientboundSetExperiencePacket(show, n.p.totalExperience, n.p.experienceLevel)));
@@ -300,6 +348,13 @@ public final class Bodies {
 			return true;
 		});
 		screen(4, "wall", "a world border shimmers in the distance for ten seconds", c -> {
+			boolean shows = false;
+			for (var side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+				shows |= c.clear(c.p.getEyePosition().add(side.getUnitVec3().scale(23)).add(0, 2, 0));
+			}
+			if (!shows) {
+				return false;
+			}
 			WorldBorder border = new WorldBorder();
 			border.setCenter(c.p.getX(), c.p.getZ());
 			border.setSize(50);
@@ -329,7 +384,15 @@ public final class Bodies {
 		}
 	}
 
+	/** Hearts, food and XP aren't on the screen in creative. */
+	private static boolean bars(Ctx c) {
+		return !c.p.hasInfiniteMaterials();
+	}
+
 	private static boolean xp(Ctx c, float bar, int ticks) {
+		if (!bars(c) || Math.abs(c.p.experienceProgress - bar) < 0.08) {
+			return false;
+		}
 		Fx.send(c.p, new ClientboundSetExperiencePacket(bar, c.p.totalExperience, c.p.experienceLevel));
 		c.undo(ticks, n -> Fx.realXp(n.p));
 		return true;
