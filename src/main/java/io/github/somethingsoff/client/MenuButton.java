@@ -25,7 +25,7 @@ public class MenuButton implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Panel.open = () -> Minecraft.getInstance().execute(() -> open(null));
-		KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("Prank Menu", InputConstants.KEY_K, KeyMapping.Category.MISC));
+		KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("Prank Menu", InputConstants.KEY_J, KeyMapping.Category.MISC));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (key.consumeClick()) {
 				if (mc.gui.screen() == null) {

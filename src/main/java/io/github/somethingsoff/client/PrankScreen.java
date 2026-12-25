@@ -584,7 +584,7 @@ public final class PrankScreen extends Screen {
 		}
 		rows.title("Counting");
 		rows.row().add(1, new Press("Start the noticed percentages from zero", () -> command("report reset")).careful());
-		rows.note(Library.all().size() + " pranks. Press K in the game to open this menu.");
+		rows.note(Library.all().size() + " pranks. Press J in the game to open this menu.");
 	}
 
 	// Drawing and keys.

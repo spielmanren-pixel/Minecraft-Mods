@@ -227,10 +227,10 @@ final class MenuTest {
 		input.pressKey(ESCAPE);
 		context.waitTicks(3);
 
-		// The key and the command, then a very small window and a big one.
-		input.pressKey(14);
+		// The J key and the command, then a very small window and a big one.
+		input.pressKey(13);
 		context.waitTicks(3);
-		check(in(context, "PrankScreen"), "K should open the menu");
+		check(in(context, "PrankScreen"), "J should open the menu");
 		for (int[] size : new int[][]{{640, 480}, {1920, 1080}}) {
 			input.resizeWindow(size[0], size[1]);
 			for (String tab : List.of("Quick", "Pranks", "People", "Auto", "History", "Options")) {
