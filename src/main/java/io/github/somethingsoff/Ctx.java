@@ -115,7 +115,7 @@ public final class Ctx {
 			BlockPos at = p.blockPosition();
 			for (BlockPos pos : BlockPos.betweenClosed(at.offset(-10, -4, -10), at.offset(10, 5, 10))) {
 				BlockState state = level.getBlockState(pos);
-				if (!state.isAir() && pos.distSqr(at) > 9 && showing(pos)) {
+				if (!state.isAir() && pos.distSqr(at) > 3 && showing(pos)) {
 					nearby.computeIfAbsent(state.getBlock(), b -> new ArrayList<>()).add(pos.immutable());
 				}
 			}

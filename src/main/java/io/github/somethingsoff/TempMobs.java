@@ -16,16 +16,27 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Real mobs for level 5. They carry a tag, and anything with the tag is removed after a minute.
+ * Real mobs for level 5. They carry a tag, and anything with the tag is removed after a bit over a minute.
  * That still holds if the world was closed with some left in it.
  */
 public final class TempMobs {
 	private static final String TAG = "somethingsoff_temp";
-	private static final int LIFE = 1200;
-	private static final int MOST = 150;
+	private static final int LIFE = 1600;
+	private static final int MOST = 90;
 	private static final Map<Entity, Integer> LEFT = new IdentityHashMap<>();
 
 	private TempMobs() {
+	}
+
+	private static final List<Entity> TRIED = new ArrayList<>();
+
+	static void trying() {
+		TRIED.clear();
+	}
+
+	static void takeBack() {
+		TRIED.forEach(Entity::discard);
+		TRIED.clear();
 	}
 
 	static void register() {
@@ -63,7 +74,13 @@ public final class TempMobs {
 		}
 		setup.accept(e);
 		level.addFreshEntity(e);
+		Director.note(TRIED, e);
 		return e;
+	}
+
+	/** Something a prank brought along. */
+	static boolean is(Entity e) {
+		return e != null && e.entityTags().contains(TAG);
 	}
 
 	public static void removeAll() {

@@ -37,8 +37,12 @@ public final class Settings {
 	public Set<String> stars = new java.util.LinkedHashSet<>();
 	/** Gives the button in the pause menu a boring name. */
 	public boolean disguised = false;
-	/** They've found the menu, so there's no more need to say how to open it. */
-	public boolean foundMenu = false;
+	/** The version the menu last opened in. It opens by itself once after each update, so nobody has to go looking. */
+	public String shownIn = "";
+	/** Says in the host's chat how to open the menu, each time a world opens. */
+	public boolean sayWhere = true;
+	/** Tells the host above their hotbar when a friend gets pranked by auto. */
+	public boolean watch = true;
 	/** Only pranks that suit this get picked. Empty means anything. */
 	public String theme = "";
 	/** For /report: how many each level has done to friends, and how many they noticed. Index 0 isn't used. */
@@ -76,9 +80,16 @@ public final class Settings {
 		fresh.stars = current.stars;
 		fresh.done = current.done;
 		fresh.noticed = current.noticed;
-		fresh.foundMenu = current.foundMenu;
+		fresh.shownIn = current.shownIn;
 		current = fresh;
 		save();
+	}
+
+	/** Drops pranks that no longer exist from the favourites and the banned list. */
+	static void forget(java.util.Set<String> real) {
+		current.stars.retainAll(real);
+		current.banned.retainAll(real);
+		current.mutedKinds.removeIf(java.util.Objects::isNull);
 	}
 
 	static void save() {

@@ -14,9 +14,9 @@ public final class Panel {
 	public record Person(UUID id, String name, boolean host, boolean off, int own, int level, int next) {
 	}
 
-	public record State(boolean auto, int autoLeft, double minutes, int level, String theme, boolean tell, boolean disguised, String blameName,
+	public record State(boolean auto, int autoLeft, double minutes, int level, String theme, boolean tell, boolean disguised, boolean sayWhere, boolean watch, String blameName,
 			Set<String> banned, Set<String> stars, Set<Kind> muted, List<Integer> done, List<Integer> noticed,
-			List<Person> people, List<Director.Done> log, int now, int running) {
+			List<Person> people, List<Director.Done> log, int now, int running, int left) {
 	}
 
 	/** How many people out of a hundred should notice, by level. */
@@ -32,9 +32,9 @@ public final class Panel {
 		boolean on = s.auto || Director.autoLeft() > 0;
 		List<Person> people = server.getPlayerList().getPlayers().stream().map(p -> new Person(p.getUUID(), p.getScoreboardName(), Commands.isHost(p),
 				s.off.contains(p.getUUID()), s.levels.getOrDefault(p.getUUID(), 0), Director.autoLevel(p), on && Director.allowed(p) ? Director.next(p) : -1)).toList();
-		return new State(s.auto, Director.autoLeft(), s.minutes, s.level, s.theme, s.tell, s.disguised, s.blameName,
+		return new State(s.auto, Director.autoLeft(), s.minutes, s.level, s.theme, s.tell, s.disguised, s.sayWhere, s.watch, s.blameName,
 				Set.copyOf(s.banned), Set.copyOf(s.stars), Set.copyOf(s.mutedKinds), list(s.done), list(s.noticed),
-				people, Director.log(), Director.now(), Sched.size());
+				people, Director.log(), Director.now(), Sched.size(), Real.blocks() + Real.creatures());
 	}
 
 	private static List<Integer> list(int[] from) {
@@ -90,11 +90,23 @@ public final class Panel {
 		return "Everything is back to how it came. Your favourites are still here";
 	}
 
-	public static void foundMenu() {
-		if (!Settings.get().foundMenu) {
-			Settings.get().foundMenu = true;
+	public static void shown() {
+		if (!SomethingsOff.version().equals(Settings.get().shownIn)) {
+			Settings.get().shownIn = SomethingsOff.version();
 			Settings.save();
 		}
+	}
+
+	public static String sayWhere() {
+		Settings.get().sayWhere = !Settings.get().sayWhere;
+		Settings.save();
+		return Settings.get().sayWhere ? "Your chat will say how to open this each time a world opens" : "Your chat won't mention the menu any more";
+	}
+
+	public static String watch() {
+		Settings.get().watch = !Settings.get().watch;
+		Settings.save();
+		return Settings.get().watch ? "You'll see a note when auto pranks a friend, so you can go and watch" : "Auto won't tell you who it gets";
 	}
 
 	/** Does it now if possible. If not, does it the first moment it is, within ten minutes. */

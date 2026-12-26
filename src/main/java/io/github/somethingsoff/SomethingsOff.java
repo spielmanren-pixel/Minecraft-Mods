@@ -4,6 +4,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +20,11 @@ public class SomethingsOff implements ModInitializer {
 		return Identifier.fromNamespaceAndPath(ID, path);
 	}
 
+	/** Without the Minecraft version on the end. */
+	public static String version() {
+		return FabricLoader.getInstance().getModContainer(ID).map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?").split("\\+")[0];
+	}
+
 	static void failed(String what, Throwable e) {
 		LOG.warn("Problem with {}", what, e);
 		failures++;
@@ -32,18 +38,25 @@ public class SomethingsOff implements ModInitializer {
 		Settings.load();
 		Triggers.register();
 		TempMobs.register();
+		Real.register();
 		Safe.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> Commands.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			Sched.tick();
+			Real.tick(server);
 			server.getPlayerList().getPlayers().forEach(Triggers::tick);
 			Director.tick(server);
 		});
 		// Items don't have their details until a world opens.
-		ServerLifecycleEvents.SERVER_STARTING.register(server -> Library.load());
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+			Library.load();
+			Real.load(server);
+		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			Sched.cleanUp(null);
 			TempMobs.removeAll();
+			Real.save(server);
+			Real.reset();
 			Triggers.reset();
 			Safe.reset();
 			Director.reset();

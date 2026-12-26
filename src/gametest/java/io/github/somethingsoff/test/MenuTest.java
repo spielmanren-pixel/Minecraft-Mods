@@ -92,6 +92,31 @@ final class MenuTest {
 		return server.computeOnServer(s -> Director.log().size());
 	}
 
+	/** The title screen says the mod is there, and which one. */
+	static void title(ClientGameTestContext context) {
+		context.waitTicks(5);
+		context.takeScreenshot("menu_title");
+		click(context, "Prank mod 2");
+		context.waitTicks(3);
+		context.takeScreenshot("menu_title_about");
+		check(in(context, "AlertScreen"), "The title screen button did nothing");
+		click(context, "Back");
+		check(in(context, "TitleScreen"), "Back should go back");
+	}
+
+	/** Nobody should have to look for it. */
+	static void opensByItself(ClientGameTestContext context) {
+		for (int i = 0; i < 200 && !in(context, "PrankScreen"); i++) {
+			context.waitTick();
+		}
+		check(in(context, "PrankScreen"), "The menu should open by itself the first time");
+		context.getInput().pressKey(ESCAPE);
+		context.waitTicks(3);
+		context.takeScreenshot("menu_chat");
+		context.waitTicks(120);
+		check(context.computeOnClient(mc -> mc.gui.screen() == null), "The menu should only open by itself once");
+	}
+
 	static void run(ClientGameTestContext context, TestServerContext server) {
 		var input = context.getInput();
 		server.runOnServer(s -> {
@@ -105,7 +130,7 @@ final class MenuTest {
 		context.waitForScreen(PauseScreen.class);
 		context.waitTicks(2);
 		context.takeScreenshot("menu_0_pause");
-		click(context, "Prank Menu");
+		click(context, "\u2605 Prank Menu");
 		check(in(context, "PrankScreen"), "The button in the Escape menu didn't open the menu");
 
 		// Quick: a level, straight at the host.
@@ -114,17 +139,23 @@ final class MenuTest {
 		int before = done(server);
 		click(context, "2 ");
 		check(done(server) == before + 1, "The level 2 button did nothing");
+		// Some level 5 pranks take over the whole screen, so this one's for somebody else.
+		click(context, "Lee");
 		click(context, "5 ");
 		check(done(server) == before + 1, "Level 5 should ask first");
 		click(context, "Sure?");
 		check(done(server) == before + 2, "Level 5 should go on the second click");
+		click(context, "Me");
+		server.runOnServer(s -> check(Director.run(Library.get("chaos_the_wedding"), s.getPlayerList().getPlayers().getFirst()), "No room for a wedding"));
+		context.waitTicks(10);
+		check(in(context, "PrankScreen"), "Being whisked into a show shut the menu");
 		click(context, "STOP");
 		check(server.computeOnServer(s -> Sched.size()) == 0, "STOP left something running");
 		click(context, "Gerald");
-		check(done(server) == before + 3, "Gerald didn't come");
+		check(done(server) == before + 4, "Gerald didn't come");
 		click(context, "Start");
 		context.waitTicks(40);
-		check(done(server) > before + 3, "The storm didn't start");
+		check(done(server) > before + 4, "The storm didn't start");
 		click(context, "STOP");
 
 		click(context, "Lee");
@@ -132,7 +163,6 @@ final class MenuTest {
 		check(server.computeOnServer(s -> Director.log().getFirst().who()).equals("Lee"), "Lee was chosen, so Lee should get it");
 		click(context, "Me");
 
-		check(server.computeOnServer(s -> Settings.get().foundMenu), "It should know the menu's been found");
 		before = done(server);
 		click(context, "All friends");
 		click(context, "1 ");
@@ -151,27 +181,38 @@ final class MenuTest {
 		click(context, "Spin");
 		check(done(server) == seen + 2, "Roulette did nothing");
 		click(context, "STOP");
+		ClientTests.type(server, "prank build_statue_of_gerald me");
+		context.waitTicks(60);
+		if (server.computeOnServer(s -> io.github.somethingsoff.Real.blocks()) > 0) {
+			// The words catch up when the page does.
+			click(context, "Pranks");
+			click(context, "Quick");
+			context.waitTicks(25);
+			click(context, "Tidy up everything");
+			click(context, "Sure?");
+			check(server.computeOnServer(s -> io.github.somethingsoff.Real.blocks()) == 0, "Tidying up did nothing");
+		}
 
 		// Pranks: search, pick, do, star, ban.
 		click(context, "Pranks");
 		context.waitTicks(2);
 		context.takeScreenshot("menu_2_pranks");
 		click(context, "Search");
-		input.typeChars("sheep pink");
+		input.typeChars("sheep dyed");
 		context.waitTicks(3);
 		context.takeScreenshot("menu_3_search");
 		check(context.computeOnClient(mc -> rows(mc)) == Library.all().stream().filter(p -> (p.text() + " " + p.id().replace('_', ' ')).toLowerCase().contains("sheep")
-				&& (p.text() + " " + p.id()).toLowerCase().contains("pink")).count(), "The search found the wrong number");
+				&& (p.text() + " " + p.id()).toLowerCase().contains("dyed")).count(), "The search found the wrong number");
 		for (int i = 0; i < 10; i++) {
 			input.pressKey(42);
 		}
-		input.typeChars("impossible");
+		input.typeChars("painful");
 		context.waitTicks(3);
-		check(context.computeOnClient(MenuTest::rows) == 1000, "Searching for impossible should find all 1000");
+		check(context.computeOnClient(MenuTest::rows) == Library.all().stream().filter(p -> io.github.somethingsoff.Themes.suits("painful", p) || p.text().contains("painful")).count(), "Searching for a mood should find everything that suits it");
 		for (int i = 0; i < 10; i++) {
 			input.pressKey(42);
 		}
-		input.typeChars("cluck");
+		input.typeChars("adverts");
 		context.waitTicks(3);
 		firstRow(context, false);
 		context.takeScreenshot("menu_4_picked");
@@ -199,6 +240,10 @@ final class MenuTest {
 		context.waitTicks(5);
 		check(done(server) == before + 1, "Play them all did nothing");
 		click(context, "\u2605");
+		click(context, "Search");
+		for (int i = 0; i < 10; i++) {
+			input.pressKey(42);
+		}
 		click(context, "Any kind");
 		context.takeScreenshot("menu_5_kinds");
 		click(context, "Gerald (");
@@ -226,8 +271,8 @@ final class MenuTest {
 		check(server.computeOnServer(s -> Settings.get().level) == 3, "The level button did nothing");
 		click(context, "about every");
 		check(server.computeOnServer(s -> Settings.get().minutes) > 10, "The slider did nothing");
-		click(context, "Spooky");
-		check(server.computeOnServer(s -> Settings.get().theme).equals("spooky"), "The mood did nothing");
+		click(context, "Farmyard");
+		check(server.computeOnServer(s -> Settings.get().theme).equals("farmyard"), "The mood did nothing");
 		context.takeScreenshot("menu_7_auto");
 		click(context, "Anything");
 		click(context, "Auto is ON");
@@ -241,9 +286,9 @@ final class MenuTest {
 
 		click(context, "Options");
 		context.takeScreenshot("menu_9_options");
-		click(context, "Blocks");
+		click(context, "Animals");
 		check(server.computeOnServer(s -> Settings.get().mutedKinds.size()) == 1, "Banning a kind did nothing");
-		click(context, "\u2718 Blocks");
+		click(context, "\u2718 Animals");
 		check(server.computeOnServer(s -> Settings.get().mutedKinds.isEmpty()), "Allowing a kind did nothing");
 		click(context, "Ban every sort");
 		check(server.computeOnServer(s -> Settings.get().mutedKinds.size()) == io.github.somethingsoff.Kind.values().length, "Banning every sort did nothing");

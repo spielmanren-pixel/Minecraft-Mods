@@ -40,40 +40,22 @@ final class Look {
 
 	static String name(Kind kind) {
 		return switch (kind) {
-			case SOUND -> "Sounds";
-			case STEPS -> "Footsteps";
-			case REACTION -> "Reactions";
-			case PATTERN -> "Every time they...";
-			case MUSIC -> "Music";
-			case BLOCK -> "Blocks";
-			case GADGET -> "Gadgets";
-			case PARTICLE -> "Particles";
-			case ITEM -> "Items";
-			case BODY -> "Their body";
-			case SCREEN -> "Screen";
-			case MOB -> "Mobs";
-			case GHOST -> "Ghosts";
-			case LOOKS -> "Makeovers";
-			case SIGN -> "Signs";
-			case TEXT -> "Messages";
-			case SKY -> "Sky and weather";
-			case MENU -> "Chests and menus";
-			case BLAME -> "Blame a friend";
-			case SLOWBURN -> "Slow burns";
-			case CHAOS -> "Chaos";
+			case THING -> "Things left behind";
+			case BUILD -> "Builds";
+			case ANIMAL -> "Animals";
+			case VISITOR -> "Visitors";
 			case GERALD -> "Gerald";
-			case MEMORY -> "When they look away";
-			case SPACE -> "Impossible places";
-			case TIME -> "Time goes wrong";
-			case PARADOX -> "Cause and effect";
-			case DOUBLE -> "Doubles";
-			case WALKER -> "Walkers";
-			case HABIT -> "Things they do";
-			case PLACE -> "Places";
-			case MOMENT -> "Big moments";
+			case HOME -> "In their house";
+			case ITEM -> "Items";
+			case REACTION -> "Reactions";
 			case GAME -> "Mini games";
-			case DUO -> "Two friends";
+			case SOUND -> "Sounds";
+			case BODY -> "Their body";
+			case SKY -> "Sky and weather";
+			case SCREEN -> "Their screen";
+			case FRIEND -> "With a friend";
 			case STORY -> "Stories";
+			case CHAOS -> "Big shows";
 			case ACHIEVEMENT -> "Achievements";
 		};
 	}

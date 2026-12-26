@@ -61,6 +61,15 @@ public final class Director {
 		return server.getPlayerList().getPlayers().stream().filter(Director::allowed).toList();
 	}
 
+	/** Set while a prank is starting, when it might still turn out not to be possible. */
+	private static boolean trying;
+
+	static <T> void note(List<T> done, T what) {
+		if (trying) {
+			done.add(what);
+		}
+	}
+
 	/** Runs one named prank. Returns false if it isn't possible right now. */
 	public static boolean run(Prank prank, ServerPlayer p) {
 		return run(prank, p, null);
@@ -73,14 +82,22 @@ public final class Director {
 		}
 		boolean worked;
 		int before = Sched.size();
+		Real.trying();
+		Triggers.trying();
+		TempMobs.trying();
+		trying = true;
 		try {
 			worked = prank.act().go(seen == null ? new Ctx(p) : seen);
 		} catch (RuntimeException e) {
 			SomethingsOff.failed(prank.id(), e);
 			worked = false;
 		}
+		trying = false;
 		if (!worked) {
 			Sched.backTo(before);
+			TempMobs.takeBack();
+			Triggers.takeBack();
+			Real.takeBack();
 		}
 		if (worked) {
 			LOG.addFirst(new Done(ticks / 1200, p.getScoreboardName(), prank));
@@ -138,7 +155,7 @@ public final class Director {
 	}
 
 	private static boolean fits(Prank prank, Kind only) {
-		return !Settings.get().banned.contains(prank.id()) && !Library.rarelySeen(prank) && (only != null || Themes.suits(Settings.get().theme, prank));
+		return !Settings.get().banned.contains(prank.id()) && (only != null || Themes.suits(Settings.get().theme, prank));
 	}
 
 	private static Deque<Prank> deck(int level, Kind kind) {
@@ -149,6 +166,16 @@ public final class Director {
 
 	/** Picks something fresh from this level that works right now. */
 	public static Prank surprise(int level, Kind only, ServerPlayer p) {
+		return surprise(level, only, p, Long.MAX_VALUE);
+	}
+
+	/** Set when the last search ran out of time before it had tried everything. */
+	private static boolean cutShort;
+
+	/** Looks for no longer than this many milliseconds, so the game doesn't stutter. */
+	private static Prank surprise(int level, Kind only, ServerPlayer p, long most) {
+		long began = Util.getMillis();
+		cutShort = false;
 		if (!allowed(p)) {
 			return null;
 		}
@@ -178,16 +205,21 @@ public final class Director {
 			}
 		}
 		// A kind that has run out waits until the others have too, so the small ones don't keep coming round.
-		for (boolean refill : new boolean[]{false, true}) {
+		// Somewhere with little going on, like a bare cave, everything possible may have been used already. Then start again.
+		for (int pass = 0; pass < 3; pass++) {
 			for (Kind kind : kinds) {
 				Deque<Prank> deck = decks.get(kind);
-				if (refill && deck.stream().noneMatch(prank -> fits(prank, only))) {
+				if (pass == 2 || pass == 1 && deck.stream().noneMatch(prank -> fits(prank, only))) {
 					deck = deck(level, kind);
 					decks.put(kind, deck);
 				}
 				// Things that need, say, birch planks nearby go to the back of the deck until there are some.
-				int tries = 150;
+				int tries = pass == 2 ? 60 : 12;
 				for (int i = deck.size(); i > 0 && tries > 0; i--) {
+					if (Util.getMillis() - began >= most) {
+						cutShort = true;
+						return null;
+					}
 					Prank prank = deck.removeFirst();
 					if (!fits(prank, only)) {
 						deck.addLast(prank);
@@ -242,7 +274,14 @@ public final class Director {
 				left = gap();
 				int top = autoLevel(p);
 				// Mostly their level, with some from the one below so it stays uneven.
-				surprise(top > 1 && RANDOM.nextInt(3) == 0 ? top - 1 : top, null, p);
+				Prank did = surprise(top > 1 && RANDOM.nextInt(3) == 0 ? top - 1 : top, null, p, 8);
+				if (cutShort) {
+					left = 10;
+				}
+				if (did != null && Settings.get().watch && !Commands.isHost(p)) {
+					server.getPlayerList().getPlayers().stream().filter(Commands::isHost)
+							.forEach(me -> Fx.hint(me, Component.literal(p.getScoreboardName() + ": " + did.text()).withStyle(net.minecraft.ChatFormatting.GRAY)));
+				}
 			}
 			NEXT.put(p.getUUID(), left);
 		}

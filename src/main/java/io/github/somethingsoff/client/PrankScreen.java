@@ -48,8 +48,8 @@ public final class PrankScreen extends Screen {
 	/** Minutes between automatic pranks. */
 	private static final double[] GAPS = {0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45, 60, 90, 120};
 	private static final int[] MINUTES = {1, 5, 10, 15, 30, 60};
-	private static final Panel.State EMPTY = new Panel.State(false, 0, 5, 0, "", true, false, "", java.util.Set.of(), java.util.Set.of(), java.util.Set.of(),
-			List.of(0, 0, 0, 0, 0, 0), List.of(0, 0, 0, 0, 0, 0), List.of(), List.of(), 0, 0);
+	private static final Panel.State EMPTY = new Panel.State(false, 0, 5, 0, "", true, false, true, true, "", java.util.Set.of(), java.util.Set.of(), java.util.Set.of(),
+			List.of(0, 0, 0, 0, 0, 0), List.of(0, 0, 0, 0, 0, 0), List.of(), List.of(), 0, 0, 0);
 
 	// Kept between visits, so the menu opens where it was left.
 	private static Tab tab = Tab.QUICK;
@@ -83,7 +83,7 @@ public final class PrankScreen extends Screen {
 		super(Component.literal("Prank Menu"));
 		this.parent = parent;
 		ask(server -> {
-			Panel.foundMenu();
+			Panel.shown();
 			return null;
 		});
 	}
@@ -174,7 +174,7 @@ public final class PrankScreen extends Screen {
 			addRenderableWidget(new Press(each < 48 ? t.brief : t.title, () -> go(t)).chosen(() -> tab == t).at(x, 5, each, 18));
 			x += each + gap;
 		}
-		addRenderableWidget(new Press("STOP", () -> command("0")).colour(Look.RED).tip("Stops every prank and puts everything back").at(width - 6 - stop, 5, stop, 18));
+		addRenderableWidget(new Press("STOP", () -> command("0")).colour(Look.RED).tip("Stops every prank that's going on. Things already left behind stay until you tidy up").at(width - 6 - stop, 5, stop, 18));
 		addRenderableWidget(new Press("Done", this::onClose).at(width - 6 - stop, height - 21, stop, 16));
 		int top = 28;
 		if (tab == Tab.QUICK || tab == Tab.PRANKS) {
@@ -297,6 +297,9 @@ public final class PrankScreen extends Screen {
 				.add(1.2F, new Press("Set it", () -> command("later " + laterLevel + " " + MINUTES[laterWhen] + " " + who)).colour(Look.GREEN));
 		rows.row().add(2, words("Roulette: might be you")).add(1.2F, levelPick(() -> spinLevel, l -> spinLevel = l))
 				.add(2.4F, new Press("Spin", () -> command("roulette " + spinLevel)).colour(Look.GREEN).tip("One person gets it. It won't say who"));
+		rows.title("Cleaning up");
+		rows.row().add(1, new Press(() -> state.left() == 0 ? "Nothing left lying around" : "Tidy up everything left behind (" + state.left() + ")", () -> command("tidy"))
+				.careful().tip("Takes away the signs, builds and animals pranks have left in your world. Your own things aren't touched"));
 		rows.title("Emergency");
 		rows.row().add(1, new Press("PANIC: stop it all, auto off, clear my chat", () -> command("panic")).colour(Look.RED));
 	}
@@ -456,7 +459,7 @@ public final class PrankScreen extends Screen {
 						command(next == 0 ? "level climb " + p.name() : "level " + next + " " + p.name());
 					}).colour(() -> Look.level(person(id).own())).tip("Their own level for auto. Usual means the same as everyone"))
 					.add(1.5F, new Press("Noticed", () -> command("noticed " + p.name())).tip("They spotted the last one. Goes easier on them for 20 minutes"))
-					.add(1.1F, new Press("Stop", () -> command("0 " + p.name())).tip("Stops just theirs, and puts it back"))
+					.add(1.1F, new Press("Stop", () -> command("0 " + p.name())).tip("Stops just theirs"))
 					.add(1.5F, new Press("Prank...", () -> {
 						who = p.host() ? "me" : p.name();
 						go(Tab.PRANKS);
@@ -590,8 +593,12 @@ public final class PrankScreen extends Screen {
 		}).colour(Look.GREEN));
 		rows.title("Keeping it secret");
 		rows.row().add(3, words("Say what commands did, above my hotbar")).add(1, new Press(() -> state.tell() ? "Yes" : "No", () -> command("quiet")).colour(() -> state.tell() ? Look.GREEN : Look.BUTTON));
+		rows.row().add(3, words("Tell me when auto pranks a friend, so I can watch")).add(1, new Press(() -> state.watch() ? "Yes" : "No", () -> ask(server -> Panel.watch()))
+				.colour(() -> state.watch() ? Look.GREEN : Look.BUTTON).tip("Only you see it. Pranks on you still come as a surprise"));
+		rows.row().add(3, words("Say how to open this menu when a world opens")).add(1, new Press(() -> state.sayWhere() ? "Yes" : "No", () -> ask(server -> Panel.sayWhere()))
+				.colour(() -> state.sayWhere() ? Look.GREEN : Look.BUTTON).tip("In your chat only"));
 		rows.row().add(3, words("Disguise the button in the Escape menu")).add(1, new Press(() -> state.disguised() ? "Yes" : "No", () -> ask(server -> Panel.disguise()))
-				.colour(() -> state.disguised() ? Look.GREEN : Look.BUTTON).tip("It'll say \"More Options...\" instead"));
+				.colour(() -> state.disguised() ? Look.GREEN : Look.BUTTON).tip("It'll say \"More Options...\" instead, and the title screen won't mention the mod"));
 		rows.title("Sorts of prank it can pick (click to ban)");
 		List<Press> kinds = new ArrayList<>();
 		Arrays.stream(Kind.values()).sorted(Comparator.comparing(Look::name)).forEach(k -> kinds.add(new Press(() -> (state.muted().contains(k) ? "\u2718 " : "") + Look.name(k),
@@ -607,7 +614,7 @@ public final class PrankScreen extends Screen {
 		rows.title("Starting over");
 		rows.row().add(1, new Press("Start the noticed percentages from zero", () -> command("report reset")).careful());
 		rows.row().add(1, new Press("Put every setting back to normal", () -> ask(server -> Panel.resetSettings())).careful().tip("Turns auto off, un-bans everything. Keeps your favourites"));
-		rows.note(Library.all().size() + " pranks. Press " + MenuButton.keyName() + " in the game to open this menu. Change the key in Options, Controls.");
+		rows.note(Library.all().size() + " pranks, version " + io.github.somethingsoff.SomethingsOff.version() + ". Press " + MenuButton.keyName() + " in the game to open this menu. Change the key in Options, Controls.");
 	}
 
 	// Drawing and keys.

@@ -407,7 +407,13 @@ public final class Fx {
 		send(p, new ClientboundSetEntityMotionPacket(p));
 	}
 
+	/** Points their view exactly this way. */
 	public static void look(ServerPlayer p, float yaw, float pitch) {
+		send(p, new ClientboundPlayerRotationPacket(yaw, false, Math.clamp(pitch, -90, 90), false));
+	}
+
+	/** Moves their view by this much, on top of what their mouse is doing. */
+	public static void nudge(ServerPlayer p, float yaw, float pitch) {
 		send(p, new ClientboundPlayerRotationPacket(yaw, true, pitch, true));
 	}
 

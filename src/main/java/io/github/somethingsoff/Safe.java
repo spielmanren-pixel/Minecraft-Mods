@@ -22,6 +22,13 @@ public final class Safe {
 	static void register() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p && isOn(p) && (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.FLY_INTO_WALL))));
+		// Whatever a prank brought along may sting, but never enough to kill. Its fireworks are only for show.
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			if (!TempMobs.is(source.getEntity()) && !TempMobs.is(source.getDirectEntity())) {
+				return true;
+			}
+			return !source.is(DamageTypeTags.IS_EXPLOSION) && !source.is(DamageTypes.FIREWORKS) && entity.getHealth() + entity.getAbsorptionAmount() - amount >= 4;
+		});
 	}
 
 	/** No falling or squashing damage for this long. */

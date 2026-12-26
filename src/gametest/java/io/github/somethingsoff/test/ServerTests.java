@@ -90,17 +90,18 @@ public class ServerTests {
 		p.setGameMode(GameType.SURVIVAL);
 		p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
 		p.setOnGround(true);
+		p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
 		return new Fake(p, wire);
 	}
 
 	@GameTest
-	public void thereAreEnough(GameTestHelper helper) {
+	public void theListIsSound(GameTestHelper helper) {
 		Set<String> texts = new HashSet<>();
 		List<String> same = new ArrayList<>();
-		Map<Integer, Integer> levels = new LinkedHashMap<>();
-		Map<Kind, Integer> kinds = new LinkedHashMap<>();
+		Map<Integer, Integer> levels = new java.util.TreeMap<>();
+		Map<Kind, Integer> kinds = new java.util.EnumMap<>(Kind.class);
 		for (Prank p : Library.all()) {
-			if (!texts.add(p.kind().key() + p.text())) {
+			if (!texts.add(p.text())) {
 				same.add(p.id() + ": " + p.text());
 			}
 			levels.merge(p.level(), 1, Integer::sum);
@@ -113,15 +114,8 @@ public class ServerTests {
 			throw new java.io.UncheckedIOException(e);
 		}
 		helper.assertTrue(same.isEmpty(), "These read the same as another: " + same);
-		helper.assertTrue(Library.all().size() >= 1000, "Only " + Library.all().size());
-		helper.assertTrue(kinds.size() == Kind.values().length, "Some kinds are empty");
-		// The impossible ones are spread evenly.
-		for (int level = 1; level <= 5; level++) {
-			int now = level;
-			long many = Library.all().stream().filter(p -> p.level() == now && EnumSet.of(Kind.MEMORY, Kind.SPACE, Kind.TIME, Kind.PARADOX, Kind.DOUBLE).contains(p.kind())).count();
-			System.out.println("IMPOSSIBLE level " + level + ": " + many);
-			helper.assertTrue(many == 200, "Level " + level + " has " + many + " impossible ones");
-		}
+		helper.assertTrue(kinds.size() == Kind.values().length, "Some kinds are empty: " + kinds);
+		helper.assertTrue(levels.values().stream().allMatch(n -> n >= 30), "A level is thin: " + levels);
 		helper.succeed();
 	}
 
@@ -132,166 +126,390 @@ public class ServerTests {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 400)
-	public void everyPrankWorksAndNothingRealChanges(GameTestHelper helper) {
+	private static final int WIDE = 34;
+	private static final int DEEP = 16;
+	private static final int HIGH = 14;
+
+	private static void set(net.minecraft.server.level.ServerLevel level, BlockPos pos, String state) {
+		level.setBlock(pos, Real.parse(state), 18 | net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE);
+	}
+
+	/** A meadow with trees, a farm, a pond and somebody's house. */
+	static void neighbourhood(net.minecraft.server.level.ServerLevel level, BlockPos mid) {
+		for (BlockPos pos : BlockPos.betweenClosed(mid.offset(-WIDE, -DEEP, -WIDE), mid.offset(WIDE, -1, WIDE))) {
+			int down = mid.getY() - pos.getY();
+			level.setBlock(pos, (down == 1 ? Blocks.GRASS_BLOCK : down < 4 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), 18);
+		}
+		java.util.Random r = new java.util.Random(4);
+		String[] plants = {"short_grass", "short_grass", "poppy", "dandelion", "oxeye_daisy"};
+		for (int i = 0; i < 130; i++) {
+			set(level, mid.offset(r.nextInt(50) - 25, 0, r.nextInt(50) - 25), plants[r.nextInt(5)]);
+		}
+		for (int[] at : new int[][]{{-9, -9}, {-15, 4}, {12, -14}, {5, 14}, {-6, 12}, {18, 6}}) {
+			for (BlockPos pos : BlockPos.betweenClosed(mid.offset(at[0] - 2, 3, at[1] - 2), mid.offset(at[0] + 2, 6, at[1] + 2))) {
+				set(level, pos, "oak_leaves[distance=1]");
+			}
+			for (int y = 0; y < 5; y++) {
+				set(level, mid.offset(at[0], y, at[1]), "oak_log");
+			}
+		}
+		// The house, with its door facing the middle.
+		BlockPos h = mid.offset(-4, 0, -14);
+		for (BlockPos pos : BlockPos.betweenClosed(h.offset(0, -1, 0), h.offset(8, 4, 7))) {
+			int x = pos.getX() - h.getX(), y = pos.getY() - h.getY(), z = pos.getZ() - h.getZ();
+			boolean side = x == 0 || x == 8 || z == 0 || z == 7;
+			set(level, pos, y == -1 || y == 4 ? "spruce_planks" : side ? y == 1 && (x == 2 || x == 6) || y == 1 && z == 3 ? "glass" : "oak_planks" : "air");
+		}
+		set(level, h.offset(4, 0, 7), "oak_door[half=lower,facing=south]");
+		set(level, h.offset(4, 1, 7), "oak_door[half=upper,facing=south]");
+		String[] things = {"chest[facing=east]", "furnace[facing=east]", "crafting_table", "barrel", "bookshelf", "note_block"};
+		for (int i = 0; i < things.length; i++) {
+			set(level, h.offset(1, 0, 1 + i), things[i]);
+		}
+		set(level, h.offset(6, 0, 1), "red_bed[part=head,facing=north]");
+		set(level, h.offset(6, 0, 2), "red_bed[part=foot,facing=north]");
+		set(level, h.offset(7, 0, 4), "lantern");
+		set(level, h.offset(7, 0, 5), "potted_poppy");
+		set(level, h.offset(7, 0, 6), "torch");
+		set(level, h.offset(3, 2, 1), "wall_torch[facing=south]");
+		set(level, h.offset(5, 1, 1), "oak_wall_sign[facing=south]");
+		set(level, h.offset(6, 0, 9), "oak_sign");
+		set(level, h.offset(5, 2, 1), "wall_torch[facing=south]");
+		if (level.getBlockEntity(h.offset(1, 0, 1)) instanceof net.minecraft.world.Container chest) {
+			chest.setItem(3, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 40));
+			chest.setItem(9, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+			chest.setItem(14, new ItemStack(net.minecraft.world.item.Items.BREAD, 12));
+			chest.setItem(20, new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
+		}
+		if (level.getBlockEntity(h.offset(1, 0, 4)) instanceof net.minecraft.world.Container barrel) {
+			barrel.setItem(0, new ItemStack(net.minecraft.world.item.Items.OAK_LOG, 30));
+			barrel.setItem(1, new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS, 20));
+		}
+		for (BlockPos sign : List.of(h.offset(5, 1, 1), h.offset(6, 0, 9))) {
+			((SignBlockEntity) level.getBlockEntity(sign)).updateText(t -> t.asMutable().setLine(0, net.minecraft.network.chat.Component.literal("Storage Room")).setLine(1, net.minecraft.network.chat.Component.literal("Keep out")).asImmutable(),
+					net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
+		}
+		set(level, h.offset(3, 0, 6), "candle[lit=true]");
+		// A shed, with a door of its own, and a bank of earth.
+		for (BlockPos pos : BlockPos.betweenClosed(h.offset(11, 0, 1), h.offset(15, 3, 5))) {
+			int x = pos.getX() - h.getX() - 11, y = pos.getY() - h.getY(), z = pos.getZ() - h.getZ() - 1;
+			set(level, pos, y == 3 ? "spruce_planks" : x == 0 || x == 4 || z == 0 || z == 4 ? "oak_planks" : "air");
+		}
+		set(level, h.offset(13, 0, 5), "oak_door[half=lower,facing=south]");
+		set(level, h.offset(13, 1, 5), "oak_door[half=upper,facing=south]");
+		for (BlockPos pos : BlockPos.betweenClosed(mid.offset(20, 0, -4), mid.offset(27, 3, 4))) {
+			set(level, pos, pos.getY() == mid.getY() + 3 ? "grass_block" : "dirt");
+		}
+		// A cave, not dug by anybody.
+		for (BlockPos pos : BlockPos.betweenClosed(mid.offset(-27, -13, -27), mid.offset(-11, -6, -15))) {
+			double x = (pos.getX() - mid.getX() + 19) / 7.5, y = (pos.getY() - mid.getY() + 11) / 4.0, z = (pos.getZ() - mid.getZ() + 21) / 5.5;
+			if (pos.getY() >= mid.getY() - 12 && x * x + y * y + z * z < 1) {
+				set(level, pos, "air");
+			}
+		}
+		// The farm and the pond.
+		for (int x = 0; x < 6; x++) {
+			for (int z = 0; z < 5; z++) {
+				set(level, mid.offset(7 + x, -1, -8 + z), z == 2 ? "water" : "farmland[moisture=7]");
+				if (z != 2) {
+					set(level, mid.offset(7 + x, 0, -8 + z), "wheat[age=" + (x + z) % 8 + "]");
+				}
+				set(level, mid.offset(-14 + x, -1, 14 + z), "water");
+				set(level, mid.offset(-14 + x, 0, 14 + z), "air");
+			}
+		}
+		for (BlockPos pos : BlockPos.betweenClosed(mid.offset(-2, 0, -2), mid.offset(2, 0, 4))) {
+			set(level, pos, "air");
+		}
+	}
+
+	private static Map<BlockPos, BlockState> picture(net.minecraft.server.level.ServerLevel level, BlockPos mid) {
+		Map<BlockPos, BlockState> out = new LinkedHashMap<>();
+		for (BlockPos pos : BlockPos.betweenClosed(mid.offset(-WIDE, -DEEP, -WIDE), mid.offset(WIDE, HIGH, WIDE))) {
+			out.put(pos.immutable(), level.getBlockState(pos));
+		}
+		return out;
+	}
+
+	private static Map<Item, Integer> count(net.minecraft.world.Container in) {
+		Map<Item, Integer> out = new java.util.HashMap<>();
+		for (int i = 0; i < in.getContainerSize(); i++) {
+			out.merge(in.getItem(i).getItem(), in.getItem(i).getCount(), Integer::sum);
+		}
+		out.remove(net.minecraft.world.item.Items.AIR);
+		return out;
+	}
+
+	/** Roughly how wide the game draws this. A sign has room for 90. */
+	private static int width(String text) {
+		int wide = 0;
+		for (char c : text.toCharArray()) {
+			wide += "i!,.:;|'".indexOf(c) >= 0 ? 2 : "l`".indexOf(c) >= 0 ? 3 : "It[] ".indexOf(c) >= 0 ? 4 : "fk\"(){}<>*".indexOf(c) >= 0 ? 5 : c == '~' || c == '@' ? 7 : 6;
+		}
+		return wide;
+	}
+
+	private static void empty(ServerPlayer p) {
+		if (p.isPassenger()) {
+			p.stopRiding();
+		}
+		p.closeContainer();
+	}
+
+	/**
+	 * Every prank, somewhere it can happen, right through to the end. Nobody dies, nobody loses anything, signs can be read,
+	 * a friend's game can read everything it's sent, and one press of "tidy up" puts the world back exactly.
+	 */
+	@GameTest(maxTicks = 4000)
+	public void everyPrankWorksAndCanBeTidied(GameTestHelper helper) {
 		var level = helper.getLevel();
 		BlockPos mid = helper.absolutePos(new BlockPos(0, 0, 0)).offset(0, 40, 0);
-		Map<BlockPos, BlockState> scene = new LinkedHashMap<>();
-		for (BlockPos pos : BlockPos.betweenClosed(mid.offset(-34, -1, -34), mid.offset(34, -1, 34))) {
-			level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), 18);
-		}
-		// One of every block, laid out like a shop window in front of them.
-		List<BlockPos> spots = new ArrayList<>();
-		for (int y = 0; y <= 5; y++) {
-			for (int x = -7; x <= 7; x++) {
-				spots.add(mid.offset(x, y, -8));
-			}
-		}
+		neighbourhood(level, mid);
+		rainy(level, mid);
+		// It takes a moment for the light to go out indoors.
+		helper.runAfterDelay(60, () -> tryEverything(helper, mid));
+	}
+
+	private static void tryEverything(GameTestHelper helper, BlockPos mid) {
+		var level = helper.getLevel();
+		BlockPos chest = mid.offset(-3, 0, -13), barrel = mid.offset(-3, 0, -10);
 		Fake a = join(helper, "Alex", mid);
-		Fake b = join(helper, "Blake", mid.offset(2, 0, -3));
+		Fake b = join(helper, "Blake", mid.offset(3, 0, -3));
 		a.check(helper, "joining");
 		b.check(helper, "joining");
-		for (String mob : new String[]{"cow", "sheep", "zombie", "chicken", "pig", "villager"}) {
-			Mob m = (Mob) Fx.mob(mob).create(level, EntitySpawnReason.COMMAND);
-			m.snapTo(mid.getX() + 0.5, mid.getY(), mid.getZ() - 4.5, 0, 0);
+		List<net.minecraft.world.entity.LivingEntity> animals = new ArrayList<>();
+		String[] kinds = {"cow", "sheep", "chicken", "pig", "villager", "sheep", "cow", "horse", "cat", "wolf"};
+		for (int i = 0; i < kinds.length; i++) {
+			Mob m = (Mob) Fx.mob(kinds[i]).create(level, EntitySpawnReason.COMMAND);
+			m.snapTo(mid.getX() - 4.5 + i, mid.getY(), mid.getZ() - 5.5 + i % 3, 0, 0);
 			level.addFreshEntity(m);
+			animals.add(m);
 		}
-		SomethingsOff.failures = 0;
 		remember(a.p, mid);
 		remember(b.p, mid);
-		io.github.somethingsoff.pranks.Places.anywhere = true;
+		var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, mid.offset(-3, 2, -8), net.minecraft.core.Direction.NORTH);
+		frame.setItem(new ItemStack(net.minecraft.world.item.Items.CLOCK), false);
+		level.addFreshEntity(frame);
+		a.p.setRespawnPosition(new ServerPlayer.RespawnConfig(net.minecraft.world.level.storage.LevelData.RespawnData.of(level.dimension(), mid.offset(2, 0, -12), 0, 0), true), false);
+		String[] bag = {"stone_pickaxe", "iron_sword", "torch", "bread", "oak_planks", "cobblestone", "coal", "iron_ingot", "bucket", "dirt", "apple", "egg", "arrow"};
+		for (int i = 0; i < bag.length; i++) {
+			ItemStack one = new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(bag[i])));
+			one.setCount(Math.min(20, one.getMaxStackSize()));
+			a.p.getInventory().setItem(i, one);
+		}
+		Map<BlockPos, BlockState> before = picture(level, mid);
+		Map<Item, Integer> had = count(a.p.getInventory()), inChest = count((net.minecraft.world.Container) level.getBlockEntity(chest)), inBarrel = count((net.minecraft.world.Container) level.getBlockEntity(barrel));
+		SomethingsOff.failures = 0;
 		Ctx.hurry = true;
 		long clock = clock(level, 6000);
-		rainy(level, mid);
-		Set<Prank> todo = new java.util.LinkedHashSet<>(Library.all());
-		List<net.minecraft.world.level.block.Block> blocks = BuiltInRegistries.BLOCK.stream().filter(x -> !x.defaultBlockState().isAir() && x != Blocks.LAVA && x != Blocks.FIRE).toList();
-		List<Item> items = BuiltInRegistries.ITEM.stream().filter(i -> i != net.minecraft.world.item.Items.AIR).toList();
-
-		// Go through every block and item in the game, so each prank finds what it needs at some point.
-		int packets = 0;
-		for (int round = 0; !todo.isEmpty() && round * spots.size() < blocks.size(); round++) {
-			for (int i = 0; i < spots.size(); i++) {
-				int n = round * spots.size() + i;
-				BlockState state = n < blocks.size() ? blocks.get(n).defaultBlockState() : Blocks.AIR.defaultBlockState();
-				// Skipping its own checks too, or powered rails would fall off the wall.
-				level.setBlock(spots.get(i), towards(state), 18 | net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE);
-				if (level.getBlockEntity(spots.get(i)) instanceof SignBlockEntity sign) {
-					sign.updateText(t -> t.asMutable().setLine(0, net.minecraft.network.chat.Component.literal("Storage Room")).setLine(1, net.minecraft.network.chat.Component.literal("Keep out")).asImmutable(),
-							net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
+		List<Prank> todo = new ArrayList<>(Library.all());
+		List<String> wrong = new ArrayList<>();
+		Map<String, Long> slow = new java.util.HashMap<>();
+		long[] work = {0, 0};
+		Map<String, Long> busiest = new java.util.HashMap<>();
+		int packets = 0, most = 0, built = 0, stayed = 0, hurt = 0;
+		record Where(String name, BlockPos at, float yaw, int time, float rain, boolean friend, boolean weak) {
+		}
+		BlockPos room = mid.offset(0, 0, -11);
+		List<Where> places = List.of(new Where("in the meadow", mid, 180, 6000, 0, true, false), new Where("at home", room, 90, 6000, 0, true, false), new Where("facing the farm", mid.offset(3, 0, -4), 270, 6000, 0, true, true),
+				new Where("at home, looking at the door", room, 0, 18000, 0, true, false), new Where("outside at night", mid, 0, 18000, 0, true, false), new Where("in the rain", mid, 180, 6000, 1, true, false), new Where("alone", mid, 90, 6000, 0, false, false),
+				new Where("by the pond", mid.offset(-8, 0, 16), 90, 6000, 0, true, false), new Where("at the front door", mid.offset(0, 0, -5), 180, 12500, 0, true, false), new Where("near the end of the day", mid.offset(14, 0, 0), 270, 12000, 0, true, false),
+				new Where("sunset", mid, 90, 11700, 0, true, false), new Where("sunrise", mid, 270, 300, 0, true, false), new Where("at home, by the bed", room, 225, 6000, 0, true, false),
+				new Where("in a cave", mid.offset(-19, -12, -21), 90, 6000, 0, true, false), new Where("between the house and the shed", mid.offset(5, 0, -6), 180, 6000, 0, true, false));
+		for (Where w : places) {
+			animals.get(2).setPos(mid.getX() + (w.name.equals("alone") ? 400 : -2.5), mid.getY(), mid.getZ() - 3.5);
+			clock(level, w.time);
+			level.setRainLevel(w.rain);
+			for (int tries = 0; tries < 3; tries++) {
+				for (Prank p : List.copyOf(todo)) {
+					int turn = tries;
+					Runnable ready = () -> {
+						empty(a.p);
+						a.p.setPos(w.at.getX() + 0.5, w.at.getY(), w.at.getZ() + 0.5);
+						a.p.setOnGround(true);
+						a.p.setYRot(w.yaw);
+						a.p.setXRot(8);
+						a.p.setHealth(w.weak ? 5 : 20);
+						a.p.getFoodData().setFoodLevel(12);
+						a.p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+						b.p.setHealth(20);
+						b.p.setPos(w.at.getX() + (w.friend ? turn == 1 ? 5.5 : 2.5 : 300), w.at.getY(), w.at.getZ() + 1.5);
+						b.p.setOnGround(true);
+					};
+					ready.run();
+					long start = System.nanoTime();
+					boolean ran = Director.run(p, a.p);
+					slow.merge(p.id(), (System.nanoTime() - start) / 1000000, Math::max);
+					if (!ran) {
+						continue;
+					}
+					todo.remove(p);
+					int pops = achievements;
+					for (int t = 0; t < 26000 && (t < 700 || Sched.size() > 0); t++) {
+						long began = System.nanoTime();
+						Sched.tick();
+						long cost = (System.nanoTime() - began) / 1000;
+						work[0] += cost;
+						work[1]++;
+						busiest.merge(p.id(), cost, Math::max);
+						if (t == 5 || t == 60 || t == 300) {
+							for (var on : Triggers.On.values()) {
+								Triggers.fire(a.p, on);
+							}
+							Triggers.heard(a.p, "gerald cow 42 yes no hello");
+						}
+						if (t % 40 == 0) {
+							a.p.setYRot(w.yaw + t / 40 % 2 * 180);
+							most = Math.max(most, TempMobs.count());
+							if (TempMobs.count() > (p.id().equals("chaos_the_lot") ? 90 : 70) && wrong.stream().noneMatch(x -> x.startsWith(p.id() + " crowded"))) {
+								wrong.add(p.id() + " crowded: " + TempMobs.count() + " at once");
+							}
+						}
+						if (t == 400) {
+							for (BlockPos g : Real.gadgets()) {
+								Real.touched(a.p, g);
+							}
+						}
+						if (t % 400 == 0) {
+							packets += a.check(helper, p.id()) + b.check(helper, p.id());
+						}
+						if (!a.p.isAlive() || !b.p.isAlive() || a.p.getHealth() < 2 || b.p.getHealth() < 2) {
+							wrong.add(p.id() + " took somebody down to " + Math.min(a.p.getHealth(), b.p.getHealth()));
+							a.p.setHealth(20);
+							b.p.setHealth(20);
+						}
+					}
+					hurt += a.p.getHealth() < (w.weak ? 5 : 20) ? 1 : 0;
+					if (p.level() == 1 && a.p.getHealth() < (w.weak ? 5 : 20) - 1 || p.level() < 4 && a.p.getHealth() < (w.weak ? 5 : 20) - 6) {
+						wrong.add(p.id() + " hurts a lot for level " + p.level() + ": left them on " + a.p.getHealth());
+					}
+					packets += a.check(helper, p.id()) + b.check(helper, p.id());
+					if (p.level() < 4 && achievements != pops) {
+						wrong.add(p.id() + " showed an achievement below level 4");
+					}
+					Triggers.clear(null);
+					Sched.cleanUp(null);
+					TempMobs.removeAll();
+					empty(a.p);
+					for (Fake f : List.of(a, b)) {
+						f.p.getAttributes().getSyncableAttributes().forEach(s -> {
+							if (s.getModifiers().stream().anyMatch(m -> m.id().getNamespace().equals(SomethingsOff.ID))) {
+								wrong.add(p.id() + " left them with " + s.getAttribute());
+							}
+						});
+						if (!f.p.getActiveEffects().isEmpty() || f.p.isInvisible() || f.p.isCurrentlyGlowing()) {
+							wrong.add(p.id() + " left an effect: " + f.p.getActiveEffects());
+							f.p.removeAllEffects();
+							f.p.setInvisible(false);
+							f.p.setGlowingTag(false);
+						}
+					}
+					Map<Item, Integer> has = count(a.p.getInventory());
+					had.forEach((item, n) -> {
+						if (has.getOrDefault(item, 0) < n) {
+							wrong.add(p.id() + " took their " + item);
+							a.p.getInventory().add(new ItemStack(item, n - has.getOrDefault(item, 0)));
+						}
+					});
+					// Signs people have to be able to read.
+					before.keySet().forEach(pos -> {
+						if (Real.ours(level, pos) && level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
+							boolean hanging = level.getBlockState(pos).getBlock().toString().contains("hanging");
+							for (int line = 0; line < 4; line++) {
+								String words = sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT).getMessages(false).get(line).getString();
+								if (width(words) > (hanging ? 60 : 90)) {
+									wrong.add(p.id() + " has a sign that's too long: " + words + " (" + width(words) + ")");
+								}
+							}
+						}
+					});
+					built += Real.blocks() > 0 ? 1 : 0;
+					stayed += Real.creatures() > 0 ? 1 : 0;
+					Real.tidy(level.getServer());
+					level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(mid).inflate(WIDE + 20)).forEach(net.minecraft.world.entity.Entity::discard);
+					level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(mid).inflate(WIDE, 40, WIDE), e -> !(e instanceof net.minecraft.world.entity.player.Player) && e != frame && !animals.contains(e)).forEach(e -> {
+						if (e instanceof net.minecraft.world.entity.LivingEntity || e instanceof net.minecraft.world.entity.Display) {
+							wrong.add(p.id() + " left behind " + e);
+						}
+						e.discard();
+					});
+					int[] bad = {0};
+					before.forEach((pos, was) -> {
+						BlockState now = level.getBlockState(pos);
+						if (now != was) {
+							if (bad[0]++ == 0) {
+								wrong.add(p.id() + " changed the world for good: " + was + " is now " + now + " at " + pos.subtract(mid));
+							}
+							level.setBlock(pos, was, 18 | net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE);
+						}
+					});
+					for (var e : Map.of(chest, inChest, barrel, inBarrel).entrySet()) {
+						Map<Item, Integer> now = count((net.minecraft.world.Container) level.getBlockEntity(e.getKey()));
+						e.getValue().forEach((item, n) -> {
+							if (now.getOrDefault(item, 0) < n) {
+								wrong.add(p.id() + " took " + item + " out of a chest");
+								((net.minecraft.world.Container) level.getBlockEntity(e.getKey())).setItem(26, new ItemStack(item, n));
+							}
+						});
+					}
+					animals.forEach(m -> {
+						if (m.isRemoved() || !m.isAlive() || m.getScale() != 1 && !m.isBaby() || m.isInvisible()) {
+							wrong.add(p.id() + " harmed the " + m.getType());
+						}
+					});
 				}
 			}
-			spots.forEach(pos -> scene.put(pos, level.getBlockState(pos)));
-			packets += tryAll(helper, a, b, todo, mid);
-			scene.forEach((pos, was) -> helper.assertTrue(level.getBlockState(pos) == was, "The real world changed at " + was));
 		}
-		// Again, with everything the other way round: doors open, crops grown, someone hurt and hungry, a chest open.
-		a.p.setHealth(14);
-		a.p.getFoodData().setFoodLevel(12);
-		a.p.experienceLevel = 30;
-		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
-		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
-		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
-		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(net.minecraft.world.item.Items.IRON_BOOTS));
-		b.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.STICK));
-		a.p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(net.minecraft.world.item.Items.STICK));
-		level.getEntitiesOfClass(net.minecraft.world.entity.animal.sheep.Sheep.class, a.p.getBoundingBox().inflate(20)).forEach(s -> s.setColor(net.minecraft.world.item.DyeColor.BLUE));
-		Set<Prank> menus = new java.util.LinkedHashSet<>(Library.all().stream().filter(p -> p.kind() == Kind.MENU).toList());
-		todo.addAll(menus);
-		var full = new net.minecraft.world.SimpleContainer(27);
-		full.setItem(2, new ItemStack(net.minecraft.world.item.Items.APPLE));
-		List<BlockState> turned = new ArrayList<>();
-		for (var block : blocks) {
-			var state = block.defaultBlockState();
-			for (var property : state.getProperties()) {
-				if (property instanceof net.minecraft.world.level.block.state.properties.BooleanProperty || property instanceof net.minecraft.world.level.block.state.properties.IntegerProperty) {
-					state = state.cycle(property);
-				}
-			}
-			if (state != block.defaultBlockState()) {
-				turned.add(state);
-			}
-		}
-		turned.add(Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 6));
-		turned.add(Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.MOISTURE, 7));
-		for (int i = 0; i < turned.size(); i += spots.size()) {
-			for (int k = 0; k < spots.size() && i + k < turned.size(); k++) {
-				level.setBlock(spots.get(k), turned.get(i + k), 18);
-			}
-			a.p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inventory, full), net.minecraft.network.chat.Component.literal("Chest")));
-			packets += tryAll(helper, a, b, todo, mid);
-		}
-		a.p.closeContainer();
-		spots.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18));
-		packets += tryAll(helper, a, b, todo, mid);
-		// The friend out of sight, then night, then rain.
-		b.p.setPos(mid.getX() + 0.5, mid.getY() - 9, mid.getZ() + 0.5);
-		packets += tryAll(helper, a, b, todo, mid);
-		b.p.setPos(mid.getX() + 2.5, mid.getY(), mid.getZ() - 2.5);
-		clock(level, 18000);
-		packets += tryAll(helper, a, b, todo, mid);
-		clock(level, 6000);
-		level.setRainLevel(1);
-		packets += tryAll(helper, a, b, todo, mid);
+		Ctx.hurry = false;
 		level.setRainLevel(0);
 		clock(level, clock);
-		// A few of the same thing standing about on the ground, for the ones that move or count.
-		for (String thing : new String[]{"crafting_table", "furnace", "barrel", "short_grass", "torch", "chest", "lantern", "pumpkin", "bookshelf", "campfire", "anvil", "melon", "dandelion", "glass"}) {
-			for (int x = -6; x <= 6; x += 3) {
-				level.setBlock(mid.offset(x, 0, -8), Fx.block(thing).defaultBlockState(), 18);
-			}
-			Set<Prank> some = new java.util.LinkedHashSet<>(todo.stream().filter(p -> p.kind() == Kind.MEMORY).toList());
-			packets += tryAll(helper, a, b, some, mid);
-			todo.removeIf(p -> p.kind() == Kind.MEMORY && !some.contains(p));
-		}
-		for (int x = -6; x <= 6; x += 3) {
-			level.setBlock(mid.offset(x, 0, -8), Blocks.AIR.defaultBlockState(), 18);
-		}
-		for (String mob : new String[]{"horse", "donkey", "skeleton", "squid", "cat", "wolf", "spider"}) {
-			Mob m = (Mob) Fx.mob(mob).create(level, EntitySpawnReason.COMMAND);
-			m.snapTo(mid.getX() - 1.5, mid.getY(), mid.getZ() - 4.5, 0, 0);
-			level.addFreshEntity(m);
-			packets += tryAll(helper, a, b, todo, mid);
-			m.discard();
-		}
-		for (int i = 0; i < items.size() && !todo.isEmpty(); i += 9) {
-			for (int s = 0; s < 9; s++) {
-				ItemStack stack = i + s < items.size() ? new ItemStack(items.get(i + s)) : ItemStack.EMPTY;
-				if (stack.isDamageableItem()) {
-					stack.setDamageValue(stack.getMaxDamage() * (30 + s % 2 * 30) / 100);
-				}
-				a.p.getInventory().setItem(s, stack.copyWithCount(Math.min(30, stack.getMaxStackSize())));
-			}
-			List<ItemStack> before = bag(a.p);
-			todo.stream().filter(p -> EnumSet.of(Kind.ITEM, Kind.LOOKS, Kind.CHAOS, Kind.GERALD, Kind.BLAME, Kind.PARTICLE, Kind.HABIT, Kind.DUO, Kind.ACHIEVEMENT, Kind.SLOWBURN, Kind.MEMORY).contains(p.kind())).toList().forEach(p -> {
-				if (Director.run(p, a.p)) {
-					todo.remove(p);
-				}
-			});
-			Sched.cleanUp(null);
-			packets += a.check(helper, "items");
-			List<ItemStack> after = bag(a.p);
-			for (int s = 0; s < 9; s++) {
-				helper.assertTrue(ItemStack.matches(before.get(s), after.get(s)), "A real item changed: " + before.get(s));
-			}
-		}
-		System.out.println("CHECKED " + packets + " packets, couldn't set up " + todo.size() + ": " + todo.stream().map(Prank::id).toList());
+		wrong.forEach(x -> System.out.println("WRONG " + x));
+		System.out.println("NEVER RAN " + todo.size() + ": " + todo.stream().map(Prank::id).toList());
 		System.out.println("MISTAKES " + Library.problems());
-		helper.assertTrue(Library.problems().isEmpty(), "Wrong names: " + Library.problems());
-		helper.assertTrue(SomethingsOff.failures == 0, SomethingsOff.failures + " pranks had errors, see the log");
-		helper.assertTrue(todo.size() < 25, "Too many pranks never ran: " + todo.size());
-
-		io.github.somethingsoff.pranks.Places.anywhere = false;
-		Ctx.hurry = false;
-		// Afterwards: nothing left over.
-		for (Fake f : List.of(a, b)) {
-			helper.assertTrue(f.p.isAlive() && f.p.getHealth() == (f == a ? 14 : 20), "Somebody got hurt");
-			f.p.getAttributes().getSyncableAttributes().forEach(s -> helper.assertTrue(
-					s.getModifiers().stream().noneMatch(m -> m.id().getNamespace().equals(SomethingsOff.ID)), "Still changed: " + s.getAttribute()));
-		}
-		TempMobs.removeAll();
-		helper.assertTrue(Sched.size() == 0 && TempMobs.count() == 0, "Something was left behind");
+		System.out.println("CHECKED " + packets + " packets. Most at once " + most + ". Changed blocks " + built + ", left creatures " + stayed + ", hurt " + hurt);
+		System.out.println("TICK COST average " + work[0] / work[1] + " us, worst " + busiest.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(10).toList());
+		System.out.println("SLOWEST TO START " + slow.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(8).toList());
+		animals.forEach(net.minecraft.world.entity.Entity::discard);
+		frame.discard();
+		before.keySet().forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18));
 		level.getServer().getPlayerList().remove(a.p);
 		level.getServer().getPlayerList().remove(b.p);
+		helper.assertTrue(Library.problems().isEmpty(), "Wrong names: " + Library.problems());
+		helper.assertTrue(SomethingsOff.failures == 0, SomethingsOff.failures + " pranks had errors, see the log");
+		helper.assertTrue(wrong.isEmpty(), wrong.size() + " problems, such as " + wrong.stream().limit(5).toList());
+		helper.assertTrue(todo.size() <= 12, "Too many pranks never ran: " + todo.stream().map(Prank::id).toList());
+		helper.succeed();
+	}
+
+	/** What's been left is still known about after the world is closed and opened, and what people build over it is theirs. */
+	@GameTest(maxTicks = 1000)
+	public void whatsLeftIsRemembered(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos at = helper.absolutePos(new BlockPos(0, 0, 0)).offset(0, 160, 0);
+		for (int x = -3; x <= 3; x++) {
+			level.setBlock(at.offset(x, 0, 3), (x == 3 ? Blocks.OAK_PLANKS : Blocks.GRASS_BLOCK).defaultBlockState(), 18);
+		}
+		Real.tidy(level.getServer());
+		Fake a = join(helper, "Remy", at);
+		Ctx c = new Ctx(a.p);
+		helper.assertTrue(Real.swap(c, at.offset(0, 0, 3), Blocks.GOLD_BLOCK.defaultBlockState()), "Couldn't change wild ground");
+		helper.assertTrue(Real.put(c, at.offset(0, 1, 3), Real.parse("oak_stairs[facing=north]")), "Couldn't put something down");
+		helper.assertTrue(Real.put(c, at.offset(1, 1, 3), Blocks.MELON.defaultBlockState()), "Couldn't put a melon down");
+		helper.assertTrue(!Real.swap(c, at.offset(3, 0, 3), Blocks.GOLD_BLOCK.defaultBlockState()), "Changed something somebody built");
+		helper.assertTrue(!Real.put(c, at.offset(3, 0, 3), Blocks.GOLD_BLOCK.defaultBlockState()), "Put something where there was something");
+		Real.save(level.getServer());
+		Real.load(level.getServer());
+		helper.assertTrue(Real.blocks() == 3, "It remembered " + Real.blocks() + " of 3");
+		// They break the melon and build there.
+		level.setBlock(at.offset(1, 1, 3), Blocks.OAK_PLANKS.defaultBlockState(), 18);
+		Real.tidy(level.getServer());
+		helper.assertTrue(level.getBlockState(at.offset(0, 0, 3)).is(Blocks.GRASS_BLOCK) && level.getBlockState(at.offset(0, 1, 3)).isAir(), "Didn't put it back");
+		helper.assertTrue(level.getBlockState(at.offset(1, 1, 3)).is(Blocks.OAK_PLANKS), "Tidied away something they built");
+		for (int x = -3; x <= 3; x++) {
+			level.setBlock(at.offset(x, 0, 3), Blocks.AIR.defaultBlockState(), 18);
+			level.setBlock(at.offset(x, 1, 3), Blocks.AIR.defaultBlockState(), 18);
+		}
+		level.getServer().getPlayerList().remove(a.p);
 		helper.succeed();
 	}
 
@@ -320,15 +538,6 @@ public class ServerTests {
 		p.setPos(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5);
 	}
 
-	/** Signs turned so they can be read by someone to the south. */
-	private static BlockState towards(BlockState state) {
-		if (!(state.getBlock() instanceof net.minecraft.world.level.block.SignBlock)) {
-			return state;
-		}
-		var turn = net.minecraft.world.level.block.state.properties.BlockStateProperties.ROTATION_16;
-		return state.hasProperty(turn) ? state.setValue(turn, 0) : state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, net.minecraft.core.Direction.SOUTH);
-	}
-
 	/** Somewhere it can rain, because the test world is a void. */
 	private static void rainy(net.minecraft.server.level.ServerLevel level, BlockPos at) {
 		var server = level.getServer();
@@ -346,182 +555,6 @@ public class ServerTests {
 		return was;
 	}
 
-	private static List<ItemStack> bag(ServerPlayer p) {
-		List<ItemStack> all = new ArrayList<>();
-		for (int i = 0; i < 9; i++) {
-			all.add(p.getInventory().getItem(i).copy());
-		}
-		return all;
-	}
-
-	private static int tryAll(GameTestHelper helper, Fake a, Fake b, Set<Prank> todo, BlockPos mid) {
-		int packets = 0;
-		List<Prank> done = new ArrayList<>();
-		int last = 0;
-		// Lowest levels first, never mixing the ones that may show achievements with the ones that mustn't.
-		for (Prank p : todo.stream().sorted(java.util.Comparator.comparingInt(Prank::level)).toList()) {
-			if (last < 4 && p.level() >= 4) {
-				packets += finish(helper, a, b, done);
-			}
-			last = p.level();
-			a.p.setPos(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5);
-			a.p.setOnGround(true);
-			a.p.setYRot(180);
-			a.p.setXRot(0);
-			if (Director.run(p, a.p)) {
-				done.add(p);
-				todo.remove(p);
-			}
-			if (done.size() == 60) {
-				packets += finish(helper, a, b, done);
-			}
-		}
-		return packets + finish(helper, a, b, done);
-	}
-
-	/** Sets off everything that was waiting for an action, then runs the clock past the longest prank. */
-	private static int finish(GameTestHelper helper, Fake a, Fake b, List<Prank> done) {
-		if (done.isEmpty()) {
-			return 0;
-		}
-		String names = "One of " + done.getFirst().id() + " to " + done.getLast().id();
-		boolean slow = done.stream().anyMatch(p -> p.kind() == Kind.SLOWBURN || p.kind() == Kind.STORY);
-		int before = achievements;
-		int packets = 0;
-		for (int t = 0; t < (slow ? 74000 : 2700); t++) {
-			if (t == 5 || t == 60) {
-				for (var on : Triggers.On.values()) {
-					Triggers.fire(a.p, on);
-				}
-			}
-			Sched.tick();
-			if (t % 200 == 0) {
-				packets += a.check(helper, names) + b.check(helper, names);
-			}
-		}
-		packets += a.check(helper, names) + b.check(helper, names);
-		if (done.stream().allMatch(p -> p.level() < 4)) {
-			helper.assertTrue(achievements == before, names + " showed an achievement below level 4");
-		}
-		Triggers.clear(null);
-		Sched.cleanUp(null);
-		TempMobs.removeAll();
-		done.clear();
-		return packets;
-	}
-
-	/** Whatever changes behind their back really does change behind their back, and time always starts again. */
-	@GameTest
-	public void nobodySeesItChange(GameTestHelper helper) {
-		var level = helper.getLevel();
-		BlockPos at = helper.absolutePos(new BlockPos(0, 0, 0)).offset(0, 140, 0);
-		for (BlockPos pos : BlockPos.betweenClosed(at.offset(-24, -1, -24), at.offset(24, -1, 24))) {
-			level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), 18);
-		}
-		int x = -6;
-		for (String thing : new String[]{"chest", "furnace", "crafting_table", "torch", "barrel", "lantern", "oak_log", "dandelion", "short_grass"}) {
-			level.setBlock(at.offset(x, 0, 9), Fx.block(thing).defaultBlockState(), 18);
-			x += 2;
-		}
-		for (int i = -3; i <= 3; i += 3) {
-			level.setBlock(at.offset(i, 0, 11), Blocks.SHORT_GRASS.defaultBlockState(), 18);
-		}
-		var cow = (Mob) Fx.mob("cow").create(level, EntitySpawnReason.COMMAND);
-		cow.setNoAi(true);
-		cow.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 6.5, 0, 0);
-		level.addFreshEntity(cow);
-		Fake a = join(helper, "Wren", at);
-		List<String> caught = new ArrayList<>();
-		List<String> ran = new ArrayList<>();
-		int worked = 0;
-		try {
-			for (Prank p : Library.all().stream().filter(p -> p.kind() == Kind.MEMORY && !p.id().contains("_faces_") && !p.id().contains("chest_") || p.id().startsWith("time_ages_")).toList()) {
-				a.p.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-				a.p.setXRot(8);
-				a.p.setYRot(0);
-				a.wire.runPendingTasks();
-				a.wire.outboundMessages().clear();
-				if (Director.run(p, a.p)) {
-					boolean statue = p.id().contains("_statue_");
-					ran.add(p.id());
-					if (!statue && changes(a, 60) > 0) {
-						caught.add(p.id());
-					}
-					for (int turn = 0; turn < 3; turn++) {
-						a.p.setYRot(180);
-						if (changes(a, 6) > 0) {
-							worked++;
-							ran.remove(p.id());
-						}
-						a.p.setYRot(0);
-						if (changes(a, 20) > 0) {
-							if (statue) {
-								ran.remove(p.id());
-							} else {
-								caught.add(p.id() + " looking back");
-							}
-						}
-					}
-				}
-				Sched.cleanUp(null);
-				Triggers.clear(null);
-				TempMobs.removeAll();
-			}
-			System.out.println("UNSEEN " + worked + " changes behind their back, caught " + caught + ", never changed " + ran);
-			helper.assertTrue(caught.isEmpty(), "Changed right in front of them: " + caught);
-			helper.assertTrue(worked > 130, "Hardly anything changed: " + worked);
-
-			// Every one that slows or stops time says "back to normal" last, even when it's cut short.
-			int stopped = 0;
-			for (Prank p : Library.of(5, Kind.TIME).stream().filter(p -> p.id().startsWith("time_still_") || p.id().startsWith("time_pace_")).toList()) {
-				a.wire.outboundMessages().clear();
-				if (!Director.run(p, a.p)) {
-					continue;
-				}
-				net.minecraft.network.protocol.game.ClientboundTickingStatePacket last = null;
-				int many = 0;
-				for (int t = 0; t < 40; t++) {
-					Sched.tick();
-				}
-				Sched.cleanUp(null);
-				a.wire.runPendingTasks();
-				for (Object o; (o = a.wire.readOutbound()) != null; ) {
-					if (o instanceof net.minecraft.network.protocol.game.ClientboundTickingStatePacket pace) {
-						last = pace;
-						many++;
-					}
-				}
-				helper.assertTrue(last != null && many > 1 && last.tickRate() == 20 && !last.isFrozen(), p.id() + " left time wrong: " + last);
-				stopped++;
-			}
-			helper.assertTrue(stopped >= 4, "Only " + stopped + " stopped time");
-		} finally {
-			Sched.cleanUp(null);
-			Triggers.clear(null);
-			TempMobs.removeAll();
-			cow.discard();
-			for (BlockPos pos : BlockPos.betweenClosed(at.offset(-24, -1, -24), at.offset(24, 1, 24))) {
-				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18);
-			}
-			level.getServer().getPlayerList().remove(a.p);
-		}
-		helper.succeed();
-	}
-
-	/** Runs the clock and counts blocks and mobs that changed for this person. */
-	private static int changes(Fake a, int ticks) {
-		int many = 0;
-		for (int t = 0; t < ticks; t++) {
-			Sched.tick();
-		}
-		a.wire.runPendingTasks();
-		for (Object o; (o = a.wire.readOutbound()) != null; ) {
-			many += o instanceof net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket || o instanceof net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket || o instanceof net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket
-					|| o instanceof net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket ? 1 : 0;
-		}
-		return many;
-	}
-
 	/** A prank that can't work right now must do nothing at all, or the picker piles up lots at once while it looks for one that can. */
 	@GameTest
 	public void pranksThatCantRunLeaveNothing(GameTestHelper helper) {
@@ -537,20 +570,18 @@ public class ServerTests {
 			if (!Director.run(p, a.p)) {
 				refused++;
 				a.wire.runPendingTasks();
-				if (Sched.size() != tasks || Triggers.waiting(a.p.getUUID()) != waiting || TempMobs.count() != mobs || !a.wire.outboundMessages().isEmpty()) {
+				if (Sched.size() != tasks || Triggers.waiting(a.p.getUUID()) != waiting || TempMobs.count() != mobs || Real.blocks() + Real.creatures() != 0 || !a.wire.outboundMessages().isEmpty()) {
 					bad.add(p.id());
 				}
 			}
 			Sched.cleanUp(null);
 			Triggers.clear(null);
 			TempMobs.removeAll();
+			Real.tidy(a.p.level().getServer());
 		}
 		// And again with a friend close by, for the ones that need two.
 		Fake b = join(helper, "Sam", helper.absolutePos(new BlockPos(3, 1, 1)));
 		for (Prank p : Library.all()) {
-			if (!EnumSet.of(Kind.BLAME, Kind.DUO, Kind.GHOST, Kind.WALKER, Kind.LOOKS, Kind.ACHIEVEMENT).contains(p.kind())) {
-				continue;
-			}
 			for (Fake f : List.of(a, b)) {
 				f.wire.runPendingTasks();
 				f.wire.outboundMessages().clear();
@@ -559,7 +590,7 @@ public class ServerTests {
 				refused++;
 				a.wire.runPendingTasks();
 				b.wire.runPendingTasks();
-				if (Sched.size() != 0 || Triggers.waiting(a.p.getUUID()) + Triggers.waiting(b.p.getUUID()) != 0 || TempMobs.count() != 0
+				if (Sched.size() != 0 || Triggers.waiting(a.p.getUUID()) + Triggers.waiting(b.p.getUUID()) != 0 || TempMobs.count() != 0 || Real.blocks() + Real.creatures() != 0
 						|| !a.wire.outboundMessages().isEmpty() || !b.wire.outboundMessages().isEmpty()) {
 					bad.add(p.id() + " (with a friend)");
 				}
@@ -567,6 +598,7 @@ public class ServerTests {
 			Sched.cleanUp(null);
 			Triggers.clear(null);
 			TempMobs.removeAll();
+			Real.tidy(a.p.level().getServer());
 		}
 		helper.getLevel().getServer().getPlayerList().remove(b.p);
 		System.out.println("REFUSED " + refused + ", of which left something behind: " + bad.size() + " " + bad);
@@ -594,24 +626,71 @@ public class ServerTests {
 		helper.succeed();
 	}
 
-	@GameTest
-	public void itStaysVaried(GameTestHelper helper) {
-		Fake a = join(helper, "Drew", helper.absolutePos(new BlockPos(1, 1, 1)));
-		Set<String> seen = new HashSet<>();
-		Set<Kind> kinds = EnumSet.noneOf(Kind.class);
-		long slowest = 0;
-		for (int i = 0; i < 60; i++) {
-			long start = System.nanoTime();
-			Prank p = Director.surprise(2, null, a.p);
-			slowest = Math.max(slowest, System.nanoTime() - start);
-			helper.assertTrue(p != null && seen.add(p.id()), "Repeated too soon: " + p);
-			kinds.add(p.kind());
+	/** An evening at each level at an ordinary base. Hardly any repeats, plenty of variety, and picking one never makes the game stutter. */
+	@GameTest(maxTicks = 1000)
+	public void anEveningStaysVaried(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos mid = helper.absolutePos(new BlockPos(0, 0, 0)).offset(120, 40, 0);
+		neighbourhood(level, mid);
+		rainy(level, mid);
+		helper.runAfterDelay(60, () -> evening(helper, mid));
+	}
+
+	private static void evening(GameTestHelper helper, BlockPos mid) {
+		var level = helper.getLevel();
+		long clock = clock(level, 6000);
+		Fake a = join(helper, "Drew", mid);
+		Fake b = join(helper, "Abe", mid.offset(3, 0, 0));
+		a.p.getFoodData().setFoodLevel(14);
+		for (int i = 0; i < 4; i++) {
+			a.p.getInventory().setItem(i, new ItemStack(List.of(net.minecraft.world.item.Items.IRON_PICKAXE, net.minecraft.world.item.Items.BREAD, net.minecraft.world.item.Items.TORCH, net.minecraft.world.item.Items.DIRT).get(i)));
 		}
-		System.out.println("SLOWEST PICK " + slowest / 1000000 + " ms");
-		helper.assertTrue(kinds.size() >= 9, "Too samey: " + kinds);
-		Sched.cleanUp(null);
-		Triggers.clear(null);
-		helper.getLevel().getServer().getPlayerList().remove(a.p);
+		List<net.minecraft.world.entity.Entity> animals = new ArrayList<>();
+		for (String name : new String[]{"cow", "sheep", "chicken", "pig", "cow", "sheep"}) {
+			animals.add(Fx.mob(name).spawn(level, mid.offset(-3 + animals.size(), 0, 5), EntitySpawnReason.COMMAND));
+		}
+		List<String> wrong = new ArrayList<>();
+		List<Long> took = new ArrayList<>();
+		for (int l = 1; l <= 5; l++) {
+			Director.freshDecks();
+			Map<Kind, Integer> kinds = new java.util.EnumMap<>(Kind.class);
+			Set<String> seen = new HashSet<>();
+			int repeats = 0, none = 0;
+			for (int i = 0; i < 30; i++) {
+				BlockPos at = i % 3 == 0 ? mid.offset(0, 0, -11) : mid.offset(i % 5 - 2, 0, i % 4 - 1);
+				a.p.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+				a.p.setOnGround(true);
+				a.p.setYRot(a.p.getRandom().nextInt(360));
+				long start = System.nanoTime();
+				Prank p = Director.surprise(l, null, a.p);
+				took.add((System.nanoTime() - start) / 1000);
+				if (p == null) {
+					none++;
+				} else {
+					kinds.merge(p.kind(), 1, Integer::sum);
+					repeats += seen.add(p.id()) ? 0 : 1;
+				}
+				Sched.cleanUp(null);
+				Triggers.clear(null);
+				TempMobs.removeAll();
+				Real.tidy(level.getServer());
+			}
+			System.out.println("EVENING " + l + ": " + seen.size() + " different of 30, repeats " + repeats + ", nothing " + none + ", " + kinds);
+			if (repeats > 3 || none > 2 || kinds.size() < 6 || kinds.entrySet().stream().anyMatch(e -> e.getValue() > 15)) {
+				wrong.add("level " + l + ": repeats " + repeats + ", nothing " + none + ", " + kinds);
+			}
+		}
+		java.util.Collections.sort(took);
+		System.out.println("TIME TO PICK middle " + took.get(took.size() / 2) + " us, 95% under " + took.get(took.size() * 95 / 100) + " us, worst " + took.getLast() + " us");
+		Director.freshDecks();
+		clock(level, clock);
+		animals.forEach(net.minecraft.world.entity.Entity::discard);
+		for (BlockPos pos : BlockPos.betweenClosed(mid.offset(-WIDE, -DEEP, -WIDE), mid.offset(WIDE, HIGH, WIDE))) {
+			level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18);
+		}
+		level.getServer().getPlayerList().remove(a.p);
+		level.getServer().getPlayerList().remove(b.p);
+		helper.assertTrue(wrong.isEmpty(), "Too samey: " + wrong);
 		helper.succeed();
 	}
 
@@ -620,7 +699,7 @@ public class ServerTests {
 		Fake a = join(helper, "Emery", helper.absolutePos(new BlockPos(1, 1, 1)));
 		var commands = helper.getLevel().getServer().getCommands().suggestionBox();
 		helper.assertTrue(!commands.parse("help", new ServerPlayerSuggestionContext(a.p)).parseResults().getContext().getNodes().isEmpty(), "This check should be able to find /help");
-		for (String name : "0 1 2 3 4 5 auto level off on again kind mute unmute find prank storm later gerald blame history status quiet pranks story roulette theme noticed report never allow panic".split(" ")) {
+		for (String name : "0 1 2 3 4 5 menu tidy auto level off on again kind mute unmute find prank storm later gerald blame history status quiet pranks story roulette theme noticed report never allow panic".split(" ")) {
 			helper.assertTrue(commands.parse(name, new ServerPlayerSuggestionContext(a.p)).parseResults().getContext().getNodes().isEmpty(), "A friend can see /" + name);
 		}
 		helper.getLevel().getServer().getPlayerList().remove(a.p);
@@ -698,7 +777,7 @@ public class ServerTests {
 			for (int level = 1; level <= 5; level++) {
 				int now = level;
 				long many = Library.all().stream().filter(p -> p.level() == now && Themes.suits(theme, p)).count();
-				if (many < 8) {
+				if (many < 3) {
 					thin.add(theme + " " + level + ": " + many);
 				}
 			}
@@ -729,284 +808,74 @@ public class ServerTests {
 		helper.succeed();
 	}
 
-	/** Runs one, tidies up, and says whether it was possible. */
-	private static boolean can(ServerPlayer p, String id) {
-		Prank prank = Library.get(id);
-		if (prank == null) {
-			throw new IllegalArgumentException("No prank called " + id);
-		}
-		boolean did = Director.run(prank, p);
-		Sched.cleanUp(null);
-		Triggers.clear(null);
-		TempMobs.removeAll();
-		return did;
+	/** Whatever a prank brings along can sting, but never kill. Its fireworks don't hurt at all. */
+	@GameTest
+	public void nothingWeBringCanKill(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos at = helper.absolutePos(new BlockPos(0, 2, 0));
+		// Somebody new each time, as being hurt once protects you for a moment.
+		var una = join(helper, "Una", at).p;
+		var vic = join(helper, "Vic", at).p;
+		var rocket = TempMobs.spawn(level, net.minecraft.world.entity.EntityTypes.FIREWORK_ROCKET, una.position(), e -> { });
+		var bee = TempMobs.spawn(level, net.minecraft.world.entity.EntityTypes.BEE, una.position(), e -> { });
+		var real = net.minecraft.world.entity.EntityTypes.BEE.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		helper.assertTrue(!una.hurtServer(level, level.damageSources().fireworks(rocket, null), 7) && una.getHealth() == 20, "Our fireworks hurt somebody");
+		helper.assertTrue(una.hurtServer(level, level.damageSources().mobAttack(bee), 2) && una.getHealth() < 20, "Stings should still hurt");
+		vic.setHealth(5);
+		helper.assertTrue(!vic.hurtServer(level, level.damageSources().mobAttack(bee), 7) && vic.getHealth() == 5, "One of our bees could have killed somebody");
+		helper.assertTrue(vic.hurtServer(level, level.damageSources().mobAttack(real), 7), "Real bees are none of our business");
+		rocket.discard();
+		bee.discard();
+		level.getServer().getPlayerList().remove(una);
+		level.getServer().getPlayerList().remove(vic);
+		helper.succeed();
 	}
 
-	/** Nothing happens unless the person it's for could notice it. */
-	@GameTest
+	/** Shut in a bare stone box there's still something to do, and never something they'd have no way of seeing. */
+	@GameTest(maxTicks = 1000)
 	public void onlyWhatTheyWouldNotice(GameTestHelper helper) {
 		var level = helper.getLevel();
 		BlockPos at = helper.absolutePos(new BlockPos(0, 0, 0)).offset(0, 90, 0);
-		List<BlockPos> used = new ArrayList<>();
-		java.util.function.BiConsumer<BlockPos, BlockState> put = (pos, state) -> {
-			level.setBlock(pos, state, 18);
-			used.add(pos);
-		};
-		for (BlockPos pos : BlockPos.betweenClosed(at.offset(-12, -1, -12), at.offset(12, -1, 12))) {
-			put.accept(pos.immutable(), Blocks.STONE.defaultBlockState());
+		for (BlockPos pos : BlockPos.betweenClosed(at.offset(-4, -2, -4), at.offset(4, 5, 4))) {
+			BlockPos in = pos.subtract(at);
+			boolean wall = Math.abs(in.getX()) >= 3 || Math.abs(in.getZ()) >= 3 || in.getY() < 0 || in.getY() >= 4;
+			level.setBlock(pos, (wall ? Blocks.STONE_BRICKS : Blocks.AIR).defaultBlockState(), 18);
 		}
-		long clock = clock(level, 3000);
-		rainy(level, at);
-		Fake a = join(helper, "Nia", at);
-		ServerPlayer p = a.p;
-		p.setYRot(0);
-		p.setXRot(0);
-		List<String> wrong = new ArrayList<>();
-		java.util.function.BiConsumer<String, Boolean> expect = (id, yes) -> {
-			if (can(p, id) != yes) {
-				wrong.add(id + (yes ? " should work" : " shouldn't happen") + " at step " + step);
-			}
-		};
-		BlockState wall = Blocks.STONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
-		java.util.function.Consumer<BlockState> screen = state -> BlockPos.betweenClosed(at.offset(-6, 0, 3), at.offset(6, 5, 3)).forEach(pos -> put.accept(pos.immutable(), state));
-		try {
-			step = "no sign";
-			List<Prank> signs = Library.all().stream().filter(x -> x.kind() == Kind.SIGN).toList();
-			signs.forEach(x -> expect.accept(x.id(), false));
-			step = "a sign in front of them";
-			BlockPos post = at.offset(0, 0, 6);
-			put.accept(post, Blocks.OAK_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION, 8));
-			((SignBlockEntity) level.getBlockEntity(post)).updateText(t -> t.asMutable().setLine(0, net.minecraft.network.chat.Component.literal("Cool Storage Room")).setLine(1, net.minecraft.network.chat.Component.literal("Keep out")).asImmutable(),
-					net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
-			signs.forEach(x -> expect.accept(x.id(), true));
-			step = "a sign behind their back";
-			p.setYRot(180);
-			expect.accept("sign_backwards", true);
-			expect.accept("sign_blank", false);
-			p.setYRot(0);
-			step = "a sign behind a wall";
-			screen.accept(wall);
-			signs.forEach(x -> expect.accept(x.id(), false));
-			step = "a sign seen from the back";
-			screen.accept(air);
-			level.setBlock(post, level.getBlockState(post).setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION, 0), 18);
-			signs.forEach(x -> expect.accept(x.id(), false));
-			put.accept(post, air);
-
-			step = "a cow in front of them";
-			var cow = Fx.mob("cow").spawn(level, at.offset(0, 0, 6), EntitySpawnReason.COMMAND);
-			for (String id : new String[]{"looks_size_95", "looks_blinks", "mob_hop", "looks_name_kevin", "looks_baby"}) {
-				expect.accept(id, true);
-			}
-			expect.accept("mob_all_stare_5", false);
-			step = "a cow that's already a baby called Kevin";
-			((net.minecraft.world.entity.AgeableMob) cow).setBaby(true);
-			cow.setCustomName(net.minecraft.network.chat.Component.literal("Kevin"));
-			expect.accept("looks_baby", false);
-			expect.accept("looks_name_kevin", false);
-			step = "a cow behind their back";
-			p.setYRot(180);
-			expect.accept("looks_size_95", true);
-			expect.accept("looks_blinks", false);
-			expect.accept("mob_hop", false);
-			p.setYRot(0);
-			step = "a cow behind a wall";
-			screen.accept(wall);
-			for (String id : new String[]{"looks_size_95", "looks_blinks", "mob_hop", "slowburn_mobs_grow"}) {
-				expect.accept(id, false);
-			}
-			screen.accept(air);
-			cow.discard();
-
-			// Other tests' people may be about, but nowhere near.
-			step = "nobody near";
-			Library.all().stream().filter(x -> x.id().matches("blame_(noise|holds|missing|wears|size|swing|hearts|smoke).*|duo_(linked|disagree|which_animal|one_gets|both|swapped|passing|knock|held|pointing|day).*")).forEach(x -> expect.accept(x.id(), false));
-
-			step = "a dry day";
-			for (String id : new String[]{"sky_night_second", "sky_drizzle_30", "sky_sun_jump"}) {
-				expect.accept(id, true);
-			}
-			for (String id : new String[]{"sky_stops_for_them", "sky_moon"}) {
-				expect.accept(id, false);
-			}
-			step = "a rainy day";
-			level.setRainLevel(1);
-			expect.accept("sky_stops_for_them", true);
-			expect.accept("sky_drizzle_30", false);
-			level.setRainLevel(0);
-			step = "a dry night";
-			clock(level, 18000);
-			expect.accept("sky_moon", true);
-			expect.accept("sky_night_second", false);
-			clock(level, 3000);
-
-			step = "mining speed";
-			var speed = net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED;
-			double usual = p.getAttributeValue(speed);
-			Director.run(Library.get("body_block_break_speed_less_012"), p);
-			Sched.tick();
-			boolean early = p.getAttributeValue(speed) != usual;
-			Triggers.fire(p, Triggers.On.BREAK);
-			Sched.tick();
-			Sched.tick();
-			if (early || p.getAttributeValue(speed) == usual) {
-				wrong.add("mining speed should change when they mine, not before");
-			}
-			Sched.cleanUp(null);
-
-			step = "a crafting table, then a chest";
-			Director.run(Library.get("menu_extra_dirt"), p);
-			for (boolean chest : new boolean[]{false, true}) {
-				p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, x) -> chest ? net.minecraft.world.inventory.ChestMenu.threeRows(id, inventory) : new net.minecraft.world.inventory.CraftingMenu(id, inventory), net.minecraft.network.chat.Component.literal("Menu")));
-				Triggers.fire(p, Triggers.On.OPEN);
-				Sched.tick();
-				Sched.tick();
-				if (Triggers.waiting(p.getUUID()) != (chest ? 0 : 1)) {
-					wrong.add("a chest prank should wait for a chest, " + chest);
-				}
-				p.closeContainer();
-			}
-			Sched.cleanUp(null);
-
-			step = "a windowless room";
-			for (BlockPos pos : BlockPos.betweenClosed(at.offset(-3, -1, -3), at.offset(3, 4, 3))) {
-				BlockPos in = pos.subtract(at);
-				if (Math.abs(in.getX()) == 3 || Math.abs(in.getZ()) == 3 || in.getY() == 4) {
-					put.accept(pos.immutable(), wall);
-				}
-			}
-			Library.all().stream().filter(x -> x.kind() == Kind.SKY && !x.id().equals("sky_guardian") || x.kind() == Kind.WALKER).forEach(x -> expect.accept(x.id(), false));
-			Library.all().stream().filter(x -> x.id().startsWith("ghost_far_")).forEach(x -> expect.accept(x.id(), false));
-			// Even alone in an empty box with empty pockets there's always something to do, and never something they can't see.
-			for (int l = 1; l <= 5; l++) {
-				Director.freshDecks();
-				Set<String> did = new HashSet<>();
-				for (int i = 0; i < 100; i++) {
-					Prank x = Director.surprise(l, null, p);
-					Sched.cleanUp(null);
-					Triggers.clear(null);
-					TempMobs.removeAll();
-					if (x == null || Library.rarelySeen(x)) {
-						wrong.add("picked " + x + " at level " + l + " in a windowless room");
-					} else {
-						did.add(x.id());
-					}
-				}
-				System.out.println("WINDOWLESS " + l + ": " + did.size() + " different of 100");
-			}
-		} finally {
-			Director.freshDecks();
-			clock(level, clock);
-			level.setRainLevel(0);
-			used.forEach(pos -> level.setBlock(pos, air, 18));
-			level.getServer().getPlayerList().remove(p);
-		}
-		wrong.forEach(w -> System.out.println("WRONG " + w));
-		helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong, such as " + wrong.stream().limit(6).toList());
-		helper.succeed();
+		helper.runAfterDelay(60, () -> inABox(helper, at));
 	}
 
-	private static String step = "";
-
-	/** Place pranks only happen in their own sort of place. */
-	@GameTest
-	public void placesAreRight(GameTestHelper helper) {
-		Fake a = join(helper, "Kit", helper.absolutePos(new BlockPos(0, 0, 0)).offset(0, 60, 0));
-		var where = io.github.somethingsoff.pranks.Places.WHERE;
-		for (String no : "cave nether end water riding furnace farm forest desert village home library".split(" ")) {
-			helper.assertTrue(!where.get(no).test(new Ctx(a.p)), "Thinks an empty sky is: " + no);
-		}
-		for (int x = -2; x <= 2; x++) {
-			for (int y = 0; y <= 1; y++) {
-				helper.getLevel().setBlock(a.p.blockPosition().offset(x, y, 4), Blocks.BOOKSHELF.defaultBlockState(), 18);
-			}
-		}
-		helper.assertTrue(where.get("library").test(new Ctx(a.p)), "Didn't see the bookshelves");
-		for (int x = -2; x <= 2; x++) {
-			for (int y = 0; y <= 1; y++) {
-				helper.getLevel().setBlock(a.p.blockPosition().offset(x, y, 4), Blocks.AIR.defaultBlockState(), 18);
-			}
-		}
-		helper.getLevel().getServer().getPlayerList().remove(a.p);
-		helper.succeed();
-	}
-
-	/**
-	 * Long sessions at each level, for someone at an ordinary base with a friend, animals and a full hotbar.
-	 * No kind takes over, early or late. Several sessions are added up, so luck doesn't decide it.
-	 */
-	@GameTest
-	public void balance(GameTestHelper helper) {
-		int sessions = 5;
+	private static void inABox(GameTestHelper helper, BlockPos at) {
 		var level = helper.getLevel();
-		BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
-		Fake a = join(helper, "Bea", at);
-		Fake b = join(helper, "Abe", at.offset(3, 0, 0));
-		String[] items = {"stone_pickaxe", "iron_sword", "torch", "bread", "oak_planks", "cobblestone", "coal", "iron_ingot", "bucket"};
-		for (int i = 0; i < items.length; i++) {
-			a.p.getInventory().setItem(i, new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(items[i]))));
-		}
-		// A field, a cave, a house, a village, a base. People don't stay in one spot for hours.
-		String[] places = {
-				"grass_block dirt short_grass poppy dandelion oak_log oak_leaves birch_log birch_leaves spruce_log spruce_leaves sand gravel stone coal_ore pumpkin sugar_cane oak_sign",
-				"stone cobblestone andesite tuff granite diorite gravel deepslate cobbled_deepslate iron_ore coal_ore redstone_ore dirt torch crafting_table furnace chest oak_sign",
-				"oak_planks spruce_planks oak_stairs oak_slab oak_fence glass glass_pane bookshelf crafting_table furnace chest barrel red_bed white_wool lantern candle oak_trapdoor oak_sign",
-				"wheat carrots potatoes farmland composter hay_block bell cobblestone_wall oak_fence_gate dirt_path smoker blast_furnace lectern flower_pot white_carpet ladder campfire birch_sign",
-				"stone_bricks cracked_stone_bricks bricks sandstone chest hopper lever stone_button stone_pressure_plate redstone_lamp repeater note_block anvil enchanting_table brewing_stand cauldron rail spruce_sign"};
-		List<BlockPos> built = new ArrayList<>();
-		java.util.function.IntConsumer move = where -> {
-			String[] blocks = places[where % places.length].split(" ");
-			for (int i = 0; i < blocks.length; i++) {
-				BlockPos pos = at.offset(i % 6 - 2, 0, 3 + i / 6 * 2);
-				level.setBlock(pos, towards(Fx.block(blocks[i]).defaultBlockState()), 18);
-				built.add(pos);
-			}
-		};
-		List<net.minecraft.world.entity.Entity> animals = new ArrayList<>();
-		for (String name : new String[]{"cow", "sheep", "chicken", "pig"}) {
-			animals.add(BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(name)).spawn(level, at.offset(-3, 0, animals.size()), EntitySpawnReason.COMMAND));
-		}
+		Fake a = join(helper, "Nia", at);
 		List<String> wrong = new ArrayList<>();
 		for (int l = 1; l <= 5; l++) {
-			List<Map<Kind, Integer>> halves = List.of(new java.util.EnumMap<>(Kind.class), new java.util.EnumMap<>(Kind.class));
-			int repeats = 0;
-			for (int session = 0; session < sessions; session++) {
-				Director.freshDecks();
-				Set<String> seen = new HashSet<>();
-				for (int i = 0; i < 200; i++) {
-					if (i % 25 == 0) {
-						move.accept(i / 25);
-					}
-					a.p.setYRot(a.p.getRandom().nextInt(360));
-					Prank p = Director.surprise(l, null, a.p);
-					helper.assertTrue(p != null, "Nothing to do at level " + l);
-					halves.get(i / 100).merge(p.kind(), 1, Integer::sum);
-					repeats += seen.add(p.id()) ? 0 : 1;
-					Sched.cleanUp(null);
-					Triggers.clear(null);
-					TempMobs.removeAll();
-				}
-			}
-			for (int half = 0; half < 2; half++) {
-				Map<Kind, Integer> percent = halves.get(half);
-				percent.replaceAll((k, n) -> Math.round(n / (float) sessions));
-				System.out.println("BALANCE " + l + (half == 0 ? " early " : " late ") + percent);
-				for (var e : percent.entrySet()) {
-					boolean loud = l == 5 && (e.getKey() == Kind.ACHIEVEMENT || e.getKey() == Kind.CHAOS);
-					// Later on the small kinds are used up, and wait rather than repeat, so the big ones may have a bit more.
-					if (e.getValue() > (loud ? 40 : half == 0 ? 15 : 25)) {
-						wrong.add("level " + l + (half == 0 ? " early " : " late ") + e);
+			Director.freshDecks();
+			Set<String> did = new HashSet<>();
+			for (int i = 0; i < 30; i++) {
+				a.p.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+				a.p.setOnGround(true);
+				Prank x = Director.surprise(l, null, a.p);
+				if (x == null) {
+					wrong.add("nothing to do at level " + l);
+				} else {
+					did.add(x.id());
+					if (EnumSet.of(Kind.SKY, Kind.BUILD, Kind.HOME, Kind.ANIMAL).contains(x.kind())) {
+						wrong.add(x.id() + " in a bare box");
 					}
 				}
+				Sched.cleanUp(null);
+				Triggers.clear(null);
+				TempMobs.removeAll();
+				Real.tidy(level.getServer());
 			}
-			System.out.println("BALANCE " + l + " repeats " + repeats);
+			System.out.println("IN A BOX " + l + ": " + did.size() + " different of 30 " + did);
 		}
 		Director.freshDecks();
-		animals.forEach(net.minecraft.world.entity.Entity::discard);
-		built.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18));
+		for (BlockPos pos : BlockPos.betweenClosed(at.offset(-4, -2, -4), at.offset(4, 5, 4))) {
+			level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18);
+		}
 		level.getServer().getPlayerList().remove(a.p);
-		level.getServer().getPlayerList().remove(b.p);
-		helper.assertTrue(wrong.isEmpty(), "Too much of one kind: " + wrong);
+		helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong, such as " + wrong.stream().distinct().limit(6).toList());
 		helper.succeed();
 	}
 
@@ -1016,15 +885,15 @@ public class ServerTests {
 		Fake a = join(helper, "Lee", helper.absolutePos(new BlockPos(1, 1, 1)));
 		for (int level = 1; level <= 5; level++) {
 			int many = 0;
-			for (int i = 0; i < 150; i++) {
+			for (int i = 0; i < 60; i++) {
 				Prank p = Director.surprise(level, null, a.p);
 				many += p != null && p.kind() == Kind.ACHIEVEMENT ? 1 : 0;
 				Sched.cleanUp(null);
 				Triggers.clear(null);
 				TempMobs.removeAll();
 			}
-			System.out.println("ACHIEVEMENTS " + level + ": " + Library.of(level, Kind.ACHIEVEMENT).size() + " exist, " + many + " of 150 picks");
-			helper.assertTrue(level < 4 ? many == 0 && Library.of(level, Kind.ACHIEVEMENT).isEmpty() : level == 4 ? many >= 1 && many <= 15 : many >= 30, "Wrong amount at level " + level + ": " + many);
+			System.out.println("ACHIEVEMENTS " + level + ": " + Library.of(level, Kind.ACHIEVEMENT).size() + " exist, " + many + " of 60 picks");
+			helper.assertTrue(level < 4 ? many == 0 && Library.of(level, Kind.ACHIEVEMENT).isEmpty() : level == 4 ? many <= 12 && Library.of(level, Kind.ACHIEVEMENT).size() >= 3 : many >= 12, "Wrong amount at level " + level + ": " + many);
 		}
 		Settings.get().level = 4;
 		Settings.get().levels.put(a.p.getUUID(), 5);

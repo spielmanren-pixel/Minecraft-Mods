@@ -148,12 +148,29 @@ public final class Triggers {
 
 	/** Like {@link #arm}, but when {@code run} returns false nothing came of it, so it waits for the next time. */
 	public static void attempt(Ctx c, On on, int times, int minutes, Predicate<Ctx> run) {
-		ARMED.computeIfAbsent(c.id(), u -> new ArrayList<>()).add(new Armed(on, times, now + minutes * 1200L, run));
+		Armed armed = new Armed(on, times, now + minutes * 1200L, run);
+		Director.note(TRIED, armed);
+		ARMED.computeIfAbsent(c.id(), u -> new ArrayList<>()).add(armed);
+	}
+
+	/** What the prank being tried is waiting for, in case it turns out not to be possible. */
+	private static final List<Object> TRIED = new ArrayList<>();
+
+	static void trying() {
+		TRIED.clear();
+	}
+
+	static void takeBack() {
+		ARMED.values().forEach(all -> all.removeAll(TRIED));
+		HEARD.values().forEach(all -> all.removeAll(TRIED));
+		TRIED.clear();
 	}
 
 	/** Runs once when they type this word in chat. */
 	public static void hear(Ctx c, String word, int minutes, Consumer<Ctx> run) {
-		HEARD.computeIfAbsent(c.id(), u -> new ArrayList<>()).add(new Heard(word, now + minutes * 1200L, run));
+		Heard heard = new Heard(word, now + minutes * 1200L, run);
+		Director.note(TRIED, heard);
+		HEARD.computeIfAbsent(c.id(), u -> new ArrayList<>()).add(heard);
 	}
 
 	/** How many things are waiting for this person to do something. */
@@ -248,6 +265,9 @@ public final class Triggers {
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			fire(player, On.TOUCH);
+			if (player instanceof ServerPlayer p && hand == net.minecraft.world.InteractionHand.MAIN_HAND) {
+				Real.touched(p, hit.getBlockPos());
+			}
 			return InteractionResult.PASS;
 		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {

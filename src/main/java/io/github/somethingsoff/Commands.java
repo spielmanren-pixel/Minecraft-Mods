@@ -36,7 +36,8 @@ public final class Commands {
 	private static final String[] HELP = {
 			"/menu, or the button in the Escape menu: all of this, with buttons",
 			"/1 to /5 [who]: a surprise from that level",
-			"/0 [who]: stop and put everything back",
+			"/0 [who]: stop the pranks that are going on",
+			"/tidy: take away everything pranks have left in the world",
 			"/auto, /auto off: pranks by themselves, starting at level 1",
 			"/auto every <minutes>: how often, per person",
 			"/auto for <minutes>: pranks for a while, then it stops by itself",
@@ -212,9 +213,9 @@ public final class Commands {
 		d.register(host("0").executes(c -> {
 			stopAll(c.getSource().getServer());
 			if (heard != null) {
-				heard.add("All stopped and put back.");
+				heard.add("All stopped.");
 			} else {
-				Fx.hint(c.getSource().getPlayer(), Component.literal("All stopped and put back.").withStyle(ChatFormatting.GRAY));
+				Fx.hint(c.getSource().getPlayer(), Component.literal("All stopped.").withStyle(ChatFormatting.GRAY));
 			}
 			return 1;
 		}).then(argument("who", StringArgument.word()).suggests(WHO).executes(c -> go(c, StringArgument.getString(c, "who"), (x, who) -> {
@@ -223,9 +224,13 @@ public final class Commands {
 				Triggers.clear(p.getUUID());
 				clearTitle(p);
 			});
-			tell(c, "Put back for " + names(who) + ".");
+			tell(c, "Stopped for " + names(who) + ".");
 		}))));
 
+		d.register(host("tidy").executes(c -> {
+			say(c, Real.tidy(c.getSource().getServer()));
+			return 1;
+		}));
 		d.register(host("menu").executes(c -> {
 			if (Panel.open == null) {
 				say(c, "There's no window to open it in.");
@@ -339,6 +344,7 @@ public final class Commands {
 			for (ServerPlayer p : who) {
 				List<Integer> levels = new ArrayList<>(List.of(1, 2, 3, 4));
 				java.util.Collections.shuffle(levels);
+				levels.add(5);
 				Prank did = null;
 				for (int level : levels) {
 					did = did == null ? Director.surprise(level, Kind.GERALD, p) : did;
