@@ -22,15 +22,28 @@ iron  copper iron
 | Button | What it does |
 | --- | --- |
 | Hold right click | Pick up whatever you look at. Sweep around to grab several things. |
-| Left click | Throw one thing. Hold it to keep firing. With empty hands it pushes everything away, including you. |
+| Left click | Throw one thing. Hold it to keep firing. With empty hands it pushes everything away, including you, and a well-timed push parries. |
 | Crouch + left click | Throw everything, one thing at each enemy in view |
-| Hold left click while falling, looking down | Dive and slam. The further you fall, the harder and wider it hits. Let go to pull out. |
+| Hold left click while falling, looking down | Dive and slam. The further you fall, the harder and wider it hits. Let go to pull out, or crouch as you land to skip the slam and shoot forward instead. |
 | Crouch + right click | Put everything down |
-| Tap R | Swing off whatever you look at, or fly into a mob or player and smash them. The longer the run-up, the harder it hits, and anyone standing near them gets hurt too. Tap again in mid-air to swing from the next thing. |
+| Tap R | Swing off whatever you look at, or fly into a mob or player and smash them. The faster you are, the harder it hits, and anyone standing near them gets hurt too. Tap again in mid-air to swing from the next thing. |
 | Hold R | Wind up. The longer you hold, the further you go, and with nothing in reach it slings you across the sky. You smash whoever is in the way. |
 | V | Change stance: orbit, hammer, wall |
 | B | Surf on a block. It is heavy: build up speed, dive to go faster, and lean into wide turns. Jump to leap off. |
 | H | Open a black hole, once the orange bar is full |
+
+### Keep your speed
+
+Speed is everything. It carries over from one move to the next, so swing, leap, dive and swing again without ever slowing down.
+
+- Hold jump as you land to keep going. Standing still loses it.
+- Look where you want to go while walking forward, and you bend that way. Easy turns are free, sharp ones cost speed.
+- Zip back the way you came and you leave faster than you arrived.
+- Things thrown on the run fly faster.
+- Finish somebody off with a smash and you go straight on through. Every kill gives energy back.
+- Underwater, push with empty hands to shoot off the opposite way, bubbles rushing past. It costs half as much there and is ready again sooner.
+
+### Stances
 
 - **Orbit** circles you and catches arrows. Throw them back.
 - **Hammer** packs everything into one heavy lump. Swing it by moving your view, and smash it into the ground. Crouch for more reach.
@@ -67,10 +80,12 @@ The full lists are in `BlockPowers.java` and `MobPowers.java`. Slabs and stairs 
 
 ### Fighting other players
 
-- Left click with empty hands as a throw comes in to send it straight back at whoever threw it.
+- **Parry.** Left click with empty hands just before a throw, smash, slam or punch lands. It does nothing to you, most of it goes back, the push is free and ready again at once, and for a third of a second everything bounces off from every side. Miss, and you wait for the next one. It works on mobs and arrows too.
+- **Clash.** Smash into someone who is smashing into you, and the faster one wins: they go on through, and the slower one takes most of the damage.
+- **Fake it.** A dive looks the same until it lands. Crouch at the last moment and they wasted their parry.
 - Grabbed? Tap crouch three times, or left click with your own gauntlet to blast free. Nobody can hold you longer than three seconds, or grab you again for five.
 - Throws hit players for half damage: at most 3.5 hearts per hit and 6 hearts in three seconds. Fire, poison and the like come on top, but wear off much sooner than on mobs. Being launched over and over wears off.
-- Two throws that meet in the air knock each other down.
+- When two throws meet in the air, the clearly faster one wins. Close ones knock each other down.
 
 ### With friends
 

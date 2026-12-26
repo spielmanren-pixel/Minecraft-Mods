@@ -87,6 +87,7 @@ public class GravityClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			boolean ready = client.player != null && GauntletItem.isHolding(client.player);
 			drain(STANCE, ready, Net.Button.STANCE);
+			Coast.tick(client.player);
 			zip(client, ready);
 			endDive(client);
 			drain(SURF, ready, Net.Button.SURF);

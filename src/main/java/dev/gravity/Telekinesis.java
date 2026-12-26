@@ -55,6 +55,20 @@ public final class Telekinesis {
 	private static final int GRACE_TICKS = 8;
 	private static final int HEAT_TICKS = 100;
 	private static final double PULSE_REACH = 8.0;
+	/** How long a push keeps knocking things back, and how long until the next one if it met nothing. */
+	private static final int PARRY_TICKS = 7;
+	/** Underwater a push is a jet: cheap and quick enough to swim with. */
+	private static final double JET_SPEED = 2.2;
+	private static final int JET_COST = 20;
+	private static final int JET_COOLDOWN = 8;
+	private static final int JET_TICKS = 14;
+	private static final int PUSH_COOLDOWN = 14;
+	/** After a good one, everything bounces off from every side for a moment. */
+	private static final int AUTO_PARRY_TICKS = 7;
+	private static final float COUNTER = 0.6F;
+	private static final float KILL_ENERGY = 60.0F;
+	/** Set while a hit is on its way back, so that two people cannot bat the same one to and fro forever. */
+	private static boolean countering;
 
 	/** Ids of everything a player holds, shared with everyone nearby so their clients can draw the beams. */
 	public static final AttachmentType<List<Integer>> HELD_IDS = AttachmentRegistry.create(
@@ -68,11 +82,16 @@ public final class Telekinesis {
 	private final List<Entity> held = new ArrayList<>();
 	private final Map<Entity, Integer> lastTouched = new HashMap<>();
 	private final Style style = new Style();
-	private final Moves moves = new Moves();
+	final Moves moves = new Moves();
 	private Stance stance = Stance.ORBIT;
 	private float energy = MAX_ENERGY;
 	private float charge;
 	private int throwCooldown;
+	private int pushCooldown;
+	private int parryTicks;
+	private int jetTicks;
+	private Vec3 jet = Vec3.ZERO;
+	private int autoParryTicks;
 	private int barrage = -1;
 	private final Set<Integer> served = new HashSet<>();
 	private int slamCooldown;
@@ -154,6 +173,9 @@ public final class Telekinesis {
 		this.style.hit(player, dealt, killed);
 		this.charge = Math.min(MAX_CHARGE, this.charge + dealt * 0.8F);
 		Mastery.add(player, Math.max(1, Math.round(dealt)));
+		if (killed) {
+			this.energy = Math.min(MAX_ENERGY, this.energy + KILL_ENERGY);
+		}
 	}
 
 	public void press(final ServerPlayer player, final Net.Button button) {
@@ -361,7 +383,9 @@ public final class Telekinesis {
 
 	private void throwOne(final ServerPlayer player, final double spread, final @Nullable LivingEntity target) {
 		Entity entity = this.held.removeLast();
-		double speed = (2.3 + 0.07 * Mastery.level(player)) * (1.0 + 0.04 * this.style.rank());
+		// A throw on the run gets the run on top.
+		double run = Math.clamp(player.getKnownMovement().dot(player.getLookAngle()) * 0.4, 0.0, 1.0);
+		double speed = (2.3 + 0.07 * Mastery.level(player)) * (1.0 + 0.04 * this.style.rank()) + run;
 		Vec3 eye = player.getEyePosition();
 		Vec3 aim = aimAt(player, target);
 		Vec3 center = entity.getBoundingBox().getCenter();
@@ -456,13 +480,21 @@ public final class Telekinesis {
 
 	/** Empty hands still push: shove a crowd, bat something back, or aim down and leap. */
 	private void pulse(final ServerPlayer player) {
-		if (this.energy < PULSE_COST) {
+		if (this.pushCooldown > 0) {
+			return;
+		}
+
+		boolean underwater = player.isUnderWater() && !player.isPassenger();
+		int cost = underwater ? JET_COST : PULSE_COST;
+		if (this.energy < cost) {
 			Combat.deny(player);
 			return;
 		}
 
-		this.energy -= PULSE_COST;
+		this.energy -= cost;
 		this.throwCooldown = 6;
+		this.pushCooldown = underwater ? JET_COOLDOWN : PUSH_COOLDOWN;
+		this.parryTicks = PARRY_TICKS;
 		ServerLevel level = player.level();
 		Vec3 eye = player.getEyePosition();
 		Vec3 look = player.getLookAngle();
@@ -473,15 +505,8 @@ public final class Telekinesis {
 			}
 
 			if (entity instanceof GravityBlock block && block.mode() == GravityBlock.Mode.THROWN) {
-				// Well timed, this sends it straight back, hotter than it came, and costs nothing.
-				Entity sender = block.getOwner();
-				boolean parry = sender != null && sender != player;
-				block.launch(player, parry ? lob(block.center(), sender.getBoundingBox().getCenter(), 2.9) : look.scale(2.6).add(0.0, 0.1, 0.0));
-				if (parry) {
-					block.seek(sender);
-					this.energy = Math.min(MAX_ENERGY, this.energy + PULSE_COST);
-					Net.effect(level, Net.Effect.SPARK, block.center(), 2.0F, 0xFFFFFF);
-					Combat.trick(player, "parry", 12);
+				if (!this.sendBack(player, block)) {
+					block.launch(player, look.scale(2.6).add(0.0, 0.1, 0.0));
 				}
 			} else if (isCatchable(entity) && entity instanceof Projectile projectile) {
 				projectile.setOwner(player);
@@ -494,15 +519,110 @@ public final class Telekinesis {
 			}
 		}
 
-		if (look.y < -0.6 && level.clip(new ClipContext(eye, eye.add(look.scale(6.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.BLOCK) {
+		if (underwater) {
+			// Water pushes back: off you go the other way.
+			this.jet = look.scale(-1.0);
+			this.jetTicks = JET_TICKS;
+			Combat.fling(player, this.jet.scale(JET_SPEED));
+			level.sendParticles(ParticleTypes.BUBBLE, eye.x + look.x, eye.y + look.y - 0.3, eye.z + look.z, 30, 0.25, 0.25, 0.25, 0.4);
+			Gravity.sound(level, player.position(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 0.6F, 1.3F);
+		} else if (look.y < -0.6 && level.clip(new ClipContext(eye, eye.add(look.scale(6.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.BLOCK) {
 			Vec3 moving = player.getKnownMovement();
-			Combat.fling(player, new Vec3(moving.x * 1.5 - look.x * 1.3, -look.y * 1.15, moving.z * 1.5 - look.z * 1.3));
+			Moves.coast(player, new Vec3(moving.x * 1.5 - look.x * 1.3, -look.y * 1.15, moving.z * 1.5 - look.z * 1.3));
 			FallGuard.protect(player, 100);
 			Net.effect(level, Net.Effect.SHOCKWAVE, player.position().add(0.0, 0.1, 0.0), 2.5F, 0xB58CFF);
 		}
 
 		Net.effect(level, Net.Effect.PULSE, eye.add(look.scale(0.6)).add(0.0, -0.25, 0.0), look.scale(PULSE_REACH), 1.0F, 0xB58CFF);
 		Gravity.sound(level, player.position(), Sounds.PUSH, 0.9F, 1.0F);
+	}
+
+	/** Bubbles start out ahead and stream back past the player, thinning out as the boost does. */
+	private void bubbles(final ServerPlayer player) {
+		if (this.jetTicks <= 0) {
+			return;
+		}
+
+		this.jetTicks--;
+		if (!player.isInWater()) {
+			this.jetTicks = 0;
+			return;
+		}
+
+		Vec3 from = player.getBoundingBox().getCenter().add(this.jet.scale(4.0));
+		Vec3 past = this.jet.scale(-3.0);
+		for (int i = 0; i < 6 + this.jetTicks * 2; i++) {
+			// A count of zero makes the spread a velocity instead.
+			Vec3 at = from.add(player.getRandom().triangle(0.0, 2.2), player.getRandom().triangle(0.0, 2.2), player.getRandom().triangle(0.0, 2.2));
+			player.level().sendParticles(ParticleTypes.BUBBLE, at.x, at.y, at.z, 0, past.x, past.y, past.z, 1.0);
+		}
+	}
+
+	/** Straight back at whoever threw it, hotter than it came. */
+	private boolean sendBack(final ServerPlayer player, final GravityBlock block) {
+		Entity sender = block.getOwner();
+		if (sender == null || sender == player) {
+			return false;
+		}
+
+		block.launch(player, lob(block.center(), sender.getBoundingBox().getCenter(), 2.9));
+		block.seek(sender);
+		this.parried(player, block.center());
+		return true;
+	}
+
+	/** A push meets throws for a moment longer than it takes, so being a touch early still counts. */
+	private void parryThrows(final ServerPlayer player) {
+		if (this.parryTicks <= 0 && this.autoParryTicks <= 0) {
+			return;
+		}
+
+		for (GravityBlock block : player.level().getEntitiesOfClass(GravityBlock.class, player.getBoundingBox().inflate(4.0), b -> b.mode() == GravityBlock.Mode.THROWN)) {
+			Vec3 to = block.center().subtract(player.getBoundingBox().getCenter());
+			if (block.getDeltaMovement().dot(to) < 0.0 && this.guards(player, block.center())) {
+				this.sendBack(player, block);
+			}
+		}
+	}
+
+	private boolean guards(final ServerPlayer player, final Vec3 from) {
+		return this.autoParryTicks > 0 || this.parryTicks > 0 && from.subtract(player.getEyePosition()).normalize().dot(player.getLookAngle()) > 0.35;
+	}
+
+	/** The push is ready again at once and cost nothing. */
+	private void parried(final ServerPlayer player, final Vec3 at) {
+		if (this.parryTicks > 0) {
+			this.parryTicks = 0;
+			this.autoParryTicks = AUTO_PARRY_TICKS;
+			this.pushCooldown = 0;
+			this.energy = Math.min(MAX_ENERGY, this.energy + (player.isUnderWater() ? JET_COST : PULSE_COST));
+		}
+
+		Net.effect(player.level(), Net.Effect.SPARK, at, 2.2F, 0xFFFFFF);
+		Gravity.sound(player.level(), at, Sounds.CATCH, 1.0F, 1.3F);
+		Combat.trick(player, "parry", 12);
+	}
+
+	/** Meeting any hit with a well-timed push undoes it, and gives most of it back. Returns whether that happened. */
+	static boolean deflect(final ServerPlayer player, final @Nullable Entity attacker, final float damage) {
+		Telekinesis state = ALL.get(player.getUUID());
+		if (countering || state == null || attacker == null || attacker == player || !player.isAlive() || !state.guards(player, attacker.getBoundingBox().getCenter())) {
+			return false;
+		}
+
+		Vec3 away = attacker.position().subtract(player.position()).multiply(1.0, 0.0, 1.0).normalize();
+		state.parried(player, player.getEyePosition().add(away.scale(0.8)));
+		if (Combat.canHurt(player, attacker) && attacker instanceof LivingEntity foe) {
+			countering = true;
+			try {
+				boolean near = attacker.distanceToSqr(player) < 36.0 && !isImmovable(attacker);
+				Combat.strike(player, foe, damage * COUNTER, near ? away.scale(1.1).add(0.0, 0.45, 0.0) : Vec3.ZERO);
+			} finally {
+				countering = false;
+			}
+		}
+
+		return true;
 	}
 
 	public void releaseAll(final ServerPlayer player) {
@@ -543,6 +663,7 @@ public final class Telekinesis {
 
 	private void tick(final ServerPlayer player) {
 		this.throwCooldown--;
+		this.pushCooldown--;
 		this.style.tick();
 		this.slamCooldown--;
 		boolean ready = GauntletItem.isHolding(player) && player.isAlive() && !player.isSpectator();
@@ -582,6 +703,10 @@ public final class Telekinesis {
 
 			return lost;
 		});
+		this.parryThrows(player);
+		this.bubbles(player);
+		this.parryTicks--;
+		this.autoParryTicks--;
 		this.steer(player);
 		this.moves.tick(player, this);
 		this.unload(player);
@@ -868,7 +993,7 @@ public final class Telekinesis {
 		this.boardVelocity = player.getKnownMovement().multiply(1.0, 0.0, 1.0).add(0.0, 0.25, 0.0);
 		// Kicks off with a shove, then has to earn its speed.
 		this.boardHeading = player.getLookAngle();
-		this.boardSpeed = Math.min(1.2, 0.7 + this.boardVelocity.horizontalDistance());
+		this.boardSpeed = Math.min(MAX_BOARD_SPEED, Math.max(this.boardVelocity.horizontalDistance(), Math.min(1.2, 0.7 + this.boardVelocity.horizontalDistance())));
 		player.startRiding(ride, true, true);
 		Gravity.sound(player.level(), player.position(), Sounds.SURF, 0.8F, 1.0F);
 		Gravity.grant(player, "surf");
@@ -897,7 +1022,7 @@ public final class Telekinesis {
 			}
 
 			if (input.jump()) {
-				Combat.fling(player, this.boardVelocity.scale(1.1).add(0.0, 0.85, 0.0));
+				Moves.coast(player, this.boardVelocity.scale(1.1).add(0.0, 0.85, 0.0));
 				Gravity.sound(player.level(), player.position(), SoundEvents.BREEZE_JUMP, 0.8F, 1.0F);
 			}
 

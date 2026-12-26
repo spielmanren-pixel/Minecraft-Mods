@@ -873,4 +873,156 @@ public class GravityGameTest {
 		helper.assertTrue(rival.getHealth() == 20.0F - Fair.MAX_BURST, "a flurry took " + (20.0F - rival.getHealth()));
 		done(helper, player, rival);
 	}
+
+	/** Turning a run into a zip must not cost speed, whichever way the run was going. */
+	@GameTest(padding = 24, maxTicks = 40)
+	public void zipsKeepTheSpeedYouHad(final GameTestHelper helper) {
+		ServerPlayer player = player(helper, 4.5, 10.0, 0.5, 0);
+		helper.setBlock(4, 7, 7, Blocks.STONE);
+		player.setOnGround(false);
+		player.setKnownMovement(new Vec3(2.6, 0.0, 0.0));
+		aim(player, helper.absoluteVec(new Vec3(4.5, 7.5, 7.5)));
+		press(player, Net.Button.ZIP);
+		helper.assertTrue(Telekinesis.of(player).moves().isZipping(), "not zipping");
+		Vec3 moving = player.getDeltaMovement();
+		helper.assertTrue(moving.length() > 2.5 && Math.abs(moving.x) < 0.2, "went from 2.6 to " + moving);
+		done(helper, player);
+	}
+
+	@GameTest(padding = 24, maxTicks = 60)
+	public void crouchingTurnsASlamIntoSpeed(final GameTestHelper helper) {
+		floor(helper);
+		Zombie zombie = zombie(helper, 5.5, 4.5);
+		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
+		player.setOnGround(false);
+		player.setXRot(90.0F);
+		press(player, Net.Button.DIVE);
+		helper.runAfterDelay(5, () -> {
+			player.setPos(helper.absoluteVec(new Vec3(4.5, 1.0, 4.5)));
+			player.setShiftKeyDown(true);
+			player.setOnGround(true);
+		});
+		helper.runAfterDelay(7, () -> {
+			helper.assertTrue(!Telekinesis.of(player).moves().isMeteor(), "still diving");
+			helper.assertTrue(player.hasAttached(Moves.COASTING) && player.getDeltaMovement().z > 1.4, "no speed: " + player.getDeltaMovement());
+		});
+		helper.runAfterDelay(16, () -> {
+			helper.assertTrue(!hurt(zombie), "it slammed anyway");
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void aTimedPushSendsASmashBack(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, 0);
+		ServerPlayer rival = player(helper, 4.5, 1.0, 6.5, 0);
+		aim(player, rival.getBoundingBox().getCenter());
+		aim(rival, player.getBoundingBox().getCenter());
+		press(player, Net.Button.ZIP);
+		player.setPos(rival.position().subtract(0.0, 0.0, 2.0));
+		// Too far off to be pushed by it when it starts, close enough by the time it lands.
+		press(rival, Net.Button.THROW);
+		helper.runAfterDelay(4, () -> {
+			helper.assertTrue(rival.getHealth() == rival.getMaxHealth(), "the smash went through");
+			helper.assertTrue(player.getHealth() < player.getMaxHealth(), "nothing came back");
+			helper.assertTrue(!Telekinesis.of(player).moves().isZipping(), "still zipping");
+			helper.assertTrue(Telekinesis.of(rival).energy() > 199.0F, "a good one should be free");
+			done(helper, player, rival);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 60)
+	public void pushesOnlyParryInTimeAndInFront(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, 0);
+		Zombie zombie = zombie(helper, 4.5, 3.5);
+		zombie.setNoGravity(true);
+		var bite = player.level().damageSources().mobAttack(zombie);
+		aim(player, zombie.getBoundingBox().getCenter());
+		press(player, Net.Button.THROW);
+		player.hurtServer(player.level(), bite, 4.0F);
+		helper.assertTrue(player.getHealth() == player.getMaxHealth(), "bitten through a parry");
+		player.setYRot(180.0F);
+		player.hurtServer(player.level(), bite, 4.0F);
+		helper.assertTrue(player.getHealth() == player.getMaxHealth(), "the moment after should cover every side");
+		helper.runAfterDelay(20, () -> {
+			press(player, Net.Button.THROW);
+			player.hurtServer(player.level(), bite, 4.0F);
+			helper.assertTrue(player.getHealth() < player.getMaxHealth(), "parried with its back turned");
+			player.setHealth(player.getMaxHealth());
+			player.damageCooldownTime = 0;
+		});
+		helper.runAfterDelay(40, () -> {
+			aim(player, zombie.getBoundingBox().getCenter());
+			player.hurtServer(player.level(), bite, 4.0F);
+			helper.assertTrue(player.getHealth() < player.getMaxHealth(), "parried without a push");
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void theFasterOneWinsAClash(final GameTestHelper helper) {
+		helper.assertTrue(Moves.clashShare(2.0, 2.0) == 0.5 && Moves.clashShare(3.0, 1.5) > 0.7, "speed should decide");
+		ServerPlayer player = player(helper, 4.5, 14.0, 0.5, 0);
+		ServerPlayer rival = player(helper, 4.5, 14.0, 7.5, 0);
+		player.setOnGround(false);
+		rival.setOnGround(false);
+		aim(player, rival.getBoundingBox().getCenter());
+		aim(rival, player.getBoundingBox().getCenter());
+		player.setKnownMovement(new Vec3(0.0, 0.0, 3.2));
+		press(player, Net.Button.ZIP);
+		press(rival, Net.Button.ZIP);
+		player.setPos(rival.position().subtract(0.0, 0.0, 2.0));
+		helper.runAfterDelay(3, () -> {
+			float mine = player.getMaxHealth() - player.getHealth();
+			float theirs = rival.getMaxHealth() - rival.getHealth();
+			helper.assertTrue(theirs > mine && mine > 0.0F, "the faster one took " + mine + ", the slower one " + theirs);
+			helper.assertTrue(!Telekinesis.of(rival).moves().isZipping(), "the loser went on");
+			helper.assertTrue(player.getDeltaMovement().z > 1.0, "the winner should go on through: " + player.getDeltaMovement());
+			done(helper, player, rival);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void theFasterThrowWins(final GameTestHelper helper) {
+		ServerPlayer player = player(helper, 1.5, 10.0, 0.5, 0);
+		ServerPlayer rival = player(helper, 6.5, 10.0, 7.5, 0);
+		var level = player.level();
+		GravityBlock fast = GravityBlock.lift(level, helper.absolutePos(new BlockPos(1, 1, 1)), Blocks.STONE.defaultBlockState());
+		GravityBlock slow = GravityBlock.lift(level, helper.absolutePos(new BlockPos(2, 1, 1)), Blocks.STONE.defaultBlockState());
+		fast.setCenter(helper.absoluteVec(new Vec3(4.0, 11.0, 2.5)));
+		slow.setCenter(helper.absoluteVec(new Vec3(4.0, 11.0, 5.0)));
+		fast.launch(player, new Vec3(0.0, 0.0, 2.0));
+		slow.launch(rival, new Vec3(0.0, 0.0, -1.0));
+		helper.runAfterDelay(2, () -> {
+			helper.assertTrue(fast.getDeltaMovement().z > 1.0, "the faster one stopped: " + fast.getDeltaMovement());
+			helper.assertTrue(slow.getDeltaMovement().z > 0.0, "the slower one went on: " + slow.getDeltaMovement());
+			done(helper, player, rival);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void pushingUnderwaterSendsYouTheOtherWay(final GameTestHelper helper) {
+		for (int x = 2; x < 7; x++) {
+			for (int y = 1; y < 6; y++) {
+				for (int z = 2; z < 7; z++) {
+					helper.setBlock(x, y, z, Blocks.WATER);
+				}
+			}
+		}
+
+		ServerPlayer player = player(helper, 4.5, 2.0, 4.5, 0);
+		helper.runAfterDelay(3, () -> {
+			// Mock players are not ticked, so they have to be told that they are wet.
+			player.baseTick();
+			player.baseTick();
+			helper.assertTrue(player.isUnderWater(), "not underwater");
+			player.setYRot(0.0F);
+			player.setXRot(0.0F);
+			press(player, Net.Button.THROW);
+			helper.assertTrue(player.getDeltaMovement().z < -1.5, "not pushed back: " + player.getDeltaMovement());
+			done(helper, player);
+		});
+	}
 }

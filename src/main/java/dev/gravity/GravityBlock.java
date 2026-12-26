@@ -39,6 +39,8 @@ import org.jspecify.annotations.Nullable;
 /** A block that has been ripped out of the world: held, ridden, thrown, or caught in a singularity. */
 public class GravityBlock extends Entity {
 	public static final double GRAVITY = 0.045;
+	/** A throw this much faster than another one wins when they meet. */
+	private static final double CLASH_LEAD = 1.15;
 	private static final int MAX_FLIGHT_TICKS = 300;
 	private static final int UNCONTROLLED_TICKS = 5;
 	private static final int MAX_BOUNCES = 7;
@@ -391,7 +393,7 @@ public class GravityBlock extends Entity {
 		}
 	}
 
-	/** Two throws from different people meet in the air and knock each other out of it. */
+	/** Two throws from different people meet in the air. The faster one goes on through, and close ones knock each other out of it. */
 	private boolean clash(final ServerLevel level, final Vec3 velocity) {
 		if (this.owner == null || velocity.lengthSqr() < 0.5) {
 			return false;
@@ -404,8 +406,19 @@ public class GravityBlock extends Entity {
 				Gravity.sound(level, at, Sounds.HIT, 1.2F, 1.4F);
 				Combat.trick(this.owner, "clash", 8);
 				Combat.trick(other.owner, "clash", 8);
-				this.launch(null, velocity.scale(-0.25).add(0.0, 0.4, 0.0));
+				double mine = velocity.length();
+				double theirs = other.getDeltaMovement().length();
+				if (mine * CLASH_LEAD <= theirs) {
+					this.launch(null, velocity.scale(-0.25).add(0.0, 0.4, 0.0));
+					return true;
+				}
+
 				other.launch(null, velocity.scale(0.25).add(0.0, 0.4, 0.0));
+				if (mine >= theirs * CLASH_LEAD) {
+					return false;
+				}
+
+				this.launch(null, velocity.scale(-0.25).add(0.0, 0.4, 0.0));
 				return true;
 			}
 		}

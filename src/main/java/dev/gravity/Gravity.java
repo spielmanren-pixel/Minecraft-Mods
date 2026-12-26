@@ -75,7 +75,8 @@ public class Gravity implements ModInitializer {
 			Flight.tickAll();
 		});
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-			!(entity instanceof ServerPlayer player && source.is(DamageTypeTags.IS_FALL) && FallGuard.isProtected(player))
+			!(entity instanceof ServerPlayer player && (source.is(DamageTypeTags.IS_FALL) && FallGuard.isProtected(player)
+				|| !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && Telekinesis.deflect(player, source.getEntity(), amount)))
 		);
 
 		// Grab villagers and horses instead of trading with or mounting them. Someone's board is still for hopping on.

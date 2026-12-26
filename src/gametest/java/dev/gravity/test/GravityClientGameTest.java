@@ -46,6 +46,7 @@ public class GravityClientGameTest implements FabricClientGameTest {
 			this.friendly();
 			this.surf();
 			this.leap();
+			this.jet();
 			this.zip();
 			this.meteor();
 			this.singularity();
@@ -206,6 +207,27 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.waitTicks(30);
 	}
 
+	private void jet() {
+		this.reset();
+		this.command("fill -6 -60 -8 6 -53 22 water");
+		this.command("tp @p 0.5 -57 18.5 0 0");
+		this.context.waitTicks(4);
+		this.look(0.0F, 0.0F);
+		double start = this.context.computeOnClient(client -> client.player.getZ());
+		this.context.getInput().pressKey(options -> options.keyAttack);
+		this.context.waitTicks(5);
+		this.shot("jet");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		this.context.getInput().pressKey(options -> options.keyAttack);
+		this.context.waitTicks(5);
+		this.shot("jet_front");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		this.context.waitTicks(8);
+		double moved = start - this.context.computeOnClient(client -> client.player.getZ());
+		System.out.printf("[gravity] two underwater pushes went %.1f blocks%n", moved);
+		check(moved > 10.0, "two underwater pushes only went " + moved);
+	}
+
 	private void zip() {
 		this.reset();
 		this.command("fill -2 -60 22 2 -50 24 deepslate_bricks");
@@ -232,6 +254,37 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		check(this.context.computeOnClient(client -> client.player.hasAttached(Moves.ZIP_TO)), "a tap should find the block above the crosshair");
 		this.context.waitTicks(30);
 		this.reset();
+		this.command("setblock 0 -48 12 stone");
+		// The TNT from earlier left a crater further out.
+		this.command("fill -4 -61 25 4 -61 90 grass_block");
+		this.command("fill -4 -60 25 4 -50 90 air");
+		this.command("tp @p 0.5 -56 0.5 0 -30");
+		this.context.waitTick();
+		this.look(0.0F, -30.0F);
+		this.context.getInput().pressKey(InputConstants.KEY_R);
+		for (int i = 0; i < 30 && !this.coasting(); i++) {
+			this.context.waitTick();
+		}
+
+		check(this.coasting(), "the swing never let go");
+		this.context.getInput().holdKey(options -> options.keyJump);
+		this.context.waitTicks(3);
+		double fast = this.speed();
+		this.shot("coast");
+		this.context.waitTicks(30);
+		double later = this.speed();
+		this.context.getInput().releaseKey(options -> options.keyJump);
+		System.out.printf("[gravity] speed %.2f, and %.2f after 30 ticks of hopping%n", fast, later);
+		if (later < fast * 0.5) {
+			this.shot("stopped");
+			System.out.println("[gravity] stopped: " + this.context.computeOnClient(client -> client.player.position() + " water " + client.player.isInWater() + " collided " + client.player.horizontalCollision + " coasting " + client.player.getAttachedOrElse(Moves.COASTING, false)
+				+ " ahead " + client.level.getBlockState(client.player.blockPosition().south()) + " / " + client.level.getBlockState(client.player.blockPosition().south().above())));
+		}
+
+		check(later > fast * 0.5, "the speed is gone: " + fast + " to " + later);
+		this.context.waitTicks(30);
+		check(!this.coasting() && this.speed() < 0.1, "standing still should stop it: " + this.speed());
+		this.reset();
 		this.look(0.0F, -35.0F);
 		double before = this.context.computeOnClient(client -> client.player.getZ());
 		this.context.getInput().holdKey(InputConstants.KEY_R);
@@ -255,6 +308,14 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.shot("smash");
 	}
 
+	private boolean coasting() {
+		return this.context.computeOnClient(client -> client.player.getAttachedOrElse(Moves.COASTING, false));
+	}
+
+	private double speed() {
+		return this.context.computeOnClient(client -> client.player.getDeltaMovement().horizontalDistance());
+	}
+
 	private void meteor() {
 		this.reset();
 		this.command("fill -8 -61 -8 8 -61 8 grass_block");
@@ -274,6 +335,22 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.getInput().releaseKey(options -> options.keyAttack);
 		this.awaitHits();
 		check(this.zombiesUnhurt() == 0, "the meteor hurt nobody: " + this.zombies());
+		this.reset();
+		this.command("tp @p 0.5 -36 0.5 0 80");
+		this.context.waitTicks(2);
+		this.look(0.0F, 75.0F);
+		double from = this.context.computeOnClient(client -> client.player.getZ());
+		this.context.getInput().holdKey(options -> options.keyAttack);
+		this.context.waitTicks(6);
+		this.context.getInput().holdKey(options -> options.keyShift);
+		this.context.waitTicks(14);
+		this.context.getInput().releaseKey(options -> options.keyAttack);
+		this.context.getInput().releaseKey(options -> options.keyShift);
+		this.shot("slam_cancel");
+		double skimmed = this.context.computeOnClient(client -> client.player.getZ()) - from;
+		System.out.printf("[gravity] a cancelled slam went %.1f blocks%n", skimmed);
+		check(skimmed > 8.0, "a cancelled slam only went " + skimmed);
+		this.context.waitTicks(20);
 		this.reset();
 		this.command("fill -8 -61 -8 8 -61 8 grass_block");
 		this.command("tp @p 0.5 -30 0.5 0 60");

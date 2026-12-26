@@ -38,6 +38,10 @@ public final class Combat {
 	}
 
 	public static float strike(final ServerPlayer owner, final LivingEntity victim, final float damage, final Vec3 push) {
+		if (victim instanceof ServerPlayer player && Telekinesis.deflect(player, owner, damage)) {
+			return 0.0F;
+		}
+
 		// A volley lands several hits inside the usual half second of immunity, and each one should count.
 		victim.damageCooldownTime = 0;
 		float before = victim.getHealth();
