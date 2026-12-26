@@ -21,7 +21,9 @@ abstract class CameraMixin {
 
 	@Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
 	private void gravitygauntlet$rush(final float partialTicks, final CallbackInfoReturnable<Float> info) {
-		info.setReturnValue(Math.min(150.0F, info.getReturnValueF() * CameraFeel.fov()));
+		// Any wider and the corners of the view would reach inside a wall right next to it.
+		float wide = info.getReturnValueF();
+		info.setReturnValue(Math.min(Math.max(wide, 125.0F), wide * CameraFeel.fov()));
 	}
 
 	@Inject(method = "alignWithEntity", at = @At("TAIL"))

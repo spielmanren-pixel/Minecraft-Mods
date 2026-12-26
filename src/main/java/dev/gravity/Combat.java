@@ -3,6 +3,7 @@ package dev.gravity;
 import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
@@ -45,7 +46,9 @@ public final class Combat {
 		// A volley lands several hits inside the usual half second of immunity, and each one should count.
 		victim.damageCooldownTime = 0;
 		float before = victim.getHealth();
-		victim.hurtServer(owner.level(), owner.level().damageSources().playerAttack(owner), victim instanceof Player player ? Fair.damage(player, damage) : damage);
+		DamageSource source = owner.level().damageSources().playerAttack(owner);
+		int level = Mastery.level(owner);
+		victim.hurtServer(owner.level(), source, victim instanceof Player player ? Fair.damage(player, damage / Mastery.power(level) * Mastery.duel(level), source) : damage);
 		float dealt = Math.max(0.0F, before - victim.getHealth());
 		if (push != Vec3.ZERO) {
 			fling(victim, victim.getDeltaMovement().add(victim instanceof Player player ? push.scale(Fair.launch(player)) : push));
@@ -53,7 +56,7 @@ public final class Combat {
 
 		if (dealt > 0.0F) {
 			Net.send(owner, new Net.Fx(Net.Effect.HIT_MARKER.ordinal(), Vec3.ZERO, Vec3.ZERO, victim.isAlive() ? 1.0F : 2.0F, 0xFFFFFF));
-			Telekinesis.of(owner).reward(owner, dealt, !victim.isAlive());
+			Telekinesis.of(owner).reward(owner, victim, dealt, !victim.isAlive());
 		}
 
 		return dealt;

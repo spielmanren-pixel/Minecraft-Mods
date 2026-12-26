@@ -323,6 +323,7 @@ public class GravityBlock extends Entity {
 			this.alreadyHit.add(victim);
 			boolean airborne = !victim.onGround() && !victim.isInWater() && level.noCollision(victim, victim.getBoundingBox().move(0.0, -1.5, 0.0));
 			Combat.strike(thrower, victim, damage, velocity.normalize().scale(0.45).add(0.0, 0.28, 0.0));
+			Mastery.discover(thrower, this.getBlockState());
 			Vec3 at = victim.getBoundingBox().getCenter();
 			Net.effect(level, Net.Effect.SPARK, at, 1.0F + damage * 0.04F, power.color());
 			Gravity.sound(level, at, Sounds.HIT, 0.9F, 0.94F + this.random.nextFloat() * 0.12F + Telekinesis.of(thrower).style().rank() * 0.05F);

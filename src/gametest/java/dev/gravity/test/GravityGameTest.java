@@ -45,6 +45,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Input;
@@ -62,7 +63,7 @@ import org.slf4j.LoggerFactory;
 public class GravityGameTest {
 	/** Names matter: teams go by name. */
 	private static final AtomicInteger PLAYERS = new AtomicInteger();
-	private static final int LEVEL_10 = 1600;
+	private static final int LEVEL_10 = 2200;
 
 	private static void floor(final GameTestHelper helper) {
 		for (int x = 0; x < 8; x++) {
@@ -1043,5 +1044,133 @@ public class GravityGameTest {
 		hole.follow(100);
 		helper.assertTrue(hole.age(1.0F) == 100.0F, "did not catch up: " + hole.age(1.0F));
 		helper.succeed();
+	}
+
+	/** What full diamond adds up to. Mock players do not work that out from what they wear. */
+	private static void dress(final ServerPlayer player) {
+		player.getAttribute(Attributes.ARMOR).setBaseValue(20.0);
+		player.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(8.0);
+	}
+
+	/** Armour is worth wearing, but does not switch the glove off. */
+	@GameTest(padding = 24, maxTicks = 60)
+	public void armorHalvesHitsAtMost(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, LEVEL_10);
+		ServerPlayer rival = player(helper, 4.5, 1.0, 5.5, 0);
+		dress(rival);
+		helper.runAfterDelay(3, () -> {
+			helper.assertTrue(rival.getArmorValue() == 20, "armour " + rival.getArmorValue());
+			Combat.strike(player, rival, 100.0F, Vec3.ZERO);
+			float took = 20.0F - rival.getHealth();
+			helper.assertTrue(took >= Fair.MAX_HIT * 0.49F && took < Fair.MAX_HIT * 0.6F, "took " + took);
+			done(helper, player, rival);
+		});
+	}
+
+	/** Practice decides fights with mobs, not fights with friends. */
+	@GameTest(padding = 24, maxTicks = 60)
+	public void levelsHardlyMatterBetweenPlayers(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer master = player(helper, 4.5, 1.0, 0.5, LEVEL_10);
+		ServerPlayer novice = player(helper, 4.5, 1.0, 5.5, 0);
+		// The same hit, with what each of them adds to it.
+		Combat.strike(master, novice, 6.0F * Mastery.power(Mastery.level(master)), Vec3.ZERO);
+		Combat.strike(novice, master, 6.0F * Mastery.power(Mastery.level(novice)), Vec3.ZERO);
+		float byMaster = 20.0F - novice.getHealth();
+		float byNovice = 20.0F - master.getHealth();
+		helper.assertTrue(byMaster > byNovice && byMaster < byNovice * 1.15F, byMaster + " against " + byNovice);
+		done(helper, master, novice);
+	}
+
+	@GameTest(padding = 24, maxTicks = 60)
+	public void onlyWorthyFoesTeach(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, 0);
+		ServerPlayer rival = player(helper, 1.5, 1.0, 5.5, 0);
+		var cow = helper.spawnWithNoFreeWill(EntityTypes.COW, new Vec3(6.5, 1.0, 5.5));
+		Combat.strike(player, cow, 4.0F, Vec3.ZERO);
+		int fromCow = Mastery.xp(player);
+		Combat.strike(player, zombie(helper, 4.5, 5.5), 8.0F, Vec3.ZERO);
+		int fromZombie = Mastery.xp(player) - fromCow;
+		helper.assertTrue(fromCow <= 1 && fromZombie >= 5, "a cow taught " + fromCow + " and a zombie " + fromZombie);
+		int before = Mastery.xp(player);
+		for (int i = 0; i < 60; i++) {
+			rival.setHealth(20.0F);
+			Fair.forgive(rival);
+			Combat.strike(player, rival, 10.0F, Vec3.ZERO);
+		}
+
+		int farmed = Mastery.xp(player) - before;
+		helper.assertTrue(farmed == 60, "hitting a friend over and over taught " + farmed);
+		done(helper, player, rival);
+	}
+
+	@GameTest
+	public void nobodyLosesTheirLevel(final GameTestHelper helper) {
+		int[] old = {0, 25, 70, 130, 220, 350, 520, 740, 1020, 1400};
+		int[] now = {0, 25, 70, 130, 220, 380, 620, 950, 1400, 2000};
+		for (int i = 0; i < old.length; i++) {
+			helper.assertTrue(Mastery.convert(old[i]) == now[i], "level " + (i + 1) + " became " + Mastery.convert(old[i]));
+			helper.assertTrue(i == 0 || Mastery.convert(old[i] - 1) < now[i], "a level for free at " + (i + 1));
+		}
+
+		helper.succeed();
+	}
+
+	/** A hitch on their end looks like standing still from here. The zip has to wait for them. */
+	@GameTest(padding = 24, maxTicks = 60)
+	public void aHitchDoesNotEndAZip(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, LEVEL_10);
+		Zombie zombie = zombie(helper, 4.5, 7.5);
+		aim(player, zombie.getBoundingBox().getCenter());
+		press(player, Net.Button.ZIP);
+		helper.assertTrue(player.hasAttached(Moves.ZIP_TO), "no zip");
+		helper.runAfterDelay(14, () -> {
+			helper.assertTrue(player.hasAttached(Moves.ZIP_TO), "gave up on them");
+			Vec3 near = helper.absoluteVec(new Vec3(4.5, 1.0, 6.0));
+			player.setPos(near.x, near.y, near.z);
+		});
+		helper.runAfterDelay(18, () -> {
+			helper.assertTrue(zombie.getHealth() < zombie.getMaxHealth(), "the smash missed");
+			done(helper, player);
+		});
+	}
+
+	/** A master gets everything back for a kill, a beginner only some. */
+	@GameTest(padding = 24, maxTicks = 60)
+	public void mastersNeverRunDry(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer master = player(helper, 4.5, 1.0, 0.5, LEVEL_10);
+		ServerPlayer novice = player(helper, 1.5, 1.0, 0.5, 0);
+		helper.setBlock(4, 7, 7, Blocks.STONE);
+		helper.setBlock(1, 7, 7, Blocks.STONE);
+		aim(master, helper.absoluteVec(new Vec3(4.5, 7.5, 7.5)));
+		aim(novice, helper.absoluteVec(new Vec3(1.5, 7.5, 7.5)));
+		float full = Telekinesis.of(master).energy();
+		press(master, Net.Button.ZIP);
+		press(novice, Net.Button.ZIP);
+		float masterPaid = full - Telekinesis.of(master).energy();
+		float novicePaid = full - Telekinesis.of(novice).energy();
+		helper.assertTrue(masterPaid > 0.0F && masterPaid < novicePaid, "a zip cost " + masterPaid + " and " + novicePaid);
+		Combat.strike(master, zombie(helper, 4.5, 5.5), 100.0F, Vec3.ZERO);
+		helper.assertTrue(Telekinesis.of(master).energy() == full, "only got back to " + Telekinesis.of(master).energy());
+		done(helper, master, novice);
+	}
+
+	/** Hitting somebody with a new kind of block is worth something once. */
+	@GameTest(padding = 24, maxTicks = 100)
+	public void newBlocksTeachOnce(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, 0);
+		int before = Mastery.xp(player);
+		Mastery.discover(player, Blocks.STONE.defaultBlockState());
+		int first = Mastery.xp(player);
+		Mastery.discover(player, Blocks.STONE.defaultBlockState());
+		int again = Mastery.xp(player);
+		Mastery.discover(player, Blocks.DIRT.defaultBlockState());
+		helper.assertTrue(first > before && again == first && Mastery.xp(player) > again, before + ", " + first + ", " + again + ", " + Mastery.xp(player));
+		done(helper, player);
 	}
 }

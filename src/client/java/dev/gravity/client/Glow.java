@@ -51,6 +51,19 @@ final class Glow {
 		this.quad(from, colorFrom, from.subtract(a), clearFrom, to.subtract(b), clearTo, to, colorTo);
 	}
 
+	/** A piece of a flat band, from one angle to another. */
+	void arc(final Vec3 center, final Vec3 u, final Vec3 v, final double inner, final double outer, final double from, final double to, final int colorInner, final int colorOuter, final int segments) {
+		Vec3 last = u.scale(Math.cos(from)).add(v.scale(Math.sin(from)));
+		for (int i = 1; i <= segments; i++) {
+			double angle = from + (to - from) * i / segments;
+			Vec3 next = u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle)));
+			this.quad(
+				center.add(last.scale(inner)), colorInner, center.add(last.scale(outer)), colorOuter, center.add(next.scale(outer)), colorOuter, center.add(next.scale(inner)), colorInner
+			);
+			last = next;
+		}
+	}
+
 	/** A flat band around {@code center}, spanned by two axes. */
 	void ring(final Vec3 center, final Vec3 u, final Vec3 v, final double inner, final double outer, final int colorInner, final int colorOuter, final int segments) {
 		Vec3 last = u;

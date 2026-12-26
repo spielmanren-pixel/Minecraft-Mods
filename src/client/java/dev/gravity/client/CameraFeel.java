@@ -60,6 +60,12 @@ public final class CameraFeel {
 		float wantedRush = Math.clamp((speed - 0.75F) / 1.1F, 0.0F, 1.0F);
 		rush += (wantedRush - rush) * (1.0F - (float)Math.exp(-(wantedRush > rush ? 9.0F : 5.0F) * seconds));
 		float wanted = 0.0F;
+		Flair.State flair = player == null ? null : Flair.of(player.getId());
+		if (flair != null) {
+			// Away from the wall.
+			wanted = flair.wall * -0.17F;
+		}
+
 		if (player != null) {
 			float yaw = player.getViewYRot(partialTicks);
 			if (player.getVehicle() instanceof GravityBlock board) {
@@ -72,7 +78,7 @@ public final class CameraFeel {
 			lastYaw = yaw;
 		}
 
-		lean += (wanted - lean) * (1.0F - (float)Math.exp(-4.0F * seconds));
+		lean += (wanted - lean) * (1.0F - (float)Math.exp(-(flair != null && flair.wall != 0 ? 9.0F : 4.0F) * seconds));
 	}
 
 	private static float strength() {

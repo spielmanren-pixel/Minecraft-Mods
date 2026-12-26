@@ -35,8 +35,8 @@ public final class Moves {
 	public static final AttachmentType<Boolean> CHARGING = AttachmentRegistry.create(Gravity.id("charging"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	/** Set while someone is shooting through the sky without anything to hold on to. */
 	public static final AttachmentType<Boolean> LAUNCHED = AttachmentRegistry.create(Gravity.id("launched"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
-	/** Set while someone is flying on the speed of their last move. Their own client keeps that speed up, since it is the one moving them. */
-	public static final AttachmentType<Boolean> COASTING = AttachmentRegistry.create(Gravity.id("coasting"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.targetOnly()));
+	/** Set while someone is flying on the speed of their last move. Their own client keeps that speed up, since it is the one moving them, and everyone else's draws it. */
+	public static final AttachmentType<Boolean> COASTING = AttachmentRegistry.create(Gravity.id("coasting"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	/** The most speed that carries over from one move to the next. */
 	public static final double MAX_CARRY = 3.4;
 	/** Standing on the ground for longer than this loses it. */
@@ -51,6 +51,10 @@ public final class Moves {
 	private static final double TAP_REACH = 48.0;
 	/** Holding for this much longer doubles the distance. */
 	private static final double DOUBLING_TICKS = 13.0;
+	/** Long enough that a hitch or a slow connection does not count as being stuck. */
+	private static final int STUCK_TICKS = 10;
+	/** Anything closer is not worth a zip. */
+	public static final double NEAREST = 3.0;
 	public static final double MAX_REACH = 1000.0;
 	public static final double PREY_REACH = 160.0;
 	/** Smashes get harder between these two speeds. */
@@ -105,6 +109,10 @@ public final class Moves {
 	/** How far a zip goes after holding the button for this long. */
 	public static double reach(final int ticks) {
 		return ticks < TAP_TICKS ? TAP_REACH : Math.min(MAX_REACH, TAP_REACH * Math.pow(2.0, (ticks - TAP_TICKS) / DOUBLING_TICKS));
+	}
+
+	public static int cost(final int level, final boolean chained) {
+		return level >= Mastery.WEIGHTLESS ? chained ? 5 : 18 : chained ? CHAIN_COST : ZIP_COST;
 	}
 
 	public static boolean isTap(final int ticks) {
@@ -202,7 +210,7 @@ public final class Moves {
 		}
 
 		boolean busy = this.anchor != null || this.remaining > 0.0;
-		int cost = busy || this.chained && !player.onGround() ? CHAIN_COST : ZIP_COST;
+		int cost = cost(Mastery.level(player), busy || this.chained && !player.onGround());
 		LivingEntity target = Aim.best(player, Math.min(PREY_REACH, reach(ticks)), 0.05, e -> Combat.canHurt(player, e) && !hands.held().contains(e));
 		Hold hold = target != null ? new Hold(target.getBoundingBox().getCenter(), Direction.UP) : find(player, ticks);
 		if (hold == null && isTap(ticks)) {
@@ -224,7 +232,7 @@ public final class Moves {
 		}
 
 		Vec3 eye = player.getEyePosition();
-		if (hold != null && hold.pos.distanceTo(eye) < 3.0) {
+		if (hold != null && hold.pos.distanceTo(eye) < NEAREST) {
 			return 0;
 		}
 
@@ -275,7 +283,7 @@ public final class Moves {
 	}
 
 	/** Sends someone off at a speed that lasts until they touch down, and longer if they jump as they land. */
-	static void coast(final ServerPlayer player, final Vec3 velocity) {
+	public static void coast(final ServerPlayer player, final Vec3 velocity) {
 		Vec3 flat = velocity.multiply(1.0, 0.0, 1.0);
 		Vec3 capped = flat.length() > MAX_CARRY ? flat.normalize().scale(MAX_CARRY) : flat;
 		Combat.fling(player, capped.add(0.0, velocity.y, 0.0));
@@ -393,7 +401,7 @@ public final class Moves {
 		this.lastPosition = player.position();
 		this.zipTicks++;
 		this.remaining -= Math.max(0.5, moved);
-		if (this.remaining <= 0.0 || this.stuck > 3 || player.isShiftKeyDown() || player.isPassenger() || player.isInWater()) {
+		if (this.remaining <= 0.0 || this.stuck > STUCK_TICKS || player.isShiftKeyDown() || player.isPassenger() || player.isInWater()) {
 			this.stop(player);
 			coast(player, player.getDeltaMovement().multiply(1.0, 0.6, 1.0));
 			return;
@@ -406,7 +414,21 @@ public final class Moves {
 		}
 
 		double speed = Math.min(this.brake(player, way), 1.0 + this.remaining * 0.1);
-		Combat.fling(player, player.getDeltaMovement().lerp(way.scale(speed), 0.4));
+		Vec3 next = player.getDeltaMovement().lerp(way.scale(speed), 0.4);
+		if (player.onGround() && next.y < 0.0) {
+			// Skips off the ground instead of grinding along it.
+			next = next.multiply(1.0, 0.0, 1.0).add(0.0, 0.12, 0.0);
+		}
+
+		Flow.Contact contact = Flow.meet(player, next);
+		if (contact != null) {
+			next = contact.velocity();
+			if (contact.kind() == Flow.Kind.SKIM) {
+				this.heading = next.normalize();
+			}
+		}
+
+		Combat.fling(player, next);
 	}
 
 	/** Slows down for land that is still loading. */
@@ -462,12 +484,16 @@ public final class Moves {
 			return;
 		}
 
-		if (this.prey == null && to.length() < 2.0 || this.stuck > 3) {
+		if (this.prey == null && to.length() < 2.0 || this.stuck > STUCK_TICKS) {
 			// Pop up over the edge that was grabbed. Arriving on a run keeps the run going.
 			Vec3 ahead = to.multiply(1.0, 0.0, 1.0);
 			this.stop(player);
-			Vec3 over = (ahead.lengthSqr() < 0.01 ? Vec3.ZERO : ahead.normalize().scale(Math.max(0.35, this.arrived * 0.7))).add(0.0, to.y < -1.0 ? 0.1 : 0.7, 0.0);
-			if (this.arrived > 0.8) {
+			Vec3 way = ahead.lengthSqr() < 0.01 ? Vec3.ZERO : ahead.normalize();
+			// Against a wall, what is left of the speed goes up it, and over the top if it gets that far.
+			boolean wall = way != Vec3.ZERO && !Flow.isFree(player, way.scale(1.2));
+			double keep = Math.max(wall ? Math.min(1.1, this.topSpeed * 0.5) : 0.35, this.arrived * 0.7);
+			Vec3 over = way.scale(keep).add(0.0, to.y < -1.0 ? 0.1 : 0.7, 0.0);
+			if (wall || this.arrived > 0.8) {
 				coast(player, over);
 			} else {
 				Combat.fling(player, over);
@@ -480,7 +506,10 @@ public final class Moves {
 		// Nobody slows down for a smash.
 		double speed = this.prey != null ? this.brake(player, way) : Math.min(this.brake(player, way), 0.5 + to.length() * 0.35);
 		// Swings turn softly, so they curve. Straight pulls snap to the line.
-		Combat.fling(player, player.getDeltaMovement().lerp(way.scale(this.swing == null ? speed : Math.max(Math.max(1.5, Math.min(this.arrived, MAX_CARRY)), speed)), this.swing == null ? 0.65 : 0.28));
+		Vec3 next = player.getDeltaMovement().lerp(way.scale(this.swing == null ? speed : Math.max(Math.max(1.5, Math.min(this.arrived, MAX_CARRY)), speed)), this.swing == null ? 0.65 : 0.28);
+		// The line is clear, but feet and shoulders can still catch on what is next to it.
+		Flow.Contact contact = to.length() > 4.0 ? Flow.meet(player, next) : null;
+		Combat.fling(player, contact == null ? next : contact.velocity());
 	}
 
 	/** Arriving at someone at full tilt. The faster, the harder it hits, and whoever stands around them feels it too. */

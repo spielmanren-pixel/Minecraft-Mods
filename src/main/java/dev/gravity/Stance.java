@@ -16,6 +16,7 @@ public enum Stance {
 	WALL(3);
 
 	private static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
+	private static final double HALF_BLOCK = 0.35;
 	public final int unlockLevel;
 
 	Stance(final int unlockLevel) {
@@ -37,7 +38,7 @@ public enum Stance {
 			case ORBIT -> {
 				double angle = time * 0.19 + Math.PI * 2.0 * index / count;
 				double radius = 2.3 + count * 0.1;
-				yield new Vec3(Math.cos(angle) * radius, -0.75 + Math.sin(angle * 2.0 + time * 0.06) * 0.22, Math.sin(angle) * radius);
+				yield squeeze(holder, eye, new Vec3(Math.cos(angle) * radius, -0.75 + Math.sin(angle * 2.0 + time * 0.06) * 0.22, Math.sin(angle) * radius));
 			}
 			case HAMMER -> this.hammerHead(holder, eye, yaw, pitch).add(packed(index, count, time));
 			case WALL -> {
@@ -49,9 +50,20 @@ public enum Stance {
 				// Just below the line of sight, so the holder can see over it.
 				Vec3 right = Vec3.directionFromRotation(0.0F, yaw + 90.0F);
 				Vec3 above = Vec3.directionFromRotation(pitch - 90.0F, yaw);
-				yield Vec3.directionFromRotation(pitch, yaw).scale(2.6).add(right.scale(across)).add(above.scale(up - 0.95));
+				yield squeeze(holder, eye, Vec3.directionFromRotation(pitch, yaw).scale(2.6).add(right.scale(across)).add(above.scale(up - 0.95)));
 			}
 		};
+	}
+
+	/** Keeps held blocks out of the walls: they come in closer, and lower so that they stay out of the way. */
+	private static Vec3 squeeze(final Player holder, final Vec3 eye, final Vec3 offset) {
+		HitResult hit = holder.level().clip(new ClipContext(eye, eye.add(offset.scale(1.0 + HALF_BLOCK / offset.length())), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, (Entity)holder));
+		if (hit.getType() == HitResult.Type.MISS) {
+			return offset;
+		}
+
+		double part = Math.clamp((hit.getLocation().distanceTo(eye) - HALF_BLOCK) / offset.length(), 0.25, 1.0);
+		return new Vec3(offset.x * part, offset.y * part - (1.0 - part) * 0.7, offset.z * part);
 	}
 
 	/** The middle of the hammer: at arm's length, further while crouching, and never inside the ground. */

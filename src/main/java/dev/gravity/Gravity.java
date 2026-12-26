@@ -93,7 +93,7 @@ public class Gravity implements ModInitializer {
 		);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			Telekinesis.forget(handler.getPlayer());
-			Fair.forget(handler.getPlayer());
+			Fair.forgive(handler.getPlayer());
 		});
 		// Put everything down before the world saves, and never leak state from one singleplayer world into the next.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> server.getPlayerList().getPlayers().forEach(Telekinesis::forget));

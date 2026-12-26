@@ -59,6 +59,21 @@ public final class GloveMotion {
 		YAW.push(120.0 * power);
 	}
 
+	/** A hand on the ledge, and over. */
+	static void vault() {
+		UP.push(-7.0);
+		BACK.push(-4.0);
+		PITCH.push(-260.0);
+		ROLL.push(240.0);
+	}
+
+	/** A roll of the wrist, for changing what the hand is about to do. */
+	static void flourish() {
+		ROLL.push(620.0);
+		UP.push(1.6);
+		PITCH.push(120.0);
+	}
+
 	/** Something came loose, or landed in the hand. */
 	static void yank() {
 		yankUntil = System.nanoTime() + 130_000_000L;
@@ -99,6 +114,7 @@ public final class GloveMotion {
 		double yaw = 0.0;
 		double roll = Math.sin(time * 1.1) * 1.4;
 		double tremble = 0.0;
+		Flair.State flair = Flair.of(player.getId());
 		if (GravityClient.zipHeldFor() >= 4) {
 			// Drawn back like a bowstring.
 			float wound = Hud.wound();
@@ -123,6 +139,24 @@ public final class GloveMotion {
 			pitch = 24.0;
 			roll = -14.0;
 			tremble = 0.012;
+		} else if (flair != null && flair.climbing) {
+			// Hand over hand.
+			double reach = Math.sin(time * 19.0);
+			right = -0.06;
+			up += 0.12 + reach * 0.13;
+			back = -0.12 - reach * 0.05;
+			pitch = 30.0 + reach * 16.0;
+			roll = reach * 10.0;
+		} else if (flair != null && flair.wall != 0) {
+			// Trailing along the wall on its own side, held up for balance on the other.
+			boolean touching = flair.wall == side;
+			right = touching ? 0.17 : -0.1;
+			up += touching ? 0.07 : 0.03;
+			back = touching ? -0.12 : 0.03;
+			pitch = touching ? 16.0 : 6.0;
+			yaw = touching ? -20.0 : 6.0;
+			roll = touching ? 38.0 : -16.0;
+			tremble = touching ? 0.009 : 0.0;
 		} else if (surfing) {
 			right = 0.05;
 			up -= 0.05 - Math.sin(time * 2.6) * 0.02;
@@ -154,6 +188,13 @@ public final class GloveMotion {
 					pitch = 34.0;
 				}
 			}
+		} else if (flair != null && flair.gliding) {
+			// Swept back by the wind.
+			right = 0.06 + Math.sin(time * 5.0) * 0.012;
+			up += -0.03 + Math.sin(time * 6.3) * 0.012;
+			back = 0.07;
+			pitch = -7.0;
+			roll = 20.0 + Math.sin(time * 5.0) * 3.0;
 		} else if (client.options.keyUse.isDown()) {
 			right = -0.08;
 			up += 0.05;

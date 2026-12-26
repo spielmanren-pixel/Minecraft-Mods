@@ -15,6 +15,7 @@ import java.util.Map;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
@@ -38,6 +39,12 @@ final class Effects {
 	private static final int STREAKS = 26;
 	private static @Nullable Vec3 hold;
 	private static @Nullable Vec3 holdShown;
+	/** Which way the surface there faces, or null out in the open. */
+	private static @Nullable Vec3 holdFace;
+	private static boolean holdPrey;
+	private static long holdFound;
+	/** Far enough to be out in the sky, near enough to be drawn. */
+	private static final double SKY_MARK = 90.0;
 	private static final Map<Integer, Long> ZIPS = new HashMap<>();
 	private static @Nullable LivingEntity target;
 	private static boolean locked;
@@ -61,7 +68,7 @@ final class Effects {
 		}
 	}
 
-	private record Beam(Vec3 from, Vec3 to, int seed, float strength, int color) {
+	private record Beam(Vec3 from, Vec3 to, int seed, float strength, int color, double slack) {
 	}
 
 	static void add(final Net.Fx fx) {
@@ -110,6 +117,8 @@ final class Effects {
 		ACTIVE.clear();
 		Ground.clear();
 		ZIPS.clear();
+		Flair.clear();
+		hold = null;
 		target = null;
 		marker = 0.0F;
 	}
@@ -141,26 +150,118 @@ final class Effects {
 		boolean wanted = client.player != null && GauntletItem.isHolding(client.player) && !client.player.isPassenger() && (ticks >= 0 || !client.player.onGround() && !client.player.getAbilities().flying);
 		LivingEntity prey = wanted ? Aim.best(client.player, Math.min(Moves.PREY_REACH, Moves.reach(Math.max(0, ticks))), 0.05, e -> canTarget(client.player, e)) : null;
 		Moves.Hold found = wanted && prey == null ? Moves.find(client.player, Math.max(0, ticks)) : null;
-		if (found == null && prey == null) {
+		boolean sky = found == null && prey == null && wanted && ticks >= 0 && !Moves.isTap(ticks);
+		// Too close to be worth a zip.
+		boolean here = found != null && found.pos().distanceTo(client.player.getEyePosition()) < Moves.NEAREST;
+		if (here || found == null && prey == null && !sky) {
 			hold = null;
-		} else {
-			hold = prey != null ? prey.getBoundingBox().getCenter() : found.pos();
-			if (holdShown == null || holdShown.distanceTo(hold) > 12.0) {
-				holdShown = hold;
+			return;
+		}
+
+		boolean fresh = hold == null || holdPrey != (prey != null);
+		hold = prey != null ? prey.getBoundingBox().getCenter() : sky ? client.player.getEyePosition().add(client.player.getLookAngle().scale(Math.min(SKY_MARK, Moves.reach(ticks)))) : found.pos();
+		holdFace = found == null ? null : new Vec3(found.face().getStepX(), found.face().getStepY(), found.face().getStepZ());
+		holdPrey = prey != null;
+		if (fresh || holdShown == null || holdShown.distanceTo(hold) > 12.0) {
+			holdShown = hold;
+			if (fresh || !sky) {
+				holdFound = System.nanoTime();
 			}
 		}
 	}
 
-	private static void drawHold(final Glow glow, final Vec3 at, final double time) {
-		double size = Math.max(0.22, at.length() * 0.022) * (1.0 + 0.08 * Math.sin(time * 9.0));
-		Vec3 u = at.cross(Y).normalize();
-		Vec3 v = u.cross(at).normalize();
-		// Pulled towards the camera, or half of it would be inside the wall.
-		Vec3 near = at.scale(1.0 - Math.min(0.05, 0.3 / at.length()));
-		Vec3[] corners = {near.add(v.scale(size)), near.add(u.scale(size)), near.subtract(v.scale(size)), near.subtract(u.scale(size))};
-		for (int i = 0; i < 4; i++) {
-			glow.ribbon(corners[i], corners[(i + 1) % 4], Vec3.ZERO, size * 0.22, size * 0.22, Glow.color(0xFFB45A, 0.95F), Glow.color(0xFFB45A, 0.95F));
+	/**
+	 * Where a zip will take you: a seal of light that snaps shut on the spot and lies on the surface it found. Drawn with
+	 * ordinary paint over a dark rim, so it stays readable against the sky as well as in a cave.
+	 */
+	private static void drawHold(final @Nullable Glow paint, final @Nullable Glow glow, final Vec3 at, final double time, final float age) {
+		double distance = Math.max(0.5, at.length());
+		Vec3 toEye = at.scale(-1.0 / distance);
+		// Mostly facing the camera, but leaning with the surface, so that it never thins out to a line.
+		Vec3 normal = holdFace == null ? toEye : toEye.scale(0.75).add(holdFace.scale(0.6)).normalize();
+		Vec3 u = normal.cross(Math.abs(normal.y) > 0.95 ? X : Y).normalize();
+		Vec3 v = u.cross(normal);
+		float wound = Hud.wound();
+		boolean winding = GravityClient.zipHeldFor() >= 0;
+		// Overshoots a little as it closes.
+		double shut = Math.min(1.0, age / 0.24);
+		double back = shut - 1.0;
+		double closed = 1.0 + 2.4 * back * back * back + 1.4 * back * back;
+		float shown = (float)shut * (winding ? 1.0F : 0.8F);
+		double size = Math.max(0.42, distance * 0.05) * (winding ? 1.12 + wound * 0.15 : 0.9) * (2.3 - 1.3 * closed);
+		// Off the surface far enough that no edge of it sinks in.
+		Vec3 center = at.add(toEye.scale(Math.min(size * 0.75, distance * 0.3)));
+		int main = holdPrey ? 0xFF4A5E : ARGB.srgbLerp(wound, 0xFFFFB45A, 0xFFFF7A2A) & 0xFFFFFF;
+		int light = holdPrey ? 0xFFC0C8 : 0xFFEFCB;
+		int core = holdPrey ? 0xFFE3E6 : 0x86F0FF;
+		int dark = Glow.color(0x140B26, 0.62F * shown);
+		int clear = Glow.color(0x140B26, 0.0F);
+		double spin = time * (0.9 + wound * 3.0) + (1.0 - shut) * 2.6;
+		if (glow != null) {
+			// A soft halo, and a ripple spreading out from the spot.
+			glow.ring(center, u, v, size * 0.3, size * 1.5, Glow.color(main, 0.22F * shown), Glow.color(main, 0.0F), 24);
+			double ripple = time * 0.9 % 1.0;
+			double out = size * (1.0 + ripple * 1.1);
+			glow.ring(center, u, v, out * 0.93, out, Glow.color(main, 0.0F), Glow.color(light, (float)(1.0 - ripple) * 0.5F * shown), 28);
+			if (holdFace != null) {
+				glow.ribbon(at, at.add(holdFace.scale(size * (2.6 + wound * 2.0))), Vec3.ZERO, size * 0.16, 0.0, Glow.color(core, 0.55F * shown), Glow.color(main, 0.0F));
+			}
 		}
+
+		if (paint == null) {
+			return;
+		}
+
+		Vec3 front = center.add(toEye.scale(size * 0.02));
+		for (int i = 0; i < 3; i++) {
+			double start = spin + i * Math.PI * 2.0 / 3.0;
+			paint.arc(center, u, v, size * 0.7, size * 1.1, start - 0.06, start + 1.56, dark, dark, 10);
+			paint.arc(front, u, v, size * 0.78, size * 0.92, start, start + 1.5, Glow.color(main, shown), Glow.color(main, shown), 10);
+			paint.arc(front, u, v, size * 0.92, size, start, start + 1.5, Glow.color(light, shown), Glow.color(light, shown), 10);
+		}
+
+		// Ticks running the other way.
+		for (int i = 0; i < 12; i++) {
+			double angle = -spin * 0.7 + i * Math.PI / 6.0;
+			paint.arc(front, u, v, size * 0.54, size * (i % 3 == 0 ? 0.68 : 0.61), angle, angle + 0.11, Glow.color(core, 0.9F * shown), Glow.color(core, 0.9F * shown), 1);
+		}
+
+		// Four pointers, breathing in and out.
+		double breath = 1.24 + 0.07 * Math.sin(time * 6.0) + (1.0 - closed) * 0.9;
+		for (int i = 0; i < 4; i++) {
+			double angle = Math.PI * 0.25 + i * Math.PI * 0.5;
+			Vec3 ray = u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle)));
+			Vec3 side = u.scale(-Math.sin(angle)).add(v.scale(Math.cos(angle)));
+			pointer(paint, center, ray, side, size, breath - 0.06, 0.3, 0.2, dark);
+			pointer(paint, front, ray, side, size, breath, 0.2, 0.13, Glow.color(light, shown));
+		}
+
+		// The heart of it: a cut crystal like the one on the glove.
+		double gem = size * (0.25 + 0.03 * Math.sin(time * 7.0));
+		Vec3 top = front.add(v.scale(gem * 1.25));
+		Vec3 bottom = front.subtract(v.scale(gem * 1.25));
+		Vec3 left = front.subtract(u.scale(gem * 0.85));
+		Vec3 right = front.add(u.scale(gem * 0.85));
+		paint.ring(center, u, v, 0.0, gem * 1.7, dark, clear, 14);
+		int bright = Glow.color(0xFFFFFF, shown);
+		int cut = Glow.color(core, shown);
+		int deep = Glow.color(holdPrey ? 0xE0304A : 0x2FA8D8, shown);
+		paint.quad(top, bright, left, cut, front, cut, front, cut);
+		paint.quad(top, cut, right, deep, front, cut, front, cut);
+		paint.quad(bottom, deep, left, cut, front, cut, front, cut);
+		paint.quad(bottom, deep, right, deep, front, deep, front, deep);
+
+		// Filling up around the outside while you hold on.
+		if (wound > 0.0F) {
+			double end = -Math.PI * 0.5 + Math.PI * 2.0 * wound;
+			paint.arc(front, u, v, size * 1.62, size * 1.72, -Math.PI * 0.5, end, Glow.color(main, shown), Glow.color(light, shown), 6 + (int)(wound * 34.0F));
+		}
+	}
+
+	private static void pointer(final Glow paint, final Vec3 center, final Vec3 ray, final Vec3 side, final double size, final double from, final double length, final double wide, final int color) {
+		Vec3 tip = center.add(ray.scale(size * from));
+		Vec3 end = center.add(ray.scale(size * (from + length)));
+		paint.quad(tip, color, end.add(side.scale(size * wide)), color, end.subtract(ray.scale(size * length * 0.35)), color, end.subtract(side.scale(size * wide)), color);
 	}
 
 	private static boolean canTarget(final Player player, final LivingEntity entity) {
@@ -187,7 +288,7 @@ final class Effects {
 		marker += ((locked ? 1.0F : 0.0F) - marker) * (float)BlockVisual.ease(16.0, seconds);
 		LivingEntity aimedAt = marker > 0.02F && target != null && !target.isRemoved() ? target : null;
 		float rush = client.options.getCameraType().isFirstPerson() ? CameraFeel.rush() : 0.0F;
-		if (active.isEmpty() && beams.isEmpty() && aimedAt == null && rush < 0.03F && hold == null && Ground.isQuiet() && divers.isEmpty()) {
+		if (active.isEmpty() && beams.isEmpty() && aimedAt == null && rush < 0.03F && hold == null && Ground.isQuiet() && divers.isEmpty() && Flair.isQuiet()) {
 			return;
 		}
 
@@ -203,10 +304,14 @@ final class Effects {
 		double time = now / 1.0E9 % 3600.0;
 		PoseStack poseStack = context.poseStack();
 		Ground.render(poseStack, context.submitNodeCollector(), client.level, eye, now);
-		if (!divers.isEmpty() || active.stream().anyMatch(effect -> effect.effect == Net.Effect.METEOR)) {
+		if (shown != null || !divers.isEmpty() || active.stream().anyMatch(effect -> effect.effect == Net.Effect.METEOR)) {
 			// Added light turns white against a bright sky. Fire has to cover what is behind it to stay orange.
 			context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buffer) -> {
 				Glow fire = new Glow(pose, buffer);
+				if (shown != null) {
+					drawHold(fire, null, shown.subtract(eye), time, (now - holdFound) / 1.0E9F);
+				}
+
 				for (Diver diver : divers) {
 					drawDive(fire, diver.pos.subtract(eye), diver.velocity, time);
 				}
@@ -230,7 +335,14 @@ final class Effects {
 			}
 
 			if (shown != null) {
-				drawHold(glow, shown.subtract(eye), time);
+				drawHold(null, glow, shown.subtract(eye), time, (now - holdFound) / 1.0E9F);
+			}
+
+			Flair.render(glow, client, eye, partialTicks, now);
+			for (Player player : client.level.players()) {
+				if (player.getAttachedOrElse(Moves.CHARGING, false) && !(player == client.player && client.options.getCameraType().isFirstPerson())) {
+					drawGather(glow, hand(client, player, partialTicks).subtract(eye), player.getId(), time);
+				}
 			}
 
 			if (rush >= 0.03F) {
@@ -260,6 +372,22 @@ final class Effects {
 				}
 			}
 		});
+	}
+
+	/** Light being drawn into a hand that is winding up. */
+	private static void drawGather(final Glow glow, final Vec3 at, final int seed, final double time) {
+		for (int i = 0; i < 9; i++) {
+			double cycle = time * 2.2 + i / 9.0;
+			double along = cycle - Math.floor(cycle);
+			long roll = seed * 31L + i * 7919L + (long)Math.floor(cycle) * 104729L;
+			Vec3 way = new Vec3(noise(roll), noise(roll + 1), noise(roll + 2)).normalize();
+			double far = 1.3 * (1.0 - along * along);
+			glow.ribbon(at.add(way.scale(far)), at.add(way.scale(far + 0.4 * along)), Vec3.ZERO, 0.045, 0.0, Glow.color(0xFFFFFF, (float)along), Glow.color(0xFFB45A, 0.0F));
+		}
+
+		Vec3 forward = at.lengthSqr() < 0.01 ? Z : at.normalize();
+		Vec3 u = forward.cross(Math.abs(forward.y) > 0.95 ? X : Y).normalize();
+		glow.ring(at, u, u.cross(forward), 0.0, 0.34 + 0.05 * Math.sin(time * 23.0), Glow.color(0xFFF2D0, 0.85F), Glow.color(0xFFB45A, 0.0F), 16);
 	}
 
 	private record Diver(Vec3 pos, Vec3 velocity) {
@@ -521,8 +649,9 @@ final class Effects {
 			Vec3 look = player.getViewVector(partialTicks);
 			if (zip != null) {
 				// Shoots out of the hand instead of just being there.
-				double reach = Math.min(1.0, (System.nanoTime() - ZIPS.computeIfAbsent(player.getId(), id -> System.nanoTime())) / 9.0E7);
-				beams.add(new Beam(hand, hand.lerp(zip, reach), 3, 1.0F, 0xFFB45A));
+				double age = (System.nanoTime() - ZIPS.computeIfAbsent(player.getId(), id -> System.nanoTime())) / 1.0E9;
+				// It cracks like a whip, then pulls taut.
+				beams.add(new Beam(hand, hand.lerp(zip, Math.min(1.0, age / 0.09)), 3, 1.0F, 0xFFB45A, Math.exp(-age * 7.0)));
 			}
 
 			int color = player == client.player ? Style.COLORS[Hud.state().rank()] : BEAM_COLOR;
@@ -536,7 +665,7 @@ final class Effects {
 				// A beam to something beside or behind your own head would smear across the whole screen.
 				float strength = ownEyes ? (float)Math.clamp((end.subtract(eye).normalize().dot(look) - 0.35) * 3.0, 0.0, 1.0) : 1.0F;
 				if (strength > 0.0F) {
-					beams.add(new Beam(hand, end, id, strength, color));
+					beams.add(new Beam(hand, end, id, strength, color, 0.0));
 				}
 			}
 		}
@@ -584,6 +713,11 @@ final class Effects {
 			// Starts thin: the hand is right next to the camera.
 			double taper = Math.min(1.0, 0.25 + along * 1.5);
 			Vec3 middle = from.add(path.scale(along)).add(0.0, belly * Math.min(0.3, length * 0.05), 0.0);
+			if (beam.slack > 0.01) {
+				double crack = beam.slack * belly * Math.min(1.1, length * 0.07);
+				middle = middle.add(side.scale(Math.sin(along * 13.0 - time * 38.0) * crack)).add(up.scale(Math.cos(along * 13.0 - time * 38.0) * crack));
+			}
+
 			double phase = along * 7.0 - time * 9.0 + beam.seed;
 			Vec3 strand = middle.add(side.scale(Math.sin(phase) * belly * 0.05)).add(up.scale(Math.cos(phase * 0.8) * belly * 0.05));
 			int soft = Glow.color(beam.color, 0.38F * beam.strength);

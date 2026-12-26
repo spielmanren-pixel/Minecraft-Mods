@@ -92,6 +92,7 @@ public class GravityClient implements ClientModInitializer {
 			endDive(client);
 			drain(SURF, ready, Net.Button.SURF);
 			drain(SINGULARITY, ready, Net.Button.SINGULARITY);
+			Flair.tick(client);
 			Effects.tick(client);
 		});
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> fire(player, clicks));
@@ -133,6 +134,9 @@ public class GravityClient implements ClientModInitializer {
 		while (key.consumeClick()) {
 			if (ready) {
 				press(button);
+				if (button == Net.Button.STANCE) {
+					GloveMotion.flourish();
+				}
 			}
 		}
 	}

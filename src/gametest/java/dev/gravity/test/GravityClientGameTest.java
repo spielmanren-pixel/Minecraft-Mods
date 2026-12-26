@@ -6,6 +6,10 @@ import dev.gravity.Moves;
 import dev.gravity.Stance;
 import dev.gravity.Telekinesis;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -18,12 +22,17 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 
 /** Plays the mod with a real client and real buttons, because player movement and drawing only exist there. */
 public class GravityClientGameTest implements FabricClientGameTest {
+	private static final AtomicLong SLOWEST_TICK = new AtomicLong();
+	private static final AtomicLong SLOWEST_CLIENT = new AtomicLong();
+	private static final AtomicInteger INSIDE = new AtomicInteger();
+	private static volatile String where = "";
 	private ClientGameTestContext context;
 	private TestSingleplayerContext world;
 
 	@Override
 	public void runTest(final ClientGameTestContext context) {
 		this.context = context;
+		probe();
 		context.runOnClient(client -> {
 			client.options.tutorialStep = TutorialSteps.NONE;
 			client.options.enableVsync().set(false);
@@ -38,21 +47,203 @@ public class GravityClientGameTest implements FabricClientGameTest {
 			this.command("gamerule spawn_mobs false");
 			this.command("gamemode survival @a");
 			this.command("effect give @a resistance infinite 4 true");
-			this.world.getServer().runOnServer(server -> Mastery.add(this.player(), 1600));
+			this.world.getServer().runOnServer(server -> Mastery.add(this.player(), 2200));
 
-			this.orbit();
-			this.throwing();
-			this.hammer();
-			this.wall();
-			this.friendly();
-			this.surf();
-			this.leap();
-			this.jet();
-			this.zip();
-			this.meteor();
-			this.singularity();
-			this.craterKeepsUp();
+			this.scene("orbit", this::orbit);
+			this.scene("throwing", this::throwing);
+			this.scene("hammer", this::hammer);
+			this.scene("wall", this::wall);
+			this.scene("friendly", this::friendly);
+			this.scene("surf", this::surf);
+			this.scene("leap", this::leap);
+			this.scene("jet", this::jet);
+			this.scene("zip", this::zip);
+			this.scene("flow", this::flow);
+			this.scene("poses", this::poses);
+			this.scene("tunnel", this::tunnel);
+			this.scene("meteor", this::meteor);
+			this.scene("singularity", this::singularity);
+			this.scene("craterKeepsUp", this::craterKeepsUp);
 		}
+	}
+
+	/** Runs one scene and reports the longest the game stood still in it, and any time somebody was inside a block. */
+	private void scene(final String name, final Runnable scene) {
+		SLOWEST_TICK.set(0L);
+		SLOWEST_CLIENT.set(0L);
+		INSIDE.set(0);
+		scene.run();
+		System.out.printf("[gravity] %s: slowest server tick %.0f ms, client tick %.0f ms, %d ticks inside a block %s%n", name, SLOWEST_TICK.get() / 1.0E6, SLOWEST_CLIENT.get() / 1.0E6, INSIDE.get(), INSIDE.get() > 0 ? where : "");
+	}
+
+	private static void probe() {
+		long[] started = new long[2];
+		ServerTickEvents.START_SERVER_TICK.register(server -> started[0] = System.nanoTime());
+		ServerTickEvents.END_SERVER_TICK.register(server -> SLOWEST_TICK.accumulateAndGet(System.nanoTime() - started[0], Math::max));
+		ClientTickEvents.START_CLIENT_TICK.register(client -> started[1] = System.nanoTime());
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			SLOWEST_CLIENT.accumulateAndGet(System.nanoTime() - started[1], Math::max);
+			if (client.player != null && !client.level.noCollision(client.player, client.player.getBoundingBox().deflate(0.06))) {
+				INSIDE.incrementAndGet();
+				where = client.player.position() + " riding " + client.player.getVehicle();
+			}
+		});
+	}
+
+	/** A long wall at an angle, a ledge and a wall too high to hop, all met at full speed. */
+	private void flow() {
+		this.reset();
+		this.course();
+		this.command("fill 4 -60 5 4 -50 60 stone_bricks");
+		this.run(-25.0F);
+		boolean skimmed = false;
+		for (int i = 0; i < 24; i++) {
+			this.context.waitTick();
+			if (i == 9) {
+				this.shot("skim");
+				this.thirdPerson(true);
+			} else if (i == 14) {
+				this.shot("skim_third_person");
+				this.thirdPerson(false);
+			}
+
+			skimmed |= this.context.computeOnClient(client -> client.player.getX() > 3.3);
+		}
+
+		double after = this.speed();
+		System.out.printf("[gravity] %.2f left of 1.60 after a wall%n", after);
+		check(skimmed, "never got to the wall");
+		check(after > 0.8, "the wall ate the speed: " + after);
+		this.stopRunning();
+
+		this.course();
+		this.command("fill -4 -60 14 4 -59 60 stone_bricks");
+		this.run(0.0F);
+		this.thirdPerson(true);
+		double slowest = 9.0;
+		for (int i = 0; i < 14; i++) {
+			this.context.waitTick();
+			if (i >= 6 && i <= 12) {
+				this.shot("vault_" + i);
+			}
+
+			slowest = Math.min(slowest, this.speed());
+		}
+
+		this.thirdPerson(false);
+		double far = this.context.computeOnClient(client -> client.player.getZ());
+		System.out.printf("[gravity] over a ledge at %.2f or more, to z %.1f%n", slowest, far);
+		check(far > 15.0 && this.speed() > 0.8, "stuck at the ledge, z " + far + " speed " + this.speed());
+		this.stopRunning();
+
+		this.course();
+		this.command("fill -4 -60 14 4 -54 60 stone_bricks");
+		this.run(0.0F);
+		this.thirdPerson(true);
+		double top = -60.0;
+		for (int i = 0; i < 30; i++) {
+			this.context.waitTick();
+			if (i == 10 || i == 12 || i == 15) {
+				this.shot("climb_" + i);
+			}
+
+			top = Math.max(top, this.y());
+		}
+
+		this.thirdPerson(false);
+		System.out.printf("[gravity] up a wall to y %.1f, then z %.1f at %.2f%n", top, this.context.computeOnClient(client -> client.player.getZ()), this.speed());
+		check(top > -55.0, "did not get up the wall: " + top);
+		this.stopRunning();
+	}
+
+	private void course() {
+		this.command("fill -12 -61 -4 12 -61 60 grass_block");
+		this.command("fill -12 -60 -4 12 -45 30 air");
+		this.command("fill -12 -60 31 12 -45 60 air");
+	}
+
+	/** Sent off at speed, the way a swing would. */
+	private void run(final float yaw) {
+		this.command("tp @p 0.5 -60 0.5 " + yaw + " 0");
+		this.context.waitTicks(4);
+		this.context.getInput().holdKey(options -> options.keyJump);
+		this.context.getInput().holdKey(options -> options.keyUp);
+		this.world.getServer().runOnServer(server -> Moves.coast(this.player(), net.minecraft.world.phys.Vec3.directionFromRotation(0.0F, yaw).scale(1.6).add(0.0, 0.35, 0.0)));
+	}
+
+	private void stopRunning() {
+		this.context.getInput().releaseKey(options -> options.keyJump);
+		this.context.getInput().releaseKey(options -> options.keyUp);
+		this.reset();
+	}
+
+	private void thirdPerson(final boolean on) {
+		this.context.runOnClient(client -> client.options.setCameraType(on ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON));
+	}
+
+	/** The mark on a wall, a block top and a mob, and what winding up looks like from outside. */
+	private void poses() {
+		this.reset();
+		this.command("fill -6 -60 16 6 -48 17 deepslate_bricks");
+		this.look(0.0F, -12.0F);
+		this.context.getInput().holdKey(InputConstants.KEY_R);
+		this.context.waitTicks(4);
+		this.shot("mark_wall");
+		this.context.waitTicks(24);
+		this.shot("mark_wound");
+		this.look(0.0F, 14.0F);
+		this.shot("mark_ground");
+		this.thirdPerson(true);
+		this.look(20.0F, 4.0F);
+		this.context.waitTicks(4);
+		this.shot("wind_third_person");
+		this.thirdPerson(false);
+		this.look(0.0F, -50.0F);
+		this.shot("mark_sky");
+		this.command("summon zombie 0 -60 9 {NoAI:1b,equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+		this.look(0.0F, 4.0F);
+		this.context.waitTicks(6);
+		this.shot("mark_prey");
+		this.command("clear @p");
+		this.context.waitTicks(3);
+		this.context.getInput().releaseKey(InputConstants.KEY_R);
+	}
+
+	/** Surfing in a place that is two blocks high, and out against an overhang. */
+	private void tunnel() {
+		this.reset();
+		// Two high here, three high further on, and a roof that comes down again at the end.
+		this.command("fill -3 -61 -3 3 -56 30 stone");
+		this.command("fill 0 -60 -2 0 -59 28 air");
+		this.command("fill 0 -58 4 0 -58 20 air");
+		this.command("tp @p 0.5 -60 0.5 0 0");
+		this.context.waitTicks(5);
+		this.context.getInput().pressKey(InputConstants.KEY_B);
+		this.context.waitTicks(4);
+		check(this.context.computeOnClient(client -> client.player.getVehicle() == null && client.player.getY() >= -60.0), "surfing where nobody fits");
+		this.command("tp @p 0.5 -60 5.5 0 0");
+		this.context.waitTicks(3);
+		this.context.getInput().pressKey(InputConstants.KEY_B);
+		this.context.waitTicks(4);
+		check(this.context.computeOnClient(client -> client.player.getVehicle() != null), "not surfing");
+		this.context.getInput().holdKey(options -> options.keyUp);
+		double furthest = 0.0;
+		for (int i = 0; i < 40; i++) {
+			this.context.waitTick();
+			furthest = Math.max(furthest, this.context.computeOnClient(client -> client.player.getZ()));
+			if (i == 6) {
+				this.shot("tunnel");
+			}
+		}
+
+		this.context.getInput().releaseKey(options -> options.keyUp);
+		System.out.printf("[gravity] surfed through a tunnel to z %.1f%n", furthest);
+		check(furthest > 14.0, "stuck in the tunnel at " + furthest);
+		check(INSIDE.get() == 0, "inside a block for " + INSIDE.get() + " ticks at " + where);
+		this.command("tp @p 0.5 -40 0.5 0 0");
+		this.command("fill -3 -61 -3 3 -61 30 grass_block");
+		this.command("fill -3 -60 -3 3 -56 30 air");
+		this.context.waitTicks(2);
 	}
 
 	private void orbit() {
@@ -435,18 +626,14 @@ public class GravityClientGameTest implements FabricClientGameTest {
 					return count;
 				});
 				Object mesh = this.context.computeOnClient(client -> client.levelRenderer.viewArea().getRenderSectionAt(net.minecraft.core.SectionPos.of(section).center()).getSectionMesh());
-				if (mesh != meshes.put(section, mesh)) {
+				blocks.put(section, solid);
+				// A redraw can land in the same tick as the change, so ask the game what it still has to redraw.
+				if (mesh != meshes.put(section, mesh) || !this.context.computeOnClient(client -> isStale(client, section))) {
 					pending.put(section, 0);
-				} else if (pending.getOrDefault(section, 0) > 0) {
-					pending.merge(section, 1, Integer::sum);
+				} else if (pending.merge(section, 1, Integer::sum) > worst) {
+					worst = pending.get(section);
+					where = "section " + net.minecraft.core.SectionPos.of(section).toShortString() + " at " + i;
 				}
-
-				Integer before = blocks.put(section, solid);
-				if (before != null && before != solid && pending.getOrDefault(section, 0) == 0) {
-					pending.put(section, 1);
-				}
-
-				worst = Math.max(worst, pending.getOrDefault(section, 0));
 			}
 
 			if (i % 15 == 0) {
@@ -458,9 +645,37 @@ public class GravityClientGameTest implements FabricClientGameTest {
 			}
 		}
 
-		check(gone > 0 && worst <= 10, "drawing fell " + worst + " ticks behind, gone at " + gone);
+		check(gone > 0 && worst <= 10, "drawing fell " + worst + " ticks behind in " + where + ", gone at " + gone);
 		this.shot("crater_after");
 		System.out.printf("[gravity] crater: gone at %d, drawing at most %d ticks behind, server %.1f ms a tick and %.0f at worst, frames %.1f ms, longest %.0f ms, blocks%s%n", gone, worst, busy / 230, slowest, frames / 230, longest, log);
+	}
+
+	/** Whether what is drawn there is older than the blocks. */
+	private static boolean isStale(final net.minecraft.client.Minecraft client, final long section) {
+		try {
+			var shown = client.levelRenderer.viewArea().getRenderSectionAt(net.minecraft.core.SectionPos.of(section).center());
+			if (!client.levelRenderer.visibleSections().contains(shown)) {
+				// Out of sight, so the game leaves it for later.
+				return false;
+			}
+
+			Object tracker = find(client.levelExtractor, "net.minecraft.client.SectionUpdateTracker");
+			return ((net.minecraft.client.SectionUpdateTracker)tracker).getDirtyState(section).isDirty()
+				|| shown.hasCompileTaskScheduled();
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static Object find(final Object owner, final String type) throws ReflectiveOperationException {
+		for (java.lang.reflect.Field field : owner.getClass().getDeclaredFields()) {
+			if (field.getType().getName().equals(type)) {
+				field.setAccessible(true);
+				return field.get(owner);
+			}
+		}
+
+		throw new NoSuchFieldException(type + " in " + owner.getClass());
 	}
 
 	private void singularity() {
@@ -509,6 +724,9 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.waitTicks(12);
 		this.command("fill -12 -60 -12 12 -50 24 air");
 		this.command("tp @p 0.5 -60 0.5 0 0");
+		// Earlier craters.
+		this.command("fill -12 -63 -12 12 -62 24 dirt");
+		this.command("fill -12 -61 -12 12 -61 24 grass_block");
 		this.command("item replace entity @p weapon.mainhand with gravitygauntlet:gravity_gauntlet");
 		this.command("kill @e[type=!player]");
 		this.context.waitTicks(5);

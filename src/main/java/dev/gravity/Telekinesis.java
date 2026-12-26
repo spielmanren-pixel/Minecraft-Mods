@@ -82,6 +82,7 @@ public final class Telekinesis {
 	private final List<Entity> held = new ArrayList<>();
 	private final Map<Entity, Integer> lastTouched = new HashMap<>();
 	private final Style style = new Style();
+	private final Map<UUID, Mastery.Lesson> lessons = new HashMap<>();
 	final Moves moves = new Moves();
 	private Stance stance = Stance.ORBIT;
 	private float energy = MAX_ENERGY;
@@ -169,12 +170,13 @@ public final class Telekinesis {
 	}
 
 	/** Damage dealt fills the singularity and earns mastery. */
-	void reward(final ServerPlayer player, final float dealt, final boolean killed) {
+	void reward(final ServerPlayer player, final LivingEntity victim, final float dealt, final boolean killed) {
+		int level = Mastery.level(player);
 		this.style.hit(player, dealt, killed);
-		this.charge = Math.min(MAX_CHARGE, this.charge + dealt * 0.8F);
-		Mastery.add(player, Math.max(1, Math.round(dealt)));
+		this.charge = Math.min(MAX_CHARGE, this.charge + dealt * 0.8F * Mastery.appetite(level));
+		Mastery.learn(player, victim, dealt, killed, this.lessons);
 		if (killed) {
-			this.energy = Math.min(MAX_ENERGY, this.energy + KILL_ENERGY);
+			this.energy = Math.min(MAX_ENERGY, this.energy + (level == Mastery.MAX ? MAX_ENERGY : KILL_ENERGY));
 		}
 	}
 
@@ -454,7 +456,7 @@ public final class Telekinesis {
 			release(holder, player);
 			Vec3 away = holder.position().subtract(player.position()).multiply(1.0, 0.0, 1.0).normalize();
 			if (Combat.canHurt(player, holder)) {
-				Combat.strike(player, holder, 4.0F, away.scale(1.1).add(0.0, 0.4, 0.0));
+				Combat.strike(player, holder, 4.0F * Mastery.power(Mastery.level(player)), away.scale(1.1).add(0.0, 0.4, 0.0));
 			}
 
 			Combat.fling(player, away.scale(-0.4).add(0.0, 0.5, 0.0));
@@ -513,7 +515,7 @@ public final class Telekinesis {
 				Combat.fling(projectile, look.scale(2.5));
 				Combat.trick(player, "return", 5);
 			} else if (entity instanceof LivingEntity victim && Combat.canHurt(player, victim)) {
-				Combat.strike(player, victim, 2.0F, isImmovable(victim) ? Vec3.ZERO : look.scale(1.2).add(0.0, 0.4, 0.0));
+				Combat.strike(player, victim, 2.0F * Mastery.power(Mastery.level(player)), isImmovable(victim) ? Vec3.ZERO : look.scale(1.2).add(0.0, 0.4, 0.0));
 			} else if (entity instanceof ItemEntity) {
 				Combat.fling(entity, look.scale(0.8));
 			}
@@ -711,7 +713,7 @@ public final class Telekinesis {
 		this.moves.tick(player, this);
 		this.unload(player);
 		if (this.board == null) {
-			this.energy = Math.min(MAX_ENERGY, this.energy + 1.2F + 0.3F * this.style.rank());
+			this.energy = Math.min(MAX_ENERGY, this.energy + (1.2F + 0.3F * this.style.rank()) * Mastery.recharge(Mastery.level(player)));
 		}
 
 		if (player.isCreative()) {
@@ -965,6 +967,12 @@ public final class Telekinesis {
 			return;
 		}
 
+		// Standing on a block takes that much more headroom.
+		if (!player.level().noCollision(player, player.getBoundingBox().deflate(1.0E-3).expandTowards(0.0, 1.1, 0.0))) {
+			Combat.deny(player);
+			return;
+		}
+
 		GravityBlock ride = null;
 		for (Entity entity : this.held) {
 			if (entity instanceof GravityBlock block) {
@@ -987,8 +995,7 @@ public final class Telekinesis {
 		}
 
 		ride.take(player, GravityBlock.Mode.BOARD);
-		Vec3 start = player.position().add(0.0, 0.1, 0.0);
-		ride.snapTo(start.x, start.y, start.z, player.getYRot(), 0.0F);
+		ride.snapTo(player.getX(), player.getY() + 0.1, player.getZ(), player.getYRot(), 0.0F);
 		this.board = ride;
 		this.boardVelocity = player.getKnownMovement().multiply(1.0, 0.0, 1.0).add(0.0, 0.25, 0.0);
 		// Kicks off with a shove, then has to earn its speed.
@@ -1057,16 +1064,24 @@ public final class Telekinesis {
 		ride.control();
 		ride.setYRot(player.getYRot());
 		Vec3 before = ride.position();
-		ride.setDeltaMovement(this.boardVelocity);
-		ride.move(MoverType.SELF, this.boardVelocity);
+		// Whoever stands on it has to fit through as well, or their head would go through the ceiling.
+		Vec3 allowed = Entity.collideBoundingBox(ride, this.boardVelocity, Flow.body(ride), player.level(), List.of());
+		boolean bumped = Math.abs(allowed.x - this.boardVelocity.x) > 1.0E-5 || Math.abs(allowed.z - this.boardVelocity.z) > 1.0E-5;
+		boolean stopped = Math.abs(allowed.y - this.boardVelocity.y) > 1.0E-5;
+		ride.setDeltaMovement(allowed);
+		ride.move(MoverType.SELF, allowed);
 		ride.needsSync = true;
 		Vec3 moved = ride.position().subtract(before);
-		if (ride.horizontalCollision) {
+		if (ride.horizontalCollision || bumped) {
 			Vec3 shed = this.boardVelocity.subtract(moved).multiply(1.0, 0.0, 1.0);
 			Vec3 ahead = this.boardVelocity.multiply(1.0, 0.0, 1.0).normalize().scale(0.4);
-			if (player.level().noCollision(ride, ride.getBoundingBox().move(0.0, 1.05, 0.0)) && player.level().noCollision(ride, ride.getBoundingBox().move(ahead.x, 1.05, ahead.z))) {
+			if (Flow.isFree(ride, new Vec3(0.0, 1.05, 0.0)) && Flow.isFree(ride, ahead.add(0.0, 1.05, 0.0))) {
 				// Just a ledge: ride up and over it.
 				this.boardVelocity = new Vec3(this.boardVelocity.x, Math.max(this.boardVelocity.y, 0.42), this.boardVelocity.z);
+			} else if (Flow.meet(ride, this.boardVelocity) instanceof Flow.Contact contact && contact.kind() == Flow.Kind.SKIM) {
+				// A glancing touch: grind along it.
+				this.boardVelocity = contact.velocity();
+				this.boardHeading = this.boardVelocity.normalize();
 			} else if (shed.length() > CRASH_SPEED) {
 				// Hits like something heavy, and bounces off.
 				Slam.start(player, ride.position(), 4.0, 6.0F * (float)shed.length() * Mastery.power(Mastery.level(player)), 0.5, ride.power().color());
@@ -1080,7 +1095,7 @@ public final class Telekinesis {
 			}
 		}
 
-		if (ride.verticalCollision) {
+		if (ride.verticalCollision || stopped) {
 			this.boardVelocity = this.boardVelocity.multiply(1.0, 0.0, 1.0);
 			if (this.boardHeading.y < 0.0 && Math.abs(this.boardHeading.y) < 0.98) {
 				this.boardHeading = this.boardHeading.multiply(1.0, 0.0, 1.0).normalize();

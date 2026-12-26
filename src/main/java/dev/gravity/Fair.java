@@ -4,6 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -15,6 +18,7 @@ public final class Fair {
 	public static final float DAMAGE = 0.5F;
 	public static final float MAX_HIT = 7.0F;
 	public static final float MAX_BURST = 12.0F;
+	private static final float THROUGH_ARMOR = 0.5F;
 	private static final int BURST_TICKS = 60;
 	private static final int JUGGLE_TICKS = 50;
 	private static final double[] LAUNCH = {1.0, 0.7, 0.45, 0.25};
@@ -46,11 +50,16 @@ public final class Fair {
 		ALL.clear();
 	}
 
-	static void forget(final Player player) {
+	/** Starts over with someone, as if nobody had touched them. */
+	public static void forgive(final Player player) {
 		ALL.remove(player.getUUID());
 	}
 
 	/** What is left of a hit once the caps have had their say. */
+	static float damage(final Player victim, final float damage, final DamageSource source) {
+		return pierce(victim, damage(victim, damage), source);
+	}
+
 	static float damage(final Player victim, final float damage) {
 		Fair fair = of(victim);
 		int now = now(victim);
@@ -62,6 +71,18 @@ public final class Fair {
 		float allowed = Math.min(Math.min(damage * DAMAGE, MAX_HIT), MAX_BURST - fair.taken);
 		fair.taken += allowed;
 		return allowed;
+	}
+
+	/** Armour helps, but never takes more than half of a hit, or full diamond would make the glove a toy. */
+	private static float pierce(final Player victim, final float damage, final DamageSource source) {
+		float armor = victim.getArmorValue();
+		float toughness = (float)victim.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+		float raised = damage;
+		for (int i = 0; i < 24 && CombatRules.getDamageAfterAbsorb(victim, raised, source, armor, toughness) < damage * THROUGH_ARMOR; i++) {
+			raised *= 1.1F;
+		}
+
+		return raised;
 	}
 
 	/** Each launch in a row carries less far, so nobody is kept in the air forever. */

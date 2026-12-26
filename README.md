@@ -29,7 +29,7 @@ iron  copper iron
 | Tap R | Swing off whatever you look at, or fly into a mob or player and smash them. The faster you are, the harder it hits, and anyone standing near them gets hurt too. Tap again in mid-air to swing from the next thing. |
 | Hold R | Wind up. The longer you hold, the further you go, up to 1,000 blocks, and with nothing in reach it slings you across the sky. You smash whoever is in the way. |
 | V | Change stance: orbit, hammer, wall |
-| B | Surf on a block. It is heavy: build up speed, dive to go faster, and lean into wide turns. Jump to leap off. |
+| B | Surf on a block. It is heavy: build up speed, dive to go faster, and lean into wide turns. Jump to leap off. Needs three blocks of headroom. |
 | H | Open a black hole, once the orange bar is full |
 
 ### Keep your speed
@@ -37,6 +37,7 @@ iron  copper iron
 Speed is everything. It carries over from one move to the next, so swing, leap, dive and swing again without ever slowing down.
 
 - Hold jump as you land to keep going. Standing still loses it.
+- Blocks do not stop you. Clip a wall and you run along it, ledges up to two blocks high you hop over, and into a wall head-on you run straight up it and over the top. Crouch or hold back if you want to stop.
 - Look where you want to go while walking forward, and you bend that way. Easy turns are free, sharp ones cost speed.
 - Zip back the way you came and you leave faster than you arrived.
 - Things thrown on the run fly faster.
@@ -49,7 +50,26 @@ Speed is everything. It carries over from one move to the next, so swing, leap, 
 - **Hammer** packs everything into one heavy lump. Swing it by moving your view, and smash it into the ground. Crouch for more reach.
 - **Wall** sends arrows back to whoever fired them.
 
-Every hit teaches you something. Mastery goes from level 1 to 10: more things at once, heavier blocks, the hammer at 2, the wall at 3, surfing at 4 and the black hole at 5.
+### Levels
+
+Every level gives you something, and every level hits mobs 6% harder.
+
+| Level | What you get |
+|---|---|
+| 1 | Grab, throw, push, swing, slam. Four things at once, one more with every level up to eight. |
+| 2 | The hammer |
+| 3 | The wall |
+| 4 | Surfing, and blocks as tough as iron |
+| 5 | The black hole |
+| 6 | Energy comes back 30% faster |
+| 7 | Obsidian |
+| 8 | Zips cost about a third less |
+| 9 | The black hole fills up 50% faster |
+| 10 | Every kill fills your energy all the way |
+
+Mobs that fight back teach you the most, and big ones give extra. Every kind of block you hit something with for the first time gives a bonus, so try everything. Cows teach you almost nothing.
+
+### Good to know
 
 Throws curve into the target with the ring around it. The bar under the crosshair is your style: mix up your moves to fill it, and you throw harder and recharge faster.
 
@@ -85,6 +105,8 @@ The full lists are in `BlockPowers.java` and `MobPowers.java`. Slabs and stairs 
 - **Fake it.** A dive looks the same until it lands. Crouch at the last moment and they wasted their parry.
 - Grabbed? Tap crouch three times, or left click with your own gauntlet to blast free. Nobody can hold you longer than three seconds, or grab you again for five.
 - Throws hit players for half damage: at most 3.5 hearts per hit and 6 hearts in three seconds. Fire, poison and the like come on top, but wear off much sooner than on mobs. Being launched over and over wears off.
+- Levels hardly matter here: a level 10 hits another player only about a tenth harder than a level 1. Beating somebody above your level teaches you a lot, beating the same friend over and over does not.
+- Armor takes off half of a hit at most, before enchantments, so the glove still works against full diamond.
 - When two throws meet in the air, the clearly faster one wins. Close ones knock each other down.
 
 ### With friends

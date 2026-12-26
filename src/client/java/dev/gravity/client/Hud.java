@@ -75,7 +75,7 @@ final class Hud {
 		return ticks < 0 || Moves.isTap(ticks) ? 0.0F : (float)Math.clamp(Math.log(Moves.reach(ticks) / 48.0) / Math.log(Moves.MAX_REACH / 48.0), 0.0, 1.0);
 	}
 
-	/** A ring closing around the crosshair, and how many blocks that is. */
+	/** How many blocks it is good for by now. The mark out in the world shows the rest. */
 	private static void windUp(final GuiGraphicsExtractor graphics, final Font font, final int middle, final int center) {
 		int ticks = GravityClient.zipHeldFor();
 		if (ticks < 0 || Moves.isTap(ticks)) {
@@ -84,15 +84,7 @@ final class Hud {
 
 		float full = wound();
 		int color = ARGB.srgbLerp(full, 0xFFB58CFF, 0xFFFFB45A) & 0xFFFFFF;
-		int dots = 40;
-		for (int i = 0; i < dots; i++) {
-			double angle = Math.PI * 2.0 * i / dots - Math.PI / 2.0;
-			int x = middle + (int)Math.round(Math.cos(angle) * 11.0);
-			int y = center + (int)Math.round(Math.sin(angle) * 11.0);
-			graphics.fill(x, y, x + 1, y + 1, i < full * dots ? fade(color, 1.0F) : fade(0x000000, 0.35F));
-		}
-
-		graphics.text(font, Integer.toString((int)Moves.reach(ticks)), middle + 16, center - 4, fade(color, 1.0F));
+		graphics.text(font, Integer.toString((int)Moves.reach(ticks)), middle + 34, center - 4, fade(color, 1.0F));
 	}
 
 	static void render(final GuiGraphicsExtractor graphics) {
@@ -202,7 +194,7 @@ final class Hud {
 		boolean ready = charge > 0.99F && level >= Mastery.SINGULARITY;
 		float glow = ready ? 0.75F + 0.25F * (float)Math.sin(System.nanoTime() / 1.5E8) : 0.95F;
 		hint(graphics, font, x, top + 15, "stance", Stance.HAMMER.unlockLevel, level, 1.0F, 0xFFFFFF);
-		hint(graphics, font, x, top + 25, "zip", 1, level, state.energy() >= Moves.ZIP_COST ? 1.0F : 0.45F, 0xFFFFFF);
+		hint(graphics, font, x, top + 25, "zip", 1, level, state.energy() >= Moves.cost(level, false) ? 1.0F : 0.45F, 0xFFFFFF);
 		hint(graphics, font, x, top + 35, "surf", Mastery.SURF, level, 1.0F, 0xFFFFFF);
 		hint(graphics, font, x + PANEL_WIDTH / 2, top + 15, "singularity", Mastery.SINGULARITY, level, glow, ready ? 0xFFB04A : 0xFFFFFF);
 		if (level >= Mastery.SINGULARITY) {
