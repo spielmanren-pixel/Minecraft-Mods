@@ -538,6 +538,17 @@ public final class Story implements Walker.World {
 			}
 			return null; // wait for one to come free
 		}
+		// For the scene: around the bell, mostly behind it, where the camera looks.
+		for (int tries = 0; close && tries < 80; tries++) {
+			float a = (random.nextFloat() - 0.5f) * (tries < 50 ? 3.6f : 6.283f), r = 4.5f + (Foe.armoured(kind) ? 2 : 0) + 5.5f * random.nextFloat();
+			float x = c.x + r * (float) Math.cos(a), z = c.z + r * (float) Math.sin(a), y = canyon.ground(x, c.y + 3, z);
+			canyon.normal(x, y, z, n);
+			if (n.y < 0.72f || Math.abs(y - c.y) > 7 || y < Canyon.WATER - 0.4f || canyon.density(x, y + 2.5f, z) > -0.5f) continue;
+			Vector3f at = new Vector3f(x, y + (kind == C || kind == B ? 0.35f : Foe.height(kind)), z), who = nearest(at, 4.5f);
+			boolean free = who == null;
+			for (Foe f : foes) free &= f.pos.distance(at) > 2.6f;
+			if (free) return at;
+		}
 		for (int tries = 0; tries < 60; tries++) {
 			float a = random.nextFloat() * 6.283f, dx = (float) Math.cos(a), dz = (float) Math.sin(a);
 			if (bell == 1) { // up the sides of the pillar
@@ -547,7 +558,7 @@ public final class Story implements Walker.World {
 				}
 			} else if (kind == C || kind == B) {
 				float t = canyon.raycast(c.x, c.y + 6, c.z, dx, 0.12f, dz, 60);
-				if (close || random.nextFloat() < 0.6f) { // up out of the ground, close by
+				if (random.nextFloat() < 0.6f) { // up out of the ground, close by
 					float r = 11 + 8 * random.nextFloat(), x = c.x + dx * r, z = c.z + dz * r, y = canyon.ground(x, c.y + 7, z);
 					canyon.normal(x, y, z, n);
 					if (n.y > 0.6f && Math.abs(y - c.y) < 6 && y > Canyon.WATER - 0.8f) return new Vector3f(x, y + 0.35f, z);

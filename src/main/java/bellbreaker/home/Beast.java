@@ -82,6 +82,14 @@ public abstract class Beast extends Monster {
 		targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, false));
 	}
 
+	/** Those that came for a bell know where everybody is, trees or not. */
+	@Override
+	protected void customServerAiStep(ServerLevel l) {
+		super.customServerAiStep(l);
+		if (!summoned || tickCount % 10 != 0 && getTarget() != null && getTarget().isAlive() || act() != CALM && getTarget() != null) return;
+		setTarget(l.getNearestPlayer(getX(), getY(), getZ(), 80, e -> e instanceof Player p && p.isAlive() && !p.isSpectator() && !p.isCreative()));
+	}
+
 	@Override
 	public boolean removeWhenFarAway(double distance) {
 		return !summoned;

@@ -494,9 +494,10 @@ public final class Director {
 					}
 				} else {
 					cut |= lastMoment < 2.3f;
-					float q = smooth(2.3f, length, k), a = 3.45f - 0.3f * q, d = lerp(15, 25, q);
-					place(s, new Vector3f(bell).add(0, -1 - q, 0), new Vector3f(bell.x + d * (float) Math.cos(a), bell.y + 5 + 8 * q, bell.z + d * (float) Math.sin(a)));
-					s.fov = 60;
+					float q = smooth(2.3f, length, k), a = 3.5f - 0.4f * q, d = lerp(9.5f, 13, q);
+					// Low, with the bell in front and whatever it woke coming up behind it.
+					place(s, new Vector3f(bell).add(0, -3.4f, 0), new Vector3f(bell.x + d * (float) Math.cos(a), bell.y - 0.6f + 2.4f * q, bell.z + d * (float) Math.sin(a)));
+					s.fov = lerp(62, 56, q);
 					for (float at : Moments.OUT) if (lastMoment < at && k >= at) { // the creatures themselves throw up the dust
 						fx.shake(0.45f, 0);
 					}

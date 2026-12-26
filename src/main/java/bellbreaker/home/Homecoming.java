@@ -503,9 +503,9 @@ public final class Homecoming {
 			}
 			Vec3 to = null;
 			RandomSource random = level.getRandom();
-			for (int i = 0; i < 60 && to == null; i++) {
-				double a = random.nextDouble() * 6.28, d = 20 + random.nextInt(14);
-				to = floor(level, at.getX() + (int) (Math.cos(a) * d), at.getY() + 16, at.getZ() + (int) (Math.sin(a) * d), 34, Beasts.SHELLBACK);
+			for (int i = 0; i < 160 && to == null; i++) { // where all of it fits, if there is such a place
+				double a = random.nextDouble() * 6.28, d = 14 + random.nextInt(20);
+				to = floor(level, at.getX() + (int) (Math.cos(a) * d), at.getY() + 16, at.getZ() + (int) (Math.sin(a) * d), 34, i < 110 ? Beasts.BELLWETHER : Beasts.SHELLBACK);
 			}
 			if (to == null) to = Vec3.atBottomCenterOf(at.above(2));
 			boss = Beasts.BELLWETHER.create(level, EntitySpawnReason.EVENT);
@@ -540,7 +540,7 @@ public final class Homecoming {
 				if (!near(p) && bell < 3) return;
 				award(p, bell < 3 ? "bell" + (bell + 1) : "over");
 				p.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1, 1);
-				if (bell == 3) title(p, Component.literal("The world is yours again"), Component.literal("It's quiet. Go build something."), 120);
+				if (bell == 3) title(p, Component.literal("Quiet at last"), Component.literal("The world is yours again"), 120);
 				else title(p, Component.literal("The bell is yours"), Component.literal(bell == 2 ? "Hang it where you'll fight, and ring it" : "Take it, then follow the compass"), 90);
 				if (bell == 2) p.sendSystemMessage(Component.literal("With all three bells won, any bell you hang and ring will call the Bellwether. Pick your ground, dig in and gear up first.").withStyle(ChatFormatting.GOLD));
 				compass(p, false);

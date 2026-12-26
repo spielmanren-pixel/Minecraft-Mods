@@ -181,7 +181,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 		if (!only.isBlank() && !only.startsWith("1")) return;
 		// Holding jump gets out of one early, here only.
 		stage(context, world, 1);
-		context.waitFor(mc -> Game.get().stageAge > 0.5f, 100);
+		context.waitFor(mc -> Game.get().stageAge > 0.5f && Game.get().stageAge < 1.2f, 100);
 		context.getInput().holdKey(o -> o.keyJump);
 		context.waitFor(mc -> Game.get().moment() == 0, 30);
 		context.getInput().releaseKey(o -> o.keyJump);

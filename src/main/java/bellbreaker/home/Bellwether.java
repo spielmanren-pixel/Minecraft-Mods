@@ -28,9 +28,7 @@ public final class Bellwether extends Beast {
 	}
 
 	@Override
-	protected void registerGoals() {
-		targetSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(this, Player.class, false));
-	}
+	protected void registerGoals() {}
 
 	@Override
 	protected void customServerAiStep(ServerLevel l) {
@@ -58,7 +56,7 @@ public final class Bellwether extends Beast {
 		yBodyRot = yHeadRot = getYRot();
 		if (act() == CALM) {
 			double speed = d > 6 ? 0.16 : d < 3 ? -0.08 : 0;
-			setDeltaMovement(way.x * speed, getDeltaMovement().y, way.z * speed);
+			setDeltaMovement(way.x * speed, horizontalCollision && speed > 0 ? 0.42 : getDeltaMovement().y, way.z * speed); // over walls, if it must
 			if (tickCount % 14 == 0 && speed != 0) {
 				playSound(SoundEvents.RAVAGER_STEP, 2.5f, 0.5f);
 				kickUp(l, getX(), getY(), getZ(), 20, 2.5);

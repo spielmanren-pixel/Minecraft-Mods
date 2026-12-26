@@ -47,7 +47,7 @@ final class Shrine {
 		int[] all = new int[25];
 		for (int x = -8; x <= 8; x += 4) for (int z = -8; z <= 8; z += 4) all[n++] = ground(level, cx + x, cz + z);
 		java.util.Arrays.sort(all);
-		int y = Math.max(all[12], level.getSeaLevel());
+		int y = Math.max(all[18], level.getSeaLevel()); // rather on a mound than in a hole
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 		for (int x = -R; x <= R; x++)
 			for (int z = -R; z <= R; z++) {

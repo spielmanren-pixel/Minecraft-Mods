@@ -117,7 +117,7 @@ public final class Foes {
 				v.yaw = v.yawTo = s.yaw();
 				all.put(s.id(), v);
 				if (s.state() == Foe.EMERGE) {
-					fx.dust(v.pos, 26, 3.2f);
+					fx.dust(v.pos, 15, 3.4f);
 					audio.at("rock", v.pos, ear, 0.5f, 1.3f, 24);
 				}
 			}
@@ -270,7 +270,7 @@ public final class Foes {
 			v.up.lerp(n, Math.min(1, dt * 9)).normalize();
 			v.sun = lerp(v.sun, canyon.sunlight(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1), Math.min(1, dt * 6));
 			if (v.kind == Foe.DELVER) furrow(v, dt, ear);
-			if (v.state == Foe.EMERGE && Math.random() < dt * 30) fx.dust(v.pos, 1, 1.2f);
+			if (v.state == Foe.EMERGE && v.age < 0.6f && Math.random() < dt * 14) fx.dust(v.pos, 1, 1.2f);
 		}
 		for (int i = corpses.size() - 1; i >= 0; i--) {
 			Corpse c = corpses.get(i);
