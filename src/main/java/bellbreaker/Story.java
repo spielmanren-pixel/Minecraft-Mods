@@ -507,10 +507,12 @@ public final class Story implements Walker.World {
 		Vector3f chest = new Vector3f(prey).add(0, 1, 0);
 		float d = chest.distance(f.pos);
 		// Anything that has lost touch comes back by another way.
-		f.lost = f.kind != L && f.kind != K && d > (Foe.armoured(f.kind) ? 26 : 17) || d > 70 ? f.lost + dt : Math.max(0, f.lost - dt);
+		boolean fell = stage == 3 && f.kind != K && f.pos.y < canyon.bell(1).y - 16;
+		f.lost = fell || f.kind != L && f.kind != K && d > (Foe.armoured(f.kind) ? 26 : 17) || d > 70 ? f.lost + dt : Math.max(0, f.lost - dt);
 		if (f.lost > 9 && stage % 2 == 1 && stage < 7) {
 			Vector3f again = door(stage / 2, f.kind);
-			if (again != null) f.pos.set(again);
+			if (again == null) return 0; // its place is taken: wait for it
+			f.pos.set(again);
 			f.vel.zero();
 			f.lost = 0;
 			f.go(Foe.EMERGE, 0.9f);

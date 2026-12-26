@@ -21,8 +21,8 @@ public final class Guide {
 
 	private final Set<String> told = new HashSet<>();
 	private String line = "";
-	private float left, quiet = 1.5f, stuck, wait = PATIENCE, best, below;
-	private int stage = -1, sacs;
+	private float left, quiet = 1.5f, stuck, wait = PATIENCE, best, below, hiding;
+	private int stage = -1, sacs, wasLeft;
 	/** What the player has done without being told, and which kind of creature has hurt them. */
 	boolean glided, dashed, threw;
 	int hurtBy = -1;
@@ -79,6 +79,7 @@ public final class Guide {
 			return;
 		}
 		tips(dt, g, me);
+		leftovers(dt, g, me, audio);
 		nudge(dt, g, me, audio);
 	}
 
@@ -110,6 +111,20 @@ public final class Guide {
 		}
 		below = stage == 3 && me.pos.y < 84 ? below + dt : 0;
 		once("draught", below > 5, "Glide into the rising dust to get back up");
+	}
+
+	/** The last one or two of a wave can be hard to find. After a while one of them gives itself away. */
+	private void leftovers(float dt, Game g, Figure me, Audio audio) {
+		int n = g.foes.all.size();
+		hiding = stage % 2 == 1 && stage < 7 && n > 0 && n < 3 && n == wasLeft ? hiding + dt : 0;
+		wasLeft = n;
+		if (hiding < 30 || left > 0) return;
+		hiding = 8;
+		Foes.View v = g.foes.all.values().iterator().next();
+		Vector3f d = new Vector3f(v.pos).sub(me.pos);
+		if (d.length() > 12) d.normalize(12);
+		audio.at("hiss", d.add(me.pos), g.scene.camera, 0.8f, 0.8f, 40);
+		if (told.add("left")) say("There is still something out there", 4);
 	}
 
 	/** Getting anywhere means further along, or a fight that is still moving. */
