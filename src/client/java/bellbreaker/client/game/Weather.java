@@ -75,7 +75,7 @@ final class Weather {
 		Vector3f c = s.camera;
 		float rain = rain();
 		if (rain > 0.03f) {
-			float l = 0.085f + 0.5f * s.flash;
+			float l = 0.13f + 0.5f * s.flash;
 			for (int i = 0; i < 190 * rain; i++) {
 				float v = 19 + 6 * rand(i, 81, 3);
 				float x = wrap(rand(i, 81, 0), -3.2f * t, c.x, 22), y = wrap(rand(i, 81, 1), -v * t, c.y, 15), z = wrap(rand(i, 81, 2), -1.2f * t, c.z, 22);

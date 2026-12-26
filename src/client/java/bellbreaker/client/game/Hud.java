@@ -102,7 +102,7 @@ public final class Hud {
 		Options o = Minecraft.getInstance().options;
 		if (game.stage >= 2) ability(g, key(o.keyDrop), "Pit", game.holeCooldown / 9, w - 14, h - 32, in);
 		if (game.stage >= 4) ability(g, key(o.keySwapOffhand), "Slow", game.slowCooldown / 12, w - 14, h - 20, in);
-		String hint = hint(game, o);
+		String hint = hint(game);
 		if (!hint.equals(shown)) {
 			fade = Math.max(0, fade - 0.06f);
 			if (fade == 0) shown = hint;
@@ -130,8 +130,9 @@ public final class Hud {
 		String[] lines = {String.format(java.util.Locale.ROOT, "%d:%02d", game.seconds / 60, game.seconds % 60) + " on the clock", game.falls == 0 ? "Never fell" : game.falls == 1 ? "Fell once" : "Fell " + game.falls + " times",
 			n == 9 ? "All nine pieces of home" : n + " of 9 pieces of home"};
 		float out = 1 - smooth(28.8f, 29.8f, t);
-		for (int i = 0; i < lines.length; i++) text(g, SMALL, lines[i], w / 2f, h * 0.70f + i * 13, 1.05f, 0.5f, i == 2 && n == 9 ? RUST : INK, smooth(22.3f + i * 0.8f, 22.8f + i * 0.8f, t) * out);
-		text(g, SMALL, "It knows you now. Next time will be harder", w / 2f, h * 0.70f + 45, 0.9f, 0.5f, FAINT, smooth(25.6f, 26.6f, t) * out);
+		for (int i = 0; i < lines.length; i++) text(g, SMALL, lines[i], w * 0.09f, h * 0.44f + i * 15, 1.15f, 0, i == 2 && n == 9 ? RUST : INK, smooth(22.3f + i * 0.8f, 22.8f + i * 0.8f, t) * out);
+		text(g, SMALL, "It knows you now.", w * 0.09f, h * 0.44f + 54, 0.95f, 0, FAINT, smooth(25.4f, 26.2f, t) * out);
+		text(g, SMALL, "Next time will be harder", w * 0.09f, h * 0.44f + 66, 0.95f, 0, FAINT, smooth(26.2f, 27, t) * out);
 	}
 
 	/** Names over friends, a mark at the edge for the ones out of sight, and red for anyone who needs a hand. */
@@ -196,61 +197,11 @@ public final class Hud {
 	private static String shown = "";
 	private static float fade;
 
-	/** Whatever is worth knowing right now, or nothing. */
-	private static String hint(Game game, Options o) {
-		float t = game.stageAge < 98 ? game.stageAge : game.played;
-		float x = game.hero.figure.pos.x;
+	/** Help for a friend comes first; the rest is up to the guide. */
+	private static String hint(Game game) {
 		if (game.down() > 0) return game.friends().stream().anyMatch(f -> f.down() <= 0) ? "Hold on. A friend can help you up" : "";
 		for (Game.Friend f : game.friends()) if (f.down() > 0 && f.at().distance(game.hero.figure.pos) < 40) return "Stand by " + f.name() + " to help them up";
-		if (game.dodgeAge < 2.5f) return "Clean dodge. Your next throw goes straight through";
-		for (Foes.View v : game.foes.all.values()) {
-			if (v.kind == bellbreaker.Foe.BULL && v.state != bellbreaker.Foe.STUNNED) return "Let the big one run into a wall, then get behind it";
-			if (v.kind == bellbreaker.Foe.BURSTER && game.stage < 2) return "The swollen ones burst. Hit them while they are near the others";
-			if (v.kind == bellbreaker.Foe.KITE && (game.stage == 1 || game.stage == 2)) return "Dash as a flier dives and it hits the ground";
-		}
-		if (game.stage % 2 == 0 && game.stage < 6 && game.busy(game.stage / 2)) return "The bell won't ring with those things around";
-		switch (game.stage) {
-			case 0 -> {
-				if (game.round > 0 && t < 5) return "Round " + (game.round + 1) + ". They have got used to you";
-				if (t < 7) return "Jump twice, then hold " + key(o.keyJump) + " to glide";
-				if (t < 13) return "Right click to pull up a stone, left click to throw. Hold it to throw harder";
-				if (t < 19) return key(o.keyShift) + " to dash. Nothing can touch you while you do";
-				if (t < 27 && game.found == 0) return "Pieces of home fell down here too. Listen for them";
-				if (x > 84 && game.foes.all.isEmpty()) return "Hit the bell with a stone";
-			}
-			case 1 -> {
-				if (t < 9) return "They heard it";
-			}
-			case 2 -> {
-				if (t < 10) return "New: " + key(o.keyDrop) + " opens a pit in the air that drags things in";
-				if (x > 186 && x < 212) return "Climb the stacks. The next bell is at the top";
-				if (t < 22) return "Follow the birds to the next bell";
-			}
-			case 3 -> {
-				if (t < 14) return "Catch what they spit with right click. Thrown back it hits harder and heals you";
-				if (game.hero.figure.pos.y < 84) return "Glide into the rising dust to get back up";
-			}
-			case 4 -> {
-				if (t < 10) return "New: " + key(o.keySwapOffhand) + " slows everything except you";
-			}
-			case 5 -> {
-				if (t < 15) return "Shields stop plain stones. Throw back a caught one, or get behind them";
-			}
-			case 6 -> {
-				if (t < 11) return "New: jump, look down and press " + key(o.keyShift) + " to slam";
-				if (t < 20) return "Something is waiting by the gate";
-			}
-			case 7 -> {
-				if (game.foes.boss == null) return "";
-				if (game.foes.boss.state() == bellbreaker.Walker.KNEEL) return "Now, the belly";
-				if (t < 15) return "Hit the swellings on its legs";
-				if (t < 22) return "Jump over the wave when it stamps";
-			}
-			default -> {
-				return "Go through the gate";
-			}
-		}
-		return "";
+		return game.guide.line();
 	}
 
 	private static String key(net.minecraft.client.KeyMapping k) {

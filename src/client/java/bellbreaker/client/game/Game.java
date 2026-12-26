@@ -41,6 +41,7 @@ public final class Game implements Rocks.Events {
 	public Canyon canyon;
 	public Rocks rocks;
 	private Director director;
+	public final Guide guide = new Guide();
 	private Keepsakes things;
 	private final Weather weather = new Weather();
 	public Hero hero;
@@ -289,7 +290,10 @@ public final class Game implements Rocks.Events {
 				fx.wave(p, 0.25f);
 				fx.shake(0.8f, p.distance(camera));
 				audio.at("blast", p, camera, 1, 0.92f + 0.16f * (float) Math.random(), 38);
-				if (hero.figure.pos.distance(p) < 4.1f) wound(1, p, 12);
+				if (hero.figure.pos.distance(p) < 4.1f) {
+					guide.hurtBy = Foe.BURSTER;
+					wound(1, p, 12);
+				}
 			}
 			case Net.Act.FIND -> {
 				if (a.target() >= Keepsakes.NAMES.length) return;
@@ -360,6 +364,7 @@ public final class Game implements Rocks.Events {
 		if (speed > 20) fx.wave(at, 0.5f);
 		if (stage == i * 2 && mc.player != null && r.owner == mc.player.getId()) {
 			ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.BELL, i, 0, 0, 0, 0, 0, 0));
+			if (busy(i)) guide.tooBusy();
 		}
 	}
 
@@ -377,6 +382,7 @@ public final class Game implements Rocks.Events {
 		if (r.owner == Rocks.HOSTILE) {
 			if (new Vector3f(hero.figure.pos).add(0, 1, 0).distance(r.pos) >= 0.75f + size) return false;
 			if (hero.figure.dashing) dodged();
+			else guide.hurtBy = Foe.LOBBER;
 			return !hero.figure.dashing;
 		}
 		boolean mine = mc.player != null && r.owner == mc.player.getId();
@@ -490,6 +496,24 @@ public final class Game implements Rocks.Events {
 		return 5 + Integer.bitCount(found) / 3;
 	}
 
+	/** Standing close enough to a bell to throw at it. */
+	public boolean beside(int bell) {
+		return hero.figure.pos.distance(world.bells[bell]) < 26;
+	}
+
+	/** Something is close enough to matter. */
+	public boolean fighting() {
+		for (Foes.View v : foes.all.values()) if (v.pos.distance(hero.figure.pos) < 32) return true;
+		return false;
+	}
+
+	/** Where to go next, or null in a fight. */
+	public Vector3f goal() {
+		if (stage == 3) return world.bells[1];
+		if (stage % 2 == 1) return null;
+		return stage < 6 ? world.bells[stage / 2] : new Vector3f(Canyon.GATE_X, Canyon.GATE_Y, Canyon.centre(Canyon.GATE_X));
+	}
+
 	/** Standing by a bell that has creatures around it. */
 	public boolean busy(int bell) {
 		Vector3f b = world.bells[bell];
@@ -523,6 +547,7 @@ public final class Game implements Rocks.Events {
 				default -> 1.75f;
 			};
 			boolean big = Foe.armoured(v.kind);
+			if (v.pos.distance(chest) < reach && moment() == 0 && guard <= 0 && !hero.figure.dashing) guide.hurtBy = v.kind;
 			if (v.pos.distance(chest) < reach) wound(big ? 2 : 1, v.pos, v.kind == Foe.BULL ? 20 : big ? 15 : 7);
 		}
 		for (int i = rings.size() - 1; i >= 0; i--) {
@@ -876,6 +901,7 @@ public final class Game implements Rocks.Events {
 		landscape();
 		if (show != 0) scene.shadowFocus.set(show == 7 || show == Director.FALL ? me.pos : director.focus);
 		lost();
+		guide.step(dt, this, audio);
 		rocks.draw(scene, scene.camera);
 		weather.draw(clock, scene, canyon, fx, simDt);
 		fx.ambient(scene.camera, simDt * (stage == 6 || stage == 7 ? 3 : 1));
@@ -985,6 +1011,7 @@ public final class Game implements Rocks.Events {
 				Vector3f to = foes.target(camera, aim, speed);
 				if (to == null) to = new Vector3f(camera).fma(bellAhead(aim, t), aim);
 				Vector3f v = to.sub(mine.pos, new Vector3f());
+				guide.threw = true;
 				float time = v.length() / speed;
 				v.normalize(speed).add(0, 7.5f * time, 0); // aim high enough to arrive on the crosshair
 				send(Net.Act.THROW, mine.id, mine.pos, v);

@@ -52,6 +52,10 @@ public final class ExperienceTest implements FabricClientGameTest {
 				look(context, world);
 				return;
 			}
+			if (System.getProperty("bellbreaker.part", "").equals("idle")) {
+				idle(context, world);
+				return;
+			}
 			if (System.getProperty("bellbreaker.part", "").equals("scenes")) {
 				skip(context, world);
 				scenes(context, world);
@@ -169,6 +173,35 @@ public final class ExperienceTest implements FabricClientGameTest {
 		}
 	}
 
+	private static void fast(ClientGameTestContext context, TestSingleplayerContext world) {
+		context.getInput().resizeWindow(160, 90);
+		// Several times faster than real time; every tick still counts as a twentieth of a second.
+		context.runOnClient(mc -> {
+			Game.drawEvery = 1 << 30;
+			mc.options.framerateLimit().set(260);
+			everyFrameTicks(mc);
+		});
+		world.getServer().runCommand("tick rate 200");
+	}
+
+	/** Stands about for three minutes: the goal comes up, goes away, and comes back only after a long while. */
+	private static void idle(ClientGameTestContext context, TestSingleplayerContext world) {
+		skip(context, world);
+		fast(context, world);
+		int lines = 0;
+		String was = "";
+		for (int i = 0; i < 20 * 180; i++) {
+			context.waitTick();
+			String now = context.computeOnClient(mc -> Game.get().guide.line());
+			if (!now.equals(was) && !now.isEmpty()) {
+				lines++;
+				System.out.printf("[guide] %.0f s: %s%n", i / 20f, now);
+			}
+			was = now;
+		}
+		check(lines >= 3 && lines <= 7, "a player who does nothing sees a few lines, not a stream of them: " + lines);
+	}
+
 	/** The whole game from the first step to the gate, played by the bot. -Pshots=2,4 starts at one stage and stops at another. */
 	private static void journey(ClientGameTestContext context, TestSingleplayerContext world) {
 		skip(context, world);
@@ -179,19 +212,16 @@ public final class ExperienceTest implements FabricClientGameTest {
 			context.waitFor(mc -> Game.get().stage == first, 100);
 			context.runOnClient(mc -> Game.get().hero.reset(Game.get().canyon.checkpoint(first)));
 		}
-		context.getInput().resizeWindow(160, 90);
-		// Several times faster than real time; every tick still counts as a twentieth of a second.
-		context.runOnClient(mc -> {
-			Game.drawEvery = 1 << 30;
-			mc.options.framerateLimit().set(260);
-			everyFrameTicks(mc);
-		});
-		world.getServer().runCommand("tick rate 200");
+		fast(context, world);
 		Bot bot = new Bot();
 		bot.clumsy = range.length > 2;
 		int stage = first, ticks = 0, since = 0;
+		String said = "";
 		while (ticks++ < 20 * 60 * 30) {
 			bot.act(context);
+			String line = context.computeOnClient(mc -> Game.get().guide.line());
+			if (!line.equals(said) && !line.isEmpty()) System.out.printf("[guide] %.0f s, stage %d: %s%n", ticks / 20f, stage, line);
+			said = line;
 			int now = context.computeOnClient(mc -> Game.get().finale >= 0 ? 9 : Game.get().stage);
 			if (now != stage) {
 				System.out.printf("[journey] stage %d took %.0f s, falls so far %d, total %.1f min%n", stage, (ticks - since) / 20f, bot.falls, ticks / 1200f);
@@ -199,10 +229,10 @@ public final class ExperienceTest implements FabricClientGameTest {
 				since = ticks;
 			}
 			if (ticks % 600 == 0) {
-				String line = context.computeOnClient(mc -> String.format("[journey] %s stage %d at %.0f %.0f %.0f health %d foes %d %s", Game.get().clock, Game.get().stage, Game.get().hero.figure.pos.x,
+				String where = context.computeOnClient(mc -> String.format("[journey] %s stage %d at %.0f %.0f %.0f health %d foes %d %s", Game.get().clock, Game.get().stage, Game.get().hero.figure.pos.x,
 					Game.get().hero.figure.pos.y, Game.get().hero.figure.pos.z - Canyon.centre(Game.get().hero.figure.pos.x), Game.get().health(), Game.get().foes.all.size(),
 					Game.get().foes.boss == null ? Game.get().foes.all.values().stream().map(v -> v.kind + ":" + Math.round(v.pos.distance(Game.get().hero.figure.pos)) + "@" + Math.round(v.pos.y)).toList().toString() : "boss phase " + Game.get().foes.boss.phase() + " sacs " + Integer.toBinaryString(Game.get().foes.boss.sacs())));
-				System.out.println(line);
+				System.out.println(where);
 			}
 			if (now >= last && context.computeOnClient(mc -> Game.get().moment()) == 0) break;
 			check(ticks - since < 20 * 60 * 9, "stage " + stage + " can be finished in nine minutes");

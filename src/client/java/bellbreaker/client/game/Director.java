@@ -388,7 +388,7 @@ public final class Director {
 	private void remnant(float k, float dt, Scene s, List<Figure> cast, Audio audio, int found, Keepsakes things) {
 		int count = Integer.bitCount(found);
 		float share = 0.10f + 0.90f * count / Canyon.PIECES.length, turn = 0.5f + 0.02f * k;
-		Matrix4f base = new Matrix4f().translation(s.hole.x * 37 + 2, s.hole.y * 37 - 9.5f, s.hole.z * 37 - 5).rotateY(turn);
+		Matrix4f base = new Matrix4f().translation(s.hole.x * 40 + 3, s.hole.y * 40 - 4.5f, s.hole.z * 40 + 9).rotateY(turn);
 		Matrix4f at = new Matrix4f();
 		for (Block b : island) {
 			float order = (float) Math.hypot(b.x, b.z) / 10 + 0.12f * b.seed;
@@ -397,7 +397,7 @@ public final class Director {
 			if (in <= 0) continue;
 			float off = 1 - in;
 			at.set(base).translate(b.x - off * (30 + 20 * b.seed), b.y - 0.5f + off * 9 * (b.seed - 0.5f), b.z + off * 14 * (b.seed - 0.3f)).rotateXYZ(off * 5 * b.seed, off * 7, off * 3);
-			s.batch("voxel").add(at, b.y < 0 ? 0.75f : 1, 0, b.seed, b.kind);
+			s.batch("voxel").add(at, b.y < 0 ? 1.9f : 2.6f, 0, b.seed, b.kind);
 		}
 		int n = 0;
 		for (int i = 0; i < Canyon.PIECES.length; i++) {
@@ -406,7 +406,7 @@ public final class Director {
 			if (k > when && k - dt <= when) audio.cue("grab", 0.35f, 1.1f + 0.09f * n);
 			if (drop > 0.6f) continue;
 			at.set(base).translate((float) Math.cos(a) * r, 0.42f + drop * drop * 22, (float) Math.sin(a) * r).rotateY(a).scale(0.8f);
-			things.shape(s, at, i, 1, 0);
+			things.shape(s, at, i, 2.4f, 0);
 		}
 		if (count == Canyon.PIECES.length) for (int i = 0; i < cast.size(); i++) { // home
 			Figure f = cast.get(i);

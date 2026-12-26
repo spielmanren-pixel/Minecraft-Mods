@@ -37,6 +37,7 @@ void main() {
     vec3 col = c * (vec3(1.0, 0.55, 0.27) * (d * 3.4 + 0.10) + vec3(0.05, 0.07, 0.14) * (0.6 + 0.4 * vNormal.y) * 1.6) * vParams.x;
     col += vec3(1.0, 0.5, 0.2) * pow(1.0 - max(dot(vNormal, V), 0.0), 4.0) * 0.35 * d;
     col = mix(col, vec3(1.0, 0.36, 0.08) * (1.0 + 5.0 * n), vParams.y * vParams.y);
+    col += c * vec3(0.30, 0.21, 0.17) * max(vParams.x - 1.2, 0.0) * (0.7 + 0.3 * vNormal.y); // the put-together island, seen from its dark side
     if (m > 6.5 && m < 7.5) col += c * 2.4;
     if (Sky.w > 0.0) col = (col + c * ambient(vNormal) * 0.8) * vAir.a + vAir.rgb;
     fragColor = vec4(col, 1.0);

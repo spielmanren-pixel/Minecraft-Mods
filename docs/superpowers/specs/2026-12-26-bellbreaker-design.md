@@ -25,3 +25,10 @@ work with several people in the same world.
 - Terrain is a density field meshed once with surface nets. Sun shadow and ambient occlusion are baked per vertex, which keeps per-frame cost low.
 - The server owns the clock (cutscene start, slow time), rock ownership and monolith state. Poses are relayed. Everything else is a deterministic function of synced time.
 - Art is CC0 (Poly Haven), audio is synthesised by `tools/make_audio.py`.
+
+## Version 2
+- Renamed from Singularity. Old worlds are read through an alias for the dimension type and a one-time copy of the saved progress.
+- Short scenes for each bell, the walker's arrival and fall, and the gate. They are timed from the stage's start on the server clock, so everyone sees the same frame; the server holds the fight back until they are over, and skipping one only affects whoever skips.
+- Every scene has a cue sheet in `Director`: a list of times, sounds, volumes and pitches played on top of the music.
+- Weather follows stage and place, and is worked out from the shared clock instead of being sent.
+- Three more creatures, hard throws, close dodges, helping friends up, passing stones, and nine lost pieces that decide what the ending shows.
