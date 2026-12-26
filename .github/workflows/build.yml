@@ -1,0 +1,48 @@
+name: build
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: scramble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scramble
+          path: scramble/build/libs/*.jar
+
+  play-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [round, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon"]
+    defaults:
+      run:
+        working-directory: scramble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - run: xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest
+        timeout-minutes: 15
+        env:
+          SCRAMBLE_TESTS: ${{ matrix.tests }}
+          # The virtual screen has no sRGB support.
+          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip

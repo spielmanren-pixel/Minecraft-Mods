@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "scramble-test",
+	"version": "1.0.0",
+	"name": "Scramble tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["dev.scramble.test.RoundTest", "dev.scramble.test.MapTest"]
+	}
+}

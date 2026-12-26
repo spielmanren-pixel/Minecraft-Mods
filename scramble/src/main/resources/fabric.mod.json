@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "scramble",
+	"version": "${version}",
+	"name": "Scramble",
+	"description": "Gather items against the clock, get spread out, 3-2-1, fight, then put the world back with one button. Only the host needs it.",
+	"authors": ["spielmanren-pixel"],
+	"license": "MIT",
+	"icon": "assets/scramble/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.scramble.Scramble"],
+		"client": ["dev.scramble.client.ScrambleClient"]
+	},
+	"mixins": ["scramble.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

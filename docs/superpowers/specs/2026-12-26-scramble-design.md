@@ -31,3 +31,11 @@ Last one standing wins; on time-up, most lives then most health wins.
 
 **Limits.** On a dedicated server the mod must be on the server. Changes made before pressing Go are
 not tracked.
+
+## Added after the first design
+
+- **Other ways to get items:** item limit, copy of the host's kit, and random loot, beside the timer. Only the settings for the chosen one are shown.
+- **Maps:** seven round maps with borders, each in three sizes, built in the sky and removed by Reset. Each has its own play style: open melee, slippery, knock-off, narrow paths, hiding, corridors, high ground.
+- **Quick setups** and a one-line summary above Go, so a round can be started without opening other tabs.
+- **Extra rules:** lives, teams, shrinking border, grace period, hearts, same-item limit, enchantments on or off.
+- Respawned players are moved one tick after respawning, because the game attaches their connection to the new player only after the respawn event.
