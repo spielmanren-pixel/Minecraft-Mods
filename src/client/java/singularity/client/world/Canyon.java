@@ -72,7 +72,7 @@ public final class Canyon {
 		float rise = Math.clamp(terrace, 0f, 1f);
 		rise = rise * (0.55f + 0.45f * rise);
 		float h = ground + (top - ground) * rise;
-		h += 9 * wallT * fbm(x * 0.045f, 2, z * 0.045f, 4);
+		h += 9 * wallT * fbm(x * 0.045f, 2, z * 0.045f, 4) * (1 - 0.85f * smooth(150, 330, Math.abs(z)));
 		// Beyond the crafted area: open badlands toward the sun, mountains elsewhere.
 		float behind = smooth(-30, -70, x);
 		h = lerp(h, 150 + 14 * fbm(x * 0.02f, 8, z * 0.02f, 4), behind);
@@ -82,7 +82,7 @@ public final class Canyon {
 			h = lerp(h, 50 + 18 * ridged(x * 0.006f, 1, z * 0.006f, 4), smooth(440, 640, x) * smooth(700, 150, Math.abs(z)));
 		}
 		if (out > 0) {
-			float mountains = 420 * ridged(x * 0.0011f, 3, z * 0.0011f, 6) - 60;
+			float mountains = 420 * ridged(x * 0.0011f, 3, z * 0.0011f, 4) - 60;
 			float toSun = (float) Math.atan2(z, x) - SUN_YAW * 0.6f;
 			mountains *= 1 - 0.86f * (float) Math.exp(-toSun * toSun * 2.6f);
 			h += Math.max(0, mountains) * smooth(60, 1300, out);
@@ -99,7 +99,9 @@ public final class Canyon {
 			this.z = z;
 			this.h = height(x, z);
 			this.cz = centre(x);
-			this.wall = smooth(14, 34, Math.abs(z - cz)) * smooth(-60, -20, x);
+			float off = Math.abs(z - cz);
+			// Broken rock on the walls, smooth plateau behind them.
+			this.wall = smooth(14, 34, off) * lerp(1, 0.08f, smooth(56, 80, off)) * smooth(-60, -20, x);
 		}
 
 		float density(float y) {

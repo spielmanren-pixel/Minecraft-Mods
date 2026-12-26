@@ -24,10 +24,12 @@ abstract class MinecraftMixin {
 	/** Inventory, hotbar, digging and building do not exist here. Chat and hiding the interface still do. */
 	@Inject(method = "handleKeybinds", at = @At("HEAD"), cancellable = true)
 	private void singularity$keys(CallbackInfo ci) {
-		if (Game.get() == null) return;
+		Game game = Game.get();
+		if (game == null) return;
 		ci.cancel();
 		gui.handleKeybinds();
-		for (KeyMapping k : new KeyMapping[] {options.keyInventory, options.keyDrop, options.keySwapOffhand, options.keyAttack, options.keyUse, options.keyPickItem,
+		game.clicks();
+		for (KeyMapping k : new KeyMapping[] {options.keyInventory, options.keyPickItem,
 			options.keyTogglePerspective, options.keyQuickActions, options.keySpectatorHotbar}) {
 			while (k.consumeClick()) {}
 		}

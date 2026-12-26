@@ -40,20 +40,20 @@ public final class Director {
 					block(x, y, z, y == 0 ? 0 : y > -3 ? 1 : 2);
 				}
 			}
-		for (int y = 1; y <= 5; y++) block(-4, y, 3, 3);
+		for (int y = 1; y <= 5; y++) block(-4, y, -4, 3);
 		for (int x = -2; x <= 2; x++)
 			for (int z = -2; z <= 2; z++)
 				for (int y = 4; y <= 7; y++) {
 					int w = y > 5 ? 1 : 2;
 					if (Math.abs(x) > w || Math.abs(z) > w || (x == 0 && z == 0 && y < 6) || (Math.abs(x) == w && Math.abs(z) == w && rand(x, y, z) < 0.6f)) continue;
-					block(-4 + x, y, 3 + z, 4);
+					block(-4 + x, y, -4 + z, 4);
 				}
 	}
 
 	/** Blocks nearest the hole go first, crumbling from the edge. */
 	private void block(int x, int y, int z, int kind) {
 		float toward = x * 0.75f + y * 0.25f;
-		float release = 4.2f + (9 - toward) * 0.42f + 2.4f * rand(x, y + 40, z) + (kind == 4 ? -1.2f : 0);
+		float release = 4.4f + (9 - toward) * 0.55f + 2.2f * rand(x, y + 40, z) + (kind == 4 ? -2.5f : kind == 0 ? 0.8f : -0.4f);
 		island.add(new Block(x, y, z, kind, release, rand(z, y, x)));
 	}
 
@@ -61,10 +61,10 @@ public final class Director {
 	public Vector3f slot(int i) {
 		float x = Canyon.LEDGE_X, z = Canyon.LEDGE_Z;
 		if (i > 0) {
-			int ring = 1 + (i - 1) / 6;
-			float a = (i - 1) % 6 * 1.047f + 2.1f + ring * 0.5f;
-			x += (float) Math.cos(a) * 2.7f * ring;
-			z += (float) Math.sin(a) * 2.7f * ring;
+			// Side by side, so nobody lands in front of someone else's view.
+			int row = (i - 1) / 8, place = (i - 1) % 8 / 2 + 1;
+			x -= 0.6f * place + 4 * row;
+			z += (i % 2 == 0 ? -2.4f : 2.4f) * place;
 		}
 		return new Vector3f(x, canyon.ground(x, 112, z), z);
 	}
@@ -95,11 +95,11 @@ public final class Director {
 		s.black = 1 - smooth(1.2f, 4, t);
 		if (t < PULL) {
 			// Slow push in from behind and above the island.
-			float k = smooth(0, PULL, t), a = lerp(0.62f, 0.05f, k), d = lerp(34, 17, k);
-			s.camera.set(-(float) Math.cos(a) * d, lerp(5.5f, 3.4f, k), (float) Math.sin(a) * d - 1.5f);
-			Vector3f look = new Vector3f(lerp(2, 9, k), lerp(1.2f, 3.4f, k), lerp(-1, 0.4f, k));
+			float k = smooth(0, PULL, t), a = lerp(0.75f, 0.30f, k), d = lerp(36, 21, k);
+			s.camera.set(-(float) Math.cos(a) * d, lerp(4.5f, 1.7f, k), (float) Math.sin(a) * d - 1.5f);
+			Vector3f look = new Vector3f(lerp(3, 8, k), lerp(1.6f, 3.2f, k), lerp(0, 0.8f, k));
 			s.forward.set(look).sub(s.camera).normalize();
-			s.fov = lerp(44, 50, k);
+			s.fov = lerp(42, 40, k);
 			s.holeDistance = lerp(9.5f, 6.6f, k * k);
 			s.exposure = 1.1f;
 			shake(s, t, 0.0016f + 0.012f * smooth(7, PULL, t));
@@ -107,9 +107,9 @@ public final class Director {
 				float age = t - b.release;
 				float x = b.x, y = b.y - 0.5f, z = b.z, spin = 0;
 				if (age > 0) {
-					float pull = age * age * (1.1f + b.seed) + age * 0.4f;
+					float pull = age * age * (1.8f + 1.6f * b.seed) + age * 0.4f;
 					x += pull;
-					y += pull * 0.10f + (float) Math.sin(age * 1.2f + b.seed * 9) * age * 0.35f + age * 0.55f;
+					y += pull * 0.10f + (float) Math.sin(age * 1.2f + b.seed * 9) * age * 0.25f + age * (b.kind == 4 || b.kind == 3 ? 0.3f : -0.25f + 0.5f * b.seed);
 					z += pull * 0.14f + (b.seed - 0.5f) * age * 1.6f;
 					spin = age * (1 + b.seed * 2);
 					if (x > 150) continue;
@@ -127,7 +127,7 @@ public final class Director {
 			for (int i = 0; i < cast.size(); i++) {
 				Figure f = cast.get(i);
 				float gone = Math.max(0, t - PULL + 1.6f - i * 0.12f);
-				float px = i == 0 ? 1.2f : slotX(i), pz = i == 0 ? 0 : slotZ(i);
+				float px = i == 0 ? 0.5f : slotX(i), pz = i == 0 ? 0 : slotZ(i);
 				f.act = gone > 0 ? Figure.Act.LIFTED : Figure.Act.MOVE;
 				f.pos.set(px + gone * gone * 2.2f, gone * 1.1f, pz + gone * 0.3f);
 				f.vel.set(gone * 4.4f, 0, 0);
@@ -140,7 +140,7 @@ public final class Director {
 		}
 		// Through the ring: the figures ahead of us, the hole filling the frame.
 		float k = fall / 8;
-		s.holeDistance = lerp(6.6f, 1.75f, (float) Math.pow(k, 0.62));
+		s.holeDistance = lerp(6.6f, 2.7f, (float) Math.pow(k, 0.62));
 		s.camera.set(0, 0, 0);
 		s.forward.set(s.hole).lerp(new Vector3f(0.9f, -0.05f, 0.35f), 0.25f * (1 - k)).normalize();
 		float roll = 0.1f + k * k * 1.3f;
@@ -148,7 +148,7 @@ public final class Director {
 		s.fov = lerp(52, 96, k * k);
 		s.aberration = k * 1.2f;
 		s.speed = smooth(0.35f, 1, k) * 1.4f;
-		s.exposure = lerp(1.1f, 0.85f, k);
+		s.exposure = lerp(1.0f, 0.42f, smooth(0, 0.7f, k));
 		shake(s, t, 0.004f + 0.02f * k * k);
 		s.white = (float) Math.pow(smooth(0.84f, 1, k), 2);
 		Vector3f right = new Vector3f(s.forward).cross(s.up).normalize(), top = new Vector3f(right).cross(s.forward);
@@ -168,7 +168,14 @@ public final class Director {
 			m.translation(p).rotateXYZ(t * r1 * 3, t * r2 * 3, r3 * 6).scale(0.35f + 0.8f * r3);
 			s.batch("voxel").add(m, 1, smooth(18, 60, 62 - d), r1, i % 4 == 3 ? 4 : i % 4);
 		}
-		dustField(s, t, 90);
+		dustField(s, t, 60);
+		float rush = smooth(0.25f, 1, k);
+		for (int i = 0; i < 260 * rush; i++) { // light itself being dragged in
+			float r1 = rand(i, 31, 0), r2 = rand(i, 32, 0), z = 70 - (r2 * 70 + fall * 38) % 70, a = r1 * 6.283f + fall * 0.5f, rad = 2.5f + 13 * rand(i, 33, 0);
+			Vector3f p = new Vector3f(s.forward).mul(z).fma((float) Math.cos(a) * rad, right).fma((float) Math.sin(a) * rad, top);
+			float len = 3 + 12 * rush, g = rush * smooth(70, 45, z) * (0.4f + r2), blue = rand(i, 34, 0);
+			s.particle(p.x, p.y, p.z, 0.02f, s.forward.x * len, s.forward.y * len, s.forward.z * len, 0, lerp(2.4f, 0.7f, blue) * g, lerp(1.2f, 1.2f, blue) * g, lerp(0.5f, 2.6f, blue) * g, 0);
+		}
 	}
 
 	private static float slotX(int i) {
@@ -205,17 +212,17 @@ public final class Director {
 	/** Falling through storm cloud with lightning, then out of the bottom of it. */
 	private void sky(float t, float dt, Scene s, List<Figure> cast, Effects fx) {
 		float k = t - SKY, len = FLIGHT - SKY;
-		float y = 1150 - 118 * k;
+		float y = 1150 - 88 * k;
 		s.white = 1 - smooth(0, 0.7f, k);
 		float clear = smooth(3.1f, 4.4f, k);
-		s.fog = lerp(0.075f, 0.0009f, (float) Math.pow(clear, 0.35));
-		float strike = Math.max(flash(k, 0.95f), Math.max(flash(k, 1.8f), flash(k, 2.75f)));
+		s.fog = lerp(0.075f, 0.0034f, (float) Math.pow(clear, 0.35));
+		float strike = Math.max(flash(k, 0.8f), Math.max(flash(k, 1.7f), flash(k, 2.7f)));
 		s.flash = strike;
 		s.exposure = lerp(0.8f, 1, clear);
 		s.aberration = 0.25f;
 		s.speed = 0.35f * (1 - clear * 0.6f);
 		float a = lerp(2.7f, 3.6f, smooth(0, len, k));
-		s.camera.set(-40 + (float) Math.cos(a) * 4.6f, y + lerp(-0.7f, 3.3f, smooth(1.5f, 5.2f, k)), (float) Math.sin(a) * 4.6f);
+		s.camera.set(-40 + (float) Math.cos(a) * 4.6f, y + lerp(-0.9f, 2.1f, smooth(1.5f, 5.2f, k)), (float) Math.sin(a) * 4.6f);
 		s.forward.set(-39.5f, y - lerp(-0.3f, 1.1f, clear), 0).sub(s.camera).normalize();
 		s.fov = lerp(48, 66, smooth(2, 6, k));
 		shake(s, t * 2, 0.022f);
@@ -223,7 +230,7 @@ public final class Director {
 			Figure f = cast.get(i);
 			float b = i * 2.4f;
 			f.act = Figure.Act.FALL;
-			f.pos.set(-40 + (i == 0 ? 0 : (float) Math.cos(b) * (3 + i)), y - 0.7f + 0.2f * (float) Math.sin(t * 1.7f + i) - (i == 0 ? 0 : i % 3), i == 0 ? 0 : (float) Math.sin(b) * (3 + i));
+			f.pos.set(-40 + (i == 0 ? 0 : (float) Math.cos(b) * (2 + 0.5f * i)), y - 0.7f + 0.2f * (float) Math.sin(t * 1.7f + i) - (i == 0 ? 0 : i % 3), i == 0 ? 0 : (float) Math.sin(b) * (2 + 0.5f * i));
 			f.vel.set(8, -26, 0);
 			pose(f, 1.57f, false, dt, t, null);
 			f.draw(s, 0);
@@ -248,21 +255,21 @@ public final class Director {
 		return a < 0 || a > 0.7f ? 0 : (float) (Math.exp(-a * 7) * (0.6 + 0.4 * Math.cos(a * 60)));
 	}
 
-	private static final float[][] PATH = {{372, 125, 34}, {318, 96, 12}, {262, 78, 0}, {205, 73, 0}, {150, 76, 0}, {98, 84, 0}, {58, 99, -2}};
+	private static final float[][] PATH = {{26, 132, -4}, {74, 108, 6}, {122, 92, 9}, {168, 82, 4}, {216, 82, -7}, {262, 86, -4}, {306, 88, 3}, {334, 90, 5}};
 
-	/** Down the canyon, back toward the ledge, with the falling figures burning across the sky overhead. */
+	/** Down the canyon toward the sun and the broken gate, with the falling figures burning past overhead. */
 	private void flight(float t, float dt, Scene s, List<Figure> cast, Effects fx) {
 		float k = (t - FLIGHT) / (LAND - FLIGHT);
 		float u = smoother(k) * (PATH.length - 1.001f) * 0.94f + 0.03f;
 		path(u, s.camera);
 		Vector3f ahead = path(Math.min(u + 0.45f, PATH.length - 1.001f), new Vector3f());
 		s.forward.set(ahead).sub(s.camera).normalize();
-		if (k > 0.72f) s.forward.lerp(new Vector3f(Canyon.LEDGE_X, 102, Canyon.LEDGE_Z).sub(s.camera).normalize(), smooth(0.72f, 0.95f, k)).normalize();
+		if (k > 0.6f) s.forward.lerp(new Vector3f(Canyon.GATE_X, Canyon.GATE_Y + 8, Canyon.centre(Canyon.GATE_X)).sub(s.camera).normalize(), smooth(0.6f, 0.9f, k)).normalize();
 		float bank = (path(Math.min(u + 0.9f, PATH.length - 1.001f), new Vector3f()).sub(s.camera).normalize().z - s.forward.z) * 0.9f;
 		s.up.set(0, 1, Math.clamp(bank, -0.4f, 0.4f)).normalize();
 		s.fov = 72;
-		s.speed = 0.35f;
-		s.exposure = 1;
+		s.speed = 0.12f;
+		s.exposure = 1.15f;
 		shake(s, t, 0.004f);
 		fx.ambient(s.camera, dt * 2);
 		for (int i = 0; i < cast.size(); i++) {
@@ -273,7 +280,7 @@ public final class Director {
 	}
 
 	private void meteor(Scene s, int i, float k, float bright) {
-		Vector3f to = slot(i), from = new Vector3f(210 + i * 9, 330, 120 - i * 22), dir = new Vector3f(to).sub(from).normalize();
+		Vector3f to = slot(i), from = new Vector3f(330 + i * 9, 300, 60 - i * 22), dir = new Vector3f(to).sub(from).normalize();
 		for (int n = 0; n < 26; n++) {
 			float at = k - n * 0.0065f;
 			if (at < 0) break;
@@ -303,10 +310,10 @@ public final class Director {
 		float after = t - IMPACT;
 		// Time thickens for a moment on contact.
 		float k = smooth(LAND, END, t);
-		float a = lerp(0.35f, 0.9f, smooth(LAND, END - 2, t)), d = lerp(5.6f, 4.4f, k);
-		s.camera.set(ledge.x + (float) Math.cos(a) * d, ledge.y + lerp(0.45f, 1.25f, k), ledge.z + (float) Math.sin(a) * d);
+		float a = lerp(2.55f, 3.3f, smooth(LAND, END - 1, t)), d = lerp(5.2f, 4.3f, k);
+		s.camera.set(ledge.x + (float) Math.cos(a) * d, ledge.y + lerp(0.4f, 1.35f, smooth(LAND + 2, END, t)), ledge.z + (float) Math.sin(a) * d);
 		s.camera.y = Math.max(s.camera.y, canyon.ground(s.camera.x, s.camera.y + 3, s.camera.z) + 0.35f);
-		s.forward.set(ledge.x, ledge.y + lerp(1.5f, 1.15f, smooth(0, 1.2f, after)), ledge.z).sub(s.camera).normalize();
+		s.forward.set(ledge.x, ledge.y + lerp(1.05f, 1.5f, smooth(2.5f, 5, after)), ledge.z).sub(s.camera).normalize();
 		s.fov = lerp(58, 50, k);
 		s.slow = after > 0 ? 0.55f * (1 - smooth(1.2f, 2.6f, after)) : 0;
 		if (after < 0) s.flash = 0.25f * smooth(-0.5f, 0, after);
@@ -323,14 +330,14 @@ public final class Director {
 				f.teleport();
 				f.squash = 0;
 				fx.wave(at, i == 0 ? 1 : 0.5f);
-				fx.dust(at, i == 0 ? 90 : 40, 7);
+				fx.dust(at, i == 0 ? 30 : 16, 7);
 				fx.sparks(new Vector3f(at).add(0, 0.3f, 0), i == 0 ? 130 : 50, 6, 5, 2, 0.6f);
 				fx.shake(i == 0 ? 1.1f : 0.5f, 3);
 			}
 			f.act = mine < 3.1f ? Figure.Act.KNEEL : Figure.Act.MOVE;
 			f.pos.set(at);
 			f.vel.zero();
-			pose(f, 1.45f, true, dt * (1 - 0.65f * s.slow), t, canyon);
+			pose(f, 1.57f, true, dt * (1 - 0.65f * s.slow), t, canyon);
 			f.draw(s, 0);
 			float glow = (float) Math.exp(-mine * 1.6f);
 			s.light(at.x, at.y + 0.5f, at.z, 9, 7 * glow, 2.6f * glow, 0.7f * glow);

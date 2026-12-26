@@ -37,7 +37,7 @@ void main() {
     float metal = vBaked.z;
     float rough = clamp(1.0 - vBaked.w + (grime - 0.5) * 0.35, 0.16, 1.0);
     vec3 cloth = vec3(0.030, 0.026, 0.030) * weave;
-    vec3 steel = vec3(0.24, 0.235, 0.25) * mix(0.55, 1.15, grime);
+    vec3 steel = vec3(0.105, 0.10, 0.11) * mix(0.55, 1.15, grime);
     vec3 base = mix(cloth, steel, smoothstep(0.2, 0.7, metal));
     float ao = vBaked.x * vParams.x, sun = vParams.y;
 #ifndef HERO

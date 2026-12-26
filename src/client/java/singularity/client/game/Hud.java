@@ -51,11 +51,17 @@ public final class Hud {
 
 	public static void draw(GuiGraphicsExtractor g, Game game) {
 		int w = g.guiWidth(), h = g.guiHeight();
+		if (game.waiting()) { // the canyon is still being carved
+			float p = singularity.client.world.Baked.progress;
+			int half = Math.round(50 * Math.clamp(p, 0.02f, 1f));
+			g.fill(w / 2 - half, h / 2, w / 2 + half, h / 2 + 1, alpha(WHITE, 0.45f));
+			return;
+		}
 		if (game.inOpening()) {
 			float t = game.clock - Director.LAND - 2.1f;
 			if (t > 0) {
 				float a = smooth(0, 0.9f, t) * (1 - smooth(3.6f, 4.7f, t)), size = Math.min(1, w / 460f) * 1.15f;
-				spaced(g, "SINGULARITY", w / 2f, h * 0.70f, size, 5 + t * 1.6f, a);
+				spaced(g, "SINGULARITY", w / 2f, h * 0.76f, size, 5 + t * 1.6f, a);
 			}
 			float hold = game.skipProgress();
 			float show = Math.max(smooth(3, 4, game.clock) * (1 - smooth(8, 9, game.clock)) * 0.6f, hold > 0 ? 1 : 0);

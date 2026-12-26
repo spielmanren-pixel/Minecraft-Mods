@@ -128,7 +128,7 @@ public final class Baked {
 	}
 
 	private Mesh farTerrain() {
-		int rings = 110, seg = 300;
+		int rings = 150, seg = 380;
 		Mesh m = new Mesh((rings + 1) * seg, rings * seg * 6);
 		float cx = 190;
 		for (int r = 0; r <= rings; r++) {

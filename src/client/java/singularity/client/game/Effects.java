@@ -14,6 +14,7 @@ public final class Effects {
 	/** xyz, age, strength */
 	private final float[][] waves = new float[2][5];
 	public float shake;
+	Canyon canyon;
 
 	public void clear() {
 		java.util.Arrays.fill(p, 0);
@@ -34,10 +35,11 @@ public final class Effects {
 	}
 
 	public void dust(Vector3f at, int count, float power) {
+		float lit = canyon == null ? 1 : 0.3f + 0.7f * canyon.sunlight(at.x, at.y + 1, at.z, 1);
 		for (int i = 0; i < count; i++) {
 			float a = r.nextFloat() * 6.283f, s = power * (0.4f + r.nextFloat());
 			add(at.x + (float) Math.cos(a) * 0.4f, at.y + 0.15f, at.z + (float) Math.sin(a) * 0.4f, (float) Math.cos(a) * s, 0.3f + r.nextFloat() * power * 0.35f,
-				(float) Math.sin(a) * s, 0.9f + r.nextFloat() * 1.6f, 0.25f + 0.09f * power, 0.8f + 0.25f * power, 1, 0.17f, 0.12f, 0.11f);
+				(float) Math.sin(a) * s, 0.9f + r.nextFloat() * 1.6f, 0.25f + 0.09f * power, 0.5f + 0.2f * power, 1, 0.42f * lit, 0.24f * lit, 0.15f * lit + 0.03f * (1 - lit));
 		}
 	}
 
@@ -105,7 +107,7 @@ public final class Effects {
 			}
 			float fade = smoke ? Math.min(1, t * 9) * (1 - t) * (1 - t) : Math.min(1, t * 12) * (1 - t);
 			float size = p[o + 8] + p[o + 9] * (float) Math.sqrt(t);
-			if (smoke) s.particle(p[o], p[o + 1], p[o + 2], size, 0, 0, 0, 1, p[o + 11] * fade, p[o + 12] * fade, p[o + 13] * fade, fade * 0.55f);
+			if (smoke) s.particle(p[o], p[o + 1], p[o + 2], size, 0, 0, 0, 1, p[o + 11] * fade * 0.6f, p[o + 12] * fade * 0.6f, p[o + 13] * fade * 0.6f, fade * 0.4f);
 			else {
 				float k = heavy ? 0.035f : 0.02f;
 				float fast = p[o + 3] * p[o + 3] + p[o + 4] * p[o + 4] + p[o + 5] * p[o + 5] > 1.5f ? k : 0;

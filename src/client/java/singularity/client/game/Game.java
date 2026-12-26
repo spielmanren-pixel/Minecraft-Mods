@@ -27,6 +27,7 @@ public final class Game implements Rocks.Events {
 	private static Game current;
 	/** Survives between worlds: the GPU copy of the canyon is the same for all of them. */
 	private static Renderer renderer;
+	private static boolean rehearsed;
 
 	private final Minecraft mc = Minecraft.getInstance();
 	public final Scene scene = new Scene();
@@ -293,6 +294,14 @@ public final class Game implements Rocks.Events {
 			renderer.render(scene, main);
 			return;
 		}
+		if (!rehearsed) {
+			rehearsed = true;
+			renderer.setScale(scale);
+			renderer.rehearse(main);
+			scene.mode = Scene.Mode.BLACK;
+			renderer.render(scene, main);
+			return;
+		}
 		if (world == null) begin();
 		if (!readySent && mc.gui.screen() == null && ClientPlayNetworking.canSend(Net.Act.TYPE)) {
 			readySent = true;
@@ -312,6 +321,7 @@ public final class Game implements Rocks.Events {
 	private void begin() {
 		world = Baked.start().join();
 		canyon = world.canyon;
+		fx.canyon = canyon;
 		rocks = new Rocks(world);
 		director = new Director(canyon);
 		hero = new Hero(mc.player.getId(), canyon);
@@ -351,14 +361,40 @@ public final class Game implements Rocks.Events {
 
 	private static final int JUMP = 0, SHIFT = 1, ATTACK = 2, USE = 3, HOLE = 4, SLOW = 5;
 
-	private void input() {
+	private final int[] seen = new int[8];
+	private final boolean[] tapped = new boolean[8];
+
+	private KeyMapping[] keys() {
 		var o = mc.options;
-		KeyMapping[] keys = {o.keyJump, o.keyShift, o.keyAttack, o.keyUse, o.keyDrop, o.keySwapOffhand};
+		return new KeyMapping[] {o.keyJump, o.keyShift, o.keyAttack, o.keyUse, o.keyDrop, o.keySwapOffhand};
+	}
+
+	/** Keys are read every frame for speed. */
+	private void input() {
+		KeyMapping[] keys = keys();
 		boolean free = mc.gui.screen() == null;
 		for (int i = 0; i < keys.length; i++) {
-			boolean d = free && keys[i].isDown();
-			hit[i] = d && !down[i];
+			boolean d = free && keys[i].isDown(), fresh = d && !down[i];
+			if (fresh) seen[i]++;
+			hit[i] = fresh || tapped[i];
+			tapped[i] = false;
 			down[i] = d;
+		}
+	}
+
+	/** Once per tick: catches taps so short that they began and ended between two frames. */
+	public void clicks() {
+		KeyMapping[] keys = keys();
+		for (int i = 0; i < keys.length; i++) {
+			while (keys[i].consumeClick()) {
+				if (seen[i] > 0) {
+					seen[i]--;
+					continue;
+				}
+				tapped[i] = true;
+				down[i] = keys[i].isDown();
+			}
+			seen[i] = 0;
 		}
 	}
 

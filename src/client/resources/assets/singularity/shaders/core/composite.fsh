@@ -72,7 +72,7 @@ void main() {
     col = tonemap(col * 1.25);
     // Teal shadows, warm highlights.
     float l2 = dot(col, vec3(0.33));
-    col += mix(vec3(-0.004, 0.006, 0.018), vec3(0.018, 0.004, -0.014), smoothstep(0.1, 0.65, l2)) * (1.0 - Grade2.x);
+    col += mix(vec3(-0.004, 0.006, 0.018), vec3(0.018, 0.004, -0.014), smoothstep(0.1, 0.65, l2)) * (1.0 - Grade2.x) * min(1.0, l2 * 9.0);
     col = pow(max(col, 0.0), vec3(1.0 / 2.2));
     col = mix(col, vec3(1.0, 0.985, 0.96), Grade.w);
     col *= 1.0 - Grade.x;

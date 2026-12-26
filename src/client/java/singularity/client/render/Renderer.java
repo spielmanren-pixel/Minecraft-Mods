@@ -157,6 +157,21 @@ public final class Renderer {
 		return terrain.size() == world.terrain.size();
 	}
 
+	/** Draws one of everything out of sight, so no shader has to compile in the middle of a shot. */
+	public void rehearse(RenderTarget main) {
+		Scene s = new Scene();
+		Matrix4f far = new Matrix4f().translation(0, -500, 0);
+		for (String mesh : new String[] {"hero/head", "voxel", "monolith", "rock/0"}) s.batch(mesh).add(far, 1, 1, 1, 0);
+		for (Scene.Mode mode : new Scene.Mode[] {Scene.Mode.SPACE, Scene.Mode.WORLD}) {
+			s.mode = mode;
+			s.camera.set(0, 110, 0);
+			s.particleFloats = 0;
+			s.particle(0, -500, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0);
+			if (s.cloth.indices == 0) Cloth.sample(s.cloth);
+			render(s, main);
+		}
+	}
+
 	private static Mesh tuft() {
 		Mesh m = new Mesh(64, 128);
 		for (int b = 0; b < 7; b++) {

@@ -10,6 +10,7 @@ public final class Cloth {
 	private static final float REST_Y = 0.088f;
 	private final float[] p = new float[W * H * 3], q = new float[W * H * 3];
 	private final Vector3f a = new Vector3f(), b = new Vector3f();
+	private final Vector3f origin = new Vector3f(), moved = new Vector3f();
 	private boolean started;
 
 	/** Collected vertices and indices of every cloak in view. */
@@ -31,6 +32,14 @@ public final class Cloth {
 	public void step(Matrix4f torso, Matrix4f pelvis, Vector3f wind, float time, float dt, Canyon ground) {
 		int steps = Math.clamp((int) Math.ceil(dt / 0.009f), 1, 5);
 		float h = Math.min(dt, 0.045f) / steps;
+		// Carry the sheet along with the body; the passing air alone decides how it trails.
+		torso.getTranslation(moved).sub(origin);
+		for (int n = 0; n < W * H; n++) {
+			p[n * 3] += moved.x; p[n * 3 + 1] += moved.y; p[n * 3 + 2] += moved.z;
+			q[n * 3] += moved.x; q[n * 3 + 1] += moved.y; q[n * 3 + 2] += moved.z;
+		}
+		origin.add(moved);
+		float flap = 3 + 4.5f * wind.length();
 		for (int s = 0; s < steps; s++) {
 			for (int i = 0; i < W; i++) { // pinned row wraps around the shoulders and collar
 				float u = i / (W - 1f) * 2 - 1;
@@ -54,7 +63,8 @@ public final class Cloth {
 				float gust = (float) (Math.sin(time * 3.1 + x * 2.3 + z * 1.9) + 0.6 * Math.sin(time * 7.3 + n * 0.9));
 				float vx = (x - q[o]) / h, vy = (y - q[o + 1]) / h, vz = (z - q[o + 2]) / h;
 				float drag = 4.2f;
-				float ax = (wind.x * (1 + 0.28f * gust) - vx) * drag, ay = -9.8f + (wind.y + 0.6f * gust - vy) * drag * 0.8f, az = (wind.z * (1 + 0.28f * gust) - vz) * drag + gust * 1.5f;
+				float side = (float) Math.sin(time * 5.1 + n % W * 0.55 + n / W * 0.4) * n / (W * H);
+				float ax = (wind.x * (1 + 0.28f * gust) - vx) * drag + side * flap, ay = -9.8f + (wind.y + 0.6f * gust - vy) * drag * 0.8f, az = (wind.z * (1 + 0.28f * gust) - vz) * drag + gust * 1.5f + side * flap * 0.8f;
 				q[o] = x; q[o + 1] = y; q[o + 2] = z;
 				p[o] = x + clamp(vx + ax * h) * h;
 				p[o + 1] = y + clamp(vy + ay * h) * h;
@@ -112,6 +122,14 @@ public final class Cloth {
 				set(p, n, b);
 			}
 		}
+	}
+
+	/** A degenerate scrap, only there to be drawn once. */
+	static void sample(Out out) {
+		out.floats = 15;
+		out.indices = 3;
+		out.i[1] = 1;
+		out.i[2] = 2;
 	}
 
 	public void emit(Out out, float ao, float sun) {

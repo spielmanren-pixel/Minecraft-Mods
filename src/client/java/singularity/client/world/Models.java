@@ -74,13 +74,13 @@ public final class Models {
 		float[][] cuts = new float[11][4];
 		for (int i = 0; i < cuts.length; i++) {
 			float a = rand(seed, i, 1) * 6.283f, b = rand(seed, i, 2) * 2 - 1, r = (float) Math.sqrt(1 - b * b);
-			cuts[i] = new float[] {(float) Math.cos(a) * r, b, (float) Math.sin(a) * r, 0.62f + 0.3f * rand(seed, i, 3)};
+			cuts[i] = new float[] {(float) Math.cos(a) * r, b, (float) Math.sin(a) * r, 0.5f + 0.34f * rand(seed, i, 3)};
 		}
 		float s = seed * 13.7f;
 		return sculpt((x, y, z) -> {
 			float d = 1 - len(x, y * 1.15f, z);
 			for (float[] c : cuts) d = Math.min(d, c[3] - (x * c[0] + y * c[1] + z * c[2]));
-			return d + 0.2f * fbm(x * 1.7f + s, y * 1.7f, z * 1.7f, 3) + 0.05f * n3(x * 6 + s, y * 6, z * 6);
+			return d + 0.24f * fbm(x * 1.7f + s, y * 1.7f, z * 1.7f, 3) + 0.05f * n3(x * 6 + s, y * 6, z * 6);
 		}, (x, y, z, o) -> o[3] = 0.3f, -1.15f, -1.1f, -1.15f, 1.15f, 1.1f, 1.15f, 0.12f);
 	}
 

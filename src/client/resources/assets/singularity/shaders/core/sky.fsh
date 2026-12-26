@@ -30,6 +30,7 @@ void main() {
     col += stars(dir) * smoothstep(0.55, 0.95, g) * 0.6;
     col += vec3(1.0, 0.42, 0.16) * pow(g, 7.0) * 0.55 * HoleUp.w;
     col = mix(col, h.rgb + col * h.a, edge);
+    col = mix(col, stormColour(view), storm());
 #endif
     fragColor = vec4(col, 9000.0);
 }

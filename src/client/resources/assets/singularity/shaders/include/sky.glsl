@@ -34,18 +34,34 @@ vec3 ambient(vec3 normal) {
 
 const vec3 SUN_COLOUR = vec3(1.0, 0.50, 0.23);
 
+/** Inside the storm: rags of cloud rushing up past the viewer, lit from within by lightning. */
+float storm() { return smoothstep(0.004, 0.05, Sky.w); }
+vec3 stormColour(vec3 dir) {
+    float a = atan(dir.z, dir.x) / 6.2831853, y = dir.y / (0.25 + length(dir.xz));
+    float n = texture(NoiseTex, vec2(a * 2.0, y * 0.22 + TIME * -0.55)).r * 0.6 + texture(NoiseTex, vec2(a * 5.0 + 0.3, y * 0.5 + TIME * -1.3)).g * 0.4;
+    float cells = texture(NoiseTex, vec2(a * 3.0 + 0.7, y * 0.3 + TIME * -0.25)).b;
+    vec3 c = mix(vec3(0.018, 0.024, 0.045), vec3(0.13, 0.12, 0.19), n * n * 1.6) * (0.75 + 0.5 * dir.y);
+    c += vec3(0.5, 0.24, 0.12) * pow(sat(dot(dir, Hole.xyz)), 5.0) * 0.5 * n;
+    return c + Sky.y * vec3(0.75, 0.85, 1.5) * (0.25 + 2.6 * pow(n, 3.0) + 1.5 * smoothstep(0.55, 0.9, cells));
+}
+
 vec3 fogged(vec3 colour, vec3 pos) {
     vec3 v = pos - Cam.xyz;
     float d = length(v);
+    float inStorm = storm();
+    if (inStorm > 0.0) return mix(colour, stormColour(v / max(d, 1e-3)), (1.0 - exp(-d * 0.03)) * inStorm);
     vec3 dir = v / max(d, 1e-3);
     float avgY = max(0.0, (pos.y + Cam.y) * 0.5 - 60.0);
     float haze = d * Sky.w * exp(-avgY * 0.011);
     float mistN = texture(NoiseTex, pos.xz * 0.006 + TIME * vec2(0.004, 0.0015)).r;
     float mist = sat((72.0 - pos.y) / 12.0) * mistN * mistN * min(d, 160.0) * 0.0075;
+    haze += d * 0.0012 * sat((Cam.y - 220.0) / 200.0); // from the air
     float f = 1.0 - exp(-haze - mist);
     vec3 fogDir = normalize(vec3(dir.x, max(dir.y, 0.0) * 0.5 + 0.035, dir.z));
-    vec3 fog = skyColour(fogDir, 5.0) * 0.72;
+    vec3 fog = skyColour(fogDir, 6.0) * 0.72;
+    fog = mix(fog, dot(fog, vec3(0.3, 0.55, 0.15)) * vec3(1.22, 0.92, 0.86), 0.7);
     float toSun = max(dot(dir, normalize(vec3(Sun.x, 0.06, Sun.z))), 0.0);
+    fog *= mix(1.0, 0.3, sat(-dir.y * 2.2)); // looking down, away from the bright horizon
     fog += SUN_COLOUR * (0.55 * pow(toSun, 6.0) + 0.9 * pow(toSun, 40.0)) * Sun.w * 0.16;
     return mix(colour, fog, sat(f));
 }

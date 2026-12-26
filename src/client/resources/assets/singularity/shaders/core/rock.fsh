@@ -115,7 +115,7 @@ void main() {
     col += SUN_COLOUR * Sun.w * nl * sun * occ.x * specular(n, V, Sun.xyz, rough) * mix(0.25, 1.0, wet);
     col += skyColour(vec3(R.x, abs(R.y) + 0.05, R.z), 6.0) * fres * ao * ao * mix(0.12, 0.75, wet) * occ.y;
     col += pointLights(vPos, n, V, alb, mix(0.1, 0.8, wet));
-    col += alb * shockGlow(vPos) * 4.0;
+    col += alb * shockGlow(vPos) * 1.8;
 #ifdef INSTANCED
     // Seams glow while held by gravity.
     float seam = smoothstep(0.5, 0.2, surf) + 0.25 * pow(1.0 - sat(dot(n, V)), 2.0);
