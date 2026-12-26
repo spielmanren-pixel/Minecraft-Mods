@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "gravitygauntlet",
+	"version": "${version}",
+	"name": "Gravity Gauntlet",
+	"description": "One glove. Rip up blocks, mobs and friends, then orbit, smash, surf and hurl them.",
+	"authors": ["Gravity Gauntlet contributors"],
+	"icon": "assets/gravitygauntlet/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.gravity.Gravity"],
+		"client": ["dev.gravity.client.GravityClient"]
+	},
+	"mixins": [
+		"gravitygauntlet.mixins.json",
+		{ "config": "gravitygauntlet.client.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

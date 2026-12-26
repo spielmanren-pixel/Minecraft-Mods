@@ -1,0 +1,22 @@
+{
+	"parent": "gravitygauntlet:throw",
+	"display": {
+		"icon": {
+			"id": "minecraft:slime_block"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.bowling.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.bowling.description"
+		},
+		"frame": "task",
+		"show_toast": false,
+		"announce_to_chat": false
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

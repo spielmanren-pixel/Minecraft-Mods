@@ -1,0 +1,22 @@
+{
+	"parent": "gravitygauntlet:meteor",
+	"display": {
+		"icon": {
+			"id": "minecraft:firework_rocket"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.style.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.style.description"
+		},
+		"frame": "challenge",
+		"show_toast": false,
+		"announce_to_chat": false
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

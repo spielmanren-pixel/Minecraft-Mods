@@ -1,0 +1,22 @@
+{
+	"parent": "gravitygauntlet:zip",
+	"display": {
+		"icon": {
+			"id": "minecraft:fire_charge"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.meteor.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.meteor.description"
+		},
+		"frame": "goal",
+		"show_toast": false,
+		"announce_to_chat": false
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

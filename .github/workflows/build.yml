@@ -1,0 +1,32 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      # Maven Central turns away fresh machines that ask for too much at once. Only the downloads are retried, never the tests.
+      - name: Download libraries
+        run: |
+          for wait in 30 60 120 0; do
+            ./gradlew --max-workers=2 gametestClasses && ./gradlew --max-workers=2 build --dry-run && exit 0
+            sleep $wait
+          done
+          exit 1
+      - run: ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gravity-gauntlet
+          path: build/libs/

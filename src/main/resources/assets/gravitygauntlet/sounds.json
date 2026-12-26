@@ -1,0 +1,73 @@
+{
+	"grab": {
+		"subtitle": "subtitles.gravitygauntlet.grab",
+		"sounds": [
+			{
+				"name": "minecraft:block.amethyst_block.resonate",
+				"type": "event",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		]
+	},
+	"catch": {
+		"subtitle": "subtitles.gravitygauntlet.catch",
+		"sounds": [
+			"gravitygauntlet:catch_1"
+		]
+	},
+	"throw": {
+		"subtitle": "subtitles.gravitygauntlet.throw",
+		"sounds": [
+			"gravitygauntlet:throw_1"
+		]
+	},
+	"hit": {
+		"subtitle": "subtitles.gravitygauntlet.hit",
+		"sounds": [
+			"gravitygauntlet:hit_1"
+		]
+	},
+	"slam": {
+		"subtitle": "subtitles.gravitygauntlet.slam",
+		"sounds": [
+			"gravitygauntlet:slam_1"
+		]
+	},
+	"push": {
+		"subtitle": "subtitles.gravitygauntlet.push",
+		"sounds": [
+			"gravitygauntlet:push_1"
+		]
+	},
+	"surf": {
+		"subtitle": "subtitles.gravitygauntlet.surf",
+		"sounds": [
+			"gravitygauntlet:surf_1"
+		]
+	},
+	"level_up": {
+		"subtitle": "subtitles.gravitygauntlet.level_up",
+		"sounds": [
+			"gravitygauntlet:level_up_1"
+		]
+	},
+	"zip": {
+		"subtitle": "subtitles.gravitygauntlet.zip",
+		"sounds": [
+			"gravitygauntlet:zip_1"
+		]
+	},
+	"black_hole": {
+		"subtitle": "subtitles.gravitygauntlet.black_hole",
+		"sounds": [
+			"gravitygauntlet:black_hole_1"
+		]
+	},
+	"nova": {
+		"subtitle": "subtitles.gravitygauntlet.nova",
+		"sounds": [
+			"gravitygauntlet:nova_1"
+		]
+	}
+}
