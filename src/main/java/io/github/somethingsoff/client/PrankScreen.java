@@ -354,21 +354,22 @@ public final class PrankScreen extends Screen {
 		list = addRenderableWidget(new PrankList(this, minecraft, width, bottom - top, top));
 		int y = height - 26 - 18;
 		int each = (wide - 12) / 5;
+		boolean small = each < 70;
 		Press[] buttons = {
 				new Press("Do it", () -> withPicked(this::perform)).colour(Look.GREEN).tip("Or double click one in the list"),
-				new Press("Keep trying", () -> withPicked(p -> {
+				new Press(small ? "Wait" : "Keep trying", () -> withPicked(p -> {
 					String target = who;
 					ask(server -> Panel.keepTrying(server, p.id(), target));
 				})).tip("Does it as soon as it's possible, within 10 minutes. For ones that need, say, a sign or rain"),
-				new Press(() -> picked != null && state.stars().contains(picked.id()) ? "\u2605 Favourite" : "\u2606 Favourite", () -> withPicked(this::star)),
+				new Press(() -> picked != null && state.stars().contains(picked.id()) ? (small ? "\u2605 Keep" : "\u2605 Favourite") : small ? "\u2606 Keep" : "\u2606 Favourite", () -> withPicked(this::star)),
 				new Press(() -> picked != null && state.banned().contains(picked.id()) ? "Allow again" : "Never pick",
 						() -> withPicked(p -> command((state.banned().contains(p.id()) ? "allow " : "never ") + p.id()))).tip("Random pranks won't use it"),
-				onlyStars ? new Press("Play them all", () -> {
+				onlyStars ? new Press(small ? "Play all" : "Play them all", () -> {
 					List<String> ids = found.stream().limit(30).map(Prank::id).toList();
 					String target = who;
 					ask(server -> Panel.playAll(server, ids, target, 15));
 				}).colour(Look.level(4)).tip("The list, one after another, 15 seconds apart")
-						: new Press("Any of these", this::anyOfThese).colour(Look.level(2)).tip("Picks one from the list for you")};
+						: new Press(small ? "Any" : "Any of these", this::anyOfThese).colour(Look.level(2)).tip("Picks one from the list for you")};
 		for (int i = 0; i < 5; i++) {
 			addRenderableWidget(buttons[i].at(6 + i * (each + 3), y, each, 16));
 		}
@@ -444,7 +445,7 @@ public final class PrankScreen extends Screen {
 	private void people() {
 		rows.row().add(1, new Press("Pranks on for everyone", () -> command("on all")).colour(Look.GREEN))
 				.add(1, new Press("Off for everyone", () -> command("off all")).colour(Look.RED));
-		rows.row(14).add(3, words("")).add(1.1F, new Rows.Words(() -> "Pranked", Look.DIM)).add(1.6F, new Rows.Words(() -> "Level", Look.DIM)).add(4.1F, words(""));
+		rows.row(14).add(3, words("")).add(1.1F, new Rows.Words(() -> "Pranks", Look.DIM)).add(1.6F, new Rows.Words(() -> "Level", Look.DIM)).add(4.1F, words(""));
 		for (Panel.Person p : state.people()) {
 			UUID id = p.id();
 			rows.row(28).add(3, new Rows.Words(() -> p.name() + (p.host() ? " (you)" : ""), Look.WHITE).face(id).under(() -> about(person(id))))
@@ -548,12 +549,12 @@ public final class PrankScreen extends Screen {
 	}
 
 	private void history() {
-		rows.title("How often friends notice");
+		rows.title("How often friends notice (aiming for 10, 20, 30, 50, 100%)");
 		Rows.Row report = rows.row(26);
 		for (int i = 1; i <= 5; i++) {
 			int level = i;
-			report.add(1, new Rows.Words(() -> "Level " + level + ": " + (state.done().get(level) == 0 ? "-" : Math.round(100.0 * state.noticed().get(level) / state.done().get(level)) + "%"), Look.WHITE)
-					.under(() -> state.done().get(level) + " done, aim " + Panel.AIM.get(level) + "%"));
+			report.add(1, new Rows.Words(() -> "Level " + level, Look.WHITE).under(() -> state.done().get(level) == 0 ? "none yet"
+					: Math.round(100.0 * state.noticed().get(level) / state.done().get(level)) + "% of " + state.done().get(level)));
 		}
 		rows.title("What's happened");
 		if (state.log().isEmpty()) {
