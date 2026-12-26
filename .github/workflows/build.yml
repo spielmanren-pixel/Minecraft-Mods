@@ -1,5 +1,8 @@
 name: build
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
@@ -17,6 +20,11 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
+      # Loom 1.20.2 can crash while downloading several Minecraft jars at once
+      # ("operation has not been started"). Finished jars are kept, so a second
+      # pass has only one left to download and can't hit it.
+      - name: Download Minecraft
+        run: ./gradlew help || ./gradlew help
       - run: ./gradlew build
       - uses: actions/upload-artifact@v4
         with:
@@ -39,6 +47,11 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
+      # Loom 1.20.2 can crash while downloading several Minecraft jars at once
+      # ("operation has not been started"). Finished jars are kept, so a second
+      # pass has only one left to download and can't hit it.
+      - name: Download Minecraft
+        run: ./gradlew help || ./gradlew help
       - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
       - run: xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest
         timeout-minutes: 15
