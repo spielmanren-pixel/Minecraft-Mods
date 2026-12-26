@@ -98,6 +98,15 @@ public final class Director {
 		OPENING_GATE[14] = new Cue(4.95f, "toll", 0.8f, 0.62f);
 	}
 
+	/** How many sounds a scene has: 0 is the opening, 9 the ending, the rest as in {@link #moment}. */
+	public static int cues(int scene) {
+		return sheet(scene).length;
+	}
+
+	private static Cue[] sheet(int scene) {
+		return scene == 0 ? OPENING : scene == 9 ? FINALE : scene == 7 ? ARRIVING : scene == 8 ? OPENING_GATE : scene == FALL ? FALLING : TOLLING;
+	}
+
 	private static void play(Cue[] cues, float from, float to, Audio audio) {
 		if (to - from > 1) return; // the clock was moved: do not play everything that was missed
 		for (Cue c : cues) if (from < c.at && to >= c.at) audio.cue(c.name, c.volume, c.pitch);
@@ -440,8 +449,7 @@ public final class Director {
 		if (kind != momentKind || k < lastMoment) lastMoment = -0.001f;
 		momentKind = kind;
 		boolean cut = lastMoment < 0;
-		Cue[] cues = kind == 7 ? ARRIVING : kind == 8 ? OPENING_GATE : kind == FALL ? FALLING : TOLLING;
-		play(cues, lastMoment, k, audio);
+		play(sheet(kind), lastMoment, k, audio);
 		s.bars = smooth(0, 0.35f, k) * (1 - smooth(length - 0.4f, length, k));
 		s.up.set(0, 1, 0);
 		s.speed = s.aberration = 0;

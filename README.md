@@ -61,7 +61,7 @@ The mod lowers its rendering resolution when frames take too long and raises it 
 Needs JDK 25.
 
 - `gradle build` makes `build/libs/bellbreaker-2.0.0.jar`.
-- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `idle` (what the game tells someone who does nothing), `scenes` (`-Pshots=1,7` are the stages whose scene to play), `ending` (which also leaves the world and comes back) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
+- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `sounds` (plays the opening and ending through and checks every sound cue), `idle` (what the game tells someone who does nothing), `scenes` (`-Pshots=1,7` are the stages whose scene to play), `ending` (which also leaves the world and comes back) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
 - `tools/make_audio.py` and `tools/make_textures.py` recreate the sounds and textures.
 
 ## Credits

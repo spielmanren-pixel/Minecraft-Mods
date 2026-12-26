@@ -52,6 +52,10 @@ public final class ExperienceTest implements FabricClientGameTest {
 				look(context, world);
 				return;
 			}
+			if (System.getProperty("bellbreaker.part", "").equals("sounds")) {
+				sounds(context, world);
+				return;
+			}
 			if (System.getProperty("bellbreaker.part", "").equals("idle")) {
 				idle(context, world);
 				return;
@@ -119,6 +123,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 			int stage = (int) v[0];
 			if (!only.isBlank() && !java.util.List.of(only.split(",")).contains("" + stage)) continue;
 			stand(context, v[1], 4, -90, 0);
+			int before = context.computeOnClient(mc -> Game.get().audio.cuesPlayed);
 			stage(context, world, stage);
 			for (int i = 2; i < v.length; i++) {
 				float at = v[i];
@@ -127,6 +132,9 @@ public final class ExperienceTest implements FabricClientGameTest {
 				context.takeScreenshot("scene_" + stage + "_" + at);
 			}
 			context.waitFor(mc -> Game.get().moment() == 0, 200);
+			int played = context.computeOnClient(mc -> Game.get().audio.cuesPlayed) - before, want = bellbreaker.client.game.Director.cues(stage);
+			System.out.println("[sound] scene " + stage + " played " + played + " of " + want);
+			check(played >= want, "every sound of the scene plays");
 			check(context.computeOnClient(mc -> Game.get().health()) >= 5, "nobody is hurt during a scene");
 			context.waitTicks(15);
 			context.takeScreenshot("scene_" + stage + "_after");
@@ -139,11 +147,16 @@ public final class ExperienceTest implements FabricClientGameTest {
 				w.core = 1;
 				SharedWorld.story.sac(6);
 			});
+			int fallen = context.computeOnClient(mc -> Game.get().audio.cuesPlayed);
 			context.waitFor(mc -> Game.get().moment() != 0, 100);
 			for (float at : new float[] {0.8f, 1.6f, 3.4f, 5.6f}) {
 				context.waitFor(mc -> Game.get().foes.dying >= at, 200);
 				context.takeScreenshot("scene_fall_" + at);
 			}
+			context.waitFor(mc -> Game.get().moment() == 0, 200);
+			int fall = context.computeOnClient(mc -> Game.get().audio.cuesPlayed) - fallen;
+			System.out.println("[sound] the fall played " + fall + " of " + bellbreaker.client.game.Director.cues(70));
+			check(fall >= bellbreaker.client.game.Director.cues(70) - 1, "every sound of the fall plays");
 			context.waitFor(mc -> Game.get().stage == 8, 200);
 		}
 		if (!only.isBlank() && !only.startsWith("1")) return;
@@ -171,6 +184,25 @@ public final class ExperienceTest implements FabricClientGameTest {
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	/** Watches the opening and the ending without touching anything: every sound in their cue sheets has to play. */
+	private static void sounds(ClientGameTestContext context, TestSingleplayerContext world) {
+		context.getInput().resizeWindow(320, 180);
+		context.waitFor(mc -> Game.get().playing(), 20 * 60);
+		int opening = context.computeOnClient(mc -> Game.get().audio.cuesPlayed);
+		System.out.println("[sound] opening played " + opening + " of " + bellbreaker.client.game.Director.cues(0));
+		check(opening >= bellbreaker.client.game.Director.cues(0), "every sound of the opening plays");
+		stage(context, world, 8);
+		context.waitFor(mc -> Game.get().stageAge > 1 && Game.get().moment() == 0, 300);
+		stand(context, 396, 0, -90, 0);
+		context.waitFor(mc -> Game.get().finale >= 0, 100);
+		int before = context.computeOnClient(mc -> Game.get().audio.cuesPlayed);
+		context.waitFor(mc -> Game.get().finale < 0, 20 * 45);
+		int ending = context.computeOnClient(mc -> Game.get().audio.cuesPlayed) - before;
+		System.out.println("[sound] gate played " + (before - opening) + " of " + bellbreaker.client.game.Director.cues(8) + ", ending " + ending + " of " + bellbreaker.client.game.Director.cues(9));
+		check(before - opening >= bellbreaker.client.game.Director.cues(8), "every sound of the gate plays");
+		check(ending >= bellbreaker.client.game.Director.cues(9) - 1, "every sound of the ending plays");
 	}
 
 	private static void fast(ClientGameTestContext context, TestSingleplayerContext world) {

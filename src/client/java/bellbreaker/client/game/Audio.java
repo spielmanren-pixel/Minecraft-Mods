@@ -74,7 +74,11 @@ public final class Audio {
 
 	private final java.util.List<Cue> cues = new java.util.ArrayList<>();
 
+	/** How many scene sounds have been started, for tests. */
+	public int cuesPlayed;
+
 	public void cue(String name, float volume, float pitch) {
+		cuesPlayed++;
 		log("scene", name, volume);
 		Cue c = new Cue(name, Math.min(volume, 1), pitch);
 		cues.removeIf(AbstractTickableSoundInstance::isStopped);
