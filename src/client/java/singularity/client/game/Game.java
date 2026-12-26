@@ -226,7 +226,7 @@ public final class Game implements Rocks.Events {
 			}
 			case Net.Act.RETURN -> {
 				if (mc.player == null || a.target() != mc.player.getId()) return;
-				hero.reset(p);
+				hero.reset(beside(p));
 				pain = 0;
 				guard = 1.5f;
 				played = Math.min(played, 1.6f);
@@ -498,7 +498,15 @@ public final class Game implements Rocks.Events {
 
 	/** Side by side on the ledge, or wherever the journey had got to. */
 	private Vector3f start() {
-		return stage < 1 ? director.slot(slotOf(mc.player.getId())) : canyon.checkpoint(stage);
+		return stage < 1 ? director.slot(slotOf(mc.player.getId())) : beside(canyon.checkpoint(stage));
+	}
+
+	/** A place of one's own next to a checkpoint, so that nobody comes back inside somebody else. */
+	private Vector3f beside(Vector3f at) {
+		int slot = slotOf(mc.player.getId());
+		if (slot == 0) return at;
+		float a = slot * 2.4f, far = 1.5f + 0.25f * slot, x = at.x + far * (float) Math.cos(a), z = at.z + far * (float) Math.sin(a), y = canyon.ground(x, at.y + 1.5f, z);
+		return Math.abs(y - at.y) > 1.2f || canyon.density(x, y + 1, z) > -0.4f ? at : new Vector3f(x, y, z);
 	}
 
 	/** Trades sharpness for smoothness: drops resolution quickly when frames run long, climbs back carefully. */
