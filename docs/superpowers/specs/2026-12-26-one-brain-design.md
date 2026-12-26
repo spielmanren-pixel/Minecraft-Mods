@@ -57,7 +57,7 @@ world does not pause while they are open.
 
 ## Menu
 
-The host opens it with a key (default `O`). It has three tabs.
+The host opens it with a key (default `B`). It has three tabs.
 
 **Main**
 

@@ -85,6 +85,9 @@ public class FriendCheck implements FabricClientGameTest {
 		expect("the friend is on the seat", s -> friend(s).getVehicle() instanceof Seat);
 		expect("the friend's eyes are the body's eyes", s -> friend(s).getEyePosition().distanceTo(host(s).getEyePosition()) < 0.1);
 		expect("the inventory is shared", s -> friend(s).getInventory().getItem(0).isEmpty());
+		// Minecraft ignores the first movement in a new window.
+		press("mousemove_relative", "5", "0");
+		context.waitTicks(5);
 		float yaw = server.computeOnServer(s -> host(s).getYRot());
 		press("mousemove_relative", "300", "0");
 		context.waitTicks(20);

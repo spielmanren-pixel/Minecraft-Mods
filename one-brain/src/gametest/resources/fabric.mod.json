@@ -4,6 +4,7 @@
 	"version": "1.0.0",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-client-gametest": ["dev.onebrain.FriendCheck"]
+		"fabric-gametest": ["dev.onebrain.BodyTests"],
+		"fabric-client-gametest": ["dev.onebrain.FriendCheck", "dev.onebrain.client.MenuCheck"]
 	}
 }

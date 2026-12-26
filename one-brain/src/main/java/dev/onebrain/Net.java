@@ -162,6 +162,7 @@ public final class Net {
 		public Settings settings = new Settings();
 		public List<Person> people = new ArrayList<>();
 		public String said = "";
+		public List<ReportCard.Award> awards = new ArrayList<>();
 
 		public static Facts read(String json) {
 			Facts facts = GSON.fromJson(json, Facts.class);
@@ -214,7 +215,7 @@ public final class Net {
 			return;
 		}
 		if (!boss(player)) {
-			status(player, "Only the host can change things");
+			status(player, Commands.ONLY_HOST);
 			return;
 		}
 		MinecraftServer server = player.level().getServer();
@@ -298,6 +299,7 @@ public final class Net {
 		facts.boss = boss(player);
 		facts.settings = game != null ? game.settings() : kept();
 		facts.said = said;
+		facts.awards = Game.awards();
 		for (ServerPlayer p : player.level().getServer().getPlayerList().getPlayers()) {
 			if (p != player || game != null) {
 				facts.people.add(new Person(p.getStringUUID(), p.getPlainTextName(), has(p, State.TYPE), game != null && game.players().contains(p.getUUID())));

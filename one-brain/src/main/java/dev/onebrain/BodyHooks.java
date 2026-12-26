@@ -2,6 +2,7 @@ package dev.onebrain;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.HitResult;
 
 public final class BodyHooks {
 	private BodyHooks() {
@@ -13,10 +14,16 @@ public final class BodyHooks {
 		}
 	}
 
-	/** The body's own game reports its swings and hits like anyone's. */
-	public static void swung(ServerPlayer player, boolean hit) {
+	public static void hit(ServerPlayer player) {
 		if (Game.isBody(player)) {
-			Game.current().onSwing(hit);
+			Game.current().onHit();
+		}
+	}
+
+	/** Every arm swing arrives here, mining included. Only swings at thin air are misses. */
+	public static void punched(ServerPlayer player) {
+		if (Game.isBody(player)) {
+			Game.current().onPunch(player.pick(player.blockInteractionRange(), 1, false).getType() == HitResult.Type.MISS);
 		}
 	}
 

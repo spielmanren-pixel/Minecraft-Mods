@@ -32,6 +32,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /** One round of One Brain. There is at most one at a time, and when there is none the mod does nothing. */
 public final class Game {
 	private static volatile @Nullable Game current;
+	/** From the last game, for the menu. */
+	private static List<ReportCard.Award> lastAwards = List.of();
+	private boolean swingCounted;
 
 	public final MinecraftServer server;
 	/** Whose character everyone shares. Always the first player. */
@@ -107,6 +110,11 @@ public final class Game {
 		if (body.isSpectator()) {
 			return "The body can't be in spectator mode";
 		}
+		begin(body, friends, settings);
+		return null;
+	}
+
+	static Game begin(ServerPlayer body, List<ServerPlayer> friends, Settings settings) {
 		Game game = new Game(body, friends, settings);
 		current = game;
 		for (ServerPlayer friend : friends) {
@@ -117,7 +125,7 @@ public final class Game {
 		game.newRound(body, false);
 		OneBrain.LOG.info("Started with {} players", game.players.size());
 		Net.statusToAll(game.server);
-		return null;
+		return game;
 	}
 
 	/** Everyone gets their own things back and sees the report card. */
@@ -134,6 +142,7 @@ public final class Game {
 			tellAll(Component.literal(why).withStyle(ChatFormatting.GOLD));
 			report();
 		}
+		lastAwards = card.awards();
 		for (Rider rider : riders.values()) {
 			rider.restore();
 			Net.send(rider.player, Net.State.OFF);
@@ -144,6 +153,11 @@ public final class Game {
 			Net.send(b, Net.State.OFF);
 		}
 		Net.statusToAll(server);
+	}
+
+	static List<ReportCard.Award> awards() {
+		Game game = current;
+		return game == null ? lastAwards : game.card.awards();
 	}
 
 	void report() {
@@ -393,13 +407,19 @@ public final class Game {
 		fun.onDrop();
 	}
 
-	void onSwing(boolean hit) {
+	void onHit() {
 		ReportCard.Marks marks = marks(owner(Part.ATTACK));
-		if (hit) {
-			marks.hits++;
-		} else {
-			marks.swings++;
+		marks.hits++;
+		marks.swings++;
+		swingCounted = true;
+	}
+
+	/** The swing of a hit arrives right after the hit, and is already counted. */
+	void onPunch(boolean atNothing) {
+		if (!swingCounted && atNothing) {
+			marks(owner(Part.ATTACK)).swings++;
 		}
+		swingCounted = false;
 	}
 
 	/** The hotbar moved, by whoever is allowed to. */
