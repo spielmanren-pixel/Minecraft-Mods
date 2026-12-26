@@ -172,7 +172,7 @@ public final class Game implements Rocks.Events {
 
 	public void pose(Net.Pose p) {
 		Remote r = remotes.computeIfAbsent(p.player(), Remote::new);
-		if (r.silence > 2) {
+		if (r.silence > 2 || r.figure.pos.distance(p.x(), p.y(), p.z()) > 12) { // sent somewhere else, not walked
 			r.figure.pos.set(p.x(), p.y(), p.z());
 			r.figure.teleport();
 		}
