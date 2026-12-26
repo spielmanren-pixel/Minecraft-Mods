@@ -1,0 +1,194 @@
+{
+ "bell": {
+  "sounds": [
+   {
+    "name": "singularity:bell",
+    "stream": false
+   }
+  ]
+ },
+ "crack": {
+  "sounds": [
+   {
+    "name": "singularity:crack",
+    "stream": false
+   }
+  ]
+ },
+ "dash": {
+  "sounds": [
+   {
+    "name": "singularity:dash",
+    "stream": false
+   }
+  ]
+ },
+ "fight": {
+  "sounds": [
+   {
+    "name": "singularity:fight",
+    "stream": true
+   }
+  ]
+ },
+ "finale": {
+  "sounds": [
+   {
+    "name": "singularity:finale",
+    "stream": true
+   }
+  ]
+ },
+ "gate": {
+  "sounds": [
+   {
+    "name": "singularity:gate",
+    "stream": false
+   }
+  ]
+ },
+ "grab": {
+  "sounds": [
+   {
+    "name": "singularity:grab",
+    "stream": false
+   }
+  ]
+ },
+ "hiss": {
+  "sounds": [
+   {
+    "name": "singularity:hiss",
+    "stream": false
+   }
+  ]
+ },
+ "hole": {
+  "sounds": [
+   {
+    "name": "singularity:hole",
+    "stream": false
+   }
+  ]
+ },
+ "horn": {
+  "sounds": [
+   {
+    "name": "singularity:horn",
+    "stream": false
+   }
+  ]
+ },
+ "hurt": {
+  "sounds": [
+   {
+    "name": "singularity:hurt",
+    "stream": false
+   }
+  ]
+ },
+ "impact": {
+  "sounds": [
+   {
+    "name": "singularity:impact",
+    "stream": false
+   }
+  ]
+ },
+ "opening": {
+  "sounds": [
+   {
+    "name": "singularity:opening",
+    "stream": true
+   }
+  ]
+ },
+ "roar": {
+  "sounds": [
+   {
+    "name": "singularity:roar",
+    "stream": false
+   }
+  ]
+ },
+ "rock": {
+  "sounds": [
+   {
+    "name": "singularity:rock",
+    "stream": false
+   }
+  ]
+ },
+ "score": {
+  "sounds": [
+   {
+    "name": "singularity:score",
+    "stream": true
+   }
+  ]
+ },
+ "slow": {
+  "sounds": [
+   {
+    "name": "singularity:slow",
+    "stream": false
+   }
+  ]
+ },
+ "spit": {
+  "sounds": [
+   {
+    "name": "singularity:spit",
+    "stream": false
+   }
+  ]
+ },
+ "splash": {
+  "sounds": [
+   {
+    "name": "singularity:splash",
+    "stream": false
+   }
+  ]
+ },
+ "step": {
+  "sounds": [
+   {
+    "name": "singularity:step",
+    "stream": false
+   }
+  ]
+ },
+ "strider": {
+  "sounds": [
+   {
+    "name": "singularity:strider",
+    "stream": false
+   }
+  ]
+ },
+ "tear": {
+  "sounds": [
+   {
+    "name": "singularity:tear",
+    "stream": false
+   }
+  ]
+ },
+ "throw": {
+  "sounds": [
+   {
+    "name": "singularity:throw",
+    "stream": false
+   }
+  ]
+ },
+ "wind": {
+  "sounds": [
+   {
+    "name": "singularity:wind",
+    "stream": true
+   }
+  ]
+ }
+}

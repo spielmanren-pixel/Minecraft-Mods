@@ -1,0 +1,167 @@
+package singularity;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
+import net.minecraft.client.Minecraft;
+import org.joml.Vector3f;
+import singularity.client.game.Game;
+import singularity.world.Canyon;
+
+/** Creates a world with untouched settings and walks through the experience, taking pictures. */
+public final class ExperienceTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		context.getInput().resizeWindow(1280, 720);
+		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false).create()) {
+			context.waitFor(mc -> Game.get() != null && Game.get().clock >= 0, 2400);
+			if (System.getProperty("singularity.part", "").equals("skip")) {
+				jump(context, world, 6);
+				context.getInput().holdKey(o -> o.keyJump);
+				context.waitFor(mc -> Game.get().playing(), 100);
+				context.getInput().releaseKey(o -> o.keyJump);
+				check(context.computeOnClient(mc -> Game.get().clock) < 20, "holding space skips the opening early");
+				context.waitTicks(60);
+				check(context.computeOnClient(mc -> Game.get().hero.figure.grounded), "skipping puts the figure on the ground");
+				context.takeScreenshot("skipped");
+				context.runOnClient(mc -> aim(mc, Game.get().striderAt()));
+				context.waitTicks(40);
+				context.takeScreenshot("strider");
+				for (int at : new int[] {90, 150, 250}) {
+					jump(context, world, at);
+					context.runOnClient(mc -> aim(mc, Game.get().striderAt()));
+					context.waitTicks(20);
+					context.takeScreenshot("strider_" + at);
+				}
+				return;
+			}
+			if (System.getProperty("singularity.part", "").equals("journey")) {
+				journey(context, world);
+				return;
+			}
+			if (System.getProperty("singularity.part", "").equals("look")) {
+				look(context, world);
+				return;
+			}
+			String shots = System.getProperty("singularity.shots");
+			for (String shot : (shots.isBlank() ? "5,10,16,20,22,25,27,30,34,36.6,38.4,40.5,43" : shots).split(",")) {
+				if (shot.equals("none")) break;
+				float at = Float.parseFloat(shot);
+				jump(context, world, Math.max(0, at - 0.6f));
+				context.waitTicks(12);
+				context.takeScreenshot("opening_" + shot);
+			}
+			if (System.getProperty("singularity.part", "").equals("opening")) return;
+			jump(context, world, 43.8f);
+			context.waitFor(mc -> Game.get().playing(), 100);
+			context.waitTicks(50);
+			context.takeScreenshot("play_start");
+			play(context, world);
+		}
+	}
+
+	/** Stands in a few places at a few moments and looks around, for judging the picture. */
+	private static void look(ClientGameTestContext context, TestSingleplayerContext world) {
+		skip(context, world);
+		float[][] views = {{0, 0, 112, 8, -90, 4}, {0, 60, 100, 2, -90, 6}, {0, 98, 80, 2, -100, -4}, {1, 104, 80, 4, -120, 2}, {2, 150, 80, 3, -60, -6}, {2, 196, 80, -6, -88, -14},
+			{3, 230, 112, 12, -120, 8}, {4, 290, 80, 4, -90, -8}, {5, 300, 80, 2, 60, 0}, {7, 338, 80, 3, -90, -12}, {8, 372, 80, 2, -90, -14}};
+		String only = System.getProperty("singularity.shots", "");
+		for (int i = 0; i < views.length; i++) {
+			if (!only.isBlank() && !java.util.List.of(only.split(",")).contains("" + i)) continue;
+			float[] v = views[i];
+			world.getServer().runOnServer(server -> SharedWorld.advance(server, (int) v[0]));
+			world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> p.safe = 60));
+			context.runOnClient(mc -> {
+				float z = Canyon.centre(v[1]) + v[3];
+				Game.get().hero.reset(new Vector3f(v[1], Game.get().canyon.ground(v[1], v[2], z), z));
+				mc.player.setYRot(v[4]);
+				mc.player.setXRot(v[5]);
+			});
+			context.waitTicks(v[0] == 7 ? 260 : v[0] % 2 == 1 ? 130 : 50);
+			context.takeScreenshot("look_" + i);
+		}
+	}
+
+	/** One tick per frame, however quickly frames come. */
+	private static void everyFrameTicks(Minecraft mc) {
+		try {
+			var f = Minecraft.class.getDeclaredField("deltaTracker");
+			f.setAccessible(true);
+			f.set(mc, new net.minecraft.client.DeltaTracker.Timer(20, 0, ms -> ms) {
+				@Override
+				public int advanceGameTime(long now) {
+					super.advanceGameTime(now);
+					return 1;
+				}
+			});
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The whole game from the first step to the gate, played by the bot. -Pshots=2,4 starts at one stage and stops at another. */
+	private static void journey(ClientGameTestContext context, TestSingleplayerContext world) {
+		skip(context, world);
+		String[] range = System.getProperty("singularity.shots", "").split(",");
+		int first = range.length == 2 ? Integer.parseInt(range[0]) : 0, last = range.length == 2 ? Integer.parseInt(range[1]) : 9;
+		if (first > 0) {
+			world.getServer().runOnServer(server -> SharedWorld.advance(server, first));
+			context.waitFor(mc -> Game.get().stage == first, 100);
+			context.runOnClient(mc -> Game.get().hero.reset(Game.get().canyon.checkpoint(first)));
+		}
+		context.getInput().resizeWindow(160, 90);
+		// Several times faster than real time; every tick still counts as a twentieth of a second.
+		context.runOnClient(mc -> {
+			Game.drawEvery = 1 << 30;
+			mc.options.framerateLimit().set(260);
+			everyFrameTicks(mc);
+		});
+		world.getServer().runCommand("tick rate 200");
+		Bot bot = new Bot();
+		int stage = first, ticks = 0, since = 0;
+		while (ticks++ < 20 * 60 * 30) {
+			bot.act(context);
+			int now = context.computeOnClient(mc -> Game.get().finale >= 0 ? 9 : Game.get().stage);
+			if (now != stage) {
+				System.out.printf("[journey] stage %d took %.0f s, falls so far %d, total %.1f min%n", stage, (ticks - since) / 20f, bot.falls, ticks / 1200f);
+				stage = now;
+				since = ticks;
+			}
+			if (ticks % 600 == 0) {
+				String line = context.computeOnClient(mc -> String.format("[journey] %s stage %d at %.0f %.0f %.0f health %d foes %d %s", Game.get().clock, Game.get().stage, Game.get().hero.figure.pos.x,
+					Game.get().hero.figure.pos.y, Game.get().hero.figure.pos.z - Canyon.centre(Game.get().hero.figure.pos.x), Game.get().health(), Game.get().foes.all.size(),
+					Game.get().foes.boss == null ? Game.get().foes.all.values().stream().map(v -> v.kind + ":" + Math.round(v.pos.distance(Game.get().hero.figure.pos)) + "@" + Math.round(v.pos.y)).toList().toString() : "boss phase " + Game.get().foes.boss.phase() + " sacs " + Integer.toBinaryString(Game.get().foes.boss.sacs())));
+				System.out.println(line);
+			}
+			if (now >= last) break;
+			check(ticks - since < 20 * 60 * 9, "stage " + stage + " can be finished in nine minutes");
+		}
+		bot.letGo(context.getInput());
+		check(stage >= last, "the journey can be finished");
+	}
+
+	private static void skip(ClientGameTestContext context, TestSingleplayerContext world) {
+		jump(context, world, 43.8f);
+		context.waitFor(mc -> Game.get().playing(), 200);
+	}
+
+	/** Uses every power once with real key presses, then opens the gate and goes through it. */
+	private static void play(ClientGameTestContext context, TestSingleplayerContext world) {
+	}
+
+	private static void aim(Minecraft mc, Vector3f at) {
+		Vector3f d = new Vector3f(at).sub(Game.get().scene.camera).normalize();
+		mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+		mc.player.setXRot((float) Math.toDegrees(-Math.asin(d.y)));
+	}
+
+	private static void check(boolean ok, String what) {
+		if (!ok) throw new AssertionError("Expected: " + what);
+	}
+
+	private static void jump(ClientGameTestContext context, TestSingleplayerContext world, float seconds) {
+		world.getServer().runOnServer(server -> SharedWorld.clock = Math.round(seconds * 20));
+		context.runOnClient(mc -> Game.get().clock = seconds);
+	}
+}

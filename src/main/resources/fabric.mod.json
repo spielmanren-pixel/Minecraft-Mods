@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "singularity",
+  "version": "${version}",
+  "name": "Singularity",
+  "description": "Create a new world and wake up in a completely different game.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "singularity.Singularity"
+    ],
+    "client": [
+      "singularity.client.SingularityClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "singularity.mixins.json",
+    {
+      "config": "singularity.client.mixins.json",
+      "environment": "client"
+    }
+  ]
+}
