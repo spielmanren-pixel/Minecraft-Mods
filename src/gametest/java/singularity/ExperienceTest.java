@@ -16,6 +16,17 @@ public final class ExperienceTest implements FabricClientGameTest {
 		context.getInput().resizeWindow(1280, 720);
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false).create()) {
 			context.waitFor(mc -> Game.get() != null && Game.get().clock >= 0, 2400);
+			if (System.getProperty("singularity.part", "").equals("skip")) {
+				jump(context, world, 6);
+				context.getInput().holdKey(o -> o.keyJump);
+				context.waitFor(mc -> Game.get().playing(), 100);
+				context.getInput().releaseKey(o -> o.keyJump);
+				check(context.computeOnClient(mc -> Game.get().clock) < 20, "holding space skips the opening early");
+				context.waitTicks(60);
+				check(context.computeOnClient(mc -> Game.get().hero.figure.grounded), "skipping puts the figure on the ground");
+				context.takeScreenshot("skipped");
+				return;
+			}
 			String shots = System.getProperty("singularity.shots");
 			for (String shot : (shots.isBlank() ? "5,10,16,20,22,25,27,30,34,36.6,38.4,40.5,43" : shots).split(",")) {
 				if (shot.equals("none")) break;

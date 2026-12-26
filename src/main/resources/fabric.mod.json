@@ -4,7 +4,6 @@
   "version": "${version}",
   "name": "Singularity",
   "description": "Create a new world and wake up in a completely different game.",
-  "license": "MIT",
   "environment": "*",
   "entrypoints": {
     "main": [
