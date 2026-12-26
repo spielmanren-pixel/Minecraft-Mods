@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "dev.onebrain.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": ["AdvancementsMixin", "BodyPacketMixin", "FoodDataMixin", "InventoryAccess", "InventoryMixin", "LivingEntityAccess", "LivingEntityMixin", "PacketMixin",
+		"PlayerAccess", "PlayerListAccess", "PlayerListMixin", "PlayerMixin", "ServerPlayerMixin", "SleepStatusMixin", "VillagerMixin"],
+	"client": ["client.KeyMappingMixin", "client.KeyboardInputMixin", "client.MinecraftAccess", "client.MinecraftMixin", "client.MouseHandlerMixin"],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
