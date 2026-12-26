@@ -1,0 +1,45 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	mods {
+		singularity {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'singularity-test'
+		enableGameTests = false
+		eula = true
+	}
+}
+
+// Tests advance the experience by a fixed step per frame, so software rendering does not change the outcome.
+loom.runs.configureEach {
+	if (name == 'clientGameTest') {
+		vmArg '-Dsingularity.step=0.05'
+		vmArg "-Dsingularity.scale=${findProperty('shotScale') ?: '1'}"
+		vmArg "-Dsingularity.shots=${findProperty('shots') ?: ''}"
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') { expand 'version': version }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }

@@ -1,0 +1,170 @@
+package singularity.client.game;
+
+import static singularity.client.world.Noise.lerp;
+import static singularity.client.world.Noise.smooth;
+
+import org.joml.Vector3f;
+import singularity.client.world.Canyon;
+
+/** Movement for the local player: weighty on the ground, generous in the air. */
+public final class Hero {
+	public final Figure figure;
+	private final Canyon canyon;
+	private float airTime, dashTime, dashCooldown, fallSpeed;
+	private int jumps;
+	/** True for the frame in which a second leap was made in the air. */
+	public boolean leapt;
+	private final Vector3f n = new Vector3f();
+	private final Vector3f safe = new Vector3f();
+
+	Hero(int id, Canyon canyon) {
+		figure = new Figure(id);
+		this.canyon = canyon;
+	}
+
+	void reset(Vector3f at) {
+		figure.pos.set(at);
+		safe.set(at);
+		figure.vel.zero();
+		figure.heading = figure.aimHeading = (float) Math.PI / 2;
+		figure.grounded = true;
+		figure.holding = figure.gliding = figure.dashing = figure.slamming = false;
+		figure.act = Figure.Act.MOVE;
+		figure.teleport();
+		airTime = dashTime = fallSpeed = 0;
+	}
+
+	boolean dash(float fwd, float side, Vector3f aim) {
+		if (dashCooldown > 0) return false;
+		dashCooldown = 0.75f;
+		dashTime = 0.2f;
+		Vector3f d = new Vector3f(aim);
+		if (figure.grounded) {
+			d.y = 0;
+			d.normalize();
+		}
+		if (fwd != 0 || side != 0) {
+			Vector3f right = new Vector3f(-aim.z, 0, aim.x).normalize();
+			d.mul(fwd).fma(side, right);
+			if (d.lengthSquared() < 0.01f) return false;
+			d.normalize();
+		}
+		figure.vel.set(d).mul(31);
+		if (!figure.grounded) figure.vel.y = Math.max(figure.vel.y, 2.5f);
+		return true;
+	}
+
+	/** Returns the strength of a slam that landed this frame, or 0. */
+	float step(float dt, float fwd, float side, boolean run, boolean jump, boolean jumpHeld) {
+		Figure f = figure;
+		leapt = false;
+		if (dt <= 0) return 0;
+		dashCooldown -= dt;
+		dashTime -= dt;
+		f.dashing = dashTime > 0;
+		float sx = (float) Math.sin(f.aimHeading), cz = (float) Math.cos(f.aimHeading);
+		float mx = sx * fwd - cz * side, mz = cz * fwd + sx * side, ml = (float) Math.hypot(mx, mz);
+		if (ml > 1e-3f) {
+			mx /= ml;
+			mz /= ml;
+		}
+		boolean wade = f.pos.y < Canyon.WATER - 0.5f;
+		float top = (ml > 0 ? 1 : 0) * (run ? 10.5f : 3.2f) * (f.holding ? 0.75f : 1) * (wade ? 0.6f : 1);
+		f.gliding = !f.grounded && jumpHeld && f.vel.y < 1 && airTime > 0.3f && !f.slamming;
+		if (jump && !f.slamming) {
+			if (f.grounded || airTime < 0.12f) {
+				f.vel.y = 9.6f;
+				f.grounded = false;
+				airTime = 0.2f;
+				jumps = 1;
+			} else if (jumps < 2) {
+				jumps = 2;
+				f.vel.y = 12.5f;
+				leapt = true;
+			}
+		}
+		if (f.slamming) {
+			f.vel.x *= (float) Math.exp(-dt * 2);
+			f.vel.z *= (float) Math.exp(-dt * 2);
+			f.vel.y = Math.max(-52, f.vel.y - 130 * dt);
+		} else if (f.gliding) {
+			// Trade height for speed along the view.
+			float pitch = Math.clamp(f.aimPitch, -1.1f, 0.6f), goal = 17 - 16 * Math.min(0, pitch) - 6 * Math.max(0, pitch);
+			float k = Math.min(1, dt * 1.7f);
+			f.vel.x = lerp(f.vel.x, sx * goal, k);
+			f.vel.z = lerp(f.vel.z, cz * goal, k);
+			f.vel.y = lerp(f.vel.y, -2.1f + 17 * Math.min(0, pitch) + 5 * Math.max(0, pitch) * smooth(9, 18, f.speed()), Math.min(1, dt * 3));
+		} else if (f.dashing) {
+			f.vel.mul((float) Math.exp(-dt * 1.2f));
+		} else {
+			float k = Math.min(1, dt * (f.grounded ? (ml > 0 ? 9 : 12) : 1.6f));
+			if (f.grounded || ml > 0) {
+				f.vel.x = lerp(f.vel.x, mx * top, k);
+				f.vel.z = lerp(f.vel.z, mz * top, k);
+			}
+			f.vel.y -= (f.vel.y > 0 && jumpHeld ? 19 : 27) * dt;
+			if (f.vel.y < -48) f.vel.y = -48;
+		}
+
+		fallSpeed = f.grounded ? 0 : -f.vel.y;
+		boolean was = f.grounded;
+		int steps = Math.clamp((int) Math.ceil(f.vel.length() * dt / 0.25f), 1, 16);
+		for (int i = 0; i < steps; i++) move(dt / steps, was);
+		airTime = f.grounded ? 0 : airTime + dt;
+		float landed = 0;
+		if (f.grounded) {
+			jumps = 0;
+			if (!was) {
+				f.squash = smooth(4, 26, fallSpeed);
+				if (f.slamming || fallSpeed > 38) landed = f.slamming ? Math.clamp(0.55f + fallSpeed / 90, 0.6f, 1f) : 0.4f;
+			}
+			f.slamming = f.gliding = false;
+			if (f.pos.y > Canyon.WATER - 1.2f) safe.set(f.pos);
+		}
+		if (f.pos.y < 46) { // fell out of the world somehow
+			f.pos.set(safe).add(0, 1, 0);
+			f.vel.zero();
+		}
+
+		float turnTo = f.holding || f.cast > 0 ? f.aimHeading : f.speed() > 0.7f ? (float) Math.atan2(f.vel.x, f.vel.z) : f.heading;
+		f.heading += (float) Math.IEEEremainder(turnTo - f.heading, Math.PI * 2) * (1 - (float) Math.exp(-dt * (f.grounded ? 11 : 6)));
+		return landed;
+	}
+
+	private void move(float h, boolean wasGrounded) {
+		Figure f = figure;
+		f.pos.fma(h, f.vel);
+		// Three spheres up the body keep it out of walls and ceilings.
+		for (int s = 0; s < 3; s++) {
+			float y = f.pos.y + 0.62f + s * 0.55f, d = canyon.density(f.pos.x, y, f.pos.z) + 0.34f;
+			if (d <= 0) continue;
+			canyon.normal(f.pos.x, y, f.pos.z, n);
+			if (n.y > 0.55f && s == 0) continue; // that is floor
+			f.pos.fma(Math.min(d, 0.4f), n);
+			float into = f.vel.dot(n);
+			if (into < 0) f.vel.fma(-into, n);
+		}
+		if (f.vel.y > 3) {
+			f.grounded = false;
+			return;
+		}
+		float ground = canyon.ground(f.pos.x, f.pos.y + 0.75f, f.pos.z), gap = f.pos.y - ground;
+		boolean land = gap <= 0.02f || (f.grounded && wasGrounded && gap < 0.42f);
+		if (!land) {
+			f.grounded = false;
+			return;
+		}
+		canyon.normal(f.pos.x, ground, f.pos.z, n);
+		if (n.y < 0.42f) { // too steep to stand on
+			f.pos.y = Math.max(f.pos.y, ground);
+			float into = f.vel.dot(n);
+			if (into < 0) f.vel.fma(-into, n);
+			f.pos.fma(0.03f, n);
+			f.grounded = false;
+			return;
+		}
+		f.pos.y = f.grounded ? lerp(f.pos.y, ground, gap < 0 ? 0.6f : 0.35f) : ground;
+		f.vel.y = 0;
+		f.grounded = true;
+	}
+}

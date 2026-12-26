@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "singularity.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["CreateWorldScreenMixin", "GameRendererMixin", "HudMixin", "KeyboardInputMixin", "LevelExtractorMixin", "LevelLoadingScreenMixin", "MinecraftMixin", "MusicManagerMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

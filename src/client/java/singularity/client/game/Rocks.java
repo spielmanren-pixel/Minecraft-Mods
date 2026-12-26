@@ -1,0 +1,245 @@
+package singularity.client.game;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import singularity.client.render.Scene;
+import singularity.client.world.Baked;
+import singularity.client.world.Canyon;
+import singularity.client.world.Noise;
+
+/** Loose stone. Ids below the baked count are scattered rocks; the rest are slots for pieces torn from the ground. */
+public final class Rocks {
+	public static final int TORN = 64;
+	public static final int REST = 0, HELD = 1, FLYING = 2, GONE = 3;
+
+	public static final class Rock {
+		public final int id;
+		public final Vector3f pos = new Vector3f(), vel = new Vector3f(), spin = new Vector3f();
+		final Quaternionf rot = new Quaternionf();
+		public float scale;
+		int variant;
+		public int state;
+		/** Who holds it or threw it last. */
+		public int owner = -1;
+		float ao = 1, sun = 1, glow, age, still;
+
+		Rock(int id) {
+			this.id = id;
+		}
+	}
+
+	/** What the rocks need to tell the rest of the game. */
+	public interface Events {
+		void impact(Rock r, float speed);
+
+		void rest(Rock r);
+
+		void monolith(Rock r, int index);
+	}
+
+	public final List<Rock> all = new ArrayList<>();
+	private final Baked world;
+	private final int scattered;
+	private int tornTurn;
+
+	public Rocks(Baked world) {
+		this.world = world;
+		scattered = world.rocks.size();
+		for (int i = 0; i < scattered + TORN; i++) all.add(new Rock(i));
+		reset();
+	}
+
+	public void reset() {
+		for (Rock r : all) {
+			r.vel.zero();
+			r.glow = 0;
+			r.owner = -1;
+			if (r.id >= scattered) {
+				r.state = GONE;
+				continue;
+			}
+			Baked.Rock b = world.rocks.get(r.id);
+			r.pos.set(b.x(), b.y(), b.z());
+			r.rot.rotationYXZ(b.yaw(), b.yaw() * 0.7f, b.yaw() * 1.3f);
+			r.scale = b.scale();
+			r.variant = b.variant();
+			r.ao = b.ao();
+			r.sun = b.sun();
+			r.state = REST;
+		}
+	}
+
+	/** Rock under the crosshair, or null. */
+	public Rock find(Vector3f eye, Vector3f dir, float range) {
+		Rock best = null;
+		float score = 0.965f;
+		for (Rock r : all) {
+			if (r.state == GONE || r.state == HELD) continue;
+			Vector3f d = new Vector3f(r.pos).sub(eye);
+			float len = d.length();
+			if (len > range) continue;
+			float s = d.dot(dir) / len + r.scale / len * 0.35f;
+			if (s > score) {
+				score = s;
+				best = r;
+			}
+		}
+		return best;
+	}
+
+	/** Slots are shared out by player so two people tearing at once do not collide. */
+	public int nextTorn(int player) {
+		return scattered + ((player * 13 + tornTurn++) & TORN - 1);
+	}
+
+	public Rock tear(int id, Vector3f at, int owner) {
+		if (id < scattered || id >= all.size()) return null;
+		Rock r = all.get(id);
+		r.pos.set(at).add(0, -0.7f, 0);
+		r.vel.zero();
+		r.scale = 0.75f + 0.45f * Noise.rand(id, (int) (at.x * 10), (int) (at.z * 10));
+		r.variant = id % world.boulders.length;
+		r.rot.identity().rotateXYZ(id, id * 2, id * 3);
+		grab(r, owner);
+		return r;
+	}
+
+	public void grab(Rock r, int owner) {
+		r.state = HELD;
+		r.owner = owner;
+		r.age = 0;
+		r.spin.set(0.5f, 0.8f, 0.3f);
+	}
+
+	public void launch(Rock r, Vector3f from, Vector3f vel) {
+		r.pos.set(from);
+		r.vel.set(vel);
+		r.state = FLYING;
+		r.age = r.still = 0;
+		r.spin.set(vel.z * 0.12f, 1.4f, -vel.x * 0.12f);
+	}
+
+	public void settle(int id, Vector3f at) {
+		if (id < 0 || id >= all.size()) return;
+		Rock r = all.get(id);
+		if (r.state == HELD) return;
+		if (r.state == GONE) r.scale = 0.9f;
+		r.pos.set(at);
+		r.vel.zero();
+		r.state = REST;
+		light(r);
+	}
+
+	private void light(Rock r) {
+		r.sun = world.canyon.sunlight(r.pos.x, r.pos.y + r.scale, r.pos.z, 1);
+		r.ao = world.occlusion(r.pos.x, r.pos.y + r.scale, r.pos.z, new Vector3f(0, 1, 0));
+	}
+
+	/** pullers: position, strength and owner of each open black hole. */
+	public void step(float dt, java.util.function.IntFunction<Figure> who, List<float[]> pullers, Events events) {
+		Canyon c = world.canyon;
+		Vector3f n = new Vector3f();
+		for (Rock r : all) {
+			if (r.state == GONE) continue;
+			r.age += dt;
+			r.glow = Noise.lerp(r.glow, r.state == HELD ? 1 : 0, Math.min(1, dt * (r.state == HELD ? 7 : 1.4f)));
+			for (float[] h : pullers) {
+				n.set(h[0], h[1], h[2]).sub(r.pos);
+				float d = n.length();
+				if (d > 26 || r.state == HELD) continue;
+				if (r.state == REST) {
+					r.state = FLYING;
+					r.spin.set(1, 2, 0.5f);
+				}
+				r.owner = (int) h[4];
+				r.age = 0.2f;
+				r.still = 0;
+				n.div(Math.max(d, 0.5f));
+				float a = h[3] * 260 / (d + 3);
+				r.vel.fma(a * dt, n).add(new Vector3f(n).cross(0, 1, 0).mul(a * 0.45f * dt));
+				r.vel.y += 12 * dt;
+				r.vel.mul((float) Math.exp(-dt * 1.1f));
+			}
+			switch (r.state) {
+				case HELD -> {
+					Figure f = who.apply(r.owner);
+					if (f == null) {
+						launch(r, r.pos, new Vector3f());
+						break;
+					}
+					float cp = (float) Math.cos(f.aimPitch), sx = (float) Math.sin(f.aimHeading), cz = (float) Math.cos(f.aimHeading);
+					n.set(f.pos.x + sx * cp * 3.4f - cz * 1.5f, f.pos.y + 1.9f + (float) Math.sin(f.aimPitch) * 2.6f + 0.12f * (float) Math.sin(r.age * 2.3f), f.pos.z + cz * cp * 3.4f + sx * 1.5f);
+					n.sub(r.pos);
+					r.vel.lerp(n.mul(9), Math.min(1, dt * 7));
+					r.pos.fma(dt, r.vel);
+					turn(r, dt * (0.6f + 2.5f * (float) Math.exp(-r.age * 2)));
+				}
+				case FLYING -> fly(r, dt, c, n, events);
+				default -> {}
+			}
+		}
+	}
+
+	private void turn(Rock r, float a) {
+		float l = r.spin.length();
+		if (l > 1e-4f) r.rot.premul(new Quaternionf().rotationAxis(l * a, r.spin.x / l, r.spin.y / l, r.spin.z / l));
+	}
+
+	private void fly(Rock r, float dt, Canyon c, Vector3f n, Events events) {
+		int steps = Math.clamp((int) Math.ceil(r.vel.length() * dt / 0.45f), 1, 12);
+		float h = dt / steps, radius = r.scale * 0.72f;
+		for (int i = 0; i < steps; i++) {
+			r.vel.y -= 15 * h;
+			r.pos.fma(h, r.vel);
+			for (int m = 0; m < world.monoliths.length; m++) {
+				Vector3f base = world.monoliths[m];
+				float dx = r.pos.x - base.x, dz = r.pos.z - base.z, d = (float) Math.hypot(dx, dz);
+				if (d < 1.7f + radius && r.pos.y > base.y - 1 && r.pos.y < base.y + 10) {
+					float speed = r.vel.length();
+					if (speed > 9) events.monolith(r, m);
+					if (speed > 4) events.impact(r, speed);
+					r.pos.x = base.x + dx / d * (1.72f + radius);
+					r.pos.z = base.z + dz / d * (1.72f + radius);
+					float vn = (r.vel.x * dx + r.vel.z * dz) / d;
+					if (vn < 0) r.vel.sub(dx / d * vn * 1.4f, 0, dz / d * vn * 1.4f);
+				}
+			}
+			float d = c.density(r.pos.x, r.pos.y - radius * 0.6f, r.pos.z);
+			if (d > 0) {
+				c.normal(r.pos.x, r.pos.y - radius * 0.6f, r.pos.z, n);
+				r.pos.fma(Math.min(d + 0.02f, 0.5f), n);
+				float vn = r.vel.dot(n);
+				if (vn < 0) {
+					if (vn < -4.5f) events.impact(r, -vn);
+					r.vel.fma(-vn * 1.32f, n).mul(0.72f);
+					r.spin.set(r.vel.z, 0.3f, -r.vel.x).mul(1 / Math.max(0.3f, radius));
+				}
+			}
+		}
+		turn(r, dt);
+		if (r.pos.y < Canyon.WATER - 0.5f) r.vel.mul((float) Math.exp(-dt * 3));
+		if (r.age > 0.1f && (int) (r.age * 5) != (int) ((r.age - dt) * 5)) light(r);
+		r.still = r.vel.length() < 0.9f ? r.still + dt : 0;
+		if (r.still > 0.35f || r.age > 14) {
+			r.state = REST;
+			r.vel.zero();
+			events.rest(r);
+		}
+		if (r.pos.y < 40) r.state = GONE;
+	}
+
+	private final Matrix4f m = new Matrix4f();
+
+	public void draw(Scene s, Vector3f cam) {
+		for (Rock r : all) {
+			if (r.state == GONE) continue;
+			m.translationRotateScale(r.pos, r.rot, r.scale * (r.state == HELD ? Math.min(1, 0.4f + r.age * 3) : 1));
+			s.batch("rock/" + r.variant).add(m, r.ao, r.sun, r.glow, r.id % 17);
+			if (r.state != REST || r.pos.distanceSquared(cam) < 330) s.occluder(r.pos.x, r.pos.y, r.pos.z, r.scale * 0.8f);
+			if (r.glow > 0.3f) s.light(r.pos.x, r.pos.y, r.pos.z, 8, 0.4f * r.glow, 0.9f * r.glow, 1.8f * r.glow);
+		}
+	}
+}
