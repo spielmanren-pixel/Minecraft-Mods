@@ -378,13 +378,13 @@ public final class Story implements Walker.World {
 		if (stage % 2 == 0 && lastPack >= 0) met[lastPack] = false;
 		else if (stage < 7) wave = Math.max(0, wave - 1);
 		if (walker != null) {
-			int phase = walker.phase;
+			if (walker.phase <= 3) resume = walker;
 			walker = null;
-			if (phase <= 3) resume = phase;
 		}
 	}
 
-	private int resume = 1;
+	/** The walker as it was when everybody went down. What was broken off it stays broken. */
+	private Walker resume;
 
 	/** Above zero after people have gone down, below it after a clean fight. Everything about the fights leans on it. */
 	private float ease;
@@ -402,7 +402,7 @@ public final class Story implements Walker.World {
 		if (stage == 6) {
 			for (Player p : players.values()) {
 				if (p.down <= 0 && p.pos.x > Canyon.ARENA_X - 28 && calm(p.pos, false)) {
-					resume = 1;
+					resume = null;
 					advance.accept(7);
 					return;
 				}
@@ -580,7 +580,7 @@ public final class Story implements Walker.World {
 			pause -= dt;
 			if (pause > 0) return;
 			walker = new Walker(canyon, crowd());
-			walker.phase = resume;
+			if (resume != null) walker.resume(resume);
 		}
 		List<Vector3f> up = new ArrayList<>();
 		for (Player p : players.values()) if (p.down <= 0 && p.placed) up.add(p.pos);
@@ -616,7 +616,7 @@ public final class Story implements Walker.World {
 		for (Player p : players.values()) if (p.down <= 0 && p.placed) up.add(p);
 		if (up.isEmpty()) return;
 		Vector3f n = new Vector3f();
-		for (int i = mix.length + extra - 1; i >= Math.min(skip, 2) && room > 0; i--) {
+		for (int i = mix.length + extra - 1; i >= Math.min(skip, 3) && room > 0; i--) {
 			int kind = i < mix.length ? mix[i] : C;
 			Vector3f near = up.get(i % up.size()).pos;
 			for (int tries = 0; tries < 24; tries++) {

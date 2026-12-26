@@ -36,7 +36,7 @@ public final class Walker {
 
 	Walker(Canyon canyon, int players) {
 		this.canyon = canyon;
-		coreMax = 5 + players;
+		coreMax = 3 + players;
 		pos.set(Canyon.ARENA_X + 34, 0, Canyon.centre(Canyon.ARENA_X + 34) + 4);
 		pos.y = floor(pos.x, pos.z) + STAND;
 		for (int i = 0; i < 6; i++) {
@@ -111,11 +111,21 @@ public final class Walker {
 		if (part < 0 || part > 5 || state != FIGHT || sacs[part] <= 0) return 0;
 		if ((sacs[part] -= power) > 0) return 1;
 		if (++burst >= Math.min(5, 3 + phase)) { // never more than are left after it gets up undone
-			go(KNEEL, 11);
-			core = 2 * (coreMax + phase - 1);
+			go(KNEEL, 12 + 2 * mercy);
+			// What was done to it the last time it knelt still counts.
+			if (core <= 0) core = 2 * (coreMax + phase - 1);
 			stomper = -1;
 		}
 		return 2;
+	}
+
+	/** Comes back the way another one was left. */
+	void resume(Walker old) {
+		if (old.state == KNEEL) old.rise(false);
+		phase = old.phase;
+		burst = old.burst;
+		core = old.core;
+		System.arraycopy(old.sacs, 0, sacs, 0, 6);
 	}
 
 	private void rise(boolean all) {
