@@ -1,16 +1,14 @@
 {
   "dimensions": {
     "minecraft:overworld": {
-      "type": "bellbreaker:canyon",
+      "type": "minecraft:overworld",
       "generator": {
-        "type": "minecraft:flat",
-        "settings": {
-          "biome": "minecraft:the_void",
-          "features": false,
-          "lakes": false,
-          "layers": [],
-          "structure_overrides": []
-        }
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:overworld"
+        },
+        "settings": "minecraft:overworld"
       }
     },
     "minecraft:the_nether": {
@@ -32,6 +30,19 @@
           "type": "minecraft:the_end"
         },
         "settings": "minecraft:end"
+      }
+    },
+    "bellbreaker:canyon": {
+      "type": "bellbreaker:canyon",
+      "generator": {
+        "type": "minecraft:flat",
+        "settings": {
+          "biome": "minecraft:the_void",
+          "features": false,
+          "lakes": false,
+          "layers": [],
+          "structure_overrides": []
+        }
       }
     }
   }

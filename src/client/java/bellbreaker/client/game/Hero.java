@@ -142,9 +142,14 @@ public final class Hero {
 			// Trade height for speed along the view.
 			float pitch = Math.clamp(f.aimPitch, -1.1f, 0.6f), goal = 17 - 16 * Math.min(0, pitch) - 6 * Math.max(0, pitch);
 			float k = Math.min(1, dt * 1.7f);
-			f.vel.x = lerp(f.vel.x, sx * goal, k);
-			f.vel.z = lerp(f.vel.z, cz * goal, k);
-			boolean lifted = draught && f.pos.y < Canyon.DRAUGHT_TOP && Math.hypot(f.pos.x - Canyon.DRAUGHT_X, f.pos.z - Canyon.draughtZ()) < 8;
+			float ox = Canyon.DRAUGHT_X - f.pos.x, oz = Canyon.draughtZ() - f.pos.z;
+			boolean lifted = draught && f.pos.y < Canyon.DRAUGHT_TOP && Math.hypot(ox, oz) < 9.5f;
+			// The rising air takes hold of people, and lets go again once they are above the stacks.
+			float caught = lifted ? smooth(Canyon.DRAUGHT_TOP - 2, Canyon.DRAUGHT_TOP - 8, f.pos.y) : 0;
+			goal *= 1 - 0.85f * caught;
+			k = Math.min(1, dt * (1.7f + 3 * caught));
+			f.vel.x = lerp(f.vel.x, sx * goal + 0.9f * caught * ox, k);
+			f.vel.z = lerp(f.vel.z, cz * goal + 0.9f * caught * oz, k);
 			if (lifted) f.vel.y = lerp(f.vel.y, 15, Math.min(1, dt * 3));
 			else f.vel.y = lerp(f.vel.y, -2.1f + 17 * Math.min(0, pitch) + 5 * Math.max(0, pitch) * smooth(17, 26, f.speed()), Math.min(1, dt * 3));
 			// Three and a half seconds or so, less when straining upward. The wind by the second bell carries them for nothing.

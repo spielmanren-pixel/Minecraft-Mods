@@ -2,6 +2,12 @@
   "required": true,
   "package": "bellbreaker.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["WorldDimensionsMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "mixins": [
+    "BellBlockMixin",
+    "PrepareSpawnTaskMixin",
+    "WorldDimensionsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

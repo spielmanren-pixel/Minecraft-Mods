@@ -21,7 +21,9 @@ public final class Cloth {
 	private final float[] caps = new float[LIMBS.length * 6], capsBefore = new float[LIMBS.length * 6];
 	private final Matrix4f trunk = new Matrix4f(), trunkBefore = new Matrix4f(), trunkNow = new Matrix4f(), inverse = new Matrix4f();
 	private final Vector3f a = new Vector3f(), b = new Vector3f(), origin = new Vector3f();
-	private float yaw;
+	/** Where each point hangs when the air is still. */
+	private final float[] drape = new float[N * 3];
+	private float yaw, calm;
 	private boolean started;
 
 	/** Vertices and indices of every cloak in view. */
@@ -66,6 +68,9 @@ public final class Cloth {
 			put(caps, i * 2, bone.transformPosition(a.set(0, l[1], 0)));
 			put(caps, i * 2 + 1, bone.transformPosition(a.set(0, l[2], 0)));
 		}
+		hang(heading, time);
+		float still = Math.clamp(1.25f - wind.length() / 3.5f, 0f, 1f) * (1 - Math.min(1, spread * 3));
+		calm = started ? calm + (still - calm) * (1 - (float) Math.exp(-dt * (still < calm ? 9 : 4))) : still;
 		if (!started) {
 			started = true;
 			System.arraycopy(pins, 0, pinsBefore, 0, pins.length);
@@ -88,6 +93,33 @@ public final class Cloth {
 		System.arraycopy(pins, 0, pinsBefore, 0, pins.length);
 		System.arraycopy(caps, 0, capsBefore, 0, caps.length);
 		trunkBefore.set(trunkNow);
+	}
+
+	/** Loose cloth in still air folds up into a rope, so there is a shape for it to come back to: even folds, behind the back and clear of the legs. */
+	private void hang(float heading, float time) {
+		float bx = -(float) Math.sin(heading), bz = -(float) Math.cos(heading), sx = -bz, sz = bx, x0 = 0, y0 = 0, z0 = 0, floor = 1e9f;
+		if ((pins[W * 3 - 3] - pins[0]) * sx + (pins[W * 3 - 1] - pins[2]) * sz < 0) {
+			sx = -sx;
+			sz = -sz;
+		}
+		for (int c = 0; c < W; c++) {
+			x0 += pins[c * 3] / W;
+			y0 += pins[c * 3 + 1] / W;
+			z0 += pins[c * 3 + 2] / W;
+		}
+		for (int i = 0; i < caps.length; i += 3) floor = Math.min(floor, caps[i + 1]);
+		for (int r = 1; r < H; r++) {
+			float k = r / (H - 1f), open = (float) Math.sqrt(k), sway = 0.02f * k * (float) Math.sin(time * 0.9f - 1.4f * k);
+			for (int c = 0; c < W; c++) {
+				float u = c / (W - 1f) * 2 - 1, ang = u * (1.3f - 0.25f * k), fold = 0.045f * k * (float) Math.cos(c * Math.PI / 2 + 0.6f * k);
+				float side = (float) Math.sin(ang) * (0.21f + 0.16f * open) + sway;
+				float back = (float) Math.cos(ang) * (0.05f + 0.13f * open + fold) + 0.03f + 0.1f * k + 0.6f * sway;
+				int o = (r * W + c) * 3;
+				drape[o] = x0 + sx * side + bx * back;
+				drape[o + 1] = Math.max(floor + 0.03f, y0 - 0.985f * DROP * r + 0.025f * (1 - u * u) * (1 - k));
+				drape[o + 2] = z0 + sz * side + bz * back;
+			}
+		}
 	}
 
 	/** Lets a freshly placed cloak hang before anyone sees it. */
@@ -132,6 +164,12 @@ public final class Cloth {
 			v[o] += (nx * push + rx * 1.25f) * h;
 			v[o + 1] += (ny * push + ry * 1.25f - 9.8f) * h;
 			v[o + 2] += (nz * push + rz * 1.25f) * h;
+			if (calm > 0.01f) {
+				float pull = 70 * calm * h, drag = 1 / (1 + 7 * calm * h);
+				v[o] = (v[o] + (drape[o] - p[o]) * pull) * drag;
+				v[o + 1] = (v[o + 1] + (drape[o + 1] - p[o + 1]) * pull) * drag;
+				v[o + 2] = (v[o + 2] + (drape[o + 2] - p[o + 2]) * pull) * drag;
+			}
 			float speed = (float) Math.sqrt(v[o] * v[o] + v[o + 1] * v[o + 1] + v[o + 2] * v[o + 2]), keep = speed > 9 ? 9 / speed : 1;
 			for (int k = 0; k < 3; k++) {
 				v[o + k] *= keep;

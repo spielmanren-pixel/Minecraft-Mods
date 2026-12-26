@@ -1,1 +1,24 @@
-{ "generator.bellbreaker.bellbreaker": "Bellbreaker" }
+{
+  "generator.bellbreaker.bellbreaker": "Bellbreaker",
+  "advancements.bellbreaker.root.title": "Home Again",
+  "advancements.bellbreaker.root.description": "Come out of the canyon into a world made of blocks",
+  "advancements.bellbreaker.fend.title": "Not From Around Here",
+  "advancements.bellbreaker.fend.description": "Kill something that came through with you",
+  "advancements.bellbreaker.bell1.title": "The First Bell",
+  "advancements.bellbreaker.bell1.description": "Follow the Bell Compass, ring what hangs there, and hold your ground",
+  "advancements.bellbreaker.bell2.title": "The Second Bell",
+  "advancements.bellbreaker.bell2.description": "Win the bell further out. An iron sword and a shield would help",
+  "advancements.bellbreaker.bell3.title": "The Third Bell",
+  "advancements.bellbreaker.bell3.description": "Win the last one. Come in armour",
+  "advancements.bellbreaker.over.title": "Bellbreaker",
+  "advancements.bellbreaker.over.description": "Hang a bell where you want to fight, ring it, and kill the Bellwether",
+  "entity.bellbreaker.crawler": "Crawler",
+  "entity.bellbreaker.burster": "Burster",
+  "entity.bellbreaker.lobber": "Lobber",
+  "entity.bellbreaker.shellback": "Shellback",
+  "entity.bellbreaker.kite": "Kite",
+  "entity.bellbreaker.delver": "Delver",
+  "entity.bellbreaker.bull": "Bull",
+  "entity.bellbreaker.bellwether": "Bellwether",
+  "entity.bellbreaker.stone": "Thrown Stone"
+}

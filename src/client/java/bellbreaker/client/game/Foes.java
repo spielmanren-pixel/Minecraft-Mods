@@ -117,7 +117,7 @@ public final class Foes {
 				v.yaw = v.yawTo = s.yaw();
 				all.put(s.id(), v);
 				if (s.state() == Foe.EMERGE) {
-					fx.dust(v.pos, 14, 2.2f);
+					fx.dust(v.pos, 26, 3.2f);
 					audio.at("rock", v.pos, ear, 0.5f, 1.3f, 24);
 				}
 			}

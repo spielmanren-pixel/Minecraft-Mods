@@ -2,6 +2,7 @@ package bellbreaker;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import org.joml.Vector3f;
+import bellbreaker.home.Homecoming;
 import bellbreaker.world.Canyon;
 
 /** The server's side: one clock, one journey and one set of creatures for everybody in the world. */
@@ -45,7 +47,7 @@ final class SharedWorld {
 		ServerTickEvents.END_SERVER_TICK.register(SharedWorld::tick);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ready.remove(handler.player.getUUID());
-			story.players.remove(handler.player.getId());
+			if (story != null) story.players.remove(handler.player.getId());
 			broadcast(server, new Net.Act(handler.player.getId(), Net.Act.LEAVE, 0, 0, 0, 0, 0, 0, 0), handler.player);
 		});
 		ServerPlayNetworking.registerGlobalReceiver(Net.Pose.TYPE, (p, context) -> {
@@ -65,6 +67,7 @@ final class SharedWorld {
 	}
 
 	private static void reset() {
+		Homecoming.reset();
 		clock = -1;
 		waited = 0;
 		progress = null;
@@ -168,6 +171,11 @@ final class SharedWorld {
 	}
 
 	private static void tick(MinecraftServer server) {
+		Homecoming.tick(server);
+		if (Homecoming.possible(server) && Homecoming.chapter(server).begun) {
+			for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) if (Bellbreaker.isCanyon(player.level())) Homecoming.send(player);
+			return;
+		}
 		int here = 0;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (!Bellbreaker.isCanyon(player.level())) continue;
@@ -191,10 +199,15 @@ final class SharedWorld {
 			return;
 		}
 		clock++;
+		if (finale >= 0) Homecoming.prepare(server);
 		if (finale >= 0 && now() > finale + FINALE_LENGTH) {
 			finale = -1;
 			progress.won = true;
 			progress.setDirty();
+			if (Homecoming.possible(server)) {
+				Homecoming.begin(server);
+				return;
+			}
 			broadcast(server, sync(), null);
 		} else if (clock % 20 == 0) {
 			broadcast(server, sync(), null);

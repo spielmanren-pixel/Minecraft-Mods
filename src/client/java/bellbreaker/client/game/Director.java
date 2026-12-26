@@ -10,6 +10,7 @@ import java.util.List;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import bellbreaker.client.render.Scene;
+import bellbreaker.Moments;
 import bellbreaker.world.Canyon;
 
 /**
@@ -496,11 +497,7 @@ public final class Director {
 					float q = smooth(2.3f, length, k), a = 3.45f - 0.3f * q, d = lerp(15, 25, q);
 					place(s, new Vector3f(bell).add(0, -1 - q, 0), new Vector3f(bell.x + d * (float) Math.cos(a), bell.y + 5 + 8 * q, bell.z + d * (float) Math.sin(a)));
 					s.fov = 60;
-					for (float at : new float[] {2.35f, 2.9f, 3.3f, 3.8f, 4.3f}) if (lastMoment < at && k >= at) { // things working their way out
-						for (int i = 0; i < 5; i++) {
-							float r = i * 1.26f + at * 3, far = 9 + 9 * rand(i, (int) (at * 10), 3), x = bell.x + far * (float) Math.cos(r), z = bell.z + far * (float) Math.sin(r);
-							fx.dust(new Vector3f(x, canyon.ground(x, bell.y + 8, z), z), 14, 3.5f);
-						}
+					for (float at : Moments.OUT) if (lastMoment < at && k >= at) { // the creatures themselves throw up the dust
 						fx.shake(0.45f, 0);
 					}
 				}

@@ -1,6 +1,6 @@
 # Bellbreaker
 
-A Minecraft mod that replaces the Overworld of new worlds with something that does not look like Minecraft: a sunset canyon under a black hole, with its own renderer, movement, enemies, sound and a 44-second opening. Expect roughly 15 to 20 minutes for a first run.
+A Minecraft mod whose new worlds begin somewhere that does not look like Minecraft: a sunset canyon under a black hole, with its own renderer, movement, enemies, sound and a 44-second opening. The canyon takes roughly 15 to 20 minutes the first time. At its end you are back in an ordinary block world, in survival, with nothing in your pockets, and what lived in the canyon has come along.
 
 ## Install
 
@@ -8,9 +8,9 @@ A Minecraft mod that replaces the Overworld of new worlds with something that do
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `bellbreaker-2.1.0.jar` in your `mods` folder.
 3. Create a new world. The Bellbreaker world type is already selected; pick *Default* under the World tab for a normal world.
 
-Normal worlds you already have are not changed. Before version 2 this mod was called Singularity: delete the old jar from `mods`, and worlds made with it open where you left them. Servers need the new `level-type` below only for new worlds.
+Normal worlds you already have are not changed. Worlds made with an older version of the mod still open, but only new ones have the block world behind the gate. Before version 2 this mod was called Singularity: delete the old jar from `mods`, and worlds made with it open where you left them. Servers need the new `level-type` below only for new worlds.
 
-**With friends:** everyone needs both mods. Open your world to them, or run a Fabric server with both mods and `level-type=bellbreaker\:bellbreaker` in `server.properties` before its first start. The opening waits up to 15 seconds for everybody, then plays for all at once. Anyone who joins later lands in the canyon.
+**With friends:** everyone needs both mods. Open your world to them, or run a Fabric server with both mods and `level-type=bellbreaker\:bellbreaker` in `server.properties` before its first start. The opening waits up to 15 seconds for everybody, then plays for all at once. Anyone who joins later lands in the canyon, or in the block world once somebody has been through the gate.
 
 ## Controls
 
@@ -48,13 +48,23 @@ Worth knowing:
 - Only loose stones can be picked up: those lying around, and those the lobbers spit. In a long fight more fall from the rim.
 - A slam hits wider and harder the further you fall, pays half again as many souls, and hurts the boss next to a leg or under its belly.
 - Nine pieces of the old world fell into the canyon before you did. They hum. Every third one lets you take one more hit, and what you find is what you see at the end.
-- The fights ease off a little when people keep going down, and pick up after a clean one. After the ending you stay in the canyon, which is quiet from then on.
+- The fights ease off a little when people keep going down, and pick up after a clean one.
 
 Together:
 
 - A friend who goes down stays down for nine seconds. Stand next to them for a moment and they get up on the spot.
 - Throw a stone to a friend. If they catch it and throw it on, it hits as hard as one of the lobbers' own.
 - Pieces, bells, scenes and progress are shared.
+
+## Home
+
+Through the gate is normal Minecraft: mine, craft, build, sleep, go to the Nether. The canyon's creatures are there too, in blocks, and they turn up in small packs.
+
+- Everybody gets a Bell Compass. It points to the first of three bells, each hanging on a piece of canyon that came through, with smoke rising from it. Lose it and you get it back with your next life.
+- Ringing a bell, or trying to break it, brings a siege in three or four waves. Win it and the bell is yours to take, with a chest next to it. If everybody there dies or leaves, it can be rung again.
+- The creatures keep their habits. Shellbacks and bulls block hits from the front until they run into something. Hit a lobber's stone to send it back. Delvers can't be hurt while they are under the ground. They drop things you can use.
+- With all three bells won, any bell you hang and ring calls the Bellwether, so choose where, and build something first. It stamps where you stand, calls for help, breaks through trees, and goes down on its knees each time it has lost a third of its health. That is when to hit it.
+- More players bring bigger waves. The Bellbreaker page of your advancements shows how far you are.
 
 ## Performance
 
@@ -65,7 +75,8 @@ The mod lowers its rendering resolution when frames take too long and raises it 
 Needs JDK 25.
 
 - `gradle build` makes `build/libs/bellbreaker-2.1.0.jar`.
-- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `sounds` (plays the opening and ending through and checks every sound cue), `idle` (what the game tells someone who does nothing), `scenes` (`-Pshots=1,7` are the stages whose scene to play), `ending` (which also leaves the world and comes back) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
+- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `sounds` (plays the opening and ending through and checks every sound cue), `idle` (what the game tells someone who does nothing), `scenes` (`-Pshots=1,7` are the stages whose scene to play), `ending` (which also leaves the world and comes back), `home` (the block world: `-Pshots=line` for the creatures side by side, `each` for what every one of them does, `0,3` for the bells to fight at) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
+- `tools/make_mobs.py` builds the models and textures of the block world's creatures.
 - `tools/make_audio.py` and `tools/make_textures.py` recreate the music and textures. `tools/make_effects.py` cuts the recorded sounds; it needs the recordings listed in `licenses/sounds.txt`.
 
 ## Credits

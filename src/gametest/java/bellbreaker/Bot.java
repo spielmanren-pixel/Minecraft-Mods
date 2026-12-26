@@ -296,7 +296,7 @@ final class Bot {
 	/** Back up to the second bell on the wind. */
 	private int rise(Game g, Figure me) {
 		Minecraft mc = Minecraft.getInstance();
-		Vector3f to = me.pos.y > 99 ? new Vector3f(236, 103, Canyon.centre(238) + 15) : new Vector3f(Canyon.DRAUGHT_X, me.pos.y, Canyon.draughtZ());
+		Vector3f to = me.pos.y > 104 ? new Vector3f(236, 103, Canyon.centre(238) + 15) : new Vector3f(Canyon.DRAUGHT_X, me.pos.y, Canyon.draughtZ());
 		look(mc, g, new Vector3f(to).add(0, 1, 0), 0.4f);
 		float d = (float) Math.hypot(to.x - me.pos.x, to.z - me.pos.z);
 		if (d > 2) toward(me.pos, to.x, to.z);

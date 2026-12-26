@@ -56,6 +56,8 @@ public final class Story implements Walker.World {
 	private float strayAt;
 	private int lastPack = -1, nextId = 1, nextShot, wave, stage;
 	private float pause, spawnIn, wiped, age, stonesIn;
+	/** How far into the scene of a bell that has just been rung. Its first creatures come out while it plays. */
+	private float rung;
 	Walker walker;
 
 	Story(Canyon canyon, int stage, Consumer<Net.Act> tell, Consumer<Integer> advance) {
@@ -83,7 +85,7 @@ public final class Story implements Walker.World {
 	void setStage(int s) {
 		stage = s;
 		wave = 0;
-		age = stonesIn = 0;
+		age = stonesIn = rung = 0;
 		strayAt = s < 2 ? 30 : s < 6 ? Canyon.BELLS[s / 2 - 1][0] + 14 : 322;
 		pause = s == 7 ? 0.8f : Moments.opening(s) + 0.6f;
 		if (s == 0) ease = 0;
@@ -450,6 +452,25 @@ public final class Story implements Walker.World {
 
 	private void fight(float dt) {
 		int bell = stage / 2;
+		if (wave == 0) {
+			float before = rung;
+			rung += dt;
+			if (before == 0) fill(bell, 0);
+			for (int i = 0; i < Moments.OUT.length; i++) if (before < Moments.OUT[i] && rung >= Moments.OUT[i]) {
+				for (int left = Moments.OUT.length - i, n = (queue.size() + left - 1) / left; n > 0; n--) {
+					int kind = queue.removeLast();
+					Vector3f at = door(bell, kind, true);
+					if (at == null) queue.addFirst(kind);
+					else spawn(kind, at).timer = Math.max(0.9f, Moments.TOLL + 0.25f - rung); // out, but nobody moves before the scene is over
+				}
+			}
+			if (rung < Moments.TOLL + 0.3f) return;
+			wave = 1;
+			pause = 1.2f;
+			spawnIn = age = 0;
+			stonesIn = 8;
+			stones(3 + 2 * crowd());
+		}
 		age += dt;
 		// The next lot does not wait for the last straggler of this one.
 		boolean more = wave > 0 && wave < WAVES[bell].length && queue.isEmpty() && age > 5 && (foes.size() <= 2 + crowd() || age > 40) && foes.size() < 10;
@@ -462,12 +483,7 @@ public final class Story implements Walker.World {
 				advance.accept(stage + 1);
 				return;
 			}
-			int[] w = WAVES[bell][wave++];
-			for (int kind = 0; kind < w.length; kind++) {
-				int count = kind == C ? Math.round(w[0] * (0.5f + 0.5f * crowd()) * (1 - 0.1f * ease)) : w[kind] == 0 ? 0 : w[kind] + crowd() / 2;
-				for (int i = 0; i < count; i++) queue.add(kind);
-			}
-			java.util.Collections.shuffle(queue, random);
+			fill(bell, wave++);
 			pause = 1.2f;
 			spawnIn = age = 0;
 			stonesIn = 8;
@@ -477,10 +493,19 @@ public final class Story implements Walker.World {
 		if (!queue.isEmpty() && spawnIn < 0 && foes.size() < 8 + stage + 2 * crowd()) {
 			spawnIn = 0.28f;
 			int kind = queue.removeLast();
-			Vector3f at = door(bell, kind);
+			Vector3f at = door(bell, kind, false);
 			if (at == null) queue.addFirst(kind);
 			else spawn(kind, at);
 		}
+	}
+
+	private void fill(int bell, int number) {
+		int[] w = WAVES[bell][number];
+		for (int kind = 0; kind < w.length; kind++) {
+			int count = kind == C ? Math.round(w[0] * (0.5f + 0.5f * crowd()) * (1 - 0.1f * ease)) : w[kind] == 0 ? 0 : w[kind] + crowd() / 2;
+			for (int i = 0; i < count; i++) queue.add(kind);
+		}
+		java.util.Collections.shuffle(queue, random);
 	}
 
 	private Foe spawn(int kind, Vector3f at) {
@@ -493,7 +518,7 @@ public final class Story implements Walker.World {
 	}
 
 	/** Somewhere sensible for a creature to appear: out of the walls for climbers, on open ground for the rest. */
-	private Vector3f door(int bell, int kind) {
+	private Vector3f door(int bell, int kind, boolean close) {
 		Vector3f c = canyon.bell(bell), n = new Vector3f();
 		if (kind == K) {
 			for (int tries = 0; tries < 20; tries++) {
@@ -522,7 +547,7 @@ public final class Story implements Walker.World {
 				}
 			} else if (kind == C || kind == B) {
 				float t = canyon.raycast(c.x, c.y + 6, c.z, dx, 0.12f, dz, 60);
-				if (random.nextFloat() < 0.6f) { // up out of the ground, close by
+				if (close || random.nextFloat() < 0.6f) { // up out of the ground, close by
 					float r = 11 + 8 * random.nextFloat(), x = c.x + dx * r, z = c.z + dz * r, y = canyon.ground(x, c.y + 7, z);
 					canyon.normal(x, y, z, n);
 					if (n.y > 0.6f && Math.abs(y - c.y) < 6 && y > Canyon.WATER - 0.8f) return new Vector3f(x, y + 0.35f, z);
@@ -663,7 +688,7 @@ public final class Story implements Walker.World {
 		boolean fell = stage == 3 && f.kind != K && f.pos.y < canyon.bell(1).y - 16;
 		f.lost = fell || f.kind != L && f.kind != K && d > (Foe.armoured(f.kind) ? 26 : 17) || d > 70 ? f.lost + dt : Math.max(0, f.lost - dt);
 		if (f.lost > 4.5f && stage % 2 == 1 && stage < 7) {
-			Vector3f again = door(stage / 2, f.kind);
+			Vector3f again = door(stage / 2, f.kind, false);
 			if (again == null) return 0; // its place is taken: wait for it
 			f.pos.set(again);
 			f.vel.zero();

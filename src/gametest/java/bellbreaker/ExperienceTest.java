@@ -5,7 +5,21 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import bellbreaker.home.Beast;
+import bellbreaker.home.Beasts;
+import bellbreaker.home.Bellwether;
+import bellbreaker.home.Homecoming;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Blocks;
 import org.joml.Vector3f;
 import bellbreaker.client.game.Game;
 import bellbreaker.world.Canyon;
@@ -68,8 +82,11 @@ public final class ExperienceTest implements FabricClientGameTest {
 			if (System.getProperty("bellbreaker.part", "").equals("ending")) {
 				skip(context, world);
 				ending(context, world);
-				stage(context, world, 3);
-				context.waitTicks(10);
+				home = true;
+			} else if (System.getProperty("bellbreaker.part", "").equals("home")) {
+				skip(context, world);
+				home(context, world);
+				home = true;
 			} else {
 				String shots = System.getProperty("bellbreaker.shots");
 				for (String shot : (shots.isBlank() ? "5,10,16,20,22,25,27,30,34,36.6,38.4,40.5,43" : shots).split(",")) {
@@ -85,13 +102,15 @@ public final class ExperienceTest implements FabricClientGameTest {
 				context.waitTicks(50);
 				context.takeScreenshot("play_start");
 				powers(context, world);
-				ending(context, world);
 				stage(context, world, 3);
 				context.waitTicks(10);
 			}
 		}
-		reopened(context, save);
+		if (home) reopenedAtHome(context, save);
+		else reopened(context, save);
 	}
+
+	private static boolean home;
 
 	/** Stands in a few places at a few moments and looks around, for judging the picture. */
 	private static void look(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -198,8 +217,9 @@ public final class ExperienceTest implements FabricClientGameTest {
 		stand(context, 396, 0, -90, 0);
 		context.waitFor(mc -> Game.get().finale >= 0, 100);
 		int before = context.computeOnClient(mc -> Game.get().audio.cuesPlayed);
-		context.waitFor(mc -> Game.get().finale < 0, 20 * 45);
-		int ending = context.computeOnClient(mc -> Game.get().audio.cuesPlayed) - before;
+		Game last = context.computeOnClient(mc -> Game.get());
+		context.waitFor(mc -> Game.get() == null, 20 * 45);
+		int ending = last.audio.cuesPlayed - before;
 		System.out.println("[sound] gate played " + (before - opening) + " of " + bellbreaker.client.game.Director.cues(8) + ", ending " + ending + " of " + bellbreaker.client.game.Director.cues(9));
 		check(before - opening >= bellbreaker.client.game.Director.cues(8), "every sound of the gate plays");
 		check(ending >= bellbreaker.client.game.Director.cues(9) - 1, "every sound of the ending plays");
@@ -364,10 +384,15 @@ public final class ExperienceTest implements FabricClientGameTest {
 		context.waitTicks(35);
 		context.takeScreenshot("pit");
 		check(context.computeOnClient(mc -> Game.get().holeCooldown > 0), "the first bell gives the pit");
-		world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> p.health = 3));
+		world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> {
+			p.health = 3;
+			p.safe = 60; // from the creatures, not from getting better
+		}));
 		context.waitTicks(100);
 		check(context.computeOnClient(mc -> Game.get().health()) == 3, "wounds do not close by themselves");
-		check(context.computeOnClient(mc -> Game.get().soul()) == 50, "the pit took half the souls");
+		check(context.computeOnClient(mc -> Game.get().soul()) < 100, "the pit took souls"); // some came back from what it swallowed
+		world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> p.soul = 50));
+		context.waitTicks(5);
 		in.holdKey(o -> o.keyInventory);
 		context.waitTicks(16);
 		context.takeScreenshot("healing");
@@ -383,12 +408,17 @@ public final class ExperienceTest implements FabricClientGameTest {
 		context.waitTicks(20);
 		context.takeScreenshot("slow");
 		check(context.computeOnClient(mc -> Game.get().slowUntil > Game.get().clock), "the second bell gives slow, for everyone");
+		stage(context, world, 0);
+		stand(context, 60, 0, -90, 0);
+		context.runOnClient(mc -> Game.get().hero.figure.pos.y += 9);
+		in.holdKey(o -> o.keyShift);
+		for (int i = 0; i < 12; i++) {
+			context.waitTick();
+			check(!context.computeOnClient(mc -> Game.get().hero.figure.slamming), "no slam before the first bell");
+		}
+		in.releaseKey(o -> o.keyShift);
 		stage(context, world, 1);
 		stand(context, 108, 3, -90, 60);
-		check(context.computeOnClient(mc -> {
-			Game g = Game.get();
-			return g.stage < 1 || g.guide.knows("slam") || g.slamCooldown == 0;
-		}), "no slam before it has been introduced");
 		context.waitFor(mc -> Game.get().guide.knows("slam"), 400);
 		context.waitTicks(20);
 		world.getServer().runOnServer(server -> {
@@ -446,13 +476,182 @@ public final class ExperienceTest implements FabricClientGameTest {
 			context.waitFor(mc -> Game.get().clock - Game.get().finale > at, 400);
 			context.takeScreenshot("finale_" + at);
 		}
-		context.waitFor(mc -> Game.get().finale < 0 && Game.get().playing(), 400);
-		check(context.computeOnClient(mc -> Game.get().won && Game.get().stage == 8), "after the ending everybody stays where they are");
-		context.waitTicks(60);
-		context.takeScreenshot("after");
-		stand(context, 392, 0, -90, 0);
-		context.waitTicks(60);
-		check(context.computeOnClient(mc -> Game.get().finale) < 0, "the ending does not start again");
+		arrived(context, world);
+	}
+
+	/** Everybody is out of the canyon and an ordinary player in an ordinary world. */
+	private static void arrived(ClientGameTestContext context, TestSingleplayerContext world) {
+		context.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.OVERWORLD && mc.gui.screen() == null, 1200);
+		check(context.computeOnClient(mc -> Game.get()) == null, "the canyon's own rules are gone");
+		context.waitTicks(40);
+		check(context.computeOnClient(mc -> mc.gameMode.getPlayerMode() == GameType.SURVIVAL), "people come home as ordinary players");
+		check(context.computeOnClient(mc -> mc.player.getInventory().contains(new ItemStack(Items.COMPASS)) || mc.player.getInventory().getItem(0).is(Items.COMPASS)), "there is a compass to the first bell");
+		check(context.computeOnClient(mc -> mc.player.onGround()), "people land on their feet");
+		context.takeScreenshot("home_arrival");
+	}
+
+	/** The block world: the creatures side by side, each doing what it does, the three bells, and the big one. */
+	private static void home(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runOnServer(server -> {
+			Homecoming.prepare(server);
+			Homecoming.begin(server);
+		});
+		arrived(context, world);
+		String only = System.getProperty("bellbreaker.shots", "");
+		world.getServer().runCommand("effect give @a minecraft:resistance infinite 4 true");
+		if (only.isBlank() || only.contains("line")) {
+			world.getServer().runCommand("tick freeze");
+			String[] names = {"crawler", "burster", "lobber", "shellback", "kite", "delver", "bull"};
+			for (int side = 0; side < 2; side++) {
+				int back = side;
+				world.getServer().runOnServer(server -> {
+					ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+					ServerLevel l = p.level();
+					BlockPos at = new BlockPos(p.getBlockX(), 200, p.getBlockZ());
+					for (int x = -14; x <= 14; x++) for (int z = -12; z <= 4; z++) for (int y = 0; y < 14; y++) l.setBlock(at.offset(x, y, z), y == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+					for (var e : l.getEntitiesOfClass(Beast.class, p.getBoundingBox().inflate(400))) e.discard();
+					double x = -9;
+					for (String n : names) {
+						Beast b = (Beast) Beasts.ALL.get(n).create(l, EntitySpawnReason.COMMAND);
+						b.setNoAi(true);
+						x += b.getBbWidth() / 2 + 0.7;
+						float yaw = back == 0 ? 25 : 200;
+						b.snapTo(at.getX() + x, at.getY() + (n.equals("kite") ? 2 : 1), at.getZ() - 6, yaw, 0);
+						b.yBodyRot = b.yBodyRotO = b.yHeadRot = b.yHeadRotO = yaw;
+						x += b.getBbWidth() / 2 + 0.7;
+						l.addFreshEntity(b);
+					}
+					p.setNoGravity(true);
+					p.teleportTo(at.getX() + 0.5, at.getY() + 1.6, at.getZ() + 2.5);
+				});
+				context.runOnClient(mc -> {
+					mc.player.setYRot(180);
+					mc.player.setXRot(4);
+				});
+				context.waitTicks(20);
+				context.waitTicks(side == 0 ? 60 : 1);
+				context.takeScreenshot("home_line_" + side);
+			}
+			world.getServer().runCommand("tick unfreeze");
+			world.getServer().runCommand("kill @e[type=!player]");
+			world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().getFirst().setNoGravity(false));
+		}
+		world.getServer().runCommand("give @a iron_sword");
+		if (only.contains("line")) return;
+		if (only.contains("each")) {
+			each(context, world);
+			return;
+		}
+		int from = only.matches("\\d.*") ? only.charAt(0) - '0' : 0, to = only.matches("\\d.*") ? only.charAt(only.length() - 1) - '0' : 3;
+		world.getServer().runOnServer(server -> Homecoming.chapter(server).won = from);
+		for (int bell = from; bell <= to; bell++) {
+			int n = bell;
+			if (n < 3 || from == 3) world.getServer().runOnServer(server -> {
+				ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+				BlockPos b = Homecoming.chapter(server).bells.get(Math.min(n, 2));
+				System.out.printf("[home] bell %d hangs %.0f blocks from spawn at height %d%n", n + 1, Math.sqrt(b.distToCenterSqr(p.getX(), b.getY(), p.getZ())), b.getY());
+				p.level().getChunk(b);
+				p.teleportTo(b.getX() + 0.5, b.getY() - 3, b.getZ() + 6.5);
+			});
+			context.waitTicks(80);
+			context.runOnClient(mc -> {
+				mc.player.setYRot(180);
+				mc.player.setXRot(-3);
+				mc.player.getInventory().setSelectedSlot(1);
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("home_bell_" + n);
+			world.getServer().runOnServer(server -> {
+				ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+				BlockPos b = Homecoming.chapter(server).bells.get(Math.min(n, 2));
+				check(p.level().getBlockState(b).is(Blocks.BELL), "the bell hangs there");
+				((BellBlock) Blocks.BELL).attemptToRing(p, p.level(), b, null);
+				check(Homecoming.fighting() == n, "ringing it starts a fight");
+			});
+			for (int i = 0; ; i++) {
+				check(i < 40, "the fight at bell " + n + " ends");
+				context.waitTicks(i == 0 ? 130 : 60);
+				context.runOnClient(mc -> { // look at the nearest of them
+					Beast b = mc.level.getEntitiesOfClass(Beast.class, mc.player.getBoundingBox().inflate(40)).stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(mc.player))).orElse(null);
+					if (b != null) mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, b.getEyePosition());
+				});
+				context.waitTicks(4);
+				if (i < 6) context.takeScreenshot("home_fight_" + n + "_" + i);
+				int left = world.getServer().computeOnServer(server -> {
+					ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+					var all = p.level().getEntitiesOfClass(Beast.class, p.getBoundingBox().inflate(80));
+					System.out.println("[home] fight " + n + ": " + all.stream().map(b -> b.getType().toShortString() + " " + b.act()).toList() + ", health " + p.getHealth());
+					return all.size();
+				});
+				if (i % 2 == 1) world.getServer().runOnServer(server -> {
+					ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+					for (Beast b : p.level().getEntitiesOfClass(Beast.class, p.getBoundingBox().inflate(80))) {
+						if (b instanceof Bellwether) b.hurtServer(p.level(), p.level().damageSources().genericKill(), 60);
+						else b.kill(p.level());
+					}
+				});
+				if (world.getServer().computeOnServer(server -> Homecoming.fighting()) < 0) break;
+			}
+			context.takeScreenshot("home_won_" + n);
+			check(world.getServer().computeOnServer(server -> Homecoming.chapter(server).won) == Math.min(3, n + 1), "a won bell counts");
+		}
+		if (to == 3) check(world.getServer().computeOnServer(server -> Homecoming.chapter(server).over), "killing the Bellwether ends it");
+	}
+
+	/** Every kind alone against somebody who just stands there, on flat ground: it has to do what it is for, and hurt about as much as it should. */
+	private static void each(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runCommand("effect clear @a");
+		world.getServer().runCommand("gamerule minecraft:spawn_mobs false");
+		world.getServer().runCommand("attribute @p minecraft:max_health base set 400");
+		world.getServer().runCommand("attribute @p minecraft:knockback_resistance base set 1");
+		String[] names = {"crawler", "burster", "lobber", "shellback", "kite", "delver", "bull", "bellwether"};
+		for (String n : names) {
+			world.getServer().runOnServer(server -> {
+				ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+				ServerLevel l = p.level();
+				BlockPos at = new BlockPos(p.getBlockX(), 200, p.getBlockZ());
+				for (var e : l.getEntitiesOfClass(Beast.class, p.getBoundingBox().inflate(400))) e.discard();
+				for (int x = -26; x <= 26; x++) for (int z = -26; z <= 26; z++) for (int y = -3; y < 14; y++) l.setBlock(at.offset(x, y, z), y <= 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Math.max(Math.abs(x), Math.abs(z)) > 25 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+				p.teleportTo(at.getX() + 0.5, 201, at.getZ() + 0.5);
+				p.setHealth(400);
+				Beast b = (Beast) Beasts.ALL.get(n).create(l, EntitySpawnReason.COMMAND);
+				b.snapTo(at.getX() + 0.5, 201, at.getZ() - 10, 0, 0);
+				l.addFreshEntity(b);
+			});
+			java.util.Set<Integer> did = new java.util.TreeSet<>();
+			boolean[] gone = {false};
+			for (int i = 0; i < 100 && !gone[0]; i++) {
+				context.waitTicks(4);
+				world.getServer().runOnServer(server -> {
+					ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+					var all = p.level().getEntitiesOfClass(Beast.class, p.getBoundingBox().inflate(60));
+					all.forEach(b -> did.add(b.act()));
+					gone[0] = all.isEmpty();
+				});
+				if (i == 14) {
+					context.runOnClient(mc -> {
+						mc.player.setYRot(180);
+						mc.player.setXRot(n.equals("bellwether") ? -20 : 5);
+					});
+					context.takeScreenshot("each_" + n);
+				}
+			}
+			float lost = 400 - world.getServer().computeOnServer(server -> server.getPlayerList().getPlayers().getFirst().getHealth());
+			System.out.printf("[home] %s: lost %.1f in %s, did %s%n", n, lost, gone[0] ? "one go" : "20 s", did);
+			check(lost > 1, "a " + n + " hurts");
+			if (!n.equals("crawler")) check(did.contains(Beast.WINDUP) || n.equals("delver") && did.contains(Beast.BURIED), "a " + n + " does more than walk up and bite");
+		}
+	}
+
+	/** A world whose canyon is behind it opens in the block world. */
+	private static void reopenedAtHome(ClientGameTestContext context, TestWorldSave save) {
+		try (TestSingleplayerContext world = save.open()) {
+			context.waitFor(mc -> mc.level != null && mc.player != null && mc.gui.screen() == null, 2400);
+			context.waitTicks(40);
+			check(context.computeOnClient(mc -> mc.level.dimension() == Level.OVERWORLD && Game.get() == null), "a finished world opens at home");
+			check(world.getServer().computeOnServer(server -> Homecoming.chapter(server).begun), "and remembers how far it is");
+			context.takeScreenshot("home_reopened");
+		}
 	}
 
 	/** Leaves in the middle of a fight and comes back. */

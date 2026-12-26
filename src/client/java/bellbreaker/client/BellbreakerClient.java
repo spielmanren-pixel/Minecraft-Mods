@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import bellbreaker.Net;
 import bellbreaker.client.game.Game;
+import bellbreaker.client.home.BeastRenderer;
 import bellbreaker.client.render.Renderer;
 import bellbreaker.client.world.Baked;
 
@@ -17,6 +18,7 @@ public final class BellbreakerClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		BeastRenderer.register();
 		ClientTickEvents.END_CLIENT_TICK.register(Game::tick);
 		ClientPlayNetworking.registerGlobalReceiver(Net.Sync.TYPE, (p, c) -> with(g -> g.sync(p)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Pose.TYPE, (p, c) -> with(g -> g.pose(p)));

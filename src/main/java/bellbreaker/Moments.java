@@ -4,6 +4,8 @@ package bellbreaker;
 public final class Moments {
 	/** A bell rings and something answers. */
 	public static final float TOLL = 5.4f;
+	/** When things break out of the ground in that scene. What comes out is the first wave. */
+	public static final float[] OUT = {2.35f, 2.9f, 3.3f, 3.8f, 4.3f};
 	/** The walker comes in through the gate. */
 	public static final float ARRIVAL = 6.8f;
 	/** The walker goes down. */

@@ -334,7 +334,7 @@ public final class Game implements Rocks.Events {
 			case Net.Act.SLAM -> {
 				float power = Math.clamp(d.x, 0.2f, 1f);
 				fx.wave(p, power);
-				fx.dust(p, 50, 5 * power + 2);
+				fx.dust(p, 24, 5 * power + 2.5f);
 				fx.shake(0.9f * power, p.distance(camera));
 				audio.at("impact", p, camera, 0.6f + 0.4f * power, 1.15f - 0.2f * power, 30);
 				if (f != null) f.squash = 1;
