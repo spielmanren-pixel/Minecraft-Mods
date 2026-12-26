@@ -138,11 +138,11 @@ public final class Models {
 		return sculpt((x, y, z) -> {
 			float hood = ell(x, y - 0.12f, z + 0.015f, 0.132f, 0.172f, 0.158f);
 			hood = join(hood, cap(x, y, z, 0.01f, 0.2f, -0.05f, 0.015f, 0.15f, -0.175f, 0.09f, 0.03f), 0.06f);
-			hood = join(hood, cap(x, y, z, 0, 0, -0.03f, 0, -0.1f, -0.05f, 0.112f, 0.155f), 0.06f);
+			hood = join(hood, cap(x, y, z, 0, 0, -0.02f, 0, -0.08f, -0.005f, 0.112f, 0.132f), 0.06f);
 			// Cloth: gathered at the neck, a few long folds running up to the crown.
 			hood += 0.007f * (float) Math.sin(y * 34 + x * 13) * Math.max(0, 1 - Math.abs(y + 0.03f) * 6);
 			float round = (float) Math.atan2(x, -z);
-			hood += 0.006f * (float) Math.sin(round * 7 + 9 * y + 2 * (float) Math.sin(y * 13)) * smooth(0.27f, 0.12f, y) + 0.006f * fbm(x * 17, y * 11, z * 17, 2);
+			hood += 0.005f * (float) Math.sin(round * 4 + 14 * y + 2 * (float) Math.sin(y * 13)) * smooth(0.27f, 0.12f, y) + 0.006f * fbm(x * 17, y * 11, z * 17, 2);
 			hood = groove(hood, x - 0.012f, z < 0.05f ? 0.006f : 0, 0.007f);
 			float opening = ell(x, y - 0.1f, z - 0.15f, 0.085f, 0.122f, 0.13f);
 			float d = Math.min(hood, -opening);

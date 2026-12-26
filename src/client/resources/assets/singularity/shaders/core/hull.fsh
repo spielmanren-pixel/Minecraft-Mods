@@ -28,6 +28,8 @@ void main() {
     // Waxed canvas and leather, brass and blued steel, all of it well used.
     float weave = sin(uv.x * 720.0) * sin(uv.y * 720.0) * 0.12;
     vec3 soft = mix(vec3(0.060, 0.040, 0.028), vec3(0.105, 0.088, 0.070), smoothstep(0.12, 0.3, polish)) * (0.75 + 0.5 * wear.r + weave);
+    // The hood and collar are unbleached linen, greyer where it has been handled.
+    soft = mix(mix(vec3(0.140, 0.098, 0.062), vec3(0.290, 0.210, 0.130), wear.r) * (0.8 + 0.35 * wear.g + weave), soft, smoothstep(0.104, 0.118, polish));
     vec3 hard = mix(vec3(0.20, 0.13, 0.065), vec3(0.10, 0.095, 0.092), smoothstep(0.55, 0.75, polish));
     hard = mix(hard, hard * 1.9, smoothstep(0.62, 0.8, wear.g * 0.5 + (1.0 - vBaked.x) * 0.2 + wear.r * 0.35));
     float bump = 0.10;

@@ -798,7 +798,7 @@ public final class Game implements Rocks.Events {
 		f.ao = 1;
 		f.sun = lerp(f.sun, canyon.sunlight(f.pos.x, f.pos.y + 1.2f, f.pos.z, 1), Math.min(1, dt * 5));
 		f.animate(d, clock, canyon);
-		f.draw(scene, 0);
+		if (camera.distanceSquared(f.pos.x, f.pos.y + 1.2f, f.pos.z) > 1.7f) f.draw(scene, 0);
 	}
 
 	private void sendPose() {

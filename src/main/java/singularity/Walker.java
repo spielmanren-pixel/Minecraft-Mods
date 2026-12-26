@@ -34,7 +34,7 @@ public final class Walker {
 
 	Walker(Canyon canyon, int players) {
 		this.canyon = canyon;
-		coreMax = 4 + players;
+		coreMax = 5 + players;
 		pos.set(Canyon.ARENA_X + 34, 0, Canyon.centre(Canyon.ARENA_X + 34) + 4);
 		pos.y = floor(pos.x, pos.z) + STAND;
 		for (int i = 0; i < 6; i++) {
@@ -85,7 +85,7 @@ public final class Walker {
 		}
 		if (part < 0 || part > 5 || state != FIGHT || sacs[part] <= 0) return 0;
 		if (--sacs[part] > 0) return 1;
-		if (++burst >= 2 + phase) {
+		if (++burst >= Math.min(5, 3 + phase)) { // never more than are left after it gets up undone
 			go(KNEEL, 11);
 			core = coreMax + phase - 1;
 			stomper = -1;
@@ -154,7 +154,7 @@ public final class Walker {
 			Vector3f goal = new Vector3f(pos.x + dx * k, 0, pos.z + dz * k);
 			goal.x = Math.clamp(goal.x, 346, 392);
 			goal.z = Math.clamp(goal.z, Canyon.centre(goal.x) - 17, Canyon.centre(goal.x) + 17);
-			walk(goal, 3 + phase * 0.6f, dt);
+			walk(goal, 2 + phase * 0.6f, dt);
 		}
 		stompIn -= dt;
 		if (stompIn < 0 && stomper < 0) {

@@ -249,6 +249,7 @@ public final class Foes {
 
 	void draw(Scene s) {
 		for (View v : all.values()) {
+			if (blocks(s, v.pos, v.kind)) continue;
 			float out = v.state == Foe.EMERGE ? smooth(0, 0.8f, v.age) : 1;
 			frame(m, v.pos, v.up, v.yaw);
 			switch (v.kind) {
@@ -259,6 +260,7 @@ public final class Foes {
 			if (v.pos.distanceSquared(s.camera) < 1600) s.occluder(v.pos.x, v.pos.y - 0.1f, v.pos.z, v.kind == Foe.SHELLBACK ? 0.9f : 0.42f);
 		}
 		for (Corpse c : corpses) {
+			if (blocks(s, c.pos, c.kind)) continue;
 			frame(m, c.pos, new Vector3f(0, 1, 0), c.yaw).rotateZ(c.spin);
 			switch (c.kind) {
 				case Foe.CRAWLER -> crawler(s, m, -1, c.age, 0, 0.7f, 1, 0, 0);
@@ -267,6 +269,12 @@ public final class Foes {
 			}
 		}
 		if (boss != null) walker(s);
+	}
+
+	/** True for something right in front of the camera, which would hide everything else. */
+	private static boolean blocks(Scene s, Vector3f at, int kind) {
+		float r = kind == Foe.SHELLBACK ? 2.7f : kind == Foe.LOBBER ? 1.9f : 1.5f;
+		return at.distanceSquared(s.camera) < r * r;
 	}
 
 	private static Matrix4f frame(Matrix4f out, Vector3f pos, Vector3f up, float yaw) {
