@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "id": "singularity",
+  "id": "bellbreaker",
   "version": "${version}",
-  "name": "Singularity",
+  "name": "Bellbreaker",
   "description": "New worlds become a canyon under a black hole, with three bells to ring and things that hear them.",
   "environment": "*",
   "entrypoints": {
     "main": [
-      "singularity.Singularity"
+      "bellbreaker.Bellbreaker"
     ],
     "client": [
-      "singularity.client.SingularityClient"
+      "bellbreaker.client.BellbreakerClient"
     ]
   },
   "depends": {
@@ -20,9 +20,9 @@
     "fabric-api": "*"
   },
   "mixins": [
-    "singularity.mixins.json",
+    "bellbreaker.mixins.json",
     {
-      "config": "singularity.client.mixins.json",
+      "config": "bellbreaker.client.mixins.json",
       "environment": "client"
     }
   ]

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synthesises every sound in the mod. Needs numpy and ffmpeg. Usage: make_audio.py <output directory> [names]"""
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -96,11 +97,14 @@ def loopable(x, fade=3.0):
     return y
 
 
+LOOPS = ("wind", "score", "score_storm", "score_dusk", "fight", "boss", "rain", "sand", "hum")
+
+
 def save(name, x, peak=0.85, q=4, mono=False):
     x = np.broadcast_to(x, (len(x), 2)) if x.shape[1] == 1 else x
     x = x / (np.abs(x).max() + 1e-9) * peak
     fade = min(len(x), 400)
-    if name not in ("wind", "score", "fight"):
+    if name not in LOOPS:
         x = x.copy()
         x[-fade:] *= np.linspace(1, 0, fade)[:, None]
     pcm = (x * 32767).astype("<i2").tobytes()
@@ -178,7 +182,7 @@ def score():
 
 
 def finale():
-    L = 24
+    L = 33
     y = np.zeros((L * SR, 2))
     add(y, space(boom(4), 4, .4), 0, .7)
     for i, (at, c) in enumerate([(0.3, [D2, A2, F3, A3]), (4.5, [BB1, F2, D3, A3, D4]), (8.7, [G2, D3, F3, A3, E4]), (12.4, [A1, A2, E3, A3, C4, E4])]):
@@ -186,6 +190,11 @@ def finale():
     add(y, noise(16, 150, 6000, -.5) * env(16, [(0, 0), (8, .2), (15.9, 1), (16, 0)]), 0, .5)
     add(y, sweep(16, 45, 900, 3) * env(16, [(0, 0), (15.9, .4), (16, 0)]), 0, .3)
     add(y, space(pad(7, [D2, A2, D3, A3, D4, F4], bright=5) * env(7, [(0, 0), (.6, .8), (4, .5), (7, 0)]), 4, .5), 16.4, .6)
+    add(y, space(pad(8, [BB1, F2, D3, A3, D4], bright=4) * env(8, [(0, 0), (2, .7), (5, .6), (8, 0)]), 4, .5), 20.8, .5)
+    add(y, space(pad(7, [D2, A2, D3, D3 * 1.2599, A3], bright=4) * env(7, [(0, 0), (2, .8), (4, .6), (7, 0)]), 4, .5), 25.6, .5)
+    for i, f in enumerate([D4, A3, F4, E4, C4, D4]):  # the notes from the island again
+        t = t_(5)
+        add(y, space(((np.sin(2 * np.pi * f * t) + .4 * np.sin(4 * np.pi * f * t) * np.exp(-t * 2)) * np.exp(-t * 1.1) * np.minimum(t / .01, 1))[:, None], 4, .6), 18.4 + 1.6 * i, .2)
     return np.tanh(y)
 
 
@@ -250,6 +259,289 @@ def fight():
     return y
 
 
+def stereo(x):
+    return np.broadcast_to(x, (len(x), 2)).copy()
+
+
+def pan(x, a, b):
+    """Moves a sound from one side (-1) to the other (1)."""
+    p = np.linspace(a, b, len(x))[:, None] * .5 + .5
+    x = x.mean(1, keepdims=True)
+    return np.concatenate([x * np.sqrt(1 - p), x * np.sqrt(p)], 1) * 1.4
+
+
+def gust(sec, peak, lo, hi, way=1):
+    """Air parting round something big: the pitch falls as it goes by."""
+    y = np.zeros((int(sec * SR), 2))
+    for k, (a, b) in enumerate(((lo, hi), (lo * .5, hi * .35))):
+        y += noise(sec, a, b, -.5) * env(sec, [(0, 0), (peak * .6, .25), (peak, 1), (peak + (sec - peak) * .35, .35), (sec, 0)]) * (1 if k == 0 else .9)
+    return pan(y, -.8 * way, .8 * way)
+
+
+def creak(sec=1.9):
+    """Timber giving way: stick and slip, faster and faster, then the break."""
+    y = np.zeros((int(sec * SR), 2))
+    at, gap = .02, .06
+    while at < sec * .72:
+        f = 180 + 260 * at + 60 * rng.random()
+        g = sum(a * np.sin(2 * np.pi * f * r * t_(.09))[:, None] for r, a in ((1, 1), (2.3, .6), (3.9, .4))) * decay(.09, 55, .001)
+        add(y, g + .4 * noise(.09, 600, 5000) * decay(.09, 80), at, .25 + .5 * at / sec)
+        at += gap * (.6 + .8 * rng.random())
+        gap = max(.014, gap * .955)
+    add(y, noise(.4, 200, 7000, -.4) * decay(.4, 14), sec * .74, 1.2)
+    add(y, rattle(.4, 40) * decay(.4, 6), sec * .75, .7)
+    return y
+
+
+def rip():
+    """Turf and stone pulled out by the roots."""
+    y = noise(1.5, 60, 2600, -1) * env(1.5, [(0, 0), (.08, .8), (.35, 1), (.8, .3), (1.5, 0)]) * (1 + .8 * noise(1.5, 12, 60))
+    for i in range(16):
+        add(y, noise(.12, 200, 4500, -.6) * decay(.12, 40), .05 + rng.random() * .9, .5 * rng.random())
+    return y + .5 * sweep(1.5, 90, 38) * decay(1.5, 4, .02)
+
+
+def flap(sec=1.5):
+    """Heavy cloth in a hard wind."""
+    y = np.zeros((int(sec * SR), 2))
+    at = .02
+    while at < sec - .2:
+        g = .4 + .6 * rng.random()
+        add(y, pan(noise(.16, 90, 1500, -1) * decay(.16, 26, .012), rng.random() - .5, rng.random() - .5), at, g)
+        add(y, noise(.05, 1200, 5000) * decay(.05, 90), at + .012, .18 * g)
+        at += .07 + .1 * rng.random()
+    return y * env(sec, [(0, .5), (sec * .4, 1), (sec, .1)])
+
+
+def thunder():
+    y = np.zeros((int(5.5 * SR), 2))
+    for i in range(9):
+        add(y, noise(.3, 500 + 900 * rng.random(), 11000) * decay(.3, 22), .22 * rng.random() ** 2 * 3, .9 * rng.random())
+    for i in range(14):
+        add(y, noise(1.8, 25, 380 + 300 * rng.random(), -1.4) * decay(1.8, 2.4, .03), .1 + 3 * rng.random() ** 1.5, 1.1 * rng.random())
+    return space(np.tanh(y * 1.4), 4, .35, 2500)
+
+
+def toll():
+    """The bell heard from inside the canyon, with the ground joining in."""
+    b = bell()
+    y = np.zeros((int(9 * SR), 2))
+    add(y, b, 0, 1)
+    add(y, boom(4, 62, 24, .35), .01, .6 * np.abs(b).max())
+    return y
+
+
+def answer():
+    """A great many small throats, near and far, starting at once."""
+    y = np.zeros((int(4.2 * SR), 2))
+    for i in range(46):
+        n = .25 + .35 * rng.random()
+        t = t_(n)
+        f = 260 + 700 * rng.random()
+        v = np.sin(2 * np.pi * f * t * (1 + .5 * t / n) + 2.4 * np.sin(2 * np.pi * (30 + 30 * rng.random()) * t))[:, None] * decay(n, 6, .03)
+        far = rng.random()
+        add(y, pan(v * (1 - .5 * far) + .4 * rattle(n, 45), 2 * rng.random() - 1, 2 * rng.random() - 1), .2 + 2.9 * rng.random() ** 1.6, .35 * (1.1 - far))
+    add(y, noise(4.2, 40, 260, -1) * env(4.2, [(0, 0), (.8, 1), (3, .6), (4.2, 0)]), 0, .5)
+    return space(y, 4, .5, 3000)
+
+
+def stride():
+    """One foot of something the size of a church."""
+    y = np.zeros((int(2.6 * SR), 2))
+    add(y, boom(2.4, 74, 22, .7), .0, 1)
+    for i in range(18):
+        add(y, noise(.2, 200, 2400, -.8) * decay(.2, 28), .05 + .9 * rng.random(), .3 * rng.random())
+    return space(y, 2.5, .25, 1600)
+
+
+def groan():
+    t = t_(5.5)
+    f = 74 * np.exp(-t * .28) + 4 * np.sin(2 * np.pi * 3.1 * t)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    v = sum(np.sin(ph * h + .9 * np.sin(ph * .5)) / h ** .9 for h in range(1, 12)) * (1 + .5 * np.sin(2 * np.pi * (19 - 2 * t) * t))
+    y = np.tanh(v * .45)[:, None] * np.ones((1, 2)) + .5 * noise(5.5, 70, 1500, -1)
+    return space(y * env(5.5, [(0, 0), (.3, 1), (2.6, .7), (5.5, 0)]), 5, .5, 1800)
+
+
+def collapse():
+    y = np.zeros((int(5.5 * SR), 2))
+    for at, g in ((.0, .7), (.28, .8), (.6, 1.2), (.95, .7)):
+        add(y, boom(3, 100 - 30 * at, 23, 1), at, g)
+    for i in range(70):
+        n = .15 + .35 * rng.random()
+        add(y, pan(noise(n, 80, 900 + 2600 * rng.random(), -1) * decay(n, 14), 2 * rng.random() - 1, 0), .1 + 3.8 * rng.random() ** 1.8, .5 * rng.random())
+    return space(np.tanh(y), 3.5, .28, 2600)
+
+
+def lock():
+    """Two very large stones meeting exactly."""
+    n = 2.2
+    y = .8 * boom(n, 88, 31, .3) + .5 * noise(n, 200, 3000, -.7) * decay(n, 22)
+    for r, a, k in ((1, .5, 2.6), (1.51, .35, 3.4), (2.27, .22, 5), (3.6, .12, 8)):
+        y = y + a * np.sin(2 * np.pi * 147 * r * t_(n))[:, None] * decay(n, k)
+    return space(y, 3, .35)
+
+
+def plunge():
+    """Going under: everything is dragged down in pitch and shut off behind."""
+    y = sweep(4, 420, 24, .45) * env(4, [(0, 0), (.05, 1), (1.2, .7), (4, 0)]) + .6 * noise(4, 60, 5000, -.8) * env(4, [(0, 0), (.1, 1), (.9, .3), (4, 0)])
+    return space(stereo(y), 5, .5, 1600)
+
+
+def swallow():
+    """All of it stops, and then the silence rings a little."""
+    y = np.zeros((int(5 * SR), 2))
+    add(y, noise(.5, 100, 8000) * env(.5, [(0, 0), (.46, 1), (.5, 0)]), 0, .7)
+    add(y, sweep(.5, 60, 500, 2) * env(.5, [(0, 0), (.47, 1), (.5, 0)]), 0, .5)
+    add(y, boom(4, 70, 21, .2), .5, 1)
+    add(y, pad(4.4, [A4, D5, D5 * 1.5], bright=2) * env(4.4, [(0, 0), (.3, 1), (4.4, 0)]), .55, .12)
+    return space(y, 5, .4, 2500)
+
+
+def title():
+    y = np.zeros((int(6 * SR), 2))
+    add(y, boom(4, 78, 26, .25), 0, .8)
+    add(y, bell()[:int(6 * SR)], 0, .5)
+    add(y, pad(6, [D2, A2, D3], bright=6) * env(6, [(0, 0), (.8, 1), (3, .7), (6, 0)]), 0, .35)
+    return space(y, 4, .3, 2600)
+
+
+def lift():
+    """Weight leaving the ground."""
+    y = sweep(2.6, 38, 118, .8) * env(2.6, [(0, 0), (.7, 1), (2.6, 0)]) + .5 * noise(2.6, 60, 900, -1) * env(2.6, [(0, 0), (.5, 1), (2.6, 0)])
+    y = stereo(y)
+    for i in range(22):
+        add(y, noise(.08, 700, 5000) * decay(.08, 60), rng.random() * 2, .14 * rng.random())
+    return space(y, 3, .4)
+
+
+def ember():
+    y = .4 * noise(3.2, 1800, 9000) * decay(3.2, 1.6, .02)
+    for i in range(60):
+        add(y, noise(.02, 1500, 9000) * decay(.02, 260, .0004), 3 * rng.random() ** 1.7, .7 * rng.random())
+    return y
+
+
+def blast():
+    y = np.zeros((int(1.8 * SR), 2))
+    add(y, boom(1.7, 150, 34, 1), 0, 1)
+    for i in range(20):  # wet pieces landing
+        add(y, noise(.09, 300, 3200, -.8) * decay(.09, 50, .004), .12 + .8 * rng.random(), .4 * rng.random())
+    return space(np.tanh(y * 1.5), 1.6, .2)
+
+
+def fuse():
+    """Rising bubbles in something about to split."""
+    y = np.zeros((int(1.0 * SR), 2))
+    at = .01
+    while at < .92:
+        f = 180 + 700 * at ** 1.5
+        n = .05
+        add(y, sweep(n, f, f * 1.9) * decay(n, 60, .003), at, .5 + .5 * at)
+        at += .075 - .05 * at
+    return y + .3 * noise(1, 900, 5000) * env(1, [(0, 0), (.9, 1), (1, 0)])
+
+
+def screech():
+    n = .75
+    t = t_(n)
+    f = 900 + 700 * np.sin(np.pi * t / n) - 250 * t / n
+    v = np.sin(2 * np.pi * np.cumsum(f) / SR + 3.2 * np.sin(2 * np.pi * 71 * t)) + .5 * np.sin(4 * np.pi * np.cumsum(f) / SR)
+    return space((v[:, None] * .6 + .5 * noise(n, 1500, 7000)) * env(n, [(0, 0), (.06, 1), (.5, .8), (n, 0)]), 2.2, .35, 5000)
+
+
+def chime(notes, gap, sec=3, soft=.02):
+    y = np.zeros((int(sec * SR), 2))
+    for i, f in enumerate(notes):
+        t = t_(sec)
+        n = (np.sin(2 * np.pi * f * t) + .35 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * 5) + .2 * np.sin(2 * np.pi * f * 2 * t)) * np.minimum(t / soft, 1) * np.exp(-t * 2)
+        add(y, n[:, None], i * gap, .6)
+    return space(y, 4, .45)
+
+
+def musicbox():
+    """A few notes everybody half remembers, a little out of tune."""
+    y = np.zeros((int(4 * SR), 2))
+    for f, at in ((G2 * 4, 0), (A3 * 2, .28), (D5, .56), (C4 * 2.004, .98), (A3 * 1.996, 1.4), (F4, 1.82)):
+        t = t_(2)
+        add(y, ((np.sin(2 * np.pi * f * t) + .5 * np.sin(2 * np.pi * f * 3.93 * t) * np.exp(-t * 14)) * np.exp(-t * 3.4))[:, None], at, .5)
+    return space(y, 3.5, .45)
+
+
+def hum():
+    y = pad(9, [D4, A4, D5 * 1.003], bright=3, detune=.008)
+    return loopable(y * (.7 + .3 * np.sin(2 * np.pi * t_(9) / 3))[:, None], 3)
+
+
+def rain():
+    y = .5 * noise(17, 500, 9000, -.5) + .35 * noise(17, 120, 900, -1)
+    for i in range(1500):
+        add(y, pan(noise(.02, 900 + 2500 * rng.random(), 8000) * decay(.02, 260, .0005), 2 * rng.random() - 1, 0), rng.random() * 16.9, .25 * rng.random() ** 2)
+    return loopable(y)
+
+
+def sand():
+    x = noise(21, 1400, 9000, -.4) * (.35 + .65 * noise(21, .05, .8, 0)[:, :1] ** 2) + .6 * noise(21, 110, 700, -1)
+    return loopable(x)
+
+
+def score_storm():
+    """The same harmony with the floor taken out, for the stacks in the rain."""
+    L = 58
+    y = np.zeros(((L + 6) * SR, 2))
+    for i, c in enumerate([[D2, F3, A3], [C2, E3, G2 * 2], [BB1, D3, F3], [BB1, D3, G2 * 2, A3]]):
+        add(y, pad(18, c, bright=4, detune=.007) * env(18, [(0, 0), (5, 1), (12, 1), (18, 0)]), i * 14.5, .5)
+    for i in range(29):
+        f = [D3, A3, F3, D3, C4, A3, E3, F3][i % 8]
+        t = t_(2.4)
+        add(y, space(((np.sin(2 * np.pi * f * t) + .4 * np.sin(4 * np.pi * f * t)) * np.exp(-t * 3) * np.minimum(t / .008, 1))[:, None], 3, .5), 1 + i * 2 + .05 * rng.random(), .16)
+    return loopable(y[:(L + 5) * SR], 5)
+
+
+def score_dusk():
+    """What is left of it once the sun goes: two notes that do not agree, and a bell under water."""
+    L = 52
+    y = np.zeros(((L + 6) * SR, 2))
+    for i, c in enumerate([[D1 * 2, A2, D3 * 1.0595], [D1 * 2, F2, C4 * .5, E3], [BB1, F2, E3], [A1, E3, F3]]):
+        add(y, pad(17, c, bright=6, detune=.01) * env(17, [(0, 0), (6, 1), (11, 1), (17, 0)]), i * 13, .5)
+    low = bell()
+    for i in range(5):
+        x = np.interp(np.arange(0, len(low), .5), np.arange(len(low)), low[:, 0])[:, None]
+        add(y, x[:int(12 * SR)] * decay(12, .25), 3 + i * 10.4, .22 / np.abs(low).max())
+    return loopable(y[:(L + 5) * SR], 5)
+
+
+def boss():
+    """Slow and enormous: 84 to the minute, sixteen bars that loop."""
+    beat = 60 / 84
+    L = beat * 64
+    y = np.zeros((int(L * SR), 2))
+    big, mid = space(boom(1.4, 84, 30, .5), 1.4, .18), space(boom(.7, 128, 62, .6), .7, .12)
+    tick = [noise(.1, 1800, 8000) * decay(.1, 55), rattle(.15, 45)]
+    roots = [D2, D2, BB1, BB1, C2, C2, A1, A1]
+    for bar in range(16):
+        b0 = bar * 4
+        for step, g in ((0, 1), (.75, .5), (2, .85), (2.75, .45), (3.5, .6)):
+            add(y, big if step in (0, 2) else mid, (b0 + step) * beat + .006 * rng.random(), .75 * g)
+        if bar % 4 == 3:
+            for k in range(6):
+                add(y, mid, (b0 + 2.5 + k * .25) * beat, .3 + .07 * k)
+        for k in range(16):
+            add(y, tick[k % 2], (b0 + k * .25) * beat + .004 * rng.random(), .05 + .07 * (k % 4 == 2))
+        r = roots[bar // 2]
+        for k in range(8):
+            n = pad(beat * .46, [r, r * 2, r * 3.0], bright=11, voices=3) * decay(beat * .46, 5, .01)
+            add(y, n, (b0 + k * .5) * beat, .3 if k % 2 == 0 else .2)
+        if bar % 2 == 0:  # horns
+            ln = min(beat * 7.6, L - b0 * beat)
+            c = [r * 2, r * 3, r * 4, r * (4.757 if bar % 8 < 4 else 5.04)]
+            add(y, np.tanh(1.6 * pad(ln, c, bright=10, detune=.006)) * env(ln, [(0, 0), (.5, .7), (ln * .7, 1), (ln, 0)]), b0 * beat, .3)
+    b = bell()[:int(5 * SR)]
+    for bar in (0, 8):
+        add(y, b, bar * 4 * beat, .4 / np.abs(b).max())
+    return np.tanh(y * .9)
+
+
 sounds = {
     "opening": lambda: (opening(), .95, 5), "score": lambda: (score(), .7, 4), "finale": lambda: (finale(), .95, 5), "wind": lambda: (wind(), .8, 3),
     "impact": lambda: (space(boom(2.6, 110, 28, .9), 2.5, .25), .95, 4),
@@ -272,6 +564,17 @@ sounds = {
     "roar": lambda: (space(roar(), 5, .5, 2200), .95, 4),
     "gate": lambda: (space(pad(7, [D1, A1, D2, A2], bright=12) * env(7, [(0, 0), (2, 1), (4.6, 1), (7, 0)]) + .5 * noise(7, 35, 500, -1) * env(7, [(0, 0), (1, .8), (4.8, .6), (5, 0), (7, 0)]), 5, .4), .95, 4),
     "strider": lambda: (space((lambda t: (np.sin(2 * np.pi * np.cumsum(62 + 26 * np.sin(np.pi * np.minimum(t / 4, 1)) + 2 * np.sin(2 * np.pi * 4 * t)) / SR) * (1 + .5 * np.sin(2 * np.pi * 31 * t)))[:, None] * np.ones((1, 2)))(t_(4)) * env(4, [(0, 0), (.8, 1), (2.8, .8), (4, 0)]), 7, .8, 1200), .7, 3),
+    "creak": lambda: (space(creak(), 2, .3), .85, 3), "rip": lambda: (space(rip(), 2.2, .3), .9, 3), "flap": lambda: (flap(), .7, 3),
+    "whoosh": lambda: (gust(1.7, .75, 160, 3600), .85, 3), "meteor": lambda: (space(gust(3.6, 2.6, 90, 5200) + .4 * stereo(sweep(3.6, 1100, 130, 1.3) * env(3.6, [(0, 0), (2.6, 1), (3.6, 0)])), 2.5, .25), .9, 3),
+    "thunder": lambda: (thunder(), .95, 4), "plunge": lambda: (plunge(), .95, 4), "swallow": lambda: (swallow(), .95, 4), "title": lambda: (title(), .9, 4),
+    "rise": lambda: (space(flap(1.1) * .8 + .5 * noise(1.1, 300, 2600, -.6) * env(1.1, [(0, 0), (.35, 1), (.6, .2), (1.1, 0)]), 1.2, .2), .7, 3), "ember": lambda: (space(ember(), 1.5, .15), .6, 3),
+    "lift": lambda: (lift(), .9, 3), "toll": lambda: (toll(), .97, 5), "answer": lambda: (answer(), .85, 3), "stride": lambda: (stride(), .95, 4), "groan": lambda: (groan(), .95, 4),
+    "collapse": lambda: (collapse(), .97, 4), "lock": lambda: (lock(), .9, 4), "blast": lambda: (blast(), .95, 3), "fuse": lambda: (space(fuse(), 1, .15), .7, 3), "screech": lambda: (screech(), .7, 3),
+    "charge": lambda: (space(sweep(.35, 120, 620, 1.4) * env(.35, [(0, 0), (.28, 1), (.35, 0)]) + .3 * noise(.35, 1500, 7000) * env(.35, [(0, 0), (.3, 1), (.35, 0)]), 1, .25), .6, 3),
+    "dodge": lambda: (space(gust(.8, .22, 300, 6000) + .3 * chime([D5 * 1.5], 0, .8)[:int(.8 * SR)], 2.2, .4), .8, 3),
+    "earn": lambda: (chime([D3, A3, D4, F4, A4], .11, 4), .8, 4), "find": lambda: (musicbox(), .75, 4), "help": lambda: (chime([A3, D4, A4], .09, 2.5), .75, 3),
+    "hum": lambda: (hum(), .5, 3), "rain": lambda: (rain(), .7, 3), "sand": lambda: (sand(), .7, 3), "score_storm": lambda: (score_storm(), .7, 4), "score_dusk": lambda: (score_dusk(), .75, 4),
+    "boss": lambda: (boss(), .85, 4),
 }
 for name, make in sounds.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]:
@@ -279,3 +582,6 @@ for name, make in sounds.items():
     x, peak, q = make()
     save(name, x, peak, q)
     print(name, f"{len(x) / SR:.1f}s")
+
+# The list the game reads. Anything long is streamed instead of being unpacked into memory.
+(out.parent / "sounds.json").write_text(json.dumps({n: {"sounds": [{"name": f"bellbreaker:{n}", "stream": n in LOOPS or n in ("opening", "finale")}]} for n in sorted(sounds)}, indent=1) + "\n")

@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "singularity.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "mixins": ["WorldDimensionsMixin"],
-  "injectors": { "defaultRequire": 1 }
-}

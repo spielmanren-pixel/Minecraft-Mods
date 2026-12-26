@@ -1,16 +1,16 @@
-# Singularity
+# Bellbreaker
 
 A Minecraft mod that replaces the Overworld of new worlds with something that does not look like Minecraft: a sunset canyon under a black hole, with its own renderer, movement, enemies, sound and a 44-second opening. Expect roughly 15 to 20 minutes for a first run; the test bot, which never misses a dodge, needs about 8.
 
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft **26.4.1**.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `singularity-1.2.0.jar` in your `mods` folder.
-3. Create a new world. The Singularity world type is already selected; pick *Default* under the World tab for a normal world.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `bellbreaker-1.2.0.jar` in your `mods` folder.
+3. Create a new world. The Bellbreaker world type is already selected; pick *Default* under the World tab for a normal world.
 
 Worlds you already have are not changed.
 
-**With friends:** everyone needs both mods. Open your world to them, or run a Fabric server with both mods and `level-type=singularity\:singularity` in `server.properties` before its first start. The opening waits up to 15 seconds for everybody, then plays for all at once. Anyone who joins later lands in the canyon.
+**With friends:** everyone needs both mods. Open your world to them, or run a Fabric server with both mods and `level-type=bellbreaker\:bellbreaker` in `server.properties` before its first start. The opening waits up to 15 seconds for everybody, then plays for all at once. Anyone who joins later lands in the canyon.
 
 ## Controls
 
@@ -42,7 +42,7 @@ The mod lowers its rendering resolution when frames take too long and raises it 
 
 Needs JDK 25.
 
-- `gradle build` makes `build/libs/singularity-1.2.0.jar`.
+- `gradle build` makes `build/libs/bellbreaker-1.2.0.jar`.
 - `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `ending` (which also leaves the world and comes back) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
 - `tools/make_audio.py` and `tools/make_textures.py` recreate the sounds and textures.
 
