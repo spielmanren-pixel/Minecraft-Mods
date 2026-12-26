@@ -761,16 +761,24 @@ public final class Game implements Rocks.Events {
 		}
 	}
 
-	/** Something enormous, walking the rim. It does not care about you. */
+	private final Vector3f strider = new Vector3f();
+
+	public Vector3f striderAt() {
+		return strider;
+	}
+
+	/** Something enormous, walking above the canyon with a row of feet on each rim. It does not care about you. */
 	private void strider(float t) {
-		float size = 3.4f, x = -40 + (t * 2.1f + 190) % 620, z = Canyon.centre(Math.clamp(x, -80f, 480f)) - 175 + 14 * (float) Math.sin(t * 0.01f);
-		float base = Canyon.height(x, z), stride = 26, cycle = t * 2.1f / stride;
-		float y = base + 44 + 1.6f * (float) Math.sin(cycle * 12.566f);
+		float size = 5, x = -40 + (t * 2.1f + 190) % 620, z = Canyon.centre(Math.clamp(x, -80f, 480f));
+		float base = 0, stride = 26, cycle = t * 2.1f / stride;
+		for (int i = -5; i <= 5; i++) base += (Canyon.height(x + i * 14, z - 70) + Canyon.height(x + i * 14, z + 70)) / 22;
+		float y = base + 48 + 1.6f * (float) Math.sin(cycle * 12.566f);
 		m.translation(x, y, z).rotateY((float) Math.PI / 2).rotateZ(0.03f * (float) Math.sin(cycle * 6.283f)).scale(size * 0.62f);
 		scene.batch("strider").add(m, 1, 1, 0.8f, 1);
+		strider.set(x, y, z);
 		Vector3f hip = new Vector3f(), foot = new Vector3f(), pole = new Vector3f();
 		for (int i = 0; i < 6; i++) {
-			float side = i % 2 == 0 ? 1 : -1, along = (i / 2 - 1) * 10;
+			float side = i % 2 == 0 ? 1 : -1, along = (i / 2 - 1) * 14;
 			float p = cycle + (i % 2 == 0 ? 0 : 0.5f) + i / 2 * 0.33f, ph = p - (float) Math.floor(p), plant;
 			float lift = 0;
 			if (ph < 0.68f) plant = 0.34f - ph;
@@ -779,13 +787,13 @@ public final class Game implements Rocks.Events {
 				plant = lerp(-0.34f, 0.34f, s * s * (3 - 2 * s));
 				lift = 10 * (float) Math.sin(s * Math.PI);
 			}
-			hip.set(x + along, y - 2, z + side * 5);
-			foot.set(x + along * 1.7f + plant * stride, 0, z + side * 19);
+			hip.set(x + along, y - 3, z + side * 8);
+			foot.set(x + along * 1.7f + plant * stride, 0, z + side * 70);
 			foot.y = Canyon.height(foot.x, foot.z) + lift;
 			pole.set(along * 0.03f, 1.1f, side);
-			Figure.limb(hip, foot, 34, 38, pole, up, lo);
-			scene.batch("limb").add(up.scale(size * 0.8f, 3.4f, size * 0.8f), 1, 1, 0.5f, 1);
-			scene.batch("limb").add(lo.scale(size * 0.6f, 3.8f, size * 0.6f), 1, 1, 0.5f, 1);
+			Figure.limb(hip, foot, 64, 68, pole, up, lo);
+			scene.batch("limb").add(up.scale(size * 0.8f, 6.4f, size * 0.8f), 1, 1, 0.5f, 1);
+			scene.batch("limb").add(lo.scale(size * 0.6f, 6.8f, size * 0.6f), 1, 1, 0.5f, 1);
 		}
 	}
 

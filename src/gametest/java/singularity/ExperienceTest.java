@@ -25,6 +25,15 @@ public final class ExperienceTest implements FabricClientGameTest {
 				context.waitTicks(60);
 				check(context.computeOnClient(mc -> Game.get().hero.figure.grounded), "skipping puts the figure on the ground");
 				context.takeScreenshot("skipped");
+				context.runOnClient(mc -> aim(mc, Game.get().striderAt()));
+				context.waitTicks(40);
+				context.takeScreenshot("strider");
+				for (int at : new int[] {90, 150, 250}) {
+					jump(context, world, at);
+					context.runOnClient(mc -> aim(mc, Game.get().striderAt()));
+					context.waitTicks(20);
+					context.takeScreenshot("strider_" + at);
+				}
 				return;
 			}
 			String shots = System.getProperty("singularity.shots");
