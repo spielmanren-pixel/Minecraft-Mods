@@ -238,7 +238,7 @@ public final class Telekinesis {
 			}
 
 			target = GravityBlock.lift(player.level(), pos, state);
-			Net.effect(player.level(), Net.Effect.SPARK, Vec3.atCenterOf(pos), 1.5F, BlockPowers.of(state).color());
+			Net.effect(player.level(), Net.Effect.RIP, Vec3.atCenterOf(pos), 1.0F, BlockPowers.of(state).color());
 		}
 
 		this.take(player, target);

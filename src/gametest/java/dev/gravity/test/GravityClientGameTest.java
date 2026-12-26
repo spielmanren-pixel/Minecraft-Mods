@@ -55,6 +55,16 @@ public class GravityClientGameTest implements FabricClientGameTest {
 	private void orbit() {
 		this.reset();
 		this.frameTime("nothing going on");
+		this.command("setblock 0 -60 4 iron_block");
+		this.look(0.0F, 15.0F);
+		this.context.getInput().pressKey(options -> options.keyUse);
+		this.context.waitTicks(1);
+		this.shot("rip_a");
+		this.context.waitTicks(1);
+		this.shot("rip_b");
+		this.context.waitTicks(1);
+		this.shot("rip_c");
+		this.reset();
 		this.command("setblock -3 -60 6 grass_block");
 		this.command("setblock -2 -60 6 slime_block");
 		this.command("setblock -1 -60 6 tnt");
@@ -90,6 +100,10 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.getInput().pressKey(options -> options.keyAttack);
 		this.context.waitTicks(3);
 		this.shot("throw");
+		this.context.waitTicks(1);
+		this.shot("throw_b");
+		this.context.waitTicks(2);
+		this.shot("throw_c");
 		this.context.getInput().holdKeyFor(options -> options.keyAttack, 25);
 		this.context.waitTicks(5);
 		check(this.held() < 4, "rapid fire left " + this.held());
@@ -200,6 +214,10 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.waitTicks(5);
 		check(this.context.computeOnClient(client -> client.player.hasAttached(Moves.ZIP_TO)), "the client cannot see the zip line");
 		this.shot("zip");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		this.context.waitTicks(2);
+		this.shot("zip_third_person");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 		this.context.waitTicks(20);
 		double moved = this.context.computeOnClient(client -> client.player.getZ()) - start;
 		check(moved > 14.0, "only zipped " + moved);
@@ -232,6 +250,29 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.shot("meteor_impact");
 		this.context.waitTicks(5);
 		check(this.zombiesUnhurt() == 0, "the meteor hurt nobody");
+		this.reset();
+		this.command("fill -8 -61 -8 8 -61 8 grass_block");
+		this.command("tp @p 0.5 -30 0.5 0 60");
+		this.context.waitTicks(2);
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		this.look(0.0F, 60.0F);
+		this.context.getInput().holdKey(options -> options.keyShift);
+		this.context.waitTicks(2);
+		this.context.getInput().pressKey(options -> options.keyAttack);
+		this.context.getInput().releaseKey(options -> options.keyShift);
+		this.context.waitTicks(3);
+		this.look(0.0F, 0.0F);
+		this.shot("dive_third_person");
+		for (int i = 0; i < 40 && !this.context.computeOnClient(client -> client.player.onGround()); i++) {
+			this.context.waitTick();
+		}
+
+		this.look(0.0F, -15.0F);
+		this.shot("land_a");
+		this.context.waitTicks(2);
+		this.shot("land_b");
+		this.frameTime("a meteor crater");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 	}
 
 	private void singularity() {

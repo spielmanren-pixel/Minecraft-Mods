@@ -29,6 +29,15 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 	public void submit(final State state, final PoseStack poseStack, final SubmitNodeCollector collector, final CameraRenderState camera) {
 		if (state.block.blockState.getRenderShape() == RenderShape.MODEL) {
 			poseStack.pushPose();
+			if (state.stretch > 1.01F) {
+				// Longer along the flight path and slimmer across it, whichever way the block is tumbling.
+				Quaternionf along = new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, (float)state.direction.x, (float)state.direction.y, (float)state.direction.z);
+				float slim = 1.0F / (float)Math.sqrt(state.stretch);
+				poseStack.rotate(along);
+				poseStack.scale(slim, state.stretch, slim);
+				poseStack.rotate(along.conjugate());
+			}
+
 			poseStack.rotate(state.rotation);
 			poseStack.scale(state.scale, state.scale, state.scale);
 			poseStack.translate(-0.5, -0.5, -0.5);
@@ -46,6 +55,7 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 				for (int i = 1; i < trail.length; i++) {
 					float near = 1.0F - (float)(i - 1) / (trail.length - 1);
 					float far = 1.0F - (float)i / (trail.length - 1);
+					glow.ribbon(trail[i - 1], trail[i], eye, 0.11 * near, 0.11 * far, Glow.color(0xFFFFFF, strength * near * near), Glow.color(0xFFFFFF, strength * far * far));
 					glow.ribbon(trail[i - 1], trail[i], eye, 0.42 * near, 0.42 * far, Glow.color(color, strength * near), Glow.color(color, strength * far));
 				}
 			});
@@ -64,11 +74,13 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 		super.extractRenderState(entity, state, partialTicks);
 		BlockVisual visual = BlockVisual.of(entity);
 		visual.update(entity, partialTicks);
-		state.x = visual.position.x;
+		state.x = visual.position.x + visual.jitter.x;
 		state.y = visual.position.y;
-		state.z = visual.position.z;
+		state.z = visual.position.z + visual.jitter.z;
 		state.rotation.set(visual.rotation);
 		state.scale = visual.scale;
+		state.stretch = visual.stretch;
+		state.direction = visual.direction;
 		state.heat = Math.min(entity.heat(), HEAT_COLORS.length - 1);
 		state.trailColor = state.heat > 0 ? HEAT_COLORS[state.heat] : entity.power().color();
 		List<Vec3> dots = visual.trail.stream().map(dot -> dot.position().subtract(visual.position)).toList();
@@ -97,5 +109,7 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 		private int trailColor;
 		private int heat;
 		private float scale = 1.0F;
+		private float stretch = 1.0F;
+		private Vec3 direction = new Vec3(0.0, 1.0, 0.0);
 	}
 }

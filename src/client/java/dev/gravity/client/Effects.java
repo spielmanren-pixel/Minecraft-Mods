@@ -9,7 +9,9 @@ import dev.gravity.Net;
 import dev.gravity.Style;
 import dev.gravity.Telekinesis;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -34,6 +36,7 @@ final class Effects {
 	private static final Vec3 Z = new Vec3(0.0, 0.0, 1.0);
 	private static final List<Active> ACTIVE = new ArrayList<>();
 	private static final int STREAKS = 26;
+	private static final Map<Integer, Long> ZIPS = new HashMap<>();
 	private static @Nullable LivingEntity target;
 	private static boolean locked;
 	private static float marker;
@@ -42,12 +45,14 @@ final class Effects {
 	private Effects() {
 	}
 
-	private record Active(Net.Effect effect, Vec3 pos, Vec3 direction, float size, int color, long start) {
+	private record Active(Net.Effect effect, Vec3 pos, Vec3 direction, float size, int color, long start, boolean grounded) {
 		private float progress(final long now) {
 			float seconds = switch (this.effect) {
-				case SHOCKWAVE -> 0.32F + this.size * 0.03F;
+				case SHOCKWAVE -> this.grounded ? 0.75F + this.size * 0.05F : 0.32F + this.size * 0.03F;
+				case METEOR -> 1.3F;
+				case RIP -> 0.55F;
 				case PULSE -> this.size == 0.0F ? 0.22F : 0.3F;
-				default -> 0.2F;
+				default -> 0.45F;
 			};
 			return (now - this.start) / 1.0E9F / seconds;
 		}
@@ -78,15 +83,26 @@ final class Effects {
 			CameraFeel.shake(fx.size() * 0.22F * (float)Math.max(0.0, 1.0 - player.position().distanceTo(fx.pos()) / 28.0));
 		}
 
+		boolean grounded = false;
+		if (effect == Net.Effect.SHOCKWAVE && Minecraft.getInstance().level != null) {
+			grounded = Ground.shake(Minecraft.getInstance().level, fx.pos(), fx.size());
+			if (player != null && fx.size() > 3.0F && player.position().distanceTo(fx.pos()) < fx.size() * 1.6F) {
+				GloveMotion.jolt(Math.min(1.5F, fx.size() * 0.2F));
+				CameraFeel.recoil(-Math.min(3.0F, fx.size() * 0.4F));
+			}
+		}
+
 		if (ACTIVE.size() >= MAX_ACTIVE) {
 			ACTIVE.removeFirst();
 		}
 
-		ACTIVE.add(new Active(effect, fx.pos(), fx.direction(), fx.size(), fx.color(), System.nanoTime()));
+		ACTIVE.add(new Active(effect, fx.pos(), fx.direction(), fx.size(), fx.color(), System.nanoTime(), grounded));
 	}
 
 	static void clear() {
 		ACTIVE.clear();
+		Ground.clear();
+		ZIPS.clear();
 		target = null;
 		marker = 0.0F;
 	}
@@ -129,12 +145,13 @@ final class Effects {
 		ACTIVE.removeIf(active -> active.progress(now) >= 1.0F);
 		List<Active> active = List.copyOf(ACTIVE);
 		List<Beam> beams = beams(client);
+		List<Diver> divers = divers(client);
 		float seconds = Math.clamp((now - lastFrame) / 1.0E9F, 0.0F, 0.1F);
 		lastFrame = now;
 		marker += ((locked ? 1.0F : 0.0F) - marker) * (float)BlockVisual.ease(16.0, seconds);
 		LivingEntity aimedAt = marker > 0.02F && target != null && !target.isRemoved() ? target : null;
 		float rush = client.options.getCameraType().isFirstPerson() ? CameraFeel.rush() : 0.0F;
-		if (active.isEmpty() && beams.isEmpty() && aimedAt == null && rush < 0.03F) {
+		if (active.isEmpty() && beams.isEmpty() && aimedAt == null && rush < 0.03F && Ground.isQuiet() && divers.isEmpty()) {
 			return;
 		}
 
@@ -144,6 +161,23 @@ final class Effects {
 		Vec3 eye = context.levelState().cameraRenderState.pos;
 		double time = now / 1.0E9 % 3600.0;
 		PoseStack poseStack = context.poseStack();
+		Ground.render(poseStack, context.submitNodeCollector(), client.level, eye, now);
+		if (!divers.isEmpty() || active.stream().anyMatch(effect -> effect.effect == Net.Effect.METEOR)) {
+			// Added light turns white against a bright sky. Fire has to cover what is behind it to stay orange.
+			context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buffer) -> {
+				Glow fire = new Glow(pose, buffer);
+				for (Diver diver : divers) {
+					drawDive(fire, diver.pos.subtract(eye), diver.velocity, time);
+				}
+
+				for (Active effect : active) {
+					if (effect.effect == Net.Effect.METEOR) {
+						drawPillar(fire, effect.pos.subtract(eye), effect, effect.progress(now));
+					}
+				}
+			});
+		}
+
 		context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, buffer) -> {
 			Glow glow = new Glow(pose, buffer);
 			for (Beam beam : beams) {
@@ -162,12 +196,159 @@ final class Effects {
 				Vec3 at = effect.pos.subtract(eye);
 				float progress = effect.progress(now);
 				switch (effect.effect) {
-					case SHOCKWAVE -> drawShockwave(glow, at, effect.size, effect.color, progress);
+					case SHOCKWAVE -> {
+						float age = (now - effect.start) / 1.0E9F;
+						float ring = age / (0.32F + effect.size * 0.03F);
+						if (ring < 1.0F) {
+							drawShockwave(glow, at, effect.size, effect.color, ring);
+						}
+
+						if (effect.grounded) {
+							drawCracks(glow, at, effect.size * 0.85, effect.color, effect.start, progress);
+						}
+					}
+					case METEOR -> drawMeteor(glow, at, effect, progress);
+					case RIP -> drawRip(glow, at, effect, progress);
 					case PULSE -> drawPulse(glow, at, effect, progress);
 					default -> drawSpark(glow, at, effect, progress);
 				}
 			}
 		});
+	}
+
+	private record Diver(Vec3 pos, Vec3 velocity) {
+	}
+
+	/** Everyone coming down as a meteor, except behind your own eyes. */
+	private static List<Diver> divers(final Minecraft client) {
+		List<Diver> divers = new ArrayList<>();
+		float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		for (Player player : client.level.players()) {
+			if (player.getAttachedOrElse(Moves.DIVING, false) && !(player == client.player && client.options.getCameraType().isFirstPerson())) {
+				divers.add(new Diver(player.getPosition(partialTicks).add(0.0, 0.7, 0.0), new Vec3(player.getX() - player.xo, Math.min(-0.5, player.getY() - player.yo), player.getZ() - player.zo)));
+			}
+		}
+
+		return divers;
+	}
+
+	/** A falling star: a hot bow wave below, and tongues of fire licking upwards. */
+	private static void drawDive(final Glow glow, final Vec3 at, final Vec3 velocity, final double time) {
+		Vec3 up = velocity.normalize().reverse();
+		Vec3 u = up.cross(Math.abs(up.y) > 0.95 ? X : Y).normalize();
+		Vec3 v = u.cross(up);
+		for (int i = 0; i < 16; i++) {
+			double angle = Math.PI * 2.0 * i / 16.0 + time * 3.0;
+			Vec3 ray = u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle)));
+			double flicker = 0.75 + 0.25 * Math.sin(time * 31.0 + i * 2.4);
+			Vec3 nose = at.subtract(up.scale(1.15));
+			Vec3 shoulder = at.add(ray.scale(0.75));
+			Vec3 tip = at.add(ray.scale(0.35)).add(up.scale(3.2 + flicker * 2.6));
+			glow.ribbon(nose, shoulder, Vec3.ZERO, 0.1, 0.24, Glow.color(0xFFF2C0, 0.8F), Glow.color(0xFF9A30, 0.7F));
+			glow.ribbon(shoulder, tip, Vec3.ZERO, 0.24, 0.02, Glow.color(0xFF9A30, 0.7F), Glow.color(0xFF3A10, 0.0F));
+		}
+	}
+
+	/** Glowing cracks racing outwards over the ground, then cooling down. */
+	private static void drawCracks(final Glow glow, final Vec3 at, final double size, final int color, final long start, final float progress) {
+		double grown = Math.min(1.0, progress * 6.0);
+		float fade = progress < 0.25F ? 1.0F : (1.0F - progress) / 0.75F;
+		int arms = 6 + (int)Math.min(5.0, size * 0.6);
+		Vec3 ground = at.add(0.0, 0.03, 0.0);
+		Vec3 above = ground.add(0.0, 40.0, 0.0);
+		for (int arm = 0; arm < arms; arm++) {
+			long seed = start / 1000L + arm * 7919L;
+			double angle = Math.PI * 2.0 * (arm + noise(seed) * 0.35) / arms;
+			double length = size * (0.75 + noise(seed + 1) * 0.25) * grown;
+			Vec3 last = ground;
+			for (int i = 1; i <= 5; i++) {
+				double along = i / 5.0;
+				angle += noise(seed + 10 + i) * 0.38;
+				Vec3 next = last.add(Math.cos(angle) * length / 5.0, 0.0, Math.sin(angle) * length / 5.0);
+				double wide = 0.13 * (1.0 - along * 0.85) * (0.4 + fade * 0.6);
+				double before = 0.13 * (1.0 - (along - 0.2) * 0.85) * (0.4 + fade * 0.6);
+				// Lying flat, so turned towards a point straight above instead of the camera.
+				glow.ribbon(last, next, above, before * 2.4, wide * 2.4, Glow.color(color, 0.6F * fade), Glow.color(color, 0.6F * fade));
+				glow.ribbon(last, next, above, before * 0.7, wide * 0.7, Glow.color(0xFFFFFF, fade * fade), Glow.color(0xFFFFFF, fade * fade));
+				if (i == 2 || i == 3) {
+					double fork = angle + (noise(seed + 20 + i) > 0.0 ? 0.9 : -0.9);
+					Vec3 end = next.add(Math.cos(fork) * length * 0.2, 0.0, Math.sin(fork) * length * 0.2);
+					glow.ribbon(next, end, above, wide * 1.6, 0.0, Glow.color(color, 0.6F * fade), Glow.color(color, 0.0F));
+				}
+
+				last = next;
+			}
+		}
+	}
+
+	/** Fire erupting from the crater, twisting as it climbs. */
+	private static void drawPillar(final Glow glow, final Vec3 at, final Active effect, final float progress) {
+		float burn = Math.min(1.0F, progress * 2.4F);
+		if (burn < 1.0F) {
+			double rise = 1.0 - (1.0 - burn) * (1.0 - burn);
+			float fade = (1.0F - burn) * (1.0F - burn * 0.5F);
+			double height = effect.size * 1.35;
+			for (int i = 0; i < 18; i++) {
+				long seed = effect.start / 1000L + i * 7919L;
+				double angle = Math.PI * 2.0 * i / 18.0;
+				double radius = effect.size * (0.16 + rise * 0.3) * (0.8 + noise(seed) * 0.3);
+				double top = height * (0.6 + noise(seed + 1) * 0.4) * rise;
+				Vec3 last = null;
+				for (int step = 0; step <= 4; step++) {
+					double along = step / 4.0;
+					double turned = angle + along * 1.1 + burn * 1.6;
+					double wide = radius * (1.0 - along * 0.45);
+					Vec3 next = at.add(Math.cos(turned) * wide, along * top, Math.sin(turned) * wide);
+					if (last != null) {
+						float a = fade * (1.0F - (step - 1) / 4.0F);
+						float b = fade * (1.0F - step / 4.0F);
+						glow.ribbon(last, next, Vec3.ZERO, 0.34, 0.26, Glow.color(step == 1 ? 0xFFE08A : 0xFF7A20, a * 0.8F), Glow.color(0xFF5A18, b * 0.8F));
+					}
+
+					last = next;
+				}
+			}
+		}
+	}
+
+	private static void drawMeteor(final Glow glow, final Vec3 at, final Active effect, final float progress) {
+		drawCracks(glow, at, effect.size * 1.15, effect.color, effect.start + 5_000_000L, progress);
+		float burn = Math.min(1.0F, progress * 2.4F);
+		if (burn < 1.0F) {
+			float fade = (1.0F - burn) * (1.0F - burn * 0.5F);
+			glow.ring(at.add(0.0, 0.08, 0.0), X, Z, 0.0, effect.size * (0.8 - 0.5 * (1.0 - burn) * (1.0 - burn)), Glow.color(0xFFFFFF, fade), Glow.color(0xFF6A18, 0.0F), 28);
+		}
+
+		// Embers hang in the air a little longer.
+		float seconds = (System.nanoTime() - effect.start) / 1.0E9F;
+		drawEmbers(glow, at, effect.start, 16, effect.size * 1.2, seconds, 1.0F - progress, 0xFF9A30);
+	}
+
+	/** Light bursting out of the hole where a block used to be. */
+	private static void drawRip(final Glow glow, final Vec3 at, final Active effect, final float progress) {
+		float fade = 1.0F - progress;
+		double shoot = 1.0 - (1.0 - progress) * (1.0 - progress) * (1.0 - progress);
+		for (int corner = 0; corner < 8; corner++) {
+			double angle = Math.PI * 2.0 * corner / 8.0 + Math.PI / 8.0;
+			Vec3 edge = at.add(Math.cos(angle) * 0.5, 0.45, Math.sin(angle) * 0.5);
+			Vec3 tip = edge.add(Math.cos(angle) * 0.45 * shoot, 1.5 * shoot * fade + 0.1, Math.sin(angle) * 0.45 * shoot);
+			glow.ribbon(edge, tip, Vec3.ZERO, 0.17 * fade, 0.0, Glow.color(effect.color, 0.75F * fade), Glow.color(effect.color, 0.0F));
+		}
+
+		glow.ring(at.add(0.0, 0.53, 0.0), X, Z, 0.5 + shoot * 0.7, 0.62 + shoot * 1.0, Glow.color(0xFFFFFF, 0.7F * fade * fade), Glow.color(effect.color, 0.0F), 24);
+		drawEmbers(glow, at.add(0.0, 0.5, 0.0), effect.start, 7, 1.6, progress * 0.55F, fade, effect.color);
+	}
+
+	private static void drawEmbers(final Glow glow, final Vec3 at, final long start, final int count, final double force, final float seconds, final float fade, final int color) {
+		for (int i = 0; i < count; i++) {
+			long seed = start / 1000L + i * 6007L;
+			double angle = Math.PI * 2.0 * (i + noise(seed)) / count;
+			double out = force * (1.0 + noise(seed + 1) * 0.6);
+			double up = force * (1.5 + noise(seed + 2) * 0.8);
+			Vec3 velocity = new Vec3(Math.cos(angle) * out, up - 9.0 * seconds, Math.sin(angle) * out);
+			Vec3 spot = at.add(Math.cos(angle) * out * seconds, up * seconds - 4.5 * seconds * seconds, Math.sin(angle) * out * seconds);
+			glow.ribbon(spot, spot.subtract(velocity.scale(0.05)), Vec3.ZERO, 0.05 * fade, 0.0, Glow.color(0xFFFFFF, fade), Glow.color(color, 0.0F));
+		}
 	}
 
 	private static Vec3 heading(final @Nullable Player player) {
@@ -240,6 +421,10 @@ final class Effects {
 		for (Player player : client.level.players()) {
 			List<Integer> held = player.getAttachedOrElse(Telekinesis.HELD_IDS, List.of());
 			Vec3 zip = player.getAttached(Moves.ZIP_TO);
+			if (zip == null) {
+				ZIPS.remove(player.getId());
+			}
+
 			if (held.isEmpty() && zip == null || player.isInvisible()) {
 				continue;
 			}
@@ -249,7 +434,9 @@ final class Effects {
 			Vec3 eye = player.getEyePosition(partialTicks);
 			Vec3 look = player.getViewVector(partialTicks);
 			if (zip != null) {
-				beams.add(new Beam(hand, zip, 3, 1.0F, 0xFFB45A));
+				// Shoots out of the hand instead of just being there.
+				double reach = Math.min(1.0, (System.nanoTime() - ZIPS.computeIfAbsent(player.getId(), id -> System.nanoTime())) / 9.0E7);
+				beams.add(new Beam(hand, hand.lerp(zip, reach), 3, 1.0F, 0xFFB45A));
 			}
 
 			int color = player == client.player ? Style.COLORS[Hud.state().rank()] : BEAM_COLOR;
@@ -285,9 +472,10 @@ final class Effects {
 
 		float body = Mth.rotLerp(partialTicks, player.yBodyRotO, player.yBodyRot);
 		return player.getPosition(partialTicks)
-			.add(0.0, player.getBbHeight() * 0.48, 0.0)
-			.add(Vec3.directionFromRotation(0.0F, body + 90.0F).scale(0.38 * side))
-			.add(Vec3.directionFromRotation(0.0F, body).scale(0.3));
+			// At the end of an arm that is stretched out to where they are looking.
+			.add(0.0, player.getBbHeight() * 0.74, 0.0)
+			.add(Vec3.directionFromRotation(0.0F, body + 90.0F).scale(0.34 * side))
+			.add(player.getViewVector(partialTicks).scale(0.8));
 	}
 
 	/** A soft wide glow with a thin bright strand twisting inside it. */
@@ -319,6 +507,16 @@ final class Effects {
 			lastGlow = middle;
 			lastStrand = strand;
 			lastTaper = taper;
+		}
+
+		// Beads of light running up into the hand.
+		for (int i = 0; i < 2; i++) {
+			double along = 1.0 - (time * 1.7 + i * 0.5 + beam.seed * 0.37) % 1.0;
+			double end = Math.min(1.0, along + 0.07);
+			Vec3 a = from.add(path.scale(along)).add(0.0, Math.sin(along * Math.PI) * Math.min(0.3, length * 0.05), 0.0);
+			Vec3 b = from.add(path.scale(end)).add(0.0, Math.sin(end * Math.PI) * Math.min(0.3, length * 0.05), 0.0);
+			double wide = 0.07 * Math.min(1.0, 0.25 + along * 1.5);
+			glow.ribbon(a, b, Vec3.ZERO, wide, 0.0, Glow.color(0xFFFFFF, 0.9F * beam.strength), Glow.color(beam.color, 0.0F));
 		}
 	}
 
@@ -373,7 +571,13 @@ final class Effects {
 		}
 	}
 
-	private static void drawSpark(final Glow glow, final Vec3 at, final Active effect, final float progress) {
+	private static void drawSpark(final Glow glow, final Vec3 at, final Active effect, final float whole) {
+		drawEmbers(glow, at, effect.start, 6, 2.0 + effect.size, whole * 0.45F, 1.0F - whole, effect.color);
+		float progress = whole * 2.2F;
+		if (progress >= 1.0F) {
+			return;
+		}
+
 		float eased = 1.0F - (1.0F - progress) * (1.0F - progress);
 		float fade = 1.0F - progress;
 		Vec3 forward = at.lengthSqr() < 1.0E-4 ? Z : at.normalize();
@@ -389,6 +593,8 @@ final class Effects {
 			);
 		}
 
+		double burst = effect.size * (0.3 + eased * 0.95);
+		glow.ring(at, u, v, burst * 0.86, burst, Glow.color(effect.color, 0.0F), Glow.color(0xFFFFFF, 0.75F * fade), 24);
 		double flash = effect.size * 0.55 * (0.5 + eased);
 		glow.ring(at, u, v, 0.0, flash, Glow.color(0xFFFFFF, 0.7F * fade * fade), Glow.color(effect.color, 0.0F), 16);
 	}

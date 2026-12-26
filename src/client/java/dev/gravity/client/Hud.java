@@ -48,6 +48,10 @@ final class Hud {
 			unlocked = UNLOCK_SECONDS;
 		}
 
+		if (next.held() > state.held()) {
+			GloveMotion.yank();
+		}
+
 		if (next.rank() > state.rank()) {
 			rankUp = 1.0F;
 		}

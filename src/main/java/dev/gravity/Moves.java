@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,6 +20,8 @@ import org.jspecify.annotations.Nullable;
 public final class Moves {
 	/** Where a player is being pulled to, shared so that everyone nearby sees the line. */
 	public static final AttachmentType<Vec3> ZIP_TO = AttachmentRegistry.create(Gravity.id("zip"), b -> b.syncWith(Vec3.STREAM_CODEC, AttachmentSyncPredicate.all()));
+	/** Set while someone is diving as a meteor. */
+	public static final AttachmentType<Boolean> DIVING = AttachmentRegistry.create(Gravity.id("diving"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	public static final int ZIP_COST = 25;
 	private static final double ZIP_REACH = 44.0;
 	private static final double ZIP_SPEED = 1.9;
@@ -54,6 +57,7 @@ public final class Moves {
 		this.prey = null;
 		this.falling = false;
 		player.removeAttached(ZIP_TO);
+		player.removeAttached(DIVING);
 	}
 
 	/** Starts a zip, or lets go of one early to keep the speed. Returns the energy spent. */
@@ -87,7 +91,7 @@ public final class Moves {
 			return 0;
 		}
 
-		this.falling = false;
+		this.stop(player);
 		this.anchor = to;
 		this.prey = target;
 		this.zipTicks = 0;
@@ -98,6 +102,7 @@ public final class Moves {
 		// A hop first, or the ground eats the speed.
 		Combat.fling(player, pull.scale(1.1).add(0.0, player.onGround() ? 0.3 : 0.05, 0.0));
 		Net.effect(player.level(), Net.Effect.PULSE, eye.add(0.0, -0.3, 0.0), pull.scale(3.0), 0.7F, 0xB58CFF);
+		Net.effect(player.level(), Net.Effect.SPARK, to, 1.4F, 0xFFB45A);
 		Gravity.sound(player.level(), player.position(), Sounds.ZIP, 0.9F, 1.0F);
 		Gravity.grant(player, "zip");
 		return ZIP_COST;
@@ -116,6 +121,7 @@ public final class Moves {
 		}
 
 		this.falling = true;
+		player.setAttached(DIVING, true);
 		this.fallFrom = player.getY();
 		this.fallTicks = 0;
 		Gravity.sound(player.level(), player.position(), Sounds.THROW, 1.0F, 0.7F);
@@ -193,13 +199,13 @@ public final class Moves {
 		FallGuard.protect(player, 40);
 		player.resetFallDistance();
 		if (++this.fallTicks > METEOR_TICKS || player.isInWater() || player.isPassenger()) {
-			this.falling = false;
+			this.stop(player);
 			return;
 		}
 
 		// The client takes a moment to start moving, so the first report can still be the old one.
 		if (player.onGround() && this.fallTicks > 2) {
-			this.falling = false;
+			this.stop(player);
 			this.impact(player, hands);
 			return;
 		}
@@ -219,6 +225,7 @@ public final class Moves {
 		Vec3 at = player.position().add(0.0, 0.1, 0.0);
 		Combat.trick(player, "meteor", 10 + blocks / 4);
 		Combat.blast(player, level, at, 3.5 + power * 3.0 + load * 0.2, (6.0F + power * 12.0F + load * 1.2F) * Mastery.power(Mastery.level(player)), 0.7 + power * 0.4, 0xFF8A3D);
+		Net.effect(level, Net.Effect.METEOR, at, 3.5F + power * 5.0F, 0xFF7A2A);
 		hands.detonate(player);
 		for (int i = 0; i < 6; i++) {
 			double angle = Math.PI * i / 3.0;

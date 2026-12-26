@@ -17,12 +17,23 @@ import org.joml.Quaternionf;
 final class BlockVisual {
 	private static final double TRAIL_SECONDS = 0.22;
 	private static final int MAX_TRAIL = 24;
+	/** How long a block strains against the ground before it comes loose. Only for show: it can be thrown at once. */
+	private static final double RIP_SECONDS = 0.2;
+	private static final double MAX_STEP = 1.0 / 120.0;
 	Vec3 position;
 	final Quaternionf rotation = new Quaternionf();
 	float scale = 1.0F;
+	/** Stretched along this direction, by this factor. */
+	Vec3 direction = new Vec3(0.0, 1.0, 0.0);
+	float stretch = 1.0F;
+	private float scaleSpeed;
+	private Vec3 drift = Vec3.ZERO;
+	private Vec3 previous;
+	private final long born = System.nanoTime();
 	final Deque<Dot> trail = new ArrayDeque<>();
 	private Vec3 fromEye = Vec3.ZERO;
 	private Vec3 slack = Vec3.ZERO;
+	Vec3 jitter = Vec3.ZERO;
 	private float spin;
 	private GravityBlock.Mode mode;
 	private int holder = -1;
@@ -61,17 +72,40 @@ final class BlockVisual {
 			Vec3 eye = player.getEyePosition(partialTicks);
 			if (changed) {
 				this.fromEye = this.position.subtract(eye);
+				this.drift = Vec3.ZERO;
+				this.scaleSpeed += 3.5F;
 			}
 
 			Vec3 wanted = block.stance().offset(
 				player, eye, player.getViewYRot(partialTicks), player.getViewXRot(partialTicks), block.slotIndex(), block.slotCount(), block.level().getGameTime() + (double)partialTicks
 			);
-			this.fromEye = this.fromEye.lerp(wanted, ease(13.0, seconds));
-			this.position = eye.add(this.fromEye);
+			double ripping = Math.clamp(1.0 - (now - this.born) / 1.0E9 / RIP_SECONDS, 0.0, 1.0);
+			if (ripping > 0.0) {
+				// Shudders and creeps upwards, then lets go all at once.
+				this.fromEye = this.position.add(0.0, seconds * 1.6, 0.0).subtract(eye);
+				double time = now / 1.0E9 % 3600.0;
+				double shake = 0.05 * (1.0 - ripping * 0.5);
+				this.position = eye.add(this.fromEye);
+				this.jitter = new Vec3(Math.sin(time * 97.0) * shake, 0.0, Math.sin(time * 113.0 + 2.0) * shake);
+				this.stretch = 1.0F + 0.25F * (float)(1.0 - ripping);
+				this.direction = new Vec3(0.0, 1.0, 0.0);
+			} else {
+				this.jitter = Vec3.ZERO;
+				// A spring, so blocks swing past their place a little and settle.
+				for (double left = seconds; left > 0.0; left -= MAX_STEP) {
+					double step = Math.min(MAX_STEP, left);
+					this.drift = this.drift.add(wanted.subtract(this.fromEye).scale(170.0 * step)).scale(1.0 - 18.0 * step);
+					this.fromEye = this.fromEye.add(this.drift.scale(step));
+				}
+
+				this.position = eye.add(this.fromEye);
+			}
 		} else {
 			Vec3 actual = block.getPosition(partialTicks).add(0.0, block.getBbHeight() / 2.0, 0.0);
 			if (changed) {
 				this.slack = this.position.subtract(actual);
+				this.jitter = Vec3.ZERO;
+				this.scaleSpeed += 4.0F;
 			}
 
 			this.slack = this.slack.scale(1.0 - ease(mode == GravityBlock.Mode.BOARD ? 9.0 : 14.0, seconds));
@@ -101,7 +135,25 @@ final class BlockVisual {
 			case DEBRIS -> 0.5F;
 			default -> 1.0F;
 		};
-		this.scale += (wantedScale - this.scale) * (float)ease(9.0, seconds);
+		// Pops a little when it changes hands.
+		for (double left = seconds; left > 0.0; left -= MAX_STEP) {
+			float step = (float)Math.min(MAX_STEP, left);
+			this.scaleSpeed += ((wantedScale - this.scale) * 220.0F - this.scaleSpeed * 17.0F) * step;
+			this.scale += this.scaleSpeed * step;
+		}
+
+		if (seconds > 0.0) {
+			Vec3 moved = this.previous == null ? Vec3.ZERO : this.position.subtract(this.previous).scale(1.0 / seconds);
+			boolean flying = mode == GravityBlock.Mode.THROWN || mode == GravityBlock.Mode.DEBRIS;
+			float wantedStretch = flying ? 1.0F + (float)Math.min(0.45, moved.length() * 0.011) : 1.0F;
+			if (flying && moved.lengthSqr() > 1.0) {
+				this.direction = moved.normalize();
+			}
+
+			this.stretch += (wantedStretch - this.stretch) * (float)ease(16.0, seconds);
+		}
+
+		this.previous = this.position;
 		this.leaveTrail(mode, now);
 	}
 

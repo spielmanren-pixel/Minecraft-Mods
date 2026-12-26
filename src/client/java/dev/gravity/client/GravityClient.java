@@ -86,10 +86,12 @@ public class GravityClient implements ClientModInitializer {
 			fireHeldFor = 0;
 			press(player.isShiftKeyDown() ? Net.Button.THROW_ALL : Net.Button.THROW);
 			player.swing(mainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, PUNCH, false);
+			GloveMotion.punch(loaded ? 1.0F : 0.75F);
 			CameraFeel.recoil(loaded ? player.isShiftKeyDown() ? 2.6F : 1.7F : 0.9F);
 		} else if (++fireHeldFor >= RAPID_FIRE_DELAY && fireHeldFor % RAPID_FIRE_INTERVAL == 0 && loaded) {
 			press(Net.Button.THROW);
 			player.swing(mainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, PUNCH, false);
+			GloveMotion.punch(0.8F);
 			CameraFeel.recoil(1.1F);
 		}
 

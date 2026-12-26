@@ -31,8 +31,8 @@ public final class CameraFeel {
 
 	/** The view jolts up a little and settles again. */
 	static void recoil(final float degrees) {
-		kick = Math.min(MAX_KICK, kick + degrees);
-		punch = Math.min(0.09F, punch + degrees * 0.018F);
+		kick = Math.clamp(kick + degrees, -MAX_KICK, MAX_KICK);
+		punch = Math.min(0.09F, punch + Math.abs(degrees) * 0.018F);
 	}
 
 	/** From 0 to 1, how much of a blur the world should be. */
@@ -79,7 +79,7 @@ public final class CameraFeel {
 	}
 
 	public static boolean isActive() {
-		return shake > 0.01F || kick > 0.01F || Math.abs(lean) > 0.001F;
+		return shake > 0.01F || Math.abs(kick) > 0.01F || Math.abs(lean) > 0.001F;
 	}
 
 	public static float yaw() {

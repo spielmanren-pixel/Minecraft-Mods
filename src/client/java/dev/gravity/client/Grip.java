@@ -6,6 +6,7 @@ import dev.gravity.Telekinesis;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
 import net.minecraft.world.entity.ItemOwner;
@@ -34,6 +35,10 @@ public record Grip() implements RangeSelectItemModelProperty {
 		float wanted = RELAXED;
 		if (entity.isSwinging()) {
 			wanted = 1.0F;
+		} else if (entity == Minecraft.getInstance().player && GloveMotion.isYanking() || entity.getAttachedOrElse(Moves.DIVING, false)) {
+			wanted = 1.0F;
+		} else if (entity == Minecraft.getInstance().player && Minecraft.getInstance().options.keyUse.isDown()) {
+			wanted = 0.0F;
 		} else if (entity.hasAttached(Moves.ZIP_TO) || !entity.getAttachedOrElse(Telekinesis.HELD_IDS, List.of()).isEmpty()) {
 			wanted = 0.0F;
 		}

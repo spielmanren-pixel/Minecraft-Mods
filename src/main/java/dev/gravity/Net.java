@@ -32,7 +32,11 @@ public final class Net {
 		/** The hit marker on the attacker's crosshair. */
 		HIT_MARKER,
 		/** A button that did nothing. */
-		DENY
+		DENY,
+		/** A pillar of fire over a glowing crater. */
+		METEOR,
+		/** The hole left where a block was torn out. */
+		RIP
 	}
 
 	public record Press(int button) implements CustomPacketPayload {

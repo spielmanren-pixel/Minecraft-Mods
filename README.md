@@ -39,6 +39,8 @@ Every hit teaches you something. Mastery goes from level 1 to 10: more things at
 
 Throws curve into the target with the ring around it. The bar under the crosshair is your style: mix up your moves to fill it, and you throw harder and recharge faster.
 
+The glove, the blocks and your whole character are animated: friends see you zip like a superhero, surf side-on and land meteors on one knee, and slams send a wave through the ground. The wave is only for show, so nothing on the ground gets wrecked by it.
+
 ### Everything has its own power
 
 Every full block in the game has a power when you throw it, and so does nearly every mob: around 120 kinds of block and 77 kinds of mob, each with its own damage and effect, plus 16 colors for wool, concrete, terracotta and glass. Close relatives, like the different stone bricks, share one. A few to try:
