@@ -386,16 +386,16 @@ public class GravityGameTest {
 		floor(helper);
 		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, LEVEL_10);
 		grab(player, block(helper, 7, 1, 1, Blocks.STONE));
+		player.setXRot(-20.0F);
+		player.setYRot(0.0F);
 		press(player, Net.Button.SURF);
 		helper.assertTrue(player.getVehicle() instanceof GravityBlock, "not riding");
-		player.setXRot(-30.0F);
-		player.setYRot(0.0F);
 		player.setLastClientInput(new Input(true, false, false, false, false, false, false));
 		var board = player.getVehicle();
 		Vec3 start = board.position();
 		helper.runAfterDelay(20, () -> {
 			Vec3 moved = board.position().subtract(start);
-			helper.assertTrue(moved.z > 5.0 && moved.y > 2.0, "only moved " + moved);
+			helper.assertTrue(moved.z > 5.0 && moved.y > 1.0, "only moved " + moved);
 			helper.assertTrue(Telekinesis.of(player).energy() < 200.0F, "surfing should cost energy");
 			player.setLastClientInput(new Input(true, false, false, false, true, false, false));
 		});
@@ -406,7 +406,7 @@ public class GravityGameTest {
 		});
 	}
 
-	@GameTest(padding = 40, maxTicks = 170)
+	@GameTest(padding = 48, maxTicks = 300)
 	public void singularityPullsThenBlasts(final GameTestHelper helper) {
 		for (int x = 0; x < 8; x++) {
 			for (int z = 0; z < 8; z++) {
@@ -429,7 +429,8 @@ public class GravityGameTest {
 		helper.runAfterDelay(70, () -> helper.assertTrue(
 			level.getEntitiesOfClass(GravityBlock.class, area, b -> b.mode() == GravityBlock.Mode.DEBRIS).size() > 5, "it did not tear up the ground"
 		));
-		helper.runAfterDelay(160, () -> {
+		helper.runAfterDelay(250, () -> {
+			helper.assertTrue(helper.getBlockState(new BlockPos(4, 0, 6)).isAir(), "no crater");
 			helper.assertTrue(!zombie.isAlive() || hurt(zombie), "the zombie got away unharmed");
 			helper.assertTrue(level.getEntitiesOfClass(Singularity.class, area).isEmpty(), "it never closed");
 			helper.assertTrue(level.getEntitiesOfClass(GravityBlock.class, area, b -> b.mode() != GravityBlock.Mode.THROWN).isEmpty(), "debris left hanging");
@@ -603,7 +604,7 @@ public class GravityGameTest {
 		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
 		player.setOnGround(false);
 		player.setXRot(90.0F);
-		press(player, Net.Button.THROW_ALL);
+		press(player, Net.Button.DIVE);
 		helper.assertTrue(Telekinesis.of(player).moves().isMeteor(), "did not dive");
 		Vec3 ground = helper.absoluteVec(new Vec3(4.5, 1.0, 4.5));
 		helper.runAfterDelay(5, () -> {
@@ -615,6 +616,149 @@ public class GravityGameTest {
 			helper.assertTrue(player.getHealth() == player.getMaxHealth(), "it hurt the wrong one");
 			done(helper, player);
 		});
+	}
+
+	@GameTest(padding = 32, maxTicks = 60)
+	public void slamWavesHitTheGroundedAndMissTheJumpers(final GameTestHelper helper) {
+		floor(helper);
+		Zombie standing = zombie(helper, 1.5, 6.5);
+		Zombie jumping = zombie(helper, 6.5, 1.5);
+		jumping.setNoGravity(true);
+		jumping.setPos(jumping.position().add(0.0, 1.3, 0.0));
+		ServerPlayer player = player(helper, 1.5, 14.0, 1.5, 0);
+		player.setOnGround(false);
+		player.setXRot(90.0F);
+		press(player, Net.Button.DIVE);
+		Vec3 ground = helper.absoluteVec(new Vec3(1.5, 1.0, 1.5));
+		helper.runAfterDelay(5, () -> {
+			player.setPos(ground);
+			player.setOnGround(true);
+		});
+		helper.runAfterDelay(35, () -> {
+			helper.assertTrue(hurt(standing) || !standing.isAlive(), "the wave did nothing");
+			helper.assertTrue(!hurt(jumping), "the wave hit someone in the air");
+			done(helper, player);
+		});
+	}
+
+	/** Looking down while getting on must not grind it to a halt. */
+	@GameTest(padding = 48, maxTicks = 80)
+	public void boardsPullAwayFromTheGround(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, LEVEL_10);
+		grab(player, block(helper, 7, 1, 1, Blocks.STONE));
+		player.setYRot(0.0F);
+		player.setXRot(20.0F);
+		press(player, Net.Button.SURF);
+		player.setLastClientInput(new Input(false, false, false, false, false, false, false));
+		var board = player.getVehicle();
+		Vec3 start = board.position();
+		helper.runAfterDelay(6, () -> {
+			player.setXRot(-12.0F);
+			player.setLastClientInput(new Input(true, false, false, false, false, false, false));
+		});
+		helper.runAfterDelay(20, () -> {
+			helper.assertTrue(board.getZ() - start.z > 5.0, "ground to a halt after " + (board.getZ() - start.z));
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 48, maxTicks = 80)
+	public void boardsRideOverLedges(final GameTestHelper helper) {
+		floor(helper);
+		for (int x = 0; x < 8; x++) {
+			helper.setBlock(x, 1, 5, Blocks.STONE);
+		}
+
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, LEVEL_10);
+		grab(player, block(helper, 7, 1, 1, Blocks.STONE));
+		player.setYRot(0.0F);
+		player.setXRot(0.0F);
+		press(player, Net.Button.SURF);
+		player.setLastClientInput(new Input(true, false, false, false, false, false, false));
+		var board = player.getVehicle();
+		helper.runAfterDelay(25, () -> {
+			double z = board.getZ() - helper.absoluteVec(Vec3.ZERO).z;
+			helper.assertTrue(z > 6.0, "stuck at the ledge at " + z);
+			done(helper, player);
+		});
+	}
+
+	/** Boards are heavy: they can trade speed for height, but not climb forever. */
+	@GameTest(padding = 48, maxTicks = 140)
+	public void boardsCannotClimbForever(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, LEVEL_10);
+		grab(player, block(helper, 7, 1, 1, Blocks.STONE));
+		player.setXRot(-75.0F);
+		press(player, Net.Button.SURF);
+		player.setLastClientInput(new Input(true, false, false, false, false, false, false));
+		var board = player.getVehicle();
+		double start = board.getY();
+		helper.runAfterDelay(100, () -> {
+			helper.assertTrue(board.getY() - start < 16.0, "climbed " + (board.getY() - start));
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void lettingGoPullsOutOfADive(final GameTestHelper helper) {
+		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
+		player.setOnGround(false);
+		player.setXRot(90.0F);
+		press(player, Net.Button.DIVE);
+		helper.assertTrue(player.hasAttached(Moves.DIVING), "did not dive");
+		press(player, Net.Button.DIVE_END);
+		helper.assertTrue(!Telekinesis.of(player).moves().isMeteor() && !player.hasAttached(Moves.DIVING), "still diving");
+		done(helper, player);
+	}
+
+	/** The client sees the ground a moment before the server does, and lets go then. */
+	@GameTest(padding = 24, maxTicks = 40)
+	public void divesCannotBeCalledOffAtTheGround(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
+		player.setOnGround(false);
+		player.setXRot(90.0F);
+		press(player, Net.Button.DIVE);
+		player.setPos(helper.absoluteVec(new Vec3(4.5, 2.0, 4.5)));
+		press(player, Net.Button.DIVE_END);
+		helper.assertTrue(Telekinesis.of(player).moves().isMeteor(), "called off at the last moment");
+		done(helper, player);
+	}
+
+	@GameTest(padding = 24, maxTicks = 80)
+	public void holdingZipWindsItUp(final GameTestHelper helper) {
+		helper.assertTrue(Moves.reach(0) == 48.0 && Moves.reach(30) > 150.0 && Moves.reach(125) > 20000.0, "it does not get further");
+		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
+		player.setXRot(-80.0F);
+		press(player, Net.Button.ZIP_CHARGE);
+		helper.assertTrue(player.hasAttached(Moves.CHARGING), "not winding up");
+		helper.runAfterDelay(30, () -> {
+			press(player, Net.Button.ZIP);
+			helper.assertTrue(!player.hasAttached(Moves.CHARGING) && Telekinesis.of(player).moves().isLaunched(), "a wound up zip needs nothing to hold on to");
+			helper.assertTrue(player.getDeltaMovement().y > 0.8, "not going anywhere");
+		});
+		// Mock players cannot move, and something that is stuck should let go.
+		helper.runAfterDelay(60, () -> {
+			helper.assertTrue(!Telekinesis.of(player).moves().isLaunched(), "never lets go");
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void tapsSwingFromThingsOverhead(final GameTestHelper helper) {
+		floor(helper);
+		helper.setBlock(4, 7, 4, Blocks.STONE);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, 0);
+		player.setOnGround(false);
+		aim(player, helper.absoluteVec(new Vec3(4.5, 7.5, 4.5)));
+		press(player, Net.Button.ZIP);
+		helper.assertTrue(Telekinesis.of(player).moves().isSwinging(), "should swing past the block overhead");
+		float energy = Telekinesis.of(player).energy();
+		press(player, Net.Button.ZIP);
+		helper.assertTrue(energy - Telekinesis.of(player).energy() < Moves.ZIP_COST, "swinging on should be cheap");
+		done(helper, player);
 	}
 
 	@GameTest(padding = 24, maxTicks = 120)

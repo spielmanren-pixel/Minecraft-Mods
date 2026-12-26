@@ -69,6 +69,34 @@ final class Hud {
 		killed = kill;
 	}
 
+	/** From 0 to 1, how far the zip is wound up. */
+	static float wound() {
+		int ticks = GravityClient.zipHeldFor();
+		return ticks < 0 || Moves.isTap(ticks) ? 0.0F : (float)Math.clamp(Math.log(Moves.reach(ticks) / 48.0) / Math.log(30000.0 / 48.0), 0.0, 1.0);
+	}
+
+	/** A ring closing around the crosshair, and how many blocks that is. */
+	private static void windUp(final GuiGraphicsExtractor graphics, final Font font, final int middle, final int center) {
+		int ticks = GravityClient.zipHeldFor();
+		if (ticks < 0 || Moves.isTap(ticks)) {
+			return;
+		}
+
+		float full = wound();
+		int color = ARGB.srgbLerp(full, 0xFFB58CFF, 0xFFFFB45A) & 0xFFFFFF;
+		int dots = 40;
+		for (int i = 0; i < dots; i++) {
+			double angle = Math.PI * 2.0 * i / dots - Math.PI / 2.0;
+			int x = middle + (int)Math.round(Math.cos(angle) * 11.0);
+			int y = center + (int)Math.round(Math.sin(angle) * 11.0);
+			graphics.fill(x, y, x + 1, y + 1, i < full * dots ? fade(color, 1.0F) : fade(0x000000, 0.35F));
+		}
+
+		double reach = Moves.reach(ticks);
+		String blocks = reach < 1000.0 ? Integer.toString((int)reach) : String.format(Locale.ROOT, "%.1fk", reach / 1000.0);
+		graphics.text(font, blocks, middle + 16, center - 4, fade(color, 1.0F));
+	}
+
 	static void render(final GuiGraphicsExtractor graphics) {
 		Minecraft client = Minecraft.getInstance();
 		long now = System.nanoTime();
@@ -93,6 +121,7 @@ final class Hud {
 		int middle = graphics.guiWidth() / 2;
 		int center = graphics.guiHeight() / 2;
 		slots(graphics, middle, center + 13, settle);
+		windUp(graphics, client.font, middle, center);
 		if (hitMarker > 0.0F) {
 			marker(graphics, middle, center);
 		}

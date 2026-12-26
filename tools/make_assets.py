@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerates every texture, sound and JSON file in src/main/resources (except fabric.mod.json).
 
-Needs Pillow, and ffmpeg if there are recordings in the voice folder.
+Needs Pillow and ffmpeg.
 """
 import json
 import math
@@ -203,7 +203,7 @@ save(core, "entity/singularity.png")
 # ---------------------------------------------------------------- sounds
 
 # Drop recordings into voice/ named after a slot, in any format: throw.m4a, throw_2.wav, black_hole.mp3.
-# Slots without a recording use these vanilla sounds instead: (event, volume, pitch).
+# Slots without a recording use the clip in audio/, or these vanilla sounds if there is none: (event, volume, pitch).
 SOUNDS = {
     "grab": ("block.amethyst_block.resonate", 1.0, 1.0),
     "catch": ("block.note_block.bell", 1.0, 1.2),
@@ -215,17 +215,25 @@ SOUNDS = {
     "level_up": ("entity.player.levelup", 1.0, 1.1),
     "zip": ("item.trident.riptide_2", 0.8, 1.35),
     "black_hole": ("entity.warden.sonic_charge", 1.0, 0.7),
+    "nova": ("entity.warden.sonic_boom", 1.0, 0.6),
 }
 SUBTITLES = {
     "grab": "Something is plucked up", "catch": "Something is caught", "throw": "Something is hurled", "hit": "Something connects",
-    "slam": "Ground smashes", "push": "Gravity pulses", "surf": "Block takes off", "level_up": "Mastery grows", "zip": "Someone zips past", "black_hole": "Singularity opens",
+    "slam": "Ground smashes", "push": "Gravity pulses", "surf": "Block takes off", "level_up": "Mastery grows", "zip": "Someone zips past", "black_hole": "Singularity opens", "nova": "Singularity collapses",
 }
-VOICE = pathlib.Path(__file__).resolve().parent.parent / "voice"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def takes_of(folder, name):
+    return sorted(p for p in (ROOT / folder).glob("*.*") if re.sub(r"[ _-]*\(?\d*\)?$", "", p.stem.lower()).replace(" ", "_").replace("-", "_") == name)
+
+
 shutil.rmtree(ASSETS / "sounds", ignore_errors=True)
 sounds = {}
 for name, (event, volume, pitch) in SOUNDS.items():
-    takes = sorted(p for p in VOICE.glob("*.*") if re.sub(r"[ _-]*\(?\d*\)?$", "", p.stem.lower()).replace(" ", "_").replace("-", "_") == name)
+    takes = takes_of("voice", name) or takes_of("audio", name)
     entries = [{"name": f"minecraft:{event}", "type": "event", "volume": volume, "pitch": pitch}]
+    takes = [p for p in takes if p.suffix != ".md"]
     if takes:
         entries = []
         (ASSETS / "sounds").mkdir(parents=True, exist_ok=True)
@@ -255,8 +263,8 @@ ADVANCEMENTS = [
     ("surf", "slam", "minecraft:grass_block", "goal", "Surf's Up", "Ride a block"),
     ("tandem", "surf", "minecraft:saddle", "goal", "Room for Two", "Share a flying block with a friend"),
     ("singularity", "surf", "minecraft:ender_eye", "goal", "Point of No Return", "Open a singularity"),
-    ("zip", "root", "minecraft:lead", "task", "Get Over Here", "Zip to whatever you are looking at"),
-    ("meteor", "zip", "minecraft:fire_charge", "goal", "Meteor", "Look down in mid-air, crouch and left click"),
+    ("zip", "root", "minecraft:lead", "task", "Get Over Here", "Tap to swing, hold to go further"),
+    ("meteor", "zip", "minecraft:fire_charge", "goal", "Meteor", "Hold left click while looking down as you fall"),
     ("style", "meteor", "minecraft:firework_rocket", "challenge", "Showtime", "Reach the highest style rank by mixing up your moves"),
     ("master", "singularity", "minecraft:nether_star", "challenge", "Defying Gravity", "Reach mastery level 10"),
 ]
@@ -265,7 +273,7 @@ LANG = {
     f"item.{MOD}.gravity_gauntlet.tip1": "Hold right click to rip up blocks, mobs and friends.",
     f"item.{MOD}.gravity_gauntlet.tip2": "Left click to throw. Crouch and left click to throw it all.",
     f"item.{MOD}.gravity_gauntlet.tip3": "Crouch and right click to put everything down.",
-    f"item.{MOD}.gravity_gauntlet.tip4": "R zips you to whatever you look at. Crouch and left click in mid-air to dive.",
+    f"item.{MOD}.gravity_gauntlet.tip4": "Tap R to swing, hold R to fly further. Hold left click and look down as you fall to slam.",
     f"entity.{MOD}.gravity_block": "Flying Block",
     f"entity.{MOD}.singularity": "Singularity",
     f"key.category.{MOD}.gauntlet": "Gravity Gauntlet",

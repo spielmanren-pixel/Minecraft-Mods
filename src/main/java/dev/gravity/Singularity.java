@@ -1,6 +1,7 @@
 package dev.gravity;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -19,18 +20,26 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** A pocket black hole. It drags in mobs and chunks of scenery for a few seconds, then gives them all back at once. */
+/** A pocket black hole. It eats a crater into the world, growing all the while, then collapses and gives everything back at once. */
 public class Singularity extends Entity {
-	public static final int LIFETIME = 100;
+	public static final int LIFETIME = 170;
+	/** The last moments, when it falls in on itself. */
+	public static final int COLLAPSE_TICKS = 16;
 	private static final int FLIGHT_TICKS = 14;
-	private static final double RADIUS = 11.0;
-	private static final int MAX_DEBRIS = 24;
-	private static final float DEBRIS_STRENGTH = 3.0F;
+	private static final double RADIUS = 22.0;
+	/** Other players get a fair chance to run. */
+	private static final double PLAYER_RADIUS = 12.0;
+	private static final int MAX_DEBRIS = 42;
+	/** Everything short of obsidian. Containers are always spared. */
+	private static final float APPETITE = 30.0F;
+	private static final double MAX_CRATER = 13.5;
+	private static final int BITES_PER_TICK = 70;
+	private final List<Bite> meal = new ArrayList<>();
+	private int eaten;
 	private final List<GravityBlock> debris = new ArrayList<>();
 	private @Nullable ServerPlayer owner;
 	private int fed;
@@ -40,12 +49,20 @@ public class Singularity extends Entity {
 		this.noPhysics = true;
 	}
 
+	private record Bite(BlockPos pos, double distance) {
+	}
+
+	/** How much bigger than at first it is. */
+	public static float growth(final float age) {
+		return 1.0F + 1.5F * Math.clamp((age - FLIGHT_TICKS) / (LIFETIME - COLLAPSE_TICKS - FLIGHT_TICKS), 0.0F, 1.0F);
+	}
+
 	static void open(final ServerPlayer player) {
 		Singularity hole = new Singularity(Gravity.SINGULARITY, player.level());
 		hole.owner = player;
 		Vec3 eye = player.getEyePosition();
 		Vec3 look = player.getLookAngle();
-		HitResult hit = player.level().clip(new ClipContext(eye, eye.add(look.scale(20.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+		HitResult hit = player.level().clip(new ClipContext(eye, eye.add(look.scale(30.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
 		double distance = Math.max(2.0, hit.getLocation().distanceTo(eye) - 1.5);
 		Vec3 end = eye.add(look.scale(distance)).add(0.0, hit.getType() == HitResult.Type.MISS ? 0.0 : 1.8, 0.0);
 		Vec3 start = eye.add(look);
@@ -53,6 +70,8 @@ public class Singularity extends Entity {
 		hole.setDeltaMovement(end.subtract(start).scale(1.0 / FLIGHT_TICKS));
 		player.level().addFreshEntity(hole);
 		Gravity.sound(player.level(), end, Sounds.BLACK_HOLE, 2.0F, 1.0F);
+		// The ground may well vanish from under your own feet.
+		FallGuard.protect(player, LIFETIME + 100);
 		Gravity.grant(player, "singularity");
 	}
 
@@ -80,13 +99,13 @@ public class Singularity extends Entity {
 		}
 
 		this.pull(level);
-		if (this.tickCount % 2 == 0 && this.tickCount < LIFETIME - 15) {
-			this.tearUp(level);
+		if (this.tickCount < LIFETIME - COLLAPSE_TICKS) {
+			this.devour(level);
 		}
 
 		this.swirl();
 		if (this.tickCount % 10 == 0) {
-			Gravity.sound(level, this.position(), SoundEvents.WARDEN_HEARTBEAT, 2.0F, 0.6F + this.tickCount * 0.012F);
+			Gravity.sound(level, this.position(), SoundEvents.WARDEN_HEARTBEAT, 2.0F, 0.5F + this.tickCount * 0.008F);
 		}
 	}
 
@@ -94,7 +113,7 @@ public class Singularity extends Entity {
 		for (Entity entity : level.getEntities(this, this.getBoundingBox().inflate(RADIUS), e -> e != this.owner && e.isAlive() && !e.isSpectator())) {
 			Vec3 to = this.position().subtract(entity.getBoundingBox().getCenter());
 			double distance = Math.max(0.3, to.length());
-			if (distance > RADIUS || entity instanceof Singularity || entity instanceof Player player && (player.isCreative() || player.isShiftKeyDown()) || Telekinesis.isImmovable(entity)) {
+			if (distance > (entity instanceof Player ? PLAYER_RADIUS : RADIUS) || entity instanceof Singularity || entity instanceof Player player && (player.isCreative() || player.isShiftKeyDown()) || Telekinesis.isImmovable(entity)) {
 				continue;
 			}
 
@@ -113,48 +132,62 @@ public class Singularity extends Entity {
 
 			Vec3 inward = to.scale(1.0 / distance);
 			Vec3 around = new Vec3(-inward.z, 0.0, inward.x);
-			double strength = 0.10 + 0.22 * (1.0 - distance / RADIUS);
+			double strength = 0.12 + 0.26 * (1.0 - distance / RADIUS);
 			Combat.fling(entity, entity.getDeltaMovement().scale(0.86).add(inward.scale(strength)).add(around.scale(strength * 0.55)).add(0.0, 0.04, 0.0));
 			entity.resetFallDistance();
 			if (entity instanceof Player friend) {
 				FallGuard.protect(friend, 120);
 			}
 
-			if (distance < 2.6 && this.tickCount % 10 == 0 && entity instanceof LivingEntity victim && Combat.canHurt(this.owner, victim)) {
-				Combat.strike(this.owner, victim, 3.0F, Vec3.ZERO);
+			if (distance < 1.8 + growth(this.tickCount) && this.tickCount % 8 == 0 && entity instanceof LivingEntity victim && Combat.canHurt(this.owner, victim)) {
+				Combat.strike(this.owner, victim, victim instanceof Player ? 3.0F : 5.0F, Vec3.ZERO);
 			}
 		}
 	}
 
-	private void tearUp(final ServerLevel level) {
-		if (this.debris.size() >= MAX_DEBRIS) {
-			return;
+	/** Eats outwards from the middle with a ragged edge. Some of it ends up in orbit, the rest is gone. */
+	private void devour(final ServerLevel level) {
+		if (this.meal.isEmpty() && this.eaten == 0) {
+			int reach = (int)Math.ceil(MAX_CRATER);
+			for (BlockPos pos : BlockPos.betweenClosed(this.blockPosition().offset(-reach, -reach, -reach), this.blockPosition().offset(reach, reach, reach))) {
+				double distance = Vec3.atCenterOf(pos).distanceTo(this.position()) * (0.9 + this.random.nextDouble() * 0.2);
+				if (distance <= MAX_CRATER) {
+					this.meal.add(new Bite(pos.immutable(), distance));
+				}
+			}
+
+			this.meal.sort(Comparator.comparingDouble(Bite::distance));
 		}
 
-		Vec3 direction = new Vec3(this.random.nextGaussian(), this.random.nextGaussian() - 0.9, this.random.nextGaussian()).normalize();
-		BlockHitResult hit = level.clip(new ClipContext(this.position(), this.position().add(direction.scale(7.5)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-		if (hit.getType() != HitResult.Type.BLOCK) {
-			return;
-		}
+		float progress = (float)(this.tickCount - FLIGHT_TICKS) / (LIFETIME - COLLAPSE_TICKS - FLIGHT_TICKS);
+		double radius = Math.min(MAX_CRATER, 7.0 + Mastery.level(this.owner) * 0.35 + this.fed * 0.3) * Math.sqrt(progress);
+		int bites = 0;
+		while (this.eaten < this.meal.size() && this.meal.get(this.eaten).distance <= radius && bites < BITES_PER_TICK) {
+			BlockPos pos = this.meal.get(this.eaten++).pos;
+			BlockState state = level.getBlockState(pos);
+			if (state.isAir() || !GravityBlock.canLift(this.owner, pos, state, APPETITE)) {
+				continue;
+			}
 
-		BlockPos pos = hit.getBlockPos();
-		BlockState state = level.getBlockState(pos);
-		if (GravityBlock.canLift(this.owner, pos, state, DEBRIS_STRENGTH)) {
-			GravityBlock block = GravityBlock.lift(level, pos, state);
-			block.capture(this.owner);
-			this.debris.add(block);
+			if (++bites % 9 == 1 && this.debris.size() < MAX_DEBRIS) {
+				GravityBlock block = GravityBlock.lift(level, pos, state);
+				block.capture(this.owner);
+				this.debris.add(block);
+			} else {
+				level.setBlockAndUpdate(pos, state.getFluidState().createLegacyBlock());
+			}
 		}
 	}
 
 	private void swirl() {
 		this.debris.removeIf(Entity::isRemoved);
-		double shrink = 1.0 - 0.75 * Math.max(0.0, (this.tickCount - LIFETIME + 20) / 20.0);
+		double size = growth(this.tickCount) * (1.0 - 0.8 * Math.max(0.0, (double)(this.tickCount - LIFETIME + COLLAPSE_TICKS) / COLLAPSE_TICKS));
 		for (int i = 0; i < this.debris.size(); i++) {
 			GravityBlock block = this.debris.get(i);
 			// Three nested, tilted rings, the inner ones faster.
 			int ring = i % 3;
 			double angle = this.tickCount * (0.22 - ring * 0.045) + i * 2.399;
-			double radius = (2.2 + ring * 0.95) * shrink;
+			double radius = (2.0 + ring * 0.75) * size;
 			double tilt = 0.35 + ring * 0.3;
 			Vec3 spot = new Vec3(Math.cos(angle) * radius, Math.sin(angle) * radius * Math.sin(tilt), Math.sin(angle) * radius * Math.cos(tilt));
 			block.control();
@@ -167,22 +200,23 @@ public class Singularity extends Entity {
 		for (GravityBlock block : this.debris) {
 			if (!block.isRemoved()) {
 				Vec3 out = block.center().subtract(this.position()).normalize();
-				block.launch(this.owner, violently ? out.scale(1.1 + this.random.nextDouble() * 0.6).add(0.0, 0.55, 0.0) : Vec3.ZERO);
+				block.launch(this.owner, violently ? out.scale(1.3 + this.random.nextDouble() * 0.8).add(0.0, 0.7, 0.0) : Vec3.ZERO);
 			}
 		}
 
 		if (violently && this.owner != null) {
-			float power = (12.0F + this.fed * 1.5F) * Mastery.power(Mastery.level(this.owner));
-			Combat.blast(this.owner, level, this.position(), 9.0, power, 1.25, 0xB58CFF);
+			float power = (20.0F + this.fed * 2.0F) * Mastery.power(Mastery.level(this.owner));
+			Combat.blast(this.owner, level, this.position(), 15.0, power, 1.6, 0xB58CFF);
+			Net.effect(level, Net.Effect.NOVA, this.position(), 15.0F, 0xB58CFF);
 			for (Player friend : level.players()) {
-				if (friend != this.owner && !friend.isCreative() && friend.distanceTo(this) < 7.0) {
+				if (friend != this.owner && !friend.isCreative() && friend.distanceTo(this) < 11.0) {
 					Combat.fling(friend, friend.position().subtract(this.position()).normalize().scale(1.1).add(0.0, 0.8, 0.0));
 					FallGuard.protect(friend, 160);
 				}
 			}
 
-			Gravity.sound(level, this.position(), SoundEvents.WARDEN_SONIC_BOOM, 2.5F, 0.6F);
-			Gravity.sound(level, this.position(), SoundEvents.GENERIC_EXPLODE, 2.0F, 0.6F);
+			Gravity.sound(level, this.position(), Sounds.NOVA, 3.0F, 1.0F);
+			Gravity.sound(level, this.position(), SoundEvents.GENERIC_EXPLODE, 1.0F, 0.6F);
 		}
 	}
 

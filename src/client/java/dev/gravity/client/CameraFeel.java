@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 /** Impact shake, and leaning into turns while surfing. Follows the vanilla Damage Tilt accessibility slider. */
 public final class CameraFeel {
 	private static final float MAX_SHAKE = 1.6F;
-	private static final float MAX_LEAN = 0.22F;
+	private static final float MAX_LEAN = 0.3F;
 	private static final float MAX_KICK = 3.5F;
 	/** How much the view widens at full speed. */
 	private static final float SPEED_FOV = 0.24F;
@@ -19,6 +19,7 @@ public final class CameraFeel {
 	private static float punch;
 	private static float rush;
 	private static float lean;
+	private static float windUp;
 	private static float lastYaw;
 	private static long lastFrame;
 
@@ -41,7 +42,7 @@ public final class CameraFeel {
 	}
 
 	public static float fov() {
-		return 1.0F + (rush * SPEED_FOV + punch) * Minecraft.getInstance().options.fovEffectScale().get().floatValue();
+		return 1.0F + (rush * SPEED_FOV + punch - windUp * 0.14F) * Minecraft.getInstance().options.fovEffectScale().get().floatValue();
 	}
 
 	public static void update(final float partialTicks) {
@@ -51,6 +52,7 @@ public final class CameraFeel {
 		shake *= (float)Math.exp(-7.5F * seconds);
 		kick *= (float)Math.exp(-13.0F * seconds);
 		punch *= (float)Math.exp(-9.0F * seconds);
+		windUp += (Hud.wound() - windUp) * (1.0F - (float)Math.exp(-(Hud.wound() > 0.0F ? 6.0F : 22.0F) * seconds));
 		LocalPlayer player = Minecraft.getInstance().player;
 		float speed = player == null || player.isFallFlying() || !GauntletItem.isHolding(player)
 			? 0.0F
@@ -60,9 +62,8 @@ public final class CameraFeel {
 		float wanted = 0.0F;
 		if (player != null) {
 			float yaw = player.getViewYRot(partialTicks);
-			if (player.getVehicle() instanceof GravityBlock) {
-				float turnRate = Mth.wrapDegrees(yaw - lastYaw) / seconds;
-				wanted = Math.clamp(turnRate * 0.0011F, -MAX_LEAN, MAX_LEAN);
+			if (player.getVehicle() instanceof GravityBlock board) {
+				wanted = Math.clamp(BlockVisual.of(board).bank * 0.0075F, -MAX_LEAN, MAX_LEAN);
 				if (player.input.keyPresses.right() != player.input.keyPresses.left()) {
 					wanted += player.input.keyPresses.right() ? 0.09F : -0.09F;
 				}
@@ -71,7 +72,7 @@ public final class CameraFeel {
 			lastYaw = yaw;
 		}
 
-		lean += (wanted - lean) * (1.0F - (float)Math.exp(-5.0F * seconds));
+		lean += (wanted - lean) * (1.0F - (float)Math.exp(-4.0F * seconds));
 	}
 
 	private static float strength() {

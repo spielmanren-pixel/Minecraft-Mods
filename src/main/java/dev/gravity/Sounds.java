@@ -5,7 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
-/** One slot per move. tools/make_assets.py fills them from recordings in the voice folder, or from vanilla sounds. */
+/** One slot per move. tools/make_assets.py fills them from the voice and audio folders. */
 public final class Sounds {
 	public static final SoundEvent GRAB = register("grab");
 	public static final SoundEvent CATCH = register("catch");
@@ -17,6 +17,7 @@ public final class Sounds {
 	public static final SoundEvent SURF = register("surf");
 	public static final SoundEvent LEVEL_UP = register("level_up");
 	public static final SoundEvent BLACK_HOLE = register("black_hole");
+	public static final SoundEvent NOVA = register("nova");
 
 	private Sounds() {
 	}

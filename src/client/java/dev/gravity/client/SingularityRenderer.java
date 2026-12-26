@@ -4,6 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gravity.Gravity;
 import dev.gravity.Singularity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -17,7 +20,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** A black disc, a halo of bent light around it, and a tilted accretion disc that passes in front of and behind it. */
+/** A black disc, a halo of bent light around it, a tilted accretion disc, jets, lightning, and a shadow that dims the sky behind. */
 public class SingularityRenderer extends EntityRenderer<Singularity, SingularityRenderer.State> {
 	private static final RenderType CORE = RenderTypes.entityCutout(Gravity.id("textures/entity/singularity.png"));
 	private static final int SEGMENTS = 72;
@@ -47,6 +50,15 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 			corner(buffer, pose, 1, 1, 1.0F, 0.0F);
 			corner(buffer, pose, -1, 1, 0.0F, 0.0F);
 		});
+		// Additive light needs something dark behind it, drawn first, or by day it would only be white on white.
+		collector.order(-1).submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buffer) -> {
+			Glow shade = new Glow(pose, buffer);
+			Vec3 x = new Vec3(1.0, 0.0, 0.0);
+			Vec3 y = new Vec3(0.0, 1.0, 0.0);
+			Vec3 behind = new Vec3(0.0, 0.0, -0.6);
+			shade.ring(behind, x, y, 0.0, 1.7, Glow.color(0x0A0416, 0.92F), Glow.color(0x12062A, 0.8F), 48);
+			shade.ring(behind, x, y, 1.7, 3.9, Glow.color(0x12062A, 0.8F), Glow.color(0x1A0A3C, 0.0F), 48);
+		});
 		float flicker = 0.9F + 0.1F * Mth.sin(state.age * 0.9F);
 		collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, buffer) -> {
 			Glow glow = new Glow(pose, buffer);
@@ -54,6 +66,32 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 			Vec3 y = new Vec3(0.0, 1.0, 0.0);
 			glow.ring(new Vec3(0.0, 0.0, 0.02), x, y, CORE_RADIUS * 0.94, CORE_RADIUS * 1.06, Glow.color(HOT, flicker), Glow.color(HOT, flicker), 48);
 			glow.ring(new Vec3(0.0, 0.0, 0.01), x, y, CORE_RADIUS * 1.06, CORE_RADIUS * 1.75, Glow.color(WARM, 0.75F * flicker), Glow.color(COLD, 0.0F), 48);
+			// Streaks of light spiralling in.
+			for (int i = 0; i < 26; i++) {
+				double along = (state.age * 0.028 + i * 0.381) % 1.0;
+				double far = 3.6 - along * 2.75;
+				double angle = i * 2.399 + 5.0 / far + state.age * 0.03;
+				Vec3 head = new Vec3(Math.cos(angle) * far, Math.sin(angle) * far, 0.03);
+				Vec3 tail = new Vec3(Math.cos(angle - 0.32) * (far + 0.3), Math.sin(angle - 0.32) * (far + 0.3), 0.03);
+				float bright = (float)Math.sin(along * Math.PI) * 0.8F;
+				glow.ribbon(head, tail, new Vec3(0.0, 0.0, 9.0), 0.035, 0.0, Glow.color(HOT, bright), Glow.color(i % 3 == 0 ? COLD : WARM, 0.0F));
+			}
+
+			// Lightning crawling off the edge, a new shape every few ticks.
+			for (int bolt = 0; bolt < 4; bolt++) {
+				long seed = (long)(state.age / 3.0F + bolt * 0.7F) * 31L + bolt * 977L;
+				double angle = Effects.noise(seed) * Math.PI;
+				double far = CORE_RADIUS;
+				Vec3 last = new Vec3(Math.cos(angle) * far, Math.sin(angle) * far, 0.05);
+				for (int step = 1; step <= 5; step++) {
+					angle += Effects.noise(seed + step) * 0.35;
+					far += 0.3 + Effects.noise(seed + step + 50) * 0.12;
+					Vec3 next = new Vec3(Math.cos(angle) * far, Math.sin(angle) * far, 0.05);
+					float dim = 1.0F - step / 5.0F;
+					glow.ribbon(last, next, new Vec3(0.0, 0.0, 9.0), 0.05 * (dim + 0.2), 0.05 * dim, Glow.color(0xD9B8FF, dim + 0.2F), Glow.color(0xB06BFF, dim));
+					last = next;
+				}
+			}
 		});
 		poseStack.popPose();
 
@@ -61,6 +99,20 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 		Vec3 v = new Vec3(-0.08, 0.32, 1.0).normalize();
 		collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, buffer) -> {
 			Glow glow = new Glow(pose, buffer);
+			Vec3 pole = v.cross(u).normalize();
+			for (int side = -1; side <= 1; side += 2) {
+				for (int step = 0; step < 6; step++) {
+					double near = 0.75 + step * 1.25;
+					float dim = 1.0F - step / 6.0F;
+					float next = 1.0F - (step + 1) / 6.0F;
+					double pulse = 1.0 + 0.3 * Math.sin(state.age * 0.8 - step * 1.4);
+					Vec3 from = pole.scale(near * side);
+					Vec3 to = pole.scale((near + 1.25) * side);
+					glow.ribbon(from, to, state.eye, 0.32 * pulse, 0.32 * pulse, Glow.color(0x7A3BFF, 0.7F * dim), Glow.color(0x7A3BFF, 0.7F * next));
+					glow.ribbon(from, to, state.eye, 0.09, 0.09, Glow.color(0xFFFFFF, 0.9F * dim), Glow.color(0xFFFFFF, 0.9F * next));
+				}
+			}
+
 			for (int band = 0; band < BANDS; band++) {
 				double inner = 1.15 + band * 0.42;
 				double outer = inner + 0.42;
@@ -110,8 +162,15 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 		// Swells open with a little overshoot, breathes, then falls in on itself.
 		float open = Math.clamp(state.age / 18.0F, 0.0F, 1.0F);
 		float swell = 1.0F + 2.2F * (float)Math.pow(open - 1.0F, 3.0) + 1.2F * (open - 1.0F) * (open - 1.0F);
-		float left = Math.clamp((Singularity.LIFETIME - state.age) / 12.0F, 0.0F, 1.0F);
-		state.size = Math.max(0.0F, swell) * (1.0F + 0.04F * Mth.sin(state.age * 0.35F)) * (left * left * (3.0F - 2.0F * left)) * 1.35F;
+		float left = Math.clamp((Singularity.LIFETIME - state.age) / Singularity.COLLAPSE_TICKS, 0.0F, 1.0F);
+		state.size = Math.max(0.0F, swell) * (1.0F + 0.04F * Mth.sin(state.age * 0.35F)) * (left * left * (3.0F - 2.0F * left)) * 1.35F * Singularity.growth(state.age);
+		Vec3 at = entity.getPosition(partialTicks);
+		LocalPlayer player = Minecraft.getInstance().player;
+		state.eye = player == null || state.size < 0.01F ? new Vec3(0.0, 0.0, 9.0) : Minecraft.getInstance().gameRenderer.mainCamera().position().subtract(at).scale(1.0 / state.size);
+		if (player != null && state.age > 14.0F && left >= 1.0F) {
+			Ground.feed((ClientLevel)entity.level(), at, 6.0 + 4.5 * Singularity.growth(state.age), System.nanoTime());
+			CameraFeel.shake((0.12F + 0.14F * Singularity.growth(state.age)) * (float)Math.max(0.0, 1.0 - player.position().distanceTo(at) / 34.0));
+		}
 	}
 
 	@Override
@@ -122,5 +181,6 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 	public static class State extends EntityRenderState {
 		private float age;
 		private float size;
+		private Vec3 eye = Vec3.ZERO;
 	}
 }

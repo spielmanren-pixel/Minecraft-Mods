@@ -27,6 +27,10 @@ final class BlockVisual {
 	Vec3 direction = new Vec3(0.0, 1.0, 0.0);
 	float stretch = 1.0F;
 	private float scaleSpeed;
+	/** Degrees of lean, positive while turning right. */
+	float bank;
+	private float yaw;
+	private Vec3 boardBefore;
 	private Vec3 drift = Vec3.ZERO;
 	private Vec3 previous;
 	private final long born = System.nanoTime();
@@ -39,7 +43,7 @@ final class BlockVisual {
 	private int holder = -1;
 	private long lastFrame;
 
-	record Dot(Vec3 position, long time) {
+	record Dot(Vec3 position, Vec3 side, long time) {
 	}
 
 	private BlockVisual(final Vec3 position) {
@@ -113,10 +117,23 @@ final class BlockVisual {
 		}
 
 		if (aligned && holder != null) {
+			this.yaw = -holder.getViewYRot(partialTicks) * Mth.DEG_TO_RAD;
 			float yaw = -holder.getViewYRot(partialTicks) * Mth.DEG_TO_RAD;
 			float pitch = holder.getViewXRot(partialTicks) * Mth.DEG_TO_RAD;
-			Quaternionf wanted = new Quaternionf().rotationYXZ(yaw, mode == GravityBlock.Mode.BOARD ? pitch * 0.35F : pitch, 0.0F);
-			this.rotation.slerp(wanted, (float)ease(12.0, seconds));
+			Quaternionf wanted = new Quaternionf().rotationYXZ(yaw, mode == GravityBlock.Mode.BOARD ? pitch * 0.7F : pitch, 0.0F);
+			if (mode == GravityBlock.Mode.BOARD) {
+				// Banks into turns: the further the nose points away from where the weight is going, the steeper.
+				Vec3 going = block.getPosition(partialTicks).subtract(this.boardBefore == null ? block.getPosition(partialTicks) : this.boardBefore);
+				this.boardBefore = block.getPosition(partialTicks);
+				double speed = seconds <= 0.0 ? 0.0 : going.horizontalDistance() / seconds / 20.0;
+				float off = speed < 0.05 ? 0.0F : Mth.wrapDegrees(holder.getViewYRot(partialTicks) - (float)Math.toDegrees(Math.atan2(-going.x, going.z)));
+				float steep = Math.clamp(off, -60.0F, 60.0F) * (float)Math.min(1.0, speed * 1.3);
+				this.bank += (Math.clamp(steep, -42.0F, 42.0F) - this.bank) * (float)ease(5.0, seconds);
+				double sway = now / 1.0E9 % 3600.0;
+				wanted.rotateZ((this.bank + (float)Math.sin(sway * 1.9) * 2.5F) * Mth.DEG_TO_RAD).rotateX((float)Math.sin(sway * 1.3) * 0.035F);
+			}
+
+			this.rotation.slerp(wanted, (float)ease(mode == GravityBlock.Mode.BOARD ? 7.0 : 12.0, seconds));
 			this.spin = 0.0F;
 		} else {
 			float wantedSpin = mode == GravityBlock.Mode.THROWN ? 9.0F : mode == GravityBlock.Mode.DEBRIS ? 3.5F : 1.3F;
@@ -164,7 +181,7 @@ final class BlockVisual {
 
 		boolean streaking = mode == GravityBlock.Mode.THROWN || mode == GravityBlock.Mode.BOARD || mode == GravityBlock.Mode.DEBRIS;
 		if (streaking && (this.trail.isEmpty() || this.trail.peekFirst().position.distanceToSqr(this.position) > 0.05)) {
-			this.trail.addFirst(new Dot(this.position, now));
+			this.trail.addFirst(new Dot(this.position, new Vec3(1.0, 0.0, 0.0).yRot(this.holder >= 0 && mode == GravityBlock.Mode.BOARD ? this.yaw : 0.0F), now));
 			if (this.trail.size() > MAX_TRAIL) {
 				this.trail.removeLast();
 			}

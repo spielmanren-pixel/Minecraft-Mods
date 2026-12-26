@@ -99,7 +99,16 @@ public final class GloveMotion {
 		double yaw = 0.0;
 		double roll = Math.sin(time * 1.1) * 1.4;
 		double tremble = 0.0;
-		if (player.hasAttached(Moves.ZIP_TO)) {
+		if (GravityClient.zipHeldFor() >= 4) {
+			// Drawn back like a bowstring.
+			float wound = Hud.wound();
+			right = 0.02;
+			up += 0.05 + wound * 0.04;
+			back = 0.05 + wound * 0.16;
+			pitch = 14.0 + wound * 10.0;
+			roll = -10.0 - wound * 14.0;
+			tremble = 0.002 + wound * 0.012;
+		} else if (player.hasAttached(Moves.ZIP_TO) || player.getAttachedOrElse(Moves.LAUNCHED, false)) {
 			right = -0.2;
 			up += 0.1;
 			back = -0.24;

@@ -24,11 +24,12 @@ iron  copper iron
 | Hold right click | Pick up whatever you look at. Sweep around to grab several things. |
 | Left click | Throw one thing. Hold it to keep firing. With empty hands it pushes everything away, including you. |
 | Crouch + left click | Throw everything, one thing at each enemy in view |
-| Crouch + left click in mid-air, looking down | Dive like a meteor. The higher you start, the harder you land. |
+| Hold left click while falling, looking down | Dive and slam. The further you fall, the harder and wider it hits. Let go to pull out. |
 | Crouch + right click | Put everything down |
-| R | Zip to whatever you look at, or fly-kick a mob. Press again to let go early. |
+| Tap R | Swing off whatever you look at, or fly-kick a mob. Tap again in mid-air to swing from the next thing. |
+| Hold R | Wind up. The longer you hold, the further you go, and with nothing in reach it slings you across the sky. |
 | V | Change stance: orbit, hammer, wall |
-| B | Surf on a block. Look where you want to fly, jump to leap off. |
+| B | Surf on a block. It is heavy: build up speed, dive to go faster, and lean into wide turns. Jump to leap off. |
 | H | Open a black hole, once the orange bar is full |
 
 - **Orbit** circles you and catches arrows. Throw them back.
@@ -39,7 +40,9 @@ Every hit teaches you something. Mastery goes from level 1 to 10: more things at
 
 Throws curve into the target with the ring around it. The bar under the crosshair is your style: mix up your moves to fill it, and you throw harder and recharge faster.
 
-The glove, the blocks and your whole character are animated: friends see you zip like a superhero, surf side-on and land meteors on one knee, and slams send a wave through the ground. The wave is only for show, so nothing on the ground gets wrecked by it.
+The glove, the blocks and your whole character are animated: friends see you zip like a superhero, surf side-on and land meteors on one knee, and slams send a wave through the ground. The wave hurts whatever it rolls under, so jump over it. It leaves the ground as it was.
+
+The black hole does not. It eats a crater into the land for good, then blows up. Chests, other blocks that hold things, obsidian and anything tougher are safe.
 
 ### Everything has its own power
 
@@ -77,13 +80,13 @@ The full lists are in `BlockPowers.java` and `MobPowers.java`. Slabs and stairs 
 
 ## Your own sounds
 
-Record a clip for any of these moves and put it in a folder called `voice`, named after the move: `grab`, `catch`, `throw`, `hit`, `slam`, `push`, `surf`, `zip`, `level_up`, `black_hole`. For several takes, add a number: `throw_2.m4a`. Any common format works. Then run this (it needs Python with Pillow, and ffmpeg) and build again:
+Record a clip for any of these moves and put it in a folder called `voice`, named after the move: `grab`, `catch`, `throw`, `hit`, `slam`, `push`, `surf`, `zip`, `level_up`, `black_hole`, `nova` (the black hole blowing up). For several takes, add a number: `throw_2.m4a`. Any common format works. Then run this (it needs Python with Pillow, and ffmpeg) and build again:
 
 ```bash
 python3 tools/make_assets.py
 ```
 
-Silence is trimmed and the volume evened out for you. Moves without a recording use Minecraft's own sounds.
+Silence is trimmed and the volume evened out for you. Moves without a recording keep the sounds in `audio`, which are free to reuse: see `audio/CREDITS.md`.
 
 ## Build
 

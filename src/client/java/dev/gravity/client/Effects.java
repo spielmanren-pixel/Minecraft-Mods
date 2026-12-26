@@ -36,6 +36,8 @@ final class Effects {
 	private static final Vec3 Z = new Vec3(0.0, 0.0, 1.0);
 	private static final List<Active> ACTIVE = new ArrayList<>();
 	private static final int STREAKS = 26;
+	private static @Nullable Vec3 hold;
+	private static @Nullable Vec3 holdShown;
 	private static final Map<Integer, Long> ZIPS = new HashMap<>();
 	private static @Nullable LivingEntity target;
 	private static boolean locked;
@@ -50,6 +52,7 @@ final class Effects {
 			float seconds = switch (this.effect) {
 				case SHOCKWAVE -> this.grounded ? 0.75F + this.size * 0.05F : 0.32F + this.size * 0.03F;
 				case METEOR -> 1.3F;
+				case NOVA -> 1.6F;
 				case RIP -> 0.55F;
 				case PULSE -> this.size == 0.0F ? 0.22F : 0.3F;
 				default -> 0.45F;
@@ -83,6 +86,10 @@ final class Effects {
 			CameraFeel.shake(fx.size() * 0.22F * (float)Math.max(0.0, 1.0 - player.position().distanceTo(fx.pos()) / 28.0));
 		}
 
+		if (effect == Net.Effect.NOVA && player != null) {
+			CameraFeel.shake(2.0F * (float)Math.max(0.0, 1.0 - player.position().distanceTo(fx.pos()) / 60.0));
+		}
+
 		boolean grounded = false;
 		if (effect == Net.Effect.SHOCKWAVE && Minecraft.getInstance().level != null) {
 			grounded = Ground.shake(Minecraft.getInstance().level, fx.pos(), fx.size());
@@ -109,6 +116,7 @@ final class Effects {
 
 	/** Works out what the next throw would go for. Once a tick is plenty: the marker glides in between. */
 	static void tick(final Minecraft client) {
+		findHold(client);
 		LivingEntity next = null;
 		if (client.player != null && GauntletItem.isHolding(client.player) && Hud.state().held() > 0) {
 			List<Integer> held = client.player.getAttachedOrElse(Telekinesis.HELD_IDS, List.of());
@@ -124,6 +132,33 @@ final class Effects {
 			locked = true;
 		} else {
 			locked = false;
+		}
+	}
+
+	/** Shows what a zip would grab, while winding one up and in mid-air. */
+	private static void findHold(final Minecraft client) {
+		int ticks = GravityClient.zipHeldFor();
+		boolean wanted = client.player != null && GauntletItem.isHolding(client.player) && !client.player.isPassenger() && (ticks >= 0 || !client.player.onGround() && !client.player.getAbilities().flying);
+		Moves.Hold found = wanted ? Moves.find(client.player, Math.max(0, ticks)) : null;
+		if (found == null) {
+			hold = null;
+		} else {
+			hold = found.pos();
+			if (holdShown == null || holdShown.distanceTo(hold) > 12.0) {
+				holdShown = hold;
+			}
+		}
+	}
+
+	private static void drawHold(final Glow glow, final Vec3 at, final double time) {
+		double size = Math.max(0.22, at.length() * 0.022) * (1.0 + 0.08 * Math.sin(time * 9.0));
+		Vec3 u = at.cross(Y).normalize();
+		Vec3 v = u.cross(at).normalize();
+		// Pulled towards the camera, or half of it would be inside the wall.
+		Vec3 near = at.scale(1.0 - Math.min(0.05, 0.3 / at.length()));
+		Vec3[] corners = {near.add(v.scale(size)), near.add(u.scale(size)), near.subtract(v.scale(size)), near.subtract(u.scale(size))};
+		for (int i = 0; i < 4; i++) {
+			glow.ribbon(corners[i], corners[(i + 1) % 4], Vec3.ZERO, size * 0.22, size * 0.22, Glow.color(0xFFB45A, 0.95F), Glow.color(0xFFB45A, 0.95F));
 		}
 	}
 
@@ -151,12 +186,17 @@ final class Effects {
 		marker += ((locked ? 1.0F : 0.0F) - marker) * (float)BlockVisual.ease(16.0, seconds);
 		LivingEntity aimedAt = marker > 0.02F && target != null && !target.isRemoved() ? target : null;
 		float rush = client.options.getCameraType().isFirstPerson() ? CameraFeel.rush() : 0.0F;
-		if (active.isEmpty() && beams.isEmpty() && aimedAt == null && rush < 0.03F && Ground.isQuiet() && divers.isEmpty()) {
+		if (active.isEmpty() && beams.isEmpty() && aimedAt == null && rush < 0.03F && hold == null && Ground.isQuiet() && divers.isEmpty()) {
 			return;
 		}
 
 		float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		Vec3 aimedPos = aimedAt == null ? Vec3.ZERO : aimedAt.getPosition(partialTicks).add(0.0, aimedAt.getBbHeight() * 0.5, 0.0);
+		if (hold != null && holdShown != null) {
+			holdShown = holdShown.lerp(hold, BlockVisual.ease(22.0, seconds));
+		}
+
+		Vec3 shown = hold == null ? null : holdShown;
 		Vec3 heading = heading(client.player);
 		Vec3 eye = context.levelState().cameraRenderState.pos;
 		double time = now / 1.0E9 % 3600.0;
@@ -188,6 +228,10 @@ final class Effects {
 				drawMarker(glow, aimedPos.subtract(eye), Math.max(aimedAt.getBbWidth(), aimedAt.getBbHeight() * 0.6), time);
 			}
 
+			if (shown != null) {
+				drawHold(glow, shown.subtract(eye), time);
+			}
+
 			if (rush >= 0.03F) {
 				drawRush(glow, heading, rush, time);
 			}
@@ -208,6 +252,7 @@ final class Effects {
 						}
 					}
 					case METEOR -> drawMeteor(glow, at, effect, progress);
+					case NOVA -> drawNova(glow, at, effect, progress);
 					case RIP -> drawRip(glow, at, effect, progress);
 					case PULSE -> drawPulse(glow, at, effect, progress);
 					default -> drawSpark(glow, at, effect, progress);
@@ -224,8 +269,8 @@ final class Effects {
 		List<Diver> divers = new ArrayList<>();
 		float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		for (Player player : client.level.players()) {
-			if (player.getAttachedOrElse(Moves.DIVING, false) && !(player == client.player && client.options.getCameraType().isFirstPerson())) {
-				divers.add(new Diver(player.getPosition(partialTicks).add(0.0, 0.7, 0.0), new Vec3(player.getX() - player.xo, Math.min(-0.5, player.getY() - player.yo), player.getZ() - player.zo)));
+			if ((player.getAttachedOrElse(Moves.DIVING, false) || player.getAttachedOrElse(Moves.LAUNCHED, false)) && !(player == client.player && client.options.getCameraType().isFirstPerson())) {
+				divers.add(new Diver(player.getPosition(partialTicks).add(0.0, 0.7, 0.0), new Vec3(player.getX() - player.xo, player.getAttachedOrElse(Moves.DIVING, false) ? Math.min(-0.5, player.getY() - player.yo) : player.getY() - player.yo + 0.001, player.getZ() - player.zo)));
 			}
 		}
 
@@ -322,6 +367,46 @@ final class Effects {
 		// Embers hang in the air a little longer.
 		float seconds = (System.nanoTime() - effect.start) / 1.0E9F;
 		drawEmbers(glow, at, effect.start, 16, effect.size * 1.2, seconds, 1.0F - progress, 0xFF9A30);
+	}
+
+	/** Everything a black hole swallowed, back at once: a shell of light, a needle through the sky and a ring across the land. */
+	private static void drawNova(final Glow glow, final Vec3 at, final Active effect, final float progress) {
+		float fade = (1.0F - progress) * (1.0F - progress);
+		double out = 1.0 - Math.pow(1.0 - progress, 3.0);
+		double size = effect.size;
+		Vec3 up = at.lengthSqr() < 0.01 ? Y : at.normalize();
+		Vec3 u = up.cross(Math.abs(up.y) > 0.95 ? X : Y).normalize();
+		Vec3 v = u.cross(up);
+		float flash = Math.max(0.0F, 1.0F - progress * 5.0F);
+		if (flash > 0.0F) {
+			glow.ring(at, u, v, 0.0, size * (0.25 + out * 0.5), Glow.color(0xFFFFFF, flash), Glow.color(effect.color, 0.0F), 40);
+		}
+
+		// The edge of the shell, always facing the camera.
+		double shell = size * 1.25 * out;
+		glow.ring(at, u, v, shell * 0.8, shell, Glow.color(effect.color, 0.0F), Glow.color(0xE9D8FF, 0.9F * fade), 64);
+		glow.ring(at, u, v, shell, shell * 1.05, Glow.color(0xE9D8FF, 0.9F * fade), Glow.color(effect.color, 0.0F), 64);
+		Vec3 tiltX = new Vec3(1.0, 0.18, 0.0).normalize();
+		Vec3 tiltZ = new Vec3(-0.08, 0.32, 1.0).normalize();
+		double wave = size * 2.6 * out;
+		glow.ring(at, tiltX, tiltZ, wave * 0.72, wave, Glow.color(0xFF7A2A, 0.0F), Glow.color(0xFFD9A0, 0.95F * fade), 72);
+		glow.ring(at, tiltX, tiltZ, wave, wave * 1.03, Glow.color(0xFFD9A0, 0.95F * fade), Glow.color(0x7A2BFF, 0.0F), 72);
+		double needle = 90.0 * Math.min(1.0, progress * 7.0);
+		double wide = 1.9 * (1.0 - progress) * (1.0 - progress);
+		for (int side = -1; side <= 1; side += 2) {
+			Vec3 tip = at.add(0.0, needle * side, 0.0);
+			glow.ribbon(at, tip, Vec3.ZERO, wide * 1.6, wide * 0.3, Glow.color(0x9A5BFF, 0.8F * fade), Glow.color(0x5A2BFF, 0.0F));
+			glow.ribbon(at, tip, Vec3.ZERO, wide * 0.5, wide * 0.1, Glow.color(0xFFFFFF, fade), Glow.color(0xFFFFFF, 0.0F));
+		}
+
+		for (int i = 0; i < 28; i++) {
+			long seed = effect.start / 1000L + i * 7919L;
+			Vec3 way = new Vec3(noise(seed), noise(seed + 1) + 0.2, noise(seed + 2)).normalize();
+			double far = size * 1.7 * out * (0.7 + noise(seed + 3) * 0.3);
+			glow.ribbon(at.add(way.scale(far)), at.add(way.scale(far * 0.72)), Vec3.ZERO, 0.14, 0.0, Glow.color(0xFFFFFF, fade), Glow.color(i % 2 == 0 ? 0xFF9A3C : effect.color, 0.0F));
+		}
+
+		drawEmbers(glow, at, effect.start, 20, size * 0.7, (System.nanoTime() - effect.start) / 1.0E9F, fade, 0xFFB45A);
 	}
 
 	/** Light bursting out of the hole where a block used to be. */
@@ -600,7 +685,7 @@ final class Effects {
 	}
 
 	/** Repeatable noise from -1 to 1. */
-	private static double noise(final long seed) {
+	static double noise(final long seed) {
 		long x = seed * 0x9E3779B97F4A7C15L;
 		x ^= x >>> 32;
 		x *= 0xD6E8FEB86659FD93L;

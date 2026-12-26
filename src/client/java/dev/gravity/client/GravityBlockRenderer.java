@@ -55,6 +55,18 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 				for (int i = 1; i < trail.length; i++) {
 					float near = 1.0F - (float)(i - 1) / (trail.length - 1);
 					float far = 1.0F - (float)i / (trail.length - 1);
+					if (state.riding) {
+						// Two thin lines off the edges, like wingtips.
+						for (int side = -1; side <= 1; side += 2) {
+							Vec3 a = trail[i - 1].add(state.wake[i - 1].scale(side));
+							Vec3 b = trail[i].add(state.wake[i].scale(side));
+							glow.ribbon(a, b, eye, 0.13 * near, 0.13 * far, Glow.color(color, strength * near), Glow.color(color, strength * far));
+							glow.ribbon(a, b, eye, 0.035, 0.035, Glow.color(0xFFFFFF, strength * near), Glow.color(0xFFFFFF, strength * far));
+						}
+
+						continue;
+					}
+
 					glow.ribbon(trail[i - 1], trail[i], eye, 0.11 * near, 0.11 * far, Glow.color(0xFFFFFF, strength * near * near), Glow.color(0xFFFFFF, strength * far * far));
 					glow.ribbon(trail[i - 1], trail[i], eye, 0.42 * near, 0.42 * far, Glow.color(color, strength * near), Glow.color(color, strength * far));
 				}
@@ -84,6 +96,8 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 		state.heat = Math.min(entity.heat(), HEAT_COLORS.length - 1);
 		state.trailColor = state.heat > 0 ? HEAT_COLORS[state.heat] : entity.power().color();
 		List<Vec3> dots = visual.trail.stream().map(dot -> dot.position().subtract(visual.position)).toList();
+		state.wake = visual.trail.stream().map(dot -> dot.side().scale(0.46)).toArray(Vec3[]::new);
+		state.riding = entity.mode() == GravityBlock.Mode.BOARD;
 		state.trail = dots.toArray(Vec3[]::new);
 		BlockPos pos = BlockPos.containing(visual.position);
 		state.block.randomSeedPos = BlockPos.ZERO;
@@ -107,6 +121,8 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 		private final Quaternionf rotation = new Quaternionf();
 		private Vec3[] trail = {};
 		private int trailColor;
+		private Vec3[] wake = {};
+		private boolean riding;
 		private int heat;
 		private float scale = 1.0F;
 		private float stretch = 1.0F;

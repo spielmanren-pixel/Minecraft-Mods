@@ -70,6 +70,7 @@ public class Gravity implements ModInitializer {
 		// At the start of the tick, so positions go out in the same tick that they were worked out.
 		ServerTickEvents.START_SERVER_TICK.register(server -> {
 			FallGuard.tick();
+			Slam.tickAll();
 			Telekinesis.tickAll(server);
 			Flight.tickAll();
 		});
@@ -99,6 +100,7 @@ public class Gravity implements ModInitializer {
 			Telekinesis.clear();
 			Flight.clear();
 			FallGuard.clear();
+			Slam.clear();
 			Fair.clear();
 		});
 	}

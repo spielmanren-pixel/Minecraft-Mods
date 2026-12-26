@@ -12,6 +12,8 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -77,7 +79,17 @@ public final class Telekinesis {
 	private int emptyHanded;
 	private int heatTicks;
 	private @Nullable GravityBlock board;
+	private static final double THRUST = 0.026;
+	private static final double DRAG = 0.975;
+	/** Speed gained by pointing straight down, and lost pointing straight up. */
+	private static final double SLOPE = 0.048;
+	private static final double MAX_BOARD_SPEED = 1.9;
+	/** Slower than this, the board starts to sink. */
+	private static final double LIFT_SPEED = 0.5;
+	private static final double CRASH_SPEED = 0.95;
 	private Vec3 boardVelocity = Vec3.ZERO;
+	private Vec3 boardHeading = Vec3.ZERO;
+	private double boardSpeed;
 	private @Nullable Vec3 hammer;
 	private Vec3 hammerVelocity = Vec3.ZERO;
 	private Net.@Nullable Hud lastHud;
@@ -164,7 +176,7 @@ public final class Telekinesis {
 				}
 			}
 			case THROW_ALL -> {
-				if (!this.moves.meteor(player) && this.throwCooldown <= 0 && !this.held.isEmpty()) {
+				if (this.throwCooldown <= 0 && !this.held.isEmpty()) {
 					this.barrage = 0;
 					this.served.clear();
 				}
@@ -180,6 +192,10 @@ public final class Telekinesis {
 				}
 			}
 			case ZIP -> this.energy -= this.moves.zip(player, this);
+			case DIVE -> this.moves.meteor(player);
+			case DIVE_END -> this.moves.pullOut(player);
+			case ZIP_CHARGE -> this.moves.charge(player);
+			case ZIP_CANCEL -> this.moves.uncharge(player);
 			case SURF -> {
 				if (this.board != null) {
 					player.stopRiding();
@@ -764,7 +780,7 @@ public final class Telekinesis {
 		if (grounded && this.slamCooldown <= 0 && Math.min(lastVelocity.y, this.hammerVelocity.y) < -0.62) {
 			this.slamCooldown = 14;
 			double radius = 2.8 + this.held.size() * 0.3;
-			Combat.blast(player, player.level(), target, radius, (4.0F + mass * 1.1F) * power, 0.75, 0xFFD27A);
+			Slam.start(player, target, radius * 1.4, (4.0F + mass * 1.1F) * power, 0.75, 0xFFD27A);
 			this.detonate(player);
 			BlockPos below = BlockPos.containing(target.x, target.y - 0.6, target.z);
 			player.level().levelEvent(2001, below, net.minecraft.world.level.block.Block.getId(player.level().getBlockState(below)));
@@ -850,6 +866,9 @@ public final class Telekinesis {
 		ride.snapTo(start.x, start.y, start.z, player.getYRot(), 0.0F);
 		this.board = ride;
 		this.boardVelocity = player.getKnownMovement().multiply(1.0, 0.0, 1.0).add(0.0, 0.25, 0.0);
+		// Kicks off with a shove, then has to earn its speed.
+		this.boardHeading = player.getLookAngle();
+		this.boardSpeed = Math.min(1.2, 0.7 + this.boardVelocity.horizontalDistance());
 		player.startRiding(ride, true, true);
 		Gravity.sound(player.level(), player.position(), Sounds.SURF, 0.8F, 1.0F);
 		Gravity.grant(player, "surf");
@@ -885,28 +904,31 @@ public final class Telekinesis {
 			return;
 		}
 
-		boolean boosting = input.sprint() && input.forward();
 		boolean empty = this.energy <= 0.0F;
-		this.energy = Math.max(0.0F, this.energy - (boosting ? 1.0F : 0.5F));
-		Vec3 look = player.getLookAngle();
-		Vec3 side = Vec3.directionFromRotation(0.0F, player.getYRot() + 90.0F);
-		double speed = boosting ? 1.25 : 0.8;
-		Vec3 wanted = Vec3.ZERO;
-		if (input.forward()) {
-			wanted = wanted.add(look.scale(speed));
-		} else if (input.backward()) {
-			wanted = wanted.add(look.scale(-0.35));
-		}
-
+		boolean boosting = !empty && input.sprint() && input.forward();
+		boolean pushing = !empty && input.forward();
+		double climb = this.boardVelocity.y;
+		// Going up is hard work, coasting downhill is free.
+		this.energy = Math.max(0.0F, this.energy - (pushing ? 0.4F : 0.1F) - (boosting ? 1.0F : 0.0F) - (float)Math.max(0.0, climb) * 1.6F + (climb < -0.3 ? 0.5F : 0.0F));
+		Vec3 aim = player.getLookAngle();
 		if (input.left() != input.right()) {
-			wanted = wanted.add(side.scale(input.right() ? 0.45 : -0.45));
+			aim = aim.add(Vec3.directionFromRotation(0.0F, player.getYRot() + 90.0F).scale(input.right() ? 0.7 : -0.7)).normalize();
 		}
 
-		if (empty) {
-			wanted = new Vec3(wanted.x * 0.5, -0.3, wanted.z * 0.5);
+		// The faster it goes, the wider it turns.
+		Vec3 turned = this.boardHeading.lerp(aim, 0.17 / (1.0 + this.boardSpeed * 1.1));
+		this.boardHeading = turned.lengthSqr() < 1.0E-4 ? aim : turned.normalize();
+		this.boardSpeed = this.boardSpeed * (input.backward() ? 0.92 : DRAG) + (pushing ? THRUST : 0.0) + (boosting ? THRUST * 0.8 : 0.0) - this.boardHeading.y * SLOPE;
+		this.boardSpeed = Math.clamp(this.boardSpeed, 0.0, MAX_BOARD_SPEED);
+		BlockPos under = BlockPos.containing(ride.getX(), ride.getY() - 1.3, ride.getZ());
+		BlockState ground = player.level().getBlockState(under);
+		boolean skimming = !ground.getCollisionShape(player.level(), under).isEmpty();
+		double sink = skimming ? 0.0 : Math.max(0.0, LIFT_SPEED - this.boardSpeed) * 1.1;
+		this.boardVelocity = this.boardVelocity.lerp(this.boardHeading.scale(this.boardSpeed).add(0.0, -sink, 0.0), 0.3);
+		if (skimming && !ground.isAir() && this.boardSpeed > 0.6 && player.tickCount % 2 == 0) {
+			player.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), ride.getX(), under.getY() + 1.1, ride.getZ(), 5, 0.4, 0.05, 0.4, 0.15);
 		}
 
-		this.boardVelocity = this.boardVelocity.lerp(wanted, 0.14);
 		ride.control();
 		ride.setYRot(player.getYRot());
 		Vec3 before = ride.position();
@@ -914,10 +936,32 @@ public final class Telekinesis {
 		ride.move(MoverType.SELF, this.boardVelocity);
 		ride.needsSync = true;
 		Vec3 moved = ride.position().subtract(before);
-		// Losing speed to a wall should be felt in the steering too.
-		this.boardVelocity = new Vec3(
-			ride.horizontalCollision ? moved.x : this.boardVelocity.x, ride.verticalCollision ? Math.max(0.0, moved.y) : this.boardVelocity.y, ride.horizontalCollision ? moved.z : this.boardVelocity.z
-		);
+		if (ride.horizontalCollision) {
+			Vec3 shed = this.boardVelocity.subtract(moved).multiply(1.0, 0.0, 1.0);
+			Vec3 ahead = this.boardVelocity.multiply(1.0, 0.0, 1.0).normalize().scale(0.4);
+			if (player.level().noCollision(ride, ride.getBoundingBox().move(0.0, 1.05, 0.0)) && player.level().noCollision(ride, ride.getBoundingBox().move(ahead.x, 1.05, ahead.z))) {
+				// Just a ledge: ride up and over it.
+				this.boardVelocity = new Vec3(this.boardVelocity.x, Math.max(this.boardVelocity.y, 0.42), this.boardVelocity.z);
+			} else if (shed.length() > CRASH_SPEED) {
+				// Hits like something heavy, and bounces off.
+				Slam.start(player, ride.position(), 4.0, 6.0F * (float)shed.length() * Mastery.power(Mastery.level(player)), 0.5, ride.power().color());
+				Gravity.sound(player.level(), ride.position(), Sounds.SLAM, 0.8F, 1.2F);
+				this.boardHeading = moved.subtract(shed.scale(0.5)).add(0.0, 0.2, 0.0).normalize();
+				this.boardVelocity = this.boardHeading.scale(0.4);
+				this.boardSpeed = 0.4;
+			} else {
+				this.boardVelocity = new Vec3(moved.x, this.boardVelocity.y, moved.z);
+				this.boardSpeed = Math.min(this.boardSpeed, moved.length() + 0.05);
+			}
+		}
+
+		if (ride.verticalCollision) {
+			this.boardVelocity = this.boardVelocity.multiply(1.0, 0.0, 1.0);
+			if (this.boardHeading.y < 0.0 && Math.abs(this.boardHeading.y) < 0.98) {
+				this.boardHeading = this.boardHeading.multiply(1.0, 0.0, 1.0).normalize();
+			}
+		}
+
 		for (Entity rider : ride.getPassengers()) {
 			rider.resetFallDistance();
 			if (rider instanceof Player p) {

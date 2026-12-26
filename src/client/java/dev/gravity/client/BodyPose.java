@@ -17,7 +17,7 @@ import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.HumanoidArm;
 
 /** Full body poses, so that everyone else gets to see how cool you look. Each one fades in and out by itself. */
-public record BodyPose(float hold, float zip, float dive, float land, float surf, boolean rightHand, float time) {
+public record BodyPose(float hold, float zip, float dive, float land, float surf, float bank, boolean rightHand, float time) {
 	public static final RenderStateDataKey<BodyPose> KEY = RenderStateDataKey.create(() -> "gravitygauntlet pose");
 	private static final float LANDING_SECONDS = 0.75F;
 	private static final Map<Avatar, Memory> MEMORY = new WeakHashMap<>();
@@ -47,9 +47,9 @@ public record BodyPose(float hold, float zip, float dive, float land, float surf
 		double seconds = Math.clamp((now - memory.last) / 1.0E9, 0.0, 0.1);
 		memory.last = now;
 		boolean surfing = entity.getVehicle() instanceof GravityBlock;
-		boolean zipping = entity.hasAttached(Moves.ZIP_TO);
+		boolean zipping = entity.hasAttached(Moves.ZIP_TO) || entity.getAttachedOrElse(Moves.LAUNCHED, false);
 		boolean diving = entity.getAttachedOrElse(Moves.DIVING, false);
-		boolean holding = ready && !zipping && !diving && !entity.getAttachedOrElse(Telekinesis.HELD_IDS, List.of()).isEmpty();
+		boolean holding = ready && !zipping && !diving && (entity.getAttachedOrElse(Moves.CHARGING, false) || !entity.getAttachedOrElse(Telekinesis.HELD_IDS, List.of()).isEmpty());
 		if (memory.diving && !diving && entity.onGround()) {
 			memory.landed = now;
 		}
@@ -64,7 +64,7 @@ public record BodyPose(float hold, float zip, float dive, float land, float surf
 		float land = sinceLanding >= LANDING_SECONDS ? 0.0F : Mth.smoothstep(Math.min(1.0F, (LANDING_SECONDS - sinceLanding) / 0.35F));
 		boolean mainHand = entity.getMainHandItem().getItem() instanceof GauntletItem;
 		boolean right = (entity.getMainArm() == HumanoidArm.RIGHT) == mainHand;
-		return new BodyPose(memory.hold, memory.zip, memory.dive, land, memory.surf, right, (float)(now / 1.0E9 % 3600.0));
+		return new BodyPose(memory.hold, memory.zip, memory.dive, land, memory.surf, entity.getVehicle() instanceof GravityBlock board ? BlockVisual.of(board).bank : 0.0F, right, (float)(now / 1.0E9 % 3600.0));
 	}
 
 	public void rotate(final PoseStack pose) {
@@ -80,6 +80,8 @@ public record BodyPose(float hold, float zip, float dive, float land, float surf
 		}
 
 		if (this.surf > 0.01F) {
+			// Leans with the board, crouched low.
+			pose.rotateDegrees(Axis.ZP, -this.bank * 0.8F * this.surf);
 			// Side on, like on a real board.
 			pose.rotateDegrees(Axis.YP, (this.rightHand ? -50.0F : 50.0F) * this.surf);
 		}

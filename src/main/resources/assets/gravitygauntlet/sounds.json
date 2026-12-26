@@ -2,111 +2,67 @@
 	"grab": {
 		"subtitle": "subtitles.gravitygauntlet.grab",
 		"sounds": [
-			{
-				"name": "minecraft:block.amethyst_block.resonate",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 1.0
-			}
+			"gravitygauntlet:grab_1"
 		]
 	},
 	"catch": {
 		"subtitle": "subtitles.gravitygauntlet.catch",
 		"sounds": [
-			{
-				"name": "minecraft:block.note_block.bell",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 1.2
-			}
+			"gravitygauntlet:catch_1"
 		]
 	},
 	"throw": {
 		"subtitle": "subtitles.gravitygauntlet.throw",
 		"sounds": [
-			{
-				"name": "minecraft:entity.wind_charge.throw",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 0.8
-			}
+			"gravitygauntlet:throw_1"
 		]
 	},
 	"hit": {
 		"subtitle": "subtitles.gravitygauntlet.hit",
 		"sounds": [
-			{
-				"name": "minecraft:item.mace.smash_air",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 1.0
-			}
+			"gravitygauntlet:hit_1"
 		]
 	},
 	"slam": {
 		"subtitle": "subtitles.gravitygauntlet.slam",
 		"sounds": [
-			{
-				"name": "minecraft:item.mace.smash_ground_heavy",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 0.85
-			}
+			"gravitygauntlet:slam_1"
 		]
 	},
 	"push": {
 		"subtitle": "subtitles.gravitygauntlet.push",
 		"sounds": [
-			{
-				"name": "minecraft:entity.breeze.wind_burst",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 0.8
-			}
+			"gravitygauntlet:push_1"
 		]
 	},
 	"surf": {
 		"subtitle": "subtitles.gravitygauntlet.surf",
 		"sounds": [
-			{
-				"name": "minecraft:item.trident.riptide_1",
-				"type": "event",
-				"volume": 0.9,
-				"pitch": 1.1
-			}
+			"gravitygauntlet:surf_1"
 		]
 	},
 	"level_up": {
 		"subtitle": "subtitles.gravitygauntlet.level_up",
 		"sounds": [
-			{
-				"name": "minecraft:entity.player.levelup",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 1.1
-			}
+			"gravitygauntlet:level_up_1"
 		]
 	},
 	"zip": {
 		"subtitle": "subtitles.gravitygauntlet.zip",
 		"sounds": [
-			{
-				"name": "minecraft:item.trident.riptide_2",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.35
-			}
+			"gravitygauntlet:zip_1"
 		]
 	},
 	"black_hole": {
 		"subtitle": "subtitles.gravitygauntlet.black_hole",
 		"sounds": [
-			{
-				"name": "minecraft:entity.warden.sonic_charge",
-				"type": "event",
-				"volume": 1.0,
-				"pitch": 0.7
-			}
+			"gravitygauntlet:black_hole_1"
+		]
+	},
+	"nova": {
+		"subtitle": "subtitles.gravitygauntlet.nova",
+		"sounds": [
+			"gravitygauntlet:nova_1"
 		]
 	}
 }

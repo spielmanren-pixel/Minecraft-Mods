@@ -165,26 +165,28 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.getInput().pressKey(InputConstants.KEY_B);
 		this.context.waitTicks(4);
 		check(this.context.computeOnClient(client -> client.player.isPassenger()), "not surfing");
-		this.look(0.0F, -25.0F);
+		this.look(0.0F, -12.0F);
 		double start = this.context.computeOnClient(client -> client.player.getZ());
 		this.context.getInput().holdKey(options -> options.keyUp);
 		double worstStep = 0.0;
+		double lastStep = 0.0;
 		double lastZ = start;
 		for (int i = 0; i < 40; i++) {
 			this.context.waitTick();
 			double z = this.context.computeOnClient(client -> client.player.getZ());
 			if (i > 15) {
-				worstStep = Math.max(worstStep, Math.abs(z - lastZ - 0.72));
+				worstStep = Math.max(worstStep, Math.abs(z - lastZ - lastStep));
 			}
 
+			lastStep = z - lastZ;
 			lastZ = z;
 		}
 
 		check(lastZ - start > 15.0, "only surfed " + (lastZ - start));
 		check(worstStep < 0.35, "the ride stutters by " + worstStep);
 		this.context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-		this.look(35.0F, 12.0F);
-		this.context.waitTicks(4);
+		this.look(70.0F, 12.0F);
+		this.context.waitTicks(6);
 		this.shot("surf");
 		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 		this.context.getInput().releaseKey(options -> options.keyUp);
@@ -222,11 +224,33 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		double moved = this.context.computeOnClient(client -> client.player.getZ()) - start;
 		check(moved > 14.0, "only zipped " + moved);
 		this.reset();
+		this.command("setblock 0 -48 12 stone");
+		// Aims well below it, at nothing but sky.
+		this.look(0.0F, -30.0F);
+		this.context.getInput().pressKey(InputConstants.KEY_R);
+		this.context.waitTicks(3);
+		check(this.context.computeOnClient(client -> client.player.hasAttached(Moves.ZIP_TO)), "a tap should find the block above the crosshair");
+		this.context.waitTicks(30);
+		this.reset();
+		this.look(0.0F, -35.0F);
+		double before = this.context.computeOnClient(client -> client.player.getZ());
+		this.context.getInput().holdKey(InputConstants.KEY_R);
+		this.context.waitTicks(32);
+		this.shot("wind_up");
+		this.context.getInput().releaseKey(InputConstants.KEY_R);
+		this.context.waitTicks(25);
+		this.shot("launched");
+		this.look(0.0F, 0.0F);
+		this.context.waitTicks(20);
+		double flown = this.context.computeOnClient(client -> client.player.getZ()) - before;
+		System.out.printf("[gravity] launched %.0f blocks%n", flown);
+		check(flown > 60.0, "a wound up zip only went " + flown);
+		this.reset();
 		this.command("summon zombie 0 -60 14 {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
 		this.look(0.0F, 3.0F);
 		this.context.getInput().pressKey(InputConstants.KEY_R);
-		this.context.waitTicks(20);
-		check(this.zombiesUnhurt() == 0, "the flying kick missed");
+		this.awaitHits();
+		check(this.zombiesUnhurt() == 0, "the flying kick missed: " + this.zombies());
 	}
 
 	private void meteor() {
@@ -236,11 +260,8 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.command("tp @p 0.5 -36 0.5 0 80");
 		this.context.waitTicks(2);
 		this.look(0.0F, 75.0F);
-		this.context.getInput().holdKey(options -> options.keyShift);
-		this.context.waitTicks(2);
-		this.context.getInput().pressKey(options -> options.keyAttack);
-		this.context.getInput().releaseKey(options -> options.keyShift);
-		this.context.waitTicks(4);
+		this.context.getInput().holdKey(options -> options.keyAttack);
+		this.context.waitTicks(9);
 		this.shot("meteor_dive");
 		for (int i = 0; i < 40 && !this.context.computeOnClient(client -> client.player.onGround()); i++) {
 			this.context.waitTick();
@@ -248,19 +269,17 @@ public class GravityClientGameTest implements FabricClientGameTest {
 
 		this.context.waitTicks(3);
 		this.shot("meteor_impact");
-		this.context.waitTicks(5);
-		check(this.zombiesUnhurt() == 0, "the meteor hurt nobody");
+		this.context.getInput().releaseKey(options -> options.keyAttack);
+		this.awaitHits();
+		check(this.zombiesUnhurt() == 0, "the meteor hurt nobody: " + this.zombies());
 		this.reset();
 		this.command("fill -8 -61 -8 8 -61 8 grass_block");
 		this.command("tp @p 0.5 -30 0.5 0 60");
 		this.context.waitTicks(2);
 		this.context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 		this.look(0.0F, 60.0F);
-		this.context.getInput().holdKey(options -> options.keyShift);
-		this.context.waitTicks(2);
-		this.context.getInput().pressKey(options -> options.keyAttack);
-		this.context.getInput().releaseKey(options -> options.keyShift);
-		this.context.waitTicks(3);
+		this.context.getInput().holdKey(options -> options.keyAttack);
+		this.context.waitTicks(8);
 		this.look(0.0F, 0.0F);
 		this.shot("dive_third_person");
 		for (int i = 0; i < 40 && !this.context.computeOnClient(client -> client.player.onGround()); i++) {
@@ -271,6 +290,7 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.shot("land_a");
 		this.context.waitTicks(2);
 		this.shot("land_b");
+		this.context.getInput().releaseKey(options -> options.keyAttack);
 		this.frameTime("a meteor crater");
 		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 	}
@@ -278,24 +298,28 @@ public class GravityClientGameTest implements FabricClientGameTest {
 	private void singularity() {
 		this.reset();
 		this.command("gamemode creative @a");
-		this.command("fill -8 -60 8 8 -60 20 grass_block");
-		this.command("fill -5 -59 16 -5 -56 16 oak_log");
-		this.command("fill -7 -56 14 -3 -54 18 oak_leaves");
+		this.command("fill -12 -60 6 12 -57 26 grass_block");
+		this.command("fill -5 -56 16 -5 -53 16 oak_log");
+		this.command("fill -7 -53 14 -3 -51 18 oak_leaves");
 		for (int i = -2; i <= 2; i++) {
-			this.command("summon zombie " + i * 2 + " -59 " + (12 + i) + " {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+			this.command("summon zombie " + i * 2 + " -56 " + (12 + i) + " {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
 		}
 
-		this.look(0.0F, 4.0F);
+		this.command("tp @p 0.5 -56 -9.5 0 6");
+		this.context.runOnClient(client -> client.player.getAbilities().flying = true);
 		this.context.waitTicks(4);
 		this.context.getInput().pressKey(InputConstants.KEY_H);
-		this.context.waitTicks(48);
+		this.context.waitTicks(80);
 		this.shot("singularity");
 		this.frameTime("singularity");
 		this.command("time set midnight");
 		this.context.waitTicks(10);
 		this.shot("singularity_night");
-		this.context.waitTicks(19);
-		this.shot("singularity_blast");
+		this.context.waitTicks(68);
+		for (int i = 0; i < 4; i++) {
+			this.context.waitTicks(3);
+			this.shot("nova_" + i);
+		}
 		this.context.waitTicks(40);
 	}
 
@@ -343,6 +367,18 @@ public class GravityClientGameTest implements FabricClientGameTest {
 
 	private int held() {
 		return this.world.getServer().computeOnServer(server -> Telekinesis.of(this.player()).held().size());
+	}
+
+	/** The server can lag behind on a slow machine, so this waits for the hit instead of a set time. */
+	private void awaitHits() {
+		for (int i = 0; i < 60 && this.zombiesUnhurt() > 0; i++) {
+			this.context.waitTick();
+		}
+	}
+
+	private String zombies() {
+		return this.world.getServer().computeOnServer(server -> this.player().position() + " saw " + this.player().level()
+			.getEntitiesOfClass(Zombie.class, this.player().getBoundingBox().inflate(30.0)).stream().map(z -> z.position() + " health " + z.getHealth() + " age " + z.tickCount).toList());
 	}
 
 	private int zombiesUnhurt() {

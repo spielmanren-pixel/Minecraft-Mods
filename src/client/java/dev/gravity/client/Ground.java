@@ -1,6 +1,7 @@
 package dev.gravity.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.gravity.Slam;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,17 +14,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** The ground reacting: a wave of real blocks heaving up as a shockwave passes, and chunks thrown into the air. For show only. */
+/** The ground reacting: a wave of real blocks heaving up as a shockwave passes, and chunks thrown into the air. The server hurts whoever the wave passes under. */
 final class Ground {
 	private static final int MAX_WAVES = 3;
-	private static final int MAX_RAISED = 56;
+	private static final int MAX_RAISED = 96;
 	private static final int MAX_CHUNKS = 36;
-	private static final double WAVE_WIDTH = 1.15;
-	private static final double MAX_RADIUS = 8.5;
 	private static final double CHUNK_SECONDS = 1.0;
 	private static final double GRAVITY = 17.0;
 	private static final List<Wave> WAVES = new ArrayList<>();
 	private static final List<Chunk> CHUNKS = new ArrayList<>();
+	private static final List<Morsel> MORSELS = new ArrayList<>();
+	private static final int MAX_MORSELS = 44;
+	private static final double MORSEL_SECONDS = 1.1;
+	private static long lastMorsel;
 	private static final RandomSource RANDOM = RandomSource.create();
 
 	private Ground() {
@@ -34,25 +37,49 @@ final class Ground {
 
 	private record Wave(List<Tile> tiles, double radius, long start) {
 		private double seconds() {
-			return 0.28 + this.radius * 0.035;
+			return Slam.seconds(this.radius);
 		}
 	}
 
 	private record Chunk(BlockState state, BlockPos light, Vec3 from, Vec3 velocity, Vec3 axis, float spin, float size, long start) {
 	}
 
+	/** On its way into a black hole. */
+	private record Morsel(BlockState state, BlockPos light, Vec3 from, Vec3 hole, float size, long start) {
+	}
+
+	/** Scraps of whatever is around a black hole, streaming into it. */
+	static void feed(final ClientLevel level, final Vec3 hole, final double reach, final long now) {
+		if (now - lastMorsel < 24_000_000L || MORSELS.size() >= MAX_MORSELS) {
+			return;
+		}
+
+		lastMorsel = now;
+		Vec3 way = new Vec3(RANDOM.nextGaussian(), RANDOM.nextGaussian() - 0.8, RANDOM.nextGaussian()).normalize();
+		for (double far = 2.0; far < reach; far++) {
+			Vec3 at = hole.add(way.scale(far));
+			BlockPos pos = BlockPos.containing(at);
+			BlockState state = level.getBlockState(pos);
+			if (state.getRenderShape() == RenderShape.MODEL) {
+				MORSELS.add(new Morsel(state, BlockPos.containing(hole.add(way.scale(far - 1.0))), at, hole, 0.18F + RANDOM.nextFloat() * 0.38F, now));
+				return;
+			}
+		}
+	}
+
 	static void clear() {
+		MORSELS.clear();
 		WAVES.clear();
 		CHUNKS.clear();
 	}
 
 	static boolean isQuiet() {
-		return WAVES.isEmpty() && CHUNKS.isEmpty();
+		return WAVES.isEmpty() && CHUNKS.isEmpty() && MORSELS.isEmpty();
 	}
 
 	/** Returns whether there was any ground there to shake. */
 	static boolean shake(final ClientLevel level, final Vec3 at, final float size) {
-		double radius = Math.min(MAX_RADIUS, size * 1.05);
+		double radius = Slam.radius(size);
 		int reach = (int)Math.ceil(radius);
 		BlockPos middle = BlockPos.containing(at.x, at.y - 0.5, at.z);
 		if (surface(level, middle) == null) {
@@ -115,14 +142,14 @@ final class Ground {
 	static void render(final PoseStack pose, final SubmitNodeCollector collector, final ClientLevel level, final Vec3 eye, final long now) {
 		WAVES.removeIf(wave -> (now - wave.start) / 1.0E9 > wave.seconds());
 		CHUNKS.removeIf(chunk -> (now - chunk.start) / 1.0E9 > CHUNK_SECONDS);
+		renderMorsels(pose, collector, level, eye, now);
 		int raised = 0;
 		for (Wave wave : WAVES) {
 			double progress = (now - wave.start) / 1.0E9 / wave.seconds();
-			double eased = 1.0 - (1.0 - progress) * (1.0 - progress);
-			double crest = eased * (wave.radius + WAVE_WIDTH) - WAVE_WIDTH * 0.4;
+			double crest = Slam.crest(wave.radius, progress);
 			double height = 0.62 * (1.0 - progress * 0.75);
 			for (Tile tile : wave.tiles) {
-				double off = Math.abs(tile.distance - crest) / WAVE_WIDTH;
+				double off = Math.abs(tile.distance - crest) / Slam.WIDTH;
 				if (off >= 1.0 || raised >= MAX_RAISED) {
 					continue;
 				}
@@ -148,6 +175,25 @@ final class Ground {
 			pose.scale(shrink, shrink, shrink);
 			pose.translate(-0.5, -0.5, -0.5);
 			collector.submitMovingBlock(pose, state(level, chunk.state, chunk.light), 0);
+			pose.popPose();
+		}
+	}
+
+	private static void renderMorsels(final PoseStack pose, final SubmitNodeCollector collector, final ClientLevel level, final Vec3 eye, final long now) {
+		MORSELS.removeIf(morsel -> (now - morsel.start) / 1.0E9 > MORSEL_SECONDS);
+		for (Morsel morsel : MORSELS) {
+			double time = (now - morsel.start) / 1.0E9 / MORSEL_SECONDS;
+			// Slow to come loose, then faster and faster around and in.
+			double in = time * time;
+			Vec3 out = morsel.from.subtract(morsel.hole).scale(1.0 - in);
+			Vec3 at = morsel.hole.add(out.yRot((float)(in * 3.6))).subtract(eye);
+			float size = morsel.size * (float)Math.min(1.0, (1.0 - in) * 2.5);
+			pose.pushPose();
+			pose.translate(at.x, at.y, at.z);
+			pose.rotate(new Quaternionf().rotationXYZ((float)time * 7.0F, (float)time * 9.0F, 0.0F));
+			pose.scale(size, size * (1.0F + (float)in * 1.6F), size);
+			pose.translate(-0.5, -0.5, -0.5);
+			collector.submitMovingBlock(pose, state(level, morsel.state, morsel.light), 0);
 			pose.popPose();
 		}
 	}

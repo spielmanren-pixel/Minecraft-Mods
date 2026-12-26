@@ -19,7 +19,7 @@ public final class Net {
 	}
 
 	public enum Button {
-		THROW, THROW_ALL, STANCE, SURF, SINGULARITY, ZIP
+		THROW, THROW_ALL, STANCE, SURF, SINGULARITY, ZIP, ZIP_CHARGE, ZIP_CANCEL, DIVE, DIVE_END
 	}
 
 	public enum Effect {
@@ -36,7 +36,9 @@ public final class Net {
 		/** A pillar of fire over a glowing crater. */
 		METEOR,
 		/** The hole left where a block was torn out. */
-		RIP
+		RIP,
+		/** The end of a black hole. */
+		NOVA
 	}
 
 	public record Press(int button) implements CustomPacketPayload {
