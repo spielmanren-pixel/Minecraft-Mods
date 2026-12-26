@@ -325,7 +325,7 @@ public final class Game {
 			boolean mystery = settings.has(Extra.MYSTERY_ROLES);
 			Role role = role(id);
 			title(player, mystery ? Component.literal("???").withStyle(ChatFormatting.LIGHT_PURPLE) : Component.literal(role.name()).withColor(role.color()),
-					Component.literal(mystery ? "Press things and find out" : role.controls()).withStyle(ChatFormatting.GRAY), 40);
+					Component.literal(mystery ? "Press things and find out" : role.shortControls()).withStyle(ChatFormatting.GRAY), 40);
 			sound(player, SoundEvents.PLAYER_LEVELUP, 1.4F);
 		}
 		fun.onRound(b, swapped);

@@ -16,4 +16,9 @@ public record Role(String name, int color, List<Part> parts) {
 	public String controls() {
 		return parts.stream().map(p -> p.label).collect(Collectors.joining(", "));
 	}
+
+	/** Fits on screen in big letters. The full list is always above the hotbar. */
+	public String shortControls() {
+		return parts.size() <= 2 ? controls() : parts.get(0).label + ", " + parts.get(1).label + "...";
+	}
 }
