@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "onebrain",
+	"version": "${version}",
+	"name": "One Brain",
+	"description": "2 to 4 friends share the controls of one player, and swap on a timer. Only the host needs it.",
+	"license": "MIT",
+	"environment": "*",
+	"mixins": ["onebrain.mixins.json"],
+	"entrypoints": {
+		"main": ["dev.onebrain.OneBrain"],
+		"client": ["dev.onebrain.client.OneBrainClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
