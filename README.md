@@ -69,6 +69,8 @@ Every level gives you something, and every level hits mobs 6% harder.
 
 Mobs that fight back teach you the most, and big ones give extra. Every kind of block you hit something with for the first time gives a bonus, so try everything. Cows teach you almost nothing.
 
+The glove and your levels stay with you when you die. Everything else drops as usual.
+
 ### Good to know
 
 Throws curve into the target with the ring around it. The bar under the crosshair is your style: mix up your moves to fill it, and you throw harder and recharge faster.

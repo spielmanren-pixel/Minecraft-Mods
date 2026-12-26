@@ -1173,4 +1173,27 @@ public class GravityGameTest {
 		helper.assertTrue(first > before && again == first && Mastery.xp(player) > again, before + ", " + first + ", " + again + ", " + Mastery.xp(player));
 		done(helper, player);
 	}
+
+	/** Dying costs you your things, but never the glove or what you learned with it. */
+	@GameTest(padding = 24, maxTicks = 60)
+	public void theGloveSurvivesDeath(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 4.5, 300);
+		player.getInventory().setItem(5, new ItemStack(Items.DIAMOND, 3));
+		player.getInventory().setItem(12, new ItemStack(Gravity.GAUNTLET));
+		player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Gravity.GAUNTLET));
+		int slot = player.getInventory().getSelectedSlot();
+		int xp = Mastery.xp(player);
+		player.hurtServer(helper.getLevel(), helper.getLevel().damageSources().genericKill(), 1000.0F);
+		helper.assertTrue(player.isDeadOrDying(), "still alive");
+		var dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(6.0));
+		helper.assertTrue(dropped.stream().noneMatch(e -> e.getItem().is(Gravity.GAUNTLET)), "the glove was dropped");
+		helper.assertTrue(dropped.stream().anyMatch(e -> e.getItem().is(Items.DIAMOND)), "the diamonds were not");
+		ServerPlayer back = helper.getLevel().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+		helper.assertTrue(back != player && back.getInventory().getItem(slot).is(Gravity.GAUNTLET), "came back without it");
+		helper.assertTrue(back.getInventory().getItem(12).is(Gravity.GAUNTLET) && back.getOffhandItem().is(Gravity.GAUNTLET), "lost a spare");
+		helper.assertTrue(back.getInventory().countItem(Gravity.GAUNTLET) == 3 && back.getInventory().countItem(Items.DIAMOND) == 0, "wrong things came back");
+		helper.assertTrue(Mastery.xp(back) == xp && Mastery.level(back) == Mastery.level(player), "forgot " + (xp - Mastery.xp(back)));
+		done(helper, back);
+	}
 }

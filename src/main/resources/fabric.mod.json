@@ -12,6 +12,7 @@
 		"client": ["dev.gravity.client.GravityClient"]
 	},
 	"mixins": [
+		"gravitygauntlet.mixins.json",
 		{ "config": "gravitygauntlet.client.mixins.json", "environment": "client" }
 	],
 	"depends": {

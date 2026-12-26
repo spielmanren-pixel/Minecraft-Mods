@@ -60,6 +60,7 @@ public class Gravity implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		Keepsake.init();
 		Sounds.init();
 		Telekinesis.init();
 		Moves.init();
