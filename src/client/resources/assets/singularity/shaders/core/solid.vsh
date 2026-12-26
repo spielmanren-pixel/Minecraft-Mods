@@ -2,6 +2,7 @@
 #extension GL_ARB_separate_shader_objects : require
 
 #include <singularity:frame.glsl>
+#include <singularity:sky.glsl>
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 Normal;
 layout(location = 2) in vec4 Baked;
@@ -20,30 +21,28 @@ layout(location = 5) out vec3 vLocalNormal;
 layout(location = 6) flat out vec3 vR0;
 layout(location = 7) flat out vec3 vR1;
 layout(location = 8) flat out vec3 vR2;
+layout(location = 9) out vec4 vAir;
 void main() {
+    vBaked = Baked;
 #ifdef INSTANCED
     vec4 p = vec4(Position, 1.0);
     vPos = vec3(dot(Row0, p), dot(Row1, p), dot(Row2, p));
-    float s = length(vec3(Row0.x, Row1.x, Row2.x));
     vNormal = normalize(vec3(dot(Row0.xyz, Normal.xyz), dot(Row1.xyz, Normal.xyz), dot(Row2.xyz, Normal.xyz)));
-    vLocal = Position * s + vec3(Params.w * 37.0);
+    vLocal = Position * length(vec3(Row0.x, Row1.x, Row2.x));
     vParams = Params;
     vR0 = normalize(Row0.xyz); vR1 = normalize(Row1.xyz); vR2 = normalize(Row2.xyz);
 #else
     vPos = Position;
     vNormal = Normal.xyz;
     vLocal = Position;
-#ifdef CLOTH
-    vParams = vec4(1.0, Baked.y, 0.0, 0.0);
-#else
     vParams = vec4(1.0, 1.0, 0.0, 0.0);
+#ifdef CLOTH
+    vParams = vec4(Baked.xy, floor(Baked.w * 255.0 / 60.0 + 0.5), 0.0);
+    vLocal = vec3(Normal.w, Baked.z, 0.0);
 #endif
     vR0 = vec3(1.0, 0.0, 0.0); vR1 = vec3(0.0, 1.0, 0.0); vR2 = vec3(0.0, 0.0, 1.0);
 #endif
     vLocalNormal = Normal.xyz;
-    vBaked = Baked;
-#ifdef CLOTH
-    vBaked.yz = vec2(0.0);
-#endif
+    vAir = air(vPos);
     gl_Position = ViewProj * vec4(vPos, 1.0);
 }

@@ -1,13 +1,13 @@
 package singularity.client.game;
 
-import static singularity.client.world.Noise.lerp;
-import static singularity.client.world.Noise.smooth;
+import static singularity.world.Noise.lerp;
+import static singularity.world.Noise.smooth;
 
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import singularity.client.render.Cloth;
 import singularity.client.render.Scene;
-import singularity.client.world.Canyon;
+import singularity.world.Canyon;
 
 /**
  * One wanderer: where they are, and a body posed from that every frame. There are no stored animations. Targets for hips, hands
@@ -23,15 +23,19 @@ public class Figure {
 	public boolean grounded, holding, gliding, dashing, slamming;
 	public Act act = Act.MOVE;
 	public float cast, squash;
+	/** Which of the four cloak colours. */
+	public int dye;
 	public float ao = 1, sun = 1;
 
 	private static final int HIP = 0, PITCH = 1, ROLL = 2, TPITCH = 3, TYAW = 4, HEAD = 5, FL = 6, FR = 9, HL = 12, HR = 15, AIR = 18, N = 19;
 	private final float[] now = new float[N], want = new float[N];
 	private boolean posed;
-	private float phase, lastHeading, turn, energy = 0.6f;
+	private float phase, lastHeading, turn;
 	private int steps;
 	private final Vector3f lastVel = new Vector3f(), accel = new Vector3f();
-	private final Cloth cloak = new Cloth();
+	public final Cloth cloak = new Cloth();
+	private final Vector3f breeze = new Vector3f();
+	private float wing;
 	public final Matrix4f torso = new Matrix4f(), pelvis = new Matrix4f();
 	public final Vector3f hand = new Vector3f();
 	private final Matrix4f root = new Matrix4f(), body = new Matrix4f(), m = new Matrix4f();
@@ -55,6 +59,10 @@ public class Figure {
 		return hit;
 	}
 
+	public Matrix4f[] bones() {
+		return bones;
+	}
+
 	public float speed() {
 		return (float) Math.hypot(vel.x, vel.z);
 	}
@@ -74,7 +82,6 @@ public class Figure {
 		float forwardAccel = accel.x * s + accel.z * c;
 		squash = Math.max(0, squash - dt * 2.6f);
 		cast = Math.max(0, cast - dt * 2.2f);
-		energy = lerp(energy, holding || cast > 0 || dashing || slamming ? 2.4f : 0.7f, Math.min(1, dt * 6));
 
 		java.util.Arrays.fill(want, 0);
 		float breathe = (float) Math.sin(time * 1.7f + id) * 0.012f;
@@ -209,9 +216,11 @@ public class Figure {
 			if (arm == 1) bones[10].transformPosition(hand.set(0, -0.34f, 0));
 		}
 		posed = true;
-		Vector3f wind = new Vector3f(-2.6f, 0.2f, -0.9f).sub(new Vector3f(vel).mul(act == Act.FALL ? 0.35f : 0.62f));
-		if (act == Act.LIFTED) wind.set(1.5f, 3.2f, 0.5f);
-		cloak.step(torso, pelvis, wind, time, dt, act == Act.MOVE || act == Act.KNEEL ? canyon : null);
+		breeze.lerp(new Vector3f(-1.9f, 0.1f, -0.7f).sub(new Vector3f(vel).mul(act == Act.FALL ? 0.35f : 0.6f)), 1 - (float) Math.exp(-dt * 9));
+		if (breeze.length() > 10.5f) breeze.normalize(10.5f);
+		if (act == Act.LIFTED) breeze.set(1.5f, 3.2f, 0.5f);
+		wing = lerp(wing, gliding && act == Act.MOVE ? 1 : 0, 1 - (float) Math.exp(-dt * 7));
+		cloak.step(bones, heading, breeze, time, dt, wing, act == Act.MOVE || act == Act.KNEEL ? canyon : null);
 	}
 
 	/** Two bones from a to b, bending toward pole. Both matrices point their -Y along the bone. */
@@ -242,9 +251,8 @@ public class Figure {
 
 	public void draw(Scene s, int palette) {
 		if (!posed) return;
-		for (int i = 0; i < bones.length; i++) s.batch("hero/" + MESHES[i]).add(bones[i], ao, sun, energy, palette);
-		cloak.emit(s.cloth, ao, sun);
+		for (int i = 0; i < bones.length; i++) s.batch("hero/" + MESHES[i]).add(bones[i], ao, sun, 0, palette);
+		cloak.emit(s.cloth, ao, sun, dye);
 		s.occluder(pos.x, pos.y + 0.75f, pos.z, 0.42f);
-		if (energy > 1) s.light(hand.x, hand.y, hand.z, 7, 0.25f * energy, 0.6f * energy, 1.1f * energy);
 	}
 }

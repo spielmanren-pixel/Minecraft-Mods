@@ -35,11 +35,17 @@ public final class Scene {
 	public final Vector3f camera = new Vector3f(), forward = new Vector3f(1, 0, 0), up = new Vector3f(0, 1, 0);
 	public float fov = 65;
 	public float time;
-	public float flash, fog = 0.0016f, exposure = 1, sun = 7.5f, ambient = 0.62f;
+	public float flash, fog = 0.0016f, exposure = 1, sun = 7.5f, ambient = 0.9f;
 	public final Vector3f hole = new Vector3f(0.9f, 0.36f, -0.12f).normalize(), holeUp = new Vector3f(0.12f, 0.93f, 0.34f).normalize();
 	public float holeDistance = 34, holeGlow = 1;
-	public float black, bars, saturation = 1.08f, white, slow, aberration, speed;
-	public final float[] lens = new float[16], occluders = new float[48], lights = new float[32], lightColours = new float[32], shocks = new float[8];
+	public float black, bars, saturation = 1.02f, white, slow, aberration, speed, hurt;
+	/** Middle of the sharp shadows, and of the wide ones if anything huge needs them (reach above 0). */
+	public final Vector3f shadowFocus = new Vector3f(), farFocus = new Vector3f();
+	public float shadowReach;
+	/** The player's figure, so its pixels can be followed from frame to frame. */
+	public final Vector3f body = new Vector3f();
+	public boolean bodyShown, cut;
+	public final float[] lens = new float[16], occluders = new float[32], lights = new float[32], lightColours = new float[32], shocks = new float[8];
 	public int lensCount, occluderCount, lightCount, shockCount;
 	/** Mesh name to instances. Names starting with "hero/" use the character shader, "rock/" the stone shader. */
 	public final Map<String, Batch> batches = new HashMap<>();
@@ -52,7 +58,8 @@ public final class Scene {
 		mode = Mode.WORLD;
 		up.set(0, 1, 0);
 		fov = 65;
-		flash = black = bars = white = slow = aberration = speed = 0;
+		flash = black = bars = white = slow = aberration = speed = hurt = shadowReach = 0;
+		bodyShown = cut = false;
 		fog = 0.0016f;
 		exposure = holeGlow = 1;
 		holeDistance = 34;
@@ -61,6 +68,11 @@ public final class Scene {
 		lensCount = occluderCount = lightCount = shockCount = particleFloats = 0;
 		batches.values().forEach(b -> b.size = 0);
 		cloth.reset();
+	}
+
+	/** Too big for the sharp shadow map. */
+	boolean distant(String mesh) {
+		return mesh.startsWith("strider");
 	}
 
 	public Batch batch(String mesh) {
@@ -75,7 +87,7 @@ public final class Scene {
 	}
 
 	public void occluder(float x, float y, float z, float radius) {
-		if (occluderCount == 12) return;
+		if (occluderCount == 8) return;
 		int o = occluderCount++ * 4;
 		occluders[o] = x; occluders[o + 1] = y; occluders[o + 2] = z; occluders[o + 3] = radius;
 	}

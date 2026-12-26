@@ -1,11 +1,11 @@
 # Singularity
 
-A Minecraft mod that replaces the Overworld of new worlds with something that does not look like Minecraft: a smooth, sunset canyon under a black hole, with its own renderer, movement, powers, sound and a 44-second opening.
+A Minecraft mod that replaces the Overworld of new worlds with something that does not look like Minecraft: a sunset canyon under a black hole, with its own renderer, movement, enemies, sound and a 44-second opening. Version 1.1.0 is still being worked on: the fights are playable, but their difficulty and length are not final.
 
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft **26.4.1**.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `singularity-1.0.0.jar` in your `mods` folder.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `singularity-1.1.0.jar` in your `mods` folder.
 3. Create a new world. The Singularity world type is already selected; pick *Default* under the World tab for a normal world.
 
 Worlds you already have are not changed.
@@ -20,13 +20,17 @@ Worlds you already have are not changed.
 | Space | Jump, again in the air to leap, hold to glide |
 | Shift | Dash. In the air while looking down: slam |
 | Right click | Pull a stone out of the ground |
-| Left click | Throw it. Without a stone: shockwave |
-| Q | Collapse: a small black hole |
-| F | Still time, for everyone |
+| Left click | Throw it. Without a stone: push everything near you away |
+| Q | Open a pit in the air that drags things in (after the first bell) |
+| F | Slow everything except you (after the second bell) |
 
 These follow your Minecraft key bindings. Hold Space during the opening to skip it.
 
-Wake the three monoliths by throwing stone at them. Then go through the gate.
+## The game
+
+Three bells hang along the canyon. Throw a stone at one to ring it, then deal with what comes. Each bell teaches you something new; the third makes the slam much stronger. Past the last one something large is standing in front of the gate.
+
+You can take five hits, and get them back when nothing has touched you for a while. If you go down you return to the last bell. Progress is saved with the world, and starts over after the end.
 
 ## Performance
 
@@ -36,10 +40,10 @@ The mod lowers its rendering resolution when frames take too long and raises it 
 
 Needs JDK 25.
 
-- `gradle build` makes `build/libs/singularity-1.0.0.jar`.
-- `gradle runClientGameTest` plays the whole experience with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. Options: `-Pshots=5,24,40.5` picks moments of the opening, `-Ppart=opening` or `-Ppart=skip` runs one part, `-PshotScale=0.6` lowers the resolution.
+- `gradle build` makes `build/libs/singularity-1.1.0.jar`.
+- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at). `-PshotScale=0.6` lowers the resolution.
 - `tools/make_audio.py` and `tools/make_textures.py` recreate the sounds and textures.
 
 ## Credits
 
-Textures and sky are based on CC0 work from [Poly Haven](https://polyhaven.com): `belfast_sunset_puresky`, `rock_face_03`, `coast_sand_rocks_02`. Fonts: Michroma and Rajdhani, under the SIL Open Font License (see `licenses`). All sounds are synthesised by the script in `tools`.
+Textures and sky are based on CC0 work from [Poly Haven](https://polyhaven.com): `belfast_sunset_puresky`, `cliff_side`, `rocky_trail`, `sparse_grass`. Fonts: Alegreya Sans and IM Fell English SC, under the SIL Open Font License (see `licenses`). The sounds are made by the script in `tools`.

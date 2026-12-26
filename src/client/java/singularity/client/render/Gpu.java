@@ -46,11 +46,14 @@ final class Gpu {
 	static final class StaticMesh implements AutoCloseable {
 		final GpuBuffer vertices, indices;
 		final int count;
+		final float edge, reach;
 
 		StaticMesh(String name, Mesh m) {
 			vertices = device().createBuffer(() -> "Singularity " + name, GpuBuffer.USAGE_VERTEX, m.vertexBytes());
 			indices = device().createBuffer(() -> "Singularity " + name + " indices", GpuBuffer.USAGE_INDEX, m.indexBytes());
 			count = m.indices;
+			edge = m.edge();
+			reach = m.reach();
 		}
 
 		void draw(RenderPass pass, int instances, int firstInstance) {

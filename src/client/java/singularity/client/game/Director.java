@@ -1,16 +1,16 @@
 package singularity.client.game;
 
-import static singularity.client.world.Noise.fbm;
-import static singularity.client.world.Noise.lerp;
-import static singularity.client.world.Noise.rand;
-import static singularity.client.world.Noise.smooth;
+import static singularity.world.Noise.fbm;
+import static singularity.world.Noise.lerp;
+import static singularity.world.Noise.rand;
+import static singularity.world.Noise.smooth;
 
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import singularity.client.render.Scene;
-import singularity.client.world.Canyon;
+import singularity.world.Canyon;
 
 /**
  * The opening and the ending. Every shot is a function of the shared clock, so all players watch the same moment.

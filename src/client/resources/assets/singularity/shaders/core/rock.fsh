@@ -4,122 +4,112 @@
 #include <singularity:frame.glsl>
 #include <singularity:sky.glsl>
 #include <singularity:light.glsl>
-uniform sampler2D RockTex;
-uniform sampler2D RockNormal;
-uniform sampler2D GroundTex;
-uniform sampler2D GroundNormal;
+uniform sampler2D CliffTex;
+uniform sampler2D CliffNormal;
+uniform sampler2D GravelTex;
+uniform sampler2D GravelNormal;
+uniform sampler2D TurfTex;
+uniform sampler2D TurfNormal;
+// vBaked: occlusion, sun, wet, green. vParams: occlusion, sun, lifted, seed.
 layout(location = 0) in vec3 vPos;
 layout(location = 1) in vec3 vNormal;
-layout(location = 2) in vec4 vBaked;   // occlusion, sun, wet, green
+layout(location = 2) in vec4 vBaked;
 layout(location = 3) in vec3 vLocal;
-layout(location = 4) in vec4 vParams;  // occlusion, sun, glow, seed
+layout(location = 4) in vec4 vParams;
 layout(location = 5) in vec3 vLocalNormal;
 layout(location = 6) flat in vec3 vR0;
 layout(location = 7) flat in vec3 vR1;
 layout(location = 8) flat in vec3 vR2;
+layout(location = 9) in vec4 vAir;
 layout(location = 0) out vec4 fragColor;
 
-vec3 nx, ny, nz;
-void side(vec2 uv, float w, inout vec3 alb, inout vec3 nrm, vec2 dx, vec2 dy) {
-    vec3 a = textureGrad(RockTex, uv, dx, dy).rgb;
-    vec3 n = textureGrad(RockNormal, uv, dx, dy).rgb;
+// Colour and bent normal of one layer seen along one axis; b of the normal map is roughness and cavity.
+void layer(sampler2D tex, sampler2D bump, vec2 uv, vec2 dx, vec2 dy, float w, inout vec3 alb, inout vec3 nrm) {
+    vec3 a = textureGrad(tex, uv, dx, dy).rgb, n = textureGrad(bump, uv, dx, dy).rgb;
     alb += a * a * w;
     nrm += vec3(n.xy * 2.0 - 1.0, n.z) * w;
 }
 
 void main() {
     vec3 N = normalize(vLocalNormal);
-    float dist = distance(vPos, Cam.xyz);
-    vec3 w = pow(abs(N), vec3(5.0));
-    w = max(w - 0.03, 0.0);
-    w /= w.x + w.y + w.z;
-#ifdef FAR
-    float scale = 0.012;
-#elif defined(INSTANCED)
-    float scale = 0.33;
+    float dist = distance(vPos, Cam.xyz), noise = dither(gl_FragCoord.xy);
+#ifdef INSTANCED
+    vec3 q = vLocal + vParams.w * 3.7;
+    float scale = 0.21;
+#elif defined(FAR)
+    vec3 q = vLocal;
+    float scale = 0.0125;
 #else
-    float scale = 0.115;
+    vec3 q = vLocal;
+    float scale = 0.082;
+    // Two sizes of the same rock, traded over with distance: strata far away, chips and cracks up close.
+    float away = smoothstep(26.0, 90.0, dist + noise * 14.0);
+    scale = mix(scale, 0.021, step(0.5, away));
 #endif
-    vec3 q = vLocal * scale;
-    vec3 qx = dFdx(q), qy = dFdy(q);
-    vec3 alb = vec3(0.0), nrm = vec3(0.0);
-    vec3 pert = vec3(0.0);
-    vec3 t;
-    if (w.x > 0.0) { t = vec3(0.0); side(q.zy, w.x, alb, t, qx.zy, qy.zy); pert += vec3(0.0, t.y, t.x); nrm.z += t.z; }
-    if (w.y > 0.0) { t = vec3(0.0); side(q.xz, w.y, alb, t, qx.xz, qy.xz); pert += vec3(t.x, 0.0, -t.y); nrm.z += t.z; }
-    if (w.z > 0.0) { t = vec3(0.0); side(q.xy, w.z, alb, t, qx.xy, qy.xy); pert += vec3(t.x, t.y, 0.0); nrm.z += t.z; }
-    float surf = nrm.z; // roughness and cavity
-#if !defined(FAR) && !defined(INSTANCED)
-    // A second, larger octave hides the tiling and keeps distant cliffs detailed.
-    vec2 big = (w.x > w.z ? vLocal.zy : vLocal.xy) * 0.021;
-    vec3 a2 = texture(RockTex, big).rgb;
-    vec3 n2 = texture(RockNormal, big).rgb;
-    alb *= mix(0.55, 1.75, sat(dot(a2, vec3(0.9))));
-    vec2 b2 = (n2.xy * 2.0 - 1.0) * 1.1 * (1.0 - w.y);
-    pert += w.x > w.z ? vec3(0.0, b2.y, b2.x) : vec3(b2.x, b2.y, 0.0);
-#endif
-    // Sediment bands.
-    float warp = texture(NoiseTex, vPos.xz * 0.004).r * 9.0;
-    float band = texture(NoiseTex, vec2((vPos.y + warp) * 0.021, 0.37)).g;
-    vec3 tint = mix(vec3(0.62, 0.60, 0.70), vec3(1.30, 0.98, 0.80), smoothstep(0.25, 0.75, band));
-    alb *= tint;
-    float gloss = 0.25;
-
-    float green = vBaked.w;
+    vec4 macro = texture(NoiseTex, vec2(vPos.x + vPos.y * 0.6, vPos.z - vPos.y * 0.4) * 0.0105);
+    vec3 dqx = dFdx(q) * Screen.z, dqy = dFdy(q) * Screen.z;
+    // Cliffs are painted from the side only, whichever side they face; the strata always run level.
+    vec2 w = N.xz * N.xz;
+    w = max(w / (w.x + w.y + 1e-4) - 0.18, 0.0);
+    w /= w.x + w.y;
+    vec3 alb = vec3(0.0), tx = vec3(0.0), tz = vec3(0.0), pert;
+    float lift = (macro.r - 0.5) * 1.6;
+    if (w.x > 0.0) layer(CliffTex, CliffNormal, q.zy * scale + vec2(0.0, lift * scale), dqx.zy * scale, dqy.zy * scale, w.x, alb, tx);
+    if (w.y > 0.0) layer(CliffTex, CliffNormal, q.xy * scale + vec2(0.37, lift * scale), dqx.xy * scale, dqy.xy * scale, w.y, alb, tz);
+    pert = vec3(tz.x, tx.y + tz.y, tx.x) * 1.25;
+    float surf = tx.z + tz.z;
 #ifndef INSTANCED
-    float gn = texture(NoiseTex, vPos.xz * 0.045).g;
-    green = smoothstep(0.35, 0.75, green * 0.9 + (gn - 0.5) * 0.7);
-    if (green > 0.01) {
+    // Bleached and stained beds.
+    float band = texture(NoiseTex, vec2((vPos.y + macro.r * 9.0) * 0.019, 0.37)).g;
+    alb *= mix(vec3(0.66, 0.68, 0.76), vec3(1.55, 1.36, 1.16), smoothstep(0.22, 0.8, band)) * mix(0.75, 1.2, macro.g);
+    // Gravel wherever it can lie, breaking up along the cavities of the rock.
+    float flatness = smoothstep(0.56, 0.80, N.y + (macro.g - 0.5) * 0.16 - (surf - 0.6) * 0.3);
+    if (flatness > 0.01) {
 #ifdef FAR
-        vec2 guv = vPos.xz * 0.02;
+        float g = 0.03;
 #else
-        vec2 guv = vPos.xz * 0.19;
+        float g = 0.31;
 #endif
-        vec3 g = texture(GroundTex, guv).rgb;
-        vec3 gN = texture(GroundNormal, guv).rgb;
-        alb = mix(alb, g * g * vec3(1.05, 0.95, 0.8), green);
-        pert = mix(pert, vec3(gN.x * 2.0 - 1.0, 0.0, -(gN.y * 2.0 - 1.0)), green);
-        surf = mix(surf, gN.z, green);
+        vec3 a = vec3(0.0), t = vec3(0.0);
+        layer(GravelTex, GravelNormal, q.xz * g, dqx.xz * g, dqy.xz * g, 1.0, a, t);
+        a *= mix(vec3(0.62, 0.55, 0.52), vec3(0.92, 0.84, 0.76), macro.r);
+        float green = smoothstep(0.30, 0.72, vBaked.w * 0.95 + (macro.g - 0.5) * 0.5 + (t.z - 0.6) * 0.5);
+        if (green > 0.01) {
+            vec3 b = vec3(0.0), u = vec3(0.0);
+            layer(TurfTex, TurfNormal, q.xz * g * 0.8 + 0.3, dqx.xz * g * 0.8, dqy.xz * g * 0.8, 1.0, b, u);
+            a = mix(a, b * mix(vec3(0.72, 0.86, 0.75), vec3(1.25, 1.05, 0.8), macro.r), green);
+            t = mix(t, u, green);
+        }
+        alb = mix(alb, a, flatness);
+        pert = mix(pert, vec3(t.x, 0.0, -t.y), flatness);
+        surf = mix(surf, t.z, flatness);
     }
 #endif
-    vec3 ln = normalize(N + pert * 1.15);
+    vec3 ln = normalize(N + pert);
     vec3 n = normalize(vec3(dot(vR0, ln), dot(vR1, ln), dot(vR2, ln)));
-    vec3 V = normalize(Cam.xyz - vPos);
+    vec3 V = (Cam.xyz - vPos) / dist;
 
 #ifdef INSTANCED
-    float ao = vBaked.x * vParams.x, sun = vParams.y;
-    vec2 occ = vec2(1.0);
-    float wet = 0.0;
+    float ao = vBaked.x * vParams.x, sun = vParams.y, wet = 0.0;
+    ao *= mix(0.55, 1.0, smoothstep(-0.7, 0.3, vNormal.y));
 #else
-    float ao = vBaked.x, sun = vBaked.y;
-    float wet = vBaked.z;
-#ifdef FAR
-    vec2 occ = vec2(1.0);
-#else
-    vec2 occ = occluders(vPos, vNormal);
+    float ao = vBaked.x, sun = vBaked.y, wet = vBaked.z;
 #endif
-#endif
-    // Damp seams on shaded rock, puddles near the river.
-    wet = max(wet, 0.55 * smoothstep(0.62, 0.8, texture(NoiseTex, vPos.xz * 0.013 + 0.4).r) * (1.0 - green));
-    alb *= mix(1.0, 0.42, wet);
-    float rough = mix(mix(0.95, 0.6, surf * 0.0 + (1.0 - surf)), 0.22, wet);
-    float cavity = mix(0.55, 1.15, surf);
-
+    alb *= mix(1.0, 0.45, wet);
+    float cavity = mix(0.5, 1.15, surf);
     float nl = max(dot(n, Sun.xyz), 0.0) * smoothstep(-0.12, 0.12, dot(vNormal, Sun.xyz));
-    vec3 sunLight = SUN_COLOUR * Sun.w * nl * sun * occ.x;
-    // Light thrown back from the burning wall.
-    vec3 bounce = vec3(0.16, 0.07, 0.035) * sat(-n.x * 0.4 + n.z * -0.5 + 0.5) * ao;
-    vec3 col = alb * (sunLight + (ambient(n) * ao + bounce) * occ.y * cavity);
-    float fres = 0.04 + 0.96 * pow(1.0 - sat(dot(n, V)), 5.0);
-    vec3 R = reflect(-V, n);
-    col += SUN_COLOUR * Sun.w * nl * sun * occ.x * specular(n, V, Sun.xyz, rough) * mix(0.25, 1.0, wet);
-    col += skyColour(vec3(R.x, abs(R.y) + 0.05, R.z), 6.0) * fres * ao * ao * mix(0.12, 0.75, wet) * occ.y;
-    col += pointLights(vPos, n, V, alb, mix(0.1, 0.8, wet));
-    col += alb * shockGlow(vPos) * 1.8;
-#ifdef INSTANCED
-    // Seams glow while held by gravity.
-    float seam = smoothstep(0.5, 0.2, surf) + 0.25 * pow(1.0 - sat(dot(n, V)), 2.0);
-    col += vec3(0.25, 0.55, 1.0) * seam * vParams.z * 3.5;
+#ifndef FAR
+    if (nl * sun > 0.004) sun *= castShadow(vPos, vNormal, noise);
+    ao *= contact(vPos, vNormal);
 #endif
-    fragColor = vec4(fogged(col, vPos), dist);
+    vec3 light = SUN_COLOUR * Sun.w * nl * sun;
+    // Light thrown back from the burning wall.
+    vec3 bounce = vec3(0.17, 0.085, 0.045) * sat(-n.x * 0.4 + n.z * -0.5 + 0.5) * ao;
+    vec3 col = alb * (light + (ambient(n) * ao + bounce) * cavity);
+    if (wet > 0.02) {
+        float fres = 0.03 + 0.6 * pow(1.0 - sat(dot(n, V)), 5.0);
+        col += (light * specular(n, V, Sun.xyz, 0.3) + ambient(reflect(-V, n)) * fres * ao) * wet;
+    }
+    if (Count.y > 0.5) col += pointLights(vPos, n, V, alb, 0.6 * wet);
+    fragColor = vec4(col * vAir.a + vAir.rgb, 1.0);
 }

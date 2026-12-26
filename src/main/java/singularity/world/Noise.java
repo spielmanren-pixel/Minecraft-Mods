@@ -1,4 +1,4 @@
-package singularity.client.world;
+package singularity.world;
 
 /** Gradient noise, stable across machines so every player bakes the same canyon. */
 public final class Noise {

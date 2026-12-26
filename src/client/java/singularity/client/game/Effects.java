@@ -3,7 +3,7 @@ package singularity.client.game;
 import java.util.Random;
 import org.joml.Vector3f;
 import singularity.client.render.Scene;
-import singularity.client.world.Canyon;
+import singularity.world.Canyon;
 
 /** Particles, shockwaves and camera shake. Only for show, so each client rolls its own dice. */
 public final class Effects {

@@ -13,6 +13,7 @@ layout(location = 5) in vec3 vLocalNormal;
 layout(location = 6) flat in vec3 vR0;
 layout(location = 7) flat in vec3 vR1;
 layout(location = 8) flat in vec3 vR2;
+layout(location = 9) in vec4 vAir;
 layout(location = 0) out vec4 fragColor;
 void main() {
     vec3 V = Cam.xyz - vPos;
@@ -23,7 +24,7 @@ void main() {
     vec2 b = texture(NoiseTex, vPos.zx * 0.13 + flow.yx * 1.7 - flow * 0.6).gr - 0.5;
     vec2 c = texture(NoiseTex, vPos.xz * 0.41 - flow * 3.1).rg - 0.5;
     vec2 s = (a * 0.55 + b * 0.35 + c * 0.22 * exp(-dist * 0.03)) * 0.42;
-    for (int i = 0; i < 2; i++) if (Shock[i].w > 0.0) {
+    for (int i = 0; i < int(Count.z); i++) {
         vec2 d = vPos.xz - Shock[i].xz;
         float r = length(d);
         s += d / max(r, 0.1) * sin((r - Shock[i].w) * 2.2) * exp(-abs(r - Shock[i].w) * 0.5) * 0.35;
@@ -41,12 +42,10 @@ void main() {
     float depth = vBaked.x * 6.0;
     vec3 deep = vec3(0.006, 0.013, 0.016);
     vec3 col = deep + refl * fres;
-    col += SUN_COLOUR * Sun.w * vBaked.y * pow(max(dot(R, Sun.xyz), 0.0), 420.0) * 6.0;
-    vec3 lit = pointLights(vPos, n, V, vec3(0.02), 0.95);
-    col += lit;
+    col += SUN_COLOUR * Sun.w * vBaked.y * castShadow(vPos, vec3(0.0, 1.0, 0.0), 0.4) * pow(max(dot(R, Sun.xyz), 0.0), 420.0) * 6.0;
+    if (Count.y > 0.5) col += pointLights(vPos, n, V, vec3(0.02), 0.95);
     float foam = smoothstep(0.55, 0.0, depth) * smoothstep(0.45, 0.8, texture(NoiseTex, vPos.xz * 0.22 - flow * 2.0).g + 0.15);
     col = mix(col, ambient(vec3(0.0, 1.0, 0.0)) * 0.55, foam * 0.6);
-    col += shockGlow(vPos) * 0.25;
     float alpha = sat(max(fres, 1.0 - exp(-depth * 1.5)) + foam * 0.4) * smoothstep(0.0, 0.16, depth);
-    fragColor = vec4(fogged(col, vPos), alpha);
+    fragColor = vec4(col * vAir.a + vAir.rgb, alpha);
 }

@@ -67,6 +67,68 @@ public final class Mesh {
 		for (int i = 0; i + 2 < m.indices; i += 3) tri(base + m.idx[i], base + m.idx[i + 1], base + m.idx[i + 2]);
 	}
 
+	/** Average length of a triangle side. */
+	public float edge() {
+		double sum = 0;
+		for (int i = 0; i < indices; i += 3) {
+			int a = idx[i] * 3, b = idx[i + 1] * 3;
+			sum += Math.sqrt((pos[a] - pos[b]) * (pos[a] - pos[b]) + (pos[a + 1] - pos[b + 1]) * (pos[a + 1] - pos[b + 1]) + (pos[a + 2] - pos[b + 2]) * (pos[a + 2] - pos[b + 2]));
+		}
+		return (float) (sum / Math.max(1, indices / 3));
+	}
+
+	/** Distance from the origin to the furthest vertex. */
+	public float reach() {
+		float r = 0;
+		for (int v = 0; v < verts; v++) r = Math.max(r, pos[v * 3] * pos[v * 3] + pos[v * 3 + 1] * pos[v * 3 + 1] + pos[v * 3 + 2] * pos[v * 3 + 2]);
+		return (float) Math.sqrt(r);
+	}
+
+	/** A coarser copy: vertices in the same cell are merged. Open edges stay put, so tiles still meet. */
+	public Mesh simplify(float cell) {
+		java.util.HashMap<Long, Integer> sides = new java.util.HashMap<>();
+		for (int i = 0; i < indices; i += 3)
+			for (int e = 0; e < 3; e++) {
+				long a = idx[i + e], b = idx[i + (e + 1) % 3];
+				sides.merge(Math.min(a, b) << 32 | Math.max(a, b), 1, Integer::sum);
+			}
+		boolean[] fixed = new boolean[verts];
+		sides.forEach((k, n) -> {
+			if (n == 1) fixed[(int) (k >> 32)] = fixed[(int) (long) k] = true;
+		});
+		java.util.HashMap<Long, Integer> cells = new java.util.HashMap<>();
+		int[] to = new int[verts];
+		float[] sum = new float[verts * 11];
+		int n = 0;
+		for (int v = 0; v < verts; v++) {
+			long key = fixed[v] ? -1L - v : (long) Math.floor(pos[v * 3] / cell) + 0x80000 << 42 | (long) Math.floor(pos[v * 3 + 1] / cell) + 0x80000 << 21 | (long) Math.floor(pos[v * 3 + 2] / cell) + 0x80000;
+			// Two sides of a thin part must not collapse into one.
+			if (!fixed[v]) key = key * 8 + (nrm[v * 3] > 0 ? 1 : 0) + (nrm[v * 3 + 1] > 0 ? 2 : 0) + (nrm[v * 3 + 2] > 0 ? 4 : 0) & Long.MAX_VALUE;
+			Integer c = cells.putIfAbsent(key, n);
+			to[v] = c == null ? n++ : c;
+			int o = to[v] * 11;
+			for (int i = 0; i < 3; i++) {
+				sum[o + i] += pos[v * 3 + i];
+				sum[o + 3 + i] += nrm[v * 3 + i];
+			}
+			for (int i = 0; i < 4; i++) sum[o + 6 + i] += (data[v * 4 + i] & 255) / 255f;
+			sum[o + 10]++;
+		}
+		Mesh m = new Mesh(n, indices);
+		for (int v = 0; v < n; v++) {
+			int o = v * 11;
+			float w = 1 / sum[o + 10];
+			m.vert(sum[o] * w, sum[o + 1] * w, sum[o + 2] * w);
+			m.normal(v, sum[o + 3], sum[o + 4], sum[o + 5]);
+			m.data(v, sum[o + 6] * w, sum[o + 7] * w, sum[o + 8] * w, sum[o + 9] * w);
+		}
+		for (int i = 0; i < indices; i += 3) {
+			int a = to[idx[i]], b = to[idx[i + 1]], c = to[idx[i + 2]];
+			if (a != b && b != c && a != c) m.tri(a, b, c);
+		}
+		return m;
+	}
+
 	/** Area weighted normals from the triangles. */
 	public void computeNormals() {
 		java.util.Arrays.fill(nrm, 0);

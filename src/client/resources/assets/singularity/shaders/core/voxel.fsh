@@ -29,5 +29,5 @@ void main() {
     vec3 col = c * (vec3(1.0, 0.55, 0.27) * (d * 3.4 + 0.10) + vec3(0.05, 0.07, 0.14) * (0.6 + 0.4 * vNormal.y) * 1.6) * vParams.x;
     col += vec3(1.0, 0.5, 0.2) * pow(1.0 - max(dot(vNormal, V), 0.0), 4.0) * 0.35 * d;
     col = mix(col, vec3(1.0, 0.36, 0.08) * (1.0 + 5.0 * n), vParams.y * vParams.y);
-    fragColor = vec4(col, distance(vPos, Cam.xyz));
+    fragColor = vec4(col, 1.0);
 }

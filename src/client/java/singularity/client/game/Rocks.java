@@ -7,12 +7,14 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import singularity.client.render.Scene;
 import singularity.client.world.Baked;
-import singularity.client.world.Canyon;
-import singularity.client.world.Noise;
+import singularity.world.Canyon;
+import singularity.world.Noise;
 
-/** Loose stone. Ids below the baked count are scattered rocks; the rest are slots for pieces torn from the ground. */
+/** Loose stone. Ids below the baked count are scattered rocks, then come slots for pieces torn from the ground, then for the ones spat at people. */
 public final class Rocks {
-	public static final int TORN = 64;
+	public static final int TORN = 64, SPAT = 64;
+	/** Owner of stones thrown by creatures. */
+	public static final int HOSTILE = -2;
 	public static final int REST = 0, HELD = 1, FLYING = 2, GONE = 3;
 
 	public static final class Rock {
@@ -37,8 +39,17 @@ public final class Rocks {
 
 		void rest(Rock r);
 
-		void monolith(Rock r, int index);
+		/** A stone in flight, asked every half metre or so. True if it has hit somebody and should stop. */
+		boolean strike(Rock r);
+
+		void bell(Rock r, int index);
+
+		/** A stone that broke instead of coming to rest. */
+		void shatter(Rock r);
 	}
+
+	/** Middle of a bell above the foot of its frame. */
+	public static final float BELL_HEIGHT = 5.6f;
 
 	public final List<Rock> all = new ArrayList<>();
 	private final Baked world;
@@ -48,7 +59,7 @@ public final class Rocks {
 	public Rocks(Baked world) {
 		this.world = world;
 		scattered = world.rocks.size();
-		for (int i = 0; i < scattered + TORN; i++) all.add(new Rock(i));
+		for (int i = 0; i < scattered + TORN + SPAT; i++) all.add(new Rock(i));
 		reset();
 	}
 
@@ -96,7 +107,7 @@ public final class Rocks {
 	}
 
 	public Rock tear(int id, Vector3f at, int owner) {
-		if (id < scattered || id >= all.size()) return null;
+		if (id < scattered || id >= scattered + TORN) return null;
 		Rock r = all.get(id);
 		r.pos.set(at).add(0, -0.7f, 0);
 		r.vel.zero();
@@ -105,6 +116,17 @@ public final class Rocks {
 		r.rot.identity().rotateXYZ(id, id * 2, id * 3);
 		grab(r, owner);
 		return r;
+	}
+
+	public void spit(int slot, Vector3f from, Vector3f vel) {
+		if (slot < 0 || slot >= SPAT) return;
+		Rock r = all.get(scattered + TORN + slot);
+		r.scale = slot < 32 ? 0.55f : 1.25f;
+		r.variant = slot % world.boulders.length;
+		r.rot.identity().rotateXYZ(slot, slot * 2, slot * 3);
+		r.sun = r.ao = 1;
+		r.owner = HOSTILE;
+		launch(r, from, vel);
 	}
 
 	public void grab(Rock r, int owner) {
@@ -149,7 +171,7 @@ public final class Rocks {
 			for (float[] h : pullers) {
 				n.set(h[0], h[1], h[2]).sub(r.pos);
 				float d = n.length();
-				if (d > 26 || r.state == HELD) continue;
+				if (d > 26 || r.state == HELD || r.owner == HOSTILE && d > 14) continue;
 				if (r.state == REST) {
 					r.state = FLYING;
 					r.spin.set(1, 2, 0.5f);
@@ -194,21 +216,33 @@ public final class Rocks {
 		for (int i = 0; i < steps; i++) {
 			r.vel.y -= 15 * h;
 			r.pos.fma(h, r.vel);
-			for (int m = 0; m < world.monoliths.length; m++) {
-				Vector3f base = world.monoliths[m];
-				float dx = r.pos.x - base.x, dz = r.pos.z - base.z, d = (float) Math.hypot(dx, dz);
-				if (d < 1.7f + radius && r.pos.y > base.y - 1 && r.pos.y < base.y + 10) {
-					float speed = r.vel.length();
-					if (speed > 9) events.monolith(r, m);
-					if (speed > 4) events.impact(r, speed);
-					r.pos.x = base.x + dx / d * (1.72f + radius);
-					r.pos.z = base.z + dz / d * (1.72f + radius);
-					float vn = (r.vel.x * dx + r.vel.z * dz) / d;
-					if (vn < 0) r.vel.sub(dx / d * vn * 1.4f, 0, dz / d * vn * 1.4f);
+			for (int b = 0; b < world.bells.length; b++) {
+				n.set(world.bells[b]).add(0, BELL_HEIGHT, 0).sub(r.pos).negate();
+				float d = n.length();
+				if (d > 1.35f + radius) continue;
+				float speed = r.vel.length();
+				if (speed > 7) events.bell(r, b);
+				n.div(Math.max(d, 0.01f));
+				r.pos.set(world.bells[b]).add(0, BELL_HEIGHT, 0).fma(1.37f + radius, n);
+				float vn = r.vel.dot(n);
+				if (vn < 0) r.vel.fma(-1.4f * vn, n);
+			}
+			if (r.owner != -1 && events.strike(r)) {
+				if (r.id >= scattered) {
+					events.shatter(r);
+					r.state = GONE;
+					return;
 				}
+				r.vel.mul(-0.25f).add(0, 3, 0);
+				r.owner = -1;
 			}
 			float d = c.density(r.pos.x, r.pos.y - radius * 0.6f, r.pos.z);
 			if (d > 0) {
+				if (r.owner == HOSTILE) {
+					events.shatter(r);
+					r.state = GONE;
+					return;
+				}
 				c.normal(r.pos.x, r.pos.y - radius * 0.6f, r.pos.z, n);
 				r.pos.fma(Math.min(d + 0.02f, 0.5f), n);
 				float vn = r.vel.dot(n);
@@ -239,7 +273,6 @@ public final class Rocks {
 			m.translationRotateScale(r.pos, r.rot, r.scale * (r.state == HELD ? Math.min(1, 0.4f + r.age * 3) : 1));
 			s.batch("rock/" + r.variant).add(m, r.ao, r.sun, r.glow, r.id % 17);
 			if (r.state != REST || r.pos.distanceSquared(cam) < 330) s.occluder(r.pos.x, r.pos.y, r.pos.z, r.scale * 0.8f);
-			if (r.glow > 0.3f) s.light(r.pos.x, r.pos.y, r.pos.z, 8, 0.4f * r.glow, 0.9f * r.glow, 1.8f * r.glow);
 		}
 	}
 }

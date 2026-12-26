@@ -1,6 +1,6 @@
 package singularity.client.world;
 
-import static singularity.client.world.Noise.*;
+import static singularity.world.Noise.*;
 
 /** Everything that is not terrain, sculpted from distance fields. Data bytes: occlusion, emissive, metal, gloss. */
 public final class Models {
@@ -12,7 +12,7 @@ public final class Models {
 	}
 
 	private interface Paint {
-		/** Writes occlusion, emissive, metal, gloss. */
+		/** Writes occlusion, inner light, metal, polish. */
 		void at(float x, float y, float z, float[] out);
 	}
 
@@ -80,60 +80,83 @@ public final class Models {
 		return sculpt((x, y, z) -> {
 			float d = 1 - len(x, y * 1.15f, z);
 			for (float[] c : cuts) d = Math.min(d, c[3] - (x * c[0] + y * c[1] + z * c[2]));
-			return d + 0.24f * fbm(x * 1.7f + s, y * 1.7f, z * 1.7f, 3) + 0.05f * n3(x * 6 + s, y * 6, z * 6);
-		}, (x, y, z, o) -> o[3] = 0.3f, -1.15f, -1.1f, -1.15f, 1.15f, 1.1f, 1.15f, 0.12f);
+			return d + 0.17f * fbm(x * 1.7f + s, y * 1.7f, z * 1.7f, 3) + 0.035f * n3(x * 5 + s, y * 9, z * 5) + 0.018f * (float) Math.sin(y * 21 + 3 * n3(x + s, y, z));
+		}, (x, y, z, o) -> o[3] = 0.3f, -1.15f, -1.1f, -1.15f, 1.15f, 1.1f, 1.15f, 0.085f);
+	}
+
+	/** Loose chip for scattering by the thousand. */
+	public static Mesh pebble() {
+		return sculpt((x, y, z) -> Math.min(Math.min(0.75f - len(x, y * 1.4f, z * 1.15f), 0.5f - x * 0.7f - z * 0.4f), 0.42f - y * 0.9f + x * 0.2f) + 0.12f * n3(x * 2.1f, y * 2.1f, z * 2.1f),
+			(x, y, z, o) -> {}, -0.8f, -0.6f, -0.8f, 0.8f, 0.6f, 0.8f, 0.36f);
 	}
 
 	// --- The wanderer. +Z is forward, joints hang along -Y. ---
 
+	// Metal below 0.35 is cloth (polish under 0.2) or leather; above 0.65 it is brass, or steel when polished past 0.75.
+
 	public static Mesh pelvis() {
 		return sculpt((x, y, z) -> {
-			float d = join(ell(x, y + 0.02f, z, 0.17f, 0.13f, 0.13f), box(x, y - 0.07f, z, 0.16f, 0.035f, 0.125f, 0.03f), 0.02f);
-			d = join(d, box(x, y + 0.12f, z - 0.09f, 0.055f, 0.13f, 0.03f, 0.02f), 0.02f);
-			return groove(d, y - 0.03f, 0.012f, 0.012f);
-		}, (x, y, z, o) -> { o[2] = y > 0.03f ? 0.9f : 0.35f; o[3] = y > 0.03f ? 0.65f : 0.25f; }, -0.2f, -0.27f, -0.16f, 0.2f, 0.13f, 0.16f, 0.018f);
+			float d = join(ell(x, y + 0.02f, z, 0.165f, 0.13f, 0.13f), box(x, y - 0.07f, z, 0.158f, 0.03f, 0.122f, 0.025f), 0.015f);
+			// Skirt of the coat, longer on one side.
+			float skirt = cap(x, y, z, 0.02f, 0.02f, 0, 0.03f, -0.15f, 0.005f, 0.15f, 0.185f);
+			d = Math.max(d, Math.min(skirt, y + 0.17f + 0.05f * x + 0.01f * (float) Math.sin(Math.atan2(x, z) * 9)));
+			// A bag on the hip and a rolled blanket across the back of the belt.
+			d = Math.max(d, box(x + 0.2f, y + 0.07f, z + 0.02f, 0.045f, 0.075f, 0.085f, 0.025f));
+			d = Math.max(d, box(x + 0.215f, y + 0.035f, z + 0.02f, 0.045f, 0.045f, 0.09f, 0.02f));
+			d = Math.max(d, box(x, y - 0.07f, z - 0.128f, 0.035f, 0.026f, 0.012f, 0.006f));
+			return groove(d, y - 0.03f, 0.008f, 0.01f);
+		}, (x, y, z, o) -> {
+			boolean belt = y > 0.035f && y < 0.105f, buckle = belt && z > 0.115f && Math.abs(x) < 0.045f;
+			o[2] = buckle ? 0.9f : 0.1f;
+			o[3] = buckle ? 0.5f : belt || x < -0.16f ? 0.34f : 0.12f;
+		}, -0.28f, -0.2f, -0.21f, 0.23f, 0.13f, 0.21f, 0.016f);
 	}
 
 	public static Mesh torso() {
 		return sculpt((x, y, z) -> {
 			float ax = Math.abs(x);
-			float d = join(ell(x, y - 0.12f, z, 0.145f, 0.17f, 0.11f), ell(x, y - 0.32f, z, 0.205f, 0.19f, 0.145f), 0.08f);
-			d = join(d, cap(ax, y, z, 0, 0.46f, -0.01f, 0.2f, 0.42f, -0.01f, 0.075f, 0.075f), 0.05f);
-			float plate = box(ax - 0.085f, y - 0.35f, z - 0.115f - 0.05f * (1 - ax * 4), 0.08f, 0.09f, 0.035f, 0.03f);
-			d = Math.max(d, plate);
-			d = groove(d, ax - 0.004f, z > 0 ? 0.02f : 0, 0.012f);
-			d = Math.max(d, box(x, y - 0.32f, z + 0.14f, 0.045f, 0.15f, 0.03f, 0.02f));
-			d = groove(d, y - 0.2f - 0.3f * ax, 0.012f, 0.01f);
-			// raised collar that the hood falls over
+			float d = join(ell(x, y - 0.12f, z, 0.145f, 0.17f, 0.115f), ell(x, y - 0.32f, z, 0.195f, 0.19f, 0.14f), 0.08f);
+			d = join(d, cap(ax, y, z, 0, 0.46f, -0.01f, 0.19f, 0.42f, -0.01f, 0.075f, 0.07f), 0.05f);
+			// Folds pulled in by the belt.
+			d += 0.006f * (float) Math.sin(Math.atan2(x, z) * 11 + y * 6) * Math.max(0, 1 - Math.abs(y - 0.12f) * 7);
+			// Strap of the bag from the left shoulder to the right hip, with a buckle.
+			float strap = Math.abs(y - 0.3f - 0.95f * x) - 0.03f;
+			d = Math.max(d, Math.min(d + 0.016f, -strap * 0.7f));
+			d = Math.max(d, box(x + 0.02f, y - 0.29f, z - 0.15f, 0.026f, 0.022f, 0.012f, 0.005f));
+			// Quilted front, overlapped off centre.
+			if (z > 0) d = groove(d, x - 0.045f - 0.1f * y, 0.012f, 0.008f);
 			float r = len(x, z * 1.1f);
-			d = join(d, Math.min(0.018f - Math.abs(r - 0.115f), 0.05f - Math.abs(y - 0.52f)), 0.03f);
-			return d;
+			return join(d, Math.min(0.022f - Math.abs(r - 0.11f), 0.055f - Math.abs(y - 0.515f + 0.1f * z)), 0.03f);
 		}, (x, y, z, o) -> {
-			float ax = Math.abs(x);
-			o[2] = 0.8f; o[3] = 0.6f;
-			if (y < 0.19f) { o[2] = 0.2f; o[3] = 0.25f; }
-			if (z > 0.1f && ax < 0.02f && y > 0.24f && y < 0.42f) o[1] = 1;
-			if (z < -0.15f && ax < 0.012f && y > 0.2f) o[1] = 1;
-		}, -0.3f, -0.08f, -0.2f, 0.3f, 0.6f, 0.2f, 0.018f);
+			boolean strap = Math.abs(y - 0.3f - 0.95f * x) < 0.032f, buckle = strap && z > 0.14f && Math.abs(x + 0.02f) < 0.03f;
+			o[2] = buckle ? 0.9f : 0.1f;
+			o[3] = buckle ? 0.5f : strap ? 0.34f : y > 0.47f ? 0.1f : 0.17f;
+		}, -0.29f, -0.08f, -0.2f, 0.29f, 0.6f, 0.2f, 0.016f);
 	}
 
 	public static Mesh head() {
 		return sculpt((x, y, z) -> {
-			float hood = ell(x, y - 0.12f, z + 0.015f, 0.135f, 0.175f, 0.16f);
-			hood = join(hood, cap(x, y, z, 0, 0.2f, -0.05f, 0, 0.17f, -0.17f, 0.09f, 0.035f), 0.06f);
-			hood = join(hood, cap(x, y, z, 0, 0, -0.03f, 0, -0.1f, -0.05f, 0.11f, 0.15f), 0.06f);
-			float opening = ell(x, y - 0.1f, z - 0.15f, 0.082f, 0.125f, 0.13f);
+			float hood = ell(x, y - 0.12f, z + 0.015f, 0.132f, 0.172f, 0.158f);
+			hood = join(hood, cap(x, y, z, 0.01f, 0.2f, -0.05f, 0.015f, 0.15f, -0.175f, 0.09f, 0.03f), 0.06f);
+			hood = join(hood, cap(x, y, z, 0, 0, -0.03f, 0, -0.1f, -0.05f, 0.112f, 0.155f), 0.06f);
+			hood += 0.005f * (float) Math.sin(y * 34 + x * 13) * Math.max(0, 1 - Math.abs(y + 0.04f) * 7);
+			hood = groove(hood, x - 0.012f, z < 0.05f ? 0.006f : 0, 0.007f);
+			float opening = ell(x, y - 0.1f, z - 0.15f, 0.085f, 0.122f, 0.13f);
 			float d = Math.min(hood, -opening);
-			float mask = ell(x, y - 0.1f, z - 0.03f, 0.088f, 0.125f, 0.098f);
-			mask = groove(mask, y - 0.125f + 0.25f * Math.abs(x), 0.02f, 0.014f);
-			return Math.max(d, mask);
+			// Scarf wound over the mouth, goggles above it.
+			float face = ell(x, y - 0.1f, z - 0.02f, 0.084f, 0.12f, 0.09f);
+			float scarf = ell(x, y - 0.035f, z - 0.03f, 0.098f, 0.07f, 0.1f) + 0.005f * (float) Math.sin(y * 95 + x * 24);
+			float ax = Math.abs(x), eye = len(ax - 0.037f, y - 0.132f);
+			float rim = Math.min(0.031f - eye, 0.022f - Math.abs(z - 0.1f));
+			rim = Math.max(rim, Math.min(0.02f - len(y - 0.132f, z - 0.1f), 0.02f - ax));
+			return Math.max(Math.max(d, face), Math.max(scarf, rim) - (eye < 0.022f ? 0.008f : 0));
 		}, (x, y, z, o) -> {
-			boolean mask = z > 0.055f && Math.abs(x) < 0.085f && y > -0.02f && y < 0.21f;
-			if (mask) {
-				o[2] = 1; o[3] = 0.85f;
-				if (Math.abs(y - 0.125f + 0.25f * Math.abs(x)) < 0.011f && Math.abs(x) < 0.062f) o[1] = 1;
-			} else { o[2] = 0; o[3] = 0.1f; }
-		}, -0.17f, -0.24f, -0.24f, 0.17f, 0.33f, 0.17f, 0.012f);
+			float ax = Math.abs(x), eye = len(ax - 0.037f, y - 0.132f);
+			boolean goggles = z > 0.082f && eye < 0.034f;
+			o[2] = goggles ? 0.95f : 0;
+			o[3] = goggles ? eye < 0.023f ? 0.97f : 0.5f : z > 0.03f && y < 0.1f && y > -0.04f ? 0.14f : 0.1f;
+			if (goggles && eye < 0.023f) o[0] = 1;
+		}, -0.17f, -0.27f, -0.24f, 0.17f, 0.33f, 0.17f, 0.011f);
 	}
 
 	public static Mesh upperArm() {
@@ -144,7 +167,7 @@ public final class Models {
 			d = Math.max(d, shell);
 			d = Math.max(d, 0.066f - len(x, z) - Math.max(0, Math.abs(y + 0.2f) - 0.05f));
 			return d;
-		}, (x, y, z, o) -> { boolean metal = y > -0.12f || Math.abs(y + 0.2f) < 0.06f; o[2] = metal ? 0.9f : 0.1f; o[3] = metal ? 0.62f : 0.2f; },
+		}, (x, y, z, o) -> { boolean pad = y > -0.12f, wrap = Math.abs(y + 0.2f) < 0.06f; o[2] = pad && x > 0.02f ? 0.85f : 0.1f; o[3] = pad ? 0.42f : wrap ? 0.32f : 0.14f; },
 			-0.13f, -0.36f, -0.13f, 0.13f, 0.13f, 0.13f, 0.014f);
 	}
 
@@ -162,10 +185,9 @@ public final class Models {
 			hand = Math.max(hand, cap(x, y, z, 0, -0.29f, 0.05f, -0.03f, -0.35f, 0.085f, 0.014f, 0.011f));
 			return join(d, hand, 0.015f);
 		}, (x, y, z, o) -> {
-			boolean metal = y < -0.05f && y > -0.24f;
-			o[2] = metal ? 0.95f : 0.3f; o[3] = metal ? 0.7f : 0.3f;
-			if (metal && x > 0.02f && Math.abs(z) < 0.014f) o[1] = 1;
-			if (Math.abs(y + 0.07f) < 0.012f) o[1] = 0.55f;
+			boolean guard = y < -0.05f && y > -0.24f, ring = Math.abs(y + 0.07f) < 0.014f;
+			o[2] = ring ? 0.9f : 0.1f;
+			o[3] = ring ? 0.5f : guard ? 0.36f : 0.28f;
 		}, -0.09f, -0.46f, -0.09f, 0.09f, 0.07f, 0.11f, 0.0115f);
 	}
 
@@ -174,7 +196,7 @@ public final class Models {
 			float d = cap(x, y, z, 0, 0, 0, 0, -0.42f, 0.01f, 0.09f, 0.06f);
 			d = Math.max(d, box(x, y + 0.2f, z - 0.065f, 0.055f, 0.13f, 0.03f, 0.025f));
 			return Math.max(d, ell(x, y + 0.42f, z - 0.03f, 0.062f, 0.075f, 0.06f));
-		}, (x, y, z, o) -> { boolean metal = z > 0.062f || y < -0.36f; o[2] = metal ? 0.85f : 0.05f; o[3] = metal ? 0.6f : 0.15f; },
+		}, (x, y, z, o) -> { boolean pad = z > 0.062f || y < -0.36f; o[2] = 0.1f; o[3] = pad ? 0.33f : 0.13f; },
 			-0.11f, -0.5f, -0.11f, 0.11f, 0.1f, 0.12f, 0.016f);
 	}
 
@@ -187,72 +209,184 @@ public final class Models {
 			float foot = join(cap(x, y, z, 0, -0.41f, -0.03f, 0, -0.425f, 0.14f, 0.052f, 0.042f), box(x, y + 0.445f, z - 0.05f, 0.05f, 0.022f, 0.14f, 0.018f), 0.02f);
 			return Math.min(join(d, foot, 0.03f), y + 0.468f);
 		}, (x, y, z, o) -> {
-			o[2] = y < -0.08f ? 0.6f : 0.1f; o[3] = 0.45f;
-			if (Math.abs(y + 0.2f) < 0.009f) o[1] = 0.8f;
+			boolean buckle = Math.abs(y + 0.2f) < 0.014f && x > 0.03f;
+			o[2] = buckle ? 0.9f : 0.1f;
+			o[3] = buckle ? 0.5f : y < -0.08f ? 0.31f : 0.14f;
 		}, -0.09f, -0.49f, -0.12f, 0.09f, 0.07f, 0.23f, 0.015f);
 	}
 
 	// --- Structures ---
 
-	/** Nine metre slab with carved channels that light up. */
-	public static Mesh monolith() {
+	/** Hangs from the origin, mouth 2.6 m below. Cast by hand: a little lopsided, with a chipped lip. */
+	public static Mesh bell() {
 		return sculpt((x, y, z) -> {
-			float t = y / 9;
-			float d = box(x + 0.25f * t, y - 4, z, 1.35f - 0.35f * t, 5.2f, 0.62f - 0.12f * t, 0.1f);
-			d = Math.min(d, (9.4f - y - 0.7f * x) * 0.8f);
-			return d - 0.13f * glyph(x, y) + 0.05f * fbm(x, y, z, 3);
-		}, (x, y, z, o) -> { o[1] = glyph(x, y) > 0.55f ? 1 : 0; o[2] = 0.55f; o[3] = 0.7f; }, -1.7f, -1.2f, -0.85f, 1.7f, 9.6f, 0.85f, 0.105f);
+			float r = len(x, z), h = -y, a = (float) Math.atan2(z, x);
+			float t = Math.clamp((h - 0.35f) / 2.25f, 0f, 1f);
+			float wall = 0.52f + 0.30f * (float) Math.pow(t, 0.6) + 0.42f * (float) Math.pow(t, 5) + 0.02f * (float) Math.sin(a * 2 + 1);
+			float top = h < 0.75f ? 0.3f * (float) Math.pow(Math.max(0, 0.75f - h) / 0.4f, 2) : 0;
+			float outer = Math.min(wall - top - r, Math.min(h - 0.35f, 2.6f + 0.02f * (float) Math.sin(a * 3) - h));
+			float d = Math.min(outer, r - wall + 0.13f + Math.max(0, 0.75f - h));
+			for (float at : new float[] {0.86f, 0.96f, 2.02f, 2.12f}) d += 0.022f * Math.max(0, 1 - Math.abs(h - at) / 0.035f) * (outer > -0.12f ? 1 : 0);
+			d = Math.min(d, len(x - 1.12f, h - 2.7f, z - 0.35f) - 0.21f);
+			// Loop, and the clapper.
+			d = Math.max(d, 0.075f - len(len(x, h - 0.15f) - 0.2f, z));
+			d = Math.max(d, cap(x, h, z, 0.03f, 0.8f, 0, 0.05f, 2.35f, 0.02f, 0.035f, 0.05f));
+			return Math.max(d, 0.17f - len(x - 0.05f, h - 2.4f, z - 0.02f)) * 0.8f;
+		}, (x, y, z, o) -> { o[2] = 0.9f; o[3] = 0.62f; if (len(x, z) < 0.6f && y < -0.9f) o[0] = 0.35f; }, -1.4f, -2.85f, -1.4f, 1.4f, 0.25f, 1.4f, 0.07f);
 	}
 
-	private static float glyph(float x, float y) {
-		if (y < 1 || y > 8.2f) return 0;
-		float line = Math.max(0, 1 - Math.abs(x + 0.12f) / 0.13f);
-		float r = len(x + 0.12f, y - 5.9f);
-		line = Math.max(line * (r > 0.62f ? 1 : 0), Math.max(0, 1 - Math.abs(r - 0.62f) / 0.13f));
-		for (int i = 0; i < 4; i++) {
-			float yy = 1.7f + i * 0.85f, side = i % 2 == 0 ? 1 : -1, w = 0.45f + 0.25f * (i % 3);
-			if ((x + 0.12f) * side > 0 && Math.abs(x + 0.12f) < w) line = Math.max(line, Math.max(0, 1 - Math.abs(y - yy) / 0.12f));
-		}
-		return line;
+	/** Four rough trunks leaned together and lashed, 9 m tall, with a beam for the bell. Local +X looks through the opening. */
+	public static Mesh frame() {
+		float[][] legs = {{2.6f, 2.3f, -0.35f, -0.25f, 0.26f}, {-2.7f, 2.2f, 0.3f, -0.3f, 0.24f}, {2.5f, -2.4f, -0.3f, 0.3f, 0.23f}, {-2.6f, -2.3f, 0.35f, 0.3f, 0.27f}};
+		return sculpt((x, y, z) -> {
+			float d = -1;
+			for (float[] l : legs) {
+				float bow = 0.16f * (float) Math.sin(y * 0.35f + l[0]);
+				d = Math.max(d, cap(x + bow, y, z, l[0], -1.2f, l[1], l[2], 9.2f, l[3], l[4], l[4] * 0.62f));
+			}
+			d = Math.max(d, cap(x, y, z, -1.35f, 7.1f, 0.05f, 1.35f, 7.0f, -0.05f, 0.21f, 0.18f));
+			// Rope at the top, wound a little unevenly.
+			float rope = 0.46f - len(x, z) - Math.max(0, Math.abs(y - 8.35f) - 0.3f);
+			d = Math.max(d, rope - 0.03f * (float) Math.sin(y * 42 + x * 3));
+			for (int s = -1; s <= 1; s += 2) d = Math.max(d, 0.32f - len(x - s * 0.95f, z) - 3 * Math.max(0, Math.abs(y - 7.05f) - 0.24f));
+			return d + 0.05f * fbm(x * 2, y * 0.5f, z * 2, 3);
+		}, (x, y, z, o) -> { boolean iron = Math.abs(y - 7.05f) < 0.26f && Math.abs(Math.abs(x) - 0.95f) < 0.33f; o[2] = iron ? 0.8f : 0.1f; o[3] = iron ? 0.45f : 0.15f; },
+			-3.2f, -1.4f, -3, 3.2f, 9.5f, 3, 0.105f);
 	}
 
-	/** One of twelve segments of the gate, a 30 degree arc of radius 30 in the YZ plane, centred on +Y. */
+	/** One of twelve blocks of the ring, a 30 degree arc of radius 30 in the YZ plane, centred on +Y. Every joint is broken differently. */
 	public static Mesh gateSegment() {
 		return sculpt((x, y, z) -> {
 			float r = len(y + 30, z) - 30, a = (float) Math.atan2(z, y + 30);
-			float along = 0.232f - Math.abs(a);
-			float d = Math.min(box(x, r, 0, 2.3f, 2.1f, 1, 0.5f), along * 26);
-			d = Math.min(d, 2.9f - Math.abs(r) * 0.6f - Math.abs(x) * 0.8f);
-			d -= 0.5f * Math.max(0, 1 - Math.abs(r - 0.1f) / 0.38f);
-			d -= 0.4f * Math.max(0, 1 - Math.abs(Math.abs(a) - 0.12f) * 30 / 0.4f) * (r < 0 ? 1 : 0.3f);
-			return d + 0.16f * fbm(x * 0.6f, y * 0.6f, z * 0.6f, 3);
+			float along = 0.244f - Math.abs(a) - 0.014f * n3(x * 0.7f, r * 0.7f, a > 0 ? 5 : 9);
+			float d = Math.min(box(x, r, 0, 2.3f, 2.2f, 1, 0.25f), along * 26);
+			d = Math.min(d, 3.4f - Math.abs(r) * 0.7f - Math.abs(x) * 0.8f);
+			// Courses of cut stone, a carved band nearly worn away.
+			d -= 0.10f * Math.max(0, 1 - Math.abs((float) Math.sin(a * 39)) * 7);
+			d -= 0.13f * Math.max(0, 1 - Math.abs(Math.abs(r - 0.2f) - 0.75f) / 0.16f);
+			return d + 0.5f * Math.min(0, fbm(x * 0.35f, y * 0.35f, z * 0.35f, 3) - 0.05f) * 2.2f + 0.1f * fbm(x * 1.4f, y * 1.4f, z * 1.4f, 2);
+		}, (x, y, z, o) -> {}, -2.6f, -3.6f, -8, 2.6f, 2.8f, 8, 0.25f);
+	}
+
+	// --- Animals. Metal marks horn, inner light marks thin skin. ---
+
+	/** Leg segment along -Y, 10 long, radius about 1, knuckle at the top. */
+	public static Mesh limb() {
+		return limb(0.19f);
+	}
+
+	/** The same for creatures small enough that nobody will count the corners. */
+	public static Mesh leg() {
+		return limb(0.44f);
+	}
+
+	private static Mesh limb(float cell) {
+		return sculpt((x, y, z) -> {
+			float t = -y / 10, r = 0.62f + 0.32f * (float) Math.exp(-t * 5) - 0.2f * t + 0.13f * (float) Math.sin(t * 7 + 1);
+			float d = Math.min(r - len(x, z * 0.85f), Math.min(-y + 0.4f, y + 10.3f));
+			d = join(d, 1.12f - len(x, y, z), 0.3f);
+			// Horn plate down the front, tendon at the back.
+			d = Math.max(d, Math.min(box(x, y + 4.6f, z - r * 0.9f, 0.55f - 0.25f * t, 3.7f, 0.22f, 0.15f), 1));
+			d = Math.max(d, 0.17f - len(x - 0.2f, z + r * 1.05f) - Math.max(0, Math.abs(y + 5) - 4));
+			return d + 0.06f * fbm(x * 2.2f, y * 0.9f, z * 2.2f, 3);
+		}, (x, y, z, o) -> { o[2] = z > 0.5f && y < -0.8f ? 0.8f : 0.1f; o[3] = z > 0.5f ? 0.45f : 0.25f; }, -1.4f, -10.6f, -1.4f, 1.4f, 1.4f, 1.4f, cell);
+	}
+
+	/** The great walker. +Z is the head. Its belly is one stretched sac. */
+	public static Mesh walker() {
+		return sculpt((x, y, z) -> {
+			float ax = Math.abs(x), spine = 0.35f * (float) Math.sin(z * 0.2f);
+			float d = ell(x, y - spine, z + 1, 4.4f, 3.2f, 10.5f);
+			d = join(d, ell(x, y + 1.6f, z - 9.2f, 2.0f, 1.7f, 4.2f), 1.6f);
+			d = join(d, cap(ax, y, z, 0.9f, -2.2f, 12, 0.35f, -4.6f, 14.2f, 0.7f, 0.25f), 0.5f);
+			d = join(d, cap(x, y, z, 0, 0.8f, -9, 0.4f, -1.5f, -15, 1.7f, 0.3f), 1.5f);
+			// Overlapping back plates, each a different size, one missing.
+			for (int i = 0; i < 7; i++) {
+				if (i == 4) continue;
+				float at = 6.5f - i * 2.5f, w = 4.6f - 0.35f * Math.abs(i - 2.4f) * Math.abs(i - 2.4f) * 0.5f + 0.4f * rand(i, 4, 2), lift = 3.1f - 0.12f * Math.abs(at + 1);
+				float plate = ell(x - 0.4f * (rand(i, 9, 1) - 0.5f), y - lift * 0.62f - spine, (z - at) * 1.0f + 0.35f * (y - 2), w, 2.4f, 1.75f);
+				d = Math.max(d, Math.min(plate, y - 0.6f + 0.06f * ax * ax));
+				d = Math.max(d, cap(x, y, z, 0, lift + 0.7f, at - 0.4f, 0.3f * (rand(i, 2, 2) - 0.5f), lift + 1.7f + 1.1f * rand(i, 3, 3), at - 1.7f, 0.5f, 0.1f));
+			}
+			d = join(d, ell(x, y + 2.5f, z + 1.5f, 2.9f, 2.4f, 4.6f), 0.7f);
+			return d + 0.22f * fbm(x * 0.5f, y * 0.5f, z * 0.5f, 3) + 0.05f * fbm(x * 2, y * 2, z * 2, 2);
 		}, (x, y, z, o) -> {
-			float r = len(y + 30, z) - 30, a = (float) Math.atan2(z, y + 30);
-			o[2] = 0.6f; o[3] = 0.6f;
-			o[1] = Math.abs(r - 0.1f) < 0.3f || r < -1.2f && Math.abs(Math.abs(a) - 0.12f) * 30 < 0.3f ? 1 : 0;
-		}, -2.6f, -3.6f, -7.6f, 2.6f, 2.6f, 7.6f, 0.27f);
+			boolean plate = y > 1.3f, sac = len(x / 2.8f, (y + 2.9f) / 2.1f, (z + 1.5f) / 4.4f) < 1.08f && y < -2.2f;
+			o[1] = sac ? smooth(-2.2f, -3.4f, y) : 0;
+			o[2] = plate || z > 12.4f ? 0.85f : 0.1f;
+			o[3] = sac ? 0.75f : plate ? 0.4f : 0.22f;
+		}, -5.2f, -5.4f, -15.6f, 5.2f, 7, 15, 0.42f);
 	}
 
-	/** Unit length leg segment along -Y, radius scaled by the instance. */
-	public static Mesh striderLimb() {
-		return sculpt((x, y, z) -> {
-			float r = 1 - 0.45f * -y / 10;
-			float d = Math.min(r - len(x, z), Math.min(-y + 0.4f, y + 10.4f));
-			d = Math.max(d, 1.35f - len(x, y, z));
-			d = groove(d, x, 0.14f, 0.16f);
-			return d - 0.12f * Math.max(0, (float) Math.sin(y * 3.2f));
-		}, (x, y, z, o) -> { o[2] = 0.7f; o[3] = 0.5f; }, -1.4f, -10.6f, -1.4f, 1.4f, 1.4f, 1.4f, 0.24f);
+	/** Blister of resin, about a metre across. */
+	public static Mesh sac() {
+		return sculpt((x, y, z) -> join(ell(x, y, z, 0.62f, 0.85f, 0.6f), ell(x - 0.35f, y + 0.4f, z - 0.2f, 0.36f, 0.42f, 0.36f), 0.12f) + 0.05f * fbm(x * 3, y * 3, z * 3, 3),
+			(x, y, z, o) -> { o[1] = 1; o[3] = 0.8f; }, -0.8f, -1, -0.8f, 0.85f, 1, 0.8f, 0.09f);
 	}
 
-	public static Mesh striderBody() {
+	/** Waist-high, six legs, all mouth. */
+	public static Mesh crawler() {
 		return sculpt((x, y, z) -> {
-			float d = ell(x, y, z, 5, 4, 11);
-			d = join(d, ell(x, y + 1.5f, z - 9, 2.6f, 2.2f, 4.5f), 2);
-			d = join(d, cap(x, y, z, 0, 2, -4, 0, 5, -13, 2, 0.4f), 2);
-			d = Math.min(d, 6 - len(x * 0.9f, y - 1));
-			d -= 0.45f * Math.max(0, 1 - Math.abs((float) Math.sin(z * 0.55f)) * 3);
-			d = groove(d, y + 0.8f, 0.5f, 0.35f);
-			return d + 0.3f * fbm(x * 0.4f, y * 0.4f, z * 0.4f, 3);
-		}, (x, y, z, o) -> { o[1] = Math.abs(y + 0.8f) < 0.3f || z > 12.6f ? 1 : 0; o[2] = 0.7f; o[3] = 0.5f; }, -5.6f, -5, -14.5f, 5.6f, 7, 14.5f, 0.5f);
+			float ax = Math.abs(x);
+			float d = join(ell(x, y, z + 0.12f, 0.3f, 0.2f, 0.42f), ell(x, y - 0.02f, z - 0.36f, 0.2f, 0.15f, 0.22f), 0.08f);
+			for (int i = 0; i < 4; i++) d = Math.max(d, Math.min(ell(x, y - 0.06f, z + 0.42f - i * 0.21f - 0.25f * y, 0.33f - 0.035f * i, 0.21f, 0.15f), y - 0.02f));
+			d = join(d, cap(ax, y, z, 0.13f, -0.05f, 0.48f, 0.045f, -0.13f, 0.72f, 0.05f, 0.014f), 0.02f);
+			d = join(d, cap(x, y, z, 0.02f, 0.16f, -0.1f, 0.05f, 0.36f, -0.28f, 0.05f, 0.012f), 0.03f);
+			return d + 0.012f * fbm(x * 9, y * 9, z * 9, 2);
+		}, (x, y, z, o) -> {
+			float ax = Math.abs(x);
+			o[1] = len(ax - 0.1f, y - 0.05f, z - 0.52f) < 0.045f ? 1 : 0;
+			o[2] = y > 0.05f || z > 0.56f ? 0.85f : 0.1f;
+			o[3] = o[2] > 0.5f ? 0.5f : 0.3f;
+		}, -0.38f, -0.26f, -0.62f, 0.38f, 0.42f, 0.78f, 0.032f);
+	}
+
+	/** A bag on stilts that spits what it eats. +Z faces its target, the neck points up and forward. */
+	public static Mesh lobber() {
+		return sculpt((x, y, z) -> {
+			float d = join(ell(x, y, z + 0.1f, 0.42f, 0.5f, 0.46f), cap(x, y, z, 0.02f, 0.3f, 0.1f, 0, 0.92f, 0.42f, 0.25f, 0.17f), 0.12f);
+			d = Math.min(d, len(x, y - 1.0f, z - 0.47f) - 0.155f);
+			d = Math.max(d, 0.045f - Math.abs(len(x, (y - 0.92f) * 0.9f + (z - 0.42f) * 0.45f) - 0.19f) - Math.abs((y - 0.92f) * 0.8f + (z - 0.42f) * 0.6f) * 0.8f);
+			for (int i = 0; i < 5; i++) d = Math.max(d, cap(x, y, z, 0.05f * (i % 2 * 2 - 1), 0.42f - i * 0.2f, -0.45f + 0.03f * i, 0.09f * (i % 2 * 2 - 1), 0.62f - i * 0.21f, -0.72f, 0.05f, 0.01f));
+			return d + 0.03f * fbm(x * 5, y * 5, z * 5, 3);
+		}, (x, y, z, o) -> { o[1] = smooth(0.15f, -0.4f, y) * smooth(-0.3f, 0.2f, z) * 0.8f; o[2] = z < -0.5f || y > 0.88f ? 0.8f : 0.1f; o[3] = 0.45f; },
+			-0.55f, -0.6f, -0.8f, 0.55f, 1.15f, 0.7f, 0.045f);
+	}
+
+	/** Shoulder-high and armoured in front. The back end is soft. */
+	public static Mesh shellback() {
+		return sculpt((x, y, z) -> {
+			float ax = Math.abs(x);
+			float d = ell(x, y, z + 0.25f, 0.72f, 0.55f, 0.95f);
+			float shield = Math.min(ell(x, y + 0.15f, z - 0.35f, 1.12f, 1.05f, 0.95f), -ell(x, y + 0.2f, z - 0.1f, 0.98f, 0.9f, 0.92f));
+			shield = groove(shield, x + 0.06f * (float) Math.sin(y * 7), 0.05f, 0.05f);
+			shield = groove(shield, y - 0.32f - 0.25f * ax, 0.04f, 0.04f);
+			d = Math.max(d, Math.min(shield, z + 0.35f));
+			for (int i = -1; i <= 1; i++) d = Math.max(d, cap(x, y, z, i * 0.42f, 0.45f - 0.12f * Math.abs(i), 0.98f, i * 0.52f + 0.03f, 0.62f - 0.1f * Math.abs(i), 1.5f - 0.2f * Math.abs(i), 0.12f, 0.02f));
+			d = join(d, ell(x, y + 0.02f, z + 1.05f, 0.5f, 0.46f, 0.4f), 0.1f);
+			return d + 0.025f * fbm(x * 4, y * 4, z * 4, 3);
+		}, (x, y, z, o) -> {
+			boolean rear = z < -0.72f, horn = z > -0.3f && len(x / 0.8f, y / 0.62f, (z + 0.2f)) > 0.93f;
+			o[1] = rear ? smooth(-0.72f, -1.1f, z) : 0;
+			o[2] = horn ? 0.9f : 0.1f;
+			o[3] = rear ? 0.7f : horn ? 0.5f : 0.25f;
+		}, -1.2f, -1.2f, -1.55f, 1.2f, 1.05f, 1.6f, 0.075f);
+	}
+
+	/** Flat and jointed at the origin: half a bird, wing along +X, nose +Z. */
+	public static Mesh wing() {
+		Mesh m = new Mesh(8, 24);
+		float[][] p = {{0, 0, 0.35f}, {0, 0, -0.42f}, {0.55f, 0.05f, 0.18f}, {0.5f, 0.05f, -0.16f}, {1.15f, -0.02f, -0.2f}};
+		for (float[] v : p) {
+			int n = m.vert(v[0], v[1], v[2]);
+			m.normal(n, 0, 1, 0);
+			m.data(n, 1, 0, 0, 0.1f);
+		}
+		int[] t = {0, 1, 2, 2, 1, 3, 2, 3, 4};
+		for (int i = 0; i < t.length; i += 3) {
+			m.tri(t[i], t[i + 1], t[i + 2]);
+			m.tri(t[i], t[i + 2], t[i + 1]);
+		}
+		return m;
 	}
 }

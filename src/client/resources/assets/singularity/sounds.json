@@ -1,9 +1,33 @@
 {
+ "bell": {
+  "sounds": [
+   {
+    "name": "singularity:bell",
+    "stream": false
+   }
+  ]
+ },
+ "crack": {
+  "sounds": [
+   {
+    "name": "singularity:crack",
+    "stream": false
+   }
+  ]
+ },
  "dash": {
   "sounds": [
    {
     "name": "singularity:dash",
     "stream": false
+   }
+  ]
+ },
+ "fight": {
+  "sounds": [
+   {
+    "name": "singularity:fight",
+    "stream": true
    }
   ]
  },
@@ -31,10 +55,34 @@
    }
   ]
  },
+ "hiss": {
+  "sounds": [
+   {
+    "name": "singularity:hiss",
+    "stream": false
+   }
+  ]
+ },
  "hole": {
   "sounds": [
    {
     "name": "singularity:hole",
+    "stream": false
+   }
+  ]
+ },
+ "horn": {
+  "sounds": [
+   {
+    "name": "singularity:horn",
+    "stream": false
+   }
+  ]
+ },
+ "hurt": {
+  "sounds": [
+   {
+    "name": "singularity:hurt",
     "stream": false
    }
   ]
@@ -47,19 +95,19 @@
    }
   ]
  },
- "monolith": {
-  "sounds": [
-   {
-    "name": "singularity:monolith",
-    "stream": false
-   }
-  ]
- },
  "opening": {
   "sounds": [
    {
     "name": "singularity:opening",
     "stream": true
+   }
+  ]
+ },
+ "roar": {
+  "sounds": [
+   {
+    "name": "singularity:roar",
+    "stream": false
    }
   ]
  },
@@ -83,6 +131,14 @@
   "sounds": [
    {
     "name": "singularity:slow",
+    "stream": false
+   }
+  ]
+ },
+ "spit": {
+  "sounds": [
+   {
+    "name": "singularity:spit",
     "stream": false
    }
   ]

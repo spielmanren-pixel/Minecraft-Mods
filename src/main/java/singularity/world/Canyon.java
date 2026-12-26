@@ -1,6 +1,6 @@
-package singularity.client.world;
+package singularity.world;
 
-import static singularity.client.world.Noise.*;
+import static singularity.world.Noise.*;
 
 import java.util.stream.IntStream;
 import org.joml.Vector3f;
@@ -19,12 +19,23 @@ public final class Canyon {
 		(float) (Math.cos(Math.toRadians(15)) * Math.cos(SUN_YAW)), (float) Math.sin(Math.toRadians(15)),
 		(float) (Math.cos(Math.toRadians(15)) * Math.sin(SUN_YAW)));
 
-	/** x of each monolith along the canyon, and the side it stands on. */
-	public static final float[][] MONOLITHS = {{112, 1}, {212, -1}, {308, 1}};
+	/** Where each bell stands: x, distance from the centre line, and a height above it to look down from. */
+	public static final float[][] BELLS = {{112, 15, 80}, {238, 15, 114}, {306, 13, 80}};
+	/** Stacks of rock up to the second bell: x, distance from the centre line, top, radius. */
+	public static final float[][] STEPS = {{205, -13, 66.5f, 4}, {213, -5, 71.5f, 3.7f}, {221, -13, 76.5f, 3.6f}, {231, -10, 81.5f, 3.9f}, {241, -6, 87, 3.6f}, {251, 0, 92.5f, 4.2f}, {258, 10, 97.5f, 3.7f}};
+	/** Spires facing the second bell, for things that spit. */
+	public static final float[][] PERCHES = {perch(251, 36, 104), perch(226, 34, 103)};
+
+	private static float[] perch(float x, float off, float top) {
+		return new float[] {x, off + centre(238) - centre(x), top, 3.4f};
+	}
+
+	/** The last fight. */
+	public static final float ARENA_X = 362;
 
 	public final float[] grid = new float[NX * NY * NZ];
 
-	public Canyon() {
+	private Canyon() {
 		IntStream.range(0, NX).parallel().forEach(i -> {
 			float x = X0 + i * CELL;
 			for (int k = 0; k < NZ; k++) {
@@ -62,7 +73,7 @@ public final class Canyon {
 		// River bed: runs along the low part of the canyon.
 		float river = z - cz - 7 * (float) Math.sin(x * 0.05f);
 		float bed = smooth(9.5f, 3, Math.abs(river)) * smooth(84, 112, x);
-		ground -= 4.6f * bed;
+		ground -= 2.7f * bed;
 		ground += 5.5f * (float) Math.pow(Math.clamp(d / half, 0f, 1f), 3);
 		// Walls: terraced, lower on the sun side in places so shafts of light reach the floor.
 		float gap = 0.5f + 0.5f * n3(x * 0.017f + 5, side * 11, 0);
@@ -115,9 +126,12 @@ public final class Canyon {
 			d = union(d, arch(172, 101, 40, 7.5f, y));
 			d = union(d, arch(268, 114, 46, 6, y));
 			d = union(d, pillar(138, -13, 118, 5.5f, y));
-			d = union(d, pillar(236, 14, 126, 6.5f, y));
+			d = union(d, pillar(238, 15, 102, 9.5f, y));
+			if (x > 194 && x < 270) {
+				for (float[] s : STEPS) d = union(d, stack(s, y));
+				for (float[] s : PERCHES) d = union(d, stack(s, y));
+			}
 			d = union(d, pillar(330, -20, 112, 7, y));
-			d = union(d, pillar(352, 24, 131, 6, y));
 			return d;
 		}
 
@@ -136,6 +150,15 @@ public final class Canyon {
 			return r * (1 + 0.5f * Math.abs(dz)) - dist + 4 * fbm(x * 0.09f, y * 0.09f, z * 0.09f, 3);
 		}
 
+		/** A hoodoo with a cap flat enough to stand on. */
+		private float stack(float[] s, float y) {
+			float dx = x - s[0], dz = z - centre(s[0]) - s[1], dist = (float) Math.sqrt(dx * dx + dz * dz);
+			if (dist > 16) return -99;
+			float below = s[2] - y, neck = 0.32f * smooth(0.8f, 5, below) * (1 - smooth(9, 26, below) * 0.9f);
+			float side = s[3] * (1 - neck) - dist + 1.1f * fbm(x * 0.17f, y * 0.12f, z * 0.17f, 3) + 0.3f * (float) Math.sin(y * 1.9f + s[0]);
+			return Math.min(side, below * 0.9f + 0.15f * n3(x * 0.4f, 2, z * 0.4f));
+		}
+
 		private float pillar(float px, float off, float top, float r, float y) {
 			float dx = x - px, dz = z - centre(px) - off;
 			float dist = (float) Math.sqrt(dx * dx + dz * dz);
@@ -145,6 +168,36 @@ public final class Canyon {
 			float side = rad - dist + 3.4f * fbm(x * 0.1f, y * 0.05f, z * 0.1f, 4) + 0.7f * (float) Math.sin(y * 0.7f);
 			return Math.min(side, (top - y) * 0.7f);
 		}
+	}
+
+	public Vector3f bell(int i) {
+		float x = BELLS[i][0], z = centre(x) + BELLS[i][1];
+		return new Vector3f(x, ground(x, BELLS[i][2], z), z);
+	}
+
+	/** Where people come back to at each stage of the journey. */
+	public Vector3f checkpoint(int stage) {
+		int bell = (stage - 1) / 2;
+		if (stage < 1) return new Vector3f(LEDGE_X, ground(LEDGE_X, 112, LEDGE_Z), LEDGE_Z);
+		if (stage >= 7) return new Vector3f(ARENA_X - 26, ground(ARENA_X - 26, 80, centre(ARENA_X - 26)), centre(ARENA_X - 26));
+		Vector3f b = bell(bell);
+		float x = b.x - 5.5f, z = b.z - (bell == 1 ? 1.5f : 1);
+		return new Vector3f(x, ground(x, b.y + 4, z), z);
+	}
+
+	/** Once the second bell has rung, the wind rises beside its pillar. */
+	public static final float DRAUGHT_X = 222, DRAUGHT_TOP = 112;
+
+	public static float draughtZ() {
+		return centre(238) + 15;
+	}
+
+	private static Canyon shared;
+
+	/** One copy for everything running in this process; it takes a moment and a fair bit of memory to build. */
+	public static synchronized Canyon get() {
+		if (shared == null) shared = new Canyon();
+		return shared;
 	}
 
 	/** Trilinear density. Outside the grid falls back to the heightfield. */

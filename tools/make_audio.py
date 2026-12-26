@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesises every sound in the mod. Needs numpy and ffmpeg. Usage: make_audio.py <output directory>"""
+"""Synthesises every sound in the mod. Needs numpy and ffmpeg. Usage: make_audio.py <output directory> [names]"""
 import subprocess
 import sys
 from pathlib import Path
@@ -100,7 +100,7 @@ def save(name, x, peak=0.85, q=4, mono=False):
     x = np.broadcast_to(x, (len(x), 2)) if x.shape[1] == 1 else x
     x = x / (np.abs(x).max() + 1e-9) * peak
     fade = min(len(x), 400)
-    if name not in ("wind", "score"):
+    if name not in ("wind", "score", "fight"):
         x = x.copy()
         x[-fade:] *= np.linspace(1, 0, fade)[:, None]
     pcm = (x * 32767).astype("<i2").tobytes()
@@ -195,6 +195,61 @@ def wind():
     return loopable(x * m + 0.15 * noise(24, 1200, 6000) * m ** 3)
 
 
+def bell():
+    """A big cast bell: hum, prime, tierce, quint and nominal, each splitting into a slow beat, plus the knock of the stone."""
+    n = 9
+    t = t_(n)
+    y = np.zeros((len(t), 2))
+    f0 = 98.0
+    for r, a, k in ((.5, .7, .28), (1, .9, .5), (1.19, .8, .62), (1.5, .35, .9), (2, .8, .95), (2.52, .3, 1.7), (2.66, .28, 1.9), (3.01, .3, 2.3), (4.1, .22, 3.4), (5.43, .14, 5), (6.8, .1, 7)):
+        for c, d in ((0, -.0011), (1, .0013)):
+            y[:, c] += a * np.exp(-t * k) * (np.sin(2 * np.pi * f0 * r * (1 + d) * t + r) + .8 * np.sin(2 * np.pi * f0 * r * (1 - d * 1.7) * t))
+    y *= np.minimum(t / .002, 1)[:, None]
+    add(y, noise(.25, 400, 6000) * decay(.25, 40), 0, 1.6)
+    return space(y, 5, .3, 3000)
+
+
+def rattle(sec, rate):
+    """Dry clicks, like shell on stone."""
+    y = np.zeros((int(sec * SR), 2))
+    at = 0.0
+    while at < sec - .03:
+        add(y, noise(.03, 900 + 1500 * rng.random(), 7000) * decay(.03, 160, .0005), at, .4 + .6 * rng.random())
+        at += (.4 + 1.2 * rng.random()) / rate
+    return y
+
+
+def roar():
+    t = t_(3.6)
+    f = 58 + 34 * np.sin(np.pi * np.minimum(t / 2.6, 1)) ** 2 + 3 * np.sin(2 * np.pi * 5.3 * t)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    v = sum(np.sin(ph * h + .7 * np.sin(ph * .5)) / h ** .8 for h in range(1, 14)) * (1 + .6 * np.sin(2 * np.pi * 23 * t))
+    y = np.tanh(v * .5)[:, None] * np.ones((1, 2)) + .8 * noise(3.6, 80, 2400, -1)
+    return y * env(3.6, [(0, 0), (.25, 1), (2.3, .8), (3.6, 0)])
+
+
+def fight():
+    """Skins and low strings, 24 bars at 104 that loop."""
+    beat = 60 / 104
+    L = beat * 4 * 16
+    y = np.zeros((int(L * SR), 2))
+    low = [space(boom(.9, 92, 41, .35), .8, .12), space(boom(.7, 120, 60, .5), .8, .12)]
+    tick = [noise(.12, 1500, 7000) * decay(.12, 45), rattle(.12, 40)]
+    for bar in range(16):
+        for step, which, g in ((0, 0, 1), (1.5, 1, .45), (2, 0, .7), (2.75, 1, .4), (3.25, 1, .55)):
+            if bar % 4 == 3 and step == 2.75:
+                add(y, low[1], (bar * 4 + 3.0) * beat, .5)
+            add(y, low[which], (bar * 4 + step) * beat + rng.normal() * .006 + .007, g * (.9 + .2 * rng.random()) * .62)
+        for k in range(8):
+            if rng.random() < .8:
+                add(y, tick[k % 2], (bar * 4 + k * .5) * beat + abs(rng.normal()) * .008, .07 + .05 * (k % 2))
+        root = [D2, D2, BB1, C2][bar // 2 % 4]
+        for k in range(8):
+            n = pad(beat * .48, [root, root * 2.0], bright=9, voices=3) * decay(beat * .48, 6, .012)
+            add(y, n, (bar * 4 + k * .5) * beat, .17 if k % 3 else .26)
+    return y
+
+
 sounds = {
     "opening": lambda: (opening(), .95, 5), "score": lambda: (score(), .7, 4), "finale": lambda: (finale(), .95, 5), "wind": lambda: (wind(), .8, 3),
     "impact": lambda: (space(boom(2.6, 110, 28, .9), 2.5, .25), .95, 4),
@@ -207,11 +262,20 @@ sounds = {
     "dash": lambda: (space(noise(.5, 350, 6500) * env(.5, [(0, 0), (.06, 1), (.5, 0)]) + .5 * sweep(.5, 150, 60) * decay(.5, 9), 1.2, .25), .7, 3),
     "step": lambda: (noise(.22, 120, 3200, -.8) * decay(.22, 26) + .5 * noise(.22, 2500, 9000) * decay(.22, 40, .01), .7, 3),
     "splash": lambda: (noise(.45, 400, 6000, -.6) * decay(.45, 11, .012), .6, 3),
-    "monolith": lambda: (space(boom(4, 70, 30, .4) * .7 + pad(4, [D2, A2, D3, A3, E4], bright=9) * decay(4, .9, .02), 5, .45), .95, 4),
+    "bell": lambda: (bell(), .95, 5),
+    "fight": lambda: (fight(), .8, 4),
+    "hiss": lambda: (space(noise(.6, 1800, 8500) * env(.6, [(0, 0), (.42, 1), (.6, 0)]) * (1 + .7 * np.sin(2 * np.pi * 38 * t_(.6)))[:, None] + .5 * rattle(.6, 30), 1, .2), .6, 3),
+    "crack": lambda: (space(rattle(.5, 26) * decay(.5, 7) + .8 * noise(.5, 90, 1500, -1) * decay(.5, 12) + .5 * sweep(.5, 420, 90, .5) * decay(.5, 14), 1.2, .2), .8, 3),
+    "spit": lambda: (space(sweep(.5, 95, 210, .6) * env(.5, [(0, 0), (.05, 1), (.5, 0)]) * (1 + .6 * np.sin(2 * np.pi * 27 * t_(.5)))[:, None] + .5 * noise(.5, 300, 2500) * decay(.5, 12, .03), 1.4, .25), .75, 3),
+    "horn": lambda: (space(noise(.4, 700, 5200) * decay(.4, 28) + sum(a * np.sin(2 * np.pi * f * t_(.4))[:, None] * decay(.4, k) for f, a, k in ((410, .8, 18), (977, .5, 24), (1630, .3, 34))), 1.2, .2), .7, 3),
+    "hurt": lambda: (space(sweep(.45, 130, 44, .5) * decay(.45, 9) + .5 * noise(.45, 100, 1300, -1) * decay(.45, 13), .8, .12), .85, 3),
+    "roar": lambda: (space(roar(), 5, .5, 2200), .95, 4),
     "gate": lambda: (space(pad(7, [D1, A1, D2, A2], bright=12) * env(7, [(0, 0), (2, 1), (4.6, 1), (7, 0)]) + .5 * noise(7, 35, 500, -1) * env(7, [(0, 0), (1, .8), (4.8, .6), (5, 0), (7, 0)]), 5, .4), .95, 4),
     "strider": lambda: (space((lambda t: (np.sin(2 * np.pi * np.cumsum(62 + 26 * np.sin(np.pi * np.minimum(t / 4, 1)) + 2 * np.sin(2 * np.pi * 4 * t)) / SR) * (1 + .5 * np.sin(2 * np.pi * 31 * t)))[:, None] * np.ones((1, 2)))(t_(4)) * env(4, [(0, 0), (.8, 1), (2.8, .8), (4, 0)]), 7, .8, 1200), .7, 3),
 }
 for name, make in sounds.items():
+    if len(sys.argv) > 2 and name not in sys.argv[2:]:
+        continue
     x, peak, q = make()
     save(name, x, peak, q)
     print(name, f"{len(x) / SR:.1f}s")

@@ -1,6 +1,6 @@
 package singularity.client.world;
 
-import static singularity.client.world.Noise.*;
+import static singularity.world.Noise.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,11 +8,12 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 import org.joml.Vector3f;
+import singularity.world.Canyon;
 
 /** Everything computed once before the experience can start. Built off the render thread. */
 public final class Baked {
 	/** A mesh with bounds, so tiles behind the camera are skipped. */
-	public record Tile(Mesh mesh, float x, float y, float z, float radius) {}
+	public record Tile(Mesh mesh, Mesh coarse, float x, float y, float z, float radius) {}
 	public record Rock(float x, float y, float z, float scale, int variant, float yaw, float ao, float sun) {}
 	/** Floats per tuft: x y z scale, yaw ao sun dry. */
 	public record Grass(float[] data, int count, float x, float y, float z, float radius) {}
@@ -24,10 +25,13 @@ public final class Baked {
 	public final List<Tile> terrain = new ArrayList<>();
 	public final Mesh far, water;
 	public final Mesh[] boulders = new Mesh[6];
+	/** Lighter copies of the models, named like the original plus ~1 and ~2. */
+	public final Map<String, Mesh> coarse = new java.util.concurrent.ConcurrentHashMap<>();
 	public final Map<String, Mesh> models;
 	public final List<Rock> rocks = new ArrayList<>();
-	public final List<Grass> grass = new ArrayList<>();
-	public final Vector3f[] monoliths = new Vector3f[Canyon.MONOLITHS.length];
+	public final List<Grass> grass = new ArrayList<>(), pebbles = new ArrayList<>();
+	/** Foot of each bell's frame. */
+	public final Vector3f[] bells = new Vector3f[Canyon.BELLS.length];
 
 	public static synchronized CompletableFuture<Baked> start() {
 		if (future == null) {
@@ -47,7 +51,7 @@ public final class Baked {
 	}
 
 	private Baked() {
-		canyon = new Canyon();
+		canyon = Canyon.get();
 		progress = 0.3f;
 		int span = 48;
 		List<int[]> tiles = new ArrayList<>();
@@ -64,16 +68,24 @@ public final class Baked {
 		Map<String, java.util.function.Supplier<Mesh>> makers = Map.ofEntries(
 			Map.entry("pelvis", Models::pelvis), Map.entry("torso", Models::torso), Map.entry("head", Models::head),
 			Map.entry("upperArm", Models::upperArm), Map.entry("forearm", Models::forearm), Map.entry("thigh", Models::thigh),
-			Map.entry("shin", Models::shin), Map.entry("monolith", Models::monolith), Map.entry("gate", Models::gateSegment),
-			Map.entry("limb", Models::striderLimb), Map.entry("strider", Models::striderBody));
-		models = makers.entrySet().parallelStream().collect(java.util.stream.Collectors.toConcurrentMap(Map.Entry::getKey, e -> e.getValue().get()));
-		progress = 0.85f;
-		for (int i = 0; i < monoliths.length; i++) {
-			float x = Canyon.MONOLITHS[i][0], z = Canyon.centre(x) + 15 * Canyon.MONOLITHS[i][1];
-			monoliths[i] = new Vector3f(x, canyon.ground(x, 80, z) - 0.4f, z);
+			Map.entry("shin", Models::shin), Map.entry("bell", Models::bell), Map.entry("frame", Models::frame), Map.entry("rock/gate", Models::gateSegment),
+			Map.entry("limb", Models::limb), Map.entry("strider", Models::walker), Map.entry("striderLimb", Models::limb), Map.entry("striderSac", Models::sac), Map.entry("leg", Models::leg),
+			Map.entry("crawler", Models::crawler), Map.entry("lobber", Models::lobber), Map.entry("shellback", Models::shellback), Map.entry("wing", Models::wing));
+		for (int i = 0; i < boulders.length; i++) {
+			coarse.put("rock/" + i + "~1", boulders[i].simplify(boulders[i].edge() * 2));
+			coarse.put("rock/" + i + "~2", boulders[i].simplify(boulders[i].edge() * 4));
 		}
+		models = makers.entrySet().parallelStream().collect(java.util.stream.Collectors.toConcurrentMap(Map.Entry::getKey, e -> e.getValue().get()));
+		models.entrySet().parallelStream().filter(e -> e.getValue().indices > 1200).forEach(e -> {
+			float edge = e.getValue().edge();
+			coarse.put(e.getKey() + "~1", e.getValue().simplify(edge * 2));
+			coarse.put(e.getKey() + "~2", e.getValue().simplify(edge * 4));
+		});
+		progress = 0.85f;
+		for (int i = 0; i < bells.length; i++) bells[i] = canyon.bell(i);
 		scatterRocks();
 		scatterGrass();
+		scatterPebbles();
 		progress = 1;
 	}
 
@@ -95,7 +107,7 @@ public final class Baked {
 			hi.max(n);
 		}
 		Vector3f c = new Vector3f(lo).add(hi).mul(0.5f);
-		return new Tile(m, c.x, c.y, c.z, c.distance(hi));
+		return new Tile(m, m.simplify(2.2f * m.edge()), c.x, c.y, c.z, c.distance(hi));
 	}
 
 	private static final float[][] DIRS = new float[14][3];
@@ -214,11 +226,46 @@ public final class Baked {
 			if (n.y < 0.7f) continue;
 			float s = 0.45f + 1.25f * (float) Math.pow(rand(i, 5, 3), 2.2);
 			boolean clear = true;
-			for (Vector3f m : monoliths) clear &= Math.hypot(m.x - x, m.z - z) > 5;
+			for (Vector3f m : bells) clear &= Math.hypot(m.x - x, m.z - z) > 5;
 			if (!clear) continue;
 			rocks.add(new Rock(x, y + s * 0.42f, z, s, i % boulders.length, rand(i, 5, 4) * 6.28f,
 				occlusion(x, y + s, z, n), canyon.sunlight(x, y + s, z, 2)));
 		}
+	}
+
+	private void scatterPebbles() {
+		int cell = 20;
+		List<int[]> cells = new ArrayList<>();
+		for (int x = -20; x < 440; x += cell) for (int z = -60; z < 60; z += cell) cells.add(new int[] {x, z});
+		cells.parallelStream().map(c -> {
+			Vector3f n = new Vector3f();
+			float[] d = new float[520 * 8];
+			int count = 0;
+			float ySum = 0;
+			for (int i = 0; i < 900 && count < 520; i++) {
+				float x = c[0] + rand(i, c[0], c[1] + 31) * cell, z = c[1] + rand(i, c[1], c[0] + 57) * cell;
+				if (Math.abs(z - Canyon.centre(x)) > 40) continue;
+				// They gather in drifts, thickest under the walls.
+				float drift = n3(x * 0.13f, 7, z * 0.13f) + 0.5f * n3(x * 0.4f, 1, z * 0.4f) + 0.35f * smooth(14, 30, Math.abs(z - Canyon.centre(x)));
+				if (drift < 0.02f + 0.4f * rand(i, 6, c[0])) continue;
+				float y = canyon.ground(x, Canyon.floorHeight(x) + 12, z);
+				if (y < Canyon.WATER - 0.4f) continue;
+				canyon.normal(x, y, z, n);
+				if (n.y < 0.62f) continue;
+				int o = count++ * 8;
+				float size = 0.05f + 0.3f * (float) Math.pow(rand(i, 8, c[1]), 5);
+				d[o] = x;
+				d[o + 1] = y + size * 0.1f;
+				d[o + 2] = z;
+				d[o + 3] = size;
+				d[o + 4] = rand(i, 3, c[0]) * 6.28f;
+				d[o + 5] = occlusion(x, y + 0.6f, z, n);
+				d[o + 6] = canyon.sunlight(x, y + 0.5f, z, 1);
+				d[o + 7] = rand(i, 4, c[1]);
+				ySum += y;
+			}
+			return new Grass(d, count, c[0] + cell / 2f, count == 0 ? 0 : ySum / count, c[1] + cell / 2f, cell * 0.8f);
+		}).toList().forEach(g -> { if (g.count > 0) pebbles.add(g); });
 	}
 
 	private void scatterGrass() {
@@ -227,10 +274,10 @@ public final class Baked {
 		for (int x = -40; x < 440; x += cell) for (int z = -80; z < 80; z += cell) cells.add(new int[] {x, z});
 		cells.parallelStream().map(c -> {
 			Vector3f n = new Vector3f();
-			float[] d = new float[760 * 8];
+			float[] d = new float[1300 * 8];
 			int count = 0;
 			float ySum = 0;
-			for (int i = 0; i < 1500 && count < 760; i++) {
+			for (int i = 0; i < 2600 && count < 1300; i++) {
 				float x = c[0] + rand(i, c[0], c[1]) * cell, z = c[1] + rand(i, c[1], c[0] + 7) * cell;
 				if (Math.abs(z - Canyon.centre(x)) > 34) continue;
 				float patch = n3(x * 0.09f, 3, z * 0.09f) + 0.45f * n3(x * 0.31f, 9, z * 0.31f);

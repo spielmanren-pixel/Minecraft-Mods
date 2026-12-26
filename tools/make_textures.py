@@ -62,12 +62,13 @@ def material(name, asset, tint, sat, gain):
     a = np.asarray(Image.open(tex(asset, "arm")).convert("RGB"), np.float32) / 255
     lin = d ** 2.2; g = lin.mean(-1, keepdims=True)
     lin = (g + (lin - g) * sat) * np.array(tint) * gain
-    Image.fromarray((np.clip(lin, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(f"{out}/{name}_albedo.jpg", quality=90)
+    Image.fromarray((np.clip(lin, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(f"{out}/{name}_albedo.jpg", quality=88)
     # normal.xy in RG, roughness in B, occlusion multiplied into albedo-independent slot via PNG alpha is too big: pack ao*rough
-    Image.fromarray((np.dstack([n[..., 0], n[..., 1], a[..., 1] * 0.5 + a[..., 0] * 0.5]) * 255).astype(np.uint8)).save(f"{out}/{name}_normal.jpg", quality=93, subsampling=0)
+    Image.fromarray((np.dstack([n[..., 0], n[..., 1], a[..., 1] * 0.5 + a[..., 0] * 0.5]) * 255).astype(np.uint8)).save(f"{out}/{name}_normal.jpg", quality=90, subsampling=0)
     print(name, "mean albedo", lin.mean((0, 1)))
-material("rock", "rock_face_03", (0.92, 0.95, 1.08), 0.55, 0.62)
-material("ground", "coast_sand_rocks_02", (1.0, 1.0, 0.95), 0.9, 1.0)
+material("cliff", "cliff_side", (1.0, 1.0, 1.04), 0.62, 0.92)
+material("gravel", "rocky_trail", (1.05, 0.98, 0.88), 0.9, 0.95)
+material("turf", "sparse_grass", (1.15, 1.0, 0.8), 0.8, 1.5)
 
 # --- Tiling noise: R/G/B = fbm at three scales -----------------------------------
 N = 256; rng = np.random.default_rng(7)

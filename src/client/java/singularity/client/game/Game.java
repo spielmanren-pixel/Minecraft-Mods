@@ -1,7 +1,7 @@
 package singularity.client.game;
 
-import static singularity.client.world.Noise.lerp;
-import static singularity.client.world.Noise.smooth;
+import static singularity.world.Noise.lerp;
+import static singularity.world.Noise.smooth;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import java.util.ArrayList;
@@ -15,12 +15,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import singularity.Foe;
 import singularity.Net;
 import singularity.Singularity;
+import singularity.Walker;
 import singularity.client.render.Renderer;
 import singularity.client.render.Scene;
 import singularity.client.world.Baked;
-import singularity.client.world.Canyon;
+import singularity.world.Canyon;
 
 /** The experience itself, run once per frame in place of the game's world rendering. */
 public final class Game implements Rocks.Events {
@@ -38,29 +40,39 @@ public final class Game implements Rocks.Events {
 	public Rocks rocks;
 	private Director director;
 	public Hero hero;
+	public Foes foes;
 	private final Map<Integer, Remote> remotes = new HashMap<>();
 	private final List<float[]> holes = new ArrayList<>(); // xyz, strength, owner, age
 
 	/** Shared clock in seconds, negative until the opening starts. */
 	public float clock = -1;
 	private boolean readySent, controlling, dropped;
-	public int monoliths;
+	/** Even while travelling, odd while a fight is on; 8 once the gate is open. */
+	public int stage;
+	/** Seconds since the stage last changed. */
+	public float stageAge = 99;
 	public float finale = -1, slowUntil = -1;
-	private final float[] woken = {-1, -1, -1};
+	/** Swing of each bell, and how hard it is still swinging. */
+	private final float[] swing = new float[3];
+	private final List<float[]> rings = new ArrayList<>(); // xyz, radius of each stomp's wave
+	private float guard, pain, birds;
 	private float gateAge = -1;
 	private boolean skipped;
 	private float skipHeld;
 	public float played, holeCooldown, slowCooldown, waveCooldown;
 	private long lastFrame;
+	/** Tests raise this to play long stretches without drawing each frame. */
+	public static int drawEvery = 1;
+	private int frames;
 	private static final float FIXED_STEP = Float.parseFloat(System.getProperty("singularity.step", "0"));
 	private float poseTimer, dt;
 	private final boolean[] down = new boolean[8], hit = new boolean[8];
 	private final Vector3f camera = new Vector3f(), pivot = new Vector3f();
 	private float zoom = 3.4f, fov = 62, blend = 1, moan = 20;
 
-	private float scale = Float.parseFloat(System.getProperty("singularity.scale", "0.75"));
+	private float scale = Float.parseFloat(System.getProperty("singularity.scale", "0.62"));
 	private final boolean fixedScale = System.getProperty("singularity.scale") != null;
-	private float ceiling = 1, slowFrames, fastFrames;
+	private float ceiling = 0.85f, slowFrames, fastFrames;
 	public float frameMs = 16;
 
 	private static final class Remote {
@@ -105,14 +117,13 @@ public final class Game implements Rocks.Events {
 			if (clock < 0 && s.clock() > Director.END) skipped = dropped = true;
 			clock = s.clock();
 		} else clock += (s.clock() - clock) * 0.15f;
-		if (s.monoliths() != monoliths) {
-			for (int i = 0; i < 3; i++) {
-				boolean on = (s.monoliths() >> i & 1) != 0, was = (monoliths >> i & 1) != 0;
-				if (on && !was && world != null) wake(i);
-				if (!on) woken[i] = -1;
-			}
-			monoliths = s.monoliths();
-			if (monoliths != 7) gateAge = -1;
+		if (s.stage() != stage) {
+			boolean onward = s.stage() == stage + 1;
+			stage = s.stage();
+			stageAge = onward ? 0 : 99;
+			if (onward && stage % 2 == 0 && stage < 8) audio.once("grab", 0.7f, 0.6f);
+			if (stage != 8) gateAge = -1;
+			if (stage == 0 && foes != null) foes.clear();
 		}
 		if (finale >= 0 && s.finale() < 0) backToLedge();
 		if (s.finale() >= 0 && finale < 0) audio.bed("finale", 1, false, 1);
@@ -133,6 +144,10 @@ public final class Game implements Rocks.Events {
 		r.aimPitch = p.aimPitch();
 		r.flags = p.flags();
 		r.silence = 0;
+	}
+
+	public void creatures(Net.Creatures c) {
+		if (foes != null) foes.update(c, camera);
 	}
 
 	public void act(Net.Act a) {
@@ -165,14 +180,13 @@ public final class Game implements Rocks.Events {
 			case Net.Act.TEAR -> {
 				if (rocks.tear(a.target(), p, a.player()) == null) return;
 				fx.dust(p, 26, 3);
-				fx.sparks(p, 24, 3.4f, 0.9f, 0.5f, 0.3f);
 				fx.shake(0.35f, p.distance(camera));
 				audio.at("tear", p, camera, 0.9f, 1, 22);
 			}
 			case Net.Act.GRAB -> {
 				if (rock == null) return;
 				rocks.grab(rock, a.player());
-				fx.inhale(rock.pos, 30, 1.6f, 0.6f, 1.5f, 3.2f);
+				fx.dust(rock.pos, 6, 1);
 				audio.at("grab", rock.pos, camera, 0.8f, 1, 20);
 			}
 			case Net.Act.THROW -> {
@@ -180,11 +194,32 @@ public final class Game implements Rocks.Events {
 				rock.owner = a.player();
 				rocks.launch(rock, p, d);
 				if (f != null) f.cast = 1;
-				fx.wave(p, 0.12f);
-				fx.inhale(p, 24, 1.2f, 0.8f, 1.9f, 4);
+				fx.dust(p, 5, 1.2f);
 				audio.at("throw", p, camera, 0.9f, 1, 24);
 			}
 			case Net.Act.REST -> rocks.settle(a.target(), p);
+			case Net.Act.KILLED -> foes.killed(a.target(), p, d, camera);
+			case Net.Act.SPIT -> rocks.spit(a.target(), p, d);
+			case Net.Act.BURST -> {
+				if (a.target() >= 0 && a.target() < 7) foes.burst(a.target(), a.a() > 1, camera);
+			}
+			case Net.Act.STOMP -> {
+				rings.add(new float[] {p.x, p.y, p.z, 1.5f});
+				fx.dust(p, 40, 6);
+				fx.shake(0.95f, p.distance(camera) * 0.5f);
+				audio.at("impact", p, camera, 1, 0.75f, 60);
+				Vector3f me = hero.figure.pos;
+				if (Math.hypot(me.x - p.x, me.z - p.z) < 2.9f && Math.abs(me.y - p.y) < 5) wound(2, p, 13);
+			}
+			case Net.Act.RETURN -> {
+				if (mc.player == null || a.target() != mc.player.getId()) return;
+				hero.reset(p);
+				pain = 0;
+				guard = 1.5f;
+				played = Math.min(played, 1.6f);
+				blend = 0;
+				scene.cut = true;
+			}
 			case Net.Act.HOLE -> {
 				holes.add(new float[] {p.x, p.y, p.z, 0, a.player(), 0});
 				if (f != null) f.cast = 1;
@@ -194,7 +229,6 @@ public final class Game implements Rocks.Events {
 				float power = Math.clamp(d.x, 0.2f, 1f);
 				fx.wave(p, power);
 				fx.dust(p, 50, 5 * power + 2);
-				fx.sparks(p, 50, 5 * power, 3, 1.3f, 0.5f);
 				fx.shake(0.9f * power, p.distance(camera));
 				audio.at("impact", p, camera, 0.6f + 0.4f * power, 1.15f - 0.2f * power, 30);
 				if (f != null) f.squash = 1;
@@ -210,7 +244,7 @@ public final class Game implements Rocks.Events {
 			}
 			case Net.Act.DASH -> {
 				fx.wave(p, 0.08f);
-				for (int i = 0; i < 14; i++) fx.add(p.x, p.y + 0.3f + i * 0.09f, p.z, d.x * 3, d.y * 3, d.z * 3, 0.4f, 0.02f, 0, 0, 0.8f, 1.7f, 3.6f);
+				fx.dust(p, 8, 2);
 				audio.at("dash", p, camera, 0.7f, 1, 16);
 			}
 			case Net.Act.SLOW -> audio.once("slow", 0.9f, 1);
@@ -223,7 +257,7 @@ public final class Game implements Rocks.Events {
 		float p = Math.min(1, speed / 26);
 		fx.dust(r.pos, (int) (6 + 26 * p), 1 + 4 * p);
 		if (p > 0.35f) {
-			fx.sparks(r.pos, (int) (40 * p), 5 * p, 2.4f, 1.1f, 0.5f);
+			fx.sparks(r.pos, (int) (12 * p), 5 * p, 1.1f, 0.6f, 0.3f);
 			fx.shake(0.5f * p, r.pos.distance(camera));
 		}
 		audio.at("rock", r.pos, camera, 0.25f + 0.75f * p, 1.25f - 0.35f * p * r.scale, 22);
@@ -237,19 +271,108 @@ public final class Game implements Rocks.Events {
 	}
 
 	@Override
-	public void monolith(Rocks.Rock r, int index) {
-		if ((monoliths >> index & 1) == 0 && mc.player != null && r.owner == mc.player.getId()) {
-			ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.MONOLITH, index, r.pos.x, r.pos.y, r.pos.z, 0, 0, 0));
+	public void bell(Rocks.Rock r, int i) {
+		float speed = r.vel.length();
+		swing[i] = Math.min(1.2f, swing[i] + speed / 40);
+		Vector3f at = new Vector3f(world.bells[i]).add(0, Rocks.BELL_HEIGHT, 0);
+		audio.at("bell", at, camera, Math.min(1, 0.35f + speed / 50), 1.12f - i * 0.1f, 110);
+		if (speed > 20) fx.wave(at, 0.5f);
+		if (stage == i * 2 && mc.player != null && r.owner == mc.player.getId()) {
+			ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.BELL, i, 0, 0, 0, 0, 0, 0));
 		}
 	}
 
-	private void wake(int i) {
-		woken[i] = 0;
-		Vector3f at = new Vector3f(world.monoliths[i]).add(0, 4, 0);
-		fx.wave(at, 1);
-		fx.sparks(at, 160, 9, 0.8f, 2, 4.5f);
-		fx.shake(0.9f, at.distance(camera) * 0.4f);
-		audio.at("monolith", at, camera, 1, 1 + i * 0.122f, 120);
+	@Override
+	public void shatter(Rocks.Rock r) {
+		float p = Math.min(1, r.vel.length() / 26);
+		fx.dust(r.pos, 12, 2 + 2 * p);
+		audio.at("rock", r.pos, camera, 0.4f + 0.5f * p, 1.2f - 0.25f * r.scale, 24);
+		if (r.owner == Rocks.HOSTILE && hero.figure.pos.distance(r.pos) < 1.4f + r.scale) wound(1, r.pos, 8);
+	}
+
+	@Override
+	public boolean strike(Rocks.Rock r) {
+		float size = r.scale * 0.72f;
+		if (r.owner == Rocks.HOSTILE) return !hero.figure.dashing && new Vector3f(hero.figure.pos).add(0, 1, 0).distance(r.pos) < 0.75f + size;
+		boolean mine = mc.player != null && r.owner == mc.player.getId();
+		float speed = r.vel.length();
+		if (speed < 7) return false;
+		Foes.View v = foes.touched(r.pos, size);
+		if (v != null) {
+			boolean shield = v.kind == Foe.SHELLBACK && v.state != Foe.STUNNED && (r.vel.x * Math.sin(v.yaw) + r.vel.z * Math.cos(v.yaw)) / speed < 0.25;
+			if (shield) {
+				audio.at("horn", r.pos, camera, 0.8f, 0.8f, 26);
+				fx.sparks(r.pos, 14, 4, 1.4f, 0.8f, 0.4f);
+			} else foes.splash(r.pos, 14);
+			if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.HIT, v.id, r.pos.x, r.pos.y, r.pos.z, r.vel.x, r.vel.y, r.vel.z));
+			fx.shake(0.15f, 0);
+			return true;
+		}
+		int part = foes.soft(r.pos, size);
+		if (part < 0) return false;
+		if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.SAC, part, 0, 0, 0, 0, 0, 0));
+		return true;
+	}
+
+	/** Something got through. The server keeps count; this client decides whether it was touched at all. */
+	private void wound(int amount, Vector3f from, float knock) {
+		if (guard > 0 || hero.figure.dashing || down() > 0 || !controlling) return;
+		guard = 1;
+		pain = 1;
+		hero.knock(from, knock);
+		fx.shake(0.7f, 0);
+		audio.once("hurt", 0.9f, 1);
+		ClientPlayNetworking.send(new Net.Act(0, Net.Act.HURT, amount, 0, 0, 0, 0, 0, 0));
+	}
+
+	/** True when a wave along the ground is about to arrive. */
+	public boolean waveAhead() {
+		for (float[] w : rings) {
+			float d = (float) Math.hypot(hero.figure.pos.x - w[0], hero.figure.pos.z - w[2]) - w[3];
+			if (d > 0.6f && d < 4) return true;
+		}
+		return false;
+	}
+
+	/** Seconds until this player is back up, or 0. */
+	public float down() {
+		Net.Life l = foes == null || mc.player == null ? null : foes.lives.get(mc.player.getId());
+		return l == null ? 0 : l.down();
+	}
+
+	public int health() {
+		Net.Life l = foes == null || mc.player == null ? null : foes.lives.get(mc.player.getId());
+		return l == null ? 5 : l.health();
+	}
+
+	/** Everything alive that can hurt the player just by touching them. */
+	private void dangers(float d) {
+		guard -= d;
+		pain = Math.max(0, pain - dt * 1.3f);
+		Vector3f chest = new Vector3f(hero.figure.pos).add(0, 0.95f, 0);
+		for (Foes.View v : foes.all.values()) {
+			if (v.state != Foe.ATTACK) continue;
+			float reach = v.kind == Foe.CRAWLER ? 1.05f : 1.75f;
+			if (v.pos.distance(chest) < reach) wound(v.kind == Foe.CRAWLER ? 1 : 2, v.pos, v.kind == Foe.CRAWLER ? 7 : 15);
+		}
+		for (int i = rings.size() - 1; i >= 0; i--) {
+			float[] w = rings.get(i);
+			w[3] += Walker.WAVE_SPEED * d;
+			if (w[3] > Walker.WAVE_REACH) {
+				rings.remove(i);
+				continue;
+			}
+			float fade = 1 - w[3] / Walker.WAVE_REACH;
+			scene.shock(w[0], w[1], w[2], w[3]);
+			int puffs = (int) (d * 60 * 9 + Math.random());
+			for (int n = 0; n < puffs; n++) {
+				double a = Math.random() * Math.PI * 2;
+				float x = w[0] + (float) Math.cos(a) * w[3], z = w[2] + (float) Math.sin(a) * w[3], y = canyon.ground(x, w[1] + 4, z);
+				fx.add(x, y + 0.2f, z, (float) Math.cos(a) * 6, 1.5f + 2 * fade, (float) Math.sin(a) * 6, 0.7f, 0.35f + 0.5f * fade, 0.9f, 1, 0.34f, 0.25f, 0.17f);
+			}
+			float away = (float) Math.hypot(hero.figure.pos.x - w[0], hero.figure.pos.z - w[2]);
+			if (Math.abs(away - w[3]) < 0.8f && hero.figure.pos.y < canyon.ground(hero.figure.pos.x, w[1] + 4, hero.figure.pos.z) + 0.55f) wound(1, new Vector3f(w[0], w[1], w[2]), 9);
+		}
 	}
 
 	private void backToLedge() {
@@ -274,8 +397,9 @@ public final class Game implements Rocks.Events {
 		players.sort(Comparator.comparingInt(AbstractClientPlayer::getId));
 		List<Figure> out = new ArrayList<>();
 		for (AbstractClientPlayer p : players) {
-			if (p == mc.player) out.add(hero.figure);
-			else out.add(remotes.computeIfAbsent(p.getId(), Remote::new).figure);
+			Figure f = p == mc.player ? hero.figure : remotes.computeIfAbsent(p.getId(), Remote::new).figure;
+			f.dye = out.size() & 3;
+			out.add(f);
 		}
 		return out;
 	}
@@ -315,7 +439,7 @@ public final class Game implements Rocks.Events {
 		else if (clock < Director.END && !skipped) opening();
 		else if (finale >= 0) ending();
 		else play();
-		renderer.render(scene, main);
+		if (frames++ % drawEvery == 0) renderer.render(scene, main);
 	}
 
 	private void begin() {
@@ -325,10 +449,15 @@ public final class Game implements Rocks.Events {
 		rocks = new Rocks(world);
 		director = new Director(canyon);
 		hero = new Hero(mc.player.getId(), canyon);
-		hero.reset(director.slot(slotOf(mc.player.getId())));
+		foes = new Foes(canyon, fx, audio);
+		hero.reset(start());
 		mc.player.setYRot(-90);
 		mc.player.setXRot(4);
-		for (int i = 0; i < 3; i++) if ((monoliths >> i & 1) != 0) woken[i] = 9;
+	}
+
+	/** Side by side on the ledge, or wherever the journey had got to. */
+	private Vector3f start() {
+		return stage < 1 ? director.slot(slotOf(mc.player.getId())) : canyon.checkpoint(stage);
 	}
 
 	/** Trades sharpness for smoothness: drops resolution quickly when frames run long, climbs back carefully. */
@@ -342,15 +471,15 @@ public final class Game implements Rocks.Events {
 			slowFrames = Math.max(0, slowFrames - real * 1.5f);
 			fastFrames += real;
 		}
-		if (slowFrames > 0.45f && scale > 0.42f) {
-			if (fastFrames == 0) ceiling = Math.max(0.42f, scale - 0.02f);
-			scale = Math.max(0.42f, scale - (frameMs > goal * 1500 ? 0.12f : 0.06f));
+		if (slowFrames > 0.5f && scale > 0.4f) {
+			if (fastFrames == 0) ceiling = Math.max(0.4f, scale - 0.02f);
+			scale = Math.max(0.4f, scale - (frameMs > goal * 1500 ? 0.1f : 0.04f));
 			slowFrames = 0;
 		} else if (fastFrames > 3 && scale < ceiling - 0.03f) {
 			scale = Math.min(ceiling, scale + 0.04f);
 			fastFrames = 0;
 		} else if (fastFrames > 25) {
-			ceiling = Math.min(1, ceiling + 0.08f);
+			ceiling = Math.min(0.85f, ceiling + 0.06f);
 			fastFrames = 0;
 		}
 	}
@@ -404,7 +533,7 @@ public final class Game implements Rocks.Events {
 		if (skipHeld > 1) {
 			skipped = true;
 			audio.bed("opening", 0, false, 0.12f);
-			hero.reset(director.slot(slotOf(mc.player.getId())));
+			hero.reset(start());
 			fx.clear();
 			return;
 		}
@@ -455,7 +584,9 @@ public final class Game implements Rocks.Events {
 			controlling = true;
 			if (dropped) {
 				dropped = false;
-				hero.figure.pos.y += 95;
+				hero.reset(start());
+				hero.figure.grounded = false;
+				hero.figure.pos.y += 60;
 				hero.figure.slamming = true;
 				hero.figure.vel.set(0, -45, 0);
 			}
@@ -463,6 +594,7 @@ public final class Game implements Rocks.Events {
 			hero.figure.act = Figure.Act.MOVE;
 		}
 		played += dt;
+		stageAge += dt;
 		float slow = smooth(slowUntil, slowUntil - 0.7f, clock) * (clock < slowUntil ? 1 : 0);
 		float simDt = dt * (1 - 0.76f * slow), selfDt = dt * (1 - 0.42f * slow);
 		scene.time = clock;
@@ -475,6 +607,13 @@ public final class Game implements Rocks.Events {
 		Figure me = hero.figure;
 		me.aimHeading = -(float) Math.toRadians(mc.player.getYRot());
 		me.aimPitch = -(float) Math.toRadians(mc.player.getXRot());
+		float fallen = down();
+		hero.draught = stage >= 3;
+		if (fallen > 0) {
+			hero.reeling = 0.1f;
+			me.gliding = me.slamming = false;
+		}
+		me.act = fallen > 0 && me.grounded ? Figure.Act.KNEEL : Figure.Act.MOVE;
 		control(selfDt);
 		me.ao = lerp(me.ao, world.occlusion(me.pos.x, me.pos.y + 1, me.pos.z, new Vector3f(0, 1, 0)), Math.min(1, dt * 3));
 		me.sun = lerp(me.sun, canyon.sunlight(me.pos.x, me.pos.y + 1.2f, me.pos.z, 1), Math.min(1, dt * 7));
@@ -484,8 +623,14 @@ public final class Game implements Rocks.Events {
 			audio.once(wet ? "splash" : "step", 0.16f + 0.02f * me.speed(), 0.9f + 0.2f * (float) Math.random());
 			if (me.speed() > 9) fx.dust(me.pos, 2, 0.5f);
 		}
+		cast();
 		view();
+		adjust();
 		me.draw(scene, 0);
+		foes.step(dt);
+		dangers(simDt);
+		scene.hurt = Math.max(pain, 0.45f * smooth(2.2f, 0.8f, health()) * (0.8f + 0.2f * (float) Math.sin(clock * 5)));
+		scene.black = Math.max(scene.black, fallen > 0 ? smooth(1.4f, 0.3f, fallen) : 1 - smooth(0, 0.8f, played < 1.7f && stage > 0 ? played : 9));
 		for (var e : remotes.entrySet()) other(e.getValue(), simDt);
 
 		for (int i = holes.size() - 1; i >= 0; i--) hole(holes.get(i), i, simDt);
@@ -498,7 +643,7 @@ public final class Game implements Rocks.Events {
 		sendPose();
 		ambience(slow);
 
-		if (monoliths == 7 && me.pos.distance(Canyon.GATE_X, Canyon.GATE_Y, Canyon.centre(Canyon.GATE_X)) < 30 && gateAge > 3) {
+		if (stage == 8 && me.pos.distance(Canyon.GATE_X, Canyon.GATE_Y, Canyon.centre(Canyon.GATE_X)) < 30 && gateAge > 3) {
 			ClientPlayNetworking.send(new Net.Act(0, Net.Act.GATE, 0, 0, 0, 0, 0, 0, 0));
 			gateAge = 3;
 		}
@@ -516,6 +661,12 @@ public final class Game implements Rocks.Events {
 		float fwd = free ? (o.keyUp.isDown() ? 1 : 0) - (o.keyDown.isDown() ? 1 : 0) : 0, side = free ? (o.keyRight.isDown() ? 1 : 0) - (o.keyLeft.isDown() ? 1 : 0) : 0;
 		float cp = (float) Math.cos(me.aimPitch);
 		Vector3f aim = new Vector3f((float) Math.sin(me.aimHeading) * cp, (float) Math.sin(me.aimPitch), (float) Math.cos(me.aimHeading) * cp);
+		if (down() > 0) {
+			Rocks.Rock dropped = held();
+			if (dropped != null) send(Net.Act.THROW, dropped.id, dropped.pos, new Vector3f());
+			hero.step(d, 0, 0, false, false, false);
+			return;
+		}
 		if (hit[SHIFT]) {
 			if (!me.grounded && aim.y < -0.5f) me.slamming = true;
 			else if (hero.dash(fwd, side, aim)) send(Net.Act.DASH, 0, me.pos, new Vector3f(me.vel).mul(0.1f));
@@ -526,6 +677,7 @@ public final class Game implements Rocks.Events {
 			fx.dust(me.pos, 10, 2);
 			audio.once("dash", 0.4f, 1.3f);
 		}
+		if (power > 0 && stage < 6) power = 0.45f;
 		if (power > 0) send(Net.Act.SLAM, 0, me.pos, new Vector3f(power, 0, 0));
 
 		Rocks.Rock mine = held();
@@ -544,8 +696,9 @@ public final class Game implements Rocks.Events {
 		if (hit[ATTACK]) {
 			if (mine != null) {
 				float t = canyon.raycast(camera.x, camera.y, camera.z, aim.x, aim.y, aim.z, 140);
-				for (Vector3f m : world.monoliths) t = Math.min(t, pillar(m, aim, t));
-				Vector3f to = new Vector3f(camera).fma(t, aim), v = to.sub(mine.pos, new Vector3f());
+				Vector3f to = foes.target(camera, aim, 48);
+				if (to == null) to = new Vector3f(camera).fma(bellAhead(aim, t), aim);
+				Vector3f v = to.sub(mine.pos, new Vector3f());
 				float speed = 48, time = v.length() / speed;
 				v.normalize(speed).add(0, 7.5f * time, 0); // aim high enough to arrive on the crosshair
 				send(Net.Act.THROW, mine.id, mine.pos, v);
@@ -555,24 +708,25 @@ public final class Game implements Rocks.Events {
 				send(Net.Act.SLAM, 0, me.pos, new Vector3f(0.45f, 0, 0));
 			}
 		}
-		if (hit[HOLE] && holeCooldown <= 0) {
+		if (hit[HOLE] && holeCooldown <= 0 && stage >= 2) {
 			holeCooldown = 9;
 			float t = Math.max(5, canyon.raycast(camera.x, camera.y, camera.z, aim.x, aim.y, aim.z, 26) - 3.5f);
 			send(Net.Act.HOLE, 0, new Vector3f(camera).fma(t, aim).add(0, 1, 0), aim);
 		}
-		if (hit[SLOW] && slowCooldown <= 0 && clock > slowUntil) {
+		if (hit[SLOW] && stage >= 4 && slowCooldown <= 0 && clock > slowUntil) {
 			slowCooldown = 12;
 			send(Net.Act.SLOW, 0, me.pos, aim);
 		}
 	}
 
-	/** Distance along the crosshair to a monolith, or the given maximum. */
-	private float pillar(Vector3f m, Vector3f aim, float max) {
-		float dx = m.x - camera.x, dz = m.z - camera.z, l = aim.x * aim.x + aim.z * aim.z;
-		if (l < 0.01f) return max;
-		float t = (dx * aim.x + dz * aim.z) / l, y = camera.y + aim.y * t;
-		float miss = (float) Math.hypot(camera.x + aim.x * t - m.x, camera.z + aim.z * t - m.z);
-		return t > 0 && miss < 2.2f && y > m.y - 1 && y < m.y + 10.5f ? t : max;
+	/** Distance along the crosshair to a bell, or the given maximum. */
+	private float bellAhead(Vector3f aim, float max) {
+		for (Vector3f b : world.bells) {
+			Vector3f d = new Vector3f(b).add(0, Rocks.BELL_HEIGHT, 0).sub(camera);
+			float t = d.dot(aim);
+			if (t > 0 && t < max && d.lengthSquared() - t * t < 2.6f) max = t;
+		}
+		return max;
 	}
 
 	private void hole(float[] h, int index, float d) {
@@ -629,7 +783,7 @@ public final class Game implements Rocks.Events {
 
 	private void sendPose() {
 		poseTimer -= dt;
-		if (poseTimer > 0 || remotes.isEmpty() && mc.level.players().size() < 2) return;
+		if (poseTimer > 0) return;
 		poseTimer = 0.05f;
 		Figure f = hero.figure;
 		int flags = (f.grounded ? Net.Pose.GROUNDED : 0) | (f.holding ? Net.Pose.HOLDING : 0) | (f.gliding ? Net.Pose.GLIDING : 0)
@@ -662,6 +816,7 @@ public final class Game implements Rocks.Events {
 				aim.lerp(new Vector3f(me.pos).add(0, 1.2f, 0).sub(eye).normalize(), b).normalize();
 			}
 		}
+		if (eye.y < Canyon.WATER + 0.3f && canyon.density(eye.x, Canyon.WATER + 0.3f, eye.z) < 0) eye.y = Canyon.WATER + 0.3f;
 		fov = lerp(fov, 62 + 16 * fast + (me.holding ? -4 : 0), Math.min(1, dt * 5));
 		camera.set(eye);
 		scene.camera.set(eye);
@@ -669,6 +824,20 @@ public final class Game implements Rocks.Events {
 		scene.fov = fov;
 		scene.speed = 0.55f * smooth(16, 34, me.vel.length());
 		scene.aberration = 0.5f * scene.slow;
+	}
+
+	private float openness = 1;
+
+	/** Eyes get used to the dark at the bottom of the canyon. */
+	private void adjust() {
+		float lit = 0;
+		for (int i = 0; i < 5; i++) {
+			float t = i * i * 2.2f;
+			float x = pivot.x + scene.forward.x * t, z = pivot.z + scene.forward.z * t;
+			lit += canyon.sunlight(x, canyon.ground(x, pivot.y + 3, z) + 1, z, 1) / 5;
+		}
+		openness = played < 0.2f ? lit : lerp(openness, lit, Math.min(1, dt * 0.9f));
+		scene.exposure = lerp(1.75f, 1, smooth(0, 0.75f, openness));
 	}
 
 	private float clear(Vector3f from, Vector3f dir, float max) {
@@ -681,14 +850,16 @@ public final class Game implements Rocks.Events {
 	private void applyShake() {
 		float a = fx.shake * fx.shake * 0.045f, t = clock * 17;
 		if (a < 1e-5f) return;
-		scene.forward.add(a * singularity.client.world.Noise.n3(t, 1, 3), a * singularity.client.world.Noise.n3(2, t, 5), a * singularity.client.world.Noise.n3(4, 6, t)).normalize();
+		scene.forward.add(a * singularity.world.Noise.n3(t, 1, 3), a * singularity.world.Noise.n3(2, t, 5), a * singularity.world.Noise.n3(4, 6, t)).normalize();
 	}
 
 	private void ambience(float slow) {
 		Figure me = hero.figure;
 		float fast = smooth(6, 34, me.vel.length());
 		audio.bed("wind", (0.16f + 0.6f * fast) * (1 - 0.6f * slow), true, 0.12f);
-		audio.bed("score", 0.5f * (1 - 0.7f * slow), true, 0.02f);
+		boolean fighting = stage % 2 == 1 || !foes.all.isEmpty();
+		audio.bed("score", (fighting ? 0.2f : 0.5f) * (1 - 0.7f * slow), true, 0.02f);
+		audio.bed("fight", fighting ? (stage % 2 == 1 ? 0.5f : 0.32f) * (1 - 0.6f * slow) : 0, true, fighting ? 0.05f : 0.015f);
 		if (Float.isNaN(moan)) moan = 40;
 		moan -= dt;
 		if (moan < 0) {
@@ -703,52 +874,91 @@ public final class Game implements Rocks.Events {
 	private void landscape() {
 		float t = clock;
 		for (int i = 0; i < 3; i++) {
-			Vector3f b = world.monoliths[i];
-			if (woken[i] >= 0) woken[i] += dt;
-			float on = woken[i] < 0 ? 0 : smooth(0, 0.6f, woken[i]);
-			m.translation(b).rotateY(1.2f + i).scale(1.05f);
-			scene.batch("monolith").add(m, 1, canyonSun(i, b), 0.13f + 0.07f * (float) Math.sin(t * 1.3f + i) + 1.3f * on, 0);
-			if (on > 0) {
-				float burst = 1 + 5 * (float) Math.exp(-woken[i] * 1.5f);
-				for (int n = 0; n < 5; n++) scene.particle(b.x, b.y + 9 + n * 46, b.z, 0.35f + n * 0.05f, 0, 60, 0, 0, 0.45f * burst, 1.15f * burst, 2.4f * burst, 0);
-				scene.light(b.x, b.y + 5, b.z, 26, 0.6f * burst, 1.5f * burst, 3 * burst);
-			} else if (b.distance(scene.camera) < 60) scene.light(b.x, b.y + 4, b.z, 9, 0.05f, 0.12f, 0.24f);
+			Vector3f b = world.bells[i];
+			swing[i] *= (float) Math.exp(-dt * 0.35f);
+			m.translation(b).rotateY(0.35f + i * 0.5f);
+			scene.batch("frame").add(m, 1, bellSun(i, b), 0, 2);
+			m.translate(0.02f, 6.95f, 0).rotateX(0.42f * swing[i] * (float) Math.sin(t * 2.3f) + 0.012f * (float) Math.sin(t * 0.7f + i));
+			scene.batch("bell").add(m, 1, bellSun(i, b), 0, 1);
 		}
+		if (stage >= 3) draught(t);
+		if (finale < 0) flock(t);
 		gate(t);
-		strider(t);
+		if (stage < 7 && !foes.bossDead) strider(t);
+		scene.shadowFocus.set(hero.figure.pos).fma(5, new Vector3f(scene.forward).setComponent(1, 0));
+		scene.body.set(hero.figure.pos);
+		scene.bodyShown = true;
+		foes.draw(scene);
+		if (foes.boss != null) {
+			scene.farFocus.set(foes.boss.x(), foes.boss.y() - 6, foes.boss.z());
+			scene.shadowReach = 46;
+		}
 	}
 
-	private final float[] monolithSun = {-1, -1, -1};
+	private final float[] bellSun = {-1, -1, -1};
 
-	private float canyonSun(int i, Vector3f b) {
-		if (monolithSun[i] < 0) monolithSun[i] = canyon.sunlight(b.x, b.y + 6, b.z, 4);
-		return monolithSun[i];
+	private float bellSun(int i, Vector3f b) {
+		if (bellSun[i] < 0) bellSun[i] = canyon.sunlight(b.x, b.y + 6, b.z, 4);
+		return bellSun[i];
+	}
+
+	/** Dust carried up beside the second bell's pillar. */
+	private void draught(float t) {
+		float z = Canyon.draughtZ();
+		if (Math.hypot(scene.camera.x - Canyon.DRAUGHT_X, scene.camera.z - z) > 90) return;
+		for (int i = 0; i < 70; i++) {
+			float q = (i * 0.618f + t * (0.13f + 0.05f * (i % 3))) % 1, a = i * 2.4f + t * 1.1f + q * 4, r = 1.5f + 5 * ((i * 0.37f) % 1);
+			float fade = q * (1 - q) * 4, y = 64 + q * (Canyon.DRAUGHT_TOP - 62);
+			float x = Canyon.DRAUGHT_X + (float) Math.cos(a) * r, zz = z + (float) Math.sin(a) * r;
+			if (i % 4 == 0) scene.particle(x, y, zz, 1.7f, 0, 0, 0, 1, 0.075f * fade, 0.056f * fade, 0.042f * fade, 0.12f * fade);
+			else scene.particle(x, y, zz, 0.02f, 0, 0.7f, 0, 0, 0.34f * fade, 0.25f * fade, 0.17f * fade, 0);
+		}
+	}
+
+	private final Vector3f flock = new Vector3f();
+
+	/** Birds circle over wherever the journey goes next. */
+	private void flock(float t) {
+		int next = stage / 2;
+		Vector3f to = next < 3 ? new Vector3f(world.bells[next]).add(0, 19, 0) : new Vector3f(next == 3 ? Canyon.ARENA_X : Canyon.GATE_X - 14, 101, Canyon.centre(Canyon.ARENA_X));
+		if (birds == 0 || flock.distance(to) > 250) flock.set(to);
+		birds += dt;
+		flock.lerp(to, Math.min(1, dt * 0.25f));
+		for (int i = 0; i < 11; i++) {
+			float rate = 0.42f + 0.05f * (i % 4), a = i * 2.1f + t * rate, r = 7 + 1.1f * i % 7 + 2 * (float) Math.sin(t * 0.3f + i);
+			float x = flock.x + (float) Math.cos(a) * r, y = flock.y + 2.2f * (float) Math.sin(i * 1.7f + t * 0.23f) + i % 5, z = flock.z + (float) Math.sin(a) * r;
+			// Beats a few times, then holds still for a while.
+			float beat = Math.max(0, (float) Math.sin(t * 0.8f + i * 2.7f)), flap = 0.18f + 0.65f * beat * (float) Math.sin(t * 11 + i);
+			for (int w = -1; w <= 1; w += 2) {
+				m.translation(x, y, z).rotateY(-a).rotateZ(-0.35f).rotateZ(w * flap).scale(w * 0.95f, 1, 0.95f);
+				scene.batch("wing").add(m, 1, 1, 0, 0);
+			}
+		}
 	}
 
 	private void gate(float t) {
 		float z = Canyon.centre(Canyon.GATE_X);
-		if (monoliths == 7) {
+		if (stage == 8) {
 			if (gateAge < 0) audio.once("gate", 1, 1);
 			gateAge = Math.max(0, gateAge) + dt;
 		}
 		float open = gateAge < 0 ? 0 : smooth(0.8f, 5, gateAge);
-		int lit = Integer.bitCount(monoliths);
 		for (int i = 0; i < 12; i++) {
 			float seed = i * 1.7f, loose = 1 - open;
-			float drift = loose * (4 + 3 * (float) Math.sin(seed * 3)), a = i * (float) Math.PI / 6 + t * lerp(0.004f, 0.10f, open);
+			float drift = loose * (4 + 3 * (float) Math.sin(seed * 3)), a = i * (float) Math.PI / 6 + t * lerp(0.004f, 0.06f, open);
 			float bob = loose * (float) Math.sin(t * 0.35f + seed) * 1.6f;
 			m.translation(Canyon.GATE_X + loose * 5 * (float) Math.sin(seed * 5), Canyon.GATE_Y + bob, z).rotateX(a).translate(0, 30 + drift, 0)
 				.rotateX(loose * 0.35f * (float) Math.sin(seed * 2 + t * 0.12f)).rotateY(loose * 0.6f * (float) Math.sin(seed + t * 0.09f));
-			scene.batch("gate").add(m, 1, 0.85f, 0.12f + (i < lit * 4 ? 0.7f : 0) + 1.6f * open, open > 0.5f ? 1 : 0);
+			scene.batch("rock/gate").add(m, 1, 0.9f, 0, i);
 		}
 		if (open > 0) {
 			float g = open * (finale >= 0 ? 1 + 0.25f * Math.max(0, clock - finale) : 1);
 			scene.lens(Canyon.GATE_X, Canyon.GATE_Y, z, 15 * open, 0.3f);
-			scene.light(Canyon.GATE_X - 6, Canyon.GATE_Y, z, 95, 4.5f * g, 2 * g, 0.8f * g);
-			for (int i = 0; i < 150; i++) {
+			scene.light(Canyon.GATE_X - 6, Canyon.GATE_Y, z, 95, 3.2f * g, 1.7f * g, 0.8f * g);
+			for (int i = 0; i < 110; i++) { // grit falling inward
 				float q = (i * 0.618f + t * 0.16f) % 1, a = i * 2.4f + t * 0.5f + (1 - q) * 3, r = 27 * (1 - q * 0.45f);
-				float sy = (float) Math.sin(a), sz = (float) Math.cos(a), f = g * q * (1 - q) * 7;
-				scene.particle(Canyon.GATE_X, Canyon.GATE_Y + sy * r, z + sz * r, 0.13f, 0, sz * 3.4f, -sy * 3.4f, 0, 2.4f * f, 1.05f * f, 0.4f * f, 0);
+				float sy = (float) Math.sin(a), sz = (float) Math.cos(a), f = g * q * (1 - q) * 4;
+				scene.particle(Canyon.GATE_X, Canyon.GATE_Y + sy * r, z + sz * r, 0.07f, 0, sz * 1.6f, -sy * 1.6f, 0, 1.5f * f, 0.85f * f, 0.45f * f, 0);
 			}
 		}
 		// Broken stone hanging in the air around it.
@@ -757,7 +967,7 @@ public final class Game implements Rocks.Events {
 			float fx = Canyon.GATE_X + 14 * (float) Math.sin(i * 7.1f), fy = Canyon.GATE_Y + 6 + (float) Math.sin(a) * r * 0.7f + (float) Math.sin(t * 0.2f + i) * 1.4f, fz = z + (float) Math.cos(a) * r;
 			if (fy < 66) continue;
 			m.translation(fx, fy, fz).rotateXYZ(i + t * 0.03f, i * 2 + t * 0.05f, i * 3).scale(1.6f + 3 * ((i * 0.618f) % 1));
-			scene.batch("rock/" + i % 6).add(m, 1, 0.9f, 0.1f + 0.5f * open, i);
+			scene.batch("rock/" + i % 6).add(m, 1, 0.9f, 0, i);
 		}
 	}
 
@@ -774,7 +984,7 @@ public final class Game implements Rocks.Events {
 		for (int i = -5; i <= 5; i++) base += (Canyon.height(x + i * 14, z - 70) + Canyon.height(x + i * 14, z + 70)) / 22;
 		float y = base + 48 + 1.6f * (float) Math.sin(cycle * 12.566f);
 		m.translation(x, y, z).rotateY((float) Math.PI / 2).rotateZ(0.03f * (float) Math.sin(cycle * 6.283f)).scale(size * 0.62f);
-		scene.batch("strider").add(m, 1, 1, 0.8f, 1);
+		scene.batch("strider").add(m, 1, 1, 0.5f, 0);
 		strider.set(x, y, z);
 		Vector3f hip = new Vector3f(), foot = new Vector3f(), pole = new Vector3f();
 		for (int i = 0; i < 6; i++) {
@@ -792,16 +1002,17 @@ public final class Game implements Rocks.Events {
 			foot.y = Canyon.height(foot.x, foot.z) + lift;
 			pole.set(along * 0.03f, 1.1f, side);
 			Figure.limb(hip, foot, 64, 68, pole, up, lo);
-			scene.batch("limb").add(up.scale(size * 0.8f, 6.4f, size * 0.8f), 1, 1, 0.5f, 1);
-			scene.batch("limb").add(lo.scale(size * 0.6f, 6.8f, size * 0.6f), 1, 1, 0.5f, 1);
+			scene.batch("limb").add(up.scale(size * 0.8f, 6.4f, size * 0.8f), 1, 1, 0, 0);
+			scene.batch("limb").add(lo.scale(size * 0.6f, 6.8f, size * 0.6f), 1, 1, 0, 0);
 		}
 	}
 
 	public boolean gateOpen() {
-		return monoliths == 7;
+		return stage == 8;
 	}
 
-	public Vector3f monolithAt(int i) {
-		return world.monoliths[i];
+	/** The bell itself, not the foot of its frame. */
+	public Vector3f bellAt(int i) {
+		return new Vector3f(world.bells[i]).add(0, Rocks.BELL_HEIGHT, 0);
 	}
 }

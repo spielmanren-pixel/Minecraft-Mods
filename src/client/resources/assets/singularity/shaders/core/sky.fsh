@@ -20,7 +20,7 @@ void main() {
     vec4 h = vec4(0.0, 0.0, 0.0, 1.0);
     float near = dot(dir, Hole.xyz);
     float cone = cos(min(1.4, 12.0 / max(Hole.w, 1.0)));
-    if (Hole.w > 0.0 && near > cone) h = traceHole(dir, 44);
+    if (Hole.w > 0.0 && near > cone) h = traceHole(dir, 34);
     float edge = Hole.w > 0.0 ? smoothstep(cone, mix(cone, 1.0, 0.25), near) : 0.0;
     dir = normalize(mix(view, dir, edge));
     vec3 col = skyColour(dir, 0.0);
@@ -32,5 +32,5 @@ void main() {
     col = mix(col, h.rgb + col * h.a, edge);
     col = mix(col, stormColour(view), storm());
 #endif
-    fragColor = vec4(col, 9000.0);
+    fragColor = vec4(col, 1.0);
 }

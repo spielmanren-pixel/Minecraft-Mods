@@ -20,6 +20,7 @@ public final class SingularityClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(Game::tick);
 		ClientPlayNetworking.registerGlobalReceiver(Net.Sync.TYPE, (p, c) -> with(g -> g.sync(p)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Pose.TYPE, (p, c) -> with(g -> g.pose(p)));
+		ClientPlayNetworking.registerGlobalReceiver(Net.Creatures.TYPE, (p, c) -> with(g -> g.creatures(p)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Act.TYPE, (p, c) -> with(g -> g.act(p)));
 	}
 

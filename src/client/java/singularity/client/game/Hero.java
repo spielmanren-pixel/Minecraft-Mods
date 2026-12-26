@@ -1,10 +1,10 @@
 package singularity.client.game;
 
-import static singularity.client.world.Noise.lerp;
-import static singularity.client.world.Noise.smooth;
+import static singularity.world.Noise.lerp;
+import static singularity.world.Noise.smooth;
 
 import org.joml.Vector3f;
-import singularity.client.world.Canyon;
+import singularity.world.Canyon;
 
 /** Movement for the local player: weighty on the ground, generous in the air. */
 public final class Hero {
@@ -12,6 +12,10 @@ public final class Hero {
 	private final Canyon canyon;
 	private float airTime, dashTime, dashCooldown, fallSpeed;
 	private int jumps;
+	/** The wind beside the second bell is blowing. */
+	boolean draught;
+	/** Cannot act: down, or knocked off their feet for a moment. */
+	float reeling;
 	/** True for the frame in which a second leap was made in the air. */
 	public boolean leapt;
 	private final Vector3f n = new Vector3f();
@@ -22,7 +26,7 @@ public final class Hero {
 		this.canyon = canyon;
 	}
 
-	void reset(Vector3f at) {
+	public void reset(Vector3f at) {
 		figure.pos.set(at);
 		safe.set(at);
 		figure.vel.zero();
@@ -31,7 +35,19 @@ public final class Hero {
 		figure.holding = figure.gliding = figure.dashing = figure.slamming = false;
 		figure.act = Figure.Act.MOVE;
 		figure.teleport();
-		airTime = dashTime = fallSpeed = 0;
+		airTime = dashTime = fallSpeed = reeling = 0;
+	}
+
+	/** Thrown back by a blow. */
+	void knock(Vector3f from, float strength) {
+		Vector3f d = new Vector3f(figure.pos).sub(from);
+		d.y = 0;
+		if (d.lengthSquared() < 0.01f) d.x = -1;
+		d.normalize(strength);
+		figure.vel.set(d.x, Math.max(figure.vel.y, strength * 0.5f), d.z);
+		figure.grounded = figure.slamming = false;
+		airTime = 0.2f;
+		reeling = 0.28f;
 	}
 
 	boolean dash(float fwd, float side, Vector3f aim) {
@@ -60,6 +76,11 @@ public final class Hero {
 		leapt = false;
 		if (dt <= 0) return 0;
 		dashCooldown -= dt;
+		reeling -= dt;
+		if (reeling > 0) {
+			fwd = side = 0;
+			jump = false;
+		}
 		dashTime -= dt;
 		f.dashing = dashTime > 0;
 		float sx = (float) Math.sin(f.aimHeading), cz = (float) Math.cos(f.aimHeading);
@@ -93,7 +114,9 @@ public final class Hero {
 			float k = Math.min(1, dt * 1.7f);
 			f.vel.x = lerp(f.vel.x, sx * goal, k);
 			f.vel.z = lerp(f.vel.z, cz * goal, k);
-			f.vel.y = lerp(f.vel.y, -2.1f + 17 * Math.min(0, pitch) + 5 * Math.max(0, pitch) * smooth(9, 18, f.speed()), Math.min(1, dt * 3));
+			boolean lifted = draught && f.pos.y < Canyon.DRAUGHT_TOP && Math.hypot(f.pos.x - Canyon.DRAUGHT_X, f.pos.z - Canyon.draughtZ()) < 8;
+			if (lifted) f.vel.y = lerp(f.vel.y, 15, Math.min(1, dt * 3));
+			else f.vel.y = lerp(f.vel.y, -2.1f + 17 * Math.min(0, pitch) + 5 * Math.max(0, pitch) * smooth(9, 18, f.speed()), Math.min(1, dt * 3));
 		} else if (f.dashing) {
 			f.vel.mul((float) Math.exp(-dt * 1.2f));
 		} else {
@@ -106,6 +129,7 @@ public final class Hero {
 			if (f.vel.y < -48) f.vel.y = -48;
 		}
 
+		haul(mx, mz, ml > 0);
 		fallSpeed = f.grounded ? 0 : -f.vel.y;
 		boolean was = f.grounded;
 		int steps = Math.clamp((int) Math.ceil(f.vel.length() * dt / 0.25f), 1, 16);
@@ -129,6 +153,20 @@ public final class Hero {
 		float turnTo = f.holding || f.cast > 0 ? f.aimHeading : f.speed() > 0.7f ? (float) Math.atan2(f.vel.x, f.vel.z) : f.heading;
 		f.heading += (float) Math.IEEEremainder(turnTo - f.heading, Math.PI * 2) * (1 - (float) Math.exp(-dt * (f.grounded ? 11 : 6)));
 		return landed;
+	}
+
+	/** Pulls the player over an edge they have almost reached. */
+	private void haul(float mx, float mz, boolean pushing) {
+		Figure f = figure;
+		if (f.grounded || f.slamming || !pushing || f.vel.y > 4 || f.vel.y < -14) return;
+		float x = f.pos.x + mx * 0.95f, z = f.pos.z + mz * 0.95f, top = canyon.ground(x, f.pos.y + 2.1f, z), rise = top - f.pos.y;
+		if (rise < 0.25f || rise > 2 || canyon.density(x, top + 1, z) > -0.3f || canyon.density(f.pos.x, top + 1.5f, f.pos.z) > -0.3f) return;
+		canyon.normal(x, top, z, n);
+		if (n.y < 0.6f) return;
+		f.vel.y = Math.max(f.vel.y, (float) Math.sqrt(54 * (rise + 0.4f)));
+		f.vel.x = lerp(f.vel.x, mx * 5, 0.5f);
+		f.vel.z = lerp(f.vel.z, mz * 5, 0.5f);
+		f.gliding = false;
 	}
 
 	private void move(float h, boolean wasGrounded) {
