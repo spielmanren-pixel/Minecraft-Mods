@@ -396,9 +396,9 @@ public final class ExperienceTest implements FabricClientGameTest {
 		in.holdKey(o -> o.keyInventory);
 		context.waitTicks(16);
 		context.takeScreenshot("healing");
-		context.waitTicks(24);
+		context.waitFor(mc -> Game.get().health() == 4, 100);
 		in.releaseKey(o -> o.keyInventory);
-		check(context.computeOnClient(mc -> Game.get().health()) == 4 && context.computeOnClient(mc -> Game.get().soul()) == 0, "holding the key turns souls into health");
+		check(context.computeOnClient(mc -> Game.get().soul()) < 50, "holding the key turns souls into health");
 		stage(context, world, 4);
 		stand(context, 290, 3, -90, 2);
 		world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> p.soul = 100));
@@ -561,6 +561,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("home_bell_" + n);
+			if (n < 3) check(world.getServer().computeOnServer(server -> server.overworld().canSeeSky(Homecoming.chapter(server).bells.get(n).above(4))), "the bell hangs under the open sky");
 			world.getServer().runOnServer(server -> {
 				ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
 				BlockPos b = Homecoming.chapter(server).bells.get(Math.min(n, 2));

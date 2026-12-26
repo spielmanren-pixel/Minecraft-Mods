@@ -82,11 +82,15 @@ public abstract class Beast extends Monster {
 		targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, false));
 	}
 
+	protected boolean hunting() {
+		return summoned;
+	}
+
 	/** Those that came for a bell know where everybody is, trees or not. */
 	@Override
 	protected void customServerAiStep(ServerLevel l) {
 		super.customServerAiStep(l);
-		if (!summoned || tickCount % 10 != 0 && getTarget() != null && getTarget().isAlive() || act() != CALM && getTarget() != null) return;
+		if (!hunting() || tickCount % 10 != 0 && getTarget() != null && getTarget().isAlive() || act() != CALM && getTarget() != null) return;
 		setTarget(l.getNearestPlayer(getX(), getY(), getZ(), 80, e -> e instanceof Player p && p.isAlive() && !p.isSpectator() && !p.isCreative()));
 	}
 
@@ -178,8 +182,21 @@ public abstract class Beast extends Monster {
 		protected void registerGoals() {
 			super.registerGoals();
 			goalSelector.addGoal(3, new LeapAtTargetGoal(this, 0.42f));
-			goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.15, true));
+			goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.15, true) {
+				@Override
+				protected boolean isTimeToAttack() { // every second and a half: they come in numbers
+					return super.isTimeToAttack() && tickCount >= biteAt;
+				}
+
+				@Override
+				protected void resetAttackCooldown() {
+					super.resetAttackCooldown();
+					biteAt = tickCount + 30;
+				}
+			});
 		}
+
+		private int biteAt;
 
 		@Override
 		protected PathNavigation createNavigation(Level level) {

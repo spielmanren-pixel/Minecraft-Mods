@@ -31,6 +31,11 @@ public final class Bellwether extends Beast {
 	protected void registerGoals() {}
 
 	@Override
+	protected boolean hunting() {
+		return true;
+	}
+
+	@Override
 	protected void customServerAiStep(ServerLevel l) {
 		super.customServerAiStep(l);
 		timer--;

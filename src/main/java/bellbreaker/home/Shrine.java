@@ -44,10 +44,12 @@ final class Shrine {
 	static BlockPos build(ServerLevel level, BlockPos about, int which) {
 		RandomSource random = RandomSource.create(level.getSeed() + which);
 		int cx = about.getX(), cz = about.getZ(), n = 0;
+		// Land that is not there yet has no height. Normally the ending has had it made already.
+		for (int x = cx - 16 >> 4; x <= cx + 16 >> 4; x++) for (int z = cz - 16 >> 4; z <= cz + 16 >> 4; z++) level.getChunk(x, z);
 		int[] all = new int[25];
 		for (int x = -8; x <= 8; x += 4) for (int z = -8; z <= 8; z += 4) all[n++] = ground(level, cx + x, cz + z);
 		java.util.Arrays.sort(all);
-		int y = Math.max(all[18], level.getSeaLevel()); // rather on a mound than in a hole
+		int y = Math.max(all[15], level.getSeaLevel()); // rather on a mound than in a hole
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 		for (int x = -R; x <= R; x++)
 			for (int z = -R; z <= R; z++) {

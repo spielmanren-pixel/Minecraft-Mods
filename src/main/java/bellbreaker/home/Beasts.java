@@ -22,7 +22,7 @@ public final class Beasts {
 	/** Every creature by the name of its model. */
 	public static final Map<String, EntityType<? extends Monster>> ALL = new LinkedHashMap<>();
 
-	public static final EntityType<Beast.Crawler> CRAWLER = add("crawler", Beast.Crawler::new, 0.9f, 0.8f, 10, 2, 0.3, 0);
+	public static final EntityType<Beast.Crawler> CRAWLER = add("crawler", Beast.Crawler::new, 0.9f, 0.8f, 8, 2, 0.3, 0);
 	public static final EntityType<Beast.Burster> BURSTER = add("burster", Beast.Burster::new, 0.8f, 1.1f, 10, 2, 0.29, 0);
 	public static final EntityType<Beast.Lobber> LOBBER = add("lobber", Beast.Lobber::new, 1.1f, 2.2f, 18, 3, 0.24, 0.2);
 	public static final EntityType<Beast.Shellback> SHELLBACK = add("shellback", Beast.Shellback::new, 1.3f, 1.5f, 30, 5, 0.24, 0.7);

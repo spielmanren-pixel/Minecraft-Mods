@@ -203,6 +203,7 @@ public final class Homecoming {
 		Vec3 at = null;
 		for (int i = 0; i < 160 && at == null; i++) {
 			int r = 2 + i / 5, x = spawn.getX() + random.nextInt(2 * r + 1) - r, z = spawn.getZ() + random.nextInt(2 * r + 1) - r;
+			level.getChunk(x >> 4, z >> 4);
 			at = floor(level, x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) + 1, z, 3, Beasts.DELVER);
 			// Under the open sky if there is any nearby.
 			if (at != null && i < 130 && !level.canSeeSky(BlockPos.containing(at).above())) at = null;
@@ -230,7 +231,7 @@ public final class Homecoming {
 		player.setHealth(player.getMaxHealth());
 		player.getFoodData().setFoodLevel(20);
 		player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 4, false, false));
-		nextPack.put(player.getUUID(), 20 * 28);
+		nextPack.put(player.getUUID(), 20 * 40);
 		award(player, "root");
 		compass(player, true);
 		title(player, Component.literal("Home"), Component.literal("Nothing followed you. Probably."), 80);
