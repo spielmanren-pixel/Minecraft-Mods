@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "somethingsoff",
+	"version": "${version}",
+	"name": "Something's Off",
+	"description": "Pranks for the person hosting the world. Friends do not need it.",
+	"license": "MIT",
+	"environment": "*",
+	"mixins": ["somethingsoff.mixins.json"],
+	"accessWidener": "somethingsoff.accesswidener",
+	"entrypoints": {
+		"main": ["io.github.somethingsoff.SomethingsOff"],
+		"client": ["io.github.somethingsoff.client.MenuButton"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
