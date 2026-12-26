@@ -344,7 +344,7 @@ public final class Game {
 						others.append(others.isEmpty() ? "" : "\n").append(role(other).name()).append(": ").append(name(other));
 					}
 				}
-				Net.send(player, new Net.State(true, id.equals(body), role.mask(), mystery ? "???" : role.name(), role.color(),
+				Net.send(player, new Net.State(true, id.equals(body), role.mask(), mystery ? "???" : role.name(), mystery ? 0xFF55FF : role.color(),
 						mystery ? "" : role.controls(), others.toString(), clock.seconds(), frozen()));
 			}
 		}

@@ -1,6 +1,6 @@
 # One Brain: design
 
-Status: approved. Being built.
+Status: built.
 
 ## What it is and why
 
@@ -130,7 +130,7 @@ random timing and most fun options. Surprise Me picks at random.
 
 Checked in the 26.4.1 game code: held movement keys are sent as seven on/off
 values, and look is not sent while the camera is on another entity. The riding
-seat method itself still needs proving in a running game.
+seat method is proven with real unmodified games joined to a modded host.
 
 ## Known rough edges without the mod
 

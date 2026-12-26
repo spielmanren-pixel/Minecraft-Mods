@@ -33,6 +33,12 @@ public final class BodyHooks {
 		}
 	}
 
+	public static void dying(ServerPlayer player) {
+		if (Game.isBody(player)) {
+			Game.current().riders.values().forEach(Rider::closeMenus);
+		}
+	}
+
 	public static void leaving(ServerPlayer player) {
 		Game game = Game.current();
 		if (game != null) {

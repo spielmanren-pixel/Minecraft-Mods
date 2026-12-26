@@ -1,8 +1,10 @@
 package dev.onebrain.mixin;
 
+import dev.onebrain.BodyHooks;
 import dev.onebrain.Game;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.stats.Stat;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.Container;
@@ -27,6 +29,12 @@ public abstract class ServerPlayerMixin {
 		if (Game.isRider(self) || Game.isBody(self) && Game.isRider(viewer)) {
 			cir.setReturnValue(false);
 		}
+	}
+
+	/** Anything on a friend's cursor drops with the rest. */
+	@Inject(method = "die", at = @At("HEAD"))
+	private void onebrain$die(DamageSource source, CallbackInfo ci) {
+		BodyHooks.dying((ServerPlayer) (Object) this);
 	}
 
 	/** Friends' own statistics stay as they were. */

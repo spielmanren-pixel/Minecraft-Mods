@@ -119,6 +119,8 @@ public class BodyTests {
 		backAndForth();
 		cursorItemSurvivesASwap();
 		onlyTheInventoryRoleMayClick();
+		cursorItemSurvivesTheHostQuitting();
+		cursorItemDropsOnDeath();
 		anotherWorld();
 		death();
 		sleeping();
@@ -250,6 +252,33 @@ public class BodyTests {
 		check(g.friend(1).containerMenu == g.friend(1).inventoryMenu, "a swap should close the chest");
 		g.friend(0).connection.handlePlayerInput(new ServerboundPlayerInputPacket(new Input(true, false, false, false, false, true, false)));
 		check(g.friend(0).getVehicle() instanceof Seat && !g.friend(0).isShiftKeyDown(), "sneaking shouldn't get anyone off the seat");
+		end(g);
+	}
+
+	private void cursorItemSurvivesTheHostQuitting() {
+		Group g = group(2);
+		g.game.deal(0, 1);
+		ServerPlayer friend = g.friend(0);
+		friend.containerMenu.setCarried(friend.getInventory().removeItem(0, 10));
+		GameProfile who = g.body.getGameProfile();
+		leave(g.body);
+		check(Game.current() == null, "the body leaving should end the game");
+		check(count(friend, Items.DIAMOND) == 1 && count(friend, Items.IRON_INGOT) == 0, "the friend should have their own things");
+		ServerPlayer again = join(who);
+		load(again);
+		check(count(again, Items.IRON_INGOT) == 10, "what the friend was holding should be saved with the body");
+		end(g);
+	}
+
+	private void cursorItemDropsOnDeath() {
+		Group g = group(2);
+		g.game.deal(0, 1);
+		ServerPlayer friend = g.friend(0);
+		friend.containerMenu.setCarried(friend.getInventory().removeItem(0, 10));
+		g.body.hurtServer(g.body.level(), g.body.damageSources().generic(), 1000);
+		var dropped = g.body.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.body.getBoundingBox().inflate(8), i -> i.getItem().is(Items.IRON_INGOT));
+		check(dropped.stream().mapToInt(i -> i.getItem().getCount()).sum() == 10, "what the friend was holding should drop with the rest");
+		dropped.forEach(net.minecraft.world.entity.Entity::discard);
 		end(g);
 	}
 

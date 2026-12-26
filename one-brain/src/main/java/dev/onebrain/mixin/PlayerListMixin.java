@@ -22,6 +22,14 @@ public abstract class PlayerListMixin {
 		}
 	}
 
+	/** The body has to have everything back in its pockets before it's saved. */
+	@Inject(method = "remove", at = @At("HEAD"))
+	private void onebrain$bodyLeaves(ServerPlayer player, CallbackInfo ci) {
+		if (Game.isBody(player)) {
+			BodyHooks.leaving(player);
+		}
+	}
+
 	/** They count as part of the body until the save above is done. */
 	@Inject(method = "remove", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;save(Lnet/minecraft/server/level/ServerPlayer;)V", shift = At.Shift.AFTER))
 	private void onebrain$leave(ServerPlayer player, CallbackInfo ci) {

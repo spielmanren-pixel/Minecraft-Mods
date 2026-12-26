@@ -55,14 +55,20 @@ public class FriendCheck implements FabricClientGameTest {
 				friend(s).teleportTo(5.5, 100, 5.5);
 			});
 			context.waitTicks(10);
+			// Started the way a person would.
+			context.getInput().pressKey(new net.minecraft.client.KeyMapping("test", com.mojang.blaze3d.platform.InputConstants.KEY_B, net.minecraft.client.KeyMapping.Category.MISC));
+			context.waitTicks(10);
+			context.clickScreenButton("Reset");
+			context.waitTicks(10);
+			context.clickScreenButton("2 players");
+			context.waitTicks(10);
+			context.takeScreenshot("before-start");
+			context.clickScreenButton("Start");
+			until("the Start button starts it", 40, s -> Game.current() != null && Game.current().players().size() == 2);
 			server.runOnServer(s -> {
 				Settings settings = new Settings();
-				settings.players = 2;
 				settings.switchSeconds = Settings.NEVER;
-				String wrong = Game.start(host(s), List.of(friend(s)), settings);
-				if (wrong != null) {
-					throw new AssertionError(wrong);
-				}
+				Game.current().settings(settings);
 			});
 			if (SCREEN_2 == null) {
 				friendIsBrain();
