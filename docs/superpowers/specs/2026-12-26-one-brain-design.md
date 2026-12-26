@@ -1,6 +1,6 @@
 # One Brain: design
 
-Status: waiting for approval. Nothing is built yet.
+Status: approved. Being built.
 
 ## What it is and why
 
