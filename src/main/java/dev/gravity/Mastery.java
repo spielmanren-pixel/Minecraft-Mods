@@ -3,11 +3,6 @@ package dev.gravity;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerPlayer;
 
 /** Ten levels of getting better at this. Creative players start as masters. */
@@ -15,7 +10,7 @@ public final class Mastery {
 	public static final int MAX = 10;
 	public static final int SURF = 4;
 	public static final int SINGULARITY = 5;
-	private static final int[] XP = {0, 40, 100, 180, 300, 450, 650, 900, 1200, 1600};
+	private static final int[] XP = {0, 25, 70, 130, 220, 350, 520, 740, 1020, 1400};
 	private static final AttachmentType<Integer> TOTAL = AttachmentRegistry.create(Gravity.id("mastery"), b -> b.persistent(Codec.INT).copyOnDeath());
 
 	private Mastery() {
@@ -48,7 +43,7 @@ public final class Mastery {
 	}
 
 	public static int slots(final int level) {
-		return Math.min(8, 2 + level);
+		return Math.min(8, 3 + level);
 	}
 
 	/** The toughest block that can be ripped out. Obsidian comes at level 7. */
@@ -65,10 +60,6 @@ public final class Mastery {
 		player.setAttached(TOTAL, Math.min(XP[MAX - 1], xp(player) + amount));
 		int after = levelFor(xp(player));
 		if (after > before && !player.isCreative()) {
-			player.connection.send(new ClientboundSetTitlesAnimationPacket(4, 50, 12));
-			player.connection.send(new ClientboundSetSubtitleTextPacket(unlock(after)));
-			player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("message.gravitygauntlet.level", after).withStyle(ChatFormatting.LIGHT_PURPLE)));
-			player.sendSystemMessage(Component.translatable("message.gravitygauntlet.level", after).withStyle(ChatFormatting.LIGHT_PURPLE).append(" ").append(unlock(after)));
 			Gravity.sound(player.level(), player.position(), Sounds.LEVEL_UP, 0.8F, 1.0F);
 			Net.effect(player.level(), Net.Effect.SHOCKWAVE, player.position().add(0.0, 0.1, 0.0), 4.0F, 0xB58CFF);
 		}
@@ -76,10 +67,5 @@ public final class Mastery {
 		if (after == MAX) {
 			Gravity.grant(player, "master");
 		}
-	}
-
-	private static Component unlock(final int level) {
-		String key = level <= 3 ? "stance" : level == SURF ? "surf" : "singularity";
-		return Component.translatable("message.gravitygauntlet.unlock." + level, Component.keybind("key.gravitygauntlet." + key)).withStyle(ChatFormatting.WHITE);
 	}
 }

@@ -13,6 +13,7 @@ public final class Sounds {
 	public static final SoundEvent HIT = register("hit");
 	public static final SoundEvent SLAM = register("slam");
 	public static final SoundEvent PUSH = register("push");
+	public static final SoundEvent ZIP = register("zip");
 	public static final SoundEvent SURF = register("surf");
 	public static final SoundEvent LEVEL_UP = register("level_up");
 	public static final SoundEvent BLACK_HOLE = register("black_hole");

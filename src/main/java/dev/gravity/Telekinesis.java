@@ -5,12 +5,13 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -35,6 +36,7 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -63,10 +65,14 @@ public final class Telekinesis {
 
 	private final List<Entity> held = new ArrayList<>();
 	private final Map<Entity, Integer> lastTouched = new HashMap<>();
+	private final Style style = new Style();
+	private final Moves moves = new Moves();
 	private Stance stance = Stance.ORBIT;
 	private float energy = MAX_ENERGY;
 	private float charge;
 	private int throwCooldown;
+	private int barrage = -1;
+	private final Set<Integer> served = new HashSet<>();
 	private int slamCooldown;
 	private int emptyHanded;
 	private int heatTicks;
@@ -119,12 +125,21 @@ public final class Telekinesis {
 		return this.charge;
 	}
 
+	public Style style() {
+		return this.style;
+	}
+
+	public Moves moves() {
+		return this.moves;
+	}
+
 	public boolean isSurfing() {
 		return this.board != null;
 	}
 
 	/** Damage dealt fills the singularity and earns mastery. */
-	void reward(final ServerPlayer player, final float dealt) {
+	void reward(final ServerPlayer player, final float dealt, final boolean killed) {
+		this.style.hit(player, dealt, killed);
 		this.charge = Math.min(MAX_CHARGE, this.charge + dealt * 0.8F);
 		Mastery.add(player, Math.max(1, Math.round(dealt)));
 	}
@@ -140,45 +155,45 @@ public final class Telekinesis {
 				if (this.throwCooldown <= 0) {
 					this.throwCooldown = 2;
 					if (this.held.isEmpty()) {
-						this.pulse(player);
+						if (!this.breakOut(player)) {
+							this.pulse(player);
+						}
 					} else {
-						this.throwOne(player, 0.0);
+						this.throwOne(player, 0.0, this.target(player));
 					}
 				}
 			}
 			case THROW_ALL -> {
-				if (this.throwCooldown <= 0 && !this.held.isEmpty()) {
-					this.throwCooldown = 10;
-					int count = this.held.size();
-					while (!this.held.isEmpty()) {
-						this.throwOne(player, count > 1 ? 0.09 : 0.0);
-					}
+				if (!this.moves.meteor(player) && this.throwCooldown <= 0 && !this.held.isEmpty()) {
+					this.barrage = 0;
+					this.served.clear();
 				}
 			}
 			case STANCE -> {
 				Stance next = this.stance.next(level);
 				if (next == this.stance) {
-					locked(player, Stance.HAMMER.unlockLevel);
+					locked(player);
 				} else {
 					this.stance = next;
 					this.hammer = null;
 					Gravity.sound(player.level(), player.position(), SoundEvents.BEACON_POWER_SELECT, 0.5F, 1.2F + next.ordinal() * 0.25F);
 				}
 			}
+			case ZIP -> this.energy -= this.moves.zip(player, this);
 			case SURF -> {
 				if (this.board != null) {
 					player.stopRiding();
 				} else if (level < Mastery.SURF) {
-					locked(player, Mastery.SURF);
+					locked(player);
 				} else {
 					this.surf(player);
 				}
 			}
 			case SINGULARITY -> {
 				if (level < Mastery.SINGULARITY) {
-					locked(player, Mastery.SINGULARITY);
+					locked(player);
 				} else if (this.charge < MAX_CHARGE && !player.isCreative()) {
-					player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.charge", (int)this.charge));
+					Combat.deny(player);
 				} else {
 					this.charge = 0.0F;
 					Singularity.open(player);
@@ -187,8 +202,8 @@ public final class Telekinesis {
 		}
 	}
 
-	private static void locked(final ServerPlayer player, final int level) {
-		player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.locked", level));
+	private static void locked(final ServerPlayer player) {
+		Combat.deny(player);
 		Gravity.sound(player.level(), player.position(), SoundEvents.DISPENSER_FAIL, 0.4F, 1.4F);
 	}
 
@@ -216,13 +231,14 @@ public final class Telekinesis {
 			BlockState state = player.level().getBlockState(pos);
 			if (!GravityBlock.canLift(player, pos, state, Mastery.strength(level))) {
 				if (state.getDestroySpeed(player.level(), pos) > Mastery.strength(level)) {
-					player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.too_heavy"));
+					Combat.deny(player);
 				}
 
 				return;
 			}
 
 			target = GravityBlock.lift(player.level(), pos, state);
+			Net.effect(player.level(), Net.Effect.SPARK, Vec3.atCenterOf(pos), 1.5F, BlockPowers.of(state).color());
 		}
 
 		this.take(player, target);
@@ -240,11 +256,6 @@ public final class Telekinesis {
 		this.held.add(target);
 		if (target instanceof GravityBlock block) {
 			block.take(player, GravityBlock.Mode.HELD);
-			Material material = block.material();
-			if (material != Material.PLAIN) {
-				player.sendOverlayMessage(Component.translatable("material.gravitygauntlet." + material.name().toLowerCase(java.util.Locale.ROOT)).withColor(material.color));
-			}
-
 			if (block.heat() > 0) {
 				this.heatTicks = HEAT_TICKS;
 			}
@@ -254,6 +265,8 @@ public final class Telekinesis {
 			projectile.setDeltaMovement(Vec3.ZERO);
 			Combat.trick(player, "caught", 5);
 			Gravity.grant(player, "caught");
+		} else if (target instanceof Player victim) {
+			Fair.grabbed(victim);
 		}
 
 		boolean caught = target instanceof Projectile || target instanceof GravityBlock block && block.heat() > 0;
@@ -292,7 +305,7 @@ public final class Telekinesis {
 		}
 
 		if (entity instanceof Player friend) {
-			return !friend.isShiftKeyDown() && !friend.getAbilities().flying && !friend.isSpectator();
+			return (!friend.isShiftKeyDown() || Fair.isFoe(player, friend)) && !friend.getAbilities().flying && !friend.isSpectator() && Fair.canGrab(player, friend);
 		}
 
 		return isCatchable(entity) || entity instanceof PrimedTnt || entity instanceof FallingBlockEntity || entity instanceof LivingEntity && !isImmovable(entity);
@@ -330,11 +343,11 @@ public final class Telekinesis {
 		return path.scale(1.0 / ticks).add(0.0, GravityBlock.GRAVITY * (ticks + 1.0) * 0.5, 0.0);
 	}
 
-	private void throwOne(final ServerPlayer player, final double spread) {
+	private void throwOne(final ServerPlayer player, final double spread, final @Nullable LivingEntity target) {
 		Entity entity = this.held.removeLast();
-		double speed = 2.3 + 0.07 * Mastery.level(player);
+		double speed = (2.3 + 0.07 * Mastery.level(player)) * (1.0 + 0.04 * this.style.rank());
 		Vec3 eye = player.getEyePosition();
-		Vec3 aim = this.aim(player);
+		Vec3 aim = aimAt(player, target);
 		Vec3 center = entity.getBoundingBox().getCenter();
 		if (!(entity instanceof LivingEntity) && !player.level().noCollision(entity, entity.getBoundingBox().deflate(0.05))) {
 			// Held blocks pass through walls. Thrown ones do not, so start from somewhere open.
@@ -350,11 +363,16 @@ public final class Telekinesis {
 
 		if (entity instanceof GravityBlock block) {
 			block.launch(player, velocity);
+			block.seek(target);
 		} else if (entity instanceof Projectile projectile) {
 			projectile.setNoGravity(false);
 			projectile.setOwner(player);
 			Combat.fling(projectile, aim.subtract(center).normalize().scale(3.0));
 		} else {
+			if (entity instanceof Player friend) {
+				Fair.released(player, friend);
+			}
+
 			Flight.start(entity, player, velocity.scale(0.92));
 		}
 
@@ -362,31 +380,68 @@ public final class Telekinesis {
 		Gravity.sound(player.level(), player.position(), Sounds.THROW, 0.9F, 0.94F + player.getRandom().nextFloat() * 0.12F);
 	}
 
-	/** The point being aimed at, nudged onto a target when the crosshair is almost on one. */
-	private Vec3 aim(final ServerPlayer player) {
+	private @Nullable LivingEntity target(final ServerPlayer player) {
+		return Aim.best(player, Aim.REACH, Aim.CONE, e -> Combat.canHurt(player, e) && !this.held.contains(e));
+	}
+
+	private static Vec3 aimAt(final ServerPlayer player, final @Nullable LivingEntity target) {
 		Vec3 eye = player.getEyePosition();
-		Vec3 look = player.getLookAngle();
-		Vec3 far = player.level().clip(new ClipContext(eye, eye.add(look.scale(72.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
-		Vec3 best = far;
-		double bestAngle = 0.075;
-		for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, new AABB(eye, far).inflate(4.0), e -> Combat.canHurt(player, e) && !this.held.contains(e))) {
+		if (target != null) {
+			// Lead the target by roughly the flight time.
 			Vec3 at = target.getBoundingBox().getCenter();
-			Vec3 to = at.subtract(eye);
-			double angle = Math.acos(Math.clamp(to.normalize().dot(look), -1.0, 1.0));
-			if (angle < bestAngle && player.hasLineOfSight(target)) {
-				bestAngle = angle;
-				// Lead the target by roughly the flight time.
-				best = at.add(target.getDeltaMovement().multiply(1.0, 0.0, 1.0).scale(to.length() / 2.6));
-			}
+			return at.add(target.getDeltaMovement().multiply(1.0, 0.0, 1.0).scale(at.distanceTo(eye) / 2.6));
 		}
 
-		return best;
+		return player.level().clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(72.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
+	}
+
+	/** Anyone being held can blast themselves free, if they have a gauntlet with some energy left. */
+	private boolean breakOut(final ServerPlayer player) {
+		for (ServerPlayer holder : player.level().players()) {
+			Telekinesis grip = ALL.get(holder.getUUID());
+			if (holder == player || grip == null || !grip.held.contains(player)) {
+				continue;
+			}
+
+			if (this.energy < PULSE_COST) {
+				Combat.deny(player);
+				return true;
+			}
+
+			this.energy -= PULSE_COST;
+			this.throwCooldown = 6;
+			grip.held.remove(player);
+			release(holder, player);
+			Vec3 away = holder.position().subtract(player.position()).multiply(1.0, 0.0, 1.0).normalize();
+			if (Combat.canHurt(player, holder)) {
+				Combat.strike(player, holder, 4.0F, away.scale(1.1).add(0.0, 0.4, 0.0));
+			}
+
+			Combat.fling(player, away.scale(-0.4).add(0.0, 0.5, 0.0));
+			Net.effect(player.level(), Net.Effect.SPARK, player.getBoundingBox().getCenter(), 2.4F, 0xFFFFFF);
+			Net.effect(player.level(), Net.Effect.SHOCKWAVE, player.position().add(0.0, 0.1, 0.0), 2.5F, 0xB58CFF);
+			Gravity.sound(player.level(), player.position(), Sounds.PUSH, 1.0F, 1.2F);
+			Combat.trick(player, "break_out", 10);
+			return true;
+		}
+
+		return false;
+	}
+
+	/** A boomerang landing back in the hand. */
+	boolean reclaim(final ServerPlayer player, final Entity entity) {
+		if (!GauntletItem.isHolding(player) || this.held.size() >= Mastery.slots(Mastery.level(player))) {
+			return false;
+		}
+
+		this.take(player, entity);
+		return true;
 	}
 
 	/** Empty hands still push: shove a crowd, bat something back, or aim down and leap. */
 	private void pulse(final ServerPlayer player) {
 		if (this.energy < PULSE_COST) {
-			player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.energy"));
+			Combat.deny(player);
 			return;
 		}
 
@@ -402,7 +457,16 @@ public final class Telekinesis {
 			}
 
 			if (entity instanceof GravityBlock block && block.mode() == GravityBlock.Mode.THROWN) {
-				block.launch(player, look.scale(2.6).add(0.0, 0.1, 0.0));
+				// Well timed, this sends it straight back, hotter than it came, and costs nothing.
+				Entity sender = block.getOwner();
+				boolean parry = sender != null && sender != player;
+				block.launch(player, parry ? lob(block.center(), sender.getBoundingBox().getCenter(), 2.9) : look.scale(2.6).add(0.0, 0.1, 0.0));
+				if (parry) {
+					block.seek(sender);
+					this.energy = Math.min(MAX_ENERGY, this.energy + PULSE_COST);
+					Net.effect(level, Net.Effect.SPARK, block.center(), 2.0F, 0xFFFFFF);
+					Combat.trick(player, "parry", 12);
+				}
 			} else if (isCatchable(entity) && entity instanceof Projectile projectile) {
 				projectile.setOwner(player);
 				Combat.fling(projectile, look.scale(2.5));
@@ -431,6 +495,7 @@ public final class Telekinesis {
 		}
 
 		this.held.clear();
+		this.barrage = -1;
 		if (this.board != null) {
 			player.stopRiding();
 			this.board.launch(player, Vec3.ZERO);
@@ -452,6 +517,7 @@ public final class Telekinesis {
 		} else {
 			Combat.fling(entity, Vec3.ZERO);
 			if (entity instanceof Player friend) {
+				Fair.released(player, friend);
 				FallGuard.protect(friend, 80);
 			}
 		}
@@ -461,15 +527,24 @@ public final class Telekinesis {
 
 	private void tick(final ServerPlayer player) {
 		this.throwCooldown--;
+		this.style.tick();
 		this.slamCooldown--;
 		boolean ready = GauntletItem.isHolding(player) && player.isAlive() && !player.isSpectator();
 		this.emptyHanded = ready ? 0 : this.emptyHanded + 1;
 		if (this.emptyHanded > (player.isAlive() ? GRACE_TICKS : 0)) {
+			if (this.moves.isZipping() || this.moves.isMeteor()) {
+				this.moves.stop(player);
+			}
+
 			if (!this.held.isEmpty() || this.board != null) {
 				this.releaseAll(player);
 			}
 
 			return;
+		}
+
+		if (ready) {
+			Gravity.awaken(player);
 		}
 
 		if (this.heatTicks > 0 && --this.heatTicks == 0) {
@@ -484,7 +559,7 @@ public final class Telekinesis {
 			boolean lost = !e.isAlive()
 				|| e.level() != player.level()
 				|| e.distanceToSqr(player) > 40.0 * 40.0
-				|| e instanceof Player friend && (friend.isShiftKeyDown() || friend.isSpectator());
+				|| e instanceof Player friend && (friend.isSpectator() || Fair.breaksFree(player, friend));
 			if (lost) {
 				release(player, e);
 			}
@@ -492,8 +567,10 @@ public final class Telekinesis {
 			return lost;
 		});
 		this.steer(player);
+		this.moves.tick(player, this);
+		this.unload(player);
 		if (this.board == null) {
-			this.energy = Math.min(MAX_ENERGY, this.energy + 1.2F);
+			this.energy = Math.min(MAX_ENERGY, this.energy + 1.2F + 0.3F * this.style.rank());
 		}
 
 		if (player.isCreative()) {
@@ -503,9 +580,13 @@ public final class Telekinesis {
 
 		this.arrange(player);
 		if (!this.held.isEmpty()) {
-			switch (this.stance) {
+			switch (this.formation()) {
 				case ORBIT -> this.orbit(player);
-				case HAMMER -> this.swing(player);
+				case HAMMER -> {
+					if (!this.moves.isMeteor()) {
+						this.swing(player);
+					}
+				}
 				case WALL -> this.shield(player);
 			}
 		}
@@ -518,17 +599,62 @@ public final class Telekinesis {
 		this.sendHud(player);
 	}
 
+	/** Everything bunches up in front during a dive. */
+	private Stance formation() {
+		return this.moves.isMeteor() ? Stance.HAMMER : this.stance;
+	}
+
+	/** Throwing everything is a burst, one a tick, dealt out over every target in view. */
+	private void unload(final ServerPlayer player) {
+		if (this.barrage < 0) {
+			return;
+		}
+
+		if (this.held.isEmpty()) {
+			this.barrage = -1;
+			this.throwCooldown = 8;
+			return;
+		}
+
+		List<LivingEntity> targets = Aim.all(player, Aim.REACH, 0.5, e -> Combat.canHurt(player, e) && !this.held.contains(e) && (e instanceof Enemy || e instanceof Player || !(e instanceof Mob)));
+		if (targets.isEmpty()) {
+			this.throwOne(player, this.barrage == 0 ? 0.0 : 0.07, this.target(player));
+		} else {
+			// One each before anyone gets seconds.
+			LivingEntity next = targets.stream().filter(e -> !this.served.contains(e.getId())).findFirst().orElse(null);
+			if (next == null) {
+				this.served.clear();
+				next = targets.getFirst();
+			}
+
+			this.served.add(next.getId());
+			this.throwOne(player, 0.0, next);
+		}
+
+		this.barrage++;
+	}
+
+	/** Sets off any TNT being carried. */
+	void detonate(final ServerPlayer player) {
+		for (Entity entity : List.copyOf(this.held)) {
+			if (entity instanceof GravityBlock block && block.getBlockState().is(Blocks.TNT)) {
+				this.held.remove(entity);
+				block.power().burst().apply(block.impact(player.level(), player, null, 6.0F, Vec3.ZERO));
+			}
+		}
+	}
+
 	private void arrange(final ServerPlayer player) {
 		int count = this.held.size();
 		Vec3 eye = player.getEyePosition();
 		for (int i = 0; i < count; i++) {
 			Entity entity = this.held.get(i);
-			Vec3 target = eye.add(this.stance.offset(player, eye, player.getYRot(), player.getXRot(), i, count, player.level().getGameTime()));
+			Vec3 target = eye.add(this.formation().offset(player, eye, player.getYRot(), player.getXRot(), i, count, player.level().getGameTime()));
 			Vec3 center = entity.getBoundingBox().getCenter();
 			entity.resetFallDistance();
 			if (entity instanceof GravityBlock block) {
 				block.control();
-				block.setSlot(this.stance, i, count);
+				block.setSlot(this.formation(), i, count);
 				block.setCenter(center.lerp(target, 0.6));
 				block.setYRot(player.getYRot());
 			} else if (entity instanceof Projectile) {
@@ -578,17 +704,15 @@ public final class Telekinesis {
 				continue;
 			}
 
-			Material material = block.material();
+			Power power = block.power();
 			for (LivingEntity victim : player.level().getEntitiesOfClass(LivingEntity.class, block.getBoundingBox().inflate(0.25), e -> this.isFoe(player, e))) {
 				if (this.touch(player, victim, 10)) {
-					float damage = (2.0F + (material == Material.HEAVY ? 3.0F : 0.0F)) * Mastery.power(level);
+					float damage = (1.0F + power.damage() * 0.25F) * Mastery.power(level);
 					Vec3 away = victim.position().subtract(player.position()).multiply(1.0, 0.0, 1.0).normalize().scale(0.55);
 					Combat.strike(player, victim, damage, away.add(0.0, 0.22, 0.0));
-					Net.effect(player.level(), Net.Effect.SPARK, block.center(), 0.8F, material.color);
+					Net.effect(player.level(), Net.Effect.SPARK, block.center(), 0.8F, power.color());
 					Gravity.sound(player.level(), block.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.7F, 0.9F);
-					if (material != Material.SILLY) {
-						material.hit(block, player, victim, damage);
-					}
+					power.hit().apply(block.impact(player.level(), player, victim, damage, away));
 				}
 			}
 		}
@@ -632,7 +756,7 @@ public final class Telekinesis {
 		double speed = this.hammerVelocity.length();
 		float mass = 0.0F;
 		for (Entity entity : this.held) {
-			mass += entity instanceof GravityBlock block ? 1.0F + (float)Math.sqrt(Math.max(0.0F, block.getBlockState().getBlock().defaultDestroyTime())) * 0.5F : 1.6F;
+			mass += entity instanceof GravityBlock block ? 0.6F + block.power().damage() * 0.22F : 0.6F + MobPowers.of(entity).damage() * 0.2F;
 		}
 
 		float power = Mastery.power(Mastery.level(player));
@@ -641,13 +765,7 @@ public final class Telekinesis {
 			this.slamCooldown = 14;
 			double radius = 2.8 + this.held.size() * 0.3;
 			Combat.blast(player, player.level(), target, radius, (4.0F + mass * 1.1F) * power, 0.75, 0xFFD27A);
-			for (Entity entity : List.copyOf(this.held)) {
-				if (entity instanceof GravityBlock block && block.material() == Material.EXPLOSIVE) {
-					this.held.remove(entity);
-					block.material().burst(block, player, 6.0F);
-				}
-			}
-
+			this.detonate(player);
 			BlockPos below = BlockPos.containing(target.x, target.y - 0.6, target.z);
 			player.level().levelEvent(2001, below, net.minecraft.world.level.block.Block.getId(player.level().getBlockState(below)));
 			Gravity.sound(player.level(), target, Sounds.SLAM, 1.0F, 1.0F);
@@ -669,8 +787,8 @@ public final class Telekinesis {
 				Net.effect(player.level(), Net.Effect.SPARK, at, 1.0F + damage * 0.05F, 0xFFD27A);
 				Gravity.sound(player.level(), at, Sounds.HIT, 1.0F, 0.92F);
 				for (Entity entity : List.copyOf(this.held)) {
-					if (entity instanceof GravityBlock block && block.material() != Material.SILLY) {
-						block.material().hit(block, player, victim, damage * 0.3F);
+					if (entity instanceof GravityBlock block) {
+						block.power().hit().apply(block.impact(player.level(), player, victim, damage * 0.3F, this.hammerVelocity));
 						break;
 					}
 				}
@@ -720,7 +838,7 @@ public final class Telekinesis {
 			BlockPos below = player.getBlockPosBelowThatAffectsMyMovement();
 			BlockState state = player.level().getBlockState(below);
 			if (!player.onGround() || !GravityBlock.canLift(player, below, state, Mastery.strength(Mastery.level(player)))) {
-				player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.no_board"));
+				Combat.deny(player);
 				return;
 			}
 
@@ -811,7 +929,7 @@ public final class Telekinesis {
 			for (LivingEntity victim : player.level().getEntitiesOfClass(LivingEntity.class, ride.getBoundingBox().inflate(0.5, 0.6, 0.5), e -> Combat.canHurt(player, e) && !ride.hasPassenger(e) && !this.held.contains(e))) {
 				if (this.touch(player, victim, 10)) {
 					Combat.strike(player, victim, 7.0F * (float)moved.length() * Mastery.power(Mastery.level(player)), moved.scale(0.9).add(0.0, 0.45, 0.0));
-					Net.effect(player.level(), Net.Effect.SPARK, victim.getBoundingBox().getCenter(), 1.3F, ride.material().color);
+					Net.effect(player.level(), Net.Effect.SPARK, victim.getBoundingBox().getCenter(), 1.3F, ride.power().color());
 					Gravity.sound(player.level(), victim.position(), Sounds.HIT, 1.0F, 1.0F);
 					Combat.trick(player, "roadkill", 5);
 				}
@@ -843,7 +961,9 @@ public final class Telekinesis {
 			(int)this.charge,
 			level,
 			Mastery.progress(player),
-			heat
+			heat,
+			this.style.rank(),
+			this.style.percent()
 		);
 		if (!hud.equals(this.lastHud) || player.tickCount % 40 == 0) {
 			this.lastHud = hud;

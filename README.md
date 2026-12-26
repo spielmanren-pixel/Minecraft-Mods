@@ -9,7 +9,13 @@ A Minecraft mod about one thing: a glove that lets you pick up blocks, mobs and 
 
 Needs Minecraft **26.4.1** (Java Edition), [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 or newer and [Fabric API](https://modrinth.com/mod/fabric-api). Put the mod's jar and the Fabric API jar in your `mods` folder. To play together, the server and every player need both.
 
-You start with a gauntlet. To make another: iron ingots left and right on the top row, iron, ender pearl, iron in the middle, and leather along the bottom.
+You craft your own gauntlet from 4 iron ingots, 1 copper ingot and 1 wool. The recipe book shows it from the start:
+
+```
+iron  -     iron
+iron  copper iron
+-     wool  -
+```
 
 ## Play
 
@@ -17,8 +23,10 @@ You start with a gauntlet. To make another: iron ingots left and right on the to
 | --- | --- |
 | Hold right click | Pick up whatever you look at. Sweep around to grab several things. |
 | Left click | Throw one thing. Hold it to keep firing. With empty hands it pushes everything away, including you. |
-| Crouch + left click | Throw everything at once |
+| Crouch + left click | Throw everything, one thing at each enemy in view |
+| Crouch + left click in mid-air, looking down | Dive like a meteor. The higher you start, the harder you land. |
 | Crouch + right click | Put everything down |
+| R | Zip to whatever you look at, or fly-kick a mob. Press again to let go early. |
 | V | Change stance: orbit, hammer, wall |
 | B | Surf on a block. Look where you want to fly, jump to leap off. |
 | H | Open a black hole, once the orange bar is full |
@@ -29,19 +37,45 @@ You start with a gauntlet. To make another: iron ingots left and right on the to
 
 Every hit teaches you something. Mastery goes from level 1 to 10: more things at once, heavier blocks, the hammer at 2, the wall at 3, surfing at 4 and the black hole at 5.
 
-### Blocks have powers
+Throws curve into the target with the ring around it. The bar under the crosshair is your style: mix up your moves to fill it, and you throw harder and recharge faster.
 
-TNT explodes, slime bounces from mob to mob, ice freezes, magma burns, cactus hurts twice, sand blinds, glass shatters, copper sparks lightning, honey glues, heavy metal lands with a shockwave, and a pumpkin belongs on somebody's head.
+### Everything has its own power
+
+Every full block in the game has a power when you throw it, and so does nearly every mob: around 120 kinds of block and 77 kinds of mob, each with its own damage and effect, plus 16 colors for wool, concrete, terracotta and glass. Close relatives, like the different stone bricks, share one. A few to try:
+
+| Throw this | What happens |
+| --- | --- |
+| Diamond block | Goes straight through a whole crowd |
+| Bone or birch | Comes back to your hand |
+| Copper | Lightning jumps between enemies |
+| Purpur or warped wood | Teleports what it hits |
+| End stone | Makes it float away |
+| Glowstone, sand, tinted glass | Bursts into a cloud that blinds or weakens |
+| Netherite, obsidian, anvil | Lands with a huge shockwave |
+| Wool, concrete, terracotta, glass | Every color adds something different |
+| Creeper | You know what happens |
+| Goat | Sends them flying |
+| Iron golem | An earthquake |
+| Bee, parrot, bat | Comes back to you |
+
+The full lists are in `BlockPowers.java` and `MobPowers.java`. Slabs and stairs take after their full block and hit a little softer. Other mods' blocks go by weight.
+
+### Fighting other players
+
+- Left click with empty hands as a throw comes in to send it straight back at whoever threw it.
+- Grabbed? Tap crouch three times, or left click with your own gauntlet to blast free. Nobody can hold you longer than three seconds, or grab you again for five.
+- Throws hit players for half damage: at most 3.5 hearts per hit and 6 hearts in three seconds. Fire, poison and the like come on top, but wear off much sooner than on mobs. Being launched over and over wears off.
+- Two throws that meet in the air knock each other down.
 
 ### With friends
 
 - **Play catch.** Grab a block somebody threw and it heats up. Each catch makes it faster and stronger.
-- **Throw each other.** Thrown friends knock mobs over and take no fall damage. Crouch to wriggle free.
+- **Throw each other.** Thrown friends knock mobs over and take no fall damage. A friend on your team can crouch to hop off at once.
 - **Surf together.** Friends can ride along.
 
 ## Your own sounds
 
-Record a clip for any of these moves and put it in a folder called `voice`, named after the move: `grab`, `catch`, `throw`, `hit`, `slam`, `push`, `surf`, `level_up`, `black_hole`. For several takes, add a number: `throw_2.m4a`. Any common format works. Then run this (it needs Python with Pillow, and ffmpeg) and build again:
+Record a clip for any of these moves and put it in a folder called `voice`, named after the move: `grab`, `catch`, `throw`, `hit`, `slam`, `push`, `surf`, `zip`, `level_up`, `black_hole`. For several takes, add a number: `throw_2.m4a`. Any common format works. Then run this (it needs Python with Pillow, and ffmpeg) and build again:
 
 ```bash
 python3 tools/make_assets.py

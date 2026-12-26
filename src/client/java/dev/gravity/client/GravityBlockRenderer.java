@@ -70,7 +70,7 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 		state.rotation.set(visual.rotation);
 		state.scale = visual.scale;
 		state.heat = Math.min(entity.heat(), HEAT_COLORS.length - 1);
-		state.trailColor = state.heat > 0 ? HEAT_COLORS[state.heat] : entity.material().color;
+		state.trailColor = state.heat > 0 ? HEAT_COLORS[state.heat] : entity.power().color();
 		List<Vec3> dots = visual.trail.stream().map(dot -> dot.position().subtract(visual.position)).toList();
 		state.trail = dots.toArray(Vec3[]::new);
 		BlockPos pos = BlockPos.containing(visual.position);

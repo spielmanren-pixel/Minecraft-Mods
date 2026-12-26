@@ -3,13 +3,13 @@
 	"category": "equipment",
 	"key": {
 		"I": "minecraft:iron_ingot",
-		"P": "minecraft:ender_pearl",
-		"L": "minecraft:leather"
+		"C": "minecraft:copper_ingot",
+		"W": "#minecraft:wool"
 	},
 	"pattern": [
 		"I I",
-		"IPI",
-		"LLL"
+		"ICI",
+		" W "
 	],
 	"result": {
 		"id": "gravitygauntlet:gravity_gauntlet"

@@ -87,6 +87,17 @@
 			}
 		]
 	},
+	"zip": {
+		"subtitle": "subtitles.gravitygauntlet.zip",
+		"sounds": [
+			{
+				"name": "minecraft:item.trident.riptide_2",
+				"type": "event",
+				"volume": 0.8,
+				"pitch": 1.35
+			}
+		]
+	},
 	"black_hole": {
 		"subtitle": "subtitles.gravitygauntlet.black_hole",
 		"sounds": [

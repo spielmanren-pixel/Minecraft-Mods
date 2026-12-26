@@ -10,9 +10,9 @@
 			"translate": "advancements.gravitygauntlet.root.description"
 		},
 		"frame": "task",
-		"background": "minecraft:gui/advancements/backgrounds/end",
 		"show_toast": false,
-		"announce_to_chat": false
+		"announce_to_chat": false,
+		"background": "minecraft:gui/advancements/backgrounds/end"
 	},
 	"criteria": {
 		"done": {

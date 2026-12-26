@@ -26,7 +26,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -42,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
 
 public class Gravity implements ModInitializer {
 	public static final String MOD_ID = "gravitygauntlet";
-	private static final int LORE_LINES = 3;
+	private static final int LORE_LINES = 4;
 
 	public static final EntityType<GravityBlock> BLOCK = entity(
 		"gravity_block", EntityType.Builder.<GravityBlock>of(GravityBlock::new, MobCategory.MISC).sized(0.98F, 0.98F).clientTrackingRange(8).updateInterval(1).noSummon()
@@ -52,8 +51,8 @@ public class Gravity implements ModInitializer {
 	);
 	public static final Item GAUNTLET = gauntlet();
 
-	/** Set once a player has been given their gauntlet. Survives death and relogging. */
-	private static final AttachmentType<Boolean> WELCOMED = AttachmentRegistry.create(id("welcomed"), b -> b.persistent(Codec.BOOL).copyOnDeath());
+	/** Set the first time a player holds a gauntlet. Survives death and relogging. */
+	private static final AttachmentType<Boolean> AWAKENED = AttachmentRegistry.create(id("awakened"), b -> b.persistent(Codec.BOOL).copyOnDeath());
 
 	public static Identifier id(final String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
@@ -63,6 +62,7 @@ public class Gravity implements ModInitializer {
 	public void onInitialize() {
 		Sounds.init();
 		Telekinesis.init();
+		Moves.init();
 		Net.init();
 		Mastery.init();
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(output -> output.accept(GAUNTLET));
@@ -86,31 +86,37 @@ public class Gravity implements ModInitializer {
 			return player.getItemInHand(hand).use(level, player, hand);
 		});
 
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> welcome(handler.getPlayer()));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Telekinesis.forget(handler.getPlayer()));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+			handler.getPlayer().awardRecipesByKey(List.of(ResourceKey.<Recipe<?>>create(Registries.RECIPE, id("gravity_gauntlet"))))
+		);
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			Telekinesis.forget(handler.getPlayer());
+			Fair.forget(handler.getPlayer());
+		});
 		// Put everything down before the world saves, and never leak state from one singleplayer world into the next.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> server.getPlayerList().getPlayers().forEach(Telekinesis::forget));
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			Telekinesis.clear();
 			Flight.clear();
 			FallGuard.clear();
+			Fair.clear();
 		});
 	}
 
-	private static void welcome(final ServerPlayer player) {
-		grant(player, "root");
-		player.awardRecipesByKey(List.of(ResourceKey.<Recipe<?>>create(Registries.RECIPE, id("gravity_gauntlet"))));
-		if (player.getAttachedOrElse(WELCOMED, false)) {
+	/** The first time someone puts it on, everyone nearby should notice. */
+	static void awaken(final ServerPlayer player) {
+		if (player.getAttachedOrElse(AWAKENED, false)) {
 			return;
 		}
 
-		player.setAttached(WELCOMED, true);
-		ItemStack stack = new ItemStack(GAUNTLET);
-		if (!player.addItem(stack)) {
-			player.drop(stack, false, Prediction.SERVER_ONLY);
-		}
-
-		player.sendSystemMessage(Component.translatable("message.gravitygauntlet.welcome").withStyle(ChatFormatting.LIGHT_PURPLE));
+		player.setAttached(AWAKENED, true);
+		grant(player, "root");
+		Vec3 feet = player.position().add(0.0, 0.1, 0.0);
+		Net.effect(player.level(), Net.Effect.SHOCKWAVE, feet, 7.0F, 0xB58CFF);
+		Net.effect(player.level(), Net.Effect.SHOCKWAVE, feet, 3.5F, 0x7FE3FF);
+		Net.effect(player.level(), Net.Effect.PULSE, feet, new Vec3(0.0, 7.0, 0.0), 1.6F, 0xB58CFF);
+		sound(player.level(), feet, Sounds.LEVEL_UP, 1.0F, 0.8F);
+		sound(player.level(), feet, Sounds.SLAM, 0.8F, 0.9F);
 	}
 
 	/** Awards one of the mod's code-triggered advancements. */

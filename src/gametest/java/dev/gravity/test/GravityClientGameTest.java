@@ -2,6 +2,7 @@ package dev.gravity.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.gravity.Mastery;
+import dev.gravity.Moves;
 import dev.gravity.Stance;
 import dev.gravity.Telekinesis;
 import java.util.List;
@@ -45,6 +46,8 @@ public class GravityClientGameTest implements FabricClientGameTest {
 			this.friendly();
 			this.surf();
 			this.leap();
+			this.zip();
+			this.meteor();
 			this.singularity();
 		}
 	}
@@ -82,6 +85,8 @@ public class GravityClientGameTest implements FabricClientGameTest {
 	private void throwing() {
 		this.command("summon zombie 0 -60 14 {NoAI:1b,equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
 		this.look(0.0F, 2.0F);
+		this.context.waitTicks(8);
+		this.shot("target");
 		this.context.getInput().pressKey(options -> options.keyAttack);
 		this.context.waitTicks(3);
 		this.shot("throw");
@@ -183,6 +188,50 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		double height = this.peak(20) - ground;
 		check(height > 3.0, "pushing off the ground only reached " + height);
 		this.context.waitTicks(30);
+	}
+
+	private void zip() {
+		this.reset();
+		this.command("fill -2 -60 22 2 -50 24 deepslate_bricks");
+		this.look(0.0F, -12.0F);
+		double start = this.context.computeOnClient(client -> client.player.getZ());
+		this.shot("idle");
+		this.context.getInput().pressKey(InputConstants.KEY_R);
+		this.context.waitTicks(5);
+		check(this.context.computeOnClient(client -> client.player.hasAttached(Moves.ZIP_TO)), "the client cannot see the zip line");
+		this.shot("zip");
+		this.context.waitTicks(20);
+		double moved = this.context.computeOnClient(client -> client.player.getZ()) - start;
+		check(moved > 14.0, "only zipped " + moved);
+		this.reset();
+		this.command("summon zombie 0 -60 14 {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+		this.look(0.0F, 3.0F);
+		this.context.getInput().pressKey(InputConstants.KEY_R);
+		this.context.waitTicks(20);
+		check(this.zombiesUnhurt() == 0, "the flying kick missed");
+	}
+
+	private void meteor() {
+		this.reset();
+		this.command("fill -8 -61 -8 8 -61 8 grass_block");
+		this.command("summon zombie 2 -60 3 {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+		this.command("tp @p 0.5 -36 0.5 0 80");
+		this.context.waitTicks(2);
+		this.look(0.0F, 75.0F);
+		this.context.getInput().holdKey(options -> options.keyShift);
+		this.context.waitTicks(2);
+		this.context.getInput().pressKey(options -> options.keyAttack);
+		this.context.getInput().releaseKey(options -> options.keyShift);
+		this.context.waitTicks(4);
+		this.shot("meteor_dive");
+		for (int i = 0; i < 40 && !this.context.computeOnClient(client -> client.player.onGround()); i++) {
+			this.context.waitTick();
+		}
+
+		this.context.waitTicks(3);
+		this.shot("meteor_impact");
+		this.context.waitTicks(5);
+		check(this.zombiesUnhurt() == 0, "the meteor hurt nobody");
 	}
 
 	private void singularity() {

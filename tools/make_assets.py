@@ -106,7 +106,7 @@ for name, (ox, oy, base, noise) in TILES.items():
 save(sheet, "item/gauntlet_3d.png")
 
 
-def box(start, end, tile, glow=0):
+def box(start, end, tile, glow=0, tilt=None):
     ox, oy, _, _ = TILES[tile]
     (x0, y0, z0), (x1, y1, z1) = start, end
     w, h, d = x1 - x0, y1 - y0, z1 - z0
@@ -121,37 +121,61 @@ def box(start, end, tile, glow=0):
     }
     if glow:
         element |= {"light_emission": glow, "shade": False}
+    if tilt:
+        element["rotation"] = {"origin": tilt[0], "axis": "x", "angle": round(tilt[1], 2)}
     return element
 
 
-elements = [
-    box([4, 4, 11.1], [12, 12, 17.7], "dark"),
-    box([3.5, 3.5, 11], [12.5, 12.5, 12.5], "gold"),
-    box([3.5, 3.5, 16.5], [12.5, 12.5, 18], "gold"),
-    box([4.5, 5, 4.5], [11.5, 11, 11], "steel"),
-    box([5, 11, 5], [11, 11.6, 10.5], "dark"),
-    box([6.5, 11.6, 6.2], [9.5, 12.4, 9.2], "glow", 15),
-    box([6, 11.4, 5.7], [10, 11.9, 9.7], "gold"),
-]
-for i in range(4):
-    x = 4.3 + i * 1.9
-    elements += [
-        box([x, 7.6, 1.6], [x + 1.6, 10.6, 4.6], "steel"),
-        box([x + 0.1, 4.6, 1.2], [x + 1.5, 7.8, 3.2], "dark"),
-        box([x + 0.3, 10.6, 3.2], [x + 1.3, 11.1, 4.4], "gold"),
+POSES = 11
+
+
+def finger(x, y, z, width, lengths, bend, curl):
+    """Two boxes hinged at the knuckle and at the middle joint. Angles are degrees, negative curls inwards."""
+    first, second = lengths
+    r = math.radians(bend)
+    joint = [round(x + width / 2, 3), round(y + math.sin(r) * first, 3), round(z - math.cos(r) * first, 3)]
+    jx, jy, jz = joint
+    knuckle = [x + width / 2, y, z]
+    return [
+        box([x, y - 1.3, z - first], [x + width, y + 1.3, z + 0.6], "steel", tilt=(knuckle, bend)),
+        box([x + 0.3, y + 1.3, z - first + 0.8], [x + width - 0.3, y + 1.7, z - 0.4], "gold", tilt=(knuckle, bend)),
+        box([x + 0.1, jy - 1.05, jz - second], [x + width - 0.1, jy + 1.05, jz + 0.5], "dark", tilt=(joint, bend + curl)),
+        box([x + 0.35, jy - 0.7, jz - second - 0.25], [x + width - 0.35, jy + 0.7, jz - second + 0.4], "glow", 12, tilt=(joint, bend + curl)),
     ]
-elements += [box([2.6, 5.4, 4.4], [4.5, 7.6, 9], "steel"), box([2.8, 5.2, 2], [4.4, 7.2, 4.6], "dark")]
-write(ASSETS / "models/item/gravity_gauntlet_in_hand.json", {
-    "texture_size": [32, 32],
-    "textures": {"sheet": f"{MOD}:item/gauntlet_3d", "particle": f"{MOD}:item/gauntlet_3d"},
-    "elements": elements,
-    "display": {
-        "firstperson_righthand": {"rotation": [10, 8, 0], "translation": [1, 1.6, 0], "scale": [0.46, 0.46, 0.46]},
-        "firstperson_lefthand": {"rotation": [10, -8, 0], "translation": [1, 1.6, 0], "scale": [0.46, 0.46, 0.46]},
-        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 0.5, 0.5], "scale": [0.62, 0.62, 0.62]},
-        "thirdperson_lefthand": {"rotation": [0, 0, 0], "translation": [0, 0.5, 0.5], "scale": [0.62, 0.62, 0.62]},
-    },
-})
+
+
+def glove(closed):
+    """0 is an open palm, 1 is a fist."""
+    elements = [
+        box([4, 4, 11.1], [12, 12, 17.7], "dark"),
+        box([3.5, 3.5, 11], [12.5, 12.5, 12.5], "gold"),
+        box([3.5, 3.5, 16.5], [12.5, 12.5, 18], "gold"),
+        box([4.5, 5, 4.5], [11.5, 11, 11], "steel"),
+        box([5, 11, 5], [11, 11.6, 10.5], "dark"),
+        box([6.5, 11.6, 6.2], [9.5, 12.4, 9.2], "glow", 15),
+        box([6, 11.4, 5.7], [10, 11.9, 9.7], "gold"),
+    ]
+    for i in range(4):
+        # The outer fingers lag behind a little, like a real hand.
+        curl = min(1.0, max(0.0, closed * 1.12 - i * 0.04))
+        length = (2.9, 2.8) if i in (1, 2) else (2.6, 2.4)
+        elements += finger(4.35 + i * 1.88, 9.2, 4.4, 1.6, length, 16 - 42 * curl, -14 - 92 * curl)
+    elements += finger(2.7, 6.4, 7.4, 1.7, (3.0, 2.4), 6 - 20 * closed, -4 - 62 * closed)
+    return elements
+
+
+for pose in range(POSES):
+    write(ASSETS / f"models/item/gauntlet_{pose}.json", {
+        "texture_size": [32, 32],
+        "textures": {"sheet": f"{MOD}:item/gauntlet_3d", "particle": f"{MOD}:item/gauntlet_3d"},
+        "elements": glove(pose / (POSES - 1)),
+        "display": {
+            "firstperson_righthand": {"rotation": [10, 8, 0], "translation": [1, 1.6, 0], "scale": [0.46, 0.46, 0.46]},
+            "firstperson_lefthand": {"rotation": [10, -8, 0], "translation": [1, 1.6, 0], "scale": [0.46, 0.46, 0.46]},
+            "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 0.5, 0.5], "scale": [0.62, 0.62, 0.62]},
+            "thirdperson_lefthand": {"rotation": [0, 0, 0], "translation": [0, 0.5, 0.5], "scale": [0.62, 0.62, 0.62]},
+        },
+    })
 write(ASSETS / "models/item/gravity_gauntlet.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/gravity_gauntlet"}})
 flat = {"type": "minecraft:model", "model": f"{MOD}:item/gravity_gauntlet"}
 write(ASSETS / "items/gravity_gauntlet.json", {"model": {
@@ -159,7 +183,15 @@ write(ASSETS / "items/gravity_gauntlet.json", {"model": {
     "property": "minecraft:display_context",
     "cases": [{
         "when": ["firstperson_righthand", "firstperson_lefthand", "thirdperson_righthand", "thirdperson_lefthand"],
-        "model": {"type": "minecraft:model", "model": f"{MOD}:item/gravity_gauntlet_in_hand"},
+        "model": {
+            "type": "minecraft:range_dispatch",
+            "property": f"{MOD}:grip",
+            "entries": [
+                {"threshold": round((pose - 0.5) / (POSES - 1), 3), "model": {"type": "minecraft:model", "model": f"{MOD}:item/gauntlet_{pose}"}}
+                for pose in range(1, POSES)
+            ],
+            "fallback": {"type": "minecraft:model", "model": f"{MOD}:item/gauntlet_0"},
+        },
     }],
     "fallback": flat,
 }})
@@ -181,11 +213,12 @@ SOUNDS = {
     "push": ("entity.breeze.wind_burst", 1.0, 0.8),
     "surf": ("item.trident.riptide_1", 0.9, 1.1),
     "level_up": ("entity.player.levelup", 1.0, 1.1),
+    "zip": ("item.trident.riptide_2", 0.8, 1.35),
     "black_hole": ("entity.warden.sonic_charge", 1.0, 0.7),
 }
 SUBTITLES = {
     "grab": "Something is plucked up", "catch": "Something is caught", "throw": "Something is hurled", "hit": "Something connects",
-    "slam": "Ground smashes", "push": "Gravity pulses", "surf": "Block takes off", "level_up": "Mastery grows", "black_hole": "Singularity opens",
+    "slam": "Ground smashes", "push": "Gravity pulses", "surf": "Block takes off", "level_up": "Mastery grows", "zip": "Someone zips past", "black_hole": "Singularity opens",
 }
 VOICE = pathlib.Path(__file__).resolve().parent.parent / "voice"
 shutil.rmtree(ASSETS / "sounds", ignore_errors=True)
@@ -222,6 +255,9 @@ ADVANCEMENTS = [
     ("surf", "slam", "minecraft:grass_block", "goal", "Surf's Up", "Ride a block"),
     ("tandem", "surf", "minecraft:saddle", "goal", "Room for Two", "Share a flying block with a friend"),
     ("singularity", "surf", "minecraft:ender_eye", "goal", "Point of No Return", "Open a singularity"),
+    ("zip", "root", "minecraft:lead", "task", "Get Over Here", "Zip to whatever you are looking at"),
+    ("meteor", "zip", "minecraft:fire_charge", "goal", "Meteor", "Look down in mid-air, crouch and left click"),
+    ("style", "meteor", "minecraft:firework_rocket", "challenge", "Showtime", "Reach the highest style rank by mixing up your moves"),
     ("master", "singularity", "minecraft:nether_star", "challenge", "Defying Gravity", "Reach mastery level 10"),
 ]
 LANG = {
@@ -229,10 +265,12 @@ LANG = {
     f"item.{MOD}.gravity_gauntlet.tip1": "Hold right click to rip up blocks, mobs and friends.",
     f"item.{MOD}.gravity_gauntlet.tip2": "Left click to throw. Crouch and left click to throw it all.",
     f"item.{MOD}.gravity_gauntlet.tip3": "Crouch and right click to put everything down.",
+    f"item.{MOD}.gravity_gauntlet.tip4": "R zips you to whatever you look at. Crouch and left click in mid-air to dive.",
     f"entity.{MOD}.gravity_block": "Flying Block",
     f"entity.{MOD}.singularity": "Singularity",
     f"key.category.{MOD}.gauntlet": "Gravity Gauntlet",
     f"key.{MOD}.stance": "Change Stance",
+    f"key.{MOD}.zip": "Zip",
     f"key.{MOD}.surf": "Surf a Block",
     f"key.{MOD}.singularity": "Open Singularity",
     f"stance.{MOD}.orbit": "ORBIT",
@@ -240,46 +278,9 @@ LANG = {
     f"stance.{MOD}.wall": "WALL",
     f"hud.{MOD}.level": "Lv %s",
     f"hud.{MOD}.stance": "Stance",
+    f"hud.{MOD}.zip": "Zip",
     f"hud.{MOD}.surf": "Surf",
     f"hud.{MOD}.singularity": "Void",
-    f"trick.{MOD}.volley": "VOLLEY x%s!",
-    f"trick.{MOD}.long_shot": "LONG SHOT!",
-    f"trick.{MOD}.airmail": "AIRMAIL!",
-    f"trick.{MOD}.bowling": "BOWLING!",
-    f"trick.{MOD}.fastball": "FASTBALL SPECIAL!",
-    f"trick.{MOD}.special_delivery": "SPECIAL DELIVERY!",
-    f"trick.{MOD}.caught": "CAUGHT!",
-    f"trick.{MOD}.return": "RETURN TO SENDER!",
-    f"trick.{MOD}.yoink": "YOINK!",
-    f"trick.{MOD}.roadkill": "RAMMED!",
-    f"trick.{MOD}.headshot": "PUMPKIN'D!",
-    f"material.{MOD}.explosive": "TNT: explodes on impact",
-    f"material.{MOD}.bouncy": "Slime: bounces from mob to mob",
-    f"material.{MOD}.freezing": "Ice: freezes what it hits",
-    f"material.{MOD}.burning": "Hot: sets things on fire",
-    f"material.{MOD}.spiky": "Cactus: hurts twice",
-    f"material.{MOD}.blinding": "Sand: blinds a whole group",
-    f"material.{MOD}.shattering": "Glass: bursts into shards",
-    f"material.{MOD}.shocking": "Copper: lightning jumps to nearby mobs",
-    f"material.{MOD}.sticky": "Honey: glues them to the spot",
-    f"material.{MOD}.silly": "Pumpkin: aim for the head",
-    f"material.{MOD}.heavy": "Heavy: lands with a shockwave",
-    f"message.{MOD}.welcome": "You found a Gravity Gauntlet. Hold right click on a block to rip it up, then left click to throw it at something.",
-    f"message.{MOD}.level": "Mastery %s!",
-    f"message.{MOD}.locked": "Unlocks at mastery %s",
-    f"message.{MOD}.energy": "Recharging...",
-    f"message.{MOD}.charge": "Singularity %s%% charged. Hit things to fill it.",
-    f"message.{MOD}.too_heavy": "Too heavy for now. Mastery makes you stronger.",
-    f"message.{MOD}.no_board": "Grab a block or stand on one you can lift",
-    f"message.{MOD}.unlock.2": "HAMMER stance: press %s, then swing your view to smash things",
-    f"message.{MOD}.unlock.3": "WALL stance: press %s to turn arrows around",
-    f"message.{MOD}.unlock.4": "SURF: press %s to ride a block. Look where you want to go",
-    f"message.{MOD}.unlock.5": "SINGULARITY: charge it by hitting things, then press %s",
-    f"message.{MOD}.unlock.6": "You can hold 8 things at once",
-    f"message.{MOD}.unlock.7": "You can lift obsidian",
-    f"message.{MOD}.unlock.8": "Everything hits harder",
-    f"message.{MOD}.unlock.9": "Everything hits harder still",
-    f"message.{MOD}.unlock.10": "You are a master of gravity",
 }
 LANG |= {f"subtitles.{MOD}.{name}": text for name, text in SUBTITLES.items()}
 for name, parent, item, frame, title, description in ADVANCEMENTS:
@@ -290,9 +291,11 @@ for name, parent, item, frame, title, description in ADVANCEMENTS:
         "title": {"translate": f"advancements.{MOD}.{name}.title"},
         "description": {"translate": f"advancements.{MOD}.{name}.description"},
         "frame": frame,
+        "show_toast": False,
+        "announce_to_chat": False,
     }
     if parent is None:
-        display |= {"background": "minecraft:gui/advancements/backgrounds/end", "show_toast": False, "announce_to_chat": False}
+        display |= {"background": "minecraft:gui/advancements/backgrounds/end"}
     advancement = {"display": display, "criteria": {"done": {"trigger": "minecraft:impossible"}}}
     if parent:
         advancement = {"parent": f"{MOD}:{parent}"} | advancement
@@ -301,7 +304,7 @@ write(ASSETS / "lang/en_us.json", LANG)
 write(DATA / "recipe/gravity_gauntlet.json", {
     "type": "minecraft:crafting_shaped",
     "category": "equipment",
-    "key": {"I": "minecraft:iron_ingot", "P": "minecraft:ender_pearl", "L": "minecraft:leather"},
-    "pattern": ["I I", "IPI", "LLL"],
+    "key": {"I": "minecraft:iron_ingot", "C": "minecraft:copper_ingot", "W": "#minecraft:wool"},
+    "pattern": ["I I", "ICI", " W "],
     "result": {"id": f"{MOD}:gravity_gauntlet"},
 })

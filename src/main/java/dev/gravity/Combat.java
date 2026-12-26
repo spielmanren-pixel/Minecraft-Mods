@@ -13,8 +13,6 @@ import net.minecraft.world.phys.Vec3;
 
 /** Hurting, launching and rewarding. */
 public final class Combat {
-	private static final float PLAYER_DAMAGE = 0.5F;
-
 	private Combat() {
 	}
 
@@ -41,17 +39,17 @@ public final class Combat {
 
 	public static float strike(final ServerPlayer owner, final LivingEntity victim, final float damage, final Vec3 push) {
 		// A volley lands several hits inside the usual half second of immunity, and each one should count.
-		victim.setInvulnerableTime(0);
+		victim.damageCooldownTime = 0;
 		float before = victim.getHealth();
-		victim.hurtServer(owner.level(), owner.level().damageSources().playerAttack(owner), victim instanceof Player ? damage * PLAYER_DAMAGE : damage);
+		victim.hurtServer(owner.level(), owner.level().damageSources().playerAttack(owner), victim instanceof Player player ? Fair.damage(player, damage) : damage);
 		float dealt = Math.max(0.0F, before - victim.getHealth());
 		if (push != Vec3.ZERO) {
-			fling(victim, victim.getDeltaMovement().add(push));
+			fling(victim, victim.getDeltaMovement().add(victim instanceof Player player ? push.scale(Fair.launch(player)) : push));
 		}
 
 		if (dealt > 0.0F) {
 			Net.send(owner, new Net.Fx(Net.Effect.HIT_MARKER.ordinal(), Vec3.ZERO, Vec3.ZERO, victim.isAlive() ? 1.0F : 2.0F, 0xFFFFFF));
-			Telekinesis.of(owner).reward(owner, dealt);
+			Telekinesis.of(owner).reward(owner, dealt, !victim.isAlive());
 		}
 
 		return dealt;
@@ -80,13 +78,14 @@ public final class Combat {
 		}
 	}
 
-	/** Calls out a feat on the player's HUD and pays mastery for it. */
+	/** Rewards a feat with style and mastery. */
 	public static void trick(final ServerPlayer player, final String name, final int xp) {
-		trick(player, name, 0, xp);
+		Telekinesis.of(player).style().trick(player, name);
+		Mastery.add(player, xp);
 	}
 
-	public static void trick(final ServerPlayer player, final String name, final int count, final int xp) {
-		Net.send(player, new Net.Popup("trick.gravitygauntlet." + name, count, 0xFFE15A));
-		Mastery.add(player, xp);
+	/** A button that did nothing: the HUD flashes instead of explaining itself. */
+	public static void deny(final ServerPlayer player) {
+		Net.send(player, new Net.Fx(Net.Effect.DENY.ordinal(), Vec3.ZERO, Vec3.ZERO, 1.0F, 0xFF5A5A));
 	}
 }

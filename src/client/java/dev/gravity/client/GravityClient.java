@@ -16,6 +16,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.core.Registry;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -28,6 +29,7 @@ public class GravityClient implements ClientModInitializer {
 	public static final KeyMapping STANCE = key("stance", InputConstants.KEY_V);
 	public static final KeyMapping SURF = key("surf", InputConstants.KEY_B);
 	public static final KeyMapping SINGULARITY = key("singularity", InputConstants.KEY_H);
+	public static final KeyMapping ZIP = key("zip", InputConstants.KEY_R);
 	private static final SwingAnimation PUNCH = new SwingAnimation(SwingAnimationType.STAB, 7);
 	private static int fireHeldFor;
 
@@ -39,19 +41,21 @@ public class GravityClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Gravity.BLOCK, GravityBlockRenderer::new);
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Gravity.SINGULARITY, SingularityRenderer::new);
+		Registry.register(BuiltInClientRegistries.RANGE_SELECT_ITEM_MODEL_PROPERTY_TYPE, Gravity.id("grip"), Grip.CODEC);
 		LevelRenderEvents.COLLECT_SUBMITS.register(Effects::render);
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Gravity.id("hud"), Hud::render);
 
 		ClientPlayNetworking.registerGlobalReceiver(Net.Hud.TYPE, (payload, context) -> Hud.update(payload));
-		ClientPlayNetworking.registerGlobalReceiver(Net.Popup.TYPE, (payload, context) -> Hud.popup(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Fx.TYPE, (payload, context) -> Effects.add(payload));
 		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> Effects.clear());
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			boolean ready = client.player != null && GauntletItem.isHolding(client.player);
 			drain(STANCE, ready, Net.Button.STANCE);
+			drain(ZIP, ready, Net.Button.ZIP);
 			drain(SURF, ready, Net.Button.SURF);
 			drain(SINGULARITY, ready, Net.Button.SINGULARITY);
+			Effects.tick(client);
 		});
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> fire(player, clicks));
 	}
@@ -82,8 +86,11 @@ public class GravityClient implements ClientModInitializer {
 			fireHeldFor = 0;
 			press(player.isShiftKeyDown() ? Net.Button.THROW_ALL : Net.Button.THROW);
 			player.swing(mainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, PUNCH, false);
+			CameraFeel.recoil(loaded ? player.isShiftKeyDown() ? 2.6F : 1.7F : 0.9F);
 		} else if (++fireHeldFor >= RAPID_FIRE_DELAY && fireHeldFor % RAPID_FIRE_INTERVAL == 0 && loaded) {
 			press(Net.Button.THROW);
+			player.swing(mainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, PUNCH, false);
+			CameraFeel.recoil(1.1F);
 		}
 
 		return true;

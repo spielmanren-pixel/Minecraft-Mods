@@ -43,6 +43,10 @@ public class GravityBlock extends Entity {
 	private static final int UNCONTROLLED_TICKS = 5;
 	private static final int MAX_BOUNCES = 7;
 	private static final int MAX_HEAT = 4;
+	private static final int RETURN_TICKS = 14;
+	private static final double HOMING = 0.22;
+	/** Against players it only helps a good shot along. A sidestep still beats it. */
+	private static final double PLAYER_HOMING = 0.06;
 	private static final double LONG_SHOT = 24.0;
 	private static final EntityDataAccessor<BlockState> STATE = SynchedEntityData.defineId(GravityBlock.class, EntityDataSerializers.BLOCK_STATE);
 	private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(GravityBlock.class, EntityDataSerializers.INT);
@@ -62,6 +66,8 @@ public class GravityBlock extends Entity {
 	private int bounces;
 	private int lastControlled;
 	private boolean crashed;
+	private @Nullable Entity prey;
+	private boolean returning;
 
 	/** Whatever the client's renderer wants to remember about this block between frames. */
 	public @Nullable Object visual;
@@ -116,6 +122,10 @@ public class GravityBlock extends Entity {
 		return Mode.values()[this.entityData.get(MODE)];
 	}
 
+	@Nullable ServerPlayer getOwner() {
+		return this.owner;
+	}
+
 	/** The entity id of the player holding or riding this, or -1. */
 	public int holderId() {
 		return this.entityData.get(HOLDER);
@@ -138,8 +148,8 @@ public class GravityBlock extends Entity {
 		return this.entityData.get(HEAT);
 	}
 
-	public Material material() {
-		return Material.of(this.getBlockState());
+	public Power power() {
+		return BlockPowers.of(this.getBlockState());
 	}
 
 	public Vec3 center() {
@@ -167,7 +177,7 @@ public class GravityBlock extends Entity {
 	private void heatUp(final ServerPlayer holder) {
 		int heat = Math.min(MAX_HEAT, this.heat() + 1);
 		this.entityData.set(HEAT, heat);
-		Combat.trick(holder, "volley", heat, 5 * heat);
+		Combat.trick(holder, "volley", 5 * heat);
 		Gravity.grant(holder, "volley");
 		Gravity.sound(this.level(), this.position(), SoundEvents.NOTE_BLOCK_BELL, 1.0F, 0.7F + heat * 0.25F);
 	}
@@ -194,7 +204,7 @@ public class GravityBlock extends Entity {
 	}
 
 	/** Lets go with the given velocity. */
-	void launch(final @Nullable ServerPlayer thrower, final Vec3 velocity) {
+	public void launch(final @Nullable ServerPlayer thrower, final Vec3 velocity) {
 		if (this.mode() == Mode.THROWN && thrower != null && this.lastThrower != null && !this.lastThrower.equals(thrower.getUUID())) {
 			this.heatUp(thrower);
 		}
@@ -204,12 +214,42 @@ public class GravityBlock extends Entity {
 		this.entityData.set(MODE, Mode.THROWN.ordinal());
 		this.entityData.set(HOLDER, -1);
 		this.alreadyHit.clear();
+		this.prey = null;
+		this.returning = false;
 		this.crashed = false;
 		this.flightTicks = 0;
 		this.bounces = 0;
 		this.thrownFrom = this.position();
 		this.ejectPassengers();
 		Combat.fling(this, velocity);
+	}
+
+	/** Bends the flight towards something, enough to follow a dodge but not to turn around. */
+	void seek(final @Nullable Entity target) {
+		this.prey = target;
+	}
+
+	private Vec3 steer(final Vec3 velocity) {
+		if (this.flightTicks == RETURN_TICKS && this.power().flying() == Power.Flying.BOOMERANG && !this.crashed) {
+			this.returning = velocity.lengthSqr() > 0.5;
+		}
+
+		if (this.returning && this.owner != null && this.owner.isAlive() && this.flightTicks < MAX_FLIGHT_TICKS / 3) {
+			Vec3 home = this.owner.getEyePosition().add(0.0, -0.4, 0.0).subtract(this.center());
+			return velocity.lerp(home.normalize().scale(1.7), 0.35);
+		}
+
+		if (this.prey == null) {
+			return velocity.add(0.0, -GRAVITY, 0.0);
+		}
+
+		Vec3 to = this.prey.getBoundingBox().getCenter().subtract(this.center());
+		if (!this.prey.isAlive() || this.alreadyHit.contains(this.prey) || this.bounces > 0 || this.crashed || to.dot(velocity) <= 0.0) {
+			this.prey = null;
+			return velocity.add(0.0, -GRAVITY, 0.0);
+		}
+
+		return velocity.normalize().lerp(to.normalize(), this.prey instanceof Player ? PLAYER_HOMING : HOMING).normalize().scale(velocity.length());
 	}
 
 	@Override
@@ -237,7 +277,7 @@ public class GravityBlock extends Entity {
 			this.owner = null;
 		}
 
-		Vec3 velocity = this.getDeltaMovement().add(0.0, -GRAVITY, 0.0);
+		Vec3 velocity = this.steer(this.getDeltaMovement());
 		this.setDeltaMovement(velocity);
 		AABB before = this.getBoundingBox();
 		Vec3 from = this.position();
@@ -247,15 +287,27 @@ public class GravityBlock extends Entity {
 			return;
 		}
 
+		if (this.owner != null && this.returning && this.center().distanceTo(this.owner.getEyePosition()) < 2.2 && Telekinesis.of(this.owner).reclaim(this.owner, this)) {
+			return;
+		}
+
+		if (this.clash(level, velocity)) {
+			return;
+		}
+
 		if (this.horizontalCollision || this.verticalCollision) {
+			this.returning = false;
 			this.crash(level, velocity);
 		}
 	}
 
+	Power.Impact impact(final ServerLevel level, final ServerPlayer thrower, final @Nullable LivingEntity victim, final float damage, final Vec3 velocity) {
+		return new Power.Impact(level, thrower, this, this.center(), victim, damage, velocity, this.power().color());
+	}
+
 	private float damage(final double speed) {
-		float hardness = Math.max(0.0F, this.getBlockState().getBlock().defaultDestroyTime());
 		float level = this.owner == null ? 1.0F : Mastery.power(Mastery.level(this.owner));
-		return (3.0F + 1.5F * (float)Math.sqrt(hardness)) * (float)Math.min(1.6, speed / 1.6) * (1.0F + 0.5F * this.heat()) * level;
+		return this.power().damage() * (float)Math.min(1.6, speed / 1.6) * (1.0F + 0.5F * this.heat()) * level;
 	}
 
 	/** Returns true if the block did not survive. */
@@ -263,15 +315,15 @@ public class GravityBlock extends Entity {
 		List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, path.inflate(0.3), e -> !this.alreadyHit.contains(e) && Combat.canHurt(this.owner, e));
 		victims.sort(Comparator.comparingDouble(e -> e.distanceToSqr(this.thrownFrom)));
 		ServerPlayer thrower = this.owner;
-		Material material = this.material();
+		Power power = this.power();
 		float damage = this.damage(velocity.length());
 		for (LivingEntity victim : victims) {
 			this.alreadyHit.add(victim);
 			boolean airborne = !victim.onGround() && !victim.isInWater() && level.noCollision(victim, victim.getBoundingBox().move(0.0, -1.5, 0.0));
 			Combat.strike(thrower, victim, damage, velocity.normalize().scale(0.45).add(0.0, 0.28, 0.0));
 			Vec3 at = victim.getBoundingBox().getCenter();
-			Net.effect(level, Net.Effect.SPARK, at, 1.0F + damage * 0.04F, material.color);
-			Gravity.sound(level, at, Sounds.HIT, 0.9F, 0.94F + this.random.nextFloat() * 0.12F);
+			Net.effect(level, Net.Effect.SPARK, at, 1.0F + damage * 0.04F, power.color());
+			Gravity.sound(level, at, Sounds.HIT, 0.9F, 0.94F + this.random.nextFloat() * 0.12F + Telekinesis.of(thrower).style().rank() * 0.05F);
 			Gravity.grant(thrower, "throw");
 			if (this.thrownFrom.distanceTo(victim.position()) > LONG_SHOT) {
 				Combat.trick(thrower, "long_shot", 10);
@@ -286,7 +338,7 @@ public class GravityBlock extends Entity {
 				Gravity.grant(thrower, "bowling");
 			}
 
-			material.hit(this, thrower, victim, damage);
+			power.hit().apply(this.impact(level, thrower, victim, damage, velocity));
 			if (this.isRemoved()) {
 				return true;
 			}
@@ -296,19 +348,24 @@ public class GravityBlock extends Entity {
 			return false;
 		}
 
-		if (material == Material.BOUNCY) {
+		if (power.flying() == Power.Flying.BOUNCY) {
 			this.ricochet(level, velocity.scale(-0.8));
 			return false;
 		}
 
+		if (power.flying() == Power.Flying.PIERCING) {
+			return false;
+		}
+
+		this.returning = power.flying() == Power.Flying.BOOMERANG;
 		this.setDeltaMovement(velocity.scale(0.62));
-		return material.burst(this, thrower, damage);
+		return power.burst().apply(this.impact(level, thrower, null, damage, velocity));
 	}
 
 	private void crash(final ServerLevel level, final Vec3 velocity) {
 		double speed = velocity.length();
 		Vec3 left = this.getDeltaMovement();
-		if (this.material() == Material.BOUNCY && speed > 0.4 && this.bounces < MAX_BOUNCES) {
+		if (this.power().flying() == Power.Flying.BOUNCY && speed > 0.4 && this.bounces < MAX_BOUNCES) {
 			this.ricochet(level, new Vec3(
 				Math.abs(left.x) < 1.0E-6 ? -velocity.x : velocity.x, this.verticalCollision ? -velocity.y : velocity.y, Math.abs(left.z) < 1.0E-6 ? -velocity.z : velocity.z
 			).scale(0.86));
@@ -318,11 +375,11 @@ public class GravityBlock extends Entity {
 		if (!this.crashed && speed > 0.7) {
 			this.crashed = true;
 			Vec3 at = this.center();
-			if (this.owner != null && this.material().burst(this, this.owner, this.damage(speed))) {
+			if (this.owner != null && this.power().burst().apply(this.impact(level, this.owner, null, this.damage(speed), velocity))) {
 				return;
 			}
 
-			Net.effect(level, Net.Effect.SPARK, at, 1.4F, this.material().color);
+			Net.effect(level, Net.Effect.SPARK, at, 1.4F, this.power().color());
 			level.levelEvent(2001, this.blockPosition(), Block.getId(this.getBlockState()));
 			Gravity.sound(level, at, SoundEvents.MACE_SMASH_GROUND, 0.7F, 0.8F);
 		}
@@ -332,6 +389,28 @@ public class GravityBlock extends Entity {
 		} else {
 			this.setDeltaMovement(new Vec3(-velocity.x * 0.12, Math.min(0.1, velocity.y * 0.4), -velocity.z * 0.12));
 		}
+	}
+
+	/** Two throws from different people meet in the air and knock each other out of it. */
+	private boolean clash(final ServerLevel level, final Vec3 velocity) {
+		if (this.owner == null || velocity.lengthSqr() < 0.5) {
+			return false;
+		}
+
+		for (GravityBlock other : level.getEntitiesOfClass(GravityBlock.class, this.getBoundingBox().inflate(0.4).expandTowards(velocity.reverse()), b -> b != this && b.mode() == Mode.THROWN)) {
+			if (other.owner != null && other.owner != this.owner && other.getDeltaMovement().dot(velocity) < 0.0) {
+				Vec3 at = this.center().lerp(other.center(), 0.5);
+				Net.effect(level, Net.Effect.SPARK, at, 2.6F, 0xFFFFFF);
+				Gravity.sound(level, at, Sounds.HIT, 1.2F, 1.4F);
+				Combat.trick(this.owner, "clash", 8);
+				Combat.trick(other.owner, "clash", 8);
+				this.launch(null, velocity.scale(-0.25).add(0.0, 0.4, 0.0));
+				other.launch(null, velocity.scale(0.25).add(0.0, 0.4, 0.0));
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/** Slime does not stop. It looks for someone else to visit. */

@@ -1,9 +1,12 @@
 package dev.gravity.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.gravity.Aim;
 import dev.gravity.GauntletItem;
 import dev.gravity.GravityBlock;
+import dev.gravity.Moves;
 import dev.gravity.Net;
+import dev.gravity.Style;
 import dev.gravity.Telekinesis;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,8 +16,12 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** Beams and one-off flashes. Everything goes into a single batch, however much is going on. */
 final class Effects {
@@ -26,6 +33,11 @@ final class Effects {
 	private static final Vec3 Y = new Vec3(0.0, 1.0, 0.0);
 	private static final Vec3 Z = new Vec3(0.0, 0.0, 1.0);
 	private static final List<Active> ACTIVE = new ArrayList<>();
+	private static final int STREAKS = 26;
+	private static @Nullable LivingEntity target;
+	private static boolean locked;
+	private static float marker;
+	private static long lastFrame;
 
 	private Effects() {
 	}
@@ -41,7 +53,7 @@ final class Effects {
 		}
 	}
 
-	private record Beam(Vec3 from, Vec3 to, int seed, float strength) {
+	private record Beam(Vec3 from, Vec3 to, int seed, float strength, int color) {
 	}
 
 	static void add(final Net.Fx fx) {
@@ -49,7 +61,16 @@ final class Effects {
 		Player player = Minecraft.getInstance().player;
 		if (effect == Net.Effect.HIT_MARKER) {
 			Hud.hit(fx.size() > 1.0F);
-			CameraFeel.shake(fx.size() > 1.0F ? 0.35F : 0.2F);
+			CameraFeel.shake(fx.size() > 1.0F ? 0.4F : 0.2F);
+			if (fx.size() > 1.0F) {
+				CameraFeel.recoil(0.8F);
+			}
+
+			return;
+		}
+
+		if (effect == Net.Effect.DENY) {
+			Hud.deny();
 			return;
 		}
 
@@ -66,6 +87,36 @@ final class Effects {
 
 	static void clear() {
 		ACTIVE.clear();
+		target = null;
+		marker = 0.0F;
+	}
+
+	/** Works out what the next throw would go for. Once a tick is plenty: the marker glides in between. */
+	static void tick(final Minecraft client) {
+		LivingEntity next = null;
+		if (client.player != null && GauntletItem.isHolding(client.player) && Hud.state().held() > 0) {
+			List<Integer> held = client.player.getAttachedOrElse(Telekinesis.HELD_IDS, List.of());
+			next = Aim.best(client.player, Aim.REACH, Aim.CONE, e -> canTarget(client.player, e) && !held.contains(e.getId()));
+		}
+
+		if (next != null) {
+			if (next != target) {
+				marker = Math.min(marker, 0.2F);
+			}
+
+			target = next;
+			locked = true;
+		} else {
+			locked = false;
+		}
+	}
+
+	private static boolean canTarget(final Player player, final LivingEntity entity) {
+		return entity.isAlive()
+			&& !(entity instanceof ArmorStand)
+			&& !entity.isInvisibleTo(player)
+			&& !(entity instanceof Player other && (other.isCreative() || other.isSpectator() || !player.canHarmPlayer(other)))
+			&& !(entity instanceof OwnableEntity pet && pet.getOwner() == player);
 	}
 
 	static void render(final LevelSubmitContext context) {
@@ -78,10 +129,18 @@ final class Effects {
 		ACTIVE.removeIf(active -> active.progress(now) >= 1.0F);
 		List<Active> active = List.copyOf(ACTIVE);
 		List<Beam> beams = beams(client);
-		if (active.isEmpty() && beams.isEmpty()) {
+		float seconds = Math.clamp((now - lastFrame) / 1.0E9F, 0.0F, 0.1F);
+		lastFrame = now;
+		marker += ((locked ? 1.0F : 0.0F) - marker) * (float)BlockVisual.ease(16.0, seconds);
+		LivingEntity aimedAt = marker > 0.02F && target != null && !target.isRemoved() ? target : null;
+		float rush = client.options.getCameraType().isFirstPerson() ? CameraFeel.rush() : 0.0F;
+		if (active.isEmpty() && beams.isEmpty() && aimedAt == null && rush < 0.03F) {
 			return;
 		}
 
+		float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		Vec3 aimedPos = aimedAt == null ? Vec3.ZERO : aimedAt.getPosition(partialTicks).add(0.0, aimedAt.getBbHeight() * 0.5, 0.0);
+		Vec3 heading = heading(client.player);
 		Vec3 eye = context.levelState().cameraRenderState.pos;
 		double time = now / 1.0E9 % 3600.0;
 		PoseStack poseStack = context.poseStack();
@@ -89,6 +148,14 @@ final class Effects {
 			Glow glow = new Glow(pose, buffer);
 			for (Beam beam : beams) {
 				drawBeam(glow, beam, eye, time);
+			}
+
+			if (aimedAt != null) {
+				drawMarker(glow, aimedPos.subtract(eye), Math.max(aimedAt.getBbWidth(), aimedAt.getBbHeight() * 0.6), time);
+			}
+
+			if (rush >= 0.03F) {
+				drawRush(glow, heading, rush, time);
 			}
 
 			for (Active effect : active) {
@@ -103,12 +170,77 @@ final class Effects {
 		});
 	}
 
+	private static Vec3 heading(final @Nullable Player player) {
+		if (player == null) {
+			return Z;
+		}
+
+		Vec3 motion = player.getVehicle() instanceof GravityBlock board ? board.position().subtract(board.xo, board.yo, board.zo) : player.getDeltaMovement();
+		return motion.lengthSqr() < 0.01 ? player.getLookAngle() : motion.normalize();
+	}
+
+	/** Three arcs closing in on whatever the next throw will hit. */
+	private static void drawMarker(final Glow glow, final Vec3 at, final double size, final double time) {
+		Vec3 forward = at.normalize();
+		Vec3 u = forward.cross(Math.abs(forward.y) > 0.95 ? X : Y).normalize();
+		Vec3 v = u.cross(forward);
+		double distance = at.length();
+		double radius = (size * 0.75 + 0.2) * (1.0 + (1.0 - marker) * 1.4);
+		double width = 0.03 + distance * 0.0035;
+		int bright = Glow.color(Style.COLORS[Hud.state().rank()], 0.95F * marker);
+		int white = Glow.color(0xFFFFFF, 0.85F * marker);
+		// Nudged towards the eye, so it is not buried in the mob.
+		Vec3 center = at.subtract(forward.scale(Math.min(size * 0.8, distance * 0.5)));
+		for (int arc = 0; arc < 3; arc++) {
+			double start = time * 1.6 + arc * Math.PI * 2.0 / 3.0 + (1.0 - marker) * 3.0;
+			Vec3 last = null;
+			for (int i = 0; i <= 8; i++) {
+				double angle = start + i * 0.16;
+				Vec3 ray = u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle)));
+				Vec3 next = center.add(ray.scale(radius));
+				if (last != null) {
+					glow.ribbon(last, next, Vec3.ZERO, width, width, bright, bright);
+				}
+
+				last = next;
+			}
+
+			double tip = start + 0.64;
+			Vec3 ray = u.scale(Math.cos(tip)).add(v.scale(Math.sin(tip)));
+			glow.ribbon(center.add(ray.scale(radius * 1.02)), center.add(ray.scale(radius * 0.72)), Vec3.ZERO, width * 1.6, 0.0, white, white);
+		}
+	}
+
+	/** Streaks of light rushing past, faster and denser the faster you go. */
+	private static void drawRush(final Glow glow, final Vec3 heading, final float rush, final double time) {
+		Vec3 u = heading.cross(Math.abs(heading.y) > 0.95 ? X : Y).normalize();
+		Vec3 v = u.cross(heading);
+		// Falling this fast sets the air on fire.
+		boolean burning = heading.y < -0.8;
+		int head = burning ? 0xFFD060 : 0xFFFFFF;
+		int tail = burning ? 0xFF4A10 : 0xBFA0FF;
+		double width = burning ? 0.055 : 0.02;
+		for (int i = 0; i < STREAKS; i++) {
+			double cycle = time * (2.2 + noise(i * 31L) * 0.5) + noise(i * 17L);
+			double run = Math.floor(cycle);
+			double along = cycle - run;
+			long seed = i * 7919L + (long)run * 104729L;
+			double angle = Math.PI * 2.0 * (i + noise(seed)) / STREAKS;
+			double radius = 2.2 + (noise(seed + 1) + 1.0) * 1.3;
+			Vec3 offset = u.scale(Math.cos(angle) * radius).add(v.scale(Math.sin(angle) * radius));
+			Vec3 front = offset.add(heading.scale(15.0 - along * 18.0));
+			float fade = rush * (burning ? 0.9F : 0.55F) * (float)Math.sin(along * Math.PI);
+			glow.ribbon(front, front.add(heading.scale(-1.5 - rush * 3.0)), Vec3.ZERO, width, 0.0, Glow.color(head, fade), Glow.color(tail, 0.0F));
+		}
+	}
+
 	private static List<Beam> beams(final Minecraft client) {
 		List<Beam> beams = new ArrayList<>();
 		float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		for (Player player : client.level.players()) {
 			List<Integer> held = player.getAttachedOrElse(Telekinesis.HELD_IDS, List.of());
-			if (held.isEmpty() || player.isInvisible()) {
+			Vec3 zip = player.getAttached(Moves.ZIP_TO);
+			if (held.isEmpty() && zip == null || player.isInvisible()) {
 				continue;
 			}
 
@@ -116,6 +248,11 @@ final class Effects {
 			boolean ownEyes = player == client.player && client.options.getCameraType().isFirstPerson();
 			Vec3 eye = player.getEyePosition(partialTicks);
 			Vec3 look = player.getViewVector(partialTicks);
+			if (zip != null) {
+				beams.add(new Beam(hand, zip, 3, 1.0F, 0xFFB45A));
+			}
+
+			int color = player == client.player ? Style.COLORS[Hud.state().rank()] : BEAM_COLOR;
 			for (int id : held) {
 				Entity entity = client.level.getEntity(id);
 				if (entity == null || entity == client.player) {
@@ -126,7 +263,7 @@ final class Effects {
 				// A beam to something beside or behind your own head would smear across the whole screen.
 				float strength = ownEyes ? (float)Math.clamp((end.subtract(eye).normalize().dot(look) - 0.35) * 3.0, 0.0, 1.0) : 1.0F;
 				if (strength > 0.0F) {
-					beams.add(new Beam(hand, end, id, strength));
+					beams.add(new Beam(hand, end, id, strength, color));
 				}
 			}
 		}
@@ -175,7 +312,7 @@ final class Effects {
 			Vec3 middle = from.add(path.scale(along)).add(0.0, belly * Math.min(0.3, length * 0.05), 0.0);
 			double phase = along * 7.0 - time * 9.0 + beam.seed;
 			Vec3 strand = middle.add(side.scale(Math.sin(phase) * belly * 0.05)).add(up.scale(Math.cos(phase * 0.8) * belly * 0.05));
-			int soft = Glow.color(BEAM_COLOR, 0.38F * beam.strength);
+			int soft = Glow.color(beam.color, 0.38F * beam.strength);
 			int bright = Glow.color(STRAND_COLOR, 0.8F * beam.strength);
 			glow.ribbon(lastGlow, middle, Vec3.ZERO, 0.1 * lastTaper, 0.1 * taper, soft, soft);
 			glow.ribbon(lastStrand, strand, Vec3.ZERO, 0.016 * lastTaper, 0.016 * taper, bright, bright);

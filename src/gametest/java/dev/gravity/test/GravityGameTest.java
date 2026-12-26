@@ -1,30 +1,49 @@
 package dev.gravity.test;
 
 import com.mojang.authlib.GameProfile;
+import dev.gravity.BlockPowers;
+import dev.gravity.Combat;
+import dev.gravity.Fair;
 import dev.gravity.FallGuard;
 import dev.gravity.Gravity;
 import dev.gravity.GravityBlock;
 import dev.gravity.Mastery;
+import dev.gravity.MobPowers;
+import dev.gravity.Moves;
 import dev.gravity.Net;
+import dev.gravity.Power;
 import dev.gravity.Singularity;
 import dev.gravity.Stance;
 import dev.gravity.Telekinesis;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
@@ -37,8 +56,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.LoggerFactory;
 
+@SuppressWarnings("unchecked")
 public class GravityGameTest {
+	/** Names matter: teams go by name. */
+	private static final AtomicInteger PLAYERS = new AtomicInteger();
 	private static final int LEVEL_10 = 1600;
 
 	private static void floor(final GameTestHelper helper) {
@@ -52,7 +75,7 @@ public class GravityGameTest {
 	/** Like the mock player that comes with the framework, which is stuck in creative mode. */
 	private static ServerPlayer join(final GameTestHelper helper) {
 		var server = helper.getLevel().getServer();
-		var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-player"), false);
+		var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "p" + PLAYERS.incrementAndGet()), false);
 		ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
 		new EmbeddedChannel(connection);
@@ -121,12 +144,13 @@ public class GravityGameTest {
 	public void dataLoads(final GameTestHelper helper) {
 		var server = helper.getLevel().getServer();
 		helper.assertTrue(server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, Gravity.id("gravity_gauntlet"))).isPresent(), "missing recipe");
-		for (String name : List.of("root", "throw", "caught", "bowling", "slam", "volley", "fastball", "surf", "tandem", "singularity", "master")) {
+		for (String name : List.of("root", "throw", "caught", "bowling", "slam", "volley", "fastball", "surf", "tandem", "singularity", "zip", "meteor", "style", "master")) {
 			helper.assertTrue(server.getAdvancements().get(Gravity.id(name)) != null, "missing advancement " + name);
 		}
 
 		ServerPlayer player = join(helper);
-		helper.assertTrue(player.getInventory().contains(stack -> stack.is(Gravity.GAUNTLET)), "no gauntlet on first join");
+		helper.assertTrue(!player.getInventory().contains(stack -> stack.is(Gravity.GAUNTLET)), "gauntlets are for crafting, not for free");
+		helper.assertTrue(player.getRecipeBook().contains(ResourceKey.create(Registries.RECIPE, Gravity.id("gravity_gauntlet"))), "the recipe book does not show how");
 		done(helper, player);
 	}
 
@@ -163,11 +187,11 @@ public class GravityGameTest {
 		Telekinesis state = Telekinesis.of(player);
 		grab(player, block(helper, 4, 2, 5, Blocks.OBSIDIAN));
 		helper.assertTrue(state.held().isEmpty(), "obsidian should be too heavy");
-		for (int x = 1; x < 6; x++) {
+		for (int x = 1; x < 7; x++) {
 			grab(player, block(helper, x, 1, 5, Blocks.DIRT));
 		}
 
-		helper.assertTrue(state.held().size() == 3, "level 1 should hold 3 things, not " + state.held().size());
+		helper.assertTrue(state.held().size() == 4, "level 1 should hold 4 things, not " + state.held().size());
 		press(player, Net.Button.STANCE);
 		helper.assertTrue(state.stance() == Stance.ORBIT, "hammer should be locked");
 		press(player, Net.Button.SURF);
@@ -236,6 +260,7 @@ public class GravityGameTest {
 		floor(helper);
 		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, 0);
 		ServerPlayer friend = player(helper, 4.5, 1.0, 5.5, 0);
+		team(helper, player, friend);
 		grab(player, friend.getBoundingBox().getCenter());
 		helper.assertTrue(Telekinesis.of(player).held().contains(friend), "did not grab the friend");
 		friend.setShiftKeyDown(true);
@@ -410,5 +435,278 @@ public class GravityGameTest {
 			helper.assertTrue(level.getEntitiesOfClass(GravityBlock.class, area, b -> b.mode() != GravityBlock.Mode.THROWN).isEmpty(), "debris left hanging");
 			done(helper, player);
 		});
+	}
+
+	/** Same team, no friendly fire. */
+	private static void team(final GameTestHelper helper, final ServerPlayer... players) {
+		var scoreboard = helper.getLevel().getScoreboard();
+		var team = scoreboard.addPlayerTeam(UUID.randomUUID().toString().substring(0, 12));
+		team.setAllowFriendlyFire(false);
+		for (ServerPlayer player : players) {
+			scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+		}
+	}
+
+	private static Object field(final Class<?> owner, final String name) {
+		try {
+			var field = owner.getDeclaredField(name);
+			field.setAccessible(true);
+			return field.get(null);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Every rule has to match something real, and enough of the game has to be covered by one. */
+	@GameTest
+	public void powersCoverTheGame(final GameTestHelper helper) {
+		int own = 0;
+		int liftable = 0;
+		Set<String> plain = new TreeSet<>();
+		var patterns = new ArrayList<>(((Map<Pattern, Power>)field(BlockPowers.class, "RULES")).keySet());
+		Set<Pattern> used = new HashSet<>();
+		Pattern dyed = (Pattern)field(BlockPowers.class, "DYED");
+		for (Block block : BuiltInRegistries.BLOCK) {
+			String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
+			helper.assertTrue(BlockPowers.of(block.defaultBlockState()).damage() > 0.0F, name + " does nothing");
+			if (!block.defaultBlockState().isCollisionShapeFullBlock(helper.getLevel(), BlockPos.ZERO) || block.defaultDestroyTime() < 0.0F || block.defaultBlockState().hasBlockEntity()) {
+				patterns.stream().filter(p -> p.matcher(name).matches()).findFirst().ifPresent(used::add);
+				continue;
+			}
+
+			liftable++;
+			var rule = patterns.stream().filter(p -> p.matcher(name).matches()).findFirst();
+			rule.ifPresent(used::add);
+			if (rule.isPresent() || dyed.matcher(name).matches()) {
+				own++;
+			} else {
+				plain.add(name);
+			}
+		}
+
+		var unused = patterns.stream().filter(p -> !used.contains(p)).toList();
+		LoggerFactory.getLogger("gravity-test").info("[gravity] block rules {}, full blocks {} of {} covered, by weight: {}", patterns.size(), own, liftable, plain);
+		helper.assertTrue(unused.isEmpty(), "rules that match nothing: " + unused);
+		helper.assertTrue(own > liftable * 0.95, "too many blocks without a power: " + plain);
+
+		Map<String, Power> mobs = (Map<String, Power>)field(MobPowers.class, "ALL");
+		Set<String> missing = new TreeSet<>();
+		for (String name : mobs.keySet()) {
+			helper.assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.withDefaultNamespace(name)), "no such mob: " + name);
+		}
+
+		for (var type : BuiltInRegistries.ENTITY_TYPE) {
+			if (type.getCategory() != MobCategory.MISC && !mobs.containsKey(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath())) {
+				missing.add(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath());
+			}
+		}
+
+		LoggerFactory.getLogger("gravity-test").info("[gravity] mobs {}, distinct {}, by size: {}", mobs.size(), new HashSet<>(mobs.values().stream().map(System::identityHashCode).toList()).size(), missing);
+		helper.assertTrue(missing.size() < 8, "mobs without a power: " + missing);
+		helper.succeed();
+	}
+
+	/** Fires every single power once, high in the air where explosions have nothing to break. */
+	@GameTest(padding = 32, maxTicks = 60)
+	public void everyPowerWorks(final GameTestHelper helper) {
+		ServerPlayer player = player(helper, 4.5, 30.0, 0.5, 0);
+		player.setNoGravity(true);
+		ServerPlayer rival = player(helper, 4.5, 30.0, 6.5, 0);
+		var level = player.level();
+		List<Power> all = new ArrayList<>(((Map<Pattern, Power>)field(BlockPowers.class, "RULES")).values());
+		all.addAll(((Map<String, Power>)field(MobPowers.class, "ALL")).values());
+		for (String dye : List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")) {
+			for (String kind : List.of("wool", "concrete", "concrete_powder", "terracotta", "glazed_terracotta", "stained_glass")) {
+				all.add(BlockPowers.of(BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(dye + "_" + kind)).defaultBlockState()));
+			}
+		}
+
+		Vec3 at = helper.absoluteVec(new Vec3(4.5, 31.0, 6.5));
+		for (Power power : all) {
+			Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(4.5, 30.0, 6.5));
+			zombie.setHealth(20.0F);
+			rival.setHealth(20.0F);
+			for (LivingEntity victim : List.of(zombie, rival)) {
+				GravityBlock missile = new GravityBlock(Gravity.BLOCK, level);
+				missile.setPos(at);
+				level.addFreshEntity(missile);
+				power.hit().apply(new Power.Impact(level, player, missile, at, victim, power.damage(), new Vec3(0.0, 0.0, 2.0), power.color()));
+				power.burst().apply(new Power.Impact(level, player, missile, at, null, power.damage(), new Vec3(0.0, 0.0, 2.0), power.color()));
+				missile.discard();
+			}
+
+			zombie.discard();
+		}
+
+		helper.assertTrue(rival.getHealth() >= 20.0F - Fair.MAX_BURST - 0.01F, "the damage cap leaks: " + rival.getHealth());
+		done(helper, player, rival);
+	}
+
+	@GameTest(padding = 24, maxTicks = 60)
+	public void throwsCurveIntoTheirTarget(final GameTestHelper helper) {
+		floor(helper);
+		Zombie zombie = zombie(helper, 4.5, 7.5);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, 0);
+		grab(player, block(helper, 6, 1, 2, Blocks.STONE));
+		helper.runAfterDelay(8, () -> {
+			// Close to the zombie, but not on it.
+			aim(player, zombie.getBoundingBox().getCenter().add(0.75, 0.0, 0.0));
+			press(player, Net.Button.THROW);
+		});
+		helper.runAfterDelay(20, () -> {
+			helper.assertTrue(hurt(zombie), "the throw sailed past");
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 60)
+	public void aVolleyPicksDifferentTargets(final GameTestHelper helper) {
+		floor(helper);
+		Zombie left = zombie(helper, 2.0, 7.0);
+		Zombie right = zombie(helper, 7.0, 7.0);
+		ServerPlayer player = player(helper, 4.5, 1.0, 3.0, 0);
+		grab(player, block(helper, 3, 1, 6, Blocks.STONE));
+		grab(player, block(helper, 6, 1, 6, Blocks.STONE));
+		helper.runAfterDelay(10, () -> {
+			aim(player, helper.absoluteVec(new Vec3(4.5, 2.0, 7.0)));
+			press(player, Net.Button.THROW_ALL);
+		});
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(hurt(left) && hurt(right), "both should be hit: " + hurt(left) + " " + hurt(right));
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void zippingAtAMobKicksIt(final GameTestHelper helper) {
+		floor(helper);
+		Zombie zombie = zombie(helper, 4.5, 7.5);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, 0);
+		aim(player, zombie.getBoundingBox().getCenter());
+		press(player, Net.Button.ZIP);
+		helper.assertTrue(Telekinesis.of(player).moves().isZipping() && player.hasAttached(Moves.ZIP_TO), "not zipping");
+		helper.assertTrue(player.getDeltaMovement().z > 0.5, "not moving");
+		// Mock players have no client to move them, so stand in for it.
+		player.setPos(zombie.position().subtract(0.0, 0.0, 1.5));
+		helper.runAfterDelay(3, () -> {
+			helper.assertTrue(hurt(zombie), "no kick");
+			helper.assertTrue(!Telekinesis.of(player).moves().isZipping() && !player.hasAttached(Moves.ZIP_TO), "still zipping");
+			helper.assertTrue(Telekinesis.of(player).style().percent() > 0, "a flying kick deserves some style");
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 60)
+	public void meteorsHitHard(final GameTestHelper helper) {
+		floor(helper);
+		Zombie zombie = zombie(helper, 5.5, 4.5);
+		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
+		player.setOnGround(false);
+		player.setXRot(90.0F);
+		press(player, Net.Button.THROW_ALL);
+		helper.assertTrue(Telekinesis.of(player).moves().isMeteor(), "did not dive");
+		Vec3 ground = helper.absoluteVec(new Vec3(4.5, 1.0, 4.5));
+		helper.runAfterDelay(5, () -> {
+			player.setPos(ground);
+			player.setOnGround(true);
+		});
+		helper.runAfterDelay(9, () -> {
+			helper.assertTrue(hurt(zombie) || !zombie.isAlive(), "no impact");
+			helper.assertTrue(player.getHealth() == player.getMaxHealth(), "it hurt the wrong one");
+			done(helper, player);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 120)
+	public void opponentsCanStruggleFree(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, 0);
+		ServerPlayer rival = player(helper, 4.5, 1.0, 5.5, 0);
+		grab(player, rival.getBoundingBox().getCenter());
+		Supplier<List<Entity>> held = () -> Telekinesis.of(player).held();
+		helper.assertTrue(held.get().contains(rival), "did not grab the rival");
+		for (int tap = 0; tap < 3; tap++) {
+			boolean last = tap == 2;
+			helper.runAfterDelay(4 + tap * 4, () -> {
+				helper.assertTrue(held.get().contains(rival), "free too soon");
+				rival.setShiftKeyDown(true);
+			});
+			helper.runAfterDelay(6 + tap * 4, () -> {
+				rival.setShiftKeyDown(false);
+				helper.assertTrue(held.get().contains(rival) != last, last ? "three taps should do it" : "one tap should not");
+			});
+		}
+
+		helper.runAfterDelay(20, () -> {
+			grab(player, rival.getBoundingBox().getCenter());
+			helper.assertTrue(held.get().isEmpty(), "grabbed again right away");
+		});
+		helper.runAfterDelay(116, () -> {
+			grab(player, rival.getBoundingBox().getCenter());
+			helper.assertTrue(held.get().contains(rival), "immune forever");
+			done(helper, player, rival);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 100)
+	public void nobodyIsHeldForLong(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, 0);
+		ServerPlayer rival = player(helper, 4.5, 1.0, 5.5, 0);
+		grab(player, rival.getBoundingBox().getCenter());
+		helper.runAfterDelay(50, () -> helper.assertTrue(Telekinesis.of(player).held().contains(rival), "let go too soon"));
+		helper.runAfterDelay(70, () -> {
+			helper.assertTrue(Telekinesis.of(player).held().isEmpty(), "held for more than three seconds");
+			done(helper, player, rival);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void aHeldGauntletPlayerCanBlastFree(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, 0);
+		ServerPlayer rival = player(helper, 4.5, 1.0, 5.5, 0);
+		grab(player, rival.getBoundingBox().getCenter());
+		helper.runAfterDelay(4, () -> {
+			press(rival, Net.Button.THROW);
+			helper.assertTrue(Telekinesis.of(player).held().isEmpty(), "still held");
+			helper.assertTrue(player.getHealth() < player.getMaxHealth(), "the holder should feel that");
+			done(helper, player, rival);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void aTimedPulseSendsThrowsBack(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, 0);
+		ServerPlayer rival = player(helper, 4.5, 1.0, 7.5, 0);
+		var level = player.level();
+		GravityBlock block = GravityBlock.lift(level, helper.absolutePos(new BlockPos(1, 1, 1)), Blocks.STONE.defaultBlockState());
+		block.setCenter(helper.absoluteVec(new Vec3(4.5, 2.4, 4.0)));
+		block.launch(player, new Vec3(0.0, 0.0, 0.6));
+		aim(rival, player.getEyePosition());
+		press(rival, Net.Button.THROW);
+		helper.assertTrue(block.getDeltaMovement().z < -1.0, "not sent back: " + block.getDeltaMovement());
+		helper.runAfterDelay(8, () -> {
+			helper.assertTrue(player.getHealth() < player.getMaxHealth(), "it missed the thrower");
+			helper.assertTrue(rival.getHealth() == rival.getMaxHealth(), "the parry hurt");
+			done(helper, player, rival);
+		});
+	}
+
+	@GameTest(padding = 24, maxTicks = 60)
+	public void damageToPlayersIsCapped(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 0.5, LEVEL_10);
+		ServerPlayer rival = player(helper, 4.5, 1.0, 5.5, 0);
+		rival.setNoGravity(true);
+		Combat.strike(player, rival, 100.0F, Vec3.ZERO);
+		helper.assertTrue(rival.getHealth() == 20.0F - Fair.MAX_HIT, "one hit took " + (20.0F - rival.getHealth()));
+		for (int i = 0; i < 5; i++) {
+			Combat.strike(player, rival, 100.0F, Vec3.ZERO);
+		}
+
+		helper.assertTrue(rival.getHealth() == 20.0F - Fair.MAX_BURST, "a flurry took " + (20.0F - rival.getHealth()));
+		done(helper, player, rival);
 	}
 }

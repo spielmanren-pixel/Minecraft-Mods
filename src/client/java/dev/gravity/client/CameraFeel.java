@@ -1,15 +1,23 @@
 package dev.gravity.client;
 
+import dev.gravity.GauntletItem;
 import dev.gravity.GravityBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /** Impact shake, and leaning into turns while surfing. Follows the vanilla Damage Tilt accessibility slider. */
 public final class CameraFeel {
 	private static final float MAX_SHAKE = 1.6F;
 	private static final float MAX_LEAN = 0.22F;
+	private static final float MAX_KICK = 3.5F;
+	/** How much the view widens at full speed. */
+	private static final float SPEED_FOV = 0.24F;
 	private static float shake;
+	private static float kick;
+	private static float punch;
+	private static float rush;
 	private static float lean;
 	private static float lastYaw;
 	private static long lastFrame;
@@ -21,12 +29,34 @@ public final class CameraFeel {
 		shake = Math.min(MAX_SHAKE, Math.max(shake, amount));
 	}
 
+	/** The view jolts up a little and settles again. */
+	static void recoil(final float degrees) {
+		kick = Math.min(MAX_KICK, kick + degrees);
+		punch = Math.min(0.09F, punch + degrees * 0.018F);
+	}
+
+	/** From 0 to 1, how much of a blur the world should be. */
+	static float rush() {
+		return rush;
+	}
+
+	public static float fov() {
+		return 1.0F + (rush * SPEED_FOV + punch) * Minecraft.getInstance().options.fovEffectScale().get().floatValue();
+	}
+
 	public static void update(final float partialTicks) {
 		long now = System.nanoTime();
 		float seconds = Math.clamp((now - lastFrame) / 1.0E9F, 0.0001F, 0.1F);
 		lastFrame = now;
 		shake *= (float)Math.exp(-7.5F * seconds);
+		kick *= (float)Math.exp(-13.0F * seconds);
+		punch *= (float)Math.exp(-9.0F * seconds);
 		LocalPlayer player = Minecraft.getInstance().player;
+		float speed = player == null || player.isFallFlying() || !GauntletItem.isHolding(player)
+			? 0.0F
+			: (float)(player.getVehicle() instanceof GravityBlock board ? board.position().distanceTo(new Vec3(board.xo, board.yo, board.zo)) : player.getDeltaMovement().length());
+		float wantedRush = Math.clamp((speed - 0.75F) / 1.1F, 0.0F, 1.0F);
+		rush += (wantedRush - rush) * (1.0F - (float)Math.exp(-(wantedRush > rush ? 9.0F : 5.0F) * seconds));
 		float wanted = 0.0F;
 		if (player != null) {
 			float yaw = player.getViewYRot(partialTicks);
@@ -49,7 +79,7 @@ public final class CameraFeel {
 	}
 
 	public static boolean isActive() {
-		return shake > 0.01F || Math.abs(lean) > 0.001F;
+		return shake > 0.01F || kick > 0.01F || Math.abs(lean) > 0.001F;
 	}
 
 	public static float yaw() {
@@ -57,7 +87,7 @@ public final class CameraFeel {
 	}
 
 	public static float pitch() {
-		return wobble(61.0) * shake * strength();
+		return (wobble(61.0) * shake - kick) * strength();
 	}
 
 	public static float roll() {

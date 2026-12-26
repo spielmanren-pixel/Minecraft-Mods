@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
 abstract class CameraMixin {
@@ -17,6 +18,11 @@ abstract class CameraMixin {
 
 	@Shadow
 	protected abstract void setRotation(float yRot, float xRot);
+
+	@Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+	private void gravitygauntlet$rush(final float partialTicks, final CallbackInfoReturnable<Float> info) {
+		info.setReturnValue(Math.min(150.0F, info.getReturnValueF() * CameraFeel.fov()));
+	}
 
 	@Inject(method = "alignWithEntity", at = @At("TAIL"))
 	private void gravitygauntlet$feel(final float partialTicks, final CallbackInfo info) {

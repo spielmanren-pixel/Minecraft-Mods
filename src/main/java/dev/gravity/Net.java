@@ -19,7 +19,7 @@ public final class Net {
 	}
 
 	public enum Button {
-		THROW, THROW_ALL, STANCE, SURF, SINGULARITY
+		THROW, THROW_ALL, STANCE, SURF, SINGULARITY, ZIP
 	}
 
 	public enum Effect {
@@ -30,7 +30,9 @@ public final class Net {
 		/** A star of light where something was hit. */
 		SPARK,
 		/** The hit marker on the attacker's crosshair. */
-		HIT_MARKER
+		HIT_MARKER,
+		/** A button that did nothing. */
+		DENY
 	}
 
 	public record Press(int button) implements CustomPacketPayload {
@@ -43,30 +45,16 @@ public final class Net {
 		}
 	}
 
-	public record Hud(int stance, int held, int slots, int energy, int charge, int level, int progress, int heat) implements CustomPacketPayload {
+	public record Hud(int stance, int held, int slots, int energy, int charge, int level, int progress, int heat, int rank, int style) implements CustomPacketPayload {
 		public static final Type<Hud> TYPE = new Type<>(Gravity.id("hud"));
 		private static final StreamCodec<RegistryFriendlyByteBuf, Hud> CODEC = codec((p, buf) -> {
-			for (int value : new int[]{p.stance, p.held, p.slots, p.energy, p.charge, p.level, p.progress, p.heat}) {
+			for (int value : new int[]{p.stance, p.held, p.slots, p.energy, p.charge, p.level, p.progress, p.heat, p.rank, p.style}) {
 				buf.writeVarInt(value);
 			}
-		}, buf -> new Hud(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+		}, buf -> new Hud(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 
 		@Override
 		public Type<Hud> type() {
-			return TYPE;
-		}
-	}
-
-	public record Popup(String key, int count, int color) implements CustomPacketPayload {
-		public static final Type<Popup> TYPE = new Type<>(Gravity.id("popup"));
-		private static final StreamCodec<RegistryFriendlyByteBuf, Popup> CODEC = codec((p, buf) -> {
-			buf.writeUtf(p.key);
-			buf.writeVarInt(p.count);
-			buf.writeInt(p.color);
-		}, buf -> new Popup(buf.readUtf(), buf.readVarInt(), buf.readInt()));
-
-		@Override
-		public Type<Popup> type() {
 			return TYPE;
 		}
 	}
@@ -106,7 +94,6 @@ public final class Net {
 	static void init() {
 		PayloadTypeRegistry.serverboundPlay().register(Press.TYPE, Press.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Hud.TYPE, Hud.CODEC);
-		PayloadTypeRegistry.clientboundPlay().register(Popup.TYPE, Popup.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Fx.TYPE, Fx.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(Press.TYPE, (press, context) -> {
 			if (press.button >= 0 && press.button < Button.values().length) {

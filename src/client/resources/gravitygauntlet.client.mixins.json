@@ -2,7 +2,7 @@
 	"required": true,
 	"package": "dev.gravity.client.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"client": ["AvatarRendererMixin", "CameraMixin"],
+	"client": ["AvatarRendererMixin", "CameraMixin", "ClientPacketListenerMixin"],
 	"injectors": {
 		"defaultRequire": 1
 	}
