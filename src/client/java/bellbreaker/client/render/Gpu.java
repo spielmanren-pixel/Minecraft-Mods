@@ -165,6 +165,10 @@ final class Gpu {
 			}
 		}
 
+		static Pixels of(int width, int height, byte[] rgba) {
+			return new Pixels(width, height, MemoryUtil.memAlloc(rgba.length).put(rgba).flip());
+		}
+
 		static Pixels load(String name) {
 			String path = "/assets/bellbreaker/textures/" + name;
 			ByteBuffer file = null;

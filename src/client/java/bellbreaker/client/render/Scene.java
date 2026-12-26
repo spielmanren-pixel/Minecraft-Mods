@@ -53,6 +53,11 @@ public final class Scene {
 	public final Map<String, Batch> batches = new HashMap<>();
 	/** Cloth in world space: interleaved like {@link bellbreaker.client.world.Mesh}, as floats. */
 	public final Cloth.Out cloth = new Cloth.Out();
+	/** Kind of a puff of smoke. Each number gives one of its own shape and angle, which it keeps for life. */
+	public static float smoke(int seed) {
+		return 1 + 0.45f * ((seed * 0.6180340f) % 1);
+	}
+
 	public float[] particles = new float[12 * 4096];
 	public int particleFloats;
 

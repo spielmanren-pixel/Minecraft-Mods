@@ -16,12 +16,14 @@ public final class Walker {
 
 		void drop(Vector3f at);
 
+		void roar(Vector3f at, int phase);
+
 		void lob(Vector3f from, Vector3f at);
 	}
 
 	private final Canyon canyon;
 	final Vector3f pos = new Vector3f();
-	float yaw = -(float) Math.PI / 2, timer, stompIn = 3, dropIn = 6, lobIn = 5;
+	float yaw = -(float) Math.PI / 2, timer, stompIn = 3, dropIn = 6, lobIn = 5, roarIn = 1;
 	int state = ARRIVE, phase = 1, core, coreMax;
 	private final int[] sacs = new int[6];
 	private int burst, turn;
@@ -38,7 +40,7 @@ public final class Walker {
 		pos.set(Canyon.ARENA_X + 34, 0, Canyon.centre(Canyon.ARENA_X + 34) + 4);
 		pos.y = floor(pos.x, pos.z) + STAND;
 		for (int i = 0; i < 6; i++) {
-			sacs[i] = 2;
+			sacs[i] = 4;
 			feet[i] = home(i, new Vector3f());
 			from[i] = new Vector3f(feet[i]);
 			to[i] = new Vector3f(feet[i]);
@@ -73,21 +75,44 @@ public final class Walker {
 		return new Net.Boss(state, pos.x, pos.y, pos.z, yaw, phase, mask(), core, f);
 	}
 
-	/** Returns 1 for a hit, 2 when something burst, 0 if it did nothing. */
-	int hit(int part) {
+	/** Legs with something left to burst that stand close enough to a pit to be twisted when it closes. */
+	java.util.List<Integer> wrench(Vector3f at) {
+		java.util.List<Integer> out = new java.util.ArrayList<>();
+		if (state == KNEEL && Math.hypot(pos.x - at.x, pos.z - at.z) < 14) out.add(6);
+		for (int i = 0; i < 6; i++) if (Math.hypot(feet[i].x - at.x, feet[i].z - at.z) < 14 && sacs[i] > 0) out.add(i);
+		return out;
+	}
+
+	/** What a slam right next to a leg, or by the belly while it is down, gets at. */
+	java.util.List<Integer> stamp(Vector3f at, float reach) {
+		if (state == KNEEL) return Math.hypot(pos.x - at.x, pos.z - at.z) < reach + 2 ? java.util.List.of(6) : java.util.List.of();
+		int best = -1;
+		double near = 5;
+		for (int i = 0; i < 6; i++) {
+			double d = Math.hypot(feet[i].x - at.x, feet[i].z - at.z);
+			if (sacs[i] > 0 && d < near) {
+				near = d;
+				best = i;
+			}
+		}
+		return best < 0 ? java.util.List.of() : java.util.List.of(best);
+	}
+
+	/** power: 1 for a quick throw, 2 for a full one. Returns 1 for a hit, 2 when something burst, 0 if it did nothing. */
+	int hit(int part, int power) {
 		if (part == 6) {
 			if (state != KNEEL || core <= 0) return 0;
-			if (--core > 0) return 1;
+			if ((core -= power) > 0) return 1;
 			phase++;
 			if (phase > 3) go(DYING, 7);
 			else rise(true);
 			return 2;
 		}
 		if (part < 0 || part > 5 || state != FIGHT || sacs[part] <= 0) return 0;
-		if (--sacs[part] > 0) return 1;
+		if ((sacs[part] -= power) > 0) return 1;
 		if (++burst >= Math.min(5, 3 + phase)) { // never more than are left after it gets up undone
 			go(KNEEL, 11);
-			core = coreMax + phase - 1;
+			core = 2 * (coreMax + phase - 1);
 			stomper = -1;
 		}
 		return 2;
@@ -100,10 +125,11 @@ public final class Walker {
 		int grow = all ? 6 : 2;
 		for (int i = 0; i < 6 && grow > 0; i++) {
 			if (sacs[i] > 0) continue;
-			sacs[i] = 2;
+			sacs[i] = 4;
 			grow--;
 		}
 		stompIn = 2.4f;
+		roarIn = 0.8f;
 	}
 
 	private void go(int s, float t) {
@@ -162,6 +188,12 @@ public final class Walker {
 			goal.z = Math.clamp(goal.z, Canyon.centre(goal.x) - 17, Canyon.centre(goal.x) + 17);
 			walk(goal, 2 + phase * 0.6f, dt);
 		}
+		// It calls for help: when it first sees them, whenever it gets back up, and every so often in between.
+		if (stomper < 0 && (roarIn -= dt) < 0) {
+			roarIn = 25 - phase + 4 * mercy;
+			stompIn = Math.max(stompIn, 2.2f);
+			world.roar(pos, phase);
+		} else roarIn = Math.max(roarIn, -1);
 		stompIn -= dt;
 		if (stompIn < 0 && stomper < 0) {
 			Vector3f at = players.get(turn++ % players.size());

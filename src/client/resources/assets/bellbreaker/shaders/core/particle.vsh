@@ -19,7 +19,7 @@ void main() {
         right = normalize(cross(up, view) + 1e-5) * PosSize.w;
         up += normalize(up) * PosSize.w;
     } else {
-        float a = PosSize.x * 3.7 + PosSize.z * 1.3;
+        float a = fract(Streak.w) * 13.96; // its own angle, wherever it drifts
         right = normalize(cross(view, vec3(0.0, 1.0, 0.001)));
         up = cross(right, view);
         vec3 r2 = right * cos(a) + up * sin(a);

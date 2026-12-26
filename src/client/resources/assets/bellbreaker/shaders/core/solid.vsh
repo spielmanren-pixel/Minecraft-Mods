@@ -44,6 +44,7 @@ void main() {
 #endif
     vR0 = vec3(1.0, 0.0, 0.0); vR1 = vec3(0.0, 1.0, 0.0); vR2 = vec3(0.0, 0.0, 1.0);
 #endif
+    vParams.y *= cloudShade(vPos);
     vLocalNormal = Normal.xyz;
     vAir = air(vPos);
     gl_Position = ViewProj * vec4(vPos, 1.0);

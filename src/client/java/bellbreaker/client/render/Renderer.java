@@ -49,7 +49,7 @@ public final class Renderer {
 	private static final BlendFunction OVER = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ZERO, BlendFactor.ONE);
 	private static final BlendFunction PREMULTIPLIED = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ZERO, BlendFactor.ONE);
 
-	private static final String[] SKY = {"SkyTex", "NoiseTex"}, LIT = {"SkyTex", "NoiseTex", "ShadowNearTex", "ShadowFarTex"},
+	private static final String[] SKY = {"SkyTex", "NoiseTex"}, OLD = {"SkyTex", "NoiseTex", "OldTex"}, LIT = {"SkyTex", "NoiseTex", "ShadowNearTex", "ShadowFarTex"},
 		STONE = {"SkyTex", "NoiseTex", "ShadowNearTex", "ShadowFarTex", "CliffTex", "CliffNormal", "GravelTex", "GravelNormal", "TurfTex", "TurfNormal"};
 	private static final int SHADOW_SIZE = 1024;
 
@@ -74,7 +74,7 @@ public final class Renderer {
 	private static final RenderPipeline HULL = solid("hull", "hull", Gpu.INSTANCE, true, LIT);
 	private static final RenderPipeline HERO = solid("hero", "hull", Gpu.INSTANCE, true, LIT, "HERO");
 	private static final RenderPipeline CLOTH = solid("cloth", "cloth", null, false, LIT, "CLOTH");
-	private static final RenderPipeline VOXEL = solid("voxel", "voxel", Gpu.INSTANCE, true, SKY);
+	private static final RenderPipeline VOXEL = solid("voxel", "voxel", Gpu.INSTANCE, true, OLD);
 	private static final RenderPipeline GRASS = base("grass", "grass", "grass", LIT).withVertexBinding(0, Gpu.MESH).withVertexBinding(1, Gpu.TUFT)
 		.withDepthStencilState(DepthStencilState.DEFAULT).withCull(false).build();
 	private static final RenderPipeline PEBBLES = base("pebbles", "grass", "grass", LIT).withVertexBinding(0, Gpu.MESH).withVertexBinding(1, Gpu.TUFT)
@@ -177,6 +177,9 @@ public final class Renderer {
 			meshes.put("pebble", new Gpu.StaticMesh("pebble", stone));
 			meshes.put("pebble~1", new Gpu.StaticMesh("pebble", stone.simplify(stone.edge() * 2)));
 			meshes.put("voxel", new Gpu.StaticMesh("voxel", cube()));
+			textures.put("OldTex", Gpu.Pixels.of(128, 16, bellbreaker.client.world.OldWorld.tiles()).upload("OldTex"));
+			Mesh[] pieces = bellbreaker.client.world.OldWorld.pieces();
+			for (int i = 0; i < pieces.length; i++) meshes.put("keep/" + i, new Gpu.StaticMesh("keepsake", pieces[i]));
 			for (int i = 0; i < world.boulders.length; i++) meshes.put("rock/" + i, new Gpu.StaticMesh("boulder", world.boulders[i]));
 			world.models.forEach((k, m) -> meshes.put(k, new Gpu.StaticMesh(k, m)));
 			world.coarse.forEach((k, m) -> meshes.put(k, new Gpu.StaticMesh(k, m)));
@@ -245,7 +248,9 @@ public final class Renderer {
 				float u = (c == 1 || c == 2 ? 1 : -1) * 0.5f, v = (c >= 2 ? 1 : -1) * 0.5f;
 				int n = axis == 0 ? m.vert(s * 0.5f, u * s, v) : axis == 1 ? m.vert(v, s * 0.5f, u * s) : m.vert(u * s, v, s * 0.5f);
 				m.normal(n, axis == 0 ? s : 0, axis == 1 ? s : 0, axis == 2 ? s : 0);
-				m.data(n, u + 0.5f, v + 0.5f, 0, 0);
+				// Across and up the face, whichever way it looks.
+				if (axis == 0) m.data(n, v + 0.5f, u * s + 0.5f, 0, 0);
+				else m.data(n, u * s + 0.5f, v + 0.5f, 0, 0);
 			}
 			m.tri(base, base + 1, base + 2);
 			m.tri(base, base + 2, base + 3);
@@ -334,12 +339,12 @@ public final class Renderer {
 				pass.setIndexBuffer(clothI, IndexType.INT);
 				pass.drawIndexed(s.cloth.indices, 1, 0, 0, 0);
 			}
-			if (ranges.containsKey("voxel")) {
-				bind(pass, VOXEL, SKY);
-				instanced(pass, "voxel", instanceBuffer, ranges.get("voxel"));
+			if (ranges.keySet().stream().anyMatch(Renderer::old)) {
+				bind(pass, VOXEL, OLD);
+				ranges.forEach((k, r) -> { if (old(k)) instanced(pass, k, instanceBuffer, r); });
 			}
 			bind(pass, HULL, LIT);
-			ranges.forEach((k, r) -> { if (!k.startsWith("hero/") && !k.startsWith("rock/") && !k.equals("voxel")) instanced(pass, k, instanceBuffer, r); });
+			ranges.forEach((k, r) -> { if (!k.startsWith("hero/") && !k.startsWith("rock/") && !old(k)) instanced(pass, k, instanceBuffer, r); });
 			bind(pass, ROCK, STONE);
 			ranges.forEach((k, r) -> { if (k.startsWith("rock/")) instanced(pass, k, instanceBuffer, r); });
 			if (s.mode == Scene.Mode.WORLD) {
@@ -431,7 +436,7 @@ public final class Renderer {
 		b.withAttachment(to.view, 0f);
 		try (RenderPass pass = Gpu.encoder().createRenderPass(b.build())) {
 			bind(pass, pipeline);
-			ranges.forEach((k, r) -> { if (!k.equals("voxel")) instanced(pass, k.startsWith("hero/") ? k.substring(5) : k, instances, r); });
+			ranges.forEach((k, r) -> { if (!old(k)) instanced(pass, k.startsWith("hero/") ? k.substring(5) : k, instances, r); });
 			if (clothI != null) {
 				bind(pass, SHADOW_CLOTH);
 				pass.setVertexBuffer(0, clothV.slice());
@@ -472,6 +477,11 @@ public final class Renderer {
 		}
 		bind(pass, MOUNTAINS, STONE);
 		meshes.get("far").draw(pass, 1, 0);
+	}
+
+	/** Drawn like the old world: by its own shader, and without a shadow. */
+	private static boolean old(String mesh) {
+		return mesh.equals("voxel") || mesh.startsWith("keep/");
 	}
 
 	private void instanced(RenderPass pass, String mesh, GpuBuffer buffer, int[] range) {

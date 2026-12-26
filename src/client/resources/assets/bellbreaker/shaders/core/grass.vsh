@@ -19,9 +19,9 @@ void main() {
     float size = Tuft.w * smoothstep(46.0, 34.0, d);
     vec3 p = Tuft.xyz + vec3(Position.x * c - Position.z * s, h * 0.7, Position.x * s + Position.z * c) * size;
     float shade = TuftB.w * 0.7 + 0.45;
-    vec3 alb = mix(vec3(0.13, 0.095, 0.075), vec3(0.10, 0.10, 0.105), step(0.62, fract(TuftB.w * 7.0))) * shade;
+    vec3 alb = mix(vec3(0.17, 0.105, 0.07), vec3(0.115, 0.10, 0.092), step(0.62, fract(TuftB.w * 7.0))) * shade;
     float ao = TuftB.y * mix(0.35, 1.0, sat(h + 0.6));
-    vec3 lit = alb * (ambient(n) * ao + SUN_COLOUR * Sun.w * TuftB.z * castShadow(p, n, 0.4) * max(dot(n, Sun.xyz), 0.0));
+    vec3 lit = alb * (ambient(n) * ao + SUN_COLOUR * Sun.w * TuftB.z * cloudShade(Tuft.xyz) * castShadow(p, n, 0.4) * max(dot(n, Sun.xyz), 0.0));
 #else
     // Kind of plant: dry stalks, green blades and low scrub share one mesh at different proportions.
     float size = Tuft.w * smoothstep(78.0, 52.0, d), dry = TuftB.w;
@@ -43,7 +43,7 @@ void main() {
     p.xz += bend * h * h * size;
     p.y -= dot(bend, bend) * h * h * size * 0.28;
     vec3 alb = mix(vec3(0.115, 0.135, 0.050), vec3(0.370, 0.270, 0.130), smoothstep(0.3, 0.7, dry)) * (0.75 + 0.6 * fract(dry * 13.0)) * mix(0.45, 1.25, h);
-    float sun = TuftB.z * castShadow(p, vec3(0.0, 1.0, 0.0), 0.4), through = pow(max(dot(normalize(p - Cam.xyz), Sun.xyz), 0.0), 3.0);
+    float sun = TuftB.z * castShadow(p, vec3(0.0, 1.0, 0.0), 0.4) * cloudShade(Tuft.xyz), through = pow(max(dot(normalize(p - Cam.xyz), Sun.xyz), 0.0), 3.0);
     vec3 up = normalize(n * 0.6 + vec3(0.0, 1.2, 0.0));
     vec3 lit = alb * (ambient(up) * TuftB.y * mix(0.4, 1.0, h) * contact(p, up)
         + SUN_COLOUR * Sun.w * sun * (0.4 * max(dot(up, Sun.xyz), 0.0) + 0.2 + 1.3 * through * h));

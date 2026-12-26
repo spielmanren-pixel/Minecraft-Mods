@@ -46,6 +46,72 @@ public final class Canyon {
 				}
 			}
 		});
+		trim();
+	}
+
+	/** Takes away rock that hangs in the air, and thin blades and lumps that hold on by less than a couple of cells. */
+	private void trim() {
+		int sx = NZ * NY, sz = NY, n = grid.length;
+		int[] step = {1, -1, sz, -sz, sx, -sx};
+		// 1: solid with solid all round. 2: of those, joined to the ground. Then two rings outward from there.
+		byte[] mark = new byte[n];
+		IntStream.range(0, NX).parallel().forEach(i -> {
+			for (int k = 0; k < NZ; k++) for (int j = 0; j < NY; j++) {
+				int a = index(i, j, k);
+				if (grid[a] <= 0) continue;
+				boolean thick = true;
+				// The edge of the grid counts as solid: the land goes on beyond it.
+				if (j > 0) thick = grid[a - 1] > 0;
+				if (j < NY - 1) thick &= grid[a + 1] > 0;
+				if (k > 0) thick &= grid[a - sz] > 0;
+				if (k < NZ - 1) thick &= grid[a + sz] > 0;
+				if (i > 0) thick &= grid[a - sx] > 0;
+				if (i < NX - 1) thick &= grid[a + sx] > 0;
+				if (thick) mark[a] = 1;
+			}
+		});
+		int[] open = new int[1 << 16];
+		int top = 0;
+		for (int i = 0; i < NX; i++) for (int k = 0; k < NZ; k++) {
+			int a = index(i, 0, k);
+			if (mark[a] != 1) continue;
+			mark[a] = 2;
+			if (top == open.length) open = java.util.Arrays.copyOf(open, top * 2);
+			open[top++] = a;
+		}
+		while (top > 0) {
+			int a = open[--top], j = a % NY, k = a / NY % NZ, i = a / sx;
+			for (int d = 0; d < 6; d++) {
+				if (!inside(i, j, k, d) || mark[a + step[d]] != 1) continue;
+				mark[a + step[d]] = 2;
+				if (top == open.length) open = java.util.Arrays.copyOf(open, top * 2);
+				open[top++] = a + step[d];
+			}
+		}
+		for (byte ring = 3; ring < 5; ring++) {
+			byte from = (byte) (ring - 1), to = ring;
+			for (int a = 0; a < n; a++) {
+				if (mark[a] != from) continue;
+				int j = a % NY, k = a / NY % NZ, i = a / sx;
+				for (int d = 0; d < 6; d++) {
+					if (!inside(i, j, k, d)) continue;
+					int b = a + step[d];
+					if (grid[b] > 0 && mark[b] < 2) mark[b] = to;
+				}
+			}
+		}
+		for (int a = 0; a < n; a++) if (grid[a] > 0 && mark[a] < 2) grid[a] = -0.4f;
+	}
+
+	private static boolean inside(int i, int j, int k, int d) {
+		return switch (d) {
+			case 0 -> j < NY - 1;
+			case 1 -> j > 0;
+			case 2 -> k < NZ - 1;
+			case 3 -> k > 0;
+			case 4 -> i < NX - 1;
+			default -> i > 0;
+		};
 	}
 
 	public static int index(int i, int j, int k) {
@@ -202,6 +268,16 @@ public final class Canyon {
 	public Vector3f piece(int i) {
 		float x = PIECES[i][0], z = centre(x) + PIECES[i][1];
 		return new Vector3f(x, ground(x, PIECES[i][2], z) + 1.1f, z);
+	}
+
+	/** How far along the canyon the way on is shut at each stage, until the bell there has been dealt with. */
+	public static float shutAhead(int stage) {
+		return stage < 6 ? BELLS[stage / 2][0] + 36 : stage < 8 ? ARENA_X + 38 : 9999;
+	}
+
+	/** During a fight there is no way back either. */
+	public static float shutBehind(int stage) {
+		return stage == 7 ? ARENA_X - 40 : stage % 2 == 1 ? BELLS[stage / 2][0] - 42 : -9999;
 	}
 
 	/** Once the second bell has rung, the wind rises beside its pillar. */

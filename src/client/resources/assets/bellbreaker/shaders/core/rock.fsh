@@ -93,7 +93,17 @@ void main() {
 #else
         layer(GravelTex, GravelNormal, q.xz * g, dqx.xz * g, dqy.xz * g, 1.0, a, t);
 #endif
-        a *= mix(vec3(0.62, 0.55, 0.52), vec3(0.92, 0.84, 0.76), macro.r);
+        a *= mix(vec3(0.74, 0.55, 0.42), vec3(1.16, 0.88, 0.63), macro.r);
+#ifndef FAR
+        // Blown sand between the stones, combed into ripples by the wind.
+        float sandy = smoothstep(0.48, 0.66, macro.b + (0.62 - t.z) * 0.55) * (1.0 - sat(vBaked.z * 2.0)) * smoothstep(0.80, 0.93, N.y);
+        if (sandy > 0.01) {
+            float bendy = macro.g * 34.0 + macro.r * 9.0, ph = dot(q.xz, vec2(6.6, 2.3)) + bendy, fade = smoothstep(34.0, 8.0, dist);
+            float rip = cos(ph), tall = 0.17 * fade;
+            a = mix(a, vec3(0.42, 0.235, 0.125) * (0.84 + 0.13 * fade * sin(ph) + 0.35 * (macro.g - 0.5)) * (0.86 + 0.28 * a.g / 0.2), sandy * 0.88);
+            t = mix(t, vec3(0.945 * rip * tall + t.x * 0.35, -0.33 * rip * tall + t.y * 0.35, 0.72), sandy * 0.88);
+        }
+#endif
         float green = smoothstep(0.30, 0.72, vBaked.w * 0.95 + (macro.g - 0.5) * 0.5 + (t.z - 0.6) * 0.5);
         if (green > 0.01) {
             vec3 b = vec3(0.0), u = vec3(0.0);
@@ -113,6 +123,20 @@ void main() {
         surf = mix(surf, t.z, flatness);
     }
 #endif
+#ifndef FAR
+    // Right up close the same stone again, much finer, or it would look out of focus.
+    float fine = smoothstep(13.0, 3.0, dist);
+    if (fine > 0.0) {
+        vec3 side = step(vec3(0.6), abs(N));
+        vec2 fu = mix(mix(q.xy, q.zy, step(abs(N.z), abs(N.x))), q.xz, side.y);
+        vec3 f = textureLod(CliffNormal, fu * 0.43, log2(dist * 0.9 * Screen.z + 1.0)).rgb;
+        vec2 fb = (f.xy * 1.1 - 0.55) * fine;
+        pert.xz += fb;
+        pert.y += fb.y * (1.0 - side.y);
+        surf = mix(surf, surf * mix(0.55, 1.4, f.z), fine);
+        alb *= mix(1.0, 0.72 + 0.45 * f.z, fine);
+    }
+#endif
     vec3 ln = normalize(N + pert);
     vec3 n = normalize(vec3(dot(vR0, ln), dot(vR1, ln), dot(vR2, ln)));
     vec3 V = (Cam.xyz - vPos) / dist;
@@ -121,7 +145,7 @@ void main() {
     float ao = vBaked.x * vParams.x, sun = vParams.y, wet = 0.0;
     ao *= mix(0.55, 1.0, smoothstep(-0.7, 0.3, vNormal.y));
 #else
-    float ao = vBaked.x, sun = vBaked.y, wet = sat(vBaked.z + Weather.y * (macro.b - 0.62));
+    float ao = vBaked.x, sun = vBaked.y * vParams.y, wet = sat(vBaked.z + Weather.y * (macro.b - 0.62));
 #endif
 #ifdef INSTANCED
     alb *= 1.0 - 0.35 * Weather.y * sat(vNormal.y + 0.4);
@@ -137,7 +161,13 @@ void main() {
     vec3 light = SUN_COLOUR * Sun.w * nl * sun;
     // Light thrown back from the burning wall.
     vec3 bounce = vec3(0.17, 0.085, 0.045) * sat(-n.x * 0.4 + n.z * -0.5 + 0.5) * ao;
-    vec3 col = alb * (light + (ambient(n) * ao + bounce) * cavity);
+    // And up from sunlit ground into everything that overhangs it.
+    bounce += vec3(0.20, 0.088, 0.036) * Sun.w * 0.13 * sat(0.45 - n.y * 0.75) * ao;
+    // Light that reaches into a red crack has bounced off red stone a few times.
+    vec3 deep = pow(vec3(max(ao * cavity, 1e-3)), vec3(0.86, 1.06, 1.16));
+    vec3 col = alb * (light + ambient(n) * deep * 1.08 + bounce * cavity);
+    // Dry stone still catches a low sun along its edges.
+    if (nl * sun > 0.004) col += light * specular(n, V, Sun.xyz, 0.62) * 0.22 * cavity;
 #ifndef INSTANCED
     if (wet > 0.02) {
         float fres = 0.03 + 0.6 * pow(1.0 - sat(dot(n, V)), 5.0);

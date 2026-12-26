@@ -107,7 +107,7 @@ public final class Effects {
 			}
 			float fade = smoke ? Math.min(1, t * 9) * (1 - t) * (1 - t) : Math.min(1, t * 12) * (1 - t);
 			float size = p[o + 8] + p[o + 9] * (float) Math.sqrt(t);
-			if (smoke) s.particle(p[o], p[o + 1], p[o + 2], size, 0, 0, 0, 1, p[o + 11] * fade * 0.6f, p[o + 12] * fade * 0.6f, p[o + 13] * fade * 0.6f, fade * 0.4f);
+			if (smoke) s.particle(p[o], p[o + 1], p[o + 2], size, 0, 0, 0, Scene.smoke(i), p[o + 11] * fade * 0.6f, p[o + 12] * fade * 0.6f, p[o + 13] * fade * 0.6f, fade * 0.4f);
 			else {
 				float k = heavy ? 0.035f : 0.02f;
 				float fast = p[o + 3] * p[o + 3] + p[o + 4] * p[o + 4] + p[o + 5] * p[o + 5] > 1.5f ? k : 0;

@@ -10,11 +10,12 @@ import org.joml.Vector3f;
 import bellbreaker.client.game.Figure;
 import bellbreaker.client.game.Foes;
 import bellbreaker.client.game.Game;
+import bellbreaker.client.game.Rocks;
 import bellbreaker.world.Canyon;
 
 /** Plays the game through the keyboard and mouse like a reasonable person would: it takes time to aim and does not see behind itself. */
 final class Bot {
-	private static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, HOLD_JUMP = 16, JUMP = 32, USE = 64, ATTACK = 128, DASH = 256, HOLE = 512, SLOW = 1024, HOLD_ATTACK = 2048;
+	private static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, HOLD_JUMP = 16, JUMP = 32, USE = 64, ATTACK = 128, DASH = 256, HOLE = 512, SLOW = 1024, HOLD_ATTACK = 2048, HEAL = 4096;
 
 	private final Vector3f look = new Vector3f();
 	private int held, step = -1, sinceJump, sinceUse = 20, holding, turn = 1, still, sinceDash = 99;
@@ -24,6 +25,7 @@ final class Bot {
 	private final Vector3f mark = new Vector3f();
 	private int sinceMark;
 	private boolean wasDown, heavy;
+	private int slam;
 
 	/** Aims slowly and often misses the moment to dodge, like someone playing for the first time. */
 	boolean clumsy;
@@ -38,7 +40,8 @@ final class Bot {
 		set(in, keys, RIGHT, o -> o.keyRight);
 		set(in, keys, HOLD_JUMP, o -> o.keyJump);
 		set(in, keys, HOLD_ATTACK, o -> o.keyAttack);
-		held = keys & (31 | HOLD_ATTACK);
+		set(in, keys, HEAL, o -> o.keyInventory);
+		held = keys & (31 | HOLD_ATTACK | HEAL);
 		if ((keys & JUMP) != 0) in.pressKey(o -> o.keyJump);
 		if ((keys & USE) != 0) in.pressKey(o -> o.keyUse);
 		if ((keys & ATTACK) != 0) in.pressKey(o -> o.keyAttack);
@@ -49,12 +52,12 @@ final class Bot {
 	}
 
 	void letGo(TestInput in) {
-		for (int k = 1; k <= HOLD_ATTACK; k *= 2) if ((held & k) != 0) in.releaseKey(key(k));
+		for (int k = 1; k <= HEAL; k *= 2) if ((held & k) != 0) in.releaseKey(key(k));
 		held = 0;
 	}
 
 	private static Function<Options, KeyMapping> key(int k) {
-		return k == FORWARD ? o -> o.keyUp : k == BACK ? o -> o.keyDown : k == LEFT ? o -> o.keyLeft : k == RIGHT ? o -> o.keyRight : k == HOLD_ATTACK ? o -> o.keyAttack : o -> o.keyJump;
+		return k == FORWARD ? o -> o.keyUp : k == BACK ? o -> o.keyDown : k == LEFT ? o -> o.keyLeft : k == RIGHT ? o -> o.keyRight : k == HOLD_ATTACK ? o -> o.keyAttack : k == HEAL ? o -> o.keyInventory : o -> o.keyJump;
 	}
 
 	private void set(TestInput in, int keys, int bit, Function<Options, KeyMapping> k) {
@@ -78,7 +81,7 @@ final class Bot {
 		sinceUse++;
 		sinceDash++;
 		holding = me.holding ? holding + 1 : 0;
-		if (holding == 1) heavy = Math.random() < (clumsy ? 0.25 : 0.45);
+		if (holding == 1) heavy = Math.random() < (clumsy ? 0.45 : 0.85);
 		mx = mz = 0;
 		int keys = 0;
 		still = last.distance(me.pos) < 0.12f ? still + 1 : 0;
@@ -148,9 +151,16 @@ final class Bot {
 					mz = -mz;
 				}
 			}
-			if (close >= 2 && !me.holding && g.waveCooldown <= 0 && me.grounded) keys |= ATTACK;
-			if (g.stage >= 2 && g.holeCooldown <= 0 && g.foes.all.size() >= 3 && prey != null && prey.pos.distance(me.pos) > 5 && prey.pos.distance(me.pos) < 22 && faces(g, prey.pos, 8)) keys |= HOLE;
-			if (g.stage >= 4 && g.slowCooldown <= 0 && (close >= 2 || g.stage == 7) && Math.random() < 0.02) keys |= SLOW;
+			if (slam == 0 && g.guide.knows("slam") && g.slamCooldown <= 0 && me.grounded && (close >= 3 || near != null && Foe.armoured(near.kind) && near.state != Foe.STUNNED && near.pos.distance(me.pos) < 7) && Math.random() < (clumsy ? 0.03 : 0.12)) slam = 1;
+			if (slam > 0) {
+				if (near != null && near.pos.distance(me.pos) > 2) toward(me.pos, near.pos.x, near.pos.z);
+				look(mc, g, new Vector3f(me.pos).add(mx * 0.3f, -4, mz * 0.3f), 0.5f);
+				int at = slam++;
+				if (at > 26) slam = 0;
+				return walk(mc) | (at == 1 || at == 9 ? JUMP : at == 15 ? DASH : 0);
+			}
+			if (g.guide.knows("pit") && g.soul() >= 50 && g.health() > 2 && g.holeCooldown <= 0 && g.foes.all.size() >= 4 && prey != null && prey.pos.distance(me.pos) > 5 && prey.pos.distance(me.pos) < 22 && faces(g, prey.pos, 8)) keys |= HOLE;
+			if (g.guide.knows("slow") && g.soul() >= 50 && g.slowUntil < g.clock && g.health() > 3 && (close >= 2 || g.stage == 7) && Math.random() < 0.02) keys |= SLOW;
 			if (g.waveAhead() && me.grounded && (!clumsy || Math.random() < 0.15)) {
 				keys |= JUMP;
 				sinceJump = 0;
@@ -192,18 +202,42 @@ final class Bot {
 				if (heavy) keys |= g.charge >= 1 && on ? 0 : HOLD_ATTACK;
 				else if (on) keys |= ATTACK;
 			} else {
-				// Something is flying this way: catch it. Otherwise pull up the ground ahead.
-				Vector3f d = new Vector3f(aim).sub(me.pos);
-				d.y = 0;
-				d.normalize(6);
-				look(mc, g, new Vector3f(me.pos).add(d).add(0, -0.6f, 0), 0.5f);
-				if (sinceUse > 9) {
-					keys |= USE;
-					sinceUse = 0;
-				}
+				keys |= fetch(mc, g, me, aim);
 			}
 		}
+		// A quiet moment, or nobody close: patch up.
+		if (!me.holding && g.soul() >= 50 && g.health() < (fighting ? 4 : g.mostHealth()) && me.grounded && threat == null && (near == null || near.pos.distance(me.pos) > (clumsy ? 7 : 9))) return HEAL;
 		return keys | walk(mc);
+	}
+
+	/** Something flying this way gets caught. Otherwise it is off to the nearest loose stone, preferably one on the way to what it is for. */
+	private int fetch(Minecraft mc, Game g, Figure me, Vector3f target) {
+		Rocks.Rock best = null;
+		float score = 1e9f;
+		for (Rocks.Rock r : g.rocks.all) {
+			float d = r.pos.distance(me.pos);
+			boolean coming = r.state == Rocks.FLYING && r.owner == Rocks.HOSTILE && d < 14;
+			if (!coming && (r.state != Rocks.REST || d > 45 || Math.abs(r.pos.y - me.pos.y) > (g.stage == 3 || me.pos.y > 100 ? 3 : 7))) continue;
+			float s = coming ? clumsy ? d + 8 : 0 : d + 0.15f * r.pos.distance(target) + (d > 6 && !sees(g, r.pos) ? 15 : 0);
+			if (s < score) {
+				score = s;
+				best = r;
+			}
+		}
+		if (best == null) return 0;
+		look(mc, g, best.pos, 0.5f);
+		float d = best.pos.distance(me.pos);
+		if (d > 9) {
+			toward(me.pos, best.pos.x, best.pos.z);
+			if (still > 12) {
+				still = 0;
+				return JUMP;
+			}
+		} else if (sinceUse > (clumsy ? 12 : 5) && faces(g, best.pos, 6)) {
+			sinceUse = 0;
+			return USE;
+		}
+		return 0;
 	}
 
 	/** Up the stacks with double jumps, gliding the last bit. */
@@ -222,12 +256,8 @@ final class Bot {
 				look(mc, g, bell, 0.4f);
 				return walk(mc);
 			}
-			look(mc, g, new Vector3f(me.pos).add(3, -0.6f, 0), 0.5f);
-			if (sinceUse > 12) {
-				sinceUse = 0;
-				return USE;
-			}
-			return 0;
+			mx = mz = 0;
+			return fetch(mc, g, me, bell) | walk(mc);
 		}
 		if (me.grounded) {
 			step = -1;

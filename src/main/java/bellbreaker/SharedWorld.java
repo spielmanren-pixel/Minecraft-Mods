@@ -22,7 +22,7 @@ final class SharedWorld {
 	/** How long the first player waits for the others before the opening plays. */
 	private static final int WAIT_TICKS = 20 * 15;
 	private static final float FINALE_LENGTH = 32;
-	private static final float SLOW_LENGTH = 5;
+	private static final float SLOW_LENGTH = 9;
 	private static final int MAX_RESTS = 256;
 
 	/** Length of the opening, in ticks. */
@@ -81,8 +81,8 @@ final class SharedWorld {
 	}
 
 	private static Net.Sync sync() {
-		if (progress == null) return new Net.Sync(now(), 0, stageAt, finale, slowUntil, 0, 0, 0, 0);
-		return new Net.Sync(now(), progress.stage, stageAt, finale, slowUntil, progress.found, progress.round, progress.ticks / 20, progress.falls);
+		if (progress == null) return new Net.Sync(now(), 0, stageAt, finale, slowUntil, 0, false, 0, 0);
+		return new Net.Sync(now(), progress.stage, stageAt, finale, slowUntil, progress.found, progress.won, progress.ticks / 20, progress.falls);
 	}
 
 	private static void handle(MinecraftServer server, ServerPlayer player, Net.Act act) {
@@ -95,7 +95,7 @@ final class SharedWorld {
 				return;
 			}
 			case Net.Act.SLOW -> {
-				if (progress.stage < 4 || now() < slowUntil + 3) return;
+				if (progress.stage < 4 || now() < slowUntil || !story.pay(player.getId())) return;
 				slowUntil = now() + SLOW_LENGTH;
 				broadcast(server, sync(), null);
 			}
@@ -106,7 +106,7 @@ final class SharedWorld {
 				return;
 			}
 			case Net.Act.GATE -> {
-				if (progress.stage != 8 || finale >= 0) return;
+				if (progress.stage != 8 || finale >= 0 || progress.won) return;
 				finale = now();
 				broadcast(server, sync(), null);
 			}
@@ -115,8 +115,7 @@ final class SharedWorld {
 				return;
 			}
 			case Net.Act.SAC -> {
-				story.sac(act.target());
-				if (act.a() > 1) story.sac(act.target());
+				story.sac(act.target(), (int) act.a(), player.getId());
 				return;
 			}
 			case Net.Act.HURT -> {
@@ -124,10 +123,13 @@ final class SharedWorld {
 				return;
 			}
 			case Net.Act.SLAM -> {
-				story.slam(new Vector3f(act.a(), act.b(), act.c()), act.d());
+				story.slam(new Vector3f(act.a(), act.b(), act.c()), act.d(), player.getId());
+			}
+			case Net.Act.HEAL -> {
+				if (!story.heal(player.getId())) return;
 			}
 			case Net.Act.HOLE -> {
-				if (progress.stage < 2) return;
+				if (progress.stage < 2 || !story.pay(player.getId())) return;
 				story.hole(new Vector3f(act.a(), act.b(), act.c()));
 			}
 			case Net.Act.FIND -> {
@@ -144,12 +146,18 @@ final class SharedWorld {
 			case Net.Act.REST -> {
 				if (rests.size() < MAX_RESTS || rests.containsKey(act.target())) rests.put(act.target(), act.from(player.getId()));
 			}
-			case Net.Act.LEAVE, Net.Act.KILLED, Net.Act.SPIT, Net.Act.STOMP, Net.Act.RETURN, Net.Act.BURST, Net.Act.BLAST -> {
+			case Net.Act.LEAVE, Net.Act.KILLED, Net.Act.SPIT, Net.Act.STOMP, Net.Act.RETURN, Net.Act.BURST, Net.Act.BLAST, Net.Act.DROP -> {
 				return;
 			}
 			default -> {}
 		}
 		broadcast(server, act.from(player.getId()), player);
+	}
+
+	private static void tell(MinecraftServer server, Net.Act act) {
+		broadcast(server, act, null);
+		// Someone who joins later finds the fallen stones lying where they fell.
+		if (act.kind() == Net.Act.DROP) rests.put(-1 - act.target(), new Net.Act(-1, Net.Act.DROP, act.target(), act.a(), act.b(), act.c(), 0, 0, 0));
 	}
 
 	static void advance(MinecraftServer server, int stage) {
@@ -176,8 +184,7 @@ final class SharedWorld {
 				progress.set(progress.stage & ~1, progress.arrived);
 			}
 			if (ready.isEmpty() || !canyon.isDone() || (ready.size() < here && ++waited < WAIT_TICKS)) return;
-			story = new Story(canyon.join(), progress.stage, act -> broadcast(server, act, null), stage -> advance(server, stage));
-			story.round = progress.round;
+			story = new Story(canyon.join(), progress.stage, act -> tell(server, act), stage -> advance(server, stage));
 			story.found(progress.found);
 			clock = progress.arrived ? OPENING + 40 : 0;
 			broadcast(server, sync(), null);
@@ -186,10 +193,9 @@ final class SharedWorld {
 		clock++;
 		if (finale >= 0 && now() > finale + FINALE_LENGTH) {
 			finale = -1;
-			progress.round++;
-			progress.ticks = progress.falls = 0;
-			story.round = progress.round;
-			advance(server, 0);
+			progress.won = true;
+			progress.setDirty();
+			broadcast(server, sync(), null);
 		} else if (clock % 20 == 0) {
 			broadcast(server, sync(), null);
 		}
@@ -197,7 +203,7 @@ final class SharedWorld {
 			if (!progress.arrived) progress.set(progress.stage, true);
 			story.tick(0.05f, now() < slowUntil);
 			progress.falls += story.takeFalls();
-			if (++progress.ticks % 100 == 0) progress.setDirty();
+			if (!progress.won && ++progress.ticks % 100 == 0) progress.setDirty();
 			if (clock % 2 == 0) broadcast(server, story.snapshot(), null);
 		}
 	}

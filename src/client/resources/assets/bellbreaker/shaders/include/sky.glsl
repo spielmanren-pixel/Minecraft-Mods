@@ -50,6 +50,12 @@ vec3 stormColour(vec3 dir) {
     return c + Sky.y * vec3(0.75, 0.85, 1.5) * (0.25 + 2.6 * pow(n, 3.0) + 1.5 * smoothstep(0.55, 0.9, cells));
 }
 
+// Broken cloud drifting over: great slow patches of light and shade on the ground.
+float cloudShade(vec3 p) {
+    float n = textureLod(NoiseTex, (p.xz + Sun.xz * (100.0 - p.y)) * 0.0031 + TIME * vec2(0.0042, 0.0016), 1.0).r;
+    return mix(0.42, 1.0, smoothstep(0.34, 0.56, n));
+}
+
 // Air between the eye and a point: light scattered in, and how much of the point survives. Smooth enough to work out per vertex.
 vec4 air(vec3 pos) {
     vec3 v = pos - Cam.xyz;
@@ -61,15 +67,17 @@ vec4 air(vec3 pos) {
     }
     vec3 dir = v / max(d, 1e-3);
     float avgY = max(0.0, (pos.y + Cam.y) * 0.5 - 60.0);
-    float haze = d * Sky.w * exp(-avgY * 0.011);
+    float haze = max(d - 9.0, 0.0) * Sky.w * exp(-avgY * 0.018);
     float mistN = textureLod(NoiseTex, pos.xz * 0.006 + TIME * vec2(0.004, 0.0015), 0.0).r;
-    float mist = sat((72.0 - pos.y) / 12.0) * mistN * mistN * min(d, 160.0) * 0.0075;
+    float mist = sat((72.0 - pos.y) / 12.0) * mistN * mistN * clamp(d - 14.0, 0.0, 150.0) * 0.0056;
     haze += d * 0.0012 * sat((Cam.y - 220.0) / 200.0); // from the air
     float f = 1.0 - exp(-haze - mist);
     vec3 fogDir = normalize(vec3(dir.x, max(dir.y, 0.0) * 0.5 + 0.035, dir.z));
     vec3 fog = skyColour(fogDir, 6.0) * 0.72;
-    fog = mix(fog, dot(fog, vec3(0.3, 0.55, 0.15)) * vec3(1.22, 0.92, 0.86), 0.7);
+    fog = mix(fog, dot(fog, vec3(0.3, 0.55, 0.15)) * vec3(1.22, 0.92, 0.86), 0.55);
     float toSun = max(dot(dir, normalize(vec3(Sun.x, 0.06, Sun.z))), 0.0);
+    // Cool in the shade, warm toward the light.
+    fog *= mix(vec3(0.70, 0.80, 1.04), vec3(1.12, 0.98, 0.86), smoothstep(0.05, 0.8, toSun));
     fog *= mix(1.0, 0.3, sat(-dir.y * 2.2)); // looking down, away from the bright horizon
     fog += SUN_COLOUR * (0.55 * pow(toSun, 6.0) + 0.9 * pow(toSun, 40.0)) * Sun.w * 0.16;
     f = sat(f);

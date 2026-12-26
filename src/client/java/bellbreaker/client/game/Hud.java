@@ -15,7 +15,7 @@ import bellbreaker.Bellbreaker;
 public final class Hud {
 	private static final Style TITLE = Style.EMPTY.withFont(new FontDescription.Resource(Bellbreaker.id("title")));
 	private static final Style SMALL = Style.EMPTY.withFont(new FontDescription.Resource(Bellbreaker.id("hud")));
-	private static final int INK = 0xEFE6D6, FAINT = 0xB9AD9A, RUST = 0xC8563A;
+	private static final int INK = 0xEFE6D6, FAINT = 0xB9AD9A, RUST = 0xC8563A, SOULS = 0xBFE0B4;
 
 	private Hud() {}
 
@@ -90,6 +90,14 @@ public final class Hud {
 				}
 			}
 		}
+		// What is left of the wind to glide on, while it matters.
+		if (!me.grounded && game.hero.lift < 0.99f && game.down() <= 0) {
+			int half = Math.round(13 * game.hero.lift);
+			g.fill(cx - 13, cy + 14, cx + 14, cy + 15, alpha(FAINT, 0.18f * in));
+			g.fill(cx - half, cy + 14, cx + half + 1, cy + 15, alpha(game.hero.lift < 0.3f ? RUST : INK, 0.85f * in));
+		}
+		tracker(g, game, w, h, in);
+		marker(g, game, w, h, in);
 		// Health is a tally, scratched in by hand. Every third lost piece adds a stroke.
 		int health = game.health();
 		for (int i = 0; i < game.mostHealth(); i++) {
@@ -100,8 +108,24 @@ public final class Hud {
 			g.fill(x + (i % 2 == 0 ? 1 : 0), y + 5, x + (i % 2 == 0 ? 2 : 1), y + 12, ink);
 		}
 		Options o = Minecraft.getInstance().options;
-		if (game.stage >= 2) ability(g, key(o.keyDrop), "Pit", game.holeCooldown / 9, w - 14, h - 32, in);
-		if (game.stage >= 4) ability(g, key(o.keySwapOffhand), "Slow", game.slowCooldown / 12, w - 14, h - 20, in);
+		souls(g, game, h, in);
+		boolean paid = game.soul() >= bellbreaker.Story.SPEND;
+		int row = h - 20; // each one is listed from the moment it has been introduced
+		boolean slowed = game.slowUntil > game.clock;
+		if (game.guide.knows("slow")) {
+			text(g, SMALL, "Slow  " + key(o.keySwapOffhand), w - 14, row, 0.9f, 1, slowed ? SOULS : INK, (paid || slowed ? 0.85f : 0.35f) * in);
+			row -= 12;
+		}
+		if (game.guide.knows("pit")) {
+			text(g, SMALL, "Pit  " + key(o.keyDrop), w - 14, row, 0.9f, 1, INK, (paid && game.holeCooldown <= 0 ? 0.85f : 0.35f) * in);
+			row -= 12;
+		}
+		if (game.guide.knows("slam")) {
+			text(g, SMALL, "Slam  " + key(o.keyShift) + " in the air", w - 14, row, 0.9f, 1, INK, (game.slamCooldown <= 0 ? 0.85f : 0.35f) * in);
+			row -= 12;
+		}
+		if (health < game.mostHealth()) text(g, SMALL, "Heal  " + key(o.keyInventory), w - 14, row, 0.9f, 1, INK, (paid ? 0.85f : 0.35f) * in);
+		if (slowed) g.fill(w - 14 - Math.round(50 * Math.min(1, (game.slowUntil - game.clock) / 9)), h - 10, w - 14, h - 9, alpha(SOULS, 0.9f * in));
 		String hint = hint(game);
 		if (!hint.equals(shown)) {
 			fade = Math.max(0, fade - 0.06f);
@@ -122,6 +146,50 @@ public final class Hud {
 		}
 	}
 
+	private static float soul;
+
+	/** Souls, in a bar under the tally. A notch in the middle marks what a pit or a heal costs. */
+	private static void souls(GuiGraphicsExtractor g, Game game, int h, float in) {
+		soul += (game.soul() - soul) * 0.12f;
+		int x = 14, y = h - 9, full = 60, fill = Math.round(full * soul / bellbreaker.Story.SOUL), half = full * bellbreaker.Story.SPEND / bellbreaker.Story.SOUL;
+		g.fill(x, y, x + full, y + 2, alpha(FAINT, 0.2f * in));
+		g.fill(x, y, x + fill, y + 2, alpha(SOULS, (game.soul() >= bellbreaker.Story.SPEND ? 0.95f : 0.55f) * in));
+		g.fill(x + half, y - 1, x + half + 1, y + 3, alpha(INK, 0.55f * in));
+		float k = game.mended();
+		if (k > 0) {
+			int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
+			g.fill(cx - 13, cy + 18, cx - 13 + Math.round(27 * k), cy + 20, alpha(SOULS, 0.95f * in));
+		}
+	}
+
+	/** During a fight: a stroke for each wave, filled in as they come, and how many are left of this one. After it, that it is over. */
+	private static void tracker(GuiGraphicsExtractor g, Game game, int w, int h, float in) {
+		int left = game.foes.all.size() + game.foes.queued, n = game.foes.waves;
+		if (n > 0 && game.stage % 2 == 1 && game.foes.wave > 0) {
+			for (int i = 0; i < n; i++) {
+				boolean now = i == game.foes.wave - 1;
+				g.fill(w / 2 - n * 9 + i * 18 + 1, 12, w / 2 - n * 9 + i * 18 + 17, now ? 14 : 13, alpha(now ? RUST : i < game.foes.wave ? INK : FAINT, (i < game.foes.wave ? 0.9f : 0.3f) * in));
+			}
+			text(g, SMALL, left == 0 ? "More coming" : left + " left", w / 2f, 18, 0.9f, 0.5f, INK, 0.8f * in);
+		}
+		float t = game.guide.won;
+		if (t < 4.5f) text(g, TITLE, game.stage == 6 ? "The last bell is free" : "The bell is free", w / 2f, h * 0.2f, Math.min(1, w / 460f) * 0.6f, 0.5f, INK, smooth(0, 0.4f, t) * (1 - smooth(3.4f, 4.4f, t)) * in);
+	}
+
+	/** Which way to go, for a few seconds after there is somewhere new to be. */
+	private static void marker(GuiGraphicsExtractor g, Game game, int w, int h, float in) {
+		org.joml.Vector3f to = game.goal();
+		float a = smooth(0, 0.8f, game.guide.marker) * 0.85f * in;
+		if (to == null || a < 0.03f || game.stage % 2 == 1) return;
+		org.joml.Vector3f p = game.onScreen(new org.joml.Vector3f(to).add(0, 3, 0), w, h);
+		float x = (p.x - w / 2f) * p.z, y = (p.y - h / 2f) * p.z, k = Math.min(1, Math.min((w / 2f - 24) / Math.max(1, Math.abs(x)), (h / 2f - 44) / Math.max(1, Math.abs(y))));
+		if (p.z < 0) k = (w / 2f - 24) / Math.max(1, Math.abs(x));
+		int px = Math.round(w / 2f + x * k), py = Math.round(Math.clamp(h / 2f + y * k, 40, h - 50));
+		for (int i = 0; i < 4; i++) g.fill(px - i, py - 7 + i, px + i + 1, py - 6 + i, alpha(RUST, a));
+		for (int i = 0; i < 3; i++) g.fill(px - 2 + i, py - 3 + i, px + 3 - i, py - 2 + i, alpha(RUST, a));
+		text(g, SMALL, Math.round(to.distance(game.hero.figure.pos)) + " m", px, py + 4, 0.8f, 0.5f, INK, a);
+	}
+
 	private static final String[] REGIONS = {"High Ledge", "Bell Floor", "The Stacks", "The Dry Mile", "Gatefoot"};
 
 	/** How it went, a line at a time. */
@@ -131,8 +199,6 @@ public final class Hud {
 			n == 9 ? "All nine pieces of home" : n + " of 9 pieces of home"};
 		float out = 1 - smooth(28.8f, 29.8f, t);
 		for (int i = 0; i < lines.length; i++) text(g, SMALL, lines[i], w * 0.09f, h * 0.44f + i * 15, 1.15f, 0, i == 2 && n == 9 ? RUST : INK, smooth(22.3f + i * 0.8f, 22.8f + i * 0.8f, t) * out);
-		text(g, SMALL, "It knows you now.", w * 0.09f, h * 0.44f + 54, 0.95f, 0, FAINT, smooth(25.4f, 26.2f, t) * out);
-		text(g, SMALL, "Next time will be harder", w * 0.09f, h * 0.44f + 66, 0.95f, 0, FAINT, smooth(26.2f, 27, t) * out);
 	}
 
 	/** Names over friends, a mark at the edge for the ones out of sight, and red for anyone who needs a hand. */
@@ -180,7 +246,7 @@ public final class Hud {
 			}
 		}
 		for (Foes.View v : game.foes.all.values()) {
-			if (v.state != bellbreaker.Foe.WINDUP && v.state != bellbreaker.Foe.ATTACK || v.kind == bellbreaker.Foe.LOBBER) continue;
+			if (v.state != bellbreaker.Foe.WINDUP && v.state != bellbreaker.Foe.ATTACK || v.kind == bellbreaker.Foe.LOBBER || v.kind == bellbreaker.Foe.DELVER) continue;
 			float dx = v.pos.x - game.hero.figure.pos.x, dz = v.pos.z - game.hero.figure.pos.z;
 			if (dx * dx + dz * dz > 260) continue;
 			float a = (float) (Math.atan2(dx, dz) - game.hero.figure.aimHeading);
@@ -207,10 +273,5 @@ public final class Hud {
 	private static String key(net.minecraft.client.KeyMapping k) {
 		String s = k.getTranslatedKeyMessage().getString();
 		return s.length() == 1 ? s.toUpperCase(java.util.Locale.ROOT) : s;
-	}
-
-	private static void ability(GuiGraphicsExtractor g, String key, String name, float wait, int x, int y, float a) {
-		text(g, SMALL, name + "  " + key, x, y, 0.9f, 1, INK, (wait > 0 ? 0.35f : 0.85f) * a);
-		if (wait > 0) g.fill(x - Math.round(30 * (1 - wait)), y + 10, x, y + 11, alpha(FAINT, 0.7f * a));
 	}
 }

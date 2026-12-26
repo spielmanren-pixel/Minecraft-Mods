@@ -16,6 +16,12 @@ public final class Hero {
 	private float wedged;
 	private float airTime, dashTime, dashCooldown, fallSpeed;
 	private int jumps;
+	/** What is left of the wind under the cloak: spent by gliding and by dashing in the air, back once they stand. */
+	public float lift = 1;
+	private boolean dashedUp;
+	/** The wind has the way shut beyond these, and which way it is blowing at the moment. */
+	float ahead = 9999, behind = -9999;
+	int turned;
 	/** The wind beside the second bell is blowing. */
 	boolean draught;
 	/** Cannot act: down, or knocked off their feet for a moment. */
@@ -41,6 +47,8 @@ public final class Hero {
 		figure.act = Figure.Act.MOVE;
 		figure.teleport();
 		airTime = dashTime = fallSpeed = reeling = 0;
+		lift = 1;
+		dashedUp = false;
 	}
 
 	/** Thrown back by a blow. */
@@ -58,10 +66,17 @@ public final class Hero {
 	/** Another dash straight away, for having timed the last one well. */
 	void refresh() {
 		dashCooldown = 0;
+		dashedUp = false;
+		lift = Math.min(1, lift + 0.35f);
 	}
 
 	boolean dash(float fwd, float side, Vector3f aim) {
-		if (dashCooldown > 0) return false;
+		// Once in the air, then not again until they have stood on something.
+		if (dashCooldown > 0 || !figure.grounded && dashedUp) return false;
+		if (!figure.grounded) {
+			dashedUp = true;
+			lift = Math.max(0, lift - 0.3f);
+		}
 		dashCooldown = 0.75f;
 		dashTime = 0.2f;
 		Vector3f d = new Vector3f(aim);
@@ -101,7 +116,7 @@ public final class Hero {
 		}
 		boolean wade = f.pos.y < Canyon.WATER - 0.5f;
 		float top = (ml > 0 ? 1 : 0) * (run ? 10.5f : 3.2f) * (f.holding ? 0.75f : 1) * (wade ? 0.6f : 1);
-		f.gliding = !f.grounded && jumpHeld && f.vel.y < 1 && airTime > 0.3f && !f.slamming;
+		f.gliding = !f.grounded && jumpHeld && f.vel.y < 1 && airTime > 0.3f && !f.slamming && lift > 0;
 		early = jump && jumps >= 2 ? 0.15f : early - dt;
 		if (early > 0 && f.grounded) {
 			jump = true;
@@ -131,7 +146,9 @@ public final class Hero {
 			f.vel.z = lerp(f.vel.z, cz * goal, k);
 			boolean lifted = draught && f.pos.y < Canyon.DRAUGHT_TOP && Math.hypot(f.pos.x - Canyon.DRAUGHT_X, f.pos.z - Canyon.draughtZ()) < 8;
 			if (lifted) f.vel.y = lerp(f.vel.y, 15, Math.min(1, dt * 3));
-			else f.vel.y = lerp(f.vel.y, -2.1f + 17 * Math.min(0, pitch) + 5 * Math.max(0, pitch) * smooth(9, 18, f.speed()), Math.min(1, dt * 3));
+			else f.vel.y = lerp(f.vel.y, -2.1f + 17 * Math.min(0, pitch) + 5 * Math.max(0, pitch) * smooth(17, 26, f.speed()), Math.min(1, dt * 3));
+			// Three and a half seconds or so, less when straining upward. The wind by the second bell carries them for nothing.
+			lift = lifted ? Math.min(1, lift + dt) : Math.max(0, lift - dt * (0.28f + 0.25f * Math.max(0, pitch)));
 		} else if (f.dashing) {
 			f.vel.mul((float) Math.exp(-dt * 1.2f));
 		} else {
@@ -150,6 +167,16 @@ public final class Hero {
 		int steps = Math.clamp((int) Math.ceil(f.vel.length() * dt / 0.25f), 1, 16);
 		before.set(f.pos);
 		for (int i = 0; i < steps; i++) move(dt / steps, was);
+		turned = 0;
+		if (before.x <= ahead && f.pos.x > ahead - 3) {
+			f.vel.x -= Math.max(0, f.vel.x + 5) * Math.min(1, dt * 9) * smooth(ahead - 3, ahead, f.pos.x);
+			f.pos.x = Math.min(f.pos.x, ahead);
+			turned = 1;
+		} else if (before.x >= behind && f.pos.x < behind + 3) {
+			f.vel.x += Math.max(0, 5 - f.vel.x) * Math.min(1, dt * 9) * smooth(behind + 3, behind, f.pos.x);
+			f.pos.x = Math.max(f.pos.x, behind);
+			turned = -1;
+		}
 		// Caught between a slope and a wall: that is as good as standing.
 		wedged = !f.grounded && !f.dashing && before.distance(f.pos) < 0.7f * dt ? wedged + dt : 0;
 		if (wedged > 0.15f) {
@@ -161,9 +188,11 @@ public final class Hero {
 		float landed = 0;
 		if (f.grounded) {
 			jumps = 0;
+			dashedUp = false;
+			lift = Math.min(1, lift + dt * 2.2f);
 			if (!was) {
 				f.squash = smooth(4, 26, fallSpeed);
-				if (f.slamming || fallSpeed > 38) landed = f.slamming ? Math.clamp(0.55f + fallSpeed / 90, 0.6f, 1f) : 0.4f;
+				if (f.slamming || fallSpeed > 38) landed = f.slamming ? Math.clamp(fallSpeed / 46, 0.4f, 1f) : 0.3f;
 			}
 			f.slamming = f.gliding = false;
 			if (f.pos.y > Canyon.WATER - 1.2f) safe.set(f.pos);

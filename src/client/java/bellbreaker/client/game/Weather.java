@@ -96,7 +96,7 @@ final class Weather {
 			for (int i = 0; i < 12; i++) {
 				float x = wrap(rand(i, 92, 0), -9 * t, c.x, 44), z = wrap(rand(i, 92, 2), -3 * t, c.z, 44), y = c.y - 1 + 3 * rand(i, 92, 1), d = (float) Math.hypot(x - c.x, z - c.z);
 				float a = 0.10f * sand * smooth(22, 14, d) * smooth(3, 8, d);
-				s.particle(x, y, z, 3.6f, 0, 0, 0, 1, 0.62f * a, 0.40f * a, 0.23f * a, a);
+				s.particle(x, y, z, 3.6f, 0, 0, 0, Scene.smoke(i), 0.62f * a, 0.40f * a, 0.23f * a, a);
 			}
 		}
 	}

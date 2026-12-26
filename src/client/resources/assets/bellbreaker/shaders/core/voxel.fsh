@@ -4,6 +4,7 @@
 // The old world: plain cubes, lit by the thing that is swallowing them.
 #include <bellbreaker:frame.glsl>
 #include <bellbreaker:sky.glsl>
+uniform sampler2D OldTex;
 layout(location = 0) in vec3 vPos;
 layout(location = 1) in vec3 vNormal;
 layout(location = 2) in vec4 vBaked;
@@ -16,21 +17,19 @@ layout(location = 8) flat in vec3 vR2;
 layout(location = 9) in vec4 vAir;
 layout(location = 0) out vec4 fragColor;
 void main() {
-    vec2 px = floor(vBaked.xy * 15.999);
-    float n = hash12(px + vParams.z * 91.0 + vLocalNormal.xz * 17.0);
-    float m = vParams.w;
-    vec3 dirt = mix(vec3(0.22, 0.13, 0.07), vec3(0.34, 0.22, 0.13), n), grass = mix(vec3(0.12, 0.26, 0.06), vec3(0.24, 0.42, 0.11), n);
-    vec3 c = dirt;
-    if (m < 0.5) c = vLocalNormal.y > 0.5 || (abs(vLocalNormal.y) < 0.5 && px.y > 11.5 + 2.0 * hash12(vec2(px.x, vParams.z))) ? grass : dirt;
-    else if (m > 9.5) c = mix(vec3(0.075, 0.045, 0.03), vec3(0.13, 0.075, 0.045), n);
-    else if (m > 8.5) c = vec3(mix(0.42, 0.62, n));
-    else if (m > 7.5) c = vec3(mix(0.62, 0.78, n));
-    else if (m > 6.5) c = mix(vec3(0.95, 0.42, 0.08), vec3(1.0, 0.78, 0.30), n);
-    else if (m > 5.5) c = mix(vec3(0.42, 0.04, 0.035), vec3(0.58, 0.075, 0.06), n);
-    else if (m > 4.5) c = mix(vec3(0.33, 0.21, 0.10), vec3(0.47, 0.32, 0.17), hash12(vec2(floor(px.y / 4.0), vParams.z))) * (0.85 + 0.15 * n) * (mod(px.y, 4.0) < 0.5 ? 0.6 : 1.0);
-    else if (m > 3.5) c = mix(vec3(0.07, 0.20, 0.05), vec3(0.15, 0.32, 0.09), n);
-    else if (m > 2.5) c = mix(vec3(0.20, 0.13, 0.07), vec3(0.32, 0.22, 0.12), hash12(vec2(px.x, 3.0)));
-    else if (m > 1.5) c = vec3(mix(0.20, 0.32, n));
+    float m = vParams.w, n = hash12(floor(vBaked.xy * 15.999) + vParams.z * 91.0);
+    vec3 c;
+    float even = 0.0;
+    if (m > 10.5) { // a lost piece: its colours come with it, and the light on each side is the old, flat kind
+        c = pow(vBaked.rgb, vec3(2.2));
+        vec3 a = abs(vLocalNormal);
+        even = vBaked.a < 0.5 ? 1.0 : a.y > 0.5 ? (vLocalNormal.y > 0.0 ? 1.0 : 0.5) : a.z > 0.5 ? 0.8 : 0.6;
+    } else {
+        int tile = m < 0.5 ? (vLocalNormal.y > 0.5 ? 0 : vLocalNormal.y < -0.5 ? 2 : 1) : m < 1.5 ? 2 : m < 2.5 ? 3 : m < 3.5 ? (abs(vLocalNormal.y) > 0.5 ? 5 : 4) : 6;
+        ivec2 px = ivec2(clamp(vBaked.xy, 0.0, 0.999) * 16.0);
+        vec4 t = texelFetch(OldTex, ivec2(tile * 16 + px.x, 15 - px.y), 0);
+        c = pow(t.rgb, vec3(2.2)) * (t.a < 0.5 ? 0.0 : 1.0);
+    }
     vec3 l = Hole.xyz;
     vec3 V = normalize(Cam.xyz - vPos);
     float d = max(dot(vNormal, l), 0.0);
@@ -38,7 +37,7 @@ void main() {
     col += vec3(1.0, 0.5, 0.2) * pow(1.0 - max(dot(vNormal, V), 0.0), 4.0) * 0.35 * d;
     col = mix(col, vec3(1.0, 0.36, 0.08) * (1.0 + 5.0 * n), vParams.y * vParams.y);
     col += c * vec3(0.30, 0.21, 0.17) * max(vParams.x - 1.2, 0.0) * (0.7 + 0.3 * vNormal.y); // the put-together island, seen from its dark side
-    if (m > 6.5 && m < 7.5) col += c * 2.4;
-    if (Sky.w > 0.0) col = (col + c * ambient(vNormal) * 0.8) * vAir.a + vAir.rgb;
+    if (even > 0.0) col = mix(c * even * 1.15 * max(vParams.x, 1.0), col, 0.12);
+    if (Sky.w > 0.0) col = (col + c * ambient(vNormal) * (even > 0.0 ? 0.1 : 0.8)) * vAir.a + vAir.rgb;
     fragColor = vec4(col, 1.0);
 }

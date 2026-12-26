@@ -5,13 +5,16 @@ import bellbreaker.world.Canyon;
 
 /** One creature on the server. */
 public final class Foe {
-	public static final int CRAWLER = 0, LOBBER = 1, SHELLBACK = 2, KITE = 3, BURSTER = 4, BULL = 5;
+	public static final int CRAWLER = 0, LOBBER = 1, SHELLBACK = 2, KITE = 3, BURSTER = 4, BULL = 5, DELVER = 6;
 	public static final int EMERGE = 0, MOVE = 1, WINDUP = 2, ATTACK = 3, RECOVER = 4, STUNNED = 5;
+	/** Sent in place of STUNNED for one that a slam has thrown onto its back. */
+	public static final int FLIPPED = 6;
 
 	final int id, kind;
 	final Vector3f pos = new Vector3f(), vel = new Vector3f();
 	float yaw, timer, turnBias, lost;
 	int state = EMERGE, health, charges;
+	boolean flipped;
 	/** Set while something else decides where it goes: a black hole, or the kick of a blow. */
 	float flung;
 	private final Vector3f n = new Vector3f(), t = new Vector3f();
@@ -20,7 +23,14 @@ public final class Foe {
 		this.id = id;
 		this.kind = kind;
 		pos.set(at);
-		health = kind == SHELLBACK ? 4 : kind == BULL ? 16 : 1;
+		// A quick throw takes 1, one with full weight behind it 3 and a caught stone 6.
+		health = switch (kind) {
+			case CRAWLER, KITE -> 2;
+			case LOBBER, DELVER -> 3;
+			case SHELLBACK -> 8;
+			case BULL -> 32;
+			default -> 1;
+		};
 		turnBias = (id * 0.618f) % 1 * 2 - 1;
 		timer = kind == LOBBER ? 1.2f : 0.9f;
 	}
@@ -32,6 +42,7 @@ public final class Foe {
 			case SHELLBACK -> 0.95f;
 			case BULL -> 1.75f;
 			case KITE -> 0.5f;
+			case DELVER -> 1.1f;
 			default -> 0.42f;
 		};
 	}
@@ -43,6 +54,7 @@ public final class Foe {
 
 	void go(int state, float time) {
 		this.state = state;
+		flipped &= state == STUNNED;
 		timer = time;
 	}
 
@@ -106,6 +118,18 @@ public final class Foe {
 		if (d > -3) vel.fma((d + 3) * 9 * dt, c.normal(pos.x, pos.y, pos.z, n));
 		pos.fma(dt, vel);
 		if (vel.x * vel.x + vel.z * vel.z > 1) yaw += (float) Math.IEEEremainder(Math.atan2(vel.x, vel.z) - yaw, Math.PI * 2) * Math.min(1, dt * 6);
+	}
+
+	/** Under the ground, as deep as given. False where the ground steps up or down too far to follow. */
+	boolean burrow(Canyon c, Vector3f goal, float speed, float depth, float dt) {
+		float dx = goal.x - pos.x, dz = goal.z - pos.z, l = (float) Math.hypot(dx, dz), top = pos.y + depth;
+		if (l > 0.3f && speed > 0) {
+			float step = Math.min(l, speed * dt) / l, x = pos.x + dx * step, z = pos.z + dz * step, y = c.ground(x, top + 2.6f, z);
+			if (Math.abs(y - top) > 2.4f || y < Canyon.WATER - 1) return false;
+			pos.set(x, y - depth, z);
+			yaw = (float) Math.atan2(dx, dz);
+		}
+		return true;
 	}
 
 	/** Heavy things keep to the floor. False if rock is in the way. */

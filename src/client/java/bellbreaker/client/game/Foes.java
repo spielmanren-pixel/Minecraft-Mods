@@ -21,13 +21,16 @@ public final class Foes {
 	/** Seconds between messages. */
 	private static final float BEAT = 0.1f;
 	/** What each kind does before it comes at you. */
-	private static final String[] CRY = {"hiss", "spit", "horn", "screech", "fuse", "horn"};
+	private static final String[] CRY = {"hiss", "spit", "horn", "screech", "fuse", "horn", "collapse"};
 	/** How much bigger the bull is than the ones it leads. */
 	private static final float BULK = 1.85f;
 
 	public static final class View {
 		public final int id, kind;
 		public int state;
+		/** On its back. */
+		float over;
+		boolean flipped;
 		float since = 9, phase, yaw, yawFrom, yawTo, age, sun = 1;
 		final Vector3f from = new Vector3f(), to = new Vector3f(), up = new Vector3f(0, 1, 0);
 		public final Vector3f pos = new Vector3f(), vel = new Vector3f();
@@ -46,6 +49,7 @@ public final class Foes {
 				case Foe.BULL -> 2.3f;
 				case Foe.KITE -> 0.95f;
 				case Foe.BURSTER -> 0.8f;
+				case Foe.DELVER -> 1.1f;
 				default -> 0.72f;
 			};
 		}
@@ -64,6 +68,8 @@ public final class Foes {
 	private final Effects fx;
 	private final Audio audio;
 	private float beat;
+	/** How far the fight has come, and how many are still on their way. */
+	public int wave, waves, queued;
 
 	/** The walker, kept after its death so that the body stays where it fell. */
 	public Net.Boss boss;
@@ -98,6 +104,9 @@ public final class Foes {
 
 	void update(Net.Creatures c, Vector3f ear) {
 		beat = 0;
+		wave = c.wave();
+		waves = c.waves();
+		queued = c.queued();
 		all.values().forEach(v -> v.seen = false);
 		for (Net.FoeState s : c.foes()) {
 			View v = all.get(s.id());
@@ -119,10 +128,12 @@ public final class Foes {
 			if (v.from.distance(v.to) > 6) v.from.set(v.to);
 			v.yawFrom = v.yaw;
 			v.yawTo = v.yaw + (float) Math.IEEEremainder(s.yaw() - v.yaw, Math.PI * 2);
-			if (s.state() != v.state) {
+			v.flipped = s.state() == Foe.FLIPPED;
+			int state = v.flipped ? Foe.STUNNED : s.state();
+			if (state != v.state) {
 				v.since = 0;
 				if (s.state() == Foe.WINDUP) audio.at(CRY[v.kind], v.pos, ear, v.kind == Foe.BULL ? 1 : 0.8f, (v.kind == Foe.BULL ? 0.55f : 0.92f) + 0.16f * rand(v.id, 1, 1), v.kind == Foe.KITE || v.kind == Foe.BULL ? 34 : 20);
-				v.state = s.state();
+				v.state = state;
 			}
 		}
 		all.values().removeIf(v -> !v.seen);
@@ -135,7 +146,7 @@ public final class Foes {
 				dying = -1;
 			} else {
 				bossBefore = blended();
-				if (c.boss().state() != boss.state() && c.boss().state() != Walker.FIGHT && c.boss().state() != Walker.DYING) audio.once("roar", 0.9f, 1.15f);
+				if (c.boss().state() != boss.state() && c.boss().state() != Walker.FIGHT && c.boss().state() != Walker.DYING) audio.once("groan", 0.9f, 1.15f);
 				if (c.boss().state() == Walker.DYING && dying < 0) dying = 0;
 			}
 			boss = c.boss();
@@ -258,6 +269,7 @@ public final class Foes {
 			else n.set(0, 1, 0);
 			v.up.lerp(n, Math.min(1, dt * 9)).normalize();
 			v.sun = lerp(v.sun, canyon.sunlight(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1), Math.min(1, dt * 6));
+			if (v.kind == Foe.DELVER) furrow(v, dt, ear);
 			if (v.state == Foe.EMERGE && Math.random() < dt * 30) fx.dust(v.pos, 1, 1.2f);
 		}
 		for (int i = corpses.size() - 1; i >= 0; i--) {
@@ -284,17 +296,43 @@ public final class Foes {
 		for (int i = 0; i < 7; i++) sore[i] = Math.max(0, sore[i] - dt * 1.6f);
 	}
 
+	/** What shows of a delver while it is under: the ground heaving along above it. */
+	private void furrow(View v, float dt, Vector3f ear) {
+		boolean rising = v.state == Foe.ATTACK && v.since < 0.25f, about = v.state == Foe.WINDUP;
+		if (v.state == Foe.RECOVER || v.state == Foe.STUNNED || v.state == Foe.ATTACK && !rising) return;
+		Vector3f at = new Vector3f(v.pos.x, canyon.ground(v.pos.x, v.pos.y + 3.4f, v.pos.z), v.pos.z);
+		if (Math.random() < dt * (rising ? 90 : about ? 45 : 26)) fx.dust(at, rising ? 4 : 2, rising ? 5 : about ? 2.6f : 1.5f);
+		if (Math.random() < dt * (about ? 60 : 18)) fx.sparks(at, 2, about ? 3 : 1.6f, 0.16f, 0.10f, 0.07f);
+		if (about) fx.shake(0.12f, at.distance(ear) * 0.7f);
+		if (rising && v.since < dt * 1.5f) {
+			fx.shake(0.5f, at.distance(ear) * 0.6f);
+			audio.at("impact", at, ear, 0.8f, 1.15f, 34);
+		}
+	}
+
+	/** The mound it pushes up, and all of it once it is out. */
+	private void delver(Scene s, Matrix4f at, int state, float since, float sun, int id) {
+		boolean out = state == Foe.ATTACK || state == Foe.RECOVER || state == Foe.STUNNED || state < 0;
+		if (!out && (state != Foe.MOVE || since > 0.6f)) return;
+		float sway = state == Foe.RECOVER ? 0.16f * (float) Math.sin(since * 7) : state == Foe.STUNNED ? 0.5f * (float) Math.sin(since * 5) : 0;
+		b.set(at).rotateX(state < 0 ? 1.3f : 0.12f + sway * 0.6f).rotateZ(sway).rotateY(state == Foe.ATTACK ? since * 16 : id).scale(1.2f);
+		s.batch("delver").add(b, 0.9f, sun, state < 0 ? 0 : state == Foe.RECOVER ? 2.2f : 1.4f, 0);
+	}
+
 	void draw(Scene s) {
 		for (View v : all.values()) {
 			if (blocks(s, v.pos, v.kind)) continue;
 			float out = v.state == Foe.EMERGE ? smooth(0, 0.8f, v.age) : 1;
 			frame(m, v.pos, v.up, v.yaw);
+			v.over += ((v.flipped ? 1 : 0) - v.over) * 0.16f;
+			if (v.over > 0.01f) m.translate(0, 0.5f * (float) Math.sin(v.over * Math.PI) - 0.25f * v.over, 0).rotateZ(2.7f * v.over + (v.flipped ? 0.1f * (float) Math.sin(v.since * 9) : 0));
 			switch (v.kind) {
 				case Foe.CRAWLER -> crawler(s, m, v.state, v.since, v.phase, v.sun, out, v.vel.length(), v.id);
 				case Foe.LOBBER -> lobber(s, m, v.state, v.since, v.sun, out, v.id);
 				case Foe.KITE -> kite(s, m, v.state, v.since, v.vel, v.sun, v.id);
 				case Foe.BURSTER -> burster(s, m, v.state, v.since, v.phase, v.sun, out, v.vel.length(), v.id);
 				case Foe.BULL -> bull(s, m, v.state, v.since, v.phase, v.sun, out);
+				case Foe.DELVER -> delver(s, m, v.state, v.since, v.sun, v.id);
 				default -> shellback(s, m, v.state, v.since, v.phase, v.sun, out);
 			}
 			if (v.pos.distanceSquared(s.camera) < 1600) s.occluder(v.pos.x, v.pos.y - 0.1f, v.pos.z, v.kind == Foe.BULL ? 1.6f : v.kind == Foe.SHELLBACK ? 0.9f : 0.42f);
@@ -308,6 +346,7 @@ public final class Foes {
 				case Foe.KITE -> kite(s, m, -1, c.age, c.vel, 0.7f, 0);
 				case Foe.BURSTER -> {} // nothing left to draw
 				case Foe.BULL -> bull(s, m, -1, c.age, 0, 0.7f, 1);
+				case Foe.DELVER -> delver(s, m, -1, c.age, 0.7f, 0);
 				default -> shellback(s, m, -1, c.age, 0, 0.7f, 1);
 			}
 		}
@@ -428,12 +467,19 @@ public final class Foes {
 		}
 	}
 
+	/** When it last roared, by its own clock. */
+	float roared = -99;
+
+	void roar() {
+		roared = bossTime;
+	}
+
 	private void walker(Scene s) {
 		Net.Boss o = bossDead ? boss : blended();
 		boolean dead = bossDead, kneel = o.state() == Walker.KNEEL, dying = o.state() == Walker.DYING;
 		float still = dead ? 0 : 1;
 		sway = lerp(sway, dying || dead ? 0.22f : 0, 0.03f);
-		body.translation(o.x(), o.y() + 0.25f * still * (float) Math.sin(bossTime * 1.6f), o.z()).rotateY(o.yaw()).rotateZ(0.03f * still * (float) Math.sin(bossTime * 0.9f) + sway).rotateX(kneel ? 0.05f : 0);
+		body.translation(o.x(), o.y() + 0.25f * still * (float) Math.sin(bossTime * 1.6f), o.z()).rotateY(o.yaw()).rotateZ(0.03f * still * (float) Math.sin(bossTime * 0.9f) + sway).rotateX((kneel ? 0.05f : 0) - 0.2f * smooth(0, 0.35f, bossTime - roared) * (1 - smooth(1.5f, 2.4f, bossTime - roared)));
 		float pulse = 0.75f + 0.25f * (float) Math.sin(bossTime * 5);
 		s.batch("strider").add(body, 1, 1, dead ? 0 : dying ? 0.4f : kneel ? 3.2f * pulse : 0.7f, 0);
 		body.transformPosition(sacs[6].set(0, -2.9f, -1.5f));

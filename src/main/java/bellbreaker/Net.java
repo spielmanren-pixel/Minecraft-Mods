@@ -19,11 +19,11 @@ public final class Net {
 	 * Sent on join, on change, and once a second to keep clocks aligned. Times are seconds; negative means "not started".
 	 * stageAt is when the stage began, so that everybody sees its scene at the same moment. found has a bit for each lost piece.
 	 */
-	public record Sync(float clock, int stage, float stageAt, float finale, float slowUntil, int found, int round, int seconds, int falls) implements CustomPacketPayload {
+	public record Sync(float clock, int stage, float stageAt, float finale, float slowUntil, int found, boolean won, int seconds, int falls) implements CustomPacketPayload {
 		public static final Type<Sync> TYPE = Net.type("sync");
 		public static final StreamCodec<FriendlyByteBuf, Sync> CODEC = StreamCodec.of(
-			(b, s) -> b.writeFloat(s.clock).writeByte(s.stage).writeFloat(s.stageAt).writeFloat(s.finale).writeFloat(s.slowUntil).writeShort(s.found).writeShort(s.round).writeInt(s.seconds).writeInt(s.falls),
-			b -> new Sync(b.readFloat(), b.readByte(), b.readFloat(), b.readFloat(), b.readFloat(), b.readShort(), b.readShort(), b.readInt(), b.readInt()));
+			(b, s) -> b.writeFloat(s.clock).writeByte(s.stage).writeFloat(s.stageAt).writeFloat(s.finale).writeFloat(s.slowUntil).writeShort(s.found).writeBoolean(s.won).writeInt(s.seconds).writeInt(s.falls),
+			b -> new Sync(b.readFloat(), b.readByte(), b.readFloat(), b.readFloat(), b.readFloat(), b.readShort(), b.readBoolean(), b.readInt(), b.readInt()));
 
 		@Override
 		public Type<Sync> type() {
@@ -55,14 +55,14 @@ public final class Net {
 
 	public record FoeState(int id, int kind, int state, float x, float y, float z, float yaw) {}
 
-	/** One player's health. down counts seconds until they are back on their feet. */
-	public record Life(int player, int health, float down) {}
+	/** One player's health. down counts seconds until they are back on their feet, soul goes from 0 to 100. */
+	public record Life(int player, int health, float down, int soul) {}
 
 	/** The walker. feet holds xyz for six feet; sacs is a bit per leg. */
 	public record Boss(int state, float x, float y, float z, float yaw, int phase, int sacs, int core, float[] feet) {}
 
-	/** Everything alive, ten times a second. */
-	public record Creatures(List<FoeState> foes, List<Life> lives, Boss boss) implements CustomPacketPayload {
+	/** Everything alive, ten times a second. wave of waves is how far a fight has come (0 of 0 outside one), queued how many are still on their way. */
+	public record Creatures(List<FoeState> foes, List<Life> lives, Boss boss, int wave, int waves, int queued) implements CustomPacketPayload {
 		public static final Type<Creatures> TYPE = Net.type("creatures");
 		public static final StreamCodec<FriendlyByteBuf, Creatures> CODEC = StreamCodec.of((b, c) -> {
 			b.writeVarInt(c.foes.size());
@@ -73,8 +73,9 @@ public final class Net {
 			b.writeVarInt(c.lives.size());
 			for (Life l : c.lives) {
 				b.writeVarInt(l.player);
-				b.writeByte(l.health).writeFloat(l.down);
+				b.writeByte(l.health).writeFloat(l.down).writeByte(l.soul);
 			}
+			b.writeByte(c.wave).writeByte(c.waves).writeShort(c.queued);
 			b.writeBoolean(c.boss != null);
 			if (c.boss == null) return;
 			Boss o = c.boss;
@@ -86,14 +87,15 @@ public final class Net {
 				foes.add(new FoeState(b.readVarInt(), b.readByte(), b.readByte(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat()));
 			}
 			List<Life> lives = new ArrayList<>();
-			for (int n = Math.min(b.readVarInt(), 256); n > 0; n--) lives.add(new Life(b.readVarInt(), b.readByte(), b.readFloat()));
-			if (!b.readBoolean()) return new Creatures(foes, lives, null);
+			for (int n = Math.min(b.readVarInt(), 256); n > 0; n--) lives.add(new Life(b.readVarInt(), b.readByte(), b.readFloat(), b.readByte()));
+			int wave = b.readByte(), waves = b.readByte(), queued = b.readShort();
+			if (!b.readBoolean()) return new Creatures(foes, lives, null, wave, waves, queued);
 			int state = b.readByte();
 			float x = b.readFloat(), y = b.readFloat(), z = b.readFloat(), yaw = b.readFloat();
 			int phase = b.readByte(), sacs = b.readByte(), core = b.readByte();
 			float[] feet = new float[18];
 			for (int i = 0; i < 18; i++) feet[i] = b.readFloat();
-			return new Creatures(foes, lives, new Boss(state, x, y, z, yaw, phase, sacs, core, feet));
+			return new Creatures(foes, lives, new Boss(state, x, y, z, yaw, phase, sacs, core, feet), wave, waves, queued);
 		});
 
 		@Override
@@ -104,13 +106,15 @@ public final class Net {
 
 	/** Something that happened. a..f are usually a position and a direction. */
 	public record Act(int player, int kind, int target, float a, float b, float c, float d, float e, float f) implements CustomPacketPayload {
-		public static final int READY = 0, TEAR = 1, GRAB = 2, THROW = 3, REST = 4, HOLE = 5, SLOW = 6, SLAM = 7, BELL = 8, DASH = 9, GATE = 10, LEAVE = 11;
+		public static final int READY = 0, GRAB = 2, THROW = 3, REST = 4, HOLE = 5, SLOW = 6, SLAM = 7, BELL = 8, DASH = 9, GATE = 10, LEAVE = 11;
 		/** From whoever threw the stone, and from whoever got hurt. For SAC, target 6 is the belly. */
 		public static final int HIT = 12, SAC = 13, HURT = 14;
 		/** Only ever sent by the server. */
-		public static final int KILLED = 15, SPIT = 16, STOMP = 17, RETURN = 18, BURST = 19, BLAST = 20;
+		public static final int KILLED = 15, SPIT = 16, STOMP = 17, RETURN = 18, BURST = 19, BLAST = 20, DROP = 22, ROAR = 24;
 		/** Touching a lost piece. */
 		public static final int FIND = 21;
+		/** Souls spent on closing a wound. */
+		public static final int HEAL = 23;
 		public static final Type<Act> TYPE = Net.type("act");
 		public static final StreamCodec<FriendlyByteBuf, Act> CODEC = StreamCodec.of((b, p) -> {
 			b.writeVarInt(p.player);

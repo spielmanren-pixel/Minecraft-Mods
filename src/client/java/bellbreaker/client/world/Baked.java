@@ -70,7 +70,7 @@ public final class Baked {
 			Map.entry("upperArm", Models::upperArm), Map.entry("forearm", Models::forearm), Map.entry("thigh", Models::thigh),
 			Map.entry("shin", Models::shin), Map.entry("bell", Models::bell), Map.entry("frame", Models::frame), Map.entry("rock/gate", Models::gateSegment),
 			Map.entry("strider", Models::walker), Map.entry("striderThigh", () -> Models.thighOf(0.17f)), Map.entry("striderShin", () -> Models.shinOf(0.15f)), Map.entry("striderSac", Models::sac), Map.entry("thigh2", () -> Models.thighOf(0.36f)), Map.entry("shin2", () -> Models.shinOf(0.3f)),
-			Map.entry("crawler", Models::crawler), Map.entry("lobber", Models::lobber), Map.entry("shellback", Models::shellback), Map.entry("wing", Models::wing), Map.entry("kite", Models::kite), Map.entry("blister", Models::sac));
+			Map.entry("crawler", Models::crawler), Map.entry("lobber", Models::lobber), Map.entry("shellback", Models::shellback), Map.entry("wing", Models::wing), Map.entry("kite", Models::kite), Map.entry("blister", Models::sac), Map.entry("delver", Models::delver));
 		for (int i = 0; i < boulders.length; i++) {
 			coarse.put("rock/" + i + "~1", boulders[i].simplify(boulders[i].edge() * 2));
 			coarse.put("rock/" + i + "~2", boulders[i].simplify(boulders[i].edge() * 4));
@@ -237,22 +237,35 @@ public final class Baked {
 		return m;
 	}
 
+	/** Loose stones: thickest around the bells and in the arena, where people need them, and never far apart in between. */
 	private void scatterRocks() {
 		Vector3f n = new Vector3f();
-		for (int i = 0; rocks.size() < 150 && i < 900; i++) {
+		for (int b = 0; b < 4; b++) {
+			float cx = b < 3 ? bells[b].x : Canyon.ARENA_X, cz = b < 3 ? bells[b].z : Canyon.centre(Canyon.ARENA_X), top = b < 3 ? bells[b].y : Canyon.floorHeight(cx);
+			int want = b == 1 ? 9 : b == 3 ? 24 : 18;
+			for (int i = 0, got = 0; got < want && i < 400; i++) {
+				float a = rand(i, b, 41) * 6.283f, r = b == 1 ? 3.4f + 3.6f * rand(i, b, 42) : 6 + 17 * rand(i, b, 42);
+				if (stone(cx + r * (float) Math.cos(a), top + 5, cz + r * (float) Math.sin(a), 0.5f + 0.4f * rand(i, b, 43), i, n, top)) got++;
+			}
+		}
+		for (int i = 0; rocks.size() < 250 && i < 1500; i++) {
 			float x = lerp(6, 392, rand(i, 5, 1)), off = (rand(i, 5, 2) * 2 - 1) * 27;
 			float z = Canyon.centre(x) + off;
-			float y = canyon.ground(x, Canyon.floorHeight(x) + 14, z);
-			if (y < Canyon.WATER - 0.5f || Math.hypot(x, z) < 7) continue;
-			canyon.normal(x, y, z, n);
-			if (n.y < 0.7f) continue;
-			float s = 0.45f + 1.25f * (float) Math.pow(rand(i, 5, 3), 2.2);
+			if (Math.hypot(x, z) < 5) continue;
 			boolean clear = true;
 			for (Vector3f m : bells) clear &= Math.hypot(m.x - x, m.z - z) > 5;
-			if (!clear) continue;
-			rocks.add(new Rock(x, y + s * 0.42f, z, s, i % boulders.length, rand(i, 5, 4) * 6.28f,
-				occlusion(x, y + s, z, n), canyon.sunlight(x, y + s, z, 2)));
+			if (clear) stone(x, Canyon.floorHeight(x) + 14, z, 0.45f + 1.25f * (float) Math.pow(rand(i, 5, 3), 2.2), i, n, -1);
 		}
+	}
+
+	/** Lays a stone down if it is a sensible place for one. */
+	private boolean stone(float x, float from, float z, float s, int i, Vector3f n, float level) {
+		float y = canyon.ground(x, from, z);
+		if (y < Canyon.WATER - 0.5f || level > 0 && Math.abs(y - level) > 5) return false;
+		canyon.normal(x, y, z, n);
+		if (n.y < 0.7f) return false;
+		for (Rock r : rocks) if (Math.hypot(r.x() - x, r.z() - z) < 1.6f && Math.abs(r.y() - y) < 3) return false;
+		return rocks.add(new Rock(x, y + s * 0.42f, z, s, i % boulders.length, rand(i, 5, 4) * 6.28f, occlusion(x, y + s, z, n), canyon.sunlight(x, y + s, z, 2)));
 	}
 
 	private void scatterPebbles() {

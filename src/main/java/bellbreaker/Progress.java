@@ -12,7 +12,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 final class Progress extends SavedData {
 	private static final Codec<Progress> CODEC = RecordCodecBuilder.create(i -> i.group(
 		Codec.INT.optionalFieldOf("found", 0).forGetter(p -> p.found),
-		Codec.INT.optionalFieldOf("round", 0).forGetter(p -> p.round),
+		Codec.BOOL.optionalFieldOf("won", false).forGetter(p -> p.won),
 		Codec.INT.optionalFieldOf("ticks", 0).forGetter(p -> p.ticks),
 		Codec.INT.optionalFieldOf("falls", 0).forGetter(p -> p.falls),
 		Codec.INT.optionalFieldOf("stage", 0).forGetter(p -> p.stage),
@@ -22,7 +22,7 @@ final class Progress extends SavedData {
 	private static final SavedDataType<Progress> OLD = type(Identifier.fromNamespaceAndPath("singularity", "progress"));
 
 	private static SavedDataType<Progress> type(Identifier id) {
-		return new SavedDataType<>(id, () -> new Progress(0, 0, 0, 0, 0, false), CODEC, DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
+		return new SavedDataType<>(id, () -> new Progress(0, false, 0, 0, 0, false), CODEC, DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
 	}
 
 	static Progress load(MinecraftServer server) {
@@ -38,14 +38,15 @@ final class Progress extends SavedData {
 	/** The opening has been seen. */
 	boolean arrived;
 
-	/** Lost pieces, one bit each, and how many times the journey has been finished. */
-	int found, round;
-	/** Of this run. */
+	/** Lost pieces, one bit each. */
+	int found;
+	/** Somebody has been through the gate. From then on the canyon is quiet and everybody may stay. */
+	boolean won;
 	int ticks, falls;
 
-	private Progress(int found, int round, int ticks, int falls, int stage, boolean arrived) {
+	private Progress(int found, boolean won, int ticks, int falls, int stage, boolean arrived) {
 		this.found = found;
-		this.round = round;
+		this.won = won;
 		this.ticks = ticks;
 		this.falls = falls;
 		this.stage = Math.clamp(stage, 0, 8);

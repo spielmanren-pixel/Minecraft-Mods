@@ -576,12 +576,17 @@ sounds = {
     "hum": lambda: (hum(), .5, 3), "rain": lambda: (rain(), .7, 3), "sand": lambda: (sand(), .7, 3), "score_storm": lambda: (score_storm(), .7, 4), "score_dusk": lambda: (score_dusk(), .75, 4),
     "boss": lambda: (boss(), .85, 4),
 }
+RECORDED = {n for n, e in json.loads((out.parent / "sounds.json").read_text()).items() if e["sounds"][0]["name"].endswith("_1")} | {"rain", "wind", "sand"}
 for name, make in sounds.items():
+    if name in RECORDED:
+        continue
     if len(sys.argv) > 2 and name not in sys.argv[2:]:
         continue
     x, peak, q = make()
     save(name, x, peak, q)
     print(name, f"{len(x) / SR:.1f}s")
 
-# The list the game reads. Anything long is streamed instead of being unpacked into memory.
-(out.parent / "sounds.json").write_text(json.dumps({n: {"sounds": [{"name": f"bellbreaker:{n}", "stream": n in LOOPS or n in ("opening", "finale")}]} for n in sorted(sounds)}, indent=1) + "\n")
+# The list the game reads. Anything long is streamed instead of being unpacked into memory. What make_effects.py has recorded stays.
+book = json.loads((out.parent / "sounds.json").read_text())
+book.update({n: {"sounds": [{"name": f"bellbreaker:{n}", "stream": n in LOOPS or n in ("opening", "finale")}]} for n in sounds if n not in RECORDED})
+(out.parent / "sounds.json").write_text(json.dumps(dict(sorted(book.items())), indent=1) + "\n")

@@ -285,7 +285,7 @@ public final class Director {
 			float x = s.camera.x + (float) Math.cos(ang) * rad, z = s.camera.z + (float) Math.sin(ang) * rad;
 			if (i % 3 == 0) {
 				float c = (1 - clear) * 0.16f * (1 - Math.abs(up) / 30), l = 0.10f + strike * 1.1f;
-				s.particle(x, s.camera.y + up, z, 3.4f, 0, 0, 0, 1, c * l * 1.1f, c * l, c * l * 1.25f, c);
+				s.particle(x, s.camera.y + up, z, 3.4f, 0, 0, 0, Scene.smoke(i), c * l * 1.1f, c * l, c * l * 1.25f, c);
 			} else {
 				float c = 0.35f * (1 - clear * 0.8f);
 				s.particle(x, s.camera.y + up, z, 0.006f, 0, 2.2f, 0, 0, c * 0.7f, c * 0.8f, c, 0);

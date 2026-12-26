@@ -14,8 +14,10 @@ void main() {
     float a;
     if (vKind > 1.5) a = exp(-abs(r - 0.8) * 16.0) * smoothstep(1.0, 0.9, r);              // ring
     else if (vKind > 0.5) {                                                                // smoke
-        float n = texture(NoiseTex, vUv * 0.22 + vec2(vDist * 0.013, vColour.r * 3.0)).r;
-        a = smoothstep(1.0, 0.1, r + (n - 0.5) * 0.9);
+        vec2 at = vUv * 0.2 + fract(vKind) * vec2(17.3, 9.1);
+        float n = texture(NoiseTex, at).r * 0.7 + texture(NoiseTex, at * 2.3).r * 0.3;
+        a = smoothstep(1.0, 0.05, r + (n - 0.5) * 0.9);
+        a *= smoothstep(0.8, 5.0, vDist); // thins out around the camera instead of filling it
     } else { a = 1.0 - r; a = a * a * (1.0 + 3.0 * smoothstep(0.35, 0.0, r)); }            // spark
     a *= smoothstep(0.15, 1.2, vDist);
     fragColor = vec4(vColour.rgb * a, vColour.a * a);

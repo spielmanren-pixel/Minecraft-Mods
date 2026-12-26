@@ -57,7 +57,7 @@ void main() {
     vec2 off = (vUv - SunScreen.xy) * vec2(SunScreen.w, 1.0);
     lit *= 1.0 - 0.9 * exp(-dot(off, off) * 12.0) * SunScreen.z * smoothstep(0.40, 0.05, dot(col, vec3(0.3, 0.55, 0.15)));
     col += (texture(BloomTex, haze).rgb * 0.05 + texture(WideTex, haze).rgb * 0.055) * lit;
-    col += vec3(1.0, 0.62, 0.36) * texture(ShaftTex, haze).r * 0.26 * lit;
+    col += vec3(1.0, 0.62, 0.36) * texture(ShaftTex, haze).r * 0.15 * lit;
 
     col *= Screen.w;
     float vig = 1.0 - edge * (0.36 + 0.5 * Grade2.x);
@@ -67,8 +67,13 @@ void main() {
     col = mix(col, lum * vec3(0.80, 0.92, 1.12), 0.35 * Grade2.x);
     // Hurt: colour drains and the edges close in.
     col = mix(col, lum * vec3(1.0, 0.86, 0.80), 0.55 * Grade2.w) * (1.0 - Grade2.w * smoothstep(0.05, 0.5, edge) * 0.85);
-    col = tonemap(col * 1.35);
+    col = tonemap(col * 1.42);
     col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+    // Print: a gentle curve, teal in the shadows and amber in the lights.
+    float y = dot(col, vec3(0.3, 0.6, 0.1));
+    col = mix(col, col * col * (3.0 - 2.0 * col), 0.30);
+    col *= mix(vec3(0.93, 1.0, 1.09), vec3(1.05, 1.0, 0.93), smoothstep(0.08, 0.62, y));
+    col = mix(vec3(dot(col, vec3(0.3, 0.6, 0.1))), col, 1.12);
     col = mix(col, vec3(0.97, 0.95, 0.91), Grade.w);
     col *= 1.0 - Grade.x;
     col += (hash12(gl_FragCoord.xy + fract(TIME * 7.13) * 219.0) - 0.5) * 0.012 * (1.0 - Grade.x);

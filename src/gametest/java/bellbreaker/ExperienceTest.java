@@ -145,7 +145,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 				w.phase = 3;
 				w.state = Walker.KNEEL;
 				w.core = 1;
-				SharedWorld.story.sac(6);
+				SharedWorld.story.sac(6, 1, 0);
 			});
 			int fallen = context.computeOnClient(mc -> Game.get().audio.cuesPlayed);
 			context.waitFor(mc -> Game.get().moment() != 0, 100);
@@ -316,7 +316,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 		in.pressKey(o -> o.keyDrop);
 		in.pressKey(o -> o.keySwapOffhand);
 		context.waitTicks(10);
-		check(context.computeOnClient(mc -> Game.get().holeCooldown <= 0 && Game.get().slowCooldown <= 0), "powers are locked at the start");
+		check(context.computeOnClient(mc -> Game.get().holeCooldown <= 0 && Game.get().slowUntil < Game.get().clock), "powers are locked at the start");
 
 		// Creatures near the bell keep it quiet; without them it rings.
 		world.getServer().runOnServer(server -> SharedWorld.story.foes.clear());
@@ -355,24 +355,51 @@ public final class ExperienceTest implements FabricClientGameTest {
 		stage(context, world, 2);
 		stand(context, 150, 3, -70, 4);
 		in.pressKey(o -> o.keyDrop);
+		context.waitTicks(10);
+		check(context.computeOnClient(mc -> Game.get().holeCooldown <= 0), "a pit costs souls");
+		context.waitFor(mc -> Game.get().guide.knows("pit"), 400);
+		world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> p.soul = 100));
+		context.waitTicks(5);
+		in.pressKey(o -> o.keyDrop);
 		context.waitTicks(35);
 		context.takeScreenshot("pit");
 		check(context.computeOnClient(mc -> Game.get().holeCooldown > 0), "the first bell gives the pit");
+		world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> p.health = 3));
+		context.waitTicks(100);
+		check(context.computeOnClient(mc -> Game.get().health()) == 3, "wounds do not close by themselves");
+		check(context.computeOnClient(mc -> Game.get().soul()) == 50, "the pit took half the souls");
+		in.holdKey(o -> o.keyInventory);
+		context.waitTicks(16);
+		context.takeScreenshot("healing");
+		context.waitTicks(24);
+		in.releaseKey(o -> o.keyInventory);
+		check(context.computeOnClient(mc -> Game.get().health()) == 4 && context.computeOnClient(mc -> Game.get().soul()) == 0, "holding the key turns souls into health");
 		stage(context, world, 4);
 		stand(context, 290, 3, -90, 2);
+		world.getServer().runOnServer(server -> SharedWorld.story.players.values().forEach(p -> p.soul = 100));
+		context.waitTicks(5);
+		context.waitFor(mc -> Game.get().guide.knows("slow"), 400);
 		in.pressKey(o -> o.keySwapOffhand);
 		context.waitTicks(20);
 		context.takeScreenshot("slow");
 		check(context.computeOnClient(mc -> Game.get().slowUntil > Game.get().clock), "the second bell gives slow, for everyone");
-		stage(context, world, 6);
-		stand(context, 312, 3, -90, 60);
+		stage(context, world, 1);
+		stand(context, 108, 3, -90, 60);
+		check(context.computeOnClient(mc -> {
+			Game g = Game.get();
+			return g.stage < 1 || g.guide.knows("slam") || g.slamCooldown == 0;
+		}), "no slam before it has been introduced");
+		context.waitFor(mc -> Game.get().guide.knows("slam"), 400);
+		context.waitTicks(20);
 		world.getServer().runOnServer(server -> {
 			SharedWorld.story.foes.clear();
-			Vector3f at = new Vector3f(SharedWorld.story.players.values().iterator().next().pos).add(-8, 0, 0);
-			at.y = Canyon.get().ground(at.x, at.y + 8, at.z) + Foe.height(Foe.CRAWLER);
-			Foe f = new Foe(999, Foe.CRAWLER, at);
-			f.go(Foe.STUNNED, 30);
-			SharedWorld.story.foes.add(f);
+			for (int i = 0; i < 2; i++) {
+				Vector3f at = new Vector3f(SharedWorld.story.players.values().iterator().next().pos).add(i == 0 ? -4 : -5, 0, i == 0 ? 0 : 3);
+				at.y = Canyon.get().ground(at.x, at.y + 8, at.z) + Foe.height(i == 0 ? Foe.CRAWLER : Foe.SHELLBACK);
+				Foe f = new Foe(998 + i, i == 0 ? Foe.CRAWLER : Foe.SHELLBACK, at);
+				f.go(i == 0 ? Foe.STUNNED : Foe.RECOVER, 30);
+				SharedWorld.story.foes.add(f);
+			}
 		});
 		in.pressKey(o -> o.keyJump);
 		context.waitTicks(9);
@@ -382,7 +409,9 @@ public final class ExperienceTest implements FabricClientGameTest {
 		context.waitTicks(9);
 		context.takeScreenshot("slam");
 		context.waitTicks(10);
-		check(world.getServer().computeOnServer(server -> SharedWorld.story.foes.size()) == 0, "the third bell gives the slam, and it reaches a crawler eight metres away");
+		context.takeScreenshot("slam_after");
+		check(world.getServer().computeOnServer(server -> SharedWorld.story.foes.stream().noneMatch(f -> f.id == 998)), "a slam crushes a crawler close by");
+		check(world.getServer().computeOnServer(server -> SharedWorld.story.foes.stream().anyMatch(f -> f.id == 999 && f.flipped)), "and turns a shellback over");
 	}
 
 	/** Opens the gate and goes through it. */
@@ -418,8 +447,12 @@ public final class ExperienceTest implements FabricClientGameTest {
 			context.takeScreenshot("finale_" + at);
 		}
 		context.waitFor(mc -> Game.get().finale < 0 && Game.get().playing(), 400);
-		check(context.computeOnClient(mc -> Game.get().round) == 1, "the next run is harder");
-		check(context.computeOnClient(mc -> Game.get().stage) == 0, "the ending starts the run over");
+		check(context.computeOnClient(mc -> Game.get().won && Game.get().stage == 8), "after the ending everybody stays where they are");
+		context.waitTicks(60);
+		context.takeScreenshot("after");
+		stand(context, 392, 0, -90, 0);
+		context.waitTicks(60);
+		check(context.computeOnClient(mc -> Game.get().finale) < 0, "the ending does not start again");
 	}
 
 	/** Leaves in the middle of a fight and comes back. */

@@ -402,6 +402,31 @@ public final class Models {
 	}
 
 	/** A bag on stilts that spits what it eats. +Z faces its target, the neck points up and forward. */
+	/** Something like a worm with a drill for a face: three hooked plates around a throat, ringed armour behind. Stands along +Y. */
+	public static Mesh delver() {
+		return sculpt((x, y, z) -> {
+			float bend = 0.18f * (float) Math.sin(y * 1.1f + 0.6f), r = len(x, z - bend), a = (float) Math.atan2(x, z - bend);
+			float ring = (y * 2.4f + 40) % 1, body = 0.62f - 0.05f * Math.abs(y) + 0.13f * ring * ring;
+			float d = Math.min(body - r, Math.min(y + 2.1f, 0.75f - y));
+			d = Math.min(d, r - 0.42f * smooth(0.0f, 0.75f, y)); // the throat
+			for (int i = 0; i < 3; i++) {
+				float t = i * 2.0944f, sx = (float) Math.sin(t), sz = (float) Math.cos(t);
+				d = join(d, cap(x, y, z - bend, sx * 0.52f, 0.45f, sz * 0.52f, sx * 0.86f, 1.15f, sz * 0.86f, 0.24f, 0.17f), 0.08f);
+				d = join(d, cap(x, y, z - bend, sx * 0.86f, 1.15f, sz * 0.86f, sx * 0.22f, 1.78f, sz * 0.22f, 0.17f, 0.02f), 0.05f);
+			}
+			for (int i = 0; i < 6; i++) { // hooks that push it along
+				float t = i * 1.047f + 0.5f, sx = (float) Math.sin(t), sz = (float) Math.cos(t), h = -0.2f - 0.55f * (i % 2);
+				d = join(d, cap(x, y, z - bend, sx * 0.5f, h, sz * 0.5f, sx * 0.98f, h - 0.32f, sz * 0.98f, 0.09f, 0.01f), 0.03f);
+			}
+			return d + 0.03f * fbm(x * 5, y * 5, z * 5, 3) - 0.02f * Math.max(0, (float) Math.sin(a * 9)) * smooth(0.5f, -0.3f, y);
+		}, (x, y, z, o) -> {
+			float r = len(x, z);
+			o[1] = smooth(0.42f, 0.2f, r) * smooth(-0.1f, 0.5f, y);
+			o[2] = y > 0.8f || r > 0.6f ? 0.85f : 0.1f;
+			o[3] = 0.42f;
+		}, -1.15f, -2.2f, -1.15f, 1.15f, 1.9f, 1.25f, 0.055f);
+	}
+
 	public static Mesh lobber() {
 		return sculpt((x, y, z) -> {
 			float d = join(ell(x, y, z + 0.1f, 0.42f, 0.5f, 0.46f), cap(x, y, z, 0.02f, 0.3f, 0.1f, 0, 0.92f, 0.42f, 0.25f, 0.17f), 0.12f);
