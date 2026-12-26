@@ -6,7 +6,10 @@ import dev.gravity.Moves;
 import dev.gravity.Net;
 import dev.gravity.Stance;
 import dev.gravity.Style;
+import dev.gravity.Telekinesis;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,6 +25,14 @@ final class Hud {
 	private static final int PANEL_WIDTH = 96;
 	private static final float[] slots = new float[8];
 	private static Net.Hud state = new Net.Hud(0, 0, 3, 100, 0, 1, 0, 0, 0, 0);
+	private static final int CELL_WIDTH = 8;
+	private static final int[] CELL_COLORS = {0x7FE3FF, 0xFF5A5A};
+	private static final float[] filledUp = new float[Telekinesis.CELLS];
+	/** The words on the panel, looked up once a second instead of every frame. */
+	private static final Map<String, String> WORDS = new HashMap<>();
+	private static long worded;
+	private static float cellsShown;
+	private static float starved;
 	private static float energy = 1.0F;
 	private static float charge;
 	private static float progress;
@@ -59,9 +70,13 @@ final class Hud {
 		state = next;
 	}
 
-	/** Something was not possible: the slots blink red. */
+	/** Something was not possible: the cells blink red if it was for lack of energy, and the slots if it was anything else. */
 	static void deny() {
-		denied = 1.0F;
+		if (state.energy() < 100 / Telekinesis.CELLS) {
+			starved = 1.0F;
+		} else {
+			denied = 1.0F;
+		}
 	}
 
 	static void hit(final boolean kill) {
@@ -96,6 +111,13 @@ final class Hud {
 		visible += ((holding ? 1.0F : 0.0F) - visible) * (float)BlockVisual.ease(14.0, seconds);
 		hitMarker = Math.max(0.0F, hitMarker - (float)seconds * 5.0F);
 		denied = Math.max(0.0F, denied - (float)seconds * 3.5F);
+		starved = Math.max(0.0F, starved - (float)seconds * 2.5F);
+		cellsShown = state.energy() < 100 || starved > 0.0F ? Math.min(1.0F, cellsShown + (float)seconds * 9.0F) : Math.max(0.0F, cellsShown - (float)seconds * 2.0F);
+		if (now - worded > 1_000_000_000L) {
+			worded = now;
+			WORDS.clear();
+		}
+
 		rankUp = Math.max(0.0F, rankUp - (float)seconds * 1.6F);
 		unlocked = Math.max(0.0F, unlocked - (float)seconds);
 		if (visible < 0.03F) {
@@ -111,6 +133,7 @@ final class Hud {
 		int middle = graphics.guiWidth() / 2;
 		int center = graphics.guiHeight() / 2;
 		slots(graphics, middle, center + 13, settle);
+		cells(graphics, middle, center + 18, (float)seconds);
 		windUp(graphics, client.font, middle, center);
 		if (hitMarker > 0.0F) {
 			marker(graphics, middle, center);
@@ -145,13 +168,40 @@ final class Hud {
 		if (style > 0.01F) {
 			int half = Math.round((width / 2.0F + 6.0F) * style);
 			int thick = rankUp > 0.4F ? 3 : 2;
-			graphics.fill(middle - half, y + 8, middle + half, y + 8 + thick, fade(rankUp > 0.6F ? 0xFFFFFF : Style.COLORS[state.rank()], 0.95F));
+			graphics.fill(middle - half, y + 11, middle + half, y + 11 + thick, fade(rankUp > 0.6F ? 0xFFFFFF : Style.COLORS[state.rank()], 0.95F));
 		}
 
-		if (energy < 0.985F) {
-			graphics.fill(left, y + 5, left + width, y + 6, fade(0x000000, 0.45F));
-			graphics.fill(left, y + 5, left + Math.round(width * energy), y + 6, fade(energy < 0.2F ? 0xFF5A5A : 0x7FE3FF, 0.95F));
+	}
+
+	/** One cell is one push or one zip. A full one is bright and flashes as it fills up; the one filling up is dim. Gone while there is nothing to wait for. */
+	private static void cells(final GuiGraphicsExtractor graphics, final int middle, final int y, final float seconds) {
+		if (cellsShown <= 0.0F) {
+			return;
 		}
+
+		int left = middle - (Telekinesis.CELLS * (CELL_WIDTH + 1) - 1) / 2;
+		for (int i = 0; i < Telekinesis.CELLS; i++) {
+			// The server rounds to whole percents, and a cell that is there should look it.
+			float fill = Math.clamp(state.energy() >= (i + 1) * 100 / Telekinesis.CELLS ? 1.0F : energy * Telekinesis.CELLS - i, 0.0F, 1.0F);
+			boolean full = fill >= 1.0F;
+			filledUp[i] = full ? Math.max(0.0F, filledUp[i] - seconds * 4.0F) : 1.0F;
+			int x = left + i * (CELL_WIDTH + 1);
+			graphics.fill(x, y, x + CELL_WIDTH, y + 3, fade(starved > 0.0F ? 0xFF3A3A : 0x000000, (0.45F + starved * 0.4F) * cellsShown));
+			int color = full ? ARGB.srgbLerp(filledUp[i], 0xFF000000 | CELL_COLORS[0], 0xFFFFFFFF) & 0xFFFFFF : CELL_COLORS[starved > 0.0F ? 1 : 0];
+			graphics.fill(x, y, x + Math.round(CELL_WIDTH * fill), y + 3, fade(color, (full ? 0.95F : 0.45F) * cellsShown));
+		}
+	}
+
+	private static String keyName(final String name) {
+		return WORDS.computeIfAbsent("key.gravitygauntlet." + name, key -> Component.keybind(key).getString());
+	}
+
+	private static String word(final String key) {
+		return WORDS.computeIfAbsent(key, word -> Component.translatable(word).getString());
+	}
+
+	private static String levelName(final int level) {
+		return WORDS.computeIfAbsent("level " + level, key -> Component.translatable("hud.gravitygauntlet.level", level).getString());
 	}
 
 	/** The edges of the screen light up in the colour of the rank, brightest right after climbing one. */
@@ -187,14 +237,14 @@ final class Hud {
 		int top = bottom - 44;
 		int level = state.level();
 		Stance stance = Stance.byId(state.stance());
-		graphics.text(font, Component.translatable("stance.gravitygauntlet." + stance.name().toLowerCase(Locale.ROOT)), x, top, fade(0xFFFFFF, 1.0F));
-		String mastery = Component.translatable("hud.gravitygauntlet.level", level).getString();
+		graphics.text(font, word("stance.gravitygauntlet." + stance.name().toLowerCase(Locale.ROOT)), x, top, fade(0xFFFFFF, 1.0F));
+		String mastery = levelName(level);
 		graphics.text(font, mastery, x + PANEL_WIDTH - font.width(mastery), top, fade(VIOLET, 1.0F));
 		bar(graphics, x, top + 10, progress, VIOLET);
 		boolean ready = charge > 0.99F && level >= Mastery.SINGULARITY;
 		float glow = ready ? 0.75F + 0.25F * (float)Math.sin(System.nanoTime() / 1.5E8) : 0.95F;
 		hint(graphics, font, x, top + 15, "stance", Stance.HAMMER.unlockLevel, level, 1.0F, 0xFFFFFF);
-		hint(graphics, font, x, top + 25, "zip", 1, level, state.energy() >= Moves.cost(level, false) ? 1.0F : 0.45F, 0xFFFFFF);
+		hint(graphics, font, x, top + 25, "zip", 1, level, state.energy() * 2 >= Moves.cost(level, false) ? 1.0F : 0.45F, 0xFFFFFF);
 		hint(graphics, font, x, top + 35, "surf", Mastery.SURF, level, 1.0F, 0xFFFFFF);
 		hint(graphics, font, x + PANEL_WIDTH / 2, top + 15, "singularity", Mastery.SINGULARITY, level, glow, ready ? 0xFFB04A : 0xFFFFFF);
 		if (level >= Mastery.SINGULARITY) {
@@ -206,12 +256,12 @@ final class Hud {
 	private static void hint(
 		final GuiGraphicsExtractor graphics, final Font font, final int x, final int y, final String name, final int unlock, final int level, final float alpha, final int color
 	) {
-		String key = Component.keybind("key.gravitygauntlet." + name).getString();
+		String key = keyName(name);
 		boolean open = level >= unlock;
 		// Freshly unlocked moves glow for a while instead of being announced.
 		boolean fresh = unlocked > 0.0F && open && unlock > unlockedFrom;
 		float shine = fresh ? 0.6F + 0.4F * (float)Math.sin(unlocked * 7.0F) : alpha;
-		String label = open ? Component.translatable("hud.gravitygauntlet." + name).getString() : Component.translatable("hud.gravitygauntlet.level", unlock).getString();
+		String label = open ? word("hud.gravitygauntlet." + name) : levelName(unlock);
 		graphics.text(font, key, x, y, fade(fresh ? 0xFFE15A : open ? VIOLET : 0x777777, shine));
 		graphics.text(font, label, x + font.width(key) + 3, y, fade(fresh ? 0xFFE15A : open ? color : 0x777777, shine * 0.9F));
 	}

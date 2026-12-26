@@ -64,6 +64,7 @@ public class GravityClientGameTest implements FabricClientGameTest {
 			this.scene("meteor", this::meteor);
 			this.scene("singularity", this::singularity);
 			this.scene("craterKeepsUp", this::craterKeepsUp);
+			this.scene("insideHole", this::insideHole);
 		}
 	}
 
@@ -478,19 +479,35 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.waitTicks(30);
 		check(!this.coasting() && this.speed() < 0.1, "standing still should stop it: " + this.speed());
 		this.reset();
-		this.look(0.0F, -35.0F);
-		double before = this.context.computeOnClient(client -> client.player.getZ());
+		// Nothing up there to hold on to, so nothing should happen.
+		this.look(0.0F, -80.0F);
 		this.context.getInput().holdKey(InputConstants.KEY_R);
 		this.context.waitTicks(32);
 		this.shot("wind_up");
 		this.context.getInput().releaseKey(InputConstants.KEY_R);
-		this.context.waitTicks(25);
-		this.shot("launched");
-		this.look(0.0F, 0.0F);
-		this.context.waitTicks(20);
-		double flown = this.context.computeOnClient(client -> client.player.getZ()) - before;
-		System.out.printf("[gravity] launched %.0f blocks%n", flown);
+		this.context.waitTicks(6);
+		check(this.y() < -59.5 && !this.context.computeOnClient(client -> client.player.hasAttached(Moves.ZIP_TO)), "zipped into thin air");
+		// Far enough to need winding up.
+		this.command("fill -4 -60 74 4 -30 75 deepslate_bricks");
+		this.look(0.0F, -12.0F);
+		this.context.getInput().holdKey(InputConstants.KEY_R);
+		this.context.waitTicks(24);
+		this.shot("wind_up_far");
+		this.context.getInput().releaseKey(InputConstants.KEY_R);
+		int missing = 0;
+		for (int i = 0; i < 45; i++) {
+			this.context.waitTick();
+			missing += this.context.computeOnClient(GravityClientGameTest::undrawn);
+			if (i == 14) {
+				this.shot("far_zip");
+			}
+		}
+
+		double flown = this.context.computeOnClient(client -> client.player.getZ());
+		System.out.printf("[gravity] zipped %.0f blocks, %d chunk pieces missing from view%n", flown, missing);
 		check(flown > 60.0, "a wound up zip only went " + flown);
+		check(missing <= 3, missing + " chunk pieces were in view but not drawn");
+		this.command("fill -4 -60 74 4 -30 75 air");
 		this.reset();
 		this.command("summon zombie 0 -60 14 {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
 		this.look(0.0F, 3.0F);
@@ -651,6 +668,74 @@ public class GravityClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Whether what is drawn there is older than the blocks. */
+	/** How many pieces of the world are in view but left out of the drawing. */
+	private static int undrawn(final net.minecraft.client.Minecraft client) {
+		if (((dev.gravity.client.mixin.OcclusionAccessor)client.levelRenderer.sectionOcclusionGraph()).gravitygauntlet$needsFrustumUpdate().get()) {
+			// The next frame will see to it.
+			return 0;
+		}
+
+		List<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> wanted = new java.util.ArrayList<>();
+		client.levelRenderer.sectionOcclusionGraph().addSectionsInFrustum(client.gameRenderer.mainCamera().getCullFrustum(), wanted, new java.util.ArrayList<>());
+		java.util.Set<Object> drawn = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		drawn.addAll(client.levelRenderer.visibleSections());
+		wanted.removeIf(drawn::contains);
+		return wanted.size();
+	}
+
+	/** Standing right inside a black hole: never in a block, never dropped into the pit, and out in the open afterwards. */
+	private void insideHole() {
+		this.reset();
+		this.command("gamemode creative @a");
+		this.command("fill -18 -63 -18 18 -61 18 stone");
+		this.command("fill -18 -60 -18 18 -45 18 stone");
+		this.command("fill -18 -44 -18 18 -30 18 air");
+		this.command("tp @p 0.5 -44 0.5 0 80");
+		this.context.waitTicks(30);
+		this.command("gamemode survival @a");
+		this.context.getInput().pressKey(InputConstants.KEY_H);
+		int inside = 0;
+		int stale = 0;
+		int missing = 0;
+		double lowest = 0.0;
+		double drop = 0.0;
+		double before = this.y();
+		StringBuilder log = new StringBuilder();
+		for (int i = 0; i < 230; i++) {
+			this.context.waitTick();
+			if (i == 20) {
+				this.look(0.0F, 10.0F);
+			}
+
+			double y = this.y();
+			int left = this.context.computeOnClient(GravityClientGameTest::undrawn);
+			missing += left;
+			if (left > 0) {
+				log.append(" [").append(i).append(": ").append(left).append(" missing]");
+			}
+
+			drop = Math.max(drop, before - y);
+			before = y;
+			lowest = i > 175 ? lowest : Math.min(lowest, y + 44.0);
+			boolean stuck = this.context.computeOnClient(client -> !client.level.noCollision(client.player, client.player.getBoundingBox().deflate(0.01)));
+			boolean late = this.context.computeOnClient(client -> isStale(client, net.minecraft.core.SectionPos.asLong(client.player.blockPosition().below())));
+			inside += stuck ? 1 : 0;
+			stale += late ? 1 : 0;
+			if (i % 8 == 0 || stuck) {
+				log.append(String.format(" %d:%.1f%s%s", i, y + 44.0, stuck ? "!" : "", late ? "~" : ""));
+			}
+
+			if (i == 60 || i == 130 || i == 182 || i == 200) {
+				this.shot("inside_" + i);
+			}
+		}
+
+		System.out.printf("[gravity] insideHole: %d ticks in a block, %d ticks over ground still being redrawn, " + missing + " pieces not drawn, lowest %.1f, fastest drop %.2f, end %.1f %s%n", inside, stale, lowest, drop, before + 44.0, log);
+		check(inside == 0, "stuck in a block for " + inside + " ticks");
+		check(lowest > -1.0, "fell " + -lowest + " into the pit");
+		check(missing <= 3, missing + " chunk pieces were in view but not drawn");
+	}
+
 	private static boolean isStale(final net.minecraft.client.Minecraft client, final long section) {
 		try {
 			var shown = client.levelRenderer.viewArea().getRenderSectionAt(net.minecraft.core.SectionPos.of(section).center());

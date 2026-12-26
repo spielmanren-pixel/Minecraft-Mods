@@ -35,7 +35,7 @@ public record Grip() implements RangeSelectItemModelProperty {
 		float wanted = RELAXED;
 		if (entity.isSwinging()) {
 			wanted = 1.0F;
-		} else if (entity == Minecraft.getInstance().player && (GloveMotion.isYanking() || Hud.wound() > 0.0F) || entity.getAttachedOrElse(Moves.LAUNCHED, false) || entity.getAttachedOrElse(Moves.DIVING, false)) {
+		} else if (entity == Minecraft.getInstance().player && (GloveMotion.isYanking() || Hud.wound() > 0.0F) || entity.getAttachedOrElse(Moves.DIVING, false)) {
 			wanted = 1.0F;
 		} else if (entity == Minecraft.getInstance().player && Minecraft.getInstance().options.keyUse.isDown()) {
 			wanted = 0.0F;

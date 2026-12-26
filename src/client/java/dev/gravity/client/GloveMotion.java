@@ -124,7 +124,7 @@ public final class GloveMotion {
 			pitch = 14.0 + wound * 10.0;
 			roll = -10.0 - wound * 14.0;
 			tremble = 0.002 + wound * 0.012;
-		} else if (player.hasAttached(Moves.ZIP_TO) || player.getAttachedOrElse(Moves.LAUNCHED, false)) {
+		} else if (player.hasAttached(Moves.ZIP_TO)) {
 			right = -0.2;
 			up += 0.1;
 			back = -0.24;

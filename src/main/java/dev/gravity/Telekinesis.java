@@ -49,9 +49,23 @@ import org.jspecify.annotations.Nullable;
 /** Everything one player is doing with their gauntlet right now. */
 public final class Telekinesis {
 	private static final Map<UUID, Telekinesis> ALL = new HashMap<>();
-	private static final int MAX_ENERGY = 200;
+	/** Energy comes in cells: a push or a zip is one, and everything else is a part of one. */
+	public static final int CELL = 40;
+	public static final int CELLS = 5;
+	private static final int MAX_ENERGY = CELL * CELLS;
+	private static final float RECHARGE = 1.5F;
+	/** Not spending any for a moment makes it come back twice as fast. */
+	private static final int REST_TICKS = 15;
+	private static final float REST = 2.0F;
+	/** Landing hits pays for the next move. */
+	private static final float HIT_ENERGY = 2.0F;
+	private static final float MOST_HIT_ENERGY = CELL / 2.0F;
+	/** Fills the singularity in about four minutes even without a fight. */
+	private static final float TRICKLE = 0.02F;
+	/** A button pressed this much too early still counts, as soon as it can. */
+	private static final int EARLY_TICKS = 6;
 	private static final int MAX_CHARGE = 100;
-	private static final int PULSE_COST = 40;
+	private static final int PULSE_COST = CELL;
 	private static final int GRACE_TICKS = 8;
 	private static final int HEAT_TICKS = 100;
 	private static final double PULSE_REACH = 8.0;
@@ -62,7 +76,7 @@ public final class Telekinesis {
 	private static final int JET_COST = 20;
 	private static final int JET_COOLDOWN = 8;
 	private static final int JET_TICKS = 14;
-	private static final int PUSH_COOLDOWN = 14;
+	private static final int PUSH_COOLDOWN = 10;
 	/** After a good one, everything bounces off from every side for a moment. */
 	private static final int AUTO_PARRY_TICKS = 7;
 	private static final float COUNTER = 0.6F;
@@ -87,6 +101,8 @@ public final class Telekinesis {
 	private Stance stance = Stance.ORBIT;
 	private float energy = MAX_ENERGY;
 	private float charge;
+	private int rested;
+	private @Nullable Early early;
 	private int throwCooldown;
 	private int pushCooldown;
 	private int parryTicks;
@@ -113,6 +129,10 @@ public final class Telekinesis {
 	private @Nullable Vec3 hammer;
 	private Vec3 hammerVelocity = Vec3.ZERO;
 	private Net.@Nullable Hud lastHud;
+
+	/** A button that was pressed a moment too soon. */
+	private record Early(Net.Button button, int charged, int left) {
+	}
 
 	private Telekinesis() {
 	}
@@ -175,6 +195,7 @@ public final class Telekinesis {
 		this.style.hit(player, dealt, killed);
 		this.charge = Math.min(MAX_CHARGE, this.charge + dealt * 0.8F * Mastery.appetite(level));
 		Mastery.learn(player, victim, dealt, killed, this.lessons);
+		this.energy = Math.min(MAX_ENERGY, this.energy + Math.min(MOST_HIT_ENERGY, dealt * HIT_ENERGY));
 		if (killed) {
 			this.energy = Math.min(MAX_ENERGY, this.energy + (level == Mastery.MAX ? MAX_ENERGY : KILL_ENERGY));
 		}
@@ -185,14 +206,43 @@ public final class Telekinesis {
 			return;
 		}
 
+		this.act(player, button, button == Net.Button.ZIP ? this.moves.release(player) : 0, EARLY_TICKS);
+	}
+
+	/** Takes energy for a move. Without enough of it, the move waits if that is only a matter of moments. */
+	private boolean spend(final ServerPlayer player, final int cost, final Early again) {
+		if (this.energy >= cost) {
+			this.energy -= cost;
+			this.rested = 0;
+			return true;
+		}
+
+		if (again.left > 0 && this.board == null && this.energy + this.recharge(player) * again.left >= cost) {
+			this.early = again;
+		} else {
+			Combat.deny(player);
+		}
+
+		return false;
+	}
+
+	private float recharge(final ServerPlayer player) {
+		return (RECHARGE * (this.rested > REST_TICKS ? REST : 1.0F) + 0.3F * this.style.rank()) * Mastery.recharge(Mastery.level(player));
+	}
+
+	private void act(final ServerPlayer player, final Net.Button button, final int charged, final int left) {
 		int level = Mastery.level(player);
+		Early again = new Early(button, charged, left - 1);
+		this.early = null;
 		switch (button) {
 			case THROW -> {
-				if (this.throwCooldown <= 0) {
+				if (this.throwCooldown > 0 || this.held.isEmpty() && this.pushCooldown > 0) {
+					this.early = left > 0 ? again : null;
+				} else {
 					this.throwCooldown = 2;
 					if (this.held.isEmpty()) {
-						if (!this.breakOut(player)) {
-							this.pulse(player);
+						if (!this.breakOut(player, again)) {
+							this.pulse(player, again);
 						}
 					} else {
 						this.throwOne(player, 0.0, this.target(player));
@@ -215,7 +265,14 @@ public final class Telekinesis {
 					Gravity.sound(player.level(), player.position(), SoundEvents.BEACON_POWER_SELECT, 0.5F, 1.2F + next.ordinal() * 0.25F);
 				}
 			}
-			case ZIP -> this.energy -= this.moves.zip(player, this);
+			case ZIP -> {
+				int cost = this.moves.zip(player, this, charged);
+				if (cost == Moves.SHORT) {
+					this.spend(player, this.moves.price(), again);
+				} else if (cost > 0) {
+					this.spend(player, cost, again);
+				}
+			}
 			case DIVE -> this.moves.meteor(player);
 			case DIVE_END -> this.moves.pullOut(player);
 			case ZIP_CHARGE -> this.moves.charge(player);
@@ -438,19 +495,17 @@ public final class Telekinesis {
 	}
 
 	/** Anyone being held can blast themselves free, if they have a gauntlet with some energy left. */
-	private boolean breakOut(final ServerPlayer player) {
+	private boolean breakOut(final ServerPlayer player, final Early again) {
 		for (ServerPlayer holder : player.level().players()) {
 			Telekinesis grip = ALL.get(holder.getUUID());
 			if (holder == player || grip == null || !grip.held.contains(player)) {
 				continue;
 			}
 
-			if (this.energy < PULSE_COST) {
-				Combat.deny(player);
+			if (!this.spend(player, PULSE_COST, again)) {
 				return true;
 			}
 
-			this.energy -= PULSE_COST;
 			this.throwCooldown = 6;
 			grip.held.remove(player);
 			release(holder, player);
@@ -481,19 +536,12 @@ public final class Telekinesis {
 	}
 
 	/** Empty hands still push: shove a crowd, bat something back, or aim down and leap. */
-	private void pulse(final ServerPlayer player) {
-		if (this.pushCooldown > 0) {
-			return;
-		}
-
+	private void pulse(final ServerPlayer player, final Early again) {
 		boolean underwater = player.isUnderWater() && !player.isPassenger();
-		int cost = underwater ? JET_COST : PULSE_COST;
-		if (this.energy < cost) {
-			Combat.deny(player);
+		if (!this.spend(player, underwater ? JET_COST : PULSE_COST, again)) {
 			return;
 		}
 
-		this.energy -= cost;
 		this.throwCooldown = 6;
 		this.pushCooldown = underwater ? JET_COOLDOWN : PUSH_COOLDOWN;
 		this.parryTicks = PARRY_TICKS;
@@ -686,6 +734,15 @@ public final class Telekinesis {
 			Gravity.awaken(player);
 		}
 
+		this.rested++;
+		if (this.early != null) {
+			Early now = this.early;
+			this.early = null;
+			if (ready) {
+				this.act(player, now.button, now.charged, now.left);
+			}
+		}
+
 		if (this.heatTicks > 0 && --this.heatTicks == 0) {
 			this.held.forEach(e -> {
 				if (e instanceof GravityBlock block) {
@@ -713,7 +770,11 @@ public final class Telekinesis {
 		this.moves.tick(player, this);
 		this.unload(player);
 		if (this.board == null) {
-			this.energy = Math.min(MAX_ENERGY, this.energy + (1.2F + 0.3F * this.style.rank()) * Mastery.recharge(Mastery.level(player)));
+			this.energy = Math.min(MAX_ENERGY, this.energy + this.recharge(player));
+		}
+
+		if (Mastery.level(player) >= Mastery.SINGULARITY) {
+			this.charge = Math.min(MAX_CHARGE, this.charge + TRICKLE);
 		}
 
 		if (player.isCreative()) {

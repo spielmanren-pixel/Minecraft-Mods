@@ -64,6 +64,7 @@ public class Gravity implements ModInitializer {
 		Sounds.init();
 		Telekinesis.init();
 		Moves.init();
+		Singularity.init();
 		Net.init();
 		Mastery.init();
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(output -> output.accept(GAUNTLET));

@@ -33,8 +33,6 @@ public final class Moves {
 	public static final AttachmentType<Boolean> DIVING = AttachmentRegistry.create(Gravity.id("diving"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	/** Set while someone is winding up a zip. */
 	public static final AttachmentType<Boolean> CHARGING = AttachmentRegistry.create(Gravity.id("charging"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
-	/** Set while someone is shooting through the sky without anything to hold on to. */
-	public static final AttachmentType<Boolean> LAUNCHED = AttachmentRegistry.create(Gravity.id("launched"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	/** Set while someone is flying on the speed of their last move. Their own client keeps that speed up, since it is the one moving them, and everyone else's draws it. */
 	public static final AttachmentType<Boolean> COASTING = AttachmentRegistry.create(Gravity.id("coasting"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	/** The most speed that carries over from one move to the next. */
@@ -44,9 +42,10 @@ public final class Moves {
 	/** Zipping back against the way you were going pays off, like a slingshot. */
 	private static final double SLINGSHOT = 0.3;
 	private static final double CANCEL_SPEED = 1.5;
-	public static final int ZIP_COST = 25;
+	public static final int ZIP_COST = Telekinesis.CELL;
 	/** Swinging on before touching the ground is cheap, so a good run never has to stop. */
-	private static final int CHAIN_COST = 8;
+	private static final int CHAIN_COST = 10;
+	static final int SHORT = -1;
 	private static final int TAP_TICKS = 6;
 	private static final double TAP_REACH = 48.0;
 	/** Holding for this much longer doubles the distance. */
@@ -55,7 +54,7 @@ public final class Moves {
 	private static final int STUCK_TICKS = 10;
 	/** Anything closer is not worth a zip. */
 	public static final double NEAREST = 3.0;
-	public static final double MAX_REACH = 1000.0;
+	public static final double MAX_REACH = 500.0;
 	public static final double PREY_REACH = 160.0;
 	/** Smashes get harder between these two speeds. */
 	private static final double SOFT_SMASH = 0.9;
@@ -81,13 +80,14 @@ public final class Moves {
 	private @Nullable LivingEntity prey;
 	/** Below the anchor, when there is room to swoop through instead of stopping at it. */
 	private @Nullable Vec3 swing;
-	private Vec3 heading = Vec3.ZERO;
-	private double remaining;
+	/** The block that was grabbed. When it goes, so does the hold. */
+	private @Nullable BlockPos grabbed;
 	private double topSpeed = ZIP_SPEED;
 	private final Set<Integer> rammed = new HashSet<>();
 	private int patience;
 	private int charged = -1;
 	private boolean chained;
+	private int price = ZIP_COST;
 	private Vec3 lastPosition = Vec3.ZERO;
 	private int zipTicks;
 	private double arrived;
@@ -112,7 +112,7 @@ public final class Moves {
 	}
 
 	public static int cost(final int level, final boolean chained) {
-		return level >= Mastery.WEIGHTLESS ? chained ? 5 : 18 : chained ? CHAIN_COST : ZIP_COST;
+		return level >= Mastery.WEIGHTLESS ? chained ? 6 : 26 : chained ? CHAIN_COST : ZIP_COST;
 	}
 
 	public static boolean isTap(final int ticks) {
@@ -150,9 +150,6 @@ public final class Moves {
 		double clear = 0.0;
 		while (clear < reach && isLoaded(player.level(), eye.add(direction.scale(Math.min(reach, clear + 8.0))))) {
 			clear += 8.0;
-			if (clear > 1024.0) {
-				break;
-			}
 		}
 
 		Vec3 end = eye.add(direction.scale(Math.min(reach, clear)));
@@ -162,10 +159,6 @@ public final class Moves {
 
 	private static boolean isLoaded(final Level level, final Vec3 at) {
 		return level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(at.x), SectionPos.blockToSectionCoord(at.z));
-	}
-
-	public boolean isLaunched() {
-		return this.remaining > 0.0;
 	}
 
 	public boolean isSwinging() {
@@ -194,26 +187,35 @@ public final class Moves {
 		this.anchor = null;
 		this.prey = null;
 		this.swing = null;
-		this.remaining = 0.0;
+		this.grabbed = null;
 		this.falling = false;
-		player.removeAttached(LAUNCHED);
 		player.removeAttached(ZIP_TO);
 		player.removeAttached(DIVING);
 	}
 
-	/** Fires a zip as far as the button was held for. With nothing in reach, a charged one goes there anyway. Returns the energy spent. */
-	int zip(final ServerPlayer player, final Telekinesis hands) {
+	/** How long a zip has been wound up for. Letting go of the button ends that. */
+	int release(final ServerPlayer player) {
 		int ticks = Math.max(0, this.charged);
 		this.uncharge(player);
+		return ticks;
+	}
+
+	/** What the last zip cost, or would have. */
+	int price() {
+		return this.price;
+	}
+
+	/** Fires a zip as far as the button was held for, if there is anything there to grab. Returns the energy spent, or {@link #SHORT} if there was not enough. */
+	int zip(final ServerPlayer player, final Telekinesis hands, final int ticks) {
 		if (player.isPassenger()) {
 			return 0;
 		}
 
-		boolean busy = this.anchor != null || this.remaining > 0.0;
-		int cost = cost(Mastery.level(player), busy || this.chained && !player.onGround());
+		boolean busy = this.anchor != null;
+		int cost = this.price = cost(Mastery.level(player), busy || this.chained && !player.onGround());
 		LivingEntity target = Aim.best(player, Math.min(PREY_REACH, reach(ticks)), 0.05, e -> Combat.canHurt(player, e) && !hands.held().contains(e));
 		Hold hold = target != null ? new Hold(target.getBoundingBox().getCenter(), Direction.UP) : find(player, ticks);
-		if (hold == null && isTap(ticks)) {
+		if (hold == null) {
 			if (busy) {
 				// Nothing there to go on to: let go and keep the speed.
 				Vec3 moving = this.momentum(player);
@@ -227,12 +229,11 @@ public final class Moves {
 		}
 
 		if (hands.energy() < cost) {
-			Combat.deny(player);
-			return 0;
+			return SHORT;
 		}
 
 		Vec3 eye = player.getEyePosition();
-		if (hold != null && hold.pos.distanceTo(eye) < NEAREST) {
+		if (hold.pos.distanceTo(eye) < NEAREST) {
 			return 0;
 		}
 
@@ -249,25 +250,18 @@ public final class Moves {
 		this.chained = true;
 		this.lastPosition = player.position();
 		this.rammed.clear();
-		Vec3 pull = hold == null ? player.getLookAngle() : hold.pos.subtract(eye).normalize();
-		double distance = hold == null ? reach(ticks) : hold.pos.distanceTo(eye);
+		Vec3 pull = hold.pos.subtract(eye).normalize();
+		double distance = hold.pos.distanceTo(eye);
 		// All the speed there was turns to face the new way.
 		this.arrived = Math.min(MAX_CARRY, carried.length()) + (carried.length() > 0.5 && carried.dot(pull) < 0.0 ? SLINGSHOT : 0.0);
 		this.topSpeed = Math.clamp(Math.max(ZIP_SPEED + (distance - TAP_REACH) / 60.0, this.arrived * 1.05), ZIP_SPEED, MAX_SPEED);
-		if (hold == null) {
-			this.heading = pull;
-			this.remaining = distance;
-			player.setAttached(LAUNCHED, true);
-			Net.effect(player.level(), Net.Effect.SHOCKWAVE, player.position().add(0.0, 0.1, 0.0), 4.5F, 0xFFB45A);
-			Gravity.sound(player.level(), player.position(), Sounds.PUSH, 1.2F, 0.7F);
-		} else {
-			this.anchor = hold.pos;
-			this.prey = target;
-			this.patience = ZIP_TICKS + (int)distance;
-			this.swing = target == null ? swoop(player, hold, airborne) : null;
-			player.setAttached(ZIP_TO, hold.pos);
-			Net.effect(player.level(), Net.Effect.SPARK, hold.pos, 1.4F, 0xFFB45A);
-		}
+		this.anchor = hold.pos;
+		this.prey = target;
+		this.grabbed = target == null ? BlockPos.containing(hold.pos.subtract(hold.face.getStepX() * 0.05, hold.face.getStepY() * 0.05, hold.face.getStepZ() * 0.05)) : null;
+		this.patience = ZIP_TICKS + (int)distance;
+		this.swing = target == null ? swoop(player, hold, airborne) : null;
+		player.setAttached(ZIP_TO, hold.pos);
+		Net.effect(player.level(), Net.Effect.SPARK, hold.pos, 1.4F, 0xFFB45A);
 
 		// A hop first, or the ground eats the speed.
 		Combat.fling(player, pull.scale(Math.max(1.1, this.arrived)).add(0.0, airborne ? 0.05 : 0.3, 0.0));
@@ -279,7 +273,7 @@ public final class Moves {
 
 	/** How fast someone is really going. While a move drives them that is its own speed, otherwise only their client knows. */
 	private Vec3 momentum(final ServerPlayer player) {
-		return this.anchor != null || this.remaining > 0.0 || this.falling ? player.getDeltaMovement() : player.getKnownMovement();
+		return this.anchor != null || this.falling ? player.getDeltaMovement() : player.getKnownMovement();
 	}
 
 	/** Sends someone off at a speed that lasts until they touch down, and longer if they jump as they land. */
@@ -359,7 +353,7 @@ public final class Moves {
 	}
 
 	void tick(final ServerPlayer player, final Telekinesis hands) {
-		if ((this.anchor != null || this.remaining > 0.0) && player.position().distanceTo(this.lastPosition) > 16.0) {
+		if (this.anchor != null && player.position().distanceTo(this.lastPosition) > 16.0) {
 			// Teleported.
 			this.stop(player);
 		}
@@ -373,62 +367,21 @@ public final class Moves {
 			}
 		}
 
-		if (player.onGround() && this.anchor == null && this.remaining <= 0.0) {
+		if (player.onGround() && this.anchor == null) {
 			this.chained = false;
 		}
 
-		if (this.anchor != null || this.remaining > 0.0) {
+		if (this.anchor != null) {
 			this.ram(player, hands);
 		}
 
-		if (this.remaining > 0.0) {
-			this.soar(player);
-		} else if (this.anchor != null) {
+		if (this.anchor != null) {
 			this.pull(player, hands);
 		} else if (this.falling) {
 			this.fall(player, hands);
 		} else {
 			this.land(player);
 		}
-	}
-
-	/** Shooting through the sky. Looking around steers. */
-	private void soar(final ServerPlayer player) {
-		FallGuard.protect(player, 300);
-		player.resetFallDistance();
-		double moved = player.position().distanceTo(this.lastPosition);
-		this.stuck = moved < 0.12 && this.zipTicks > 8 ? this.stuck + 1 : 0;
-		this.lastPosition = player.position();
-		this.zipTicks++;
-		this.remaining -= Math.max(0.5, moved);
-		if (this.remaining <= 0.0 || this.stuck > STUCK_TICKS || player.isShiftKeyDown() || player.isPassenger() || player.isInWater()) {
-			this.stop(player);
-			coast(player, player.getDeltaMovement().multiply(1.0, 0.6, 1.0));
-			return;
-		}
-
-		this.heading = this.heading.lerp(player.getLookAngle(), 0.14).normalize();
-		Vec3 way = this.heading;
-		if (player.getY() > player.level().getMaxY() + 48 && way.y > 0.0) {
-			way = way.multiply(1.0, 0.0, 1.0);
-		}
-
-		double speed = Math.min(this.brake(player, way), 1.0 + this.remaining * 0.1);
-		Vec3 next = player.getDeltaMovement().lerp(way.scale(speed), 0.4);
-		if (player.onGround() && next.y < 0.0) {
-			// Skips off the ground instead of grinding along it.
-			next = next.multiply(1.0, 0.0, 1.0).add(0.0, 0.12, 0.0);
-		}
-
-		Flow.Contact contact = Flow.meet(player, next);
-		if (contact != null) {
-			next = contact.velocity();
-			if (contact.kind() == Flow.Kind.SKIM) {
-				this.heading = next.normalize();
-			}
-		}
-
-		Combat.fling(player, next);
 	}
 
 	/** Slows down for land that is still loading. */
@@ -454,7 +407,9 @@ public final class Moves {
 		Vec3 to = (this.swing == null ? this.anchor : this.swing).subtract(player.getBoundingBox().getCenter());
 		FallGuard.protect(player, 160);
 		player.resetFallDistance();
-		if (++this.zipTicks > this.patience || player.isShiftKeyDown() || player.isPassenger()) {
+		boolean gone = this.grabbed != null && player.level().getBlockState(this.grabbed).isAir();
+		Hang.on(player);
+		if (gone || ++this.zipTicks > this.patience || player.isShiftKeyDown() || player.isPassenger()) {
 			this.stop(player);
 			if (!player.isPassenger()) {
 				coast(player, player.getDeltaMovement());
@@ -526,7 +481,7 @@ public final class Moves {
 			}
 
 			Moves theirs = Telekinesis.of(rival).moves;
-			if ((theirs.isZipping() || theirs.isLaunched() || theirs.isMeteor()) && rival.getDeltaMovement().length() > RAM_SPEED) {
+			if ((theirs.isZipping() || theirs.isMeteor()) && rival.getDeltaMovement().length() > RAM_SPEED) {
 				this.clash(player, rival, theirs, damage, direction);
 				return false;
 			}

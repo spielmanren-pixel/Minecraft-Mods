@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import com.mojang.blaze3d.platform.InputConstants;
 
 public class GravityClient implements ClientModInitializer {
-	private static final int RAPID_FIRE_DELAY = 7;
+	private static final int RAPID_FIRE_DELAY = 5;
 	private static final int RAPID_FIRE_INTERVAL = 3;
 	private static final KeyMapping.Category KEYS = KeyMapping.Category.register(Gravity.id("gauntlet"));
 	public static final KeyMapping STANCE = key("stance", InputConstants.KEY_V);
@@ -38,12 +38,12 @@ public class GravityClient implements ClientModInitializer {
 	private static final SwingAnimation PUNCH = new SwingAnimation(SwingAnimationType.STAB, 7);
 	private static int fireHeldFor;
 	private static int zipHeldFor = -1;
-	private static final int DIVE_DELAY = 4;
+	private static final int DIVE_DELAY = 3;
 	private static int diveHeldFor = -1;
 
 	private static boolean canDive(final LocalPlayer player) {
 		if (player.onGround() || player.isPassenger() || player.getAbilities().flying || player.isInWater() || player.getDeltaMovement().y >= 0.0
-			|| player.getLookAngle().y > Moves.DIVE_LOOK || player.hasAttached(Moves.ZIP_TO) || player.getAttachedOrElse(Moves.LAUNCHED, false)) {
+			|| player.getLookAngle().y > Moves.DIVE_LOOK || player.hasAttached(Moves.ZIP_TO)) {
 			return false;
 		}
 

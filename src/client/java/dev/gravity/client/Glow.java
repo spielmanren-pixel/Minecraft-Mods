@@ -4,11 +4,16 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 /** Shapes made of light, for the vanilla additive "lightning" render type. A whole beam costs fewer vertices than a chicken. */
 final class Glow {
 	private final PoseStack.Pose pose;
 	private final VertexConsumer buffer;
+	private final Vector3f first = new Vector3f();
+	private final Vector3f second = new Vector3f();
+	private final Vector3f third = new Vector3f();
+	private final Vector3f fourth = new Vector3f();
 
 	Glow(final PoseStack.Pose pose, final VertexConsumer buffer) {
 		this.pose = pose;
@@ -19,20 +24,41 @@ final class Glow {
 		return ARGB.color(Math.clamp((int)(alpha * 255.0F), 0, 255), rgb);
 	}
 
-	private void vertex(final Vec3 at, final int color) {
-		this.buffer.addVertex(this.pose, (float)at.x, (float)at.y, (float)at.z).setColor(color);
+	private Vector3f place(final Vec3 at, final Vector3f into) {
+		return this.pose.pose().transformPosition((float)at.x, (float)at.y, (float)at.z, into);
 	}
 
-	/** Visible from both sides. */
+	private void vertex(final Vector3f at, final int color) {
+		this.buffer.addVertex(at.x, at.y, at.z).setColor(color);
+	}
+
+	/** Visible from both sides. The game hides the backs of things, so this draws whichever side the camera, at zero here, is on. */
 	void quad(final Vec3 a, final int colorA, final Vec3 b, final int colorB, final Vec3 c, final int colorC, final Vec3 d, final int colorD) {
-		this.vertex(a, colorA);
-		this.vertex(b, colorB);
-		this.vertex(c, colorC);
-		this.vertex(d, colorD);
-		this.vertex(d, colorD);
-		this.vertex(c, colorC);
-		this.vertex(b, colorB);
-		this.vertex(a, colorA);
+		if (((colorA | colorB | colorC | colorD) & 0xFF000000) == 0) {
+			return;
+		}
+
+		Vector3f p = this.place(a, this.first);
+		Vector3f q = this.place(b, this.second);
+		Vector3f r = this.place(c, this.third);
+		Vector3f s = this.place(d, this.fourth);
+		float ux = r.x - p.x;
+		float uy = r.y - p.y;
+		float uz = r.z - p.z;
+		float vx = s.x - q.x;
+		float vy = s.y - q.y;
+		float vz = s.z - q.z;
+		if ((uy * vz - uz * vy) * p.x + (uz * vx - ux * vz) * p.y + (ux * vy - uy * vx) * p.z < 0.0F) {
+			this.vertex(p, colorA);
+			this.vertex(q, colorB);
+			this.vertex(r, colorC);
+			this.vertex(s, colorD);
+		} else {
+			this.vertex(s, colorD);
+			this.vertex(r, colorC);
+			this.vertex(q, colorB);
+			this.vertex(p, colorA);
+		}
 	}
 
 	/** A line of light turned to face the camera at {@code eye}, brightest along its middle. */

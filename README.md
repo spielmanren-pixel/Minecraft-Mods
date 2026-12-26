@@ -27,7 +27,7 @@ iron  copper iron
 | Hold left click while falling, looking down | Dive and slam. The further you fall, the harder and wider it hits. Let go to pull out, or crouch as you land to skip the slam and shoot forward instead. |
 | Crouch + right click | Put everything down |
 | Tap R | Swing off whatever you look at, or fly into a mob or player and smash them. The faster you are, the harder it hits, and anyone standing near them gets hurt too. Tap again in mid-air to swing from the next thing. |
-| Hold R | Wind up. The longer you hold, the further you go, up to 1,000 blocks, and with nothing in reach it slings you across the sky. You smash whoever is in the way. |
+| Hold R | Wind up. The longer you hold, the further you reach, up to 500 blocks. There has to be something there to grab. You smash whoever is in the way. |
 | V | Change stance: orbit, hammer, wall |
 | B | Surf on a block. It is heavy: build up speed, dive to go faster, and lean into wide turns. Jump to leap off. Needs three blocks of headroom. |
 | H | Open a black hole, once the orange bar is full |
@@ -73,11 +73,13 @@ The glove and your levels stay with you when you die. Everything else drops as u
 
 ### Good to know
 
+Energy comes in five cells, shown under the crosshair whenever they are not all full. A push or a zip costs one, swinging on before you land only a quarter. They come back by themselves, twice as fast once you stop spending for a moment, and every hit you land gives some back. Press a button a touch too early and the move goes off as soon as it can. The black hole charges from the damage you deal, and slowly by itself.
+
 Throws curve into the target with the ring around it. The bar under the crosshair is your style: mix up your moves to fill it, and you throw harder and recharge faster.
 
 The glove, the blocks and your whole character are animated: friends see you zip like a superhero, surf side-on and land meteors on one knee, and slams send a wave through the ground. The wave hurts whatever it rolls under, so jump over it. It leaves the ground as it was.
 
-The black hole does not. It eats a crater into the land for good, then blows up. Chests, other blocks that hold things, obsidian and anything tougher are safe.
+The black hole does not. Stand in the middle of your own and you float while the ground goes: jump to rise, crouch to sink, and the blast throws you clear the way you are looking. It eats a crater into the land for good, then blows up. Chests, other blocks that hold things, obsidian and anything tougher are safe.
 
 ### Everything has its own power
 

@@ -4,9 +4,12 @@ import dev.gravity.GravityBlock;
 import dev.gravity.Stance;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
@@ -35,6 +38,9 @@ final class BlockVisual {
 	private Vec3 previous;
 	private final long born = System.nanoTime();
 	final Deque<Dot> trail = new ArrayDeque<>();
+	/** Looking up a biome is slow, so it is kept until the block is somewhere else. */
+	Holder<Biome> biome;
+	BlockPos biomeAt = BlockPos.ZERO;
 	private Vec3 fromEye = Vec3.ZERO;
 	private Vec3 slack = Vec3.ZERO;
 	Vec3 jitter = Vec3.ZERO;

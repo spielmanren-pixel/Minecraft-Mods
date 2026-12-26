@@ -9,13 +9,15 @@ import net.minecraft.world.phys.Vec3;
 
 /** Impact shake, and leaning into turns while surfing. Follows the vanilla Damage Tilt accessibility slider. */
 public final class CameraFeel {
-	private static final float MAX_SHAKE = 1.6F;
+	private static final float MAX_SHAKE = 1.2F;
 	private static final float MAX_LEAN = 0.3F;
-	private static final float MAX_KICK = 3.5F;
+	private static final float MAX_KICK = 3.0F;
 	/** How much the view widens at full speed. */
-	private static final float SPEED_FOV = 0.24F;
+	private static final float SPEED_FOV = 0.2F;
 	private static float shake;
 	private static float kick;
+	/** What is shown of the kick. It follows along quickly instead of jumping there. */
+	private static float eased;
 	private static float punch;
 	private static float rush;
 	private static float lean;
@@ -51,6 +53,7 @@ public final class CameraFeel {
 		lastFrame = now;
 		shake *= (float)Math.exp(-7.5F * seconds);
 		kick *= (float)Math.exp(-13.0F * seconds);
+		eased += (kick - eased) * (1.0F - (float)Math.exp(-38.0F * seconds));
 		punch *= (float)Math.exp(-9.0F * seconds);
 		windUp += (Hud.wound() - windUp) * (1.0F - (float)Math.exp(-(Hud.wound() > 0.0F ? 6.0F : 22.0F) * seconds));
 		LocalPlayer player = Minecraft.getInstance().player;
@@ -58,7 +61,7 @@ public final class CameraFeel {
 			? 0.0F
 			: (float)(player.getVehicle() instanceof GravityBlock board ? board.position().distanceTo(new Vec3(board.xo, board.yo, board.zo)) : player.getDeltaMovement().length());
 		float wantedRush = Math.clamp((speed - 0.75F) / 1.1F, 0.0F, 1.0F);
-		rush += (wantedRush - rush) * (1.0F - (float)Math.exp(-(wantedRush > rush ? 9.0F : 5.0F) * seconds));
+		rush += (wantedRush - rush) * (1.0F - (float)Math.exp(-(wantedRush > rush ? 6.0F : 3.5F) * seconds));
 		float wanted = 0.0F;
 		Flair.State flair = player == null ? null : Flair.of(player.getId());
 		if (flair != null) {
@@ -86,19 +89,19 @@ public final class CameraFeel {
 	}
 
 	public static boolean isActive() {
-		return shake > 0.01F || Math.abs(kick) > 0.01F || Math.abs(lean) > 0.001F;
+		return shake > 0.01F || Math.abs(eased) > 0.01F || Math.abs(lean) > 0.001F;
 	}
 
 	public static float yaw() {
-		return wobble(47.0) * shake * strength();
+		return wobble(33.0) * shake * strength();
 	}
 
 	public static float pitch() {
-		return (wobble(61.0) * shake - kick) * strength();
+		return (wobble(41.0) * shake - eased) * strength();
 	}
 
 	public static float roll() {
-		return (-lean + wobble(39.0) * shake * 0.012F) * strength();
+		return (-lean + wobble(27.0) * shake * 0.012F) * strength();
 	}
 
 	private static float wobble(final double speed) {

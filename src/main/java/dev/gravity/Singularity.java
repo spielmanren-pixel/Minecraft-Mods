@@ -4,8 +4,12 @@ import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -43,8 +47,8 @@ public class Singularity extends Entity {
 	private static final float APPETITE = 30.0F;
 	private static final double MAX_CRATER = 13.5;
 	/** It bites in gulps. Changing the same chunks every single tick would keep clients redrawing them without ever getting to show the result. */
-	private static final int GULP_TICKS = 6;
-	private static final int BITES_PER_GULP = 700;
+	private static final int GULP_TICKS = 8;
+	private static final int BITES_PER_GULP = 900;
 	/** The part of its life by which the whole crater is there, so that nothing is left to catch up on when it goes. */
 	private static final float FULL_AT = 0.85F;
 	/** No neighbour updates and no drops while eating. What is left standing hears about it once, at the end. */
@@ -53,6 +57,8 @@ public class Singularity extends Entity {
 	/** The server's idea of its age. Clients follow it, so a busy server never leaves an invisible black hole still eating. */
 	private static final EntityDataAccessor<Integer> AGE = SynchedEntityData.defineId(Singularity.class, EntityDataSerializers.INT);
 	private static final int LEEWAY = 2;
+	/** Set on whoever opened it while they are in the middle of it: they float there instead of dropping into the pit. */
+	public static final AttachmentType<Boolean> ALOFT = AttachmentRegistry.create(Gravity.id("aloft"), b -> b.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	private int shownAge;
 	private int lastShownAge;
 	private final LongLinkedOpenHashSet rim = new LongLinkedOpenHashSet();
@@ -65,6 +71,9 @@ public class Singularity extends Entity {
 	public Singularity(final EntityType<? extends Singularity> type, final Level level) {
 		super(type, level);
 		this.noPhysics = true;
+	}
+
+	static void init() {
 	}
 
 	private record Bite(BlockPos pos, double distance) {
@@ -119,6 +128,7 @@ public class Singularity extends Entity {
 			return;
 		}
 
+		this.carry(this.owner);
 		this.pull(level);
 		if (this.tickCount < LIFETIME - COLLAPSE_TICKS) {
 			this.devour(level);
@@ -130,6 +140,27 @@ public class Singularity extends Entity {
 		if (this.tickCount % 10 == 0) {
 			Gravity.sound(level, this.position(), SoundEvents.WARDEN_HEARTBEAT, 2.0F, 0.5F + this.tickCount * 0.008F);
 		}
+	}
+
+	private void carry(final ServerPlayer player) {
+		boolean near = player.isAlive() && !player.isSpectator() && player.position().distanceTo(this.position()) < MAX_CRATER + 1.0;
+		if (near) {
+			player.setAttached(ALOFT, true);
+			player.resetFallDistance();
+			FallGuard.protect(player, 100);
+			Hang.on(player);
+		} else {
+			player.removeAttached(ALOFT);
+		}
+	}
+
+	@Override
+	public void remove(final Entity.RemovalReason reason) {
+		if (this.owner != null) {
+			this.owner.removeAttached(ALOFT);
+		}
+
+		super.remove(reason);
 	}
 
 	/** Counts along by itself so that it moves smoothly, but never runs ahead of the server. */
@@ -208,7 +239,7 @@ public class Singularity extends Entity {
 			}
 
 			if (++bites % 14 == 1 && this.debris.size() < MAX_DEBRIS) {
-				GravityBlock block = GravityBlock.lift(level, pos, state);
+				GravityBlock block = GravityBlock.lift(level, pos, state, false);
 				block.capture(this.owner);
 				this.debris.add(block);
 			} else {
@@ -253,8 +284,16 @@ public class Singularity extends Entity {
 	}
 
 	private void scatter(final ServerLevel level, final boolean violently) {
+		boolean aloft = this.owner != null && this.owner.getAttachedOrElse(ALOFT, false);
 		this.discard();
 		this.wake(level, Integer.MAX_VALUE);
+		if (violently && aloft && !this.owner.onGround() && !this.owner.getAbilities().flying) {
+			// Rides the blast out of the crater, whichever way they are looking.
+			Vec3 ahead = Vec3.directionFromRotation(0.0F, this.owner.getYRot());
+			Moves.coast(this.owner, ahead.scale(1.25).add(0.0, 0.95, 0.0));
+			FallGuard.protect(this.owner, 200);
+		}
+
 		for (GravityBlock block : this.debris) {
 			if (!block.isRemoved()) {
 				Vec3 out = block.center().subtract(this.position()).normalize();

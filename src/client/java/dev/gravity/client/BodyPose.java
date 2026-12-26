@@ -57,7 +57,7 @@ public record BodyPose(float hold, float zip, float dive, float land, float surf
 		double seconds = Math.clamp((now - memory.last) / 1.0E9, 0.0, 0.1);
 		memory.last = now;
 		boolean surfing = entity.getVehicle() instanceof GravityBlock;
-		boolean zipping = entity.hasAttached(Moves.ZIP_TO) || entity.getAttachedOrElse(Moves.LAUNCHED, false);
+		boolean zipping = entity.hasAttached(Moves.ZIP_TO);
 		boolean diving = entity.getAttachedOrElse(Moves.DIVING, false);
 		boolean free = ready && !zipping && !diving;
 		boolean winding = free && entity.getAttachedOrElse(Moves.CHARGING, false);

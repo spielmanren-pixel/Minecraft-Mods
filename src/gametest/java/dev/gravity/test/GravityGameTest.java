@@ -733,36 +733,66 @@ public class GravityGameTest {
 		floor(helper);
 		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
 		Zombie zombie = zombie(helper, 4.5, 5.5);
-		player.setYRot(0.0F);
-		player.setXRot(-80.0F);
+		helper.setBlock(4, 20, 8, Blocks.STONE);
+		aim(player, helper.absoluteVec(new Vec3(4.5, 20.5, 8.5)));
 		press(player, Net.Button.ZIP_CHARGE);
 		helper.runAfterDelay(20, () -> {
 			press(player, Net.Button.ZIP);
-			helper.assertTrue(Telekinesis.of(player).moves().isLaunched(), "not launched");
+			helper.assertTrue(Telekinesis.of(player).moves().isZipping(), "not zipping");
 			player.setPos(helper.absoluteVec(new Vec3(4.5, 1.0, 5.0)));
 		});
 		helper.runAfterDelay(23, () -> {
 			helper.assertTrue(hurt(zombie), "flew straight through");
-			helper.assertTrue(Telekinesis.of(player).moves().isLaunched(), "should keep going");
+			helper.assertTrue(Telekinesis.of(player).moves().isZipping(), "should keep going");
 			done(helper, player);
 		});
 	}
 
 	@GameTest(padding = 24, maxTicks = 80)
 	public void holdingZipWindsItUp(final GameTestHelper helper) {
-		helper.assertTrue(Moves.reach(0) == 48.0 && Moves.reach(30) > 150.0 && Moves.reach(125) == 1000.0, "wrong distances");
+		helper.assertTrue(Moves.reach(0) == 48.0 && Moves.reach(30) > 150.0 && Moves.reach(125) == 500.0, "wrong distances");
 		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
 		player.setXRot(-80.0F);
 		press(player, Net.Button.ZIP_CHARGE);
 		helper.assertTrue(player.hasAttached(Moves.CHARGING), "not winding up");
 		helper.runAfterDelay(30, () -> {
 			press(player, Net.Button.ZIP);
-			helper.assertTrue(!player.hasAttached(Moves.CHARGING) && Telekinesis.of(player).moves().isLaunched(), "a wound up zip needs nothing to hold on to");
-			helper.assertTrue(player.getDeltaMovement().y > 0.8, "not going anywhere");
+			helper.assertTrue(!player.hasAttached(Moves.CHARGING), "still winding up");
+			helper.assertTrue(!Telekinesis.of(player).moves().isZipping() && player.getDeltaMovement().y < 0.5, "zipped to thin air");
+			helper.assertTrue(Telekinesis.of(player).energy() == 200.0F, "paid for nothing");
+			done(helper, player);
 		});
-		// Mock players cannot move, and something that is stuck should let go.
-		helper.runAfterDelay(60, () -> {
-			helper.assertTrue(!Telekinesis.of(player).moves().isLaunched(), "never lets go");
+	}
+
+	@GameTest(padding = 24, maxTicks = 40)
+	public void aZipLetsGoWhenItsBlockIsGone(final GameTestHelper helper) {
+		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
+		helper.setBlock(4, 26, 8, Blocks.STONE);
+		aim(player, helper.absoluteVec(new Vec3(4.5, 26.5, 8.5)));
+		press(player, Net.Button.ZIP);
+		helper.assertTrue(Telekinesis.of(player).moves().isZipping(), "not zipping");
+		helper.setBlock(4, 26, 8, Blocks.AIR);
+		helper.runAfterDelay(2, () -> {
+			helper.assertTrue(!Telekinesis.of(player).moves().isZipping(), "hanging on to thin air");
+			done(helper, player);
+		});
+	}
+
+	/** Pressed a moment before it is ready, a push goes off as soon as it is. */
+	@GameTest(padding = 24, maxTicks = 40)
+	public void pressingEarlyStillCounts(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 1.0, 1.5, 0);
+		player.setXRot(0.0F);
+		press(player, Net.Button.THROW);
+		float once = Telekinesis.of(player).energy();
+		helper.assertTrue(once == 160.0F, "a push should cost one cell, not " + (200.0F - once));
+		helper.runAfterDelay(6, () -> {
+			press(player, Net.Button.THROW);
+			helper.assertTrue(Telekinesis.of(player).energy() >= once, "too soon");
+		});
+		helper.runAfterDelay(13, () -> {
+			helper.assertTrue(Telekinesis.of(player).energy() < once, "the second push was forgotten");
 			done(helper, player);
 		});
 	}

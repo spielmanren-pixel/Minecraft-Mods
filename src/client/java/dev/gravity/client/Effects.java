@@ -43,8 +43,6 @@ final class Effects {
 	private static @Nullable Vec3 holdFace;
 	private static boolean holdPrey;
 	private static long holdFound;
-	/** Far enough to be out in the sky, near enough to be drawn. */
-	private static final double SKY_MARK = 90.0;
 	private static final Map<Integer, Long> ZIPS = new HashMap<>();
 	private static @Nullable LivingEntity target;
 	private static boolean locked;
@@ -150,21 +148,22 @@ final class Effects {
 		boolean wanted = client.player != null && GauntletItem.isHolding(client.player) && !client.player.isPassenger() && (ticks >= 0 || !client.player.onGround() && !client.player.getAbilities().flying);
 		LivingEntity prey = wanted ? Aim.best(client.player, Math.min(Moves.PREY_REACH, Moves.reach(Math.max(0, ticks))), 0.05, e -> canTarget(client.player, e)) : null;
 		Moves.Hold found = wanted && prey == null ? Moves.find(client.player, Math.max(0, ticks)) : null;
-		boolean sky = found == null && prey == null && wanted && ticks >= 0 && !Moves.isTap(ticks);
 		// Too close to be worth a zip.
 		boolean here = found != null && found.pos().distanceTo(client.player.getEyePosition()) < Moves.NEAREST;
-		if (here || found == null && prey == null && !sky) {
+		if (here || found == null && prey == null) {
 			hold = null;
 			return;
 		}
 
-		boolean fresh = hold == null || holdPrey != (prey != null);
-		hold = prey != null ? prey.getBoundingBox().getCenter() : sky ? client.player.getEyePosition().add(client.player.getLookAngle().scale(Math.min(SKY_MARK, Moves.reach(ticks)))) : found.pos();
+		// Glides along a surface, but never through the air from one thing to the next.
+		boolean fresh = hold == null || holdPrey != (prey != null) || found != null && (holdFace == null || holdFace.x != found.face().getStepX() || holdFace.y != found.face().getStepY() || holdFace.z != found.face().getStepZ());
+		hold = prey != null ? prey.getBoundingBox().getCenter() : found.pos();
 		holdFace = found == null ? null : new Vec3(found.face().getStepX(), found.face().getStepY(), found.face().getStepZ());
 		holdPrey = prey != null;
-		if (fresh || holdShown == null || holdShown.distanceTo(hold) > 12.0) {
+		if (fresh || holdShown == null || holdShown.distanceTo(hold) > 4.0 + hold.distanceTo(client.player.getEyePosition()) * 0.12) {
+			boolean far = hold == null || holdShown == null || holdShown.distanceTo(hold) > 3.0;
 			holdShown = hold;
-			if (fresh || !sky) {
+			if (far) {
 				holdFound = System.nanoTime();
 			}
 		}
@@ -303,7 +302,7 @@ final class Effects {
 		Vec3 eye = context.levelState().cameraRenderState.pos;
 		double time = now / 1.0E9 % 3600.0;
 		PoseStack poseStack = context.poseStack();
-		Ground.render(poseStack, context.submitNodeCollector(), client.level, eye, now);
+		Ground.render(poseStack, context.submitNodeCollector(), eye, forward(client), now);
 		if (shown != null || !divers.isEmpty() || active.stream().anyMatch(effect -> effect.effect == Net.Effect.METEOR)) {
 			// Added light turns white against a bright sky. Fire has to cover what is behind it to stay orange.
 			context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buffer) -> {
@@ -390,6 +389,11 @@ final class Effects {
 		glow.ring(at, u, u.cross(forward), 0.0, 0.34 + 0.05 * Math.sin(time * 23.0), Glow.color(0xFFF2D0, 0.85F), Glow.color(0xFFB45A, 0.0F), 16);
 	}
 
+	private static Vec3 forward(final Minecraft client) {
+		var forward = client.gameRenderer.mainCamera().forwardVector();
+		return new Vec3(forward.x(), forward.y(), forward.z());
+	}
+
 	private record Diver(Vec3 pos, Vec3 velocity) {
 	}
 
@@ -398,8 +402,8 @@ final class Effects {
 		List<Diver> divers = new ArrayList<>();
 		float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		for (Player player : client.level.players()) {
-			if ((player.getAttachedOrElse(Moves.DIVING, false) || player.getAttachedOrElse(Moves.LAUNCHED, false)) && !(player == client.player && client.options.getCameraType().isFirstPerson())) {
-				divers.add(new Diver(player.getPosition(partialTicks).add(0.0, 0.7, 0.0), new Vec3(player.getX() - player.xo, player.getAttachedOrElse(Moves.DIVING, false) ? Math.min(-0.5, player.getY() - player.yo) : player.getY() - player.yo + 0.001, player.getZ() - player.zo)));
+			if (player.getAttachedOrElse(Moves.DIVING, false) && !(player == client.player && client.options.getCameraType().isFirstPerson())) {
+				divers.add(new Diver(player.getPosition(partialTicks).add(0.0, 0.7, 0.0), new Vec3(player.getX() - player.xo, Math.min(-0.5, player.getY() - player.yo), player.getZ() - player.zo)));
 			}
 		}
 

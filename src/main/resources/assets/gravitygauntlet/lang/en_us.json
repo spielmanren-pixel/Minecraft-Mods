@@ -3,7 +3,7 @@
 	"item.gravitygauntlet.gravity_gauntlet.tip1": "Hold right click to rip up blocks, mobs and friends.",
 	"item.gravitygauntlet.gravity_gauntlet.tip2": "Left click to throw. Crouch and left click to throw it all.",
 	"item.gravitygauntlet.gravity_gauntlet.tip3": "Crouch and right click to put everything down.",
-	"item.gravitygauntlet.gravity_gauntlet.tip4": "Tap R to swing, hold R to fly further. Hold left click and look down as you fall to slam.",
+	"item.gravitygauntlet.gravity_gauntlet.tip4": "Tap R to swing, hold R to reach further. Hold left click and look down as you fall to slam.",
 	"entity.gravitygauntlet.gravity_block": "Flying Block",
 	"entity.gravitygauntlet.singularity": "Singularity",
 	"key.category.gravitygauntlet.gauntlet": "Gravity Gauntlet",

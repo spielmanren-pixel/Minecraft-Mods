@@ -6,12 +6,15 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -29,6 +32,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -80,13 +84,27 @@ public class GravityBlock extends Entity {
 
 	/** Rips a block out of the world. Check {@link #canLift} first. */
 	public static GravityBlock lift(final ServerLevel level, final BlockPos pos, final BlockState state) {
+		return lift(level, pos, state, true);
+	}
+
+	static GravityBlock lift(final ServerLevel level, final BlockPos pos, final BlockState state, final boolean loudly) {
 		GravityBlock block = new GravityBlock(Gravity.BLOCK, level);
 		block.entityData.set(STATE, state.trySetValue(BlockStateProperties.WATERLOGGED, false));
 		block.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-		level.levelEvent(2001, pos, Block.getId(state));
+		if (loudly) {
+			crumble(level, pos, state);
+		}
+
 		level.setBlockAndUpdate(pos, state.getFluidState().createLegacyBlock());
 		level.addFreshEntity(block);
 		return block;
+	}
+
+	/** The usual breaking sound with a handful of crumbs. The game's own effect is 64 of them, for every single block. */
+	private static void crumble(final ServerLevel level, final BlockPos pos, final BlockState state) {
+		BlockSoundSet sounds = state.getSounds(level);
+		sounds.breakSound().ifPresent(sound -> level.playSound(null, pos, sound.value(), SoundSource.BLOCKS, (sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F));
+		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 14, 0.25, 0.25, 0.25, 0.05);
 	}
 
 	public static boolean canLift(final ServerPlayer player, final BlockPos pos, final BlockState state, final float strength) {
@@ -383,7 +401,7 @@ public class GravityBlock extends Entity {
 			}
 
 			Net.effect(level, Net.Effect.SPARK, at, 1.4F, this.power().color());
-			level.levelEvent(2001, this.blockPosition(), Block.getId(this.getBlockState()));
+			crumble(level, this.blockPosition(), this.getBlockState());
 			Gravity.sound(level, at, SoundEvents.MACE_SMASH_GROUND, 0.7F, 0.8F);
 		}
 
@@ -462,6 +480,7 @@ public class GravityBlock extends Entity {
 			boolean allowed = this.owner == null || this.owner.mayBuild() && this.owner.mayInteract(level, pos);
 			if (allowed
 				&& level.getBlockState(pos).canBeReplaced()
+				&& !isTaken(level, pos)
 				&& state.canSurvive(level, pos)
 				&& level.isUnobstructed(state, pos, net.minecraft.world.phys.shapes.CollisionContext.empty())) {
 				this.discard();
@@ -474,13 +493,22 @@ public class GravityBlock extends Entity {
 		this.dropAsItem(level);
 	}
 
+	/** Whether somebody is there, or about to be: their own game is always a little ahead, and would find them stuck in the block. */
+	private static boolean isTaken(final ServerLevel level, final BlockPos pos) {
+		AABB space = new AABB(pos);
+		return level.players().stream().anyMatch(player -> !player.isSpectator() && player.getBoundingBox().expandTowards(player.getKnownMovement().scale(4.0)).inflate(0.4, 0.2, 0.4).intersects(space));
+	}
+
 	private void dropAsItem(final ServerLevel level) {
 		this.discard();
 		Block.popResource(level, this.blockPosition(), new ItemStack(this.getBlockState().getBlock()));
 	}
 
 	void breakApart() {
-		this.level().levelEvent(2001, this.blockPosition(), Block.getId(this.getBlockState()));
+		if (this.level() instanceof ServerLevel level) {
+			crumble(level, this.blockPosition(), this.getBlockState());
+		}
+
 		this.discard();
 	}
 

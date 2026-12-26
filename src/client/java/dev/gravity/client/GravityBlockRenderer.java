@@ -2,7 +2,6 @@ package dev.gravity.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gravity.GravityBlock;
-import java.util.List;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
@@ -19,6 +18,8 @@ import org.joml.Quaternionf;
 /** The block itself, tumbling, with a streak of light behind it when it moves fast. */
 public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBlockRenderer.State> {
 	private static final int[] HEAT_COLORS = {0, 0xFFE15A, 0xFFA02E, 0xFF5A2E, 0xFF3BD0};
+
+	private static final Vec3[] NONE = {};
 
 	public GravityBlockRenderer(final EntityRendererProvider.Context context) {
 		super(context);
@@ -95,16 +96,30 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 		state.direction = visual.direction;
 		state.heat = Math.min(entity.heat(), HEAT_COLORS.length - 1);
 		state.trailColor = state.heat > 0 ? HEAT_COLORS[state.heat] : entity.power().color();
-		List<Vec3> dots = visual.trail.stream().map(dot -> dot.position().subtract(visual.position)).toList();
-		state.wake = visual.trail.stream().map(dot -> dot.side().scale(0.46)).toArray(Vec3[]::new);
 		state.riding = entity.mode() == GravityBlock.Mode.BOARD;
-		state.trail = dots.toArray(Vec3[]::new);
+		int dots = visual.trail.size();
+		if (state.trail.length != dots) {
+			state.trail = dots == 0 ? NONE : new Vec3[dots];
+			state.wake = dots == 0 ? NONE : new Vec3[dots];
+		}
+
+		int dot = 0;
+		for (BlockVisual.Dot at : visual.trail) {
+			state.trail[dot] = at.position().subtract(visual.position);
+			state.wake[dot++] = state.riding ? at.side().scale(0.46) : Vec3.ZERO;
+		}
+
 		BlockPos pos = BlockPos.containing(visual.position);
 		state.block.randomSeedPos = BlockPos.ZERO;
 		state.block.blockPos = pos;
 		state.block.blockState = entity.getBlockState();
 		if (entity.level() instanceof ClientLevel level) {
-			state.block.biome = level.getBiome(pos);
+			if (visual.biome == null || !pos.closerThan(visual.biomeAt, 12.0)) {
+				visual.biome = level.getBiome(pos);
+				visual.biomeAt = pos;
+			}
+
+			state.block.biome = visual.biome;
 			state.block.cardinalLighting = level.cardinalLighting();
 			state.block.lightEngine = level.getLightEngine();
 		}
@@ -119,9 +134,9 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 	public static class State extends EntityRenderState {
 		private final MovingBlockRenderState block = new MovingBlockRenderState();
 		private final Quaternionf rotation = new Quaternionf();
-		private Vec3[] trail = {};
+		private Vec3[] trail = NONE;
 		private int trailColor;
-		private Vec3[] wake = {};
+		private Vec3[] wake = NONE;
 		private boolean riding;
 		private int heat;
 		private float scale = 1.0F;

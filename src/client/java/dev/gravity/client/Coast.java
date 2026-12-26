@@ -2,6 +2,7 @@ package dev.gravity.client;
 
 import dev.gravity.Flow;
 import dev.gravity.Moves;
+import dev.gravity.Singularity;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -16,7 +17,7 @@ final class Coast {
 	private static final double KNOCK = 0.45;
 	private static final double SLOWEST = 0.35;
 	/** How hard it bends towards where you look while you walk forward. */
-	private static final double BEND = 0.07;
+	private static final double BEND = 0.1;
 	/** Going over the top of a wall gives back this much of the speed that went into it. */
 	private static final double OVER_THE_TOP = 0.85;
 	private static final int LONGEST_CLIMB = 24;
@@ -24,6 +25,9 @@ final class Coast {
 	/** The speed to go on with once the wall in front ends. */
 	private static @Nullable Vec3 waiting;
 	private static int waited;
+	/** The height to float at inside a black hole. */
+	private static double height;
+	private static final double HOVER = 0.4;
 
 	private Coast() {
 	}
@@ -34,8 +38,9 @@ final class Coast {
 			return;
 		}
 
+		hover(player);
 		Vec3 moving = player.getDeltaMovement();
-		boolean driven = player.hasAttached(Moves.ZIP_TO) || player.getAttachedOrElse(Moves.LAUNCHED, false) || player.getAttachedOrElse(Moves.DIVING, false);
+		boolean driven = player.hasAttached(Moves.ZIP_TO) || player.getAttachedOrElse(Moves.DIVING, false);
 		boolean landed = player.onGround() && !player.input.keyPresses.jump();
 		if (driven || landed || !player.getAttachedOrElse(Moves.COASTING, false) || player.isInWater() || player.isPassenger() || player.getAbilities().flying || player.isFallFlying()
 			|| player.input.keyPresses.backward()) {
@@ -77,6 +82,25 @@ final class Coast {
 		}
 
 		go(player, contact.velocity());
+	}
+
+	/** Weightless in the middle of your own black hole, so the ground can go without you falling after it. Jump to rise, crouch to sink. */
+	private static void hover(final LocalPlayer player) {
+		if (player.onGround() || !player.getAttachedOrElse(Singularity.ALOFT, false)) {
+			height = player.getY() + HOVER;
+			return;
+		}
+
+		if (player.getAbilities().flying || player.isPassenger() || player.isInWater() || player.isFallFlying() || player.hasAttached(Moves.ZIP_TO)
+			|| player.getAttachedOrElse(Moves.DIVING, false) || player.getAttachedOrElse(Moves.COASTING, false)) {
+			height = player.getY();
+			return;
+		}
+
+		height += player.input.keyPresses.jump() ? 0.2 : player.isShiftKeyDown() ? -0.25 : 0.0;
+		height = Math.clamp(height, player.getY() - 1.5, player.getY() + 1.5);
+		Vec3 moving = player.getDeltaMovement();
+		player.setDeltaMovement(moving.x, Math.clamp((height - player.getY()) * 0.18, -0.25, 0.25), moving.z);
 	}
 
 	/** Against a wall, or just short of a ledge, until it ends and the run goes on. */

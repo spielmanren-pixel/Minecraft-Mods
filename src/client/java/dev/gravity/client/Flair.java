@@ -81,7 +81,7 @@ final class Flair {
 		STATES.keySet().removeIf(id -> client.level.getEntity(id) == null);
 		for (Player player : client.level.players()) {
 			boolean free = player.getAttachedOrElse(Moves.COASTING, false);
-			boolean flying = free || player.hasAttached(Moves.ZIP_TO) || player.getAttachedOrElse(Moves.LAUNCHED, false);
+			boolean flying = free || player.hasAttached(Moves.ZIP_TO);
 			if (!flying || !GauntletItem.isHolding(player) || player.isInvisible()) {
 				fade(player);
 			} else {
