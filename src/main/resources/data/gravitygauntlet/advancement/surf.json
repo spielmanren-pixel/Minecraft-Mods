@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:slam",
+	"display": {
+		"icon": {
+			"id": "minecraft:grass_block"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.surf.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.surf.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

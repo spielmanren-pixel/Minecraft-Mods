@@ -1,0 +1,853 @@
+package dev.gravity;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/** Everything one player is doing with their gauntlet right now. */
+public final class Telekinesis {
+	private static final Map<UUID, Telekinesis> ALL = new HashMap<>();
+	private static final int MAX_ENERGY = 200;
+	private static final int MAX_CHARGE = 100;
+	private static final int PULSE_COST = 40;
+	private static final int GRACE_TICKS = 8;
+	private static final int HEAT_TICKS = 100;
+	private static final double PULSE_REACH = 8.0;
+
+	/** Ids of everything a player holds, shared with everyone nearby so their clients can draw the beams. */
+	public static final AttachmentType<List<Integer>> HELD_IDS = AttachmentRegistry.create(
+		Gravity.id("held"), b -> b.syncWith(ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), AttachmentSyncPredicate.all())
+	);
+
+	/** Attachments must exist before anyone connects, or their clients are never told about them. */
+	static void init() {
+	}
+
+	private final List<Entity> held = new ArrayList<>();
+	private final Map<Entity, Integer> lastTouched = new HashMap<>();
+	private Stance stance = Stance.ORBIT;
+	private float energy = MAX_ENERGY;
+	private float charge;
+	private int throwCooldown;
+	private int slamCooldown;
+	private int emptyHanded;
+	private int heatTicks;
+	private @Nullable GravityBlock board;
+	private Vec3 boardVelocity = Vec3.ZERO;
+	private @Nullable Vec3 hammer;
+	private Vec3 hammerVelocity = Vec3.ZERO;
+	private Net.@Nullable Hud lastHud;
+
+	private Telekinesis() {
+	}
+
+	public static Telekinesis of(final ServerPlayer player) {
+		return ALL.computeIfAbsent(player.getUUID(), id -> new Telekinesis());
+	}
+
+	static void tickAll(final MinecraftServer server) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			Telekinesis state = ALL.get(player.getUUID());
+			if (state != null || GauntletItem.isHolding(player)) {
+				(state == null ? of(player) : state).tick(player);
+			}
+		}
+	}
+
+	static void forget(final ServerPlayer player) {
+		Telekinesis state = ALL.remove(player.getUUID());
+		if (state != null) {
+			state.releaseAll(player);
+		}
+	}
+
+	static void clear() {
+		ALL.clear();
+	}
+
+	public List<Entity> held() {
+		return List.copyOf(this.held);
+	}
+
+	public Stance stance() {
+		return this.stance;
+	}
+
+	public float energy() {
+		return this.energy;
+	}
+
+	public float charge() {
+		return this.charge;
+	}
+
+	public boolean isSurfing() {
+		return this.board != null;
+	}
+
+	/** Damage dealt fills the singularity and earns mastery. */
+	void reward(final ServerPlayer player, final float dealt) {
+		this.charge = Math.min(MAX_CHARGE, this.charge + dealt * 0.8F);
+		Mastery.add(player, Math.max(1, Math.round(dealt)));
+	}
+
+	public void press(final ServerPlayer player, final Net.Button button) {
+		if (!GauntletItem.isHolding(player) || !player.isAlive() || player.isSpectator()) {
+			return;
+		}
+
+		int level = Mastery.level(player);
+		switch (button) {
+			case THROW -> {
+				if (this.throwCooldown <= 0) {
+					this.throwCooldown = 2;
+					if (this.held.isEmpty()) {
+						this.pulse(player);
+					} else {
+						this.throwOne(player, 0.0);
+					}
+				}
+			}
+			case THROW_ALL -> {
+				if (this.throwCooldown <= 0 && !this.held.isEmpty()) {
+					this.throwCooldown = 10;
+					int count = this.held.size();
+					while (!this.held.isEmpty()) {
+						this.throwOne(player, count > 1 ? 0.09 : 0.0);
+					}
+				}
+			}
+			case STANCE -> {
+				Stance next = this.stance.next(level);
+				if (next == this.stance) {
+					locked(player, Stance.HAMMER.unlockLevel);
+				} else {
+					this.stance = next;
+					this.hammer = null;
+					Gravity.sound(player.level(), player.position(), SoundEvents.BEACON_POWER_SELECT, 0.5F, 1.2F + next.ordinal() * 0.25F);
+				}
+			}
+			case SURF -> {
+				if (this.board != null) {
+					player.stopRiding();
+				} else if (level < Mastery.SURF) {
+					locked(player, Mastery.SURF);
+				} else {
+					this.surf(player);
+				}
+			}
+			case SINGULARITY -> {
+				if (level < Mastery.SINGULARITY) {
+					locked(player, Mastery.SINGULARITY);
+				} else if (this.charge < MAX_CHARGE && !player.isCreative()) {
+					player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.charge", (int)this.charge));
+				} else {
+					this.charge = 0.0F;
+					Singularity.open(player);
+				}
+			}
+		}
+	}
+
+	private static void locked(final ServerPlayer player, final int level) {
+		player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.locked", level));
+		Gravity.sound(player.level(), player.position(), SoundEvents.DISPENSER_FAIL, 0.4F, 1.4F);
+	}
+
+	// ---------------------------------------------------------------- grabbing
+
+	/** Grabs whatever the player is looking at. Holding the button calls this several times a second. */
+	public void grab(final ServerPlayer player) {
+		int level = Mastery.level(player);
+		this.vacuum(player);
+		if (this.held.size() + (this.board == null ? 0 : 1) >= Mastery.slots(level)) {
+			return;
+		}
+
+		double reach = 14.0 + level;
+		Entity target = this.findTarget(player, reach);
+		if (target == null) {
+			BlockHitResult hit = player.level().clip(
+				new ClipContext(player.getEyePosition(), player.getEyePosition().add(player.getLookAngle().scale(reach)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player)
+			);
+			if (hit.getType() != HitResult.Type.BLOCK) {
+				return;
+			}
+
+			BlockPos pos = hit.getBlockPos();
+			BlockState state = player.level().getBlockState(pos);
+			if (!GravityBlock.canLift(player, pos, state, Mastery.strength(level))) {
+				if (state.getDestroySpeed(player.level(), pos) > Mastery.strength(level)) {
+					player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.too_heavy"));
+				}
+
+				return;
+			}
+
+			target = GravityBlock.lift(player.level(), pos, state);
+		}
+
+		this.take(player, target);
+	}
+
+	private void take(final ServerPlayer player, final Entity target) {
+		for (Telekinesis other : ALL.values()) {
+			if (other.held.remove(target) && other != this) {
+				Combat.trick(player, "yoink", 5);
+			}
+		}
+
+		Flight.cancel(target);
+		target.stopRiding();
+		this.held.add(target);
+		if (target instanceof GravityBlock block) {
+			block.take(player, GravityBlock.Mode.HELD);
+			Material material = block.material();
+			if (material != Material.PLAIN) {
+				player.sendOverlayMessage(Component.translatable("material.gravitygauntlet." + material.name().toLowerCase(java.util.Locale.ROOT)).withColor(material.color));
+			}
+
+			if (block.heat() > 0) {
+				this.heatTicks = HEAT_TICKS;
+			}
+		} else if (target instanceof Projectile projectile) {
+			projectile.setOwner(player);
+			projectile.setNoGravity(true);
+			projectile.setDeltaMovement(Vec3.ZERO);
+			Combat.trick(player, "caught", 5);
+			Gravity.grant(player, "caught");
+		}
+
+		boolean caught = target instanceof Projectile || target instanceof GravityBlock block && block.heat() > 0;
+		// Each extra thing in the pile chimes a little higher.
+		Gravity.sound(player.level(), target.position(), caught ? Sounds.CATCH : Sounds.GRAB, 0.8F, 0.88F + this.held.size() * 0.04F);
+	}
+
+	private @Nullable Entity findTarget(final ServerPlayer player, final double reach) {
+		Vec3 eye = player.getEyePosition();
+		Vec3 look = player.getLookAngle();
+		Entity best = null;
+		double bestScore = Double.MAX_VALUE;
+		for (Entity entity : player.level().getEntities(player, player.getBoundingBox().expandTowards(look.scale(reach)).inflate(3.0), e -> this.canHold(player, e))) {
+			Vec3 to = entity.getBoundingBox().getCenter().subtract(eye);
+			double distance = to.length();
+			double angle = Math.acos(Math.clamp(to.dot(look) / Math.max(0.01, distance), -1.0, 1.0));
+			// Things flying at you are hard to click on, so catching them is generous.
+			boolean flying = entity instanceof Projectile || entity instanceof GravityBlock block && block.mode() == GravityBlock.Mode.THROWN;
+			double allowed = Math.atan2(Math.max(entity.getBbWidth(), entity.getBbHeight()) * 0.55, distance) + (flying ? 0.22 : 0.02);
+			if (distance < reach && angle < allowed && angle + distance * 0.01 < bestScore && player.hasLineOfSight(entity)) {
+				best = entity;
+				bestScore = angle + distance * 0.01;
+			}
+		}
+
+		return best;
+	}
+
+	private boolean canHold(final ServerPlayer player, final Entity entity) {
+		if (!entity.isAlive() || this.held.contains(entity) || entity == player.getVehicle() || entity.hasPassenger(player)) {
+			return false;
+		}
+
+		if (entity instanceof GravityBlock block) {
+			return block.mode() == GravityBlock.Mode.THROWN || block.mode() == GravityBlock.Mode.HELD;
+		}
+
+		if (entity instanceof Player friend) {
+			return !friend.isShiftKeyDown() && !friend.getAbilities().flying && !friend.isSpectator();
+		}
+
+		return isCatchable(entity) || entity instanceof PrimedTnt || entity instanceof FallingBlockEntity || entity instanceof LivingEntity && !isImmovable(entity);
+	}
+
+	static boolean isImmovable(final Entity entity) {
+		return entity instanceof EnderDragon || entity instanceof WitherBoss || entity instanceof Warden || entity instanceof ArmorStand;
+	}
+
+	private static boolean isCatchable(final Entity entity) {
+		return (entity instanceof AbstractArrow || entity instanceof AbstractHurtingProjectile || entity instanceof ThrowableItemProjectile)
+			&& entity.getDeltaMovement().lengthSqr() > 0.01;
+	}
+
+	/** Loose items fly to your hand while you sweep the beam over them. */
+	private void vacuum(final ServerPlayer player) {
+		Vec3 look = player.getLookAngle();
+		AABB area = player.getBoundingBox().expandTowards(look.scale(10.0)).inflate(2.0);
+		for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class, area)) {
+			Vec3 to = item.position().subtract(player.getEyePosition());
+			if (to.normalize().dot(look) > 0.85) {
+				item.setDeltaMovement(to.normalize().scale(-0.8).add(0.0, 0.12, 0.0));
+				item.needsSync = true;
+				item.syncVelocity = true;
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- throwing
+
+	/** The velocity that carries a block from one point to another at the given speed, allowing for its drop. */
+	static Vec3 lob(final Vec3 from, final Vec3 to, final double speed) {
+		Vec3 path = to.subtract(from);
+		double ticks = Math.max(1.0, path.length() / speed);
+		return path.scale(1.0 / ticks).add(0.0, GravityBlock.GRAVITY * (ticks + 1.0) * 0.5, 0.0);
+	}
+
+	private void throwOne(final ServerPlayer player, final double spread) {
+		Entity entity = this.held.removeLast();
+		double speed = 2.3 + 0.07 * Mastery.level(player);
+		Vec3 eye = player.getEyePosition();
+		Vec3 aim = this.aim(player);
+		Vec3 center = entity.getBoundingBox().getCenter();
+		if (!(entity instanceof LivingEntity) && !player.level().noCollision(entity, entity.getBoundingBox().deflate(0.05))) {
+			// Held blocks pass through walls. Thrown ones do not, so start from somewhere open.
+			Vec3 start = eye.add(player.getLookAngle().scale(0.8));
+			entity.setPos(start.x, start.y - entity.getBbHeight() / 2.0, start.z);
+			center = start;
+		}
+
+		Vec3 velocity = lob(center, aim, speed);
+		if (spread > 0.0) {
+			velocity = velocity.add(player.getRandom().triangle(0.0, spread * speed), player.getRandom().triangle(0.0, spread * speed * 0.6), player.getRandom().triangle(0.0, spread * speed));
+		}
+
+		if (entity instanceof GravityBlock block) {
+			block.launch(player, velocity);
+		} else if (entity instanceof Projectile projectile) {
+			projectile.setNoGravity(false);
+			projectile.setOwner(player);
+			Combat.fling(projectile, aim.subtract(center).normalize().scale(3.0));
+		} else {
+			Flight.start(entity, player, velocity.scale(0.92));
+		}
+
+		Net.effect(player.level(), Net.Effect.PULSE, center, velocity.normalize().scale(1.5), 0.7F, 0xB58CFF);
+		Gravity.sound(player.level(), player.position(), Sounds.THROW, 0.9F, 0.94F + player.getRandom().nextFloat() * 0.12F);
+	}
+
+	/** The point being aimed at, nudged onto a target when the crosshair is almost on one. */
+	private Vec3 aim(final ServerPlayer player) {
+		Vec3 eye = player.getEyePosition();
+		Vec3 look = player.getLookAngle();
+		Vec3 far = player.level().clip(new ClipContext(eye, eye.add(look.scale(72.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
+		Vec3 best = far;
+		double bestAngle = 0.075;
+		for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, new AABB(eye, far).inflate(4.0), e -> Combat.canHurt(player, e) && !this.held.contains(e))) {
+			Vec3 at = target.getBoundingBox().getCenter();
+			Vec3 to = at.subtract(eye);
+			double angle = Math.acos(Math.clamp(to.normalize().dot(look), -1.0, 1.0));
+			if (angle < bestAngle && player.hasLineOfSight(target)) {
+				bestAngle = angle;
+				// Lead the target by roughly the flight time.
+				best = at.add(target.getDeltaMovement().multiply(1.0, 0.0, 1.0).scale(to.length() / 2.6));
+			}
+		}
+
+		return best;
+	}
+
+	/** Empty hands still push: shove a crowd, bat something back, or aim down and leap. */
+	private void pulse(final ServerPlayer player) {
+		if (this.energy < PULSE_COST) {
+			player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.energy"));
+			return;
+		}
+
+		this.energy -= PULSE_COST;
+		this.throwCooldown = 6;
+		ServerLevel level = player.level();
+		Vec3 eye = player.getEyePosition();
+		Vec3 look = player.getLookAngle();
+		for (Entity entity : level.getEntities(player, player.getBoundingBox().inflate(PULSE_REACH), Entity::isAlive)) {
+			Vec3 to = entity.getBoundingBox().getCenter().subtract(eye);
+			if (to.length() > PULSE_REACH || to.normalize().dot(look) < 0.6 || !player.hasLineOfSight(entity)) {
+				continue;
+			}
+
+			if (entity instanceof GravityBlock block && block.mode() == GravityBlock.Mode.THROWN) {
+				block.launch(player, look.scale(2.6).add(0.0, 0.1, 0.0));
+			} else if (isCatchable(entity) && entity instanceof Projectile projectile) {
+				projectile.setOwner(player);
+				Combat.fling(projectile, look.scale(2.5));
+				Combat.trick(player, "return", 5);
+			} else if (entity instanceof LivingEntity victim && Combat.canHurt(player, victim)) {
+				Combat.strike(player, victim, 2.0F, isImmovable(victim) ? Vec3.ZERO : look.scale(1.2).add(0.0, 0.4, 0.0));
+			} else if (entity instanceof ItemEntity) {
+				Combat.fling(entity, look.scale(0.8));
+			}
+		}
+
+		if (look.y < -0.6 && level.clip(new ClipContext(eye, eye.add(look.scale(6.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.BLOCK) {
+			Vec3 moving = player.getKnownMovement();
+			Combat.fling(player, new Vec3(moving.x * 1.5 - look.x * 1.3, -look.y * 1.15, moving.z * 1.5 - look.z * 1.3));
+			FallGuard.protect(player, 100);
+			Net.effect(level, Net.Effect.SHOCKWAVE, player.position().add(0.0, 0.1, 0.0), 2.5F, 0xB58CFF);
+		}
+
+		Net.effect(level, Net.Effect.PULSE, eye.add(look.scale(0.6)).add(0.0, -0.25, 0.0), look.scale(PULSE_REACH), 1.0F, 0xB58CFF);
+		Gravity.sound(level, player.position(), Sounds.PUSH, 0.9F, 1.0F);
+	}
+
+	public void releaseAll(final ServerPlayer player) {
+		for (Entity entity : this.held) {
+			release(player, entity);
+		}
+
+		this.held.clear();
+		if (this.board != null) {
+			player.stopRiding();
+			this.board.launch(player, Vec3.ZERO);
+			this.board = null;
+		}
+
+		this.shareHeld(player);
+	}
+
+	private static void release(final ServerPlayer player, final Entity entity) {
+		if (entity.isRemoved()) {
+			return;
+		}
+
+		if (entity instanceof GravityBlock block) {
+			block.launch(player, Vec3.ZERO);
+		} else if (entity instanceof Projectile) {
+			entity.setNoGravity(false);
+		} else {
+			Combat.fling(entity, Vec3.ZERO);
+			if (entity instanceof Player friend) {
+				FallGuard.protect(friend, 80);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- every tick
+
+	private void tick(final ServerPlayer player) {
+		this.throwCooldown--;
+		this.slamCooldown--;
+		boolean ready = GauntletItem.isHolding(player) && player.isAlive() && !player.isSpectator();
+		this.emptyHanded = ready ? 0 : this.emptyHanded + 1;
+		if (this.emptyHanded > (player.isAlive() ? GRACE_TICKS : 0)) {
+			if (!this.held.isEmpty() || this.board != null) {
+				this.releaseAll(player);
+			}
+
+			return;
+		}
+
+		if (this.heatTicks > 0 && --this.heatTicks == 0) {
+			this.held.forEach(e -> {
+				if (e instanceof GravityBlock block) {
+					block.cool();
+				}
+			});
+		}
+
+		this.held.removeIf(e -> {
+			boolean lost = !e.isAlive()
+				|| e.level() != player.level()
+				|| e.distanceToSqr(player) > 40.0 * 40.0
+				|| e instanceof Player friend && (friend.isShiftKeyDown() || friend.isSpectator());
+			if (lost) {
+				release(player, e);
+			}
+
+			return lost;
+		});
+		this.steer(player);
+		if (this.board == null) {
+			this.energy = Math.min(MAX_ENERGY, this.energy + 1.2F);
+		}
+
+		if (player.isCreative()) {
+			this.energy = MAX_ENERGY;
+			this.charge = MAX_CHARGE;
+		}
+
+		this.arrange(player);
+		if (!this.held.isEmpty()) {
+			switch (this.stance) {
+				case ORBIT -> this.orbit(player);
+				case HAMMER -> this.swing(player);
+				case WALL -> this.shield(player);
+			}
+		}
+
+		if (player.tickCount % 100 == 0) {
+			this.lastTouched.values().removeIf(at -> player.tickCount - at > 100);
+		}
+
+		this.shareHeld(player);
+		this.sendHud(player);
+	}
+
+	private void arrange(final ServerPlayer player) {
+		int count = this.held.size();
+		Vec3 eye = player.getEyePosition();
+		for (int i = 0; i < count; i++) {
+			Entity entity = this.held.get(i);
+			Vec3 target = eye.add(this.stance.offset(player, eye, player.getYRot(), player.getXRot(), i, count, player.level().getGameTime()));
+			Vec3 center = entity.getBoundingBox().getCenter();
+			entity.resetFallDistance();
+			if (entity instanceof GravityBlock block) {
+				block.control();
+				block.setSlot(this.stance, i, count);
+				block.setCenter(center.lerp(target, 0.6));
+				block.setYRot(player.getYRot());
+			} else if (entity instanceof Projectile) {
+				Vec3 at = center.lerp(target, 0.6);
+				entity.setPos(at.x, at.y - entity.getBbHeight() / 2.0, at.z);
+				entity.needsSync = true;
+			} else {
+				// Living things keep their own collision, so pull them instead of placing them.
+				Vec3 away = target.subtract(eye).multiply(1.0, 0.0, 1.0).normalize().scale(entity.getBbWidth() * 0.5);
+				Vec3 pull = target.add(away).subtract(center).scale(0.4);
+				entity.setDeltaMovement(pull.lengthSqr() > 4.0 ? pull.normalize().scale(2.0) : pull);
+				entity.needsSync = true;
+				if (entity instanceof Mob mob) {
+					mob.setTarget(null);
+				} else if (entity instanceof Player friend) {
+					friend.syncVelocity = true;
+					FallGuard.protect(friend, 60);
+				}
+			}
+		}
+	}
+
+	/** True at most once every {@code ticks} for each victim, so contact damage does not turn into a blender. */
+	private boolean touch(final ServerPlayer player, final Entity victim, final int ticks) {
+		Integer last = this.lastTouched.get(victim);
+		if (last != null && player.tickCount - last < ticks) {
+			return false;
+		}
+
+		this.lastTouched.put(victim, player.tickCount);
+		return true;
+	}
+
+	private void orbit(final ServerPlayer player) {
+		int level = Mastery.level(player);
+		for (Projectile projectile : this.incoming(player, 4.0)) {
+			if (this.held.size() < Mastery.slots(level)) {
+				this.take(player, projectile);
+			} else {
+				Combat.fling(projectile, projectile.getDeltaMovement().scale(-0.9));
+				projectile.setOwner(player);
+			}
+		}
+
+		for (Entity entity : List.copyOf(this.held)) {
+			if (!(entity instanceof GravityBlock block)) {
+				continue;
+			}
+
+			Material material = block.material();
+			for (LivingEntity victim : player.level().getEntitiesOfClass(LivingEntity.class, block.getBoundingBox().inflate(0.25), e -> this.isFoe(player, e))) {
+				if (this.touch(player, victim, 10)) {
+					float damage = (2.0F + (material == Material.HEAVY ? 3.0F : 0.0F)) * Mastery.power(level);
+					Vec3 away = victim.position().subtract(player.position()).multiply(1.0, 0.0, 1.0).normalize().scale(0.55);
+					Combat.strike(player, victim, damage, away.add(0.0, 0.22, 0.0));
+					Net.effect(player.level(), Net.Effect.SPARK, block.center(), 0.8F, material.color);
+					Gravity.sound(player.level(), block.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.7F, 0.9F);
+					if (material != Material.SILLY) {
+						material.hit(block, player, victim, damage);
+					}
+				}
+			}
+		}
+	}
+
+	/** Passive contact only bothers things that deserve it; swinging and throwing hit anything. */
+	private boolean isFoe(final ServerPlayer player, final LivingEntity entity) {
+		return Combat.canHurt(player, entity) && !this.held.contains(entity) && (entity instanceof Enemy || entity instanceof Mob mob && mob.getTarget() == player);
+	}
+
+	private List<Projectile> incoming(final ServerPlayer player, final double radius) {
+		Vec3 middle = player.getBoundingBox().getCenter();
+		return player.level().getEntitiesOfClass(
+			Projectile.class,
+			player.getBoundingBox().inflate(radius + 3.0),
+			p -> {
+				if (!isCatchable(p) || p.getOwner() == player || this.held.contains(p)) {
+					return false;
+				}
+
+				// Arrows cover several blocks a tick, so look at where it is about to be.
+				Vec3 to = middle.subtract(p.position());
+				return p.getDeltaMovement().dot(to) > 0.0 && to.length() - p.getDeltaMovement().length() < radius;
+			}
+		);
+	}
+
+	private void swing(final ServerPlayer player) {
+		Vec3 eye = player.getEyePosition();
+		Vec3 target = eye.add(this.stance.hammerHead(player, eye, player.getYRot(), player.getXRot()));
+		if (this.hammer == null) {
+			this.hammer = target;
+			this.hammerVelocity = Vec3.ZERO;
+			return;
+		}
+
+		Vec3 before = this.hammer;
+		Vec3 lastVelocity = this.hammerVelocity;
+		this.hammer = before.lerp(target, 0.6);
+		this.hammerVelocity = this.hammer.subtract(before);
+		double speed = this.hammerVelocity.length();
+		float mass = 0.0F;
+		for (Entity entity : this.held) {
+			mass += entity instanceof GravityBlock block ? 1.0F + (float)Math.sqrt(Math.max(0.0F, block.getBlockState().getBlock().defaultDestroyTime())) * 0.5F : 1.6F;
+		}
+
+		float power = Mastery.power(Mastery.level(player));
+		boolean grounded = target.distanceTo(eye) < Stance.hammerReach(player) - 0.1;
+		if (grounded && this.slamCooldown <= 0 && Math.min(lastVelocity.y, this.hammerVelocity.y) < -0.62) {
+			this.slamCooldown = 14;
+			double radius = 2.8 + this.held.size() * 0.3;
+			Combat.blast(player, player.level(), target, radius, (4.0F + mass * 1.1F) * power, 0.75, 0xFFD27A);
+			for (Entity entity : List.copyOf(this.held)) {
+				if (entity instanceof GravityBlock block && block.material() == Material.EXPLOSIVE) {
+					this.held.remove(entity);
+					block.material().burst(block, player, 6.0F);
+				}
+			}
+
+			BlockPos below = BlockPos.containing(target.x, target.y - 0.6, target.z);
+			player.level().levelEvent(2001, below, net.minecraft.world.level.block.Block.getId(player.level().getBlockState(below)));
+			Gravity.sound(player.level(), target, Sounds.SLAM, 1.0F, 1.0F);
+			Gravity.grant(player, "slam");
+			return;
+		}
+
+		if (speed < 0.5) {
+			return;
+		}
+
+		double size = 0.9 + this.held.size() * 0.08;
+		AABB path = AABB.ofSize(before, size * 2.0, size * 2.0, size * 2.0).expandTowards(this.hammerVelocity);
+		for (LivingEntity victim : player.level().getEntitiesOfClass(LivingEntity.class, path, e -> Combat.canHurt(player, e) && !this.held.contains(e))) {
+			if (this.touch(player, victim, 9)) {
+				float damage = (2.0F + mass) * (float)Math.min(2.2, speed) * power;
+				Combat.strike(player, victim, damage, this.hammerVelocity.normalize().scale(Math.min(1.8, 0.5 + speed * 0.6)).add(0.0, 0.3, 0.0));
+				Vec3 at = victim.getBoundingBox().getCenter();
+				Net.effect(player.level(), Net.Effect.SPARK, at, 1.0F + damage * 0.05F, 0xFFD27A);
+				Gravity.sound(player.level(), at, Sounds.HIT, 1.0F, 0.92F);
+				for (Entity entity : List.copyOf(this.held)) {
+					if (entity instanceof GravityBlock block && block.material() != Material.SILLY) {
+						block.material().hit(block, player, victim, damage * 0.3F);
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	private void shield(final ServerPlayer player) {
+		Vec3 look = player.getLookAngle();
+		for (Projectile projectile : this.incoming(player, 4.5)) {
+			// Only what is coming at the front of the wall.
+			if (projectile.position().subtract(player.getEyePosition()).normalize().dot(look) > 0.35) {
+				projectile.setOwner(player);
+				Combat.fling(projectile, look.scale(Math.max(1.2, projectile.getDeltaMovement().length())));
+				Net.effect(player.level(), Net.Effect.SPARK, projectile.position(), 0.9F, 0x8FE9FF);
+				Gravity.sound(player.level(), projectile.position(), SoundEvents.SHIELD_BLOCK, 0.8F, 1.1F);
+				Combat.trick(player, "return", 5);
+			}
+		}
+
+		for (Entity entity : this.held) {
+			for (LivingEntity mob : player.level().getEntitiesOfClass(LivingEntity.class, entity.getBoundingBox().inflate(0.2), e -> this.isFoe(player, e) && !isImmovable(e))) {
+				Vec3 push = look.multiply(1.0, 0.0, 1.0).normalize().scale(0.45);
+				Combat.fling(mob, new Vec3(push.x, Math.max(0.1, mob.getDeltaMovement().y), push.z));
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- surfing
+
+	private void surf(final ServerPlayer player) {
+		if (this.energy < 20.0F || player.isPassenger()) {
+			return;
+		}
+
+		GravityBlock ride = null;
+		for (Entity entity : this.held) {
+			if (entity instanceof GravityBlock block) {
+				ride = block;
+			}
+		}
+
+		if (ride != null) {
+			this.held.remove(ride);
+		} else {
+			// Nothing in hand: rip out the ground underfoot.
+			BlockPos below = player.getBlockPosBelowThatAffectsMyMovement();
+			BlockState state = player.level().getBlockState(below);
+			if (!player.onGround() || !GravityBlock.canLift(player, below, state, Mastery.strength(Mastery.level(player)))) {
+				player.sendOverlayMessage(Component.translatable("message.gravitygauntlet.no_board"));
+				return;
+			}
+
+			ride = GravityBlock.lift(player.level(), below, state);
+		}
+
+		ride.take(player, GravityBlock.Mode.BOARD);
+		Vec3 start = player.position().add(0.0, 0.1, 0.0);
+		ride.snapTo(start.x, start.y, start.z, player.getYRot(), 0.0F);
+		this.board = ride;
+		this.boardVelocity = player.getKnownMovement().multiply(1.0, 0.0, 1.0).add(0.0, 0.25, 0.0);
+		player.startRiding(ride, true, true);
+		Gravity.sound(player.level(), player.position(), Sounds.SURF, 0.8F, 1.0F);
+		Gravity.grant(player, "surf");
+	}
+
+	private void steer(final ServerPlayer player) {
+		GravityBlock ride = this.board;
+		if (ride == null) {
+			return;
+		}
+
+		Input input = player.getLastClientInput();
+		boolean lost = ride.isRemoved() || ride.level() != player.level() || player.getVehicle() != ride;
+		if (lost || input.jump()) {
+			this.board = null;
+			player.stopRiding();
+			FallGuard.protect(player, 120);
+			if (!ride.isRemoved()) {
+				if (this.held.size() < Mastery.slots(Mastery.level(player)) && ride.level() == player.level()) {
+					ride.ejectPassengers();
+					ride.take(player, GravityBlock.Mode.HELD);
+					this.held.add(ride);
+				} else {
+					ride.launch(player, Vec3.ZERO);
+				}
+			}
+
+			if (input.jump()) {
+				Combat.fling(player, this.boardVelocity.scale(1.1).add(0.0, 0.85, 0.0));
+				Gravity.sound(player.level(), player.position(), SoundEvents.BREEZE_JUMP, 0.8F, 1.0F);
+			}
+
+			return;
+		}
+
+		boolean boosting = input.sprint() && input.forward();
+		boolean empty = this.energy <= 0.0F;
+		this.energy = Math.max(0.0F, this.energy - (boosting ? 1.0F : 0.5F));
+		Vec3 look = player.getLookAngle();
+		Vec3 side = Vec3.directionFromRotation(0.0F, player.getYRot() + 90.0F);
+		double speed = boosting ? 1.25 : 0.8;
+		Vec3 wanted = Vec3.ZERO;
+		if (input.forward()) {
+			wanted = wanted.add(look.scale(speed));
+		} else if (input.backward()) {
+			wanted = wanted.add(look.scale(-0.35));
+		}
+
+		if (input.left() != input.right()) {
+			wanted = wanted.add(side.scale(input.right() ? 0.45 : -0.45));
+		}
+
+		if (empty) {
+			wanted = new Vec3(wanted.x * 0.5, -0.3, wanted.z * 0.5);
+		}
+
+		this.boardVelocity = this.boardVelocity.lerp(wanted, 0.14);
+		ride.control();
+		ride.setYRot(player.getYRot());
+		Vec3 before = ride.position();
+		ride.setDeltaMovement(this.boardVelocity);
+		ride.move(MoverType.SELF, this.boardVelocity);
+		ride.needsSync = true;
+		Vec3 moved = ride.position().subtract(before);
+		// Losing speed to a wall should be felt in the steering too.
+		this.boardVelocity = new Vec3(
+			ride.horizontalCollision ? moved.x : this.boardVelocity.x, ride.verticalCollision ? Math.max(0.0, moved.y) : this.boardVelocity.y, ride.horizontalCollision ? moved.z : this.boardVelocity.z
+		);
+		for (Entity rider : ride.getPassengers()) {
+			rider.resetFallDistance();
+			if (rider instanceof Player p) {
+				FallGuard.protect(p, 60);
+			}
+		}
+
+		if (moved.length() > 0.45) {
+			for (LivingEntity victim : player.level().getEntitiesOfClass(LivingEntity.class, ride.getBoundingBox().inflate(0.5, 0.6, 0.5), e -> Combat.canHurt(player, e) && !ride.hasPassenger(e) && !this.held.contains(e))) {
+				if (this.touch(player, victim, 10)) {
+					Combat.strike(player, victim, 7.0F * (float)moved.length() * Mastery.power(Mastery.level(player)), moved.scale(0.9).add(0.0, 0.45, 0.0));
+					Net.effect(player.level(), Net.Effect.SPARK, victim.getBoundingBox().getCenter(), 1.3F, ride.material().color);
+					Gravity.sound(player.level(), victim.position(), Sounds.HIT, 1.0F, 1.0F);
+					Combat.trick(player, "roadkill", 5);
+				}
+			}
+		}
+
+		if (empty && ride.onGround()) {
+			player.stopRiding();
+		}
+	}
+
+	// ---------------------------------------------------------------- telling clients
+
+	private void shareHeld(final ServerPlayer player) {
+		List<Integer> ids = this.held.stream().map(Entity::getId).toList();
+		if (!ids.equals(player.getAttachedOrElse(HELD_IDS, List.of()))) {
+			player.setAttached(HELD_IDS, ids);
+		}
+	}
+
+	private void sendHud(final ServerPlayer player) {
+		int level = Mastery.level(player);
+		int heat = !this.held.isEmpty() && this.held.getLast() instanceof GravityBlock block ? block.heat() : 0;
+		Net.Hud hud = new Net.Hud(
+			this.stance.ordinal(),
+			this.held.size() + (this.board == null ? 0 : 1),
+			Mastery.slots(level),
+			(int)(this.energy * 100.0F / MAX_ENERGY),
+			(int)this.charge,
+			level,
+			Mastery.progress(player),
+			heat
+		);
+		if (!hud.equals(this.lastHud) || player.tickCount % 40 == 0) {
+			this.lastHud = hud;
+			Net.send(player, hud);
+		}
+	}
+}

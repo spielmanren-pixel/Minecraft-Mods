@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "equipment",
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"P": "minecraft:ender_pearl",
+		"L": "minecraft:leather"
+	},
+	"pattern": [
+		"I I",
+		"IPI",
+		"LLL"
+	],
+	"result": {
+		"id": "gravitygauntlet:gravity_gauntlet"
+	}
+}

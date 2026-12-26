@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "gravitygauntlet-test",
+	"version": "1.0.0",
+	"name": "Gravity Gauntlet tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": ["dev.gravity.test.GravityGameTest"],
+		"fabric-client-gametest": ["dev.gravity.test.GravityClientGameTest"]
+	}
+}

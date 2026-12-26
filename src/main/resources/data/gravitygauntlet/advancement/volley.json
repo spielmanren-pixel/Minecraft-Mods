@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:root",
+	"display": {
+		"icon": {
+			"id": "minecraft:snowball"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.volley.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.volley.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:throw",
+	"display": {
+		"icon": {
+			"id": "minecraft:anvil"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.slam.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.slam.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

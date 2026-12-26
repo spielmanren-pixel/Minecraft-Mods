@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:singularity",
+	"display": {
+		"icon": {
+			"id": "minecraft:nether_star"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.master.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.master.description"
+		},
+		"frame": "challenge"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

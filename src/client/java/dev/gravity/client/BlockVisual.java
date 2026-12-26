@@ -1,0 +1,126 @@
+package dev.gravity.client;
+
+import dev.gravity.GravityBlock;
+import dev.gravity.Stance;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+
+/**
+ * Where a gravity block is drawn. Held blocks are placed from their holder's view every frame and eased with
+ * frame-rate independent springs, so they glide at any FPS and changing stance flows instead of snapping.
+ */
+final class BlockVisual {
+	private static final double TRAIL_SECONDS = 0.22;
+	private static final int MAX_TRAIL = 24;
+	Vec3 position;
+	final Quaternionf rotation = new Quaternionf();
+	float scale = 1.0F;
+	final Deque<Dot> trail = new ArrayDeque<>();
+	private Vec3 fromEye = Vec3.ZERO;
+	private Vec3 slack = Vec3.ZERO;
+	private float spin;
+	private GravityBlock.Mode mode;
+	private int holder = -1;
+	private long lastFrame;
+
+	record Dot(Vec3 position, long time) {
+	}
+
+	private BlockVisual(final Vec3 position) {
+		this.position = position;
+		this.lastFrame = System.nanoTime();
+	}
+
+	static BlockVisual of(final GravityBlock block) {
+		if (block.visual instanceof BlockVisual visual) {
+			return visual;
+		}
+
+		BlockVisual visual = new BlockVisual(block.center());
+		block.visual = visual;
+		return visual;
+	}
+
+	void update(final GravityBlock block, final float partialTicks) {
+		long now = System.nanoTime();
+		double seconds = Math.clamp((now - this.lastFrame) / 1.0E9, 0.0, 0.1);
+		this.lastFrame = now;
+		GravityBlock.Mode mode = block.mode();
+		boolean changed = mode != this.mode || block.holderId() != this.holder;
+		this.mode = mode;
+		this.holder = block.holderId();
+
+		Entity holder = block.level().getEntity(this.holder);
+		boolean aligned = mode == GravityBlock.Mode.BOARD || mode == GravityBlock.Mode.HELD && block.stance() == Stance.WALL;
+		if (mode == GravityBlock.Mode.HELD && holder instanceof Player player) {
+			Vec3 eye = player.getEyePosition(partialTicks);
+			if (changed) {
+				this.fromEye = this.position.subtract(eye);
+			}
+
+			Vec3 wanted = block.stance().offset(
+				player, eye, player.getViewYRot(partialTicks), player.getViewXRot(partialTicks), block.slotIndex(), block.slotCount(), block.level().getGameTime() + (double)partialTicks
+			);
+			this.fromEye = this.fromEye.lerp(wanted, ease(13.0, seconds));
+			this.position = eye.add(this.fromEye);
+		} else {
+			Vec3 actual = block.getPosition(partialTicks).add(0.0, block.getBbHeight() / 2.0, 0.0);
+			if (changed) {
+				this.slack = this.position.subtract(actual);
+			}
+
+			this.slack = this.slack.scale(1.0 - ease(mode == GravityBlock.Mode.BOARD ? 9.0 : 14.0, seconds));
+			this.position = actual.add(this.slack);
+		}
+
+		if (aligned && holder != null) {
+			float yaw = -holder.getViewYRot(partialTicks) * Mth.DEG_TO_RAD;
+			float pitch = holder.getViewXRot(partialTicks) * Mth.DEG_TO_RAD;
+			Quaternionf wanted = new Quaternionf().rotationYXZ(yaw, mode == GravityBlock.Mode.BOARD ? pitch * 0.35F : pitch, 0.0F);
+			this.rotation.slerp(wanted, (float)ease(12.0, seconds));
+			this.spin = 0.0F;
+		} else {
+			float wantedSpin = mode == GravityBlock.Mode.THROWN ? 9.0F : mode == GravityBlock.Mode.DEBRIS ? 3.5F : 1.3F;
+			this.spin += (wantedSpin - this.spin) * (float)ease(6.0, seconds);
+			float tilt = (block.getId() * 37 % 100) / 100.0F;
+			Vec3 axis = new Vec3(0.35 + tilt, 1.0 - tilt * 0.5, 0.6 - tilt).normalize();
+			this.rotation.rotateAxis(this.spin * (float)seconds, (float)axis.x, (float)axis.y, (float)axis.z);
+		}
+
+		float wantedScale = switch (mode) {
+			case HELD -> switch (block.stance()) {
+				case ORBIT -> 0.62F;
+				case HAMMER -> 0.62F;
+				case WALL -> 0.78F;
+			};
+			case DEBRIS -> 0.5F;
+			default -> 1.0F;
+		};
+		this.scale += (wantedScale - this.scale) * (float)ease(9.0, seconds);
+		this.leaveTrail(mode, now);
+	}
+
+	private void leaveTrail(final GravityBlock.Mode mode, final long now) {
+		while (!this.trail.isEmpty() && (now - this.trail.peekLast().time) / 1.0E9 > TRAIL_SECONDS) {
+			this.trail.removeLast();
+		}
+
+		boolean streaking = mode == GravityBlock.Mode.THROWN || mode == GravityBlock.Mode.BOARD || mode == GravityBlock.Mode.DEBRIS;
+		if (streaking && (this.trail.isEmpty() || this.trail.peekFirst().position.distanceToSqr(this.position) > 0.05)) {
+			this.trail.addFirst(new Dot(this.position, now));
+			if (this.trail.size() > MAX_TRAIL) {
+				this.trail.removeLast();
+			}
+		}
+	}
+
+	/** How far to move towards a goal this frame, for the same motion at any frame rate. */
+	static double ease(final double speed, final double seconds) {
+		return 1.0 - Math.exp(-speed * seconds);
+	}
+}

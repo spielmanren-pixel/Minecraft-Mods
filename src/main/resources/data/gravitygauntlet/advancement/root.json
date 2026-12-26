@@ -1,0 +1,22 @@
+{
+	"display": {
+		"icon": {
+			"id": "gravitygauntlet:gravity_gauntlet"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.root.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.root.description"
+		},
+		"frame": "task",
+		"background": "minecraft:gui/advancements/backgrounds/end",
+		"show_toast": false,
+		"announce_to_chat": false
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

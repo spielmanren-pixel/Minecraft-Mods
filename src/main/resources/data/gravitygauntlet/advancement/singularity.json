@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:surf",
+	"display": {
+		"icon": {
+			"id": "minecraft:ender_eye"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.singularity.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.singularity.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

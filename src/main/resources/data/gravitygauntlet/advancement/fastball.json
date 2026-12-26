@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:volley",
+	"display": {
+		"icon": {
+			"id": "minecraft:player_head"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.fastball.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.fastball.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:root",
+	"display": {
+		"icon": {
+			"id": "minecraft:stone"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.throw.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.throw.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

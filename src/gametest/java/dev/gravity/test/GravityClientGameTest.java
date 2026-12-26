@@ -1,0 +1,308 @@
+package dev.gravity.test;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.gravity.Mastery;
+import dev.gravity.Stance;
+import dev.gravity.Telekinesis;
+import java.util.List;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+
+/** Plays the mod with a real client and real buttons, because player movement and drawing only exist there. */
+public class GravityClientGameTest implements FabricClientGameTest {
+	private ClientGameTestContext context;
+	private TestSingleplayerContext world;
+
+	@Override
+	public void runTest(final ClientGameTestContext context) {
+		this.context = context;
+		context.runOnClient(client -> {
+			client.options.tutorialStep = TutorialSteps.NONE;
+			client.options.enableVsync().set(false);
+			client.options.framerateLimit().set(260);
+		});
+		context.getInput().resizeWindow(1280, 720);
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			this.world = singleplayer;
+			singleplayer.getConnection().waitForChunksRender();
+			this.command("time set noon");
+			this.command("difficulty normal");
+			this.command("gamerule spawn_mobs false");
+			this.command("gamemode survival @a");
+			this.command("effect give @a resistance infinite 4 true");
+			this.world.getServer().runOnServer(server -> Mastery.add(this.player(), 1600));
+
+			this.orbit();
+			this.throwing();
+			this.hammer();
+			this.wall();
+			this.friendly();
+			this.surf();
+			this.leap();
+			this.singularity();
+		}
+	}
+
+	private void orbit() {
+		this.reset();
+		this.frameTime("nothing going on");
+		this.command("setblock -3 -60 6 grass_block");
+		this.command("setblock -2 -60 6 slime_block");
+		this.command("setblock -1 -60 6 tnt");
+		this.command("setblock 0 -60 6 copper_block");
+		this.command("setblock 1 -60 6 packed_ice");
+		this.command("setblock 2 -60 6 magma_block");
+		this.command("setblock 3 -60 6 glass");
+		for (int x = -3; x <= 3; x++) {
+			this.look((float)-Math.toDegrees(Math.atan2(x, 6.0)), 11.0F);
+			this.use();
+		}
+
+		this.look(0.0F, 5.0F);
+		this.context.waitTicks(12);
+		check(this.held() == 7, "expected 7 blocks in orbit, not " + this.held());
+		check(
+			this.context.computeOnClient(client -> client.player.getAttachedOrElse(Telekinesis.HELD_IDS, List.of()).size()) == 7,
+			"the client does not know what is held, so it cannot draw the beams"
+		);
+		this.shot("orbit");
+		this.frameTime("7 blocks in orbit");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		this.context.waitTicks(8);
+		this.shot("orbit_third_person");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	private void throwing() {
+		this.command("summon zombie 0 -60 14 {NoAI:1b,equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+		this.look(0.0F, 2.0F);
+		this.context.getInput().pressKey(options -> options.keyAttack);
+		this.context.waitTicks(3);
+		this.shot("throw");
+		this.context.getInput().holdKeyFor(options -> options.keyAttack, 25);
+		this.context.waitTicks(5);
+		check(this.held() < 4, "rapid fire left " + this.held());
+		check(this.zombiesUnhurt() == 0, "seven blocks and not one hit");
+		this.command("kill @e[type=!player]");
+	}
+
+	private void hammer() {
+		this.reset();
+		this.command("fill -2 -60 6 2 -60 6 stone_bricks");
+		this.sweep(-2, 2);
+		this.stance(Stance.HAMMER);
+		for (int x = -2; x <= 2; x += 2) {
+			this.command("summon zombie " + x + " -60 5 {NoAI:0b,equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+		}
+
+		this.look(0.0F, -65.0F);
+		this.context.waitTicks(10);
+		this.look(0.0F, 35.0F);
+		this.context.waitTicks(1);
+		this.shot("hammer");
+		this.context.waitTicks(6);
+		check(this.zombiesUnhurt() < 3, "the slam hurt nobody");
+	}
+
+	private void wall() {
+		this.reset();
+		this.command("fill -3 -60 6 4 -60 6 oak_planks");
+		this.sweep(-3, 4);
+		this.stance(Stance.WALL);
+		this.command("summon skeleton 0 -60 14 {equipment:{mainhand:{id:\"minecraft:bow\"},head:{id:\"minecraft:iron_helmet\"}}}");
+		this.look(0.0F, 0.0F);
+		this.context.waitTicks(15);
+		this.shot("wall");
+		this.command("effect clear @a resistance");
+		this.context.waitTicks(80);
+		check(this.world.getServer().computeOnServer(server -> this.player().getHealth() >= this.player().getMaxHealth()), "an arrow got through the wall");
+		this.command("effect give @a resistance infinite 4 true");
+	}
+
+	private void friendly() {
+		this.reset();
+		this.stance(Stance.ORBIT);
+		this.command("summon pig 0 -60 6");
+		this.context.waitTicks(3);
+		this.look(0.0F, 12.0F);
+		this.use();
+		this.context.waitTicks(10);
+		check(this.held() == 1, "did not grab the pig");
+		this.shot("pig");
+	}
+
+	private void surf() {
+		this.reset();
+		this.command("setblock 0 -60 4 mossy_cobblestone");
+		this.look(0.0F, 20.0F);
+		this.use();
+		this.context.waitTicks(4);
+		this.context.getInput().pressKey(InputConstants.KEY_B);
+		this.context.waitTicks(4);
+		check(this.context.computeOnClient(client -> client.player.isPassenger()), "not surfing");
+		this.look(0.0F, -25.0F);
+		double start = this.context.computeOnClient(client -> client.player.getZ());
+		this.context.getInput().holdKey(options -> options.keyUp);
+		double worstStep = 0.0;
+		double lastZ = start;
+		for (int i = 0; i < 40; i++) {
+			this.context.waitTick();
+			double z = this.context.computeOnClient(client -> client.player.getZ());
+			if (i > 15) {
+				worstStep = Math.max(worstStep, Math.abs(z - lastZ - 0.72));
+			}
+
+			lastZ = z;
+		}
+
+		check(lastZ - start > 15.0, "only surfed " + (lastZ - start));
+		check(worstStep < 0.35, "the ride stutters by " + worstStep);
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		this.look(35.0F, 12.0F);
+		this.context.waitTicks(4);
+		this.shot("surf");
+		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		this.context.getInput().releaseKey(options -> options.keyUp);
+		double height = this.y();
+		this.context.getInput().holdKeyFor(options -> options.keyJump, 2);
+		check(this.peak(15) - height > 2.0, "the leap off was feeble");
+		this.context.waitTicks(80);
+	}
+
+	private void leap() {
+		this.reset();
+		double ground = this.y();
+		this.look(0.0F, 90.0F);
+		this.context.getInput().pressKey(options -> options.keyAttack);
+		double height = this.peak(20) - ground;
+		check(height > 3.0, "pushing off the ground only reached " + height);
+		this.context.waitTicks(30);
+	}
+
+	private void singularity() {
+		this.reset();
+		this.command("gamemode creative @a");
+		this.command("fill -8 -60 8 8 -60 20 grass_block");
+		this.command("fill -5 -59 16 -5 -56 16 oak_log");
+		this.command("fill -7 -56 14 -3 -54 18 oak_leaves");
+		for (int i = -2; i <= 2; i++) {
+			this.command("summon zombie " + i * 2 + " -59 " + (12 + i) + " {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+		}
+
+		this.look(0.0F, 4.0F);
+		this.context.waitTicks(4);
+		this.context.getInput().pressKey(InputConstants.KEY_H);
+		this.context.waitTicks(48);
+		this.shot("singularity");
+		this.frameTime("singularity");
+		this.command("time set midnight");
+		this.context.waitTicks(10);
+		this.shot("singularity_night");
+		this.context.waitTicks(19);
+		this.shot("singularity_blast");
+		this.context.waitTicks(40);
+	}
+
+	/** Drawing here happens on the CPU, so only the differences between these numbers mean anything. */
+	private void frameTime(final String what) {
+		double total = 0.0;
+		for (int i = 0; i < 15; i++) {
+			this.context.waitTick();
+			total += this.context.computeOnClient(client -> client.getFrameTimeNs()) / 1.0E6;
+		}
+
+		System.out.printf("[gravity] %.1f ms per frame, %s%n", total / 15, what);
+	}
+
+	/** Back to the origin, alone, with empty hands. */
+	private void reset() {
+		this.command("kill @e[type=!player]");
+		this.command("clear @p");
+		this.context.waitTicks(12);
+		this.command("fill -12 -60 -12 12 -50 24 air");
+		this.command("tp @p 0.5 -60 0.5 0 0");
+		this.command("item replace entity @p weapon.mainhand with gravitygauntlet:gravity_gauntlet");
+		this.command("kill @e[type=!player]");
+		this.context.waitTicks(5);
+	}
+
+	/** Holds the button down while turning along a row of blocks six away, like a player would. */
+	private void sweep(final int from, final int to) {
+		for (int x = from; x <= to; x++) {
+			this.look((float)-Math.toDegrees(Math.atan2(x, 6.0)), 11.0F);
+			this.use();
+		}
+
+		check(this.held() == to - from + 1, "grabbed " + this.held());
+	}
+
+	private void stance(final Stance wanted) {
+		for (int i = 0; i < 3 && this.world.getServer().computeOnServer(server -> Telekinesis.of(this.player()).stance()) != wanted; i++) {
+			this.context.getInput().pressKey(InputConstants.KEY_V);
+			this.context.waitTicks(3);
+		}
+
+		check(this.world.getServer().computeOnServer(server -> Telekinesis.of(this.player()).stance()) == wanted, "could not get into " + wanted);
+	}
+
+	private int held() {
+		return this.world.getServer().computeOnServer(server -> Telekinesis.of(this.player()).held().size());
+	}
+
+	private int zombiesUnhurt() {
+		return this.world.getServer().computeOnServer(server ->
+			this.player().level().getEntitiesOfClass(Zombie.class, this.player().getBoundingBox().inflate(30.0), z -> z.getHealth() >= z.getMaxHealth()).size()
+		);
+	}
+
+	private void use() {
+		this.context.getInput().pressKey(options -> options.keyUse);
+		this.context.waitTicks(2);
+	}
+
+	private void look(final float yaw, final float pitch) {
+		this.context.runOnClient(client -> {
+			client.player.setYRot(yaw);
+			client.player.setXRot(pitch);
+		});
+		this.context.waitTicks(2);
+	}
+
+	private double y() {
+		return this.context.computeOnClient(client -> client.player.getY());
+	}
+
+	private double peak(final int ticks) {
+		double peak = this.y();
+		for (int i = 0; i < ticks; i++) {
+			this.context.waitTick();
+			peak = Math.max(peak, this.y());
+		}
+
+		return peak;
+	}
+
+	private ServerPlayer player() {
+		return this.world.getConnection().getServerPlayer();
+	}
+
+	private void command(final String command) {
+		this.world.getServer().runCommand(command);
+	}
+
+	private void shot(final String name) {
+		this.context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1280, 720));
+	}
+
+	private static void check(final boolean condition, final String message) {
+		if (!condition) {
+			throw new AssertionError(message);
+		}
+	}
+}

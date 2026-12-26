@@ -1,0 +1,20 @@
+{
+	"parent": "gravitygauntlet:surf",
+	"display": {
+		"icon": {
+			"id": "minecraft:saddle"
+		},
+		"title": {
+			"translate": "advancements.gravitygauntlet.tandem.title"
+		},
+		"description": {
+			"translate": "advancements.gravitygauntlet.tandem.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}
