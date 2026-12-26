@@ -41,6 +41,7 @@ public final class Rider {
 	private final Deque<Ack> acks = new ArrayDeque<>();
 	private int level;
 	private int ticks;
+	private Vec3 last = Vec3.ZERO;
 
 	/** Their own things. The real items never move; the friend's inventory just points at the body's for a while. */
 	private record Before(ServerLevel level, Vec3 pos, float yaw, float pitch, GameType mode, boolean flying, float health, float absorption, int air, FoodData food,
@@ -135,9 +136,14 @@ public final class Rider {
 
 	/** Keeps the seat at the body's eyes, in whatever world the body is in. */
 	private void follow(ServerPlayer body) {
-		double x = body.getX();
-		double y = body.getEyeY() - player.getEyeHeight() + SEAT_HEIGHT * player.getScale();
-		double z = body.getZ();
+		// The body's own game reports where it is, and those reports bunch up: nothing one tick, two steps the next.
+		// Halfway between the last two is even again, and only half a tick behind.
+		Vec3 now = new Vec3(body.getX(), body.getEyeY(), body.getZ());
+		Vec3 at = now.distanceToSqr(last) < 16 ? now.lerp(last, 0.5) : now;
+		last = now;
+		double x = at.x;
+		double y = at.y - player.getEyeHeight() + SEAT_HEIGHT * player.getScale();
+		double z = at.z;
 		if (player.level() != body.level()) {
 			unseat();
 			player.teleportTo(body.level(), x, y, z, Set.of(), body.getYRot(), body.getXRot(), true);

@@ -43,7 +43,7 @@ public class FriendCheck implements FabricClientGameTest {
 			}
 			server.runOnServer(s -> {
 				s.setUsesAuthentication(false);
-				s.publishServer(MinecraftServer.MultiplayerScope.LAN, false, Integer.parseInt(System.getenv("PORT")));
+				s.publishServer(MinecraftServer.MultiplayerScope.LAN, false, Integer.parseInt(System.getenv("HOST_PORT")));
 				s.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL);
 			});
 			System.out.println("[check] waiting for the friend");
@@ -70,7 +70,10 @@ public class FriendCheck implements FabricClientGameTest {
 				settings.switchSeconds = Settings.NEVER;
 				Game.current().settings(settings);
 			});
-			if (SCREEN_2 == null) {
+			if ("1".equals(System.getenv("SMOOTH"))) {
+				smooth();
+				chaos();
+			} else if (SCREEN_2 == null) {
 				friendIsBrain();
 				chestsAndFights();
 				friendIsBody();
@@ -92,6 +95,145 @@ public class FriendCheck implements FabricClientGameTest {
 
 	private static ServerPlayer friend(MinecraftServer s) {
 		return s.getPlayerList().getPlayers().stream().filter(p -> p.getPlainTextName().equals("Friend")).findFirst().orElseThrow();
+	}
+
+	private void number(String what, String value) {
+		System.out.println("[check] measured: " + what + ": " + value);
+	}
+
+	/** Changes between neighbours. */
+	private static double[] steps(double[] values) {
+		double[] out = new double[values.length - 1];
+		for (int i = 0; i < out.length; i++) {
+			out[i] = values[i + 1] - values[i];
+			if (Math.abs(out[i]) > 180) {
+				out[i] = net.minecraft.util.Mth.wrapDegrees(out[i]);
+			}
+		}
+		return out;
+	}
+
+	private double[] sample(int ticks, Function<MinecraftServer, Double> value, Runnable each) {
+		double[] out = new double[ticks];
+		for (int i = 0; i < ticks; i++) {
+			each.run();
+			context.waitTick();
+			out[i] = server.computeOnServer(value::apply);
+		}
+		return out;
+	}
+
+	private static String about(double[] v) {
+		var s = java.util.Arrays.stream(v).summaryStatistics();
+		return String.format("lowest %.2f, average %.2f, highest %.2f", s.getMin(), s.getAverage(), s.getMax());
+	}
+
+	private void smooth() {
+		number("friend's ping", server.computeOnServer(s -> friend(s).connection.latency()) + " ms");
+		server.runOnServer(s -> {
+			Game.current().deal(1, 0);
+			host(s).teleportTo(s.overworld(), 0.5, 100, -18.5, java.util.Set.of(), 0, 0, true);
+		});
+		context.waitTicks(40);
+		// Walking.
+		press("keydown", "w");
+		context.waitTicks(20);
+		double[] bodyAt = new double[100];
+		int[] n = {0};
+		double[] walk = steps(sample(100, s -> {
+			bodyAt[n[0]++] = host(s).getZ();
+			return friend(s).getVehicle().getZ();
+		}, () -> { }));
+		press("keyup", "w");
+		double[] raw = steps(bodyAt);
+		number("body's reports, blocks per tick", about(raw) + ", uneven " + java.util.Arrays.stream(raw).filter(d -> d < 0.18 || d > 0.25).count() + " of " + raw.length);
+		number("friend's camera, blocks per tick", about(walk) + ", uneven " + java.util.Arrays.stream(walk).filter(d -> d < 0.18 || d > 0.25).count() + " of " + walk.length);
+		// A normal step is 0.216. Half a step out now and then can't be avoided without adding delay. A freeze or a double step can.
+		expect("the friend's camera never freezes or jumps", s -> java.util.Arrays.stream(walk).allMatch(d -> d > 0.1 && d < 0.33));
+		long[] took = new long[6];
+		for (int i = 0; i < took.length; i++) {
+			context.waitTicks(40);
+			double still = server.computeOnServer(s -> host(s).getZ());
+			long start = System.nanoTime();
+			press("keydown", i % 2 == 0 ? "s" : "w");
+			while (System.nanoTime() - start < 2_000_000_000L && Math.abs(server.computeOnServer(s -> host(s).getZ()) - still) < 0.001) {
+				context.waitTick();
+			}
+			took[i] = (System.nanoTime() - start) / 1_000_000;
+			press("keyup", i % 2 == 0 ? "s" : "w");
+		}
+		number("milliseconds from a friend's key to the body moving", java.util.Arrays.toString(took));
+		long before = System.nanoTime();
+		context.waitTicks(40);
+		number("milliseconds per tick", String.valueOf((System.nanoTime() - before) / 40_000_000));
+		// The host turns, the friend watches.
+		context.waitTicks(20);
+		double[] seen = steps(sample(60, s -> (double) friend(s).getYRot(), () -> context.getInput().moveCursor(30, 0)));
+		double[] settled = java.util.Arrays.copyOfRange(seen, 15, seen.length);
+		number("friend's view turning, degrees per tick", about(settled));
+		expect("the friend's view never jerks back", s -> java.util.Arrays.stream(settled).allMatch(d -> d > -0.5));
+		context.waitTicks(20);
+		expect("both end up looking the same way", s -> Math.abs(net.minecraft.util.Mth.wrapDegrees(friend(s).getYRot() - host(s).getYRot())) < 1);
+		// The friend turns, the body follows.
+		server.runOnServer(s -> Game.current().deal(0, 1));
+		context.waitTicks(30);
+		press("mousemove_relative", "5", "0");
+		double[] body = steps(sample(40, s -> (double) host(s).getYRot(), () -> press("mousemove_relative", "20", "0")));
+		double[] turning = java.util.Arrays.copyOfRange(body, 12, body.length);
+		number("body turning, degrees per tick", about(turning));
+		expect("the body's head never jerks back", s -> java.util.Arrays.stream(turning).allMatch(d -> d > -0.5));
+		// Mining a whole stack of blocks without letting go.
+		server.runCommand("fill -2 95 -2 2 99 2 dirt");
+		server.runOnServer(s -> host(s).teleportTo(s.overworld(), 0.5, 100, 0.5, java.util.Set.of(), 0, 0, true));
+		press("mousemove_relative", "0", "3000");
+		context.waitTicks(20);
+		press("mousedown", "1");
+		until("four blocks mined in one hold", 160, s -> s.overworld().getBlockState(new BlockPos(0, 96, 0)).isAir());
+		press("mouseup", "1");
+		context.waitTicks(20);
+		double tick = server.computeOnServer(s -> s.getAverageTickTimeNanos() / 1.0E6);
+		number("server work per tick", String.format("%.1f ms of 50", tick));
+		expect("the world keeps full speed", s -> tick < 40);
+	}
+
+	/** Every extra on, quick swaps, and keys mashed the whole time. */
+	private void chaos() {
+		server.runCommand("fill -20 95 -20 20 99 20 stone");
+		server.runCommand("fill -20 100 -20 20 103 20 glass outline");
+		server.runCommand("clear @a");
+		server.runCommand("effect give @a[limit=2] resistance infinite 4 true");
+		java.util.concurrent.atomic.AtomicInteger rounds = new java.util.concurrent.atomic.AtomicInteger();
+		server.runOnServer(s -> {
+			host(s).teleportTo(s.overworld(), 0.5, 100, 0.5, java.util.Set.of(), 0, 0, true);
+			host(s).getInventory().setItem(8, Items.GOLD_INGOT.getDefaultInstance().copyWithCount(5));
+			Settings all = new Settings();
+			all.extras.addAll(List.of(Extra.values()));
+			all.often = Settings.Often.CONSTANT;
+			all.switchSeconds = 30;
+			all.randomTiming = true;
+			Game.current().settings(all);
+		});
+		String[] keys = {"w", "space", "a", "e", "Escape", "d", "3", "s", "q", "5"};
+		for (int i = 0; i < 40; i++) {
+			String key = keys[i % keys.length];
+			press("keydown", key);
+			press("click", i % 2 == 0 ? "1" : "3");
+			context.waitTicks(8);
+			press("keyup", key);
+			if (i % 13 == 12) {
+				server.runOnServer(s -> Game.current().swap("Everyone swap!"));
+				rounds.incrementAndGet();
+			}
+		}
+		expect("the game is still going after " + rounds + " swaps", s -> Game.current() != null && !Game.current().frozen());
+		expect("the friend is still aboard", s -> friend(s).getVehicle() instanceof Seat && friend(s).getEyePosition().distanceTo(host(s).getEyePosition()) < 1.5);
+		shot("chaos");
+		context.takeScreenshot("chaos");
+		server.runOnServer(s -> Game.current().stop("Done"));
+		context.waitTicks(20);
+		expect("the friend still has exactly their diamond", s -> friend(s).getInventory().getItem(0).is(Items.DIAMOND) && friend(s).getInventory().countItem(Items.GOLD_INGOT) == 0);
+		number("friend's things afterwards", server.computeOnServer(s -> friend(s).getInventory().getItem(0).toString()));
+		expect("nobody is left behind or resized", s -> !friend(s).isPassenger() && host(s).getScale() == 1);
 	}
 
 	private static ServerPlayer second(MinecraftServer s) {

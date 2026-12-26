@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Hosts a world with the mod, joins it with a completely unmodified Minecraft, and presses real keys in that window.
 # FRIENDS=2 joins two of them. FRIEND_MOD=1 joins with the mod instead (from a second copy of this folder, $COPY).
+# LAG="50 25" adds 50 ms each way plus up to 25 ms of unevenness. SMOOTH=1 measures smoothness and tries every extra.
 # Needs Java 25, xvfb, xdotool, ImageMagick, and an unmodified client in $MC: c.jar, cp (its classpath) and assets/.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -24,7 +25,11 @@ tutorialStep:none
 soundCategory_master:0.0
 rawMouseInput:false
 O
-export PORT=$((25500 + D))
+export PORT=$((25500 + D)) HOST_PORT=$((25500 + D)) SMOOTH="${SMOOTH:-0}"
+if [ -n "${LAG:-}" ]; then
+	HOST_PORT=$((PORT + 1000))
+	python3 -I tools/lag.py $PORT $HOST_PORT $LAG &
+fi
 Xvfb $FRIEND_DISPLAY -screen 0 854x480x24 >/dev/null 2>&1 &
 if [ "${FRIENDS:-1}" = 2 ]; then
 	export FRIEND_2_DISPLAY=:$((D + 1))
