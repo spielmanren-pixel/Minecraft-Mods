@@ -749,7 +749,7 @@ public class GravityGameTest {
 
 	@GameTest(padding = 24, maxTicks = 80)
 	public void holdingZipWindsItUp(final GameTestHelper helper) {
-		helper.assertTrue(Moves.reach(0) == 48.0 && Moves.reach(30) > 150.0 && Moves.reach(125) > 20000.0, "it does not get further");
+		helper.assertTrue(Moves.reach(0) == 48.0 && Moves.reach(30) > 150.0 && Moves.reach(125) == 1000.0, "wrong distances");
 		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
 		player.setXRot(-80.0F);
 		press(player, Net.Button.ZIP_CHARGE);
@@ -1024,5 +1024,24 @@ public class GravityGameTest {
 			helper.assertTrue(player.getDeltaMovement().z < -1.5, "not pushed back: " + player.getDeltaMovement());
 			done(helper, player);
 		});
+	}
+
+	/** When the server falls behind, the black hole has to wait for it on screen as well. */
+	@GameTest
+	public void aBlackHoleNeverVanishesBeforeItIsDone(final GameTestHelper helper) {
+		Singularity hole = new Singularity(Gravity.SINGULARITY, helper.getLevel());
+		for (int age = 1; age <= 60; age++) {
+			hole.follow(age);
+		}
+
+		helper.assertTrue(hole.age(1.0F) == 60.0F, "out of step at " + hole.age(1.0F));
+		for (int i = 0; i < 200; i++) {
+			hole.follow(60);
+		}
+
+		helper.assertTrue(hole.age(1.0F) < 65.0F, "ran ahead to " + hole.age(1.0F) + " of a server that is stuck at 60");
+		hole.follow(100);
+		helper.assertTrue(hole.age(1.0F) == 100.0F, "did not catch up: " + hole.age(1.0F));
+		helper.succeed();
 	}
 }

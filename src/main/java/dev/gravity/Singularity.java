@@ -1,9 +1,13 @@
 package dev.gravity;
 
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -33,11 +38,24 @@ public class Singularity extends Entity {
 	private static final double RADIUS = 22.0;
 	/** Other players get a fair chance to run. */
 	private static final double PLAYER_RADIUS = 12.0;
-	private static final int MAX_DEBRIS = 42;
+	private static final int MAX_DEBRIS = 28;
 	/** Everything short of obsidian. Containers are always spared. */
 	private static final float APPETITE = 30.0F;
 	private static final double MAX_CRATER = 13.5;
-	private static final int BITES_PER_TICK = 70;
+	/** It bites in gulps. Changing the same chunks every single tick would keep clients redrawing them without ever getting to show the result. */
+	private static final int GULP_TICKS = 6;
+	private static final int BITES_PER_GULP = 700;
+	/** The part of its life by which the whole crater is there, so that nothing is left to catch up on when it goes. */
+	private static final float FULL_AT = 0.85F;
+	/** No neighbour updates and no drops while eating. What is left standing hears about it once, at the end. */
+	private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+	private static final int WAKES_PER_TICK = 90;
+	/** The server's idea of its age. Clients follow it, so a busy server never leaves an invisible black hole still eating. */
+	private static final EntityDataAccessor<Integer> AGE = SynchedEntityData.defineId(Singularity.class, EntityDataSerializers.INT);
+	private static final int LEEWAY = 2;
+	private int shownAge;
+	private int lastShownAge;
+	private final LongLinkedOpenHashSet rim = new LongLinkedOpenHashSet();
 	private final List<Bite> meal = new ArrayList<>();
 	private int eaten;
 	private final List<GravityBlock> debris = new ArrayList<>();
@@ -79,8 +97,11 @@ public class Singularity extends Entity {
 	public void tick() {
 		super.tick();
 		if (!(this.level() instanceof ServerLevel level)) {
+			this.follow(this.entityData.get(AGE));
 			return;
 		}
+
+		this.entityData.set(AGE, this.tickCount);
 
 		if (this.owner == null || this.owner.isRemoved() || this.owner.level() != level) {
 			this.scatter(level, false);
@@ -101,12 +122,25 @@ public class Singularity extends Entity {
 		this.pull(level);
 		if (this.tickCount < LIFETIME - COLLAPSE_TICKS) {
 			this.devour(level);
+		} else {
+			this.wake(level, WAKES_PER_TICK);
 		}
 
 		this.swirl();
 		if (this.tickCount % 10 == 0) {
 			Gravity.sound(level, this.position(), SoundEvents.WARDEN_HEARTBEAT, 2.0F, 0.5F + this.tickCount * 0.008F);
 		}
+	}
+
+	/** Counts along by itself so that it moves smoothly, but never runs ahead of the server. */
+	public void follow(final int age) {
+		this.lastShownAge = this.shownAge;
+		this.shownAge = this.shownAge < age - LEEWAY * 2 ? age : Math.max(this.shownAge, Math.min(this.shownAge + 1, age + LEEWAY));
+	}
+
+	/** How old it should look. */
+	public float age(final float partialTicks) {
+		return this.lastShownAge + (this.shownAge - this.lastShownAge) * partialTicks;
 	}
 
 	private void pull(final ServerLevel level) {
@@ -160,21 +194,44 @@ public class Singularity extends Entity {
 		}
 
 		float progress = (float)(this.tickCount - FLIGHT_TICKS) / (LIFETIME - COLLAPSE_TICKS - FLIGHT_TICKS);
-		double radius = Math.min(MAX_CRATER, 7.0 + Mastery.level(this.owner) * 0.35 + this.fed * 0.3) * Math.sqrt(progress);
+		if (this.tickCount % GULP_TICKS != 0) {
+			return;
+		}
+
+		double radius = Math.min(MAX_CRATER, 7.0 + Mastery.level(this.owner) * 0.35 + this.fed * 0.3) * Math.sqrt(Math.min(1.0F, progress / FULL_AT));
 		int bites = 0;
-		while (this.eaten < this.meal.size() && this.meal.get(this.eaten).distance <= radius && bites < BITES_PER_TICK) {
+		while (this.eaten < this.meal.size() && this.meal.get(this.eaten).distance <= radius && bites < BITES_PER_GULP) {
 			BlockPos pos = this.meal.get(this.eaten++).pos;
 			BlockState state = level.getBlockState(pos);
 			if (state.isAir() || !GravityBlock.canLift(this.owner, pos, state, APPETITE)) {
 				continue;
 			}
 
-			if (++bites % 9 == 1 && this.debris.size() < MAX_DEBRIS) {
+			if (++bites % 14 == 1 && this.debris.size() < MAX_DEBRIS) {
 				GravityBlock block = GravityBlock.lift(level, pos, state);
 				block.capture(this.owner);
 				this.debris.add(block);
 			} else {
-				level.setBlockAndUpdate(pos, state.getFluidState().createLegacyBlock());
+				level.setBlock(pos, state.getFluidState().createLegacyBlock(), QUIETLY);
+			}
+
+			this.rim.remove(pos.asLong());
+			for (Direction side : Direction.values()) {
+				BlockPos next = pos.relative(side);
+				if (!level.getBlockState(next).isAir()) {
+					this.rim.add(next.asLong());
+				}
+			}
+		}
+	}
+
+	/** Lets sand fall, water flow and flowers pop off around the finished crater, a few at a time. */
+	private void wake(final ServerLevel level, final int most) {
+		for (int i = 0; i < most && !this.rim.isEmpty(); i++) {
+			BlockPos pos = BlockPos.of(this.rim.removeFirstLong());
+			BlockState state = level.getBlockState(pos);
+			if (!state.isAir()) {
+				Block.updateOrDestroy(state, Block.updateFromNeighbourShapes(state, level, pos), level, pos, Block.UPDATE_ALL);
 			}
 		}
 	}
@@ -197,6 +254,7 @@ public class Singularity extends Entity {
 
 	private void scatter(final ServerLevel level, final boolean violently) {
 		this.discard();
+		this.wake(level, Integer.MAX_VALUE);
 		for (GravityBlock block : this.debris) {
 			if (!block.isRemoved()) {
 				Vec3 out = block.center().subtract(this.position()).normalize();
@@ -222,6 +280,7 @@ public class Singularity extends Entity {
 
 	@Override
 	protected void defineSynchedData(final SynchedEntityData.Builder data) {
+		data.define(AGE, 0);
 	}
 
 	@Override

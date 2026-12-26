@@ -24,7 +24,7 @@ final class Ground {
 	private static final List<Wave> WAVES = new ArrayList<>();
 	private static final List<Chunk> CHUNKS = new ArrayList<>();
 	private static final List<Morsel> MORSELS = new ArrayList<>();
-	private static final int MAX_MORSELS = 44;
+	private static final int MAX_MORSELS = 28;
 	private static final double MORSEL_SECONDS = 1.1;
 	private static long lastMorsel;
 	private static final RandomSource RANDOM = RandomSource.create();
@@ -50,7 +50,7 @@ final class Ground {
 
 	/** Scraps of whatever is around a black hole, streaming into it. */
 	static void feed(final ClientLevel level, final Vec3 hole, final double reach, final long now) {
-		if (now - lastMorsel < 24_000_000L || MORSELS.size() >= MAX_MORSELS) {
+		if (now - lastMorsel < 38_000_000L || MORSELS.size() >= MAX_MORSELS) {
 			return;
 		}
 

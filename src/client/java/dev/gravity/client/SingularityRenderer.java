@@ -29,6 +29,7 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 	private static final int HOT = 0xFFF1D0;
 	private static final int WARM = 0xFF9A3C;
 	private static final int COLD = 0x7A2BFF;
+	private static final int[] DISC = disc();
 
 	public SingularityRenderer(final EntityRendererProvider.Context context) {
 		super(context);
@@ -109,7 +110,9 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 					Vec3 from = pole.scale(near * side);
 					Vec3 to = pole.scale((near + 1.25) * side);
 					glow.ribbon(from, to, state.eye, 0.32 * pulse, 0.32 * pulse, Glow.color(0x7A3BFF, 0.7F * dim), Glow.color(0x7A3BFF, 0.7F * next));
-					glow.ribbon(from, to, state.eye, 0.09, 0.09, Glow.color(0xFFFFFF, 0.9F * dim), Glow.color(0xFFFFFF, 0.9F * next));
+					// A little nearer than the glow around it, or the two fight over the same pixels.
+					Vec3 nearer = state.eye.subtract(from).normalize().scale(0.12);
+					glow.ribbon(from.add(nearer), to.add(nearer), state.eye, 0.09, 0.09, Glow.color(0xFFFFFF, 0.9F * dim), Glow.color(0xFFFFFF, 0.9F * next));
 				}
 			}
 
@@ -133,12 +136,22 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 		super.submit(state, poseStack, collector, camera);
 	}
 
+	/** From white hot at the inside to violet at the rim. */
+	private static int[] disc() {
+		int[] colors = new int[BANDS + 1];
+		for (int band = 0; band <= BANDS; band++) {
+			float out = (float)band / BANDS;
+			colors[band] = 0xFFFFFF & (out < 0.4F ? ARGB.srgbLerp(out / 0.4F, 0xFF000000 | HOT, 0xFF000000 | WARM) : ARGB.srgbLerp((out - 0.4F) / 0.6F, 0xFF000000 | WARM, 0xFF000000 | COLD));
+		}
+
+		return colors;
+	}
+
 	/** Two bright arms on a disc that cools towards its rim. */
 	private static int heat(final int band, final double angle) {
 		float out = (float)band / BANDS;
 		float arms = 0.55F + 0.45F * (float)Math.sin(angle * 2.0 + band * 0.9) * (0.7F + 0.3F * (float)Math.sin(angle * 5.0));
-		int rgb = out < 0.4F ? ARGB.srgbLerp(out / 0.4F, 0xFF000000 | HOT, 0xFF000000 | WARM) : ARGB.srgbLerp((out - 0.4F) / 0.6F, 0xFF000000 | WARM, 0xFF000000 | COLD);
-		return Glow.color(rgb & 0xFFFFFF, arms * (1.0F - out) * 0.95F);
+		return Glow.color(DISC[band], arms * (1.0F - out) * 0.95F);
 	}
 
 	private static void corner(final VertexConsumer buffer, final PoseStack.Pose pose, final int x, final int y, final float u, final float v) {
@@ -160,16 +173,17 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 		super.extractRenderState(entity, state, partialTicks);
 		state.age = entity.tickCount + partialTicks;
 		// Swells open with a little overshoot, breathes, then falls in on itself.
-		float open = Math.clamp(state.age / 18.0F, 0.0F, 1.0F);
+		float life = entity.age(partialTicks);
+		float open = Math.clamp(life / 18.0F, 0.0F, 1.0F);
 		float swell = 1.0F + 2.2F * (float)Math.pow(open - 1.0F, 3.0) + 1.2F * (open - 1.0F) * (open - 1.0F);
-		float left = Math.clamp((Singularity.LIFETIME - state.age) / Singularity.COLLAPSE_TICKS, 0.0F, 1.0F);
-		state.size = Math.max(0.0F, swell) * (1.0F + 0.04F * Mth.sin(state.age * 0.35F)) * (left * left * (3.0F - 2.0F * left)) * 1.35F * Singularity.growth(state.age);
+		float left = Math.clamp((Singularity.LIFETIME - life) / Singularity.COLLAPSE_TICKS, 0.0F, 1.0F);
+		state.size = Math.max(0.0F, swell) * (1.0F + 0.04F * Mth.sin(state.age * 0.35F)) * (left * left * (3.0F - 2.0F * left)) * 1.35F * Singularity.growth(life);
 		Vec3 at = entity.getPosition(partialTicks);
 		LocalPlayer player = Minecraft.getInstance().player;
 		state.eye = player == null || state.size < 0.01F ? new Vec3(0.0, 0.0, 9.0) : Minecraft.getInstance().gameRenderer.mainCamera().position().subtract(at).scale(1.0 / state.size);
-		if (player != null && state.age > 14.0F && left >= 1.0F) {
-			Ground.feed((ClientLevel)entity.level(), at, 6.0 + 4.5 * Singularity.growth(state.age), System.nanoTime());
-			CameraFeel.shake((0.12F + 0.14F * Singularity.growth(state.age)) * (float)Math.max(0.0, 1.0 - player.position().distanceTo(at) / 34.0));
+		if (player != null && life > 14.0F && left >= 1.0F) {
+			Ground.feed((ClientLevel)entity.level(), at, 6.0 + 4.5 * Singularity.growth(life), System.nanoTime());
+			CameraFeel.shake((0.12F + 0.14F * Singularity.growth(life)) * (float)Math.max(0.0, 1.0 - player.position().distanceTo(at) / 34.0));
 		}
 	}
 

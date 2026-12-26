@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.monster.zombie.Zombie;
@@ -50,6 +51,7 @@ public class GravityClientGameTest implements FabricClientGameTest {
 			this.zip();
 			this.meteor();
 			this.singularity();
+			this.craterKeepsUp();
 		}
 	}
 
@@ -372,6 +374,93 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.context.getInput().releaseKey(options -> options.keyAttack);
 		this.frameTime("a meteor crater");
 		this.context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	/** The hole has to show up while the black hole is eating it, not once it is gone. */
+	private void craterKeepsUp() {
+		this.reset();
+		this.command("gamemode creative @a");
+		this.command("time set noon");
+		this.command("fill -18 -60 -6 18 -46 30 stone");
+		this.command("fill -18 -45 -6 18 -45 30 grass_block");
+		this.command("fill -18 -44 -6 18 -30 30 air");
+		// The kind of ground that is hard work: things that fall, flow, pop off and wander about.
+		this.command("fill -18 -52 -6 18 -50 30 gravel");
+		this.command("fill -18 -47 4 -4 -45 30 sand");
+		this.command("fill 5 -47 8 12 -45 20 water");
+		this.command("fill -3 -44 -2 4 -44 30 short_grass");
+		for (int i = 0; i < 40; i++) {
+			this.command("summon zombie " + (i % 8 * 3 - 10) + " -44 " + (18 + i / 8 * 2) + " {equipment:{head:{id:\"minecraft:iron_helmet\"}}}");
+		}
+
+		this.command("tp @p 0.5 -44 -4.5 0 12");
+		this.context.waitTicks(40);
+		List<Long> sections = this.context.computeOnClient(client -> client.levelRenderer.viewArea() == null ? List.<Long>of() : java.util.stream.Stream.of(new BlockPos(0, -46, 12), new BlockPos(-3, -46, 12), new BlockPos(0, -46, 17), new BlockPos(-3, -46, 17), new BlockPos(0, -50, 12), new BlockPos(-3, -50, 12)).map(p -> net.minecraft.core.SectionPos.asLong(p)).distinct().toList());
+		java.util.Map<Long, Object> meshes = new java.util.HashMap<>();
+		java.util.Map<Long, Integer> pending = new java.util.HashMap<>();
+		java.util.Map<Long, Integer> blocks = new java.util.HashMap<>();
+		this.context.getInput().pressKey(InputConstants.KEY_H);
+		int worst = 0;
+		int gone = -1;
+		double slowest = 0.0;
+		double frames = 0.0;
+		double busy = 0.0;
+		double longest = 0.0;
+		StringBuilder log = new StringBuilder();
+		for (int i = 0; i < 230; i++) {
+			this.context.waitTick();
+			double frame = this.context.computeOnClient(client -> client.getFrameTimeNs() / 1.0E6);
+			frames += frame;
+			longest = Math.max(longest, frame);
+			double tick = this.world.getServer().computeOnServer(server -> server.getTickTimesNanos()[(server.getTickCount() + 99) % 100] / 1.0E6);
+			slowest = Math.max(slowest, tick);
+			if (tick > 15.0) {
+				log.append(String.format(" [%d: %.0f ms]", i, tick));
+			}
+
+			busy += tick;
+			boolean alive = this.context.computeOnClient(client -> client.level.getEntitiesOfClass(dev.gravity.Singularity.class, client.player.getBoundingBox().inflate(64.0)).size() > 0);
+			if (!alive && i > 30 && gone < 0) {
+				gone = i;
+			}
+
+			for (long section : sections) {
+				int solid = this.context.computeOnClient(client -> {
+					int count = 0;
+					BlockPos from = net.minecraft.core.SectionPos.of(section).origin();
+					for (BlockPos pos : BlockPos.betweenClosed(from, from.offset(15, 15, 15))) {
+						count += client.level.getBlockState(pos).isAir() ? 0 : 1;
+					}
+
+					return count;
+				});
+				Object mesh = this.context.computeOnClient(client -> client.levelRenderer.viewArea().getRenderSectionAt(net.minecraft.core.SectionPos.of(section).center()).getSectionMesh());
+				if (mesh != meshes.put(section, mesh)) {
+					pending.put(section, 0);
+				} else if (pending.getOrDefault(section, 0) > 0) {
+					pending.merge(section, 1, Integer::sum);
+				}
+
+				Integer before = blocks.put(section, solid);
+				if (before != null && before != solid && pending.getOrDefault(section, 0) == 0) {
+					pending.put(section, 1);
+				}
+
+				worst = Math.max(worst, pending.getOrDefault(section, 0));
+			}
+
+			if (i % 15 == 0) {
+				log.append(' ').append(i).append(':').append(blocks.values().stream().mapToInt(Integer::intValue).sum());
+			}
+
+			if (i == 120 || i == 165) {
+				this.shot("crater_" + i);
+			}
+		}
+
+		check(gone > 0 && worst <= 10, "drawing fell " + worst + " ticks behind, gone at " + gone);
+		this.shot("crater_after");
+		System.out.printf("[gravity] crater: gone at %d, drawing at most %d ticks behind, server %.1f ms a tick and %.0f at worst, frames %.1f ms, longest %.0f ms, blocks%s%n", gone, worst, busy / 230, slowest, frames / 230, longest, log);
 	}
 
 	private void singularity() {

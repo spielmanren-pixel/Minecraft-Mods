@@ -72,7 +72,7 @@ final class Hud {
 	/** From 0 to 1, how far the zip is wound up. */
 	static float wound() {
 		int ticks = GravityClient.zipHeldFor();
-		return ticks < 0 || Moves.isTap(ticks) ? 0.0F : (float)Math.clamp(Math.log(Moves.reach(ticks) / 48.0) / Math.log(30000.0 / 48.0), 0.0, 1.0);
+		return ticks < 0 || Moves.isTap(ticks) ? 0.0F : (float)Math.clamp(Math.log(Moves.reach(ticks) / 48.0) / Math.log(Moves.MAX_REACH / 48.0), 0.0, 1.0);
 	}
 
 	/** A ring closing around the crosshair, and how many blocks that is. */
@@ -92,9 +92,7 @@ final class Hud {
 			graphics.fill(x, y, x + 1, y + 1, i < full * dots ? fade(color, 1.0F) : fade(0x000000, 0.35F));
 		}
 
-		double reach = Moves.reach(ticks);
-		String blocks = reach < 1000.0 ? Integer.toString((int)reach) : String.format(Locale.ROOT, "%.1fk", reach / 1000.0);
-		graphics.text(font, blocks, middle + 16, center - 4, fade(color, 1.0F));
+		graphics.text(font, Integer.toString((int)Moves.reach(ticks)), middle + 16, center - 4, fade(color, 1.0F));
 	}
 
 	static void render(final GuiGraphicsExtractor graphics) {

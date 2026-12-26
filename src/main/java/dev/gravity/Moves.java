@@ -51,7 +51,7 @@ public final class Moves {
 	private static final double TAP_REACH = 48.0;
 	/** Holding for this much longer doubles the distance. */
 	private static final double DOUBLING_TICKS = 13.0;
-	private static final double MAX_REACH = 30000.0;
+	public static final double MAX_REACH = 1000.0;
 	public static final double PREY_REACH = 160.0;
 	/** Smashes get harder between these two speeds. */
 	private static final double SOFT_SMASH = 0.9;
@@ -360,8 +360,8 @@ public final class Moves {
 		if (this.charged >= 0) {
 			if (!GauntletItem.isHolding(player) || !player.isAlive()) {
 				this.uncharge(player);
-			} else if (++this.charged % 10 == 0 && this.charged <= 120) {
-				Gravity.sound(player.level(), player.position(), SoundEvents.NOTE_BLOCK_CHIME, 0.5F, 0.6F + this.charged * 0.011F);
+			} else if (++this.charged % 10 == 0 && reach(this.charged - 10) < MAX_REACH) {
+				Gravity.sound(player.level(), player.position(), SoundEvents.NOTE_BLOCK_CHIME, 0.5F, 0.6F + this.charged * 0.02F);
 			}
 		}
 
