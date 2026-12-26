@@ -69,7 +69,9 @@ void main() {
         float over = max(r.x, max(r.y, r.z));
         if (over > 1.0) h = m1 + v / over;
         float speed = length(motion * Target.xy);
-        result = mix(h, now, clamp(0.025 + 0.12 * sharpest * sharpest + 0.004 * min(speed, 20.0), 0.0, 1.0));
+        // Things that move by themselves have no history worth keeping.
+        float lost = smoothstep(1.3, 3.5, over) * 0.45;
+        result = mix(h, now, clamp(max(0.025 + 0.12 * sharpest * sharpest + 0.004 * min(speed, 20.0), lost), 0.0, 1.0));
     }
     fragColor = vec4(expand(result), 1.0);
 }

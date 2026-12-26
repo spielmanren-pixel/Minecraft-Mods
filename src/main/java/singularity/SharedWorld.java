@@ -99,7 +99,7 @@ final class SharedWorld {
 			}
 			case Net.Act.BELL -> {
 				// Only the next bell answers, and only between fights.
-				if (act.target() > 2 || progress.stage != act.target() * 2) return;
+				if (act.target() > 2 || progress.stage != act.target() * 2 || !story.calm(canyon.join().bell(act.target()), act.target() == 1)) return;
 				advance(server, progress.stage + 1);
 				return;
 			}
@@ -109,11 +109,12 @@ final class SharedWorld {
 				broadcast(server, sync(), null);
 			}
 			case Net.Act.HIT -> {
-				story.hit(act.target(), new Vector3f(act.d(), act.e(), act.f()));
+				story.hit(act.target(), new Vector3f(act.d(), act.e(), act.f()), act.a() > 1);
 				return;
 			}
 			case Net.Act.SAC -> {
 				story.sac(act.target());
+				if (act.a() > 1) story.sac(act.target());
 				return;
 			}
 			case Net.Act.HURT -> {

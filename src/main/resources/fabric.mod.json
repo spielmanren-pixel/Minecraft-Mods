@@ -3,7 +3,7 @@
   "id": "singularity",
   "version": "${version}",
   "name": "Singularity",
-  "description": "Create a new world and wake up in a completely different game.",
+  "description": "New worlds become a canyon under a black hole, with three bells to ring and things that hear them.",
   "environment": "*",
   "entrypoints": {
     "main": [

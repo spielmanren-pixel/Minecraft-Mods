@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.Minecraft;
 import org.joml.Vector3f;
 import singularity.client.game.Game;
@@ -14,7 +15,9 @@ public final class ExperienceTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		context.getInput().resizeWindow(1280, 720);
+		TestWorldSave save;
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false).create()) {
+			save = world.getWorldSave();
 			context.waitFor(mc -> Game.get() != null && Game.get().clock >= 0, 2400);
 			if (System.getProperty("singularity.part", "").equals("skip")) {
 				jump(context, world, 6);
@@ -40,25 +43,41 @@ public final class ExperienceTest implements FabricClientGameTest {
 				journey(context, world);
 				return;
 			}
+			if (System.getProperty("singularity.part", "").equals("powers")) {
+				skip(context, world);
+				powers(context, world);
+				return;
+			}
 			if (System.getProperty("singularity.part", "").equals("look")) {
 				look(context, world);
 				return;
 			}
-			String shots = System.getProperty("singularity.shots");
-			for (String shot : (shots.isBlank() ? "5,10,16,20,22,25,27,30,34,36.6,38.4,40.5,43" : shots).split(",")) {
-				if (shot.equals("none")) break;
-				float at = Float.parseFloat(shot);
-				jump(context, world, Math.max(0, at - 0.6f));
-				context.waitTicks(12);
-				context.takeScreenshot("opening_" + shot);
+			if (System.getProperty("singularity.part", "").equals("ending")) {
+				skip(context, world);
+				ending(context, world);
+				stage(context, world, 3);
+				context.waitTicks(10);
+			} else {
+				String shots = System.getProperty("singularity.shots");
+				for (String shot : (shots.isBlank() ? "5,10,16,20,22,25,27,30,34,36.6,38.4,40.5,43" : shots).split(",")) {
+					if (shot.equals("none")) break;
+					float at = Float.parseFloat(shot);
+					jump(context, world, Math.max(0, at - 0.6f));
+					context.waitTicks(12);
+					context.takeScreenshot("opening_" + shot);
+				}
+				if (System.getProperty("singularity.part", "").equals("opening")) return;
+				jump(context, world, 43.8f);
+				context.waitFor(mc -> Game.get().playing(), 100);
+				context.waitTicks(50);
+				context.takeScreenshot("play_start");
+				powers(context, world);
+				ending(context, world);
+				stage(context, world, 3);
+				context.waitTicks(10);
 			}
-			if (System.getProperty("singularity.part", "").equals("opening")) return;
-			jump(context, world, 43.8f);
-			context.waitFor(mc -> Game.get().playing(), 100);
-			context.waitTicks(50);
-			context.takeScreenshot("play_start");
-			play(context, world);
 		}
+		reopened(context, save);
 	}
 
 	/** Stands in a few places at a few moments and looks around, for judging the picture. */
@@ -146,8 +165,139 @@ public final class ExperienceTest implements FabricClientGameTest {
 		context.waitFor(mc -> Game.get().playing(), 200);
 	}
 
-	/** Uses every power once with real key presses, then opens the gate and goes through it. */
-	private static void play(ClientGameTestContext context, TestSingleplayerContext world) {
+	private static void stage(ClientGameTestContext context, TestSingleplayerContext world, int stage) {
+		world.getServer().runOnServer(server -> SharedWorld.advance(server, stage));
+		context.waitFor(mc -> Game.get().stage == stage, 100);
+	}
+
+	private static void stand(ClientGameTestContext context, float x, float side, float yaw, float pitch) {
+		context.runOnClient(mc -> {
+			float z = Canyon.centre(x) + side;
+			Game.get().hero.reset(new Vector3f(x, Game.get().canyon.ground(x, 80, z), z));
+			mc.player.setYRot(yaw);
+			mc.player.setXRot(pitch);
+		});
+		context.waitTicks(25);
+	}
+
+	/** Moves, throws, rings the first bell, falls, and uses each power as it is earned, all with real keys. */
+	private static void powers(ClientGameTestContext context, TestSingleplayerContext world) {
+		TestInput in = context.getInput();
+		float startX = context.computeOnClient(mc -> Game.get().hero.figure.pos.x);
+		in.holdKey(o -> o.keyUp);
+		context.waitTicks(30);
+		check(context.computeOnClient(mc -> Game.get().hero.figure.pos.x) > startX + 6, "running moves the figure");
+		in.pressKey(o -> o.keyJump);
+		context.waitTicks(9);
+		in.pressKey(o -> o.keyJump);
+		context.waitTicks(4);
+		in.holdKey(o -> o.keyJump);
+		context.waitTicks(16);
+		check(context.computeOnClient(mc -> Game.get().hero.figure.gliding), "holding jump glides");
+		context.takeScreenshot("glide");
+		in.releaseKey(o -> o.keyJump);
+		in.releaseKey(o -> o.keyUp);
+		context.waitFor(mc -> Game.get().hero.figure.grounded, 200);
+
+		// Powers that are not earned yet stay shut.
+		in.pressKey(o -> o.keyDrop);
+		in.pressKey(o -> o.keySwapOffhand);
+		context.waitTicks(10);
+		check(context.computeOnClient(mc -> Game.get().holeCooldown <= 0 && Game.get().slowCooldown <= 0), "powers are locked at the start");
+
+		// Creatures near the bell keep it quiet; without them it rings.
+		world.getServer().runOnServer(server -> SharedWorld.story.foes.clear());
+		stand(context, 110, 4, -90, 24);
+		world.getServer().runOnServer(server -> {
+			SharedWorld.story.foes.clear();
+			SharedWorld.story.players.values().forEach(p -> p.safe = 60);
+		});
+		context.waitTicks(5);
+		in.pressKey(o -> o.keyUse);
+		context.waitTicks(20);
+		check(context.computeOnClient(mc -> Game.get().hero.figure.holding), "right click lifts stone");
+		context.takeScreenshot("hold");
+		for (int i = 0; i < 4; i++) {
+			context.runOnClient(mc -> aim(mc, Game.get().bellAt(0)));
+			context.waitTicks(3);
+		}
+		in.pressKey(o -> o.keyAttack);
+		context.waitFor(mc -> Game.get().stage == 1, 80);
+		context.waitFor(mc -> !Game.get().foes.all.isEmpty(), 200);
+		context.waitTicks(40);
+		context.takeScreenshot("first_fight");
+
+		// Going down: back at the bell after a few seconds, in one piece.
+		world.getServer().runOnServer(server -> SharedWorld.story.players.keySet().forEach(id -> {
+			SharedWorld.story.players.get(id).safe = 0;
+			SharedWorld.story.players.get(id).health = 1;
+			SharedWorld.story.hurt(id, 1);
+		}));
+		context.waitFor(mc -> Game.get().down() > 0, 40);
+		context.waitTicks(25);
+		context.takeScreenshot("down");
+		context.waitFor(mc -> Game.get().down() <= 0 && Game.get().health() == 5, 300);
+		check(context.computeOnClient(mc -> Game.get().hero.figure.pos.distance(Game.get().canyon.checkpoint(1)) < 12), "a fall ends at the checkpoint");
+
+		stage(context, world, 2);
+		stand(context, 150, 3, -70, 4);
+		in.pressKey(o -> o.keyDrop);
+		context.waitTicks(35);
+		context.takeScreenshot("pit");
+		check(context.computeOnClient(mc -> Game.get().holeCooldown > 0), "the first bell gives the pit");
+		stage(context, world, 4);
+		stand(context, 290, 3, -90, 2);
+		in.pressKey(o -> o.keySwapOffhand);
+		context.waitTicks(20);
+		context.takeScreenshot("slow");
+		check(context.computeOnClient(mc -> Game.get().slowUntil > Game.get().clock), "the second bell gives slow, for everyone");
+		stage(context, world, 6);
+		stand(context, 312, 3, -90, 60);
+		world.getServer().runOnServer(server -> {
+			SharedWorld.story.foes.clear();
+			Vector3f at = new Vector3f(SharedWorld.story.players.values().iterator().next().pos).add(-8, 0, 0);
+			at.y = Canyon.get().ground(at.x, at.y + 8, at.z) + Foe.height(Foe.CRAWLER);
+			Foe f = new Foe(999, Foe.CRAWLER, at);
+			f.go(Foe.STUNNED, 30);
+			SharedWorld.story.foes.add(f);
+		});
+		in.pressKey(o -> o.keyJump);
+		context.waitTicks(9);
+		in.pressKey(o -> o.keyJump);
+		context.waitTicks(7);
+		in.pressKey(o -> o.keyShift);
+		context.waitTicks(9);
+		context.takeScreenshot("slam");
+		context.waitTicks(10);
+		check(world.getServer().computeOnServer(server -> SharedWorld.story.foes.size()) == 0, "the third bell gives the slam, and it reaches a crawler eight metres away");
+	}
+
+	/** Opens the gate and goes through it. */
+	private static void ending(ClientGameTestContext context, TestSingleplayerContext world) {
+		stage(context, world, 8);
+		stand(context, 345, 0, -90, -12);
+		context.waitTicks(105);
+		context.takeScreenshot("gate_open");
+		stand(context, 396, 0, -90, 0);
+		context.waitFor(mc -> Game.get().finale >= 0, 100);
+		for (int at : new int[] {4, 9, 13, 20}) {
+			context.waitFor(mc -> Game.get().clock - Game.get().finale > at, 400);
+			context.takeScreenshot("finale_" + at);
+		}
+		context.waitFor(mc -> Game.get().finale < 0 && Game.get().playing(), 400);
+		check(context.computeOnClient(mc -> Game.get().stage) == 0, "the ending starts the run over");
+	}
+
+	/** Leaves in the middle of a fight and comes back. */
+	private static void reopened(ClientGameTestContext context, TestWorldSave save) {
+		try (TestSingleplayerContext world = save.open()) {
+			context.waitFor(mc -> Game.get() != null && Game.get().clock >= 0, 2400);
+			context.waitFor(mc -> Game.get().playing(), 200);
+			context.waitTicks(20);
+			check(context.computeOnClient(mc -> Game.get().stage) == 2, "a fight that was left starts again from its bell");
+			check(context.computeOnClient(mc -> Game.get().hero.figure.pos.distance(Game.get().canyon.checkpoint(2)) < 15), "coming back starts at the last checkpoint");
+			context.takeScreenshot("reopened");
+		}
 	}
 
 	private static void aim(Minecraft mc, Vector3f at) {

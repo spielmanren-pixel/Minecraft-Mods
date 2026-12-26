@@ -73,7 +73,7 @@ public final class Canyon {
 		// River bed: runs along the low part of the canyon.
 		float river = z - cz - 7 * (float) Math.sin(x * 0.05f);
 		float bed = smooth(9.5f, 3, Math.abs(river)) * smooth(84, 112, x);
-		ground -= 2.7f * bed;
+		ground -= 2.3f * bed;
 		ground += 5.5f * (float) Math.pow(Math.clamp(d / half, 0f, 1f), 3);
 		// Walls: terraced, lower on the sun side in places so shafts of light reach the floor.
 		float gap = 0.5f + 0.5f * n3(x * 0.017f + 5, side * 11, 0);
@@ -154,8 +154,8 @@ public final class Canyon {
 		private float stack(float[] s, float y) {
 			float dx = x - s[0], dz = z - centre(s[0]) - s[1], dist = (float) Math.sqrt(dx * dx + dz * dz);
 			if (dist > 16) return -99;
-			float below = s[2] - y, neck = 0.32f * smooth(0.8f, 5, below) * (1 - smooth(9, 26, below) * 0.9f);
-			float side = s[3] * (1 - neck) - dist + 1.1f * fbm(x * 0.17f, y * 0.12f, z * 0.17f, 3) + 0.3f * (float) Math.sin(y * 1.9f + s[0]);
+			float below = s[2] - y, neck = 0.24f * smooth(3.5f, 9, below) * (1 - smooth(9, 26, below) * 0.9f);
+			float side = s[3] * (1 - neck) - dist + 0.9f * fbm(x * 0.17f, y * 0.12f, z * 0.17f, 3) + 0.2f * (float) Math.sin(y * 1.9f + s[0]);
 			return Math.min(side, below * 0.9f + 0.15f * n3(x * 0.4f, 2, z * 0.4f));
 		}
 
@@ -165,7 +165,7 @@ public final class Canyon {
 			if (dist > 30) return -99;
 			float t = (y - 62) / (top - 62);
 			float rad = r * (1.35f - 0.6f * smooth(0, 0.6f, t) + 0.35f * smooth(0.6f, 0.95f, t));
-			float side = rad - dist + 3.4f * fbm(x * 0.1f, y * 0.05f, z * 0.1f, 4) + 0.7f * (float) Math.sin(y * 0.7f);
+			float side = rad - dist + 3.4f * fbm(x * 0.1f, y * 0.05f, z * 0.1f, 4) + 0.55f * (float) Math.sin(y * 0.7f + 4 * n3(x * 0.13f, y * 0.05f, z * 0.13f)) + 0.8f * n3(x * 0.22f, y * 0.3f, z * 0.22f);
 			return Math.min(side, (top - y) * 0.7f);
 		}
 	}

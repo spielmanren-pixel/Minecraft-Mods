@@ -159,8 +159,8 @@ public final class Hero {
 	private void haul(float mx, float mz, boolean pushing) {
 		Figure f = figure;
 		if (f.grounded || f.slamming || !pushing || f.vel.y > 4 || f.vel.y < -14) return;
-		float x = f.pos.x + mx * 0.95f, z = f.pos.z + mz * 0.95f, top = canyon.ground(x, f.pos.y + 2.1f, z), rise = top - f.pos.y;
-		if (rise < 0.25f || rise > 2 || canyon.density(x, top + 1, z) > -0.3f || canyon.density(f.pos.x, top + 1.5f, f.pos.z) > -0.3f) return;
+		float x = f.pos.x + mx * 0.95f, z = f.pos.z + mz * 0.95f, top = canyon.ground(x, f.pos.y + 2.7f, z), rise = top - f.pos.y;
+		if (rise < 0.25f || rise > 2.5f || canyon.density(x, top + 1, z) > -0.3f || canyon.density(f.pos.x, top + 1.5f, f.pos.z) > -0.3f) return;
 		canyon.normal(x, top, z, n);
 		if (n.y < 0.6f) return;
 		f.vel.y = Math.max(f.vel.y, (float) Math.sqrt(54 * (rise + 0.4f)));

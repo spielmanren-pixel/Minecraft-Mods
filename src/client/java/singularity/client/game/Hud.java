@@ -99,6 +99,7 @@ public final class Hud {
 		float t = game.stageAge < 98 ? game.stageAge : game.played;
 		float x = game.hero.figure.pos.x;
 		if (game.down() > 0) return "";
+		if (game.stage % 2 == 0 && game.stage < 6 && game.busy(game.stage / 2)) return "The bell won't ring with those things around";
 		switch (game.stage) {
 			case 0 -> {
 				if (t < 7) return "Jump twice, then hold " + key(o.keyJump) + " to glide";
@@ -115,14 +116,14 @@ public final class Hud {
 				if (t < 22) return "Follow the birds to the next bell";
 			}
 			case 3 -> {
-				if (t < 8) return "Catch what they spit with right click and throw it back";
+				if (t < 8) return "Catch what they spit with right click. Thrown back it hits far harder than a plain stone";
 				if (game.hero.figure.pos.y < 84) return "Glide into the rising dust to get back up";
 			}
 			case 4 -> {
 				if (t < 10) return "New: " + key(o.keySwapOffhand) + " slows everything except you";
 			}
 			case 5 -> {
-				if (t < 9) return "Stones bounce off their shields. Get behind them, or let them run into a wall";
+				if (t < 9) return "Shields stop plain stones. Throw back a caught one, or get behind them";
 			}
 			case 6 -> {
 				if (t < 11) return "New: jump, look down and press " + key(o.keyShift) + " to slam";

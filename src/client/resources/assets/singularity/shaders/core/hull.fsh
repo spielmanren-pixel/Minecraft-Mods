@@ -54,6 +54,11 @@ void main() {
         polish *= 1.0 - 0.5 * wear.g;
     }
 #endif
+#ifndef HERO
+    // Skin and resin: darker cords run through it where the two noises cross.
+    float cords = smoothstep(0.80, 0.98, 1.0 - abs(wear.b + wear.g - 1.0) * 2.2);
+    if (kind < 0.5) soft *= 1.0 - 0.35 * cords;
+#endif
     n = normalize(n + (wear.gbr - 0.5) * bump);
     float rough = clamp(1.0 - polish + (wear.g - 0.5) * 0.4, 0.2, 1.0);
     vec3 F0 = mix(vec3(0.035), hard * 2.2, metal);
@@ -65,7 +70,7 @@ void main() {
     vec3 col = base * (light + ambient(n) * ao * 1.1);
     float edge = pow(1.0 - sat(dot(n, V)), 5.0);
     vec3 R = reflect(-V, n);
-    col += skyColour(vec3(R.x, abs(R.y) + 0.02, R.z), mix(2.5, 7.0, rough)) * smoothstep(-0.7, 0.3, R.y) * (F0 + (1.0 - F0) * edge * (1.0 - rough) * 0.8) * ao;
+    col += skyColour(vec3(R.x, abs(R.y) + 0.02, R.z), mix(2.5, 7.0, rough)) * smoothstep(-0.7, 0.3, R.y) * (F0 * mix(smoothstep(0.1, 0.4, polish), 1.0, metal) + (1.0 - F0) * edge * (1.0 - rough) * 0.8) * ao;
     col += light * specular(n, V, Sun.xyz, max(rough, 0.28)) * F0 * 2.5;
 #ifdef HERO
     // The bright horizon wraps a little light round the figure.
@@ -73,6 +78,11 @@ void main() {
 #endif
     if (Count.y > 0.5) col += pointLights(vPos, n, V, base + 0.02, 1.0 - rough);
     // Resin, eyes and embers: warm, brighter where the skin is thin.
+#ifdef HERO
     col += vec3(1.0, 0.36, 0.07) * vBaked.y * vParams.z * (0.5 + 0.8 * sat(dot(n, V)) + wear.r * 0.5);
+#else
+    float thin = sat(dot(n, V)) * (0.55 + 0.9 * wear.g);
+    col += mix(vec3(0.20, 0.022, 0.006), vec3(0.95, 0.33, 0.05), thin) * vBaked.y * vBaked.y * vParams.z * (0.25 + 0.75 * thin) * (1.0 - 0.75 * cords);
+#endif
     fragColor = vec4(col * vAir.a + vAir.rgb, 1.0);
 }

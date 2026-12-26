@@ -69,7 +69,7 @@ public final class Baked {
 			Map.entry("pelvis", Models::pelvis), Map.entry("torso", Models::torso), Map.entry("head", Models::head),
 			Map.entry("upperArm", Models::upperArm), Map.entry("forearm", Models::forearm), Map.entry("thigh", Models::thigh),
 			Map.entry("shin", Models::shin), Map.entry("bell", Models::bell), Map.entry("frame", Models::frame), Map.entry("rock/gate", Models::gateSegment),
-			Map.entry("limb", Models::limb), Map.entry("strider", Models::walker), Map.entry("striderLimb", Models::limb), Map.entry("striderSac", Models::sac), Map.entry("leg", Models::leg),
+			Map.entry("strider", Models::walker), Map.entry("striderThigh", () -> Models.thighOf(0.17f)), Map.entry("striderShin", () -> Models.shinOf(0.15f)), Map.entry("striderSac", Models::sac), Map.entry("thigh2", () -> Models.thighOf(0.36f)), Map.entry("shin2", () -> Models.shinOf(0.3f)),
 			Map.entry("crawler", Models::crawler), Map.entry("lobber", Models::lobber), Map.entry("shellback", Models::shellback), Map.entry("wing", Models::wing));
 		for (int i = 0; i < boulders.length; i++) {
 			coarse.put("rock/" + i + "~1", boulders[i].simplify(boulders[i].edge() * 2));

@@ -19,7 +19,7 @@ Worlds you already have are not changed.
 | WASD, mouse | Run and look (hold sprint to walk) |
 | Space | Jump, again in the air to leap, hold to glide |
 | Shift | Dash. In the air while looking down: slam |
-| Right click | Pull a stone out of the ground |
+| Right click | Pull a stone out of the ground, or catch one that was spat at you |
 | Left click | Throw it. Without a stone: push everything near you away |
 | Q | Open a pit in the air that drags things in (after the first bell) |
 | F | Slow everything except you (after the second bell) |
@@ -29,6 +29,8 @@ These follow your Minecraft key bindings. Hold Space during the opening to skip 
 ## The game
 
 Three bells hang along the canyon. Throw a stone at one to ring it, then deal with what comes. Each bell teaches you something new; the third makes the slam much stronger. Past the last one something large is standing in front of the gate.
+
+Stones thrown at you are worth catching: sent back, they break shields, hurt everything around them and count double against the boss.
 
 You can take five hits, and get them back when nothing has touched you for a while. If you go down you return to the last bell. Progress is saved with the world, and starts over after the end.
 

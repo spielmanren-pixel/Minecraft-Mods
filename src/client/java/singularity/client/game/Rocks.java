@@ -84,11 +84,12 @@ public final class Rocks {
 	}
 
 	/** Rock under the crosshair, or null. */
-	public Rock find(Vector3f eye, Vector3f dir, float range) {
+	public Rock find(Vector3f eye, Vector3f dir, float range, int player) {
 		Rock best = null;
 		float score = 0.965f;
 		for (Rock r : all) {
 			if (r.state == GONE || r.state == HELD) continue;
+			if (r.state == FLYING && r.owner == player && r.age < 1.5f) continue; // let a throw land first
 			Vector3f d = new Vector3f(r.pos).sub(eye);
 			float len = d.length();
 			if (len > range) continue;
@@ -121,12 +122,18 @@ public final class Rocks {
 	public void spit(int slot, Vector3f from, Vector3f vel) {
 		if (slot < 0 || slot >= SPAT) return;
 		Rock r = all.get(scattered + TORN + slot);
+		if (r.state == HELD) return; // somebody caught the last one and still has it
 		r.scale = slot < 32 ? 0.55f : 1.25f;
 		r.variant = slot % world.boulders.length;
 		r.rot.identity().rotateXYZ(slot, slot * 2, slot * 3);
 		r.sun = r.ao = 1;
 		r.owner = HOSTILE;
 		launch(r, from, vel);
+	}
+
+	/** True for stones that came out of a creature. Thrown back they hit much harder than plain ones. */
+	public boolean spat(Rock r) {
+		return r.id >= scattered + TORN;
 	}
 
 	public void grab(Rock r, int owner) {

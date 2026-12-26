@@ -237,7 +237,7 @@ final class Bot {
 				sinceJump = 0;
 				still = 0;
 			}
-		} else if (sinceJump > 60) sinceJump = 9; // slipped off an edge
+		} else if (sinceJump > 60) sinceJump = 0; // slipped off an edge
 		else if (sinceJump < 10 && me.vel.y > 1.2f) keys |= HOLD_JUMP;
 		else if (sinceJump < 38) sinceJump = 38; // let go for a moment, then jump again and glide
 		else if (sinceJump > 39) keys |= HOLD_JUMP;

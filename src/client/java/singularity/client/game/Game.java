@@ -1,5 +1,6 @@
 package singularity.client.game;
 
+import static singularity.world.Noise.rand;
 import static singularity.world.Noise.lerp;
 import static singularity.world.Noise.smooth;
 
@@ -298,20 +299,31 @@ public final class Game implements Rocks.Events {
 		float speed = r.vel.length();
 		if (speed < 7) return false;
 		Foes.View v = foes.touched(r.pos, size);
+		int power = rocks.spat(r) ? 2 : 1;
 		if (v != null) {
-			boolean shield = v.kind == Foe.SHELLBACK && v.state != Foe.STUNNED && (r.vel.x * Math.sin(v.yaw) + r.vel.z * Math.cos(v.yaw)) / speed < 0.25;
+			boolean shield = power == 1 && v.kind == Foe.SHELLBACK && v.state != Foe.STUNNED && (r.vel.x * Math.sin(v.yaw) + r.vel.z * Math.cos(v.yaw)) / speed < 0.25;
 			if (shield) {
 				audio.at("horn", r.pos, camera, 0.8f, 0.8f, 26);
 				fx.sparks(r.pos, 14, 4, 1.4f, 0.8f, 0.4f);
 			} else foes.splash(r.pos, 14);
-			if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.HIT, v.id, r.pos.x, r.pos.y, r.pos.z, r.vel.x, r.vel.y, r.vel.z));
+			if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.HIT, v.id, power, 0, 0, r.vel.x, r.vel.y, r.vel.z));
+			if (power > 1) smash(r.pos);
 			fx.shake(0.15f, 0);
 			return true;
 		}
 		int part = foes.soft(r.pos, size);
 		if (part < 0) return false;
-		if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.SAC, part, 0, 0, 0, 0, 0, 0));
+		if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.SAC, part, power, 0, 0, 0, 0, 0));
+		if (power > 1) smash(r.pos);
 		return true;
+	}
+
+	/** A returned stone going to pieces. */
+	private void smash(Vector3f at) {
+		fx.dust(at, 34, 6);
+		fx.sparks(at, 26, 9, 1.5f, 0.75f, 0.3f);
+		fx.shake(0.45f, at.distance(camera) * 0.4f);
+		audio.at("crack", at, camera, 1, 0.7f, 45);
 	}
 
 	/** Something got through. The server keeps count; this client decides whether it was touched at all. */
@@ -331,6 +343,14 @@ public final class Game implements Rocks.Events {
 			float d = (float) Math.hypot(hero.figure.pos.x - w[0], hero.figure.pos.z - w[2]) - w[3];
 			if (d > 0.6f && d < 4) return true;
 		}
+		return false;
+	}
+
+	/** Standing by a bell that has creatures around it. */
+	public boolean busy(int bell) {
+		Vector3f b = world.bells[bell];
+		if (hero.figure.pos.distance(b) > 22) return false;
+		for (Foes.View v : foes.all.values()) if (v.pos.distance(b) < 45 && (bell != 1 || v.pos.y > b.y - 2)) return true;
 		return false;
 	}
 
@@ -685,7 +705,7 @@ public final class Game implements Rocks.Events {
 		if (hit[USE]) {
 			if (mine != null) send(Net.Act.THROW, mine.id, mine.pos, new Vector3f(aim).mul(4).add(0, 2, 0));
 			else {
-				Rocks.Rock r = rocks.find(camera, aim, 34);
+				Rocks.Rock r = rocks.find(camera, aim, 34, me.id);
 				if (r != null) send(Net.Act.GRAB, r.id, r.pos, new Vector3f());
 				else {
 					float t = canyon.raycast(camera.x, camera.y, camera.z, aim.x, aim.y, aim.z, 26);
@@ -956,9 +976,9 @@ public final class Game implements Rocks.Events {
 			scene.lens(Canyon.GATE_X, Canyon.GATE_Y, z, 15 * open, 0.3f);
 			scene.light(Canyon.GATE_X - 6, Canyon.GATE_Y, z, 95, 3.2f * g, 1.7f * g, 0.8f * g);
 			for (int i = 0; i < 110; i++) { // grit falling inward
-				float q = (i * 0.618f + t * 0.16f) % 1, a = i * 2.4f + t * 0.5f + (1 - q) * 3, r = 27 * (1 - q * 0.45f);
+				float q = (rand(i, 1, 7) + t * (0.1f + 0.1f * rand(i, 2, 7))) % 1, a = rand(i, 3, 7) * 6.283f + q * 2.2f, r = (22 + 7 * rand(i, 4, 7)) * (1 - q * 0.6f);
 				float sy = (float) Math.sin(a), sz = (float) Math.cos(a), f = g * q * (1 - q) * 4;
-				scene.particle(Canyon.GATE_X, Canyon.GATE_Y + sy * r, z + sz * r, 0.07f, 0, sz * 1.6f, -sy * 1.6f, 0, 1.5f * f, 0.85f * f, 0.45f * f, 0);
+				scene.particle(Canyon.GATE_X, Canyon.GATE_Y + sy * r, z + sz * r, 0.03f + 0.05f * rand(i, 5, 7), 0, sz * 0.9f - sy * 0.8f, -sy * 0.9f - sz * 0.8f, 0, 1.5f * f, 0.85f * f, 0.45f * f, 0);
 			}
 		}
 		// Broken stone hanging in the air around it.
@@ -1002,8 +1022,8 @@ public final class Game implements Rocks.Events {
 			foot.y = Canyon.height(foot.x, foot.z) + lift;
 			pole.set(along * 0.03f, 1.1f, side);
 			Figure.limb(hip, foot, 64, 68, pole, up, lo);
-			scene.batch("limb").add(up.scale(size * 0.8f, 6.4f, size * 0.8f), 1, 1, 0, 0);
-			scene.batch("limb").add(lo.scale(size * 0.6f, 6.8f, size * 0.6f), 1, 1, 0, 0);
+			scene.batch("striderThigh").add(up.scale(size * 0.8f, 6.4f, size * 0.8f), 1, 1, 0, 0);
+			scene.batch("striderShin").add(lo.scale(size * 0.6f, 6.8f, size * 0.6f), 1, 1, 0, 0);
 		}
 	}
 

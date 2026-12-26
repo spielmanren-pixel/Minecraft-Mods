@@ -139,7 +139,10 @@ public final class Models {
 			float hood = ell(x, y - 0.12f, z + 0.015f, 0.132f, 0.172f, 0.158f);
 			hood = join(hood, cap(x, y, z, 0.01f, 0.2f, -0.05f, 0.015f, 0.15f, -0.175f, 0.09f, 0.03f), 0.06f);
 			hood = join(hood, cap(x, y, z, 0, 0, -0.03f, 0, -0.1f, -0.05f, 0.112f, 0.155f), 0.06f);
-			hood += 0.005f * (float) Math.sin(y * 34 + x * 13) * Math.max(0, 1 - Math.abs(y + 0.04f) * 7);
+			// Cloth: gathered at the neck, a few long folds running up to the crown.
+			hood += 0.007f * (float) Math.sin(y * 34 + x * 13) * Math.max(0, 1 - Math.abs(y + 0.03f) * 6);
+			float round = (float) Math.atan2(x, -z);
+			hood += 0.006f * (float) Math.sin(round * 7 + 9 * y + 2 * (float) Math.sin(y * 13)) * smooth(0.27f, 0.12f, y) + 0.006f * fbm(x * 17, y * 11, z * 17, 2);
 			hood = groove(hood, x - 0.012f, z < 0.05f ? 0.006f : 0, 0.007f);
 			float opening = ell(x, y - 0.1f, z - 0.15f, 0.085f, 0.122f, 0.13f);
 			float d = Math.min(hood, -opening);
@@ -270,26 +273,50 @@ public final class Models {
 
 	// --- Animals. Metal marks horn, inner light marks thin skin. ---
 
-	/** Leg segment along -Y, 10 long, radius about 1, knuckle at the top. */
-	public static Mesh limb() {
-		return limb(0.19f);
-	}
+	private static final float[] PLATES = {0.9f, 3.1f, 5.6f, 7.7f, 10.6f};
 
-	/** The same for creatures small enough that nobody will count the corners. */
-	public static Mesh leg() {
-		return limb(0.44f);
-	}
-
-	private static Mesh limb(float cell) {
+	/** Upper leg along -Y, 10 long, radius about 1, knuckle at the top. Plated in front, sinew behind. */
+	public static Mesh thighOf(float cell) {
 		return sculpt((x, y, z) -> {
-			float t = -y / 10, r = 0.62f + 0.32f * (float) Math.exp(-t * 5) - 0.2f * t + 0.13f * (float) Math.sin(t * 7 + 1);
-			float d = Math.min(r - len(x, z * 0.85f), Math.min(-y + 0.4f, y + 10.3f));
-			d = join(d, 1.12f - len(x, y, z), 0.3f);
-			// Horn plate down the front, tendon at the back.
-			d = Math.max(d, Math.min(box(x, y + 4.6f, z - r * 0.9f, 0.55f - 0.25f * t, 3.7f, 0.22f, 0.15f), 1));
-			d = Math.max(d, 0.17f - len(x - 0.2f, z + r * 1.05f) - Math.max(0, Math.abs(y + 5) - 4));
-			return d + 0.06f * fbm(x * 2.2f, y * 0.9f, z * 2.2f, 3);
-		}, (x, y, z, o) -> { o[2] = z > 0.5f && y < -0.8f ? 0.8f : 0.1f; o[3] = z > 0.5f ? 0.45f : 0.25f; }, -1.4f, -10.6f, -1.4f, 1.4f, 1.4f, 1.4f, cell);
+			float h = -y, t = h / 10, r = 0.5f - 0.12f * t;
+			float d = Math.min(r - len(x, z + 0.1f), Math.min(h + 0.4f, 10.3f - h));
+			d = join(d, 1.05f - len(x, y * 0.8f, z), 0.3f);
+			for (int i = 0; i < 4; i++) {
+				// Each plate flares out over the next one.
+				float in = (h - PLATES[i]) / (PLATES[i + 1] - PLATES[i]);
+				float flare = 0.62f - 0.1f * t + 0.3f * in * in;
+				float plate = Math.min(flare - len(x * 0.95f, z - 0.12f), Math.min(h - PLATES[i] + 0.35f, PLATES[i + 1] - h - 0.25f * Math.abs(x)));
+				d = Math.max(d, Math.min(plate, z + 0.32f));
+				if (i > 0) d = Math.max(d, cap(x, y, z, 0.1f, -PLATES[i] + 0.7f, 0.55f, 0.16f * (i % 2 * 2 - 1), -PLATES[i] - 0.1f, 1.25f - 0.08f * i, 0.17f, 0.03f));
+			}
+			d = Math.max(d, 0.15f - len(x - 0.24f, z + 0.62f) - Math.max(0, Math.abs(y + 5) - 4.2f));
+			d = Math.max(d, 0.12f - len(x + 0.22f, z + 0.58f) - Math.max(0, Math.abs(y + 5) - 4.4f));
+			return d + 0.05f * fbm(x * 2.2f, y * 0.9f, z * 2.2f, 3);
+		}, Models::shin, -1.4f, -10.6f, -1.4f, 1.4f, 1.4f, 1.5f, cell);
+	}
+
+	/** Lower leg, running out into a point with two short claws beside it. */
+	public static Mesh shinOf(float cell) {
+		return sculpt((x, y, z) -> {
+			float h = -y, t = h / 10, r = 0.66f - 0.42f * t + 0.12f * (float) Math.exp(-(h - 2.4f) * (h - 2.4f));
+			float d = Math.min(r - len(x, z * 0.8f), Math.min(h + 0.4f, 10.2f - h));
+			d = join(d, 0.98f - len(x, y * 0.85f, z), 0.35f);
+			// A blade down the front, notched where it has been broken.
+			float notch = 0.22f * Math.max(0, 1 - Math.abs(h - 4.3f) * 2.4f) + 0.15f * Math.max(0, 1 - Math.abs(h - 6.6f) * 3);
+			float blade = Math.min(0.17f - 0.1f * (z - 0.4f) - Math.abs(x), Math.min(0.98f - 0.5f * t - notch - z, Math.min(h - 0.9f, 9 - h)));
+			d = join(d, Math.min(blade, z), 0.12f);
+			for (int i = 0; i < 3; i++) d = Math.max(d, Math.min(r + 0.11f - len(x, z * 0.8f), 0.12f - Math.abs(h - 2.6f - i * 2.1f - 0.3f * z)));
+			d = join(d, cap(x, y, z, 0, -8.7f, 0, 0.75f, -10, 0.45f, 0.25f, 0.06f), 0.1f);
+			d = join(d, cap(x, y, z, 0, -8.9f, 0, -0.7f, -10, 0.3f, 0.24f, 0.06f), 0.1f);
+			d = join(d, cap(x, y, z, 0, -8.6f, -0.1f, 0, -9.9f, -0.75f, 0.22f, 0.06f), 0.1f);
+			return d + 0.045f * fbm(x * 2.4f, y * 0.8f, z * 2.4f, 3);
+		}, Models::shin, -1.4f, -10.6f, -1.4f, 1.4f, 1.4f, 1.5f, cell);
+	}
+
+	private static void shin(float x, float y, float z, float[] o) {
+		boolean horn = z > 0.42f || y < -8.8f || y > -0.6f && z > 0;
+		o[2] = horn ? 0.85f : 0.1f;
+		o[3] = horn ? 0.46f : 0.24f;
 	}
 
 	/** The great walker. +Z is the head. Its belly is one stretched sac. */
@@ -308,20 +335,53 @@ public final class Models {
 				d = Math.max(d, Math.min(plate, y - 0.6f + 0.06f * ax * ax));
 				d = Math.max(d, cap(x, y, z, 0, lift + 0.7f, at - 0.4f, 0.3f * (rand(i, 2, 2) - 0.5f), lift + 1.7f + 1.1f * rand(i, 3, 3), at - 1.7f, 0.5f, 0.1f));
 			}
+			// Ribs showing through the flanks, and a collar of horn round each leg.
+			float flank = smooth(1.2f, 0.2f, y) * smooth(-3.2f, -2, y);
+			d += 0.16f * flank * Math.max(0, (float) Math.sin(z * 2.5f + 0.5f * y)) - 0.05f * flank;
+			for (int i = -1; i <= 1; i++) {
+				float sx = ax - 3.5f, sy = y + 0.35f, sz = z - i * 5.6f + 0.5f, r = len(sy, sz);
+				d = join(d, 1.35f - len(sx, sy, sz), 0.5f);
+				d = Math.max(d, Math.min(0.28f - Math.abs(r - 1.35f), 0.75f - Math.abs(sx - 0.1f)));
+			}
 			d = join(d, ell(x, y + 2.5f, z + 1.5f, 2.9f, 2.4f, 4.6f), 0.7f);
 			return d + 0.22f * fbm(x * 0.5f, y * 0.5f, z * 0.5f, 3) + 0.05f * fbm(x * 2, y * 2, z * 2, 2);
 		}, (x, y, z, o) -> {
 			boolean plate = y > 1.3f, sac = len(x / 2.8f, (y + 2.9f) / 2.1f, (z + 1.5f) / 4.4f) < 1.08f && y < -2.2f;
 			o[1] = sac ? smooth(-2.2f, -3.4f, y) : 0;
+			float collar = 9;
+			for (int i = -1; i <= 1; i++) collar = Math.min(collar, Math.abs(len(y + 0.35f, z - i * 5.6f + 0.5f) - 1.35f));
+			plate |= Math.abs(x) > 3.1f && collar < 0.4f;
 			o[2] = plate || z > 12.4f ? 0.85f : 0.1f;
 			o[3] = sac ? 0.75f : plate ? 0.4f : 0.22f;
-		}, -5.2f, -5.4f, -15.6f, 5.2f, 7, 15, 0.42f);
+		}, -5.4f, -5.4f, -15.6f, 5.4f, 7, 15, 0.34f);
 	}
 
-	/** Blister of resin, about a metre across. */
+	private static final float[] CORDS = {0.2f, 1.35f, 2.9f, 3.9f, 5.3f};
+
+	private static float cords(float x, float y, float z) {
+		float a = (float) Math.atan2(z, x) + 0.35f * (float) Math.sin(y * 2.3f), near = 9, rh = len(x, z);
+		for (float c : CORDS) {
+			float da = Math.abs((float) Math.IEEEremainder(a - c, 6.2831853));
+			near = Math.min(near, da);
+		}
+		float k = len(x / 0.62f, y / 0.85f, z / 0.6f);
+		return 0.05f + 0.05f * Math.abs(y) - len(Math.min(near, 1.5f) * rh, (k - 1.01f) * 0.6f);
+	}
+
+	/** Blister of resin, about a metre across, tied down by cords of hide. */
 	public static Mesh sac() {
-		return sculpt((x, y, z) -> join(ell(x, y, z, 0.62f, 0.85f, 0.6f), ell(x - 0.35f, y + 0.4f, z - 0.2f, 0.36f, 0.42f, 0.36f), 0.12f) + 0.05f * fbm(x * 3, y * 3, z * 3, 3),
-			(x, y, z, o) -> { o[1] = 1; o[3] = 0.8f; }, -0.8f, -1, -0.8f, 0.85f, 1, 0.8f, 0.09f);
+		return sculpt((x, y, z) -> {
+			float d = join(ell(x, y, z, 0.62f, 0.85f, 0.6f), ell(x - 0.38f, y + 0.36f, z - 0.24f, 0.34f, 0.4f, 0.34f), 0.08f);
+			d = join(d, ell(x + 0.36f, y - 0.2f, z - 0.32f, 0.26f, 0.3f, 0.25f), 0.06f);
+			d = join(d, ell(x + 0.1f, y + 0.5f, z + 0.42f, 0.24f, 0.27f, 0.22f), 0.06f);
+			d += 0.05f * fbm(x * 3, y * 3, z * 3, 3);
+			d = join(d, cords(x, y, z), 0.05f);
+			return Math.max(d, Math.max(ell(x, y - 0.82f, z, 0.3f, 0.24f, 0.3f), ell(x, y + 0.84f, z, 0.26f, 0.22f, 0.26f)));
+		}, (x, y, z, o) -> {
+			float hide = Math.max(smooth(-0.05f, 0.03f, cords(x, y, z)), smooth(0.62f, 0.76f, Math.abs(y)));
+			o[1] = 1 - hide;
+			o[3] = lerp(0.82f, 0.3f, hide);
+		}, -0.85f, -1.1f, -0.8f, 0.85f, 1.1f, 0.8f, 0.058f);
 	}
 
 	/** Waist-high, six legs, all mouth. */

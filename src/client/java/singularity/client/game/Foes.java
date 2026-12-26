@@ -285,8 +285,8 @@ public final class Foes {
 		at.transformPosition(foot.set(fx, fy, fz));
 		at.transformDirection(pole.set(fx - hx, 1.1f * Math.abs(fx - hx) + 0.3f, (fz - hz) * 0.5f));
 		Figure.limb(hip, foot, a, b, pole, up, lo);
-		s.batch("leg").add(up.scale(thick, a / 10, thick), 0.8f, sun, 0, 0);
-		s.batch("leg").add(lo.scale(thick * 0.72f, b / 10, thick * 0.72f), 0.8f, sun, 0, 0);
+		s.batch("thigh2").add(up.scale(thick, a / 10, thick), 0.8f, sun, 0, 0);
+		s.batch("shin2").add(lo.scale(thick * 0.72f, b / 10, thick * 0.72f), 0.8f, sun, 0, 0);
 	}
 
 	private final Matrix4f b = new Matrix4f();
@@ -361,8 +361,8 @@ public final class Foes {
 			Figure.limb(h, f, 17, 18.5f, out, up, lo);
 			knee.set(lo.m30(), lo.m31(), lo.m32());
 			sacs[i].set(f).lerp(knee, 0.26f).fma(0.55f, out.set(knee).sub(h).setComponent(1, 0).normalize());
-			s.batch("striderLimb").add(up.scale(1.25f, 1.7f, 1.25f), 1, 1, 0, 0);
-			s.batch("striderLimb").add(lo.scale(0.95f, 1.85f, 0.95f), 1, 1, 0, 0);
+			s.batch("striderThigh").add(up.scale(1.25f, 1.7f, 1.25f), 1, 1, 0, 0);
+			s.batch("striderShin").add(lo.scale(0.95f, 1.85f, 0.95f), 1, 1, 0, 0);
 			if ((o.sacs() >> i & 1) != 0 && !dying && !dead) {
 				float hot = 0.8f + 0.25f * (float) Math.sin(bossTime * 3 + i) + 2.5f * sore[i], size = 1.75f * (1 + 0.12f * sore[i]);
 				m.translation(sacs[i]).rotateY(i).scale(size);

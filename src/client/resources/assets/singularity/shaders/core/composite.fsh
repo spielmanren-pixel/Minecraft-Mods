@@ -50,8 +50,11 @@ void main() {
         col = s / 7.0;
     }
     col = col * dark + ring;
-    col += texture(BloomTex, uv).rgb * 0.05 + texture(WideTex, uv).rgb * 0.055;
-    col += vec3(1.0, 0.62, 0.36) * texture(ShaftTex, uv).r * 0.26;
+    // Haze lies in front of a hole, and hardly any of it is lit.
+    vec2 haze = mix(vUv, uv, dark);
+    float lit = 0.12 + 0.88 * dark;
+    col += (texture(BloomTex, haze).rgb * 0.05 + texture(WideTex, haze).rgb * 0.055) * lit;
+    col += vec3(1.0, 0.62, 0.36) * texture(ShaftTex, haze).r * 0.26 * lit;
 
     col *= Screen.w;
     float vig = 1.0 - edge * (0.36 + 0.5 * Grade2.x);

@@ -17,8 +17,8 @@ final class Story implements Walker.World {
 	private static final int C = Foe.CRAWLER, L = Foe.LOBBER, S = Foe.SHELLBACK;
 	/** For each bell, what each wave brings: crawlers, lobbers, shellbacks. */
 	private static final int[][][] WAVES = {
-		{{4, 0, 0}, {7, 1, 0}, {9, 2, 0}, {12, 2, 0}},
-		{{6, 1, 0}, {9, 2, 0}, {10, 3, 0}, {14, 4, 0}},
+		{{4, 0, 0}, {7, 1, 0}, {9, 2, 0}, {8, 4, 0}, {14, 2, 0}},
+		{{6, 1, 0}, {9, 2, 0}, {10, 3, 0}, {8, 5, 0}, {15, 4, 0}},
 		{{6, 0, 1}, {8, 2, 1}, {8, 2, 2}, {10, 3, 2}, {12, 3, 3}}};
 
 	/** Creatures met on the way: the stage, how far along the canyon someone has to be, and kind, x and distance from the centre line for each. */
@@ -26,13 +26,14 @@ final class Story implements Walker.World {
 
 	private static final Pack[] PACKS = {
 		new Pack(0, 42, new float[][] {{C, 66, -9}, {C, 70, 6}}),
-		new Pack(0, 74, new float[][] {{C, 96, 12}, {C, 99, -8}, {C, 102, 2}}),
+		new Pack(0, 74, new float[][] {{C, 96, 12}, {C, 99, -8}, {C, 102, 2}, {C, 104, 14}, {L, 106, -10}}),
 		new Pack(2, 136, new float[][] {{C, 162, -14}, {C, 164, 10}, {C, 170, 0}, {L, 176, 9}}),
 		new Pack(2, 178, new float[][] {{L, 221, -13}, {C, 200, 12}, {C, 204, -2}, {C, 208, 8}}),
 		new Pack(2, 217, new float[][] {{L, 241, -6}, {L, 258, 10}}),
 		new Pack(2, 150, new float[][] {{C, 184, 8}, {C, 186, -10}, {C, 190, 2}, {L, 192, 14}}),
 		new Pack(4, 250, new float[][] {{S, 280, 0}, {C, 276, 12}, {C, 278, -12}}),
-		new Pack(4, 272, new float[][] {{L, 298, -14}, {S, 294, 0}, {C, 292, 14}, {C, 296, -8}, {C, 290, 6}})};
+		new Pack(4, 272, new float[][] {{L, 298, -14}, {S, 294, 0}, {C, 292, 14}, {C, 296, -8}, {C, 290, 6}, {L, 300, 16}}),
+		new Pack(6, 318, new float[][] {{S, 338, 6}, {S, 342, -10}, {L, 350, 0}, {L, 346, 16}, {C, 336, -4}, {C, 334, 12}, {C, 340, 2}, {C, 344, 10}})};
 
 	static final class Player {
 		final Vector3f pos = new Vector3f(), vel = new Vector3f();
@@ -67,7 +68,8 @@ final class Story implements Walker.World {
 		pause = 2.5f;
 		queue.clear();
 		walker = null;
-		if (s % 2 == 0) while (!foes.isEmpty()) kill(foes.getFirst(), 0, 0, 0);
+		// Whatever was left behind on the way drops when the bell sounds.
+		while (!foes.isEmpty()) kill(foes.getFirst(), 0, 0, 0);
 		if (s == 0) Arrays.fill(met, false);
 		for (Player p : players.values()) if (p.down <= 0) p.health = HEALTH;
 	}
@@ -109,9 +111,19 @@ final class Story implements Walker.World {
 		}
 	}
 
-	void hit(int id, Vector3f v) {
+	/** heavy: one of their own stones coming back. Shields do not stop it, and whatever stands close by feels it too. */
+	void hit(int id, Vector3f v, boolean heavy) {
 		Foe f = find(id);
 		if (f == null || v.length() < 7) return;
+		if (heavy) {
+			for (Foe o : List.copyOf(foes)) {
+				if (o != f && o.pos.distance(f.pos) > 4) continue;
+				o.health -= 3;
+				if (o.health <= 0) kill(o, v.x, v.y + 5, v.z);
+				else o.stun(3);
+			}
+			return;
+		}
 		if (f.kind == S) {
 			float facing = (v.x * (float) Math.sin(f.yaw) + v.z * (float) Math.cos(f.yaw)) / Math.max(1, v.length());
 			if (f.state != Foe.STUNNED && facing < 0.25f) return; // straight into the shield
@@ -228,7 +240,7 @@ final class Story implements Walker.World {
 	private void travel() {
 		if (stage == 6) {
 			for (Player p : players.values()) {
-				if (p.down <= 0 && p.pos.x > Canyon.ARENA_X - 28) {
+				if (p.down <= 0 && p.pos.x > Canyon.ARENA_X - 28 && calm(p.pos, false)) {
 					resume = 1;
 					advance.accept(7);
 					return;
@@ -448,6 +460,8 @@ final class Story implements Walker.World {
 				f.face(prey, 9, dt);
 				if (f.timer < 0) {
 					Vector3f v = new Vector3f(prey).sub(f.pos);
+					// Later ones have learned to jump where you are going.
+					for (Player p : players.values()) if (p.pos.distanceSquared(prey.x, prey.y - 1, prey.z) < 0.01f) v.add(p.vel.x * lead(), 0, p.vel.z * lead());
 					float l = Math.min(v.length(), 6.5f);
 					v.normalize(l / 0.42f);
 					f.vel.set(v.x, v.y + 4.4f, v.z);
@@ -465,6 +479,16 @@ final class Story implements Walker.World {
 			}
 		}
 		return 0;
+	}
+
+	private float lead() {
+		return Math.min(0.32f, 0.1f + 0.06f * stage);
+	}
+
+	/** Bells stay quiet while something close by would hear. */
+	boolean calm(Vector3f bell, boolean high) {
+		for (Foe f : foes) if (f.pos.distance(bell) < 45 && !(high && f.pos.y < bell.y - 2)) return false;
+		return true;
 	}
 
 	private int lobber(Foe f, float dt, Vector3f prey, float d) {

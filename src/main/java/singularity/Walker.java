@@ -34,7 +34,7 @@ public final class Walker {
 
 	Walker(Canyon canyon, int players) {
 		this.canyon = canyon;
-		coreMax = 3 + players;
+		coreMax = 4 + players;
 		pos.set(Canyon.ARENA_X + 34, 0, Canyon.centre(Canyon.ARENA_X + 34) + 4);
 		pos.y = floor(pos.x, pos.z) + STAND;
 		for (int i = 0; i < 6; i++) {
