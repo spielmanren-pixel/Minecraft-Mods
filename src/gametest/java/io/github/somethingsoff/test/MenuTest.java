@@ -132,6 +132,26 @@ final class MenuTest {
 		check(server.computeOnServer(s -> Director.log().getFirst().who()).equals("Lee"), "Lee was chosen, so Lee should get it");
 		click(context, "Me");
 
+		check(server.computeOnServer(s -> Settings.get().foundMenu), "It should know the menu's been found");
+		before = done(server);
+		click(context, "All friends");
+		click(context, "1 ");
+		check(done(server) == before + 4 && server.computeOnServer(s -> Director.log().stream().limit(4).noneMatch(d -> d.who().equals(s.getPlayerList().getPlayers().getFirst().getScoreboardName()))), "All friends should be the four friends and not me");
+		click(context, "Me");
+		int seen = done(server);
+		click(context, "They noticed the last one");
+		check(done(server) == seen - 1, "Noticed did nothing");
+		click(context, "Same again");
+		check(done(server) == seen, "Same again did nothing");
+		click(context, "Set it");
+		check(server.computeOnServer(s -> Sched.size()) > 0, "One for later did nothing");
+		click(context, "STOP");
+		click(context, "Random story");
+		check(done(server) == seen + 1, "Random story did nothing");
+		click(context, "Spin");
+		check(done(server) == seen + 2, "Roulette did nothing");
+		click(context, "STOP");
+
 		// Pranks: search, pick, do, star, ban.
 		click(context, "Pranks");
 		context.waitTicks(2);
@@ -142,6 +162,12 @@ final class MenuTest {
 		context.takeScreenshot("menu_3_search");
 		check(context.computeOnClient(mc -> rows(mc)) == Library.all().stream().filter(p -> (p.text() + " " + p.id().replace('_', ' ')).toLowerCase().contains("sheep")
 				&& (p.text() + " " + p.id()).toLowerCase().contains("pink")).count(), "The search found the wrong number");
+		for (int i = 0; i < 10; i++) {
+			input.pressKey(42);
+		}
+		input.typeChars("impossible");
+		context.waitTicks(3);
+		check(context.computeOnClient(MenuTest::rows) == 1000, "Searching for impossible should find all 1000");
 		for (int i = 0; i < 10; i++) {
 			input.pressKey(42);
 		}
@@ -158,6 +184,8 @@ final class MenuTest {
 		input.pressKey(ENTER);
 		context.waitTicks(3);
 		check(done(server) == before + 3, "Enter did nothing");
+		click(context, "Keep trying");
+		check(done(server) == before + 4, "Keep trying should do it at once when it can");
 		click(context, "\u2606 Favourite");
 		check(server.computeOnServer(s -> Settings.get().stars.size()) == 1, "The star did nothing");
 		click(context, "Never pick");
@@ -217,6 +245,19 @@ final class MenuTest {
 		check(server.computeOnServer(s -> Settings.get().mutedKinds.size()) == 1, "Banning a kind did nothing");
 		click(context, "\u2718 Blocks");
 		check(server.computeOnServer(s -> Settings.get().mutedKinds.isEmpty()), "Allowing a kind did nothing");
+		click(context, "Ban every sort");
+		check(server.computeOnServer(s -> Settings.get().mutedKinds.size()) == io.github.somethingsoff.Kind.values().length, "Banning every sort did nothing");
+		click(context, "Allow every sort");
+		check(server.computeOnServer(s -> Settings.get().mutedKinds.isEmpty()), "Allowing every sort did nothing");
+		click(context, "Name");
+		input.typeChars("Bob");
+		click(context, "Save");
+		check(server.computeOnServer(s -> Settings.get().blameName).equals("Bob"), "The name didn't save");
+		click(context, "Put every setting back to normal");
+		click(context, "Sure?");
+		check(server.computeOnServer(s -> Settings.get().blameName.isEmpty() && Settings.get().level == 0 && Settings.get().stars.size() == 1), "Resetting the settings did nothing");
+		// Back to the top of the page.
+		click(context, "Options");
 		click(context, "No");
 		check(server.computeOnServer(s -> Settings.get().disguised), "The disguise did nothing");
 

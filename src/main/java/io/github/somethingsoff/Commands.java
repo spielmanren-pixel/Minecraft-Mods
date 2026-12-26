@@ -62,7 +62,7 @@ public final class Commands {
 			"/history, /status, /quiet: what happened, settings, hide these messages",
 	};
 	private static final SuggestionProvider<CommandSourceStack> WHO = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
-			Stream.concat(Stream.of("me", "all", "random"), Arrays.stream(server.getPlayerNames())), b));
+			Stream.concat(Stream.of("me", "all", "friends", "random"), Arrays.stream(server.getPlayerNames())), b));
 	private static final SuggestionProvider<CommandSourceStack> KINDS = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
 			Arrays.stream(Kind.values()).map(Kind::key), b));
 	private static final SuggestionProvider<CommandSourceStack> PRANKS = SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
@@ -112,7 +112,7 @@ public final class Commands {
 	private static int go(CommandContext<CommandSourceStack> c, String who, Run run) {
 		List<ServerPlayer> found = find(c.getSource(), who);
 		if (found.isEmpty()) {
-			say(c, who.equals("random") ? "Nobody to prank. Everyone is off or dead." : "Can't find " + who + ".");
+			say(c, who.equals("friends") ? "No friends here yet." : who.equals("random") ? "Nobody to prank. Everyone is off or dead." : "Can't find " + who + ".");
 			return 0;
 		}
 		run.run(c, found);
@@ -125,6 +125,7 @@ public final class Commands {
 		return switch (who.toLowerCase(Locale.ROOT)) {
 			case "me" -> List.of(me);
 			case "all" -> List.copyOf(list.getPlayers());
+			case "friends" -> list.getPlayers().stream().filter(p -> p != me).toList();
 			case "random" -> {
 				// A friend if there is one, otherwise the host.
 				List<ServerPlayer> can = Director.targets(source.getServer());
@@ -147,7 +148,8 @@ public final class Commands {
 		} finally {
 			heard = null;
 		}
-		return String.join("  ", lines);
+		// The menu has buttons for these, so no telling people to type things.
+		return String.join("  ", lines).replaceAll("(?<=[.])\\s*(Use |Try )?/[a-z]+[^.]*\\.", "").trim();
 	}
 
 	private static void say(CommandContext<CommandSourceStack> c, String text) {

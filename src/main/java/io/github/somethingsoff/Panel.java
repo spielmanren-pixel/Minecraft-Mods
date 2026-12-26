@@ -67,6 +67,55 @@ public final class Panel {
 		return Settings.get().disguised ? "The button now says \"More Options...\"" : "The button says \"Prank Menu\" again";
 	}
 
+	/** Empty goes back to the host's own name. */
+	public static String blame(String name) {
+		Settings.get().blameName = name;
+		Settings.save();
+		return name.isEmpty() ? "The title will use your Minecraft name" : "The title will say: OH MY LORD " + name.toUpperCase(java.util.Locale.ROOT);
+	}
+
+	/** Allows every sort of prank, or none, so just a few can be picked. */
+	public static String muteAll(boolean mute) {
+		Settings.get().mutedKinds.clear();
+		if (mute) {
+			Settings.get().mutedKinds.addAll(List.of(Kind.values()));
+		}
+		Settings.save();
+		return mute ? "Every sort is banned. Click the ones you want" : "Every sort is allowed again";
+	}
+
+	public static String resetSettings() {
+		Settings.reset();
+		Director.autoFor(0);
+		return "Everything is back to how it came. Your favourites are still here";
+	}
+
+	public static void foundMenu() {
+		if (!Settings.get().foundMenu) {
+			Settings.get().foundMenu = true;
+			Settings.save();
+		}
+	}
+
+	/** Does it now if possible. If not, does it the first moment it is, within ten minutes. */
+	public static String keepTrying(MinecraftServer server, String id, String who) {
+		ServerPlayer me = host(server);
+		Prank prank = Library.get(id);
+		List<ServerPlayer> found = me == null || prank == null ? List.of() : Commands.find(me.createCommandSourceStack(), who).stream().filter(Director::allowed).toList();
+		List<String> did = new ArrayList<>();
+		List<String> waiting = new ArrayList<>();
+		for (ServerPlayer p : found) {
+			if (Director.run(prank, p)) {
+				did.add(p.getScoreboardName());
+			} else {
+				waiting.add(p.getScoreboardName());
+				new Ctx(p).repeat(20, 12000, n -> !Director.run(prank, n.p));
+			}
+		}
+		return found.isEmpty() ? "Nobody to prank right now" : (did.isEmpty() ? "" : "Done to " + String.join(", ", did) + ". ")
+				+ (waiting.isEmpty() ? "" : "Waiting for the right moment for " + String.join(", ", waiting) + ", up to 10 minutes");
+	}
+
 	/** Does the first of these that's possible for each person right now. */
 	public static String runAny(MinecraftServer server, List<String> ids, String who) {
 		ServerPlayer me = host(server);

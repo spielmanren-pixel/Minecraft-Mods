@@ -45,6 +45,8 @@ public final class PrankScreen extends Screen {
 
 	private static final Random RANDOM = new Random();
 	private static final int[] SECONDS = {10, 20, 30, 60, 120};
+	/** Minutes between automatic pranks. */
+	private static final double[] GAPS = {0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45, 60, 90, 120};
 	private static final int[] MINUTES = {1, 5, 10, 15, 30, 60};
 	private static final Panel.State EMPTY = new Panel.State(false, 0, 5, 0, "", true, false, "", java.util.Set.of(), java.util.Set.of(), java.util.Set.of(),
 			List.of(0, 0, 0, 0, 0, 0), List.of(0, 0, 0, 0, 0, 0), List.of(), List.of(), 0, 0);
@@ -60,6 +62,7 @@ public final class PrankScreen extends Screen {
 	private static int stormLength = 2;
 	private static int laterLevel = 2;
 	private static int laterWhen = 2;
+	private static int spinLevel = 2;
 	static Prank picked;
 
 	private final Screen parent;
@@ -79,7 +82,10 @@ public final class PrankScreen extends Screen {
 	PrankScreen(Screen parent) {
 		super(Component.literal("Prank Menu"));
 		this.parent = parent;
-		refresh();
+		ask(server -> {
+			Panel.foundMenu();
+			return null;
+		});
 	}
 
 	// Talking to the world.
@@ -120,7 +126,7 @@ public final class PrankScreen extends Screen {
 	private String shape() {
 		return known + "/" + state.people().stream().map(Panel.Person::id).toList()
 				+ (tab == Tab.HISTORY ? "/" + state.log().hashCode() : "")
-				+ (tab == Tab.OPTIONS ? "/" + new java.util.TreeSet<>(state.banned()) : "");
+				+ (tab == Tab.OPTIONS ? "/" + new java.util.TreeSet<>(state.banned()) + state.blameName() : "");
 	}
 
 	void star(Prank prank) {
@@ -201,7 +207,7 @@ public final class PrankScreen extends Screen {
 
 	/** Who it happens to. Too many to fit turns into pages. */
 	private void whoRow(int y) {
-		List<Target> all = new ArrayList<>(List.of(new Target("random", "Random friend", null), new Target("all", "Everyone", null), new Target("me", "Me", null)));
+		List<Target> all = new ArrayList<>(List.of(new Target("random", "Random friend", null), new Target("friends", "All friends", null), new Target("all", "Everyone", null), new Target("me", "Me", null)));
 		state.people().stream().filter(p -> !p.host()).forEach(p -> all.add(new Target(p.name(), p.name(), p.id())));
 		if (known && all.stream().noneMatch(t -> t.id.equals(who))) {
 			who = "random";
@@ -280,6 +286,8 @@ public final class PrankScreen extends Screen {
 					search = "";
 					go(Tab.PRANKS);
 				}).tip("Shows the pranks you've starred"), Items.NETHER_STAR));
+		rows.row().add(1, new Press("They noticed the last one", () -> command(who.equals("random") || who.equals("all") || who.equals("friends") ? "noticed" : "noticed " + who))
+				.tip("Counts it, and goes easier on them for 20 minutes"));
 		rows.title("Bigger plans");
 		rows.row().add(2, words("Lots, quickly")).add(1.2F, levelPick(() -> stormLevel, l -> stormLevel = l))
 				.add(1.2F, new Press(() -> SECONDS[stormLength] + " seconds", () -> stormLength = (stormLength + 1) % SECONDS.length).tip("Click to change how long"))
@@ -287,8 +295,8 @@ public final class PrankScreen extends Screen {
 		rows.row().add(2, words("One for later")).add(1.2F, levelPick(() -> laterLevel, l -> laterLevel = l))
 				.add(1.2F, new Press(() -> "in " + MINUTES[laterWhen] + " min", () -> laterWhen = (laterWhen + 1) % MINUTES.length).tip("Click to change when"))
 				.add(1.2F, new Press("Set it", () -> command("later " + laterLevel + " " + MINUTES[laterWhen] + " " + who)).colour(Look.GREEN));
-		rows.row().add(2, words("Roulette: might be you")).add(1.2F, levelPick(() -> laterLevel, l -> laterLevel = l))
-				.add(2.4F, new Press("Spin", () -> command("roulette " + laterLevel)).colour(Look.GREEN).tip("One person gets it. It won't say who"));
+		rows.row().add(2, words("Roulette: might be you")).add(1.2F, levelPick(() -> spinLevel, l -> spinLevel = l))
+				.add(2.4F, new Press("Spin", () -> command("roulette " + spinLevel)).colour(Look.GREEN).tip("One person gets it. It won't say who"));
 		rows.title("Emergency");
 		rows.row().add(1, new Press("PANIC: stop it all, auto off, clear my chat", () -> command("panic")).colour(Look.RED));
 	}
@@ -345,9 +353,13 @@ public final class PrankScreen extends Screen {
 		int bottom = height - 26 - 46;
 		list = addRenderableWidget(new PrankList(this, minecraft, width, bottom - top, top));
 		int y = height - 26 - 18;
-		int quarter = (wide - 9) / 4;
+		int each = (wide - 12) / 5;
 		Press[] buttons = {
 				new Press("Do it", () -> withPicked(this::perform)).colour(Look.GREEN).tip("Or double click one in the list"),
+				new Press("Keep trying", () -> withPicked(p -> {
+					String target = who;
+					ask(server -> Panel.keepTrying(server, p.id(), target));
+				})).tip("Does it as soon as it's possible, within 10 minutes. For ones that need, say, a sign or rain"),
 				new Press(() -> picked != null && state.stars().contains(picked.id()) ? "\u2605 Favourite" : "\u2606 Favourite", () -> withPicked(this::star)),
 				new Press(() -> picked != null && state.banned().contains(picked.id()) ? "Allow again" : "Never pick",
 						() -> withPicked(p -> command((state.banned().contains(p.id()) ? "allow " : "never ") + p.id()))).tip("Random pranks won't use it"),
@@ -357,8 +369,8 @@ public final class PrankScreen extends Screen {
 					ask(server -> Panel.playAll(server, ids, target, 15));
 				}).colour(Look.level(4)).tip("The list, one after another, 15 seconds apart")
 						: new Press("Any of these", this::anyOfThese).colour(Look.level(2)).tip("Picks one from the list for you")};
-		for (int i = 0; i < 4; i++) {
-			addRenderableWidget(buttons[i].at(6 + i * (quarter + 3), y, quarter, 16));
+		for (int i = 0; i < 5; i++) {
+			addRenderableWidget(buttons[i].at(6 + i * (each + 3), y, each, 16));
 		}
 		filter();
 	}
@@ -397,7 +409,8 @@ public final class PrankScreen extends Screen {
 				.filter(p -> (onlyLevel == 0 || p.level() == onlyLevel) && (onlyKind == null || p.kind() == onlyKind) && (!onlyStars || state.stars().contains(p.id())))
 				.filter(p -> {
 					String all = (p.text() + " " + p.id().replace('_', ' ') + " " + Look.name(p.kind())).toLowerCase(Locale.ROOT);
-					return Arrays.stream(wanted).allMatch(all::contains);
+					// The name of a mood finds everything that suits it.
+					return Arrays.stream(wanted).allMatch(w -> all.contains(w) || Themes.names().contains(w) && Themes.suits(w, p));
 				})
 				.sorted(Comparator.comparingInt(Prank::level).thenComparing(Prank::kind)).toList();
 		if (picked != null && !found.contains(picked)) {
@@ -492,17 +505,25 @@ public final class PrankScreen extends Screen {
 		private boolean held;
 
 		private Often() {
-			super(0, 0, 100, 18, Component.empty(), (Math.clamp(state.minutes(), 1, 30) - 1) / 29);
+			super(0, 0, 100, 18, Component.empty(), nearest(state.minutes()) / (double) (GAPS.length - 1));
 			updateMessage();
 		}
 
-		private int minutes() {
-			return (int) Math.round(1 + value * 29);
+		private static int nearest(double minutes) {
+			int best = 0;
+			for (int i = 0; i < GAPS.length; i++) {
+				best = Math.abs(GAPS[i] - minutes) < Math.abs(GAPS[best] - minutes) ? i : best;
+			}
+			return best;
+		}
+
+		private double minutes() {
+			return GAPS[(int) Math.round(value * (GAPS.length - 1))];
 		}
 
 		@Override
 		protected void updateMessage() {
-			setMessage(Component.literal(minutes() == 1 ? "about every minute" : "about every " + minutes() + " minutes"));
+			setMessage(Component.literal(minutes() < 1 ? "about every 30 seconds" : minutes() == 1 ? "about every minute" : "about every " + (int) minutes() + " minutes"));
 		}
 
 		@Override
@@ -532,7 +553,7 @@ public final class PrankScreen extends Screen {
 		for (int i = 1; i <= 5; i++) {
 			int level = i;
 			report.add(1, new Rows.Words(() -> "Level " + level + ": " + (state.done().get(level) == 0 ? "-" : Math.round(100.0 * state.noticed().get(level) / state.done().get(level)) + "%"), Look.WHITE)
-					.under(() -> "aim " + Panel.AIM.get(level) + "%"));
+					.under(() -> state.done().get(level) + " done, aim " + Panel.AIM.get(level) + "%"));
 		}
 		rows.title("What's happened");
 		if (state.log().isEmpty()) {
@@ -563,9 +584,8 @@ public final class PrankScreen extends Screen {
 		box.setHint(Component.literal("Your Minecraft name").withStyle(EditBox.SEARCH_HINT_STYLE));
 		EditBox name = box;
 		rows.row().add(4, box).add(1, new Press("Save", () -> {
-			if (!name.getValue().isBlank()) {
-				command("blame " + name.getValue().trim());
-			}
+			String now = name.getValue().trim();
+			ask(server -> Panel.blame(now));
 		}).colour(Look.GREEN));
 		rows.title("Keeping it secret");
 		rows.row().add(3, words("Say what commands did, above my hotbar")).add(1, new Press(() -> state.tell() ? "Yes" : "No", () -> command("quiet")).colour(() -> state.tell() ? Look.GREEN : Look.BUTTON));
@@ -576,15 +596,17 @@ public final class PrankScreen extends Screen {
 		Arrays.stream(Kind.values()).sorted(Comparator.comparing(Look::name)).forEach(k -> kinds.add(new Press(() -> (state.muted().contains(k) ? "\u2718 " : "") + Look.name(k),
 				() -> command((state.muted().contains(k) ? "unmute " : "mute ") + k.key())).colour(() -> state.muted().contains(k) ? Look.RED : Look.BUTTON)));
 		rows.grid(3, kinds);
+		rows.row().add(1, new Press("Allow every sort", () -> ask(server -> Panel.muteAll(false))).colour(Look.GREEN)).add(1, new Press("Ban every sort", () -> ask(server -> Panel.muteAll(true))).colour(Look.RED).tip("Then click just the ones you want"));
 		rows.title("Pranks it never picks: " + state.banned().size());
 		if (!state.banned().isEmpty()) {
 			rows.row().add(1, new Press("Allow them all again", () -> command("allow all")).careful());
 			state.banned().stream().sorted().map(Library::get).filter(java.util.Objects::nonNull)
 					.forEach(p -> rows.row().add(5, words(Look.sentence(p.text()))).add(1, new Press("Allow", () -> command("allow " + p.id()))));
 		}
-		rows.title("Counting");
+		rows.title("Starting over");
 		rows.row().add(1, new Press("Start the noticed percentages from zero", () -> command("report reset")).careful());
-		rows.note(Library.all().size() + " pranks. Press J in the game to open this menu.");
+		rows.row().add(1, new Press("Put every setting back to normal", () -> ask(server -> Panel.resetSettings())).careful().tip("Turns auto off, un-bans everything. Keeps your favourites"));
+		rows.note(Library.all().size() + " pranks. Press " + MenuButton.keyName() + " in the game to open this menu. Change the key in Options, Controls.");
 	}
 
 	// Drawing and keys.

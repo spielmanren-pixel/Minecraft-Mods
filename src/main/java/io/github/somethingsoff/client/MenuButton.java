@@ -21,16 +21,31 @@ import java.util.List;
 /** Puts the way into the menu among the others you get by pressing Escape. Only in a world this computer is hosting. */
 public class MenuButton implements ClientModInitializer {
 	private static final int GAP = 24;
+	private static KeyMapping key;
+	private static int inWorld;
+
+	static String keyName() {
+		return key.getTranslatedKeyMessage().getString();
+	}
 
 	@Override
 	public void onInitializeClient() {
 		Panel.open = () -> Minecraft.getInstance().execute(() -> open(null));
-		KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("Prank Menu", InputConstants.KEY_J, KeyMapping.Category.MISC));
+		key = KeyMappingHelper.registerKeyMapping(new KeyMapping("Prank Menu", InputConstants.KEY_J, KeyMapping.Category.MISC));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (key.consumeClick()) {
-				if (mc.gui.screen() == null) {
-					open(null);
+				if (mc.gui.screen() == null && mc.player != null) {
+					if (mc.hasSingleplayerServer()) {
+						open(null);
+					} else {
+						mc.player.sendOverlayMessage(Component.literal("The prank menu only works in a world you're hosting"));
+					}
 				}
+			}
+			// Until they've found it once, each world starts by saying where it is.
+			inWorld = mc.player == null || !mc.hasSingleplayerServer() ? 0 : inWorld + 1;
+			if (inWorld >= 100 && inWorld <= 300 && inWorld % 40 == 0 && !Settings.get().foundMenu) {
+				mc.player.sendOverlayMessage(Component.literal("Prank mod is on. Press " + keyName() + ", or Escape then Prank Menu"));
 			}
 		});
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {

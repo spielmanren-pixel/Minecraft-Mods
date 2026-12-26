@@ -37,6 +37,8 @@ public final class Settings {
 	public Set<String> stars = new java.util.LinkedHashSet<>();
 	/** Gives the button in the pause menu a boring name. */
 	public boolean disguised = false;
+	/** They've found the menu, so there's no more need to say how to open it. */
+	public boolean foundMenu = false;
 	/** Only pranks that suit this get picked. Empty means anything. */
 	public String theme = "";
 	/** For /report: how many each level has done to friends, and how many they noticed. Index 0 isn't used. */
@@ -66,6 +68,17 @@ public final class Settings {
 		} catch (IOException | RuntimeException e) {
 			SomethingsOff.failed("reading settings", e);
 		}
+	}
+
+	/** Back to how it came. Favourites and the noticed counts stay. */
+	static void reset() {
+		Settings fresh = new Settings();
+		fresh.stars = current.stars;
+		fresh.done = current.done;
+		fresh.noticed = current.noticed;
+		fresh.foundMenu = current.foundMenu;
+		current = fresh;
+		save();
 	}
 
 	static void save() {
