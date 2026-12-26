@@ -50,8 +50,8 @@ public class RoundTest implements FabricClientGameTest {
 			reset(server, before);
 			livesAndTeams(server);
 			reset(server, before);
-			context.waitTicks(5);
-			check(context.computeOnClient(c -> !(c.gui.screen() instanceof DeathScreen)), "Reset takes the host off the death screen");
+			// Fails after a timeout if reset leaves the host on the death screen.
+			context.waitFor(c -> !(c.gui.screen() instanceof DeathScreen));
 			itemLimitAndReady(server);
 			reset(server, before);
 			kitAndRandom(server);
@@ -98,6 +98,8 @@ public class RoundTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		context.clickScreenButton("Go!");
 		waitFor(server, Phase.GATHER, 40);
+		// Starting closes any open menu. Creative mode is sent after that, so once it arrives the panel stays open.
+		context.waitFor(c -> c.gameMode.getPlayerMode() == GameType.CREATIVE);
 		context.setScreen(() -> new ScrambleScreen(null));
 		context.waitTicks(25);
 		context.takeScreenshot("panel-during-round");
