@@ -250,7 +250,9 @@ public class GravityClientGameTest implements FabricClientGameTest {
 		this.look(0.0F, 3.0F);
 		this.context.getInput().pressKey(InputConstants.KEY_R);
 		this.awaitHits();
-		check(this.zombiesUnhurt() == 0, "the flying kick missed: " + this.zombies());
+		check(this.zombiesUnhurt() == 0, "the smash missed: " + this.zombies());
+		this.context.waitTicks(2);
+		this.shot("smash");
 	}
 
 	private void meteor() {

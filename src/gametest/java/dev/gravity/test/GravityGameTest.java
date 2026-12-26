@@ -727,6 +727,26 @@ public class GravityGameTest {
 		done(helper, player);
 	}
 
+	@GameTest(padding = 24, maxTicks = 60)
+	public void flyingThroughSomeoneSmashesThem(final GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);
+		Zombie zombie = zombie(helper, 4.5, 5.5);
+		player.setYRot(0.0F);
+		player.setXRot(-80.0F);
+		press(player, Net.Button.ZIP_CHARGE);
+		helper.runAfterDelay(20, () -> {
+			press(player, Net.Button.ZIP);
+			helper.assertTrue(Telekinesis.of(player).moves().isLaunched(), "not launched");
+			player.setPos(helper.absoluteVec(new Vec3(4.5, 1.0, 5.0)));
+		});
+		helper.runAfterDelay(23, () -> {
+			helper.assertTrue(hurt(zombie), "flew straight through");
+			helper.assertTrue(Telekinesis.of(player).moves().isLaunched(), "should keep going");
+			done(helper, player);
+		});
+	}
+
 	@GameTest(padding = 24, maxTicks = 80)
 	public void holdingZipWindsItUp(final GameTestHelper helper) {
 		helper.assertTrue(Moves.reach(0) == 48.0 && Moves.reach(30) > 150.0 && Moves.reach(125) > 20000.0, "it does not get further");

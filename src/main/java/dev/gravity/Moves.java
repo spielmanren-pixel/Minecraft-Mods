@@ -1,6 +1,8 @@
 package dev.gravity;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -17,6 +19,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -40,7 +43,10 @@ public final class Moves {
 	/** Holding for this much longer doubles the distance. */
 	private static final double DOUBLING_TICKS = 13.0;
 	private static final double MAX_REACH = 30000.0;
-	private static final double PREY_REACH = 64.0;
+	public static final double PREY_REACH = 160.0;
+	/** This many blocks of run-up make the hardest smash. */
+	private static final double FULL_SMASH = 40.0;
+	private static final double RAM_SPEED = 0.6;
 	private static final double ZIP_SPEED = 1.9;
 	private static final double MAX_SPEED = 4.5;
 	private static final int ZIP_TICKS = 40;
@@ -60,6 +66,8 @@ public final class Moves {
 	private Vec3 heading = Vec3.ZERO;
 	private double remaining;
 	private double topSpeed = ZIP_SPEED;
+	private Vec3 zipFrom = Vec3.ZERO;
+	private final Set<Integer> rammed = new HashSet<>();
 	private int patience;
 	private int charged = -1;
 	private boolean chained;
@@ -214,6 +222,8 @@ public final class Moves {
 		this.stuck = 0;
 		this.chained = true;
 		this.lastPosition = player.position();
+		this.zipFrom = player.position();
+		this.rammed.clear();
 		Vec3 pull = hold == null ? player.getLookAngle() : hold.pos.subtract(eye).normalize();
 		double distance = hold == null ? reach(ticks) : hold.pos.distanceTo(eye);
 		this.topSpeed = Math.clamp(ZIP_SPEED + (distance - TAP_REACH) / 60.0, ZIP_SPEED, MAX_SPEED);
@@ -310,6 +320,10 @@ public final class Moves {
 			this.chained = false;
 		}
 
+		if (this.anchor != null || this.remaining > 0.0) {
+			this.ram(player, hands);
+		}
+
 		if (this.remaining > 0.0) {
 			this.soar(player);
 		} else if (this.anchor != null) {
@@ -375,7 +389,9 @@ public final class Moves {
 		}
 
 		if (this.prey != null && to.length() < 2.8) {
-			this.kick(player, this.prey, to.normalize());
+			Vec3 direction = to.normalize();
+			this.smash(player, this.prey, direction);
+			this.bounce(player, direction);
 			return;
 		}
 
@@ -405,18 +421,47 @@ public final class Moves {
 		Combat.fling(player, player.getDeltaMovement().lerp(way.scale(this.swing == null ? speed : Math.max(1.5, speed)), this.swing == null ? 0.65 : 0.28));
 	}
 
-	private void kick(final ServerPlayer player, final LivingEntity victim, final Vec3 direction) {
-		this.stop(player);
+	/** Arriving at someone at full tilt. The longer the run-up, the harder it hits, and whoever stands around them feels it too. */
+	private void smash(final ServerPlayer player, final LivingEntity victim, final Vec3 direction) {
 		ServerLevel level = player.level();
 		Vec3 at = victim.getBoundingBox().getCenter();
-		Combat.strike(player, victim, 8.0F * Mastery.power(Mastery.level(player)), Telekinesis.isImmovable(victim) ? Vec3.ZERO : direction.multiply(1.6, 0.0, 1.6).add(0.0, 0.55, 0.0));
-		Net.effect(level, Net.Effect.SPARK, at, 2.2F, 0xFFD27A);
-		Net.effect(level, Net.Effect.PULSE, at, direction.scale(5.0), 1.0F, 0xFFD27A);
-		Gravity.sound(level, at, Sounds.HIT, 1.2F, 0.8F);
-		// Bounce off, ready for whatever comes next.
-		Combat.fling(player, direction.multiply(-0.25, 0.0, -0.25).add(0.0, 0.8, 0.0));
-		Combat.trick(player, "kick", 10);
+		float power = (float)Math.min(1.0, player.position().distanceTo(this.zipFrom) / FULL_SMASH);
+		float damage = (8.0F + power * 10.0F) * Mastery.power(Mastery.level(player));
+		Combat.strike(player, victim, damage, Telekinesis.isImmovable(victim) ? Vec3.ZERO : direction.multiply(1.0, 0.0, 1.0).scale(1.4 + power * 1.2).add(0.0, 0.5 + power * 0.25, 0.0));
+		Slam.start(player, victim.position().add(0.0, 0.1, 0.0), 3.0 + power * 3.5, damage * 0.5F, 0.4 + power * 0.25, 0xFFB45A, victim);
+		Net.effect(level, Net.Effect.SPARK, at, 2.2F + power * 1.6F, 0xFFD27A);
+		Net.effect(level, Net.Effect.PULSE, at, direction.scale(5.0), 1.0F + power, 0xFFD27A);
+		Gravity.sound(level, at, Sounds.HIT, 1.4F, 0.95F - power * 0.2F);
+		Gravity.sound(level, at, Sounds.SLAM, 0.6F + power * 0.6F, 1.25F - power * 0.25F);
+		Combat.trick(player, "smash", 10 + (int)(power * 10.0F));
 	}
+
+	/** Smashes into whoever was aimed at, or happens to be in the way. */
+	private void ram(final ServerPlayer player, final Telekinesis hands) {
+		Vec3 step = player.position().subtract(this.lastPosition);
+		if (step.length() < RAM_SPEED) {
+			return;
+		}
+
+		AABB path = player.getBoundingBox().expandTowards(step.scale(-1.0)).inflate(0.6, 0.4, 0.6);
+		for (LivingEntity victim : player.level().getEntitiesOfClass(LivingEntity.class, path, e -> Combat.canHurt(player, e) && !hands.held().contains(e))) {
+			if (this.rammed.add(victim.getId())) {
+				boolean arrived = victim == this.prey;
+				this.smash(player, victim, step.normalize());
+				if (arrived) {
+					this.bounce(player, step.normalize());
+					return;
+				}
+			}
+		}
+	}
+
+	/** Off the target and up, ready for whatever comes next. */
+	private void bounce(final ServerPlayer player, final Vec3 direction) {
+		this.stop(player);
+		Combat.fling(player, direction.multiply(-0.25, 0.0, -0.25).add(0.0, 0.8, 0.0));
+	}
+
 
 	private void fall(final ServerPlayer player, final Telekinesis hands) {
 		FallGuard.protect(player, 40);

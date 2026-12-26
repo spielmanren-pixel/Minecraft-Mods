@@ -26,8 +26,8 @@ iron  copper iron
 | Crouch + left click | Throw everything, one thing at each enemy in view |
 | Hold left click while falling, looking down | Dive and slam. The further you fall, the harder and wider it hits. Let go to pull out. |
 | Crouch + right click | Put everything down |
-| Tap R | Swing off whatever you look at, or fly-kick a mob. Tap again in mid-air to swing from the next thing. |
-| Hold R | Wind up. The longer you hold, the further you go, and with nothing in reach it slings you across the sky. |
+| Tap R | Swing off whatever you look at, or fly into a mob or player and smash them. The longer the run-up, the harder it hits, and anyone standing near them gets hurt too. Tap again in mid-air to swing from the next thing. |
+| Hold R | Wind up. The longer you hold, the further you go, and with nothing in reach it slings you across the sky. You smash whoever is in the way. |
 | V | Change stance: orbit, hammer, wall |
 | B | Surf on a block. It is heavy: build up speed, dive to go faster, and lean into wide turns. Jump to leap off. |
 | H | Open a black hole, once the orange bar is full |

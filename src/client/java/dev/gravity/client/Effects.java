@@ -139,11 +139,12 @@ final class Effects {
 	private static void findHold(final Minecraft client) {
 		int ticks = GravityClient.zipHeldFor();
 		boolean wanted = client.player != null && GauntletItem.isHolding(client.player) && !client.player.isPassenger() && (ticks >= 0 || !client.player.onGround() && !client.player.getAbilities().flying);
-		Moves.Hold found = wanted ? Moves.find(client.player, Math.max(0, ticks)) : null;
-		if (found == null) {
+		LivingEntity prey = wanted ? Aim.best(client.player, Math.min(Moves.PREY_REACH, Moves.reach(Math.max(0, ticks))), 0.05, e -> canTarget(client.player, e)) : null;
+		Moves.Hold found = wanted && prey == null ? Moves.find(client.player, Math.max(0, ticks)) : null;
+		if (found == null && prey == null) {
 			hold = null;
 		} else {
-			hold = found.pos();
+			hold = prey != null ? prey.getBoundingBox().getCenter() : found.pos();
 			if (holdShown == null || holdShown.distanceTo(hold) > 12.0) {
 				holdShown = hold;
 			}

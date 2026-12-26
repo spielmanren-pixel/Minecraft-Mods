@@ -50,8 +50,9 @@ public final class Slam {
 		return (1.0 - (1.0 - progress) * (1.0 - progress)) * (radius + WIDTH) - WIDTH * 0.4;
 	}
 
-	static void start(final ServerPlayer owner, final Vec3 at, final double radius, final float damage, final double launch, final int color) {
+	static void start(final ServerPlayer owner, final Vec3 at, final double radius, final float damage, final double launch, final int color, final LivingEntity... spared) {
 		Slam slam = new Slam(owner, at, Math.min(MAX_RADIUS, radius), damage, launch);
+		slam.hit.addAll(List.of(spared));
 		for (LivingEntity victim : Combat.victims(owner, owner.level(), at, CORE)) {
 			slam.strike(victim, 1.0);
 		}

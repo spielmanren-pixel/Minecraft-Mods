@@ -1,7 +1,14 @@
 # Sound credits
 
-Mixed for this mod from synthesized tones and noise plus clips from these packs by rubberduck on OpenGameArt, all CC0 (public domain):
+All from Freesound and all CC0 (public domain), trimmed and evened out:
 
-- [50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx)
-- [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx)
-- [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2)
+- `catch`: [Magnetic latch cupboard door](https://freesound.org/s/509112/) by wlabarron
+- `throw`: [Whoosh Deep Heavy](https://freesound.org/s/877977/) by Qvantor
+- `hit`: [Heavy Slam Impact](https://freesound.org/s/879268/) by Qvantor
+- `slam`: [Stone crash](https://freesound.org/s/711657/) by discofield
+- `push`: [Sci-Fi Bass Blast](https://freesound.org/s/528816/) by magnuswaker
+- `surf`: [Fast Warp In](https://freesound.org/s/735062/) by GammaGool
+- `zip`: [grappling hook](https://freesound.org/s/541975/) by 16bitstudios
+- `level_up`: [Level Up](https://freesound.org/s/442943/) by qubodup
+- `black_hole`: [Sci Fi portal](https://freesound.org/s/322059/) by Bzourk
+- `nova`: [Cinematic Impact](https://freesound.org/s/177242/) by deleted_user_3277771

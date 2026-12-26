@@ -2,7 +2,12 @@
 	"grab": {
 		"subtitle": "subtitles.gravitygauntlet.grab",
 		"sounds": [
-			"gravitygauntlet:grab_1"
+			{
+				"name": "minecraft:block.amethyst_block.resonate",
+				"type": "event",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
 		]
 	},
 	"catch": {
