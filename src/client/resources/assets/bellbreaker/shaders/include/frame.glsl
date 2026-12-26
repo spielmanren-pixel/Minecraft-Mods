@@ -9,6 +9,8 @@ layout(std140) uniform Frame {
     vec4 Cam;        // xyz, world time
     vec4 Sun;        // direction, intensity
     vec4 Sky;        // yaw, lightning flash, ambient, fog density
+    vec4 Tint;       // colour of the shade under that sky, how much of the clear one is left
+    vec4 Weather;    // dark sky, wet ground, sand in the air
     vec4 Hole;       // direction, distance in horizon radii (0 = hidden)
     vec4 HoleUp;     // disc normal, brightness
     vec4 Screen;     // width, height, texture gradient scale, exposure
@@ -25,7 +27,6 @@ layout(std140) uniform Frame {
     vec4 Light[8];   // xyz, radius
     vec4 LightCol[8];
     vec4 Shock[2];   // xyz, radius
-    vec4 Weather;    // dark sky, wet ground, sand in the air
 };
 #define TIME Cam.w
 

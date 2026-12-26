@@ -44,7 +44,7 @@ public final class Renderer {
 	private static final RenderPassLayout WORLD = RenderPassLayout.simple("Bellbreaker world", GpuFormat.RG11B10_FLOAT, GpuFormat.D32_FLOAT);
 	private static final RenderPassLayout SHADE = RenderPassLayout.simple("Bellbreaker shadow", GpuFormat.D32_FLOAT);
 	private static final RenderPassLayout LIGHT = RenderPassLayout.simple("Bellbreaker light", GpuFormat.RGBA16_FLOAT);
-	private static final int FRAME_FLOATS = 16 * 5 + 4 * (14 + 4 + 8 + 8 + 8 + 2 + 1);
+	private static final int FRAME_FLOATS = 16 * 5 + 4 * (14 + 4 + 8 + 8 + 8 + 2 + 2);
 	private static final float NEAR = 0.12f, FAR = 9000;
 	private static final BlendFunction OVER = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ZERO, BlendFactor.ONE);
 	private static final BlendFunction PREMULTIPLIED = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ZERO, BlendFactor.ONE);
@@ -542,6 +542,9 @@ public final class Renderer {
 		f.put(s.camera.x).put(s.camera.y).put(s.camera.z).put(s.time);
 		f.put(Canyon.SUN.x).put(Canyon.SUN.y).put(Canyon.SUN.z).put(s.sun);
 		f.put(Canyon.SUN_YAW).put(s.flash).put(s.ambient).put(s.fog);
+		float grey = 0.75f * Math.max(s.gloom, s.dust);
+		f.put(grey * (0.50f + 0.75f * s.dust)).put(grey * (0.60f + 0.35f * s.dust)).put(grey * (0.80f - 0.10f * s.dust)).put(1 - grey);
+		f.put(s.gloom).put(s.wet).put(s.dust).put(0);
 		f.put(s.hole.x).put(s.hole.y).put(s.hole.z).put(s.holeDistance);
 		f.put(s.holeUp.x).put(s.holeUp.y).put(s.holeUp.z).put(s.holeGlow);
 		f.put(colour.width).put(colour.height).put(Math.min(1, scale * 0.95f)).put(s.exposure);
@@ -566,7 +569,6 @@ public final class Renderer {
 		put(f, s.lights, s.lightCount);
 		put(f, s.lightColours, s.lightCount);
 		put(f, s.shocks, s.shockCount);
-		f.put(s.gloom).put(s.wet).put(s.dust).put(0);
 		frameBuffer = frame.upload();
 	}
 

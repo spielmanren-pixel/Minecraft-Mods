@@ -73,6 +73,8 @@ public final class Foes {
 	private final float[] air = new float[6];
 	private float bossBeat, bossTime, sway;
 	public boolean bossDead;
+	/** Leaves the fallen walker out of the picture while the gate has the screen: its legs stand right in front of it. */
+	boolean cleared;
 	private final Vector3f[] sacs = new Vector3f[7];
 	private final float[] sore = new float[7];
 	private final Matrix4f m = new Matrix4f(), up = new Matrix4f(), lo = new Matrix4f(), body = new Matrix4f();
@@ -309,7 +311,7 @@ public final class Foes {
 				default -> shellback(s, m, -1, c.age, 0, 0.7f, 1);
 			}
 		}
-		if (boss != null) walker(s);
+		if (boss != null && !(cleared && bossDead)) walker(s);
 	}
 
 	/** True for something right in front of the camera, which would hide everything else. */

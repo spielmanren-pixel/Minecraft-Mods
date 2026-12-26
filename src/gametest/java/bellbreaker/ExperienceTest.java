@@ -52,6 +52,11 @@ public final class ExperienceTest implements FabricClientGameTest {
 				look(context, world);
 				return;
 			}
+			if (System.getProperty("bellbreaker.part", "").equals("scenes")) {
+				skip(context, world);
+				scenes(context, world);
+				return;
+			}
 			if (System.getProperty("bellbreaker.part", "").equals("ending")) {
 				skip(context, world);
 				ending(context, world);
@@ -100,6 +105,51 @@ public final class ExperienceTest implements FabricClientGameTest {
 			context.waitTicks(v[0] == 7 ? 260 : v[0] % 2 == 1 ? 130 : 50);
 			context.takeScreenshot("look_" + i);
 		}
+	}
+
+	/** Every short scene, start to end, and that nobody can be hurt while one plays. */
+	private static void scenes(ClientGameTestContext context, TestSingleplayerContext world) {
+		String only = System.getProperty("bellbreaker.shots", "");
+		float[][] all = {{1, 100, 0.7f, 1.8f, 2.7f, 4.6f}, {3, 236, 0.7f, 4.6f}, {5, 290, 1.5f, 4.6f}, {7, 338, 1, 2.2f, 3.6f, 4.6f, 5.7f}, {8, 345, 0.8f, 2.5f, 4.5f, 5.6f}};
+		for (float[] v : all) {
+			int stage = (int) v[0];
+			if (!only.isBlank() && !java.util.List.of(only.split(",")).contains("" + stage)) continue;
+			stand(context, v[1], 4, -90, 0);
+			stage(context, world, stage);
+			for (int i = 2; i < v.length; i++) {
+				float at = v[i];
+				context.waitFor(mc -> Game.get().stageAge >= at, 200);
+				check(context.computeOnClient(mc -> Game.get().moment()) == stage, "the scene of stage " + stage + " is playing");
+				context.takeScreenshot("scene_" + stage + "_" + at);
+			}
+			context.waitFor(mc -> Game.get().moment() == 0, 200);
+			check(context.computeOnClient(mc -> Game.get().health()) >= 5, "nobody is hurt during a scene");
+			context.waitTicks(15);
+			context.takeScreenshot("scene_" + stage + "_after");
+			if (stage != 7) continue;
+			world.getServer().runOnServer(server -> {
+				SharedWorld.story.players.values().forEach(p -> p.safe = 60);
+				Walker w = SharedWorld.story.walker;
+				w.phase = 3;
+				w.state = Walker.KNEEL;
+				w.core = 1;
+				SharedWorld.story.sac(6);
+			});
+			context.waitFor(mc -> Game.get().moment() != 0, 100);
+			for (float at : new float[] {0.8f, 1.6f, 3.4f, 5.6f}) {
+				context.waitFor(mc -> Game.get().foes.dying >= at, 200);
+				context.takeScreenshot("scene_fall_" + at);
+			}
+			context.waitFor(mc -> Game.get().stage == 8, 200);
+		}
+		if (!only.isBlank() && !only.startsWith("1")) return;
+		// Holding jump gets out of one early, here only.
+		stage(context, world, 1);
+		context.waitFor(mc -> Game.get().stageAge > 0.5f, 100);
+		context.getInput().holdKey(o -> o.keyJump);
+		context.waitFor(mc -> Game.get().moment() == 0, 30);
+		context.getInput().releaseKey(o -> o.keyJump);
+		check(context.computeOnClient(mc -> Game.get().stageAge) < 2, "holding jump skips a scene");
 	}
 
 	/** One tick per frame, however quickly frames come. */
@@ -154,7 +204,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 					Game.get().foes.boss == null ? Game.get().foes.all.values().stream().map(v -> v.kind + ":" + Math.round(v.pos.distance(Game.get().hero.figure.pos)) + "@" + Math.round(v.pos.y)).toList().toString() : "boss phase " + Game.get().foes.boss.phase() + " sacs " + Integer.toBinaryString(Game.get().foes.boss.sacs())));
 				System.out.println(line);
 			}
-			if (now >= last) break;
+			if (now >= last && context.computeOnClient(mc -> Game.get().moment()) == 0) break;
 			check(ticks - since < 20 * 60 * 9, "stage " + stage + " can be finished in nine minutes");
 		}
 		bot.letGo(context.getInput());
@@ -277,15 +327,36 @@ public final class ExperienceTest implements FabricClientGameTest {
 	private static void ending(ClientGameTestContext context, TestSingleplayerContext world) {
 		stage(context, world, 8);
 		stand(context, 345, 0, -90, -12);
-		context.waitTicks(105);
+		context.waitFor(mc -> Game.get().stageAge > 1 && Game.get().moment() == 0, 200);
+		context.waitTicks(10);
 		context.takeScreenshot("gate_open");
+		// Pieces are picked up by touch, once, and every third makes everybody tougher.
+		int pieces = System.getProperty("bellbreaker.shots", "").equals("few") ? 3 : Canyon.PIECES.length;
+		for (int i = 0; i < pieces; i++) {
+			int n = i;
+			context.runOnClient(mc -> {
+				Vector3f p = Game.get().canyon.piece(n);
+				Game.get().hero.reset(new Vector3f(p.x + 2.9f, Game.get().canyon.ground(p.x + 2.9f, p.y + 3, p.z), p.z));
+				aim(mc, p);
+			});
+			context.waitTicks(8);
+			context.runOnClient(mc -> aim(mc, Game.get().canyon.piece(n)));
+			context.waitTicks(3);
+			context.takeScreenshot("piece_" + i);
+			context.runOnClient(mc -> Game.get().hero.reset(new Vector3f(Game.get().canyon.piece(n)).add(0, -0.9f, 0)));
+			context.waitFor(mc -> (Game.get().found >> n & 1) != 0, 60);
+			context.waitTicks(22);
+		}
+		context.takeScreenshot("piece_text");
+		check(context.computeOnClient(mc -> Game.get().mostHealth()) == 5 + pieces / 3, "every third piece adds health");
 		stand(context, 396, 0, -90, 0);
 		context.waitFor(mc -> Game.get().finale >= 0, 100);
-		for (int at : new int[] {4, 9, 13, 20}) {
+		for (int at : new int[] {4, 9, 13, 20, 27}) {
 			context.waitFor(mc -> Game.get().clock - Game.get().finale > at, 400);
 			context.takeScreenshot("finale_" + at);
 		}
 		context.waitFor(mc -> Game.get().finale < 0 && Game.get().playing(), 400);
+		check(context.computeOnClient(mc -> Game.get().round) == 1, "the next run is harder");
 		check(context.computeOnClient(mc -> Game.get().stage) == 0, "the ending starts the run over");
 	}
 

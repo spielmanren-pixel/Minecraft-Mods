@@ -33,7 +33,7 @@ vec3 ambient(vec3 normal) {
     vec3 c = SH[0] * 0.282095 + SH[1] * 0.488603 * n.y + SH[2] * 0.488603 * n.z + SH[3] * 0.488603 * n.x
         + SH[4] * 1.092548 * n.x * n.y + SH[5] * 1.092548 * n.y * n.z + SH[6] * 0.315392 * (3.0 * n.z * n.z - 1.0)
         + SH[7] * 1.092548 * n.x * n.z + SH[8] * 0.546274 * (n.x * n.x - n.y * n.y);
-    c = mix(c, dot(c, vec3(0.3, 0.55, 0.15)) * mix(vec3(0.50, 0.60, 0.80), vec3(1.25, 0.95, 0.70), Weather.z), 0.75 * max(Weather.x, Weather.z));
+    c = c * Tint.w + dot(c, vec3(0.3, 0.55, 0.15)) * Tint.rgb;
     return max(c, 0.0) * Sky.z + Sky.y * vec3(0.35, 0.4, 0.7) * (0.4 + 0.6 * max(n.y, 0.0));
 }
 

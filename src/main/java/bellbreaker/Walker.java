@@ -116,8 +116,11 @@ public final class Walker {
 		timer -= dt;
 		Vector3f near = null;
 		for (Vector3f p : players) if (near == null || p.distanceSquared(pos) < near.distanceSquared(pos)) near = p;
-		float h = floor(pos.x, pos.z) + (state == KNEEL ? LOW : state == DYING ? 3.2f : STAND);
-		pos.y += (h - pos.y) * Math.min(1, dt * (state == KNEEL || state == DYING ? 3.2f : 1.3f));
+		if (state == DYING) { // tries to get up one more time, then drops
+			float low = floor(pos.x, pos.z), t = 7 - timer;
+			if (t < 1.4f) pos.y += (low + 14 - pos.y) * Math.min(1, dt * 2.4f);
+			else pos.y = Math.max(low + 3.2f, pos.y - (2 + 24 * (t - 1.4f)) * dt);
+		} else pos.y += (floor(pos.x, pos.z) + (state == KNEEL ? LOW : STAND) - pos.y) * Math.min(1, dt * (state == KNEEL ? 3.2f : 1.3f));
 		switch (state) {
 			case ARRIVE -> {
 				walk(new Vector3f(Canyon.ARENA_X + 8, 0, Canyon.centre(Canyon.ARENA_X + 8)), 5.5f, dt);

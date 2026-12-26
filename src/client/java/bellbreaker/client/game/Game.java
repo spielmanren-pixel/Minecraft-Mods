@@ -155,6 +155,7 @@ public final class Game implements Rocks.Events {
 			stage = s.stage();
 			stageAge = clock - stageAt;
 			skippedMoment = -1;
+			if (stage == 0) region = -1;
 			if (onward && stage % 2 == 0 && stage < 8) {
 				audio.once("earn", 0.8f, 1);
 				if (hero != null) fx.wave(hero.figure.pos, 0.4f);
@@ -904,7 +905,7 @@ public final class Game implements Rocks.Events {
 		if (at > region && moment() == 0) {
 			if (region >= 0 || at == 0 && stage == 0) regionAge = 0;
 			region = at;
-		} else if (stage == 0 && played < 1) region = -1;
+		}
 	}
 
 	private Rocks.Rock held() {
@@ -1183,6 +1184,7 @@ public final class Game implements Rocks.Events {
 		scene.shadowFocus.set(hero.figure.pos).fma(5, new Vector3f(scene.forward).setComponent(1, 0));
 		scene.body.set(hero.figure.pos);
 		scene.bodyShown = true;
+		foes.cleared = moment() == 8;
 		foes.draw(scene);
 		if (foes.boss != null) {
 			scene.farFocus.set(foes.boss.x(), foes.boss.y() - 6, foes.boss.z());

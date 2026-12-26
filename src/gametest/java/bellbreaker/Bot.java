@@ -14,7 +14,7 @@ import bellbreaker.world.Canyon;
 
 /** Plays the game through the keyboard and mouse like a reasonable person would: it takes time to aim and does not see behind itself. */
 final class Bot {
-	private static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, HOLD_JUMP = 16, JUMP = 32, USE = 64, ATTACK = 128, DASH = 256, HOLE = 512, SLOW = 1024;
+	private static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, HOLD_JUMP = 16, JUMP = 32, USE = 64, ATTACK = 128, DASH = 256, HOLE = 512, SLOW = 1024, HOLD_ATTACK = 2048;
 
 	private final Vector3f look = new Vector3f();
 	private int held, step = -1, sinceJump, sinceUse = 20, holding, turn = 1, still, sinceDash = 99;
@@ -23,7 +23,7 @@ final class Bot {
 	int falls;
 	private final Vector3f mark = new Vector3f();
 	private int sinceMark;
-	private boolean wasDown;
+	private boolean wasDown, heavy;
 
 	/** Aims slowly and often misses the moment to dodge, like someone playing for the first time. */
 	boolean clumsy;
@@ -37,7 +37,8 @@ final class Bot {
 		set(in, keys, LEFT, o -> o.keyLeft);
 		set(in, keys, RIGHT, o -> o.keyRight);
 		set(in, keys, HOLD_JUMP, o -> o.keyJump);
-		held = keys & 31;
+		set(in, keys, HOLD_ATTACK, o -> o.keyAttack);
+		held = keys & (31 | HOLD_ATTACK);
 		if ((keys & JUMP) != 0) in.pressKey(o -> o.keyJump);
 		if ((keys & USE) != 0) in.pressKey(o -> o.keyUse);
 		if ((keys & ATTACK) != 0) in.pressKey(o -> o.keyAttack);
@@ -48,12 +49,12 @@ final class Bot {
 	}
 
 	void letGo(TestInput in) {
-		for (int k = 1; k <= 16; k *= 2) if ((held & k) != 0) in.releaseKey(key(k));
+		for (int k = 1; k <= HOLD_ATTACK; k *= 2) if ((held & k) != 0) in.releaseKey(key(k));
 		held = 0;
 	}
 
 	private static Function<Options, KeyMapping> key(int k) {
-		return k == FORWARD ? o -> o.keyUp : k == BACK ? o -> o.keyDown : k == LEFT ? o -> o.keyLeft : k == RIGHT ? o -> o.keyRight : o -> o.keyJump;
+		return k == FORWARD ? o -> o.keyUp : k == BACK ? o -> o.keyDown : k == LEFT ? o -> o.keyLeft : k == RIGHT ? o -> o.keyRight : k == HOLD_ATTACK ? o -> o.keyAttack : o -> o.keyJump;
 	}
 
 	private void set(TestInput in, int keys, int bit, Function<Options, KeyMapping> k) {
@@ -72,11 +73,12 @@ final class Bot {
 		boolean down = g.down() > 0;
 		if (down && !wasDown) falls++;
 		wasDown = down;
-		if (down || !g.playing()) return 0;
+		if (down || !g.playing() || g.moment() != 0) return 0;
 		sinceJump++;
 		sinceUse++;
 		sinceDash++;
 		holding = me.holding ? holding + 1 : 0;
+		if (holding == 1) heavy = Math.random() < (clumsy ? 0.25 : 0.45);
 		mx = mz = 0;
 		int keys = 0;
 		still = last.distance(me.pos) < 0.12f ? still + 1 : 0;
@@ -89,8 +91,8 @@ final class Bot {
 			float d = v.pos.distance(me.pos);
 			if (near == null || d < near.pos.distance(me.pos)) near = v;
 			if (d < 5) close++;
-			if (d < (v.kind == Foe.SHELLBACK ? 13 : 6.5f) && (v.state == Foe.WINDUP || v.state == Foe.ATTACK) && v.kind != Foe.LOBBER) threat = v;
-			if (v.kind == Foe.SHELLBACK && v.state != Foe.STUNNED && g.foes.all.size() > 1) continue;
+			if (d < (v.kind == Foe.BULL ? 17 : v.kind == Foe.SHELLBACK || v.kind == Foe.KITE ? 13 : 6.5f) && (v.state == Foe.WINDUP || v.state == Foe.ATTACK) && v.kind != Foe.LOBBER) threat = v;
+			if (Foe.armoured(v.kind) && v.state != Foe.STUNNED && g.foes.all.size() > 1) continue;
 			if (d < 60 && v.state != Foe.EMERGE && sees(g, v.pos) && (prey == null || d + (v.kind == Foe.LOBBER ? 0 : 0) < prey.pos.distance(me.pos))) prey = v;
 		}
 		boolean fighting = near != null && near.pos.distance(me.pos) < 60 || g.foes.boss != null && g.stage == 7;
@@ -185,7 +187,10 @@ final class Bot {
 		if (aim != null) {
 			if (me.holding) {
 				look(mc, g, aim, clumsy ? 0.16f : 0.42f);
-				if (holding > (clumsy ? 20 : 7) && faces(g, aim, 2.2f)) keys |= ATTACK;
+				boolean on = holding > (clumsy ? 20 : 7) && faces(g, aim, 2.2f);
+				// Wind up and let go once it is ready and on target; a quick click otherwise.
+				if (heavy) keys |= g.charge >= 1 && on ? 0 : HOLD_ATTACK;
+				else if (on) keys |= ATTACK;
 			} else {
 				// Something is flying this way: catch it. Otherwise pull up the ground ahead.
 				Vector3f d = new Vector3f(aim).sub(me.pos);

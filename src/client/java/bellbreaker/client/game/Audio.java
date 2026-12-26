@@ -60,7 +60,15 @@ public final class Audio {
 	/** Tests print what plays and when. */
 	private static final boolean LOG = System.getProperty("bellbreaker.step") != null;
 
+	private static final Map<String, Long> LOGGED = new HashMap<>();
+
 	private static void log(String kind, String name, float volume) {
+		if (!LOG) return;
+		// Without a sound device tracks are started over and over: once every few seconds is enough.
+		if (kind.equals("track")) {
+			Long was = LOGGED.put(name, System.nanoTime());
+			if (was != null && System.nanoTime() - was < 2_000_000_000L) return;
+		}
 		if (LOG && Game.drawEvery == 1) System.out.printf("[sound] %s %s %.2f at %.1f%n", kind, name, volume, Game.get() == null ? -1 : Game.get().clock);
 	}
 

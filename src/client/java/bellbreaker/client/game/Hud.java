@@ -110,7 +110,7 @@ public final class Hud {
 		lines(g, shown, w / 2f, h - 30, w - 150, 0.92f * fade * in);
 		if (game.down() <= 0) around(g, game, cx, cy, in);
 		friends(g, game, w, h, in);
-		if (game.regionAge < 5) {
+		if (game.regionAge < 5 && game.region >= 0) {
 			float a = smooth(0.3f, 1.3f, game.regionAge) * (1 - smooth(3.6f, 4.8f, game.regionAge));
 			text(g, TITLE, REGIONS[game.region], w / 2f, h * 0.17f, Math.min(1, w / 460f) * 0.55f, 0.5f, INK, a * 0.9f * in);
 		}

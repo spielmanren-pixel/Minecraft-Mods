@@ -89,7 +89,7 @@ public final class Director {
 	private static final Cue[] ARRIVING = {
 		new Cue(0.02f, "strider", 0.9f, 0.7f), new Cue(0.3f, "stride", 0.45f, 0.8f), new Cue(1.3f, "stride", 0.6f, 0.85f), new Cue(1.9f, "rip", 0.5f, 0.6f), new Cue(2.5f, "whoosh", 0.7f, 0.5f), new Cue(3.4f, "creak", 0.5f, 0.45f), new Cue(4.85f, "roar", 1, 1), new Cue(5.2f, "collapse", 0.4f, 1.2f)};
 	private static final Cue[] FALLING = {
-		new Cue(0.02f, "groan", 1, 1), new Cue(0.25f, "crack", 0.9f, 0.6f), new Cue(0.7f, "creak", 0.7f, 0.5f), new Cue(1.1f, "collapse", 1, 1), new Cue(2.5f, "stride", 0.6f, 0.7f), new Cue(3.4f, "ember", 0.7f, 0.8f), new Cue(4.6f, "earn", 0.8f, 0.5f)};
+		new Cue(0.02f, "groan", 1, 1), new Cue(0.25f, "crack", 0.9f, 0.6f), new Cue(1.1f, "creak", 0.7f, 0.5f), new Cue(1.6f, "whoosh", 0.6f, 0.5f), new Cue(2.2f, "collapse", 1, 1), new Cue(3.2f, "stride", 0.6f, 0.7f), new Cue(3.7f, "ember", 0.7f, 0.8f), new Cue(4.6f, "earn", 0.8f, 0.5f)};
 	private static final Cue[] OPENING_GATE = new Cue[15];
 	static {
 		for (int i = 0; i < 12; i++) OPENING_GATE[i] = new Cue(0.75f + i * 0.34f, "lock", 0.45f + 0.04f * i, 0.72f + 0.045f * i);
@@ -460,17 +460,17 @@ public final class Director {
 			}
 			case FALL -> {
 				Vector3f b = foes.bossAt();
-				float q = smooth(0, length, k), a = lerp(2.5f, 3.25f, q), d = lerp(31, 25, q), floor = canyon.ground(b.x, b.y + 2, b.z);
+				float q = smooth(0, length, k), a = lerp(2.5f, 3.25f, q), d = lerp(42, 33, q), floor = canyon.ground(b.x, b.y + 2, b.z);
 				focus.set(b.x, Math.max(b.y - 2, floor + 2), b.z);
-				place(s, focus, new Vector3f(b.x + (float) Math.cos(a) * d, floor + lerp(3, 9, q), b.z + (float) Math.sin(a) * d));
+				place(s, focus, new Vector3f(b.x + (float) Math.cos(a) * d, floor + lerp(5, 13, q), b.z + (float) Math.sin(a) * d));
 				s.fov = lerp(66, 54, q);
-				if (lastMoment < 1.15f && k >= 1.15f) {
+				if (lastMoment < 2.25f && k >= 2.25f) {
 					Vector3f g = new Vector3f(b.x, floor, b.z);
 					fx.shake(1.6f, 0);
 					fx.wave(g, 1);
 					for (int i = 0; i < 9; i++) fx.dust(new Vector3f(b.x + 9 * (float) Math.cos(i * 0.7f), floor, b.z + 9 * (float) Math.sin(i * 0.7f)), 22, 8);
 				}
-				if (k > 1.2f && Math.random() < dt * 8) fx.sparks(new Vector3f(b.x, b.y, b.z), 8, 5, 2.6f, 0.9f, 0.2f);
+				if (k > 2.3f && Math.random() < dt * 8) fx.sparks(new Vector3f(b.x, b.y, b.z), 8, 5, 2.6f, 0.9f, 0.2f);
 			}
 			default -> {
 				focus.set(bell);

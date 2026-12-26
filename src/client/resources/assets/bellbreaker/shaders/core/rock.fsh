@@ -121,14 +121,13 @@ void main() {
     float ao = vBaked.x * vParams.x, sun = vParams.y, wet = 0.0;
     ao *= mix(0.55, 1.0, smoothstep(-0.7, 0.3, vNormal.y));
 #else
-    float ao = vBaked.x, sun = vBaked.y, wet = vBaked.z;
+    float ao = vBaked.x, sun = vBaked.y, wet = sat(vBaked.z + Weather.y * (macro.b - 0.62));
 #endif
-    if (Weather.y > 0.01) { // rain darkens stone and lies in the hollows
-        float lies = smoothstep(0.5, 0.85, vNormal.y);
-        wet = max(wet, Weather.y * ao * (0.30 + 0.62 * lies * smoothstep(0.44, 0.60, macro.b)));
-        n = normalize(mix(n, vNormal, wet * lies * 0.75));
-    }
+#ifdef INSTANCED
+    alb *= 1.0 - 0.35 * Weather.y * sat(vNormal.y + 0.4);
+#else
     alb *= mix(1.0, 0.45, wet);
+#endif
     float cavity = mix(0.5, 1.15, surf);
     float nl = max(dot(n, Sun.xyz), 0.0) * smoothstep(-0.12, 0.12, dot(vNormal, Sun.xyz));
 #ifndef FAR
@@ -139,10 +138,12 @@ void main() {
     // Light thrown back from the burning wall.
     vec3 bounce = vec3(0.17, 0.085, 0.045) * sat(-n.x * 0.4 + n.z * -0.5 + 0.5) * ao;
     vec3 col = alb * (light + (ambient(n) * ao + bounce) * cavity);
+#ifndef INSTANCED
     if (wet > 0.02) {
         float fres = 0.03 + 0.6 * pow(1.0 - sat(dot(n, V)), 5.0);
         col += (light * specular(n, V, Sun.xyz, 0.3) + ambient(reflect(-V, n)) * fres * ao) * wet;
     }
+#endif
     if (Count.y > 0.5) col += pointLights(vPos, n, V, alb, 0.6 * wet);
     fragColor = vec4(col * vAir.a + vAir.rgb, 1.0);
 }

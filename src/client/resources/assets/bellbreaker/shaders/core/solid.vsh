@@ -36,6 +36,8 @@ void main() {
     vNormal = Normal.xyz;
     vLocal = Position;
     vParams = vec4(1.0, 1.0, 0.0, 0.0);
+    // Rain darkens stone and lies wherever it is level.
+    vBaked.z = max(Baked.z, Weather.y * Baked.x * (0.42 + 0.50 * smoothstep(0.5, 0.85, Normal.y)));
 #ifdef CLOTH
     vParams = vec4(Baked.xy, floor(Baked.w * 255.0 / 60.0 + 0.5), 0.0);
     vLocal = vec3(Normal.w, Baked.z, 0.0);
