@@ -764,6 +764,64 @@ public class GravityGameTest {
 		});
 	}
 
+	/** Opened at the sky, it still comes down on something to eat. */
+	@GameTest(padding = 48, maxTicks = 220)
+	public void aBlackHoleAimedAtTheSkyStillDigs(final GameTestHelper helper) {
+		slab(helper, Blocks.STONE);
+		ServerPlayer player = player(helper, 4.5, 30.0, 4.5, Mastery.SINGULARITY);
+		player.setYRot(0.0F);
+		player.setXRot(0.0F);
+		player.setGameMode(GameType.CREATIVE);
+		press(player, Net.Button.SINGULARITY);
+		helper.runAfterDelay(175, () -> {
+			int left = leftOver(helper, Blocks.STONE);
+			helper.assertTrue(left < SLAB - 300, "only dug " + (SLAB - left));
+			done(helper, player);
+		});
+	}
+
+	/** Water and tall plants go the same way as everything else. */
+	@GameTest(padding = 48, maxTicks = 220)
+	public void aBlackHoleDrinksWater(final GameTestHelper helper) {
+		slab(helper, Blocks.WATER);
+		ServerPlayer player = player(helper, 4.5, 7.0, 4.5, Mastery.SINGULARITY);
+		aim(player, helper.absoluteVec(new Vec3(4.5, 5.9, 12.5)));
+		player.setGameMode(GameType.CREATIVE);
+		press(player, Net.Button.SINGULARITY);
+		helper.runAfterDelay(155, () -> {
+			int left = leftOver(helper, Blocks.WATER);
+			helper.assertTrue(left < SLAB - 300, "only drank " + (SLAB - left));
+			done(helper, player);
+		});
+	}
+
+	private static final int SLAB = 31 * 5 * 51;
+
+	private static void slab(final GameTestHelper helper, final net.minecraft.world.level.block.Block block) {
+		// The arena has an invisible lid.
+		for (BlockPos pos : BlockPos.betweenClosed(-11, 6, -11, 19, 29, 39)) {
+			BlockPos at = helper.absolutePos(pos);
+			if (!helper.getLevel().getBlockState(at).isAir()) {
+				helper.getLevel().setBlock(at, Blocks.AIR.defaultBlockState(), 2 | 16);
+			}
+		}
+
+		for (BlockPos pos : BlockPos.betweenClosed(-11, 1, -11, 19, 5, 39)) {
+			helper.getLevel().setBlock(helper.absolutePos(pos), block.defaultBlockState(), 2 | 16);
+		}
+	}
+
+	private static int leftOver(final GameTestHelper helper, final net.minecraft.world.level.block.Block block) {
+		int left = 0;
+		for (BlockPos pos : BlockPos.betweenClosed(-11, 1, -11, 19, 5, 39)) {
+			BlockPos at = helper.absolutePos(pos);
+			left += helper.getLevel().getBlockState(at).is(block) ? 1 : 0;
+			helper.getLevel().setBlock(at, Blocks.AIR.defaultBlockState(), 2 | 16);
+		}
+
+		return left;
+	}
+
 	@GameTest(padding = 24, maxTicks = 40)
 	public void aZipLetsGoWhenItsBlockIsGone(final GameTestHelper helper) {
 		ServerPlayer player = player(helper, 4.5, 14.0, 4.5, 0);

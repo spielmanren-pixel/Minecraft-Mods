@@ -119,6 +119,11 @@ public class GravityBlockRenderer extends EntityRenderer<GravityBlock, GravityBl
 				visual.biomeAt = pos;
 			}
 
+			// Passing through the ground it would turn pitch black, so it takes its light from above.
+			for (int up = 0; up < 4 && level.getBlockState(state.block.blockPos).isSolidRender(); up++) {
+				state.block.blockPos = state.block.blockPos.above();
+			}
+
 			state.block.biome = visual.biome;
 			state.block.cardinalLighting = level.cardinalLighting();
 			state.block.lightEngine = level.getLightEngine();

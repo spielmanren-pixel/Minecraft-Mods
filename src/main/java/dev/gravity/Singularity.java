@@ -15,6 +15,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -23,9 +24,12 @@ import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -39,10 +43,16 @@ public class Singularity extends Entity {
 	/** The last moments, when it falls in on itself. */
 	public static final int COLLAPSE_TICKS = 16;
 	private static final int FLIGHT_TICKS = 14;
+	private static final double REACH = 26.0;
+	private static final double DROP = 64.0;
+	/** How far above the ground its middle is. */
+	private static final double HOVER = 1.8;
 	private static final double RADIUS = 22.0;
 	/** Other players get a fair chance to run. */
 	private static final double PLAYER_RADIUS = 12.0;
 	private static final int MAX_DEBRIS = 28;
+	/** Of every gulp, this many blocks are seen flying in. */
+	private static final int LIFTS_PER_GULP = 6;
 	/** Everything short of obsidian. Containers are always spared. */
 	private static final float APPETITE = 30.0F;
 	private static final double MAX_CRATER = 13.5;
@@ -65,6 +75,8 @@ public class Singularity extends Entity {
 	private final List<Bite> meal = new ArrayList<>();
 	private int eaten;
 	private final List<GravityBlock> debris = new ArrayList<>();
+	/** Blocks on their last way in, to make room for new ones. */
+	private final List<GravityBlock> swallowed = new ArrayList<>();
 	private @Nullable ServerPlayer owner;
 	private int fed;
 
@@ -89,17 +101,33 @@ public class Singularity extends Entity {
 		hole.owner = player;
 		Vec3 eye = player.getEyePosition();
 		Vec3 look = player.getLookAngle();
-		HitResult hit = player.level().clip(new ClipContext(eye, eye.add(look.scale(30.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+		// Over a lake it opens at the surface, not down on the bed where nobody would see it.
+		ClipContext.Fluid fluids = player.isUnderWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY;
+		HitResult hit = player.level().clip(new ClipContext(eye, eye.add(look.scale(REACH)), ClipContext.Block.COLLIDER, fluids, player));
 		double distance = Math.max(2.0, hit.getLocation().distanceTo(eye) - 1.5);
-		Vec3 end = eye.add(look.scale(distance)).add(0.0, hit.getType() == HitResult.Type.MISS ? 0.0 : 1.8, 0.0);
+		Vec3 end = eye.add(look.scale(distance)).add(0.0, hit.getType() == HitResult.Type.MISS ? 0.0 : HOVER, 0.0);
+		if (hit.getType() == HitResult.Type.MISS) {
+			// Aimed at the sky it would hang there with nothing in reach to eat, so it comes down to the ground.
+			HitResult ground = player.level().clip(new ClipContext(end, end.add(0.0, -DROP, 0.0), ClipContext.Block.COLLIDER, fluids, player));
+			if (ground.getType() != HitResult.Type.MISS) {
+				end = new Vec3(end.x, Math.min(end.y, ground.getLocation().y + HOVER), end.z);
+			}
+		}
+
 		Vec3 start = eye.add(look);
 		hole.snapTo(start.x, start.y, start.z);
 		hole.setDeltaMovement(end.subtract(start).scale(1.0 / FLIGHT_TICKS));
+		keepRunning(player.level(), end);
 		player.level().addFreshEntity(hole);
 		Gravity.sound(player.level(), end, Sounds.BLACK_HOLE, 2.0F, 1.0F);
 		// The ground may well vanish from under your own feet.
 		FallGuard.protect(player, LIFETIME + 100);
 		Gravity.grant(player, "singularity");
+	}
+
+	/** Without this it freezes, eating nothing, wherever the world is not being simulated: far away, or as soon as its owner zips off. */
+	private static void keepRunning(final ServerLevel level, final Vec3 at) {
+		level.getChunkSource().addTicketWithRadius(TicketType.ENDER_PEARL, ChunkPos.containing(BlockPos.containing(at)), 3);
 	}
 
 	@Override
@@ -111,6 +139,9 @@ public class Singularity extends Entity {
 		}
 
 		this.entityData.set(AGE, this.tickCount);
+		if (this.tickCount % 20 == 0) {
+			keepRunning(level, this.position());
+		}
 
 		if (this.owner == null || this.owner.isRemoved() || this.owner.level() != level) {
 			this.scatter(level, false);
@@ -210,12 +241,12 @@ public class Singularity extends Entity {
 		}
 	}
 
-	/** Eats outwards from the middle with a ragged edge. Some of it ends up in orbit, the rest is gone. */
+	/** Eats outwards from the middle with a wavy edge that leaves no single blocks hanging. Some of it ends up in orbit, the rest is gone. */
 	private void devour(final ServerLevel level) {
 		if (this.meal.isEmpty() && this.eaten == 0) {
 			int reach = (int)Math.ceil(MAX_CRATER);
 			for (BlockPos pos : BlockPos.betweenClosed(this.blockPosition().offset(-reach, -reach, -reach), this.blockPosition().offset(reach, reach, reach))) {
-				double distance = Vec3.atCenterOf(pos).distanceTo(this.position()) * (0.9 + this.random.nextDouble() * 0.2);
+				double distance = Vec3.atCenterOf(pos).distanceTo(this.position()) * (1.0 + 0.07 * Math.sin(pos.getX() * 0.8 + pos.getY() * 0.5) + 0.07 * Math.sin(pos.getZ() * 0.7 - pos.getY() * 0.6));
 				if (distance <= MAX_CRATER) {
 					this.meal.add(new Bite(pos.immutable(), distance));
 				}
@@ -229,23 +260,30 @@ public class Singularity extends Entity {
 			return;
 		}
 
-		double radius = Math.min(MAX_CRATER, 7.0 + Mastery.level(this.owner) * 0.35 + this.fed * 0.3) * Math.sqrt(Math.min(1.0F, progress / FULL_AT));
-		int bites = 0;
-		while (this.eaten < this.meal.size() && this.meal.get(this.eaten).distance <= radius && bites < BITES_PER_GULP) {
+		double radius = Math.min(MAX_CRATER, 8.5 + Mastery.level(this.owner) * 0.35 + this.fed * 0.3) * Math.sqrt(Math.min(1.0F, progress / FULL_AT));
+		List<BlockPos> gulp = new ArrayList<>();
+		while (this.eaten < this.meal.size() && this.meal.get(this.eaten).distance <= radius && gulp.size() < BITES_PER_GULP) {
 			BlockPos pos = this.meal.get(this.eaten++).pos;
-			BlockState state = level.getBlockState(pos);
-			if (state.isAir() || !GravityBlock.canLift(this.owner, pos, state, APPETITE)) {
-				continue;
+			if (this.canEat(level, pos, level.getBlockState(pos))) {
+				gulp.add(pos);
 			}
+		}
 
-			if (++bites % 14 == 1 && this.debris.size() < MAX_DEBRIS) {
+		int every = Math.max(1, gulp.size() / LIFTS_PER_GULP);
+		for (int i = 0; i < gulp.size(); i++) {
+			BlockPos pos = gulp.get(i);
+			BlockState state = level.getBlockState(pos);
+			if (i % every == every / 2 && GravityBlock.canLift(this.owner, pos, state, APPETITE)) {
+				if (this.debris.size() >= MAX_DEBRIS) {
+					this.swallowed.add(this.debris.removeFirst());
+				}
+
 				GravityBlock block = GravityBlock.lift(level, pos, state, false);
 				block.capture(this.owner);
 				this.debris.add(block);
-			} else {
-				level.setBlock(pos, state.getFluidState().createLegacyBlock(), QUIETLY);
 			}
 
+			level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIETLY);
 			this.rim.remove(pos.asLong());
 			for (Direction side : Direction.values()) {
 				BlockPos next = pos.relative(side);
@@ -254,6 +292,15 @@ public class Singularity extends Entity {
 				}
 			}
 		}
+	}
+
+	/** Everything goes, water and doors too, except what is too hard, holds items or is protected. */
+	private boolean canEat(final ServerLevel level, final BlockPos pos, final BlockState state) {
+		return GravityBlock.canLift(this.owner, pos, state, APPETITE)
+			|| !state.isAir()
+				&& !state.hasBlockEntity()
+				&& (state.getBlock() instanceof LiquidBlock || state.getDestroySpeed(level, pos) >= 0.0F && state.getDestroySpeed(level, pos) <= APPETITE)
+				&& GravityBlock.mayBreak(this.owner, pos, state);
 	}
 
 	/** Lets sand fall, water flow and flowers pop off around the finished crater, a few at a time. */
@@ -270,11 +317,20 @@ public class Singularity extends Entity {
 	private void swirl() {
 		this.debris.removeIf(Entity::isRemoved);
 		double size = growth(this.tickCount) * (1.0 - 0.8 * Math.max(0.0, (double)(this.tickCount - LIFETIME + COLLAPSE_TICKS) / COLLAPSE_TICKS));
-		for (int i = 0; i < this.debris.size(); i++) {
-			GravityBlock block = this.debris.get(i);
-			// Three nested, tilted rings, the inner ones faster.
-			int ring = i % 3;
-			double angle = this.tickCount * (0.22 - ring * 0.045) + i * 2.399;
+		this.swallowed.removeIf(block -> {
+			block.control();
+			block.setCenter(block.center().lerp(this.position(), 0.35));
+			if (block.isRemoved() || block.center().distanceTo(this.position()) < 0.7) {
+				block.discard();
+				return true;
+			}
+
+			return false;
+		});
+		for (GravityBlock block : this.debris) {
+			// Three nested, tilted rings, the inner ones faster. The place in them stays the same when others go.
+			int ring = block.getId() % 3;
+			double angle = this.tickCount * (0.22 - ring * 0.045) + block.getId() * 2.399;
 			double radius = (2.0 + ring * 0.75) * size;
 			double tilt = 0.35 + ring * 0.3;
 			Vec3 spot = new Vec3(Math.cos(angle) * radius, Math.sin(angle) * radius * Math.sin(tilt), Math.sin(angle) * radius * Math.cos(tilt));
@@ -286,6 +342,7 @@ public class Singularity extends Entity {
 	private void scatter(final ServerLevel level, final boolean violently) {
 		boolean aloft = this.owner != null && this.owner.getAttachedOrElse(ALOFT, false);
 		this.discard();
+		this.swallowed.forEach(Entity::discard);
 		this.wake(level, Integer.MAX_VALUE);
 		if (violently && aloft && !this.owner.onGround() && !this.owner.getAbilities().flying) {
 			// Rides the blast out of the crater, whichever way they are looking.

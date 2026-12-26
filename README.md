@@ -79,7 +79,7 @@ Throws curve into the target with the ring around it. The bar under the crosshai
 
 The glove, the blocks and your whole character are animated: friends see you zip like a superhero, surf side-on and land meteors on one knee, and slams send a wave through the ground. The wave hurts whatever it rolls under, so jump over it. It leaves the ground as it was.
 
-The black hole does not. Stand in the middle of your own and you float while the ground goes: jump to rise, crouch to sink, and the blast throws you clear the way you are looking. It eats a crater into the land for good, then blows up. Chests, other blocks that hold things, obsidian and anything tougher are safe.
+The black hole does not. Stand in the middle of your own and you float while the ground goes: jump to rise, crouch to sink, and the blast throws you clear the way you are looking. It eats a crater into the land for good, water and all, then blows up. Aimed at the sky it comes down to the nearest ground. Chests, other blocks that hold things, obsidian and anything tougher are safe.
 
 ### Everything has its own power
 

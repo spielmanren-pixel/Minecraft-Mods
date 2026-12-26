@@ -74,8 +74,8 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 			Glow glow = new Glow(pose, buffer);
 			Vec3 x = new Vec3(1.0, 0.0, 0.0);
 			Vec3 y = new Vec3(0.0, 1.0, 0.0);
-			glow.ring(new Vec3(0.0, 0.0, 0.02), x, y, CORE_RADIUS * 0.94, CORE_RADIUS * 1.06, Glow.color(HOT, flicker * outside), Glow.color(HOT, flicker * outside), 48);
-			glow.ring(new Vec3(0.0, 0.0, 0.01), x, y, CORE_RADIUS * 1.06, CORE_RADIUS * 1.75, Glow.color(WARM, 0.75F * flicker * outside), Glow.color(COLD, 0.0F), 48);
+			glow.ring(new Vec3(0.0, 0.0, 0.02), x, y, CORE_RADIUS * 0.94 * outside, CORE_RADIUS * 1.06 * outside, Glow.color(HOT, flicker * outside), Glow.color(HOT, flicker * outside), 48);
+			glow.ring(new Vec3(0.0, 0.0, 0.01), x, y, CORE_RADIUS * 1.06 * outside, CORE_RADIUS * 1.75 * outside, Glow.color(WARM, 0.75F * flicker * outside), Glow.color(COLD, 0.0F), 48);
 			// Streaks of light spiralling in.
 			for (int i = 0; i < 26; i++) {
 				double along = (state.age * 0.028 + i * 0.381) % 1.0;
@@ -83,7 +83,7 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 				double angle = i * 2.399 + 5.0 / far + state.age * 0.03;
 				Vec3 head = new Vec3(Math.cos(angle) * far, Math.sin(angle) * far, 0.03);
 				Vec3 tail = new Vec3(Math.cos(angle - 0.32) * (far + 0.3), Math.sin(angle - 0.32) * (far + 0.3), 0.03);
-				float bright = (float)Math.sin(along * Math.PI) * 0.8F;
+				float bright = (float)Math.sin(along * Math.PI) * 0.8F * outside;
 				glow.ribbon(head, tail, new Vec3(0.0, 0.0, 9.0), 0.035, 0.0, Glow.color(HOT, bright), Glow.color(i % 3 == 0 ? COLD : WARM, 0.0F));
 			}
 
@@ -98,7 +98,7 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 					far += 0.3 + Effects.noise(seed + step + 50) * 0.12;
 					Vec3 next = new Vec3(Math.cos(angle) * far, Math.sin(angle) * far, 0.05);
 					float dim = 1.0F - step / 5.0F;
-					glow.ribbon(last, next, new Vec3(0.0, 0.0, 9.0), 0.05 * (dim + 0.2), 0.05 * dim, Glow.color(0xD9B8FF, dim + 0.2F), Glow.color(0xB06BFF, dim));
+					glow.ribbon(last, next, new Vec3(0.0, 0.0, 9.0), 0.05 * (dim + 0.2), 0.05 * dim, Glow.color(0xD9B8FF, (dim + 0.2F) * outside), Glow.color(0xB06BFF, dim * outside));
 					last = next;
 				}
 			}
@@ -109,9 +109,9 @@ public class SingularityRenderer extends EntityRenderer<Singularity, Singularity
 			Vec3 pole = V.cross(U).normalize();
 			for (int side = -1; side <= 1; side += 2) {
 				for (int step = 0; step < 6; step++) {
-					double near = 0.75 + step * 1.25;
-					float dim = 1.0F - step / 6.0F;
-					float next = 1.0F - (step + 1) / 6.0F;
+					double near = 0.4 + step * 1.25;
+					float dim = step == 0 ? 0.0F : (1.0F - step / 6.0F) * outside;
+					float next = (1.0F - (step + 1) / 6.0F) * outside;
 					double pulse = 1.0 + 0.3 * Math.sin(state.age * 0.8 - step * 1.4);
 					Vec3 from = pole.scale(near * side);
 					Vec3 to = pole.scale((near + 1.25) * side);

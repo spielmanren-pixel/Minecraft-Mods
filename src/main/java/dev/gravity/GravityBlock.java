@@ -118,7 +118,13 @@ public class GravityBlock extends Entity {
 			&& !state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
 			&& !state.hasProperty(BlockStateProperties.BED_PART)
 			&& !state.hasProperty(BlockStateProperties.EXTENDED)
-			&& player.mayBuild()
+			&& mayBreak(player, pos, state);
+	}
+
+	/** Whether the player is allowed to change this spot at all. */
+	static boolean mayBreak(final ServerPlayer player, final BlockPos pos, final BlockState state) {
+		ServerLevel level = player.level();
+		return player.mayBuild()
 			&& player.mayInteract(level, pos)
 			&& !player.blockActionRestricted(level, pos, player.gameMode())
 			// Ask other mods too, so land-claim protection is respected.
