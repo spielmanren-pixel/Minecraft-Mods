@@ -57,7 +57,7 @@ public final class Hud {
 		if (game.finale >= 0) {
 			float t = game.clock - game.finale - 17.4f;
 			float a = smooth(0, 1.4f, t) * (1 - smooth(4, 5, t));
-			text(g, TITLE, "Singularity", w / 2f, h * 0.42f, Math.min(1, w / 460f) * 1.1f, 0.5f, INK, a);
+			text(g, TITLE, "Singularity", w / 2f, h * 0.74f, Math.min(1, w / 460f) * 1.1f, 0.5f, INK, a);
 			return;
 		}
 		if (!game.playing()) return;
@@ -88,7 +88,45 @@ public final class Hud {
 			fade = Math.max(0, fade - 0.06f);
 			if (fade == 0) shown = hint;
 		} else fade = Math.min(1, fade + 0.04f);
-		text(g, SMALL, shown, w / 2f, h - 30, 1, 0.5f, INK, 0.92f * fade * in);
+		lines(g, shown, w / 2f, h - 30, w - 150, 0.92f * fade * in);
+		if (game.down() <= 0) around(g, game, cx, cy, in);
+	}
+
+	/** One line if it fits between the marks and the powers, otherwise two of about the same length. */
+	private static void lines(GuiGraphicsExtractor g, String s, float x, float y, int room, float a) {
+		int cut = -1, middle = s.length() / 2;
+		if (Minecraft.getInstance().font.width(Component.literal(s).withStyle(SMALL)) > room) {
+			for (int i = 0; i < s.length(); i++) if (s.charAt(i) == ' ' && (cut < 0 || Math.abs(i - middle) < Math.abs(cut - middle))) cut = i;
+		}
+		if (cut > 0) {
+			text(g, SMALL, s.substring(0, cut), x, y - 12, 1, 0.5f, INK, a);
+			s = s.substring(cut + 1);
+		}
+		text(g, SMALL, s, x, y, 1, 0.5f, INK, a);
+	}
+
+	/** A tick by the crosshair for a hit, and short strokes toward anything about to jump from out of sight. */
+	private static void around(GuiGraphicsExtractor g, Game game, int cx, int cy, float in) {
+		if (game.marked > 0) {
+			int c = alpha(game.felled ? RUST : INK, Math.min(1, game.marked * 6) * in);
+			for (int i = 0; i < 4; i++) for (int k = 4; k < (game.felled ? 8 : 6); k++) {
+				int x = cx + (i < 2 ? k : -k), y = cy + (i % 2 == 0 ? k : -k);
+				g.fill(x, y, x + 1, y + 1, c);
+			}
+		}
+		for (Foes.View v : game.foes.all.values()) {
+			if (v.state != singularity.Foe.WINDUP && v.state != singularity.Foe.ATTACK || v.kind == singularity.Foe.LOBBER) continue;
+			float dx = v.pos.x - game.hero.figure.pos.x, dz = v.pos.z - game.hero.figure.pos.z;
+			if (dx * dx + dz * dz > 260) continue;
+			float a = (float) (Math.atan2(dx, dz) - game.hero.figure.aimHeading);
+			if (Math.cos(a) > 0.72) continue; // in plain view
+			g.pose().pushMatrix();
+			g.pose().translate(cx + 0.5f, cy + 0.5f);
+			g.pose().rotate(-a);
+			g.fill(-7, -47, 7, -45, alpha(RUST, 0.9f * in));
+			g.fill(-3, -49, 3, -47, alpha(RUST, 0.9f * in));
+			g.pose().popMatrix();
+		}
 	}
 
 	private static String shown = "";
@@ -116,7 +154,7 @@ public final class Hud {
 				if (t < 22) return "Follow the birds to the next bell";
 			}
 			case 3 -> {
-				if (t < 8) return "Catch what they spit with right click. Thrown back it hits far harder than a plain stone";
+				if (t < 8) return "Catch what they spit with right click. Thrown back it hits harder and heals you";
 				if (game.hero.figure.pos.y < 84) return "Glide into the rising dust to get back up";
 			}
 			case 4 -> {

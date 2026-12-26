@@ -108,18 +108,23 @@ final class Story implements Walker.World {
 		if (p.health <= 0) {
 			p.health = 0;
 			p.down = DOWN_TIME;
+			clean = false;
+			lean(0.8f / crowd());
 		}
 	}
 
 	/** heavy: one of their own stones coming back. Shields do not stop it, and whatever stands close by feels it too. */
-	void hit(int id, Vector3f v, boolean heavy) {
+	void hit(int id, Vector3f v, boolean heavy, int by) {
 		Foe f = find(id);
 		if (f == null || v.length() < 7) return;
 		if (heavy) {
 			for (Foe o : List.copyOf(foes)) {
 				if (o != f && o.pos.distance(f.pos) > 4) continue;
 				o.health -= 3;
-				if (o.health <= 0) kill(o, v.x, v.y + 5, v.z);
+				if (o.health <= 0) {
+					kill(o, v.x, v.y + 5, v.z);
+					if (o == f) mend(by);
+				}
 				else o.stun(3);
 			}
 			return;
@@ -131,6 +136,11 @@ final class Story implements Walker.World {
 		} else f.health--;
 		if (f.health <= 0) kill(f, v.x, v.y, v.z);
 		else f.stun(0.7f);
+	}
+
+	private void mend(int player) {
+		Player p = players.get(player);
+		if (p != null && p.down <= 0) p.health = Math.min(HEALTH, p.health + 1);
 	}
 
 	void sac(int part) {
@@ -194,9 +204,9 @@ final class Story implements Walker.World {
 			} else {
 				standing = true;
 				// A quiet spell heals one mark every few seconds.
-				if (p.health < HEALTH && p.sinceHurt > 9) {
+				if (p.health < HEALTH && p.sinceHurt > 8 - 1.4f * ease) {
 					p.health++;
-					p.sinceHurt = 5;
+					p.sinceHurt -= 3.5f;
 				}
 			}
 		}
@@ -223,6 +233,7 @@ final class Story implements Walker.World {
 
 	/** Everyone went down: the fight starts again from the wave they had reached. */
 	private void regroup() {
+		lean(0.5f);
 		foes.clear();
 		queue.clear();
 		pause = DOWN_TIME + 3;
@@ -236,6 +247,18 @@ final class Story implements Walker.World {
 	}
 
 	private int resume = 1;
+
+	/** Above zero after people have gone down, below it after a clean fight. Everything about the fights leans on it. */
+	private float ease;
+	private boolean clean = true;
+
+	private void lean(float by) {
+		ease = Math.clamp(ease + by, -2, 2.5f);
+	}
+
+	private int turns() {
+		return Math.max(crowd(), Math.round(1 + crowd() + (stage < 7 ? stage / 2 : 1) - 0.6f * ease));
+	}
 
 	private void travel() {
 		if (stage == 6) {
@@ -271,12 +294,14 @@ final class Story implements Walker.World {
 			pause -= dt;
 			if (pause > 0) return;
 			if (wave >= WAVES[bell].length) {
+				lean(clean ? -0.7f : 0);
+				clean = true;
 				advance.accept(stage + 1);
 				return;
 			}
 			int[] w = WAVES[bell][wave++];
 			for (int kind = 0; kind < 3; kind++) {
-				int count = kind == C ? Math.round(w[0] * (0.5f + 0.5f * crowd())) : w[kind] == 0 ? 0 : w[kind] + crowd() / 2;
+				int count = kind == C ? Math.round(w[0] * (0.5f + 0.5f * crowd()) * (1 - 0.1f * ease)) : w[kind] == 0 ? 0 : w[kind] + crowd() / 2;
 				for (int i = 0; i < count; i++) queue.add(kind);
 			}
 			java.util.Collections.shuffle(queue, random);
@@ -344,6 +369,7 @@ final class Story implements Walker.World {
 		}
 		List<Vector3f> up = new ArrayList<>();
 		for (Player p : players.values()) if (p.down <= 0 && p.placed) up.add(p.pos);
+		walker.mercy = Math.max(0, ease);
 		if (!up.isEmpty() && walker.tick(dt, up, this)) advance.accept(8);
 	}
 
@@ -354,7 +380,7 @@ final class Story implements Walker.World {
 
 	@Override
 	public void drop(Vector3f at) {
-		if (foes.size() < 7 + crowd()) spawn(C, at).go(Foe.MOVE, 0);
+		if (foes.size() < Math.round(4 - 0.7f * ease) + crowd()) spawn(C, at).go(Foe.MOVE, 0);
 	}
 
 	@Override
@@ -439,7 +465,7 @@ final class Story implements Walker.World {
 		switch (f.state) {
 			case Foe.MOVE -> {
 				Vector3f goal = new Vector3f(prey);
-				boolean turn = attackers < 1 + crowd() + stage / 3;
+				boolean turn = attackers < turns();
 				if (!turn && d < 9) { // wait in a loose circle
 					float a = (float) Math.atan2(f.pos.z - prey.z, f.pos.x - prey.x) + 0.5f * Math.signum(f.turnBias);
 					goal.add((float) Math.cos(a) * 7.5f, -0.6f, (float) Math.sin(a) * 7.5f);
@@ -451,7 +477,7 @@ final class Story implements Walker.World {
 				}
 				f.crawl(canyon, goal, (d > 16 ? 8.8f : 6.4f) + f.turnBias * 0.5f, dt);
 				if (turn && d < 4.8f && f.timer < 0) {
-					f.go(Foe.WINDUP, 0.55f);
+					f.go(Foe.WINDUP, 0.55f + 0.06f * ease);
 					return 1;
 				}
 			}
@@ -475,14 +501,14 @@ final class Story implements Walker.World {
 			}
 			default -> {
 				f.crawl(canyon, f.pos, 0, dt);
-				if (f.timer < 0) f.go(Foe.MOVE, 0.8f + 1.2f * random.nextFloat());
+				if (f.timer < 0) f.go(Foe.MOVE, (0.8f + 1.2f * random.nextFloat()) * (1 - 0.08f * Math.min(stage, 5)));
 			}
 		}
 		return 0;
 	}
 
 	private float lead() {
-		return Math.min(0.32f, 0.1f + 0.06f * stage);
+		return Math.clamp(0.16f + 0.06f * Math.min(stage, 5) - 0.08f * ease, 0, 0.42f);
 	}
 
 	/** Bells stay quiet while something close by would hear. */
@@ -499,9 +525,9 @@ final class Story implements Walker.World {
 			Vector3f from = new Vector3f((float) Math.sin(f.yaw) * 0.5f, 1.1f, (float) Math.cos(f.yaw) * 0.5f).add(f.pos);
 			float time = Math.clamp(d / 17, 1, 2.3f);
 			Vector3f at = new Vector3f(prey);
-			for (Player p : players.values()) if (p.pos == prey) at.fma(time * 0.6f, new Vector3f(p.vel.x, 0, p.vel.z));
+			for (Player p : players.values()) if (p.pos == prey) at.fma(time * 0.75f, new Vector3f(p.vel.x, 0, p.vel.z));
 			spit(from, at.add(0, 0.5f, 0), time, 1);
-			f.go(Foe.MOVE, 2.6f + random.nextFloat() * 1.6f);
+			f.go(Foe.MOVE, 2.2f + 0.35f * ease + random.nextFloat() * 1.6f);
 		}
 		return 0;
 	}

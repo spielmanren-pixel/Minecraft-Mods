@@ -109,7 +109,7 @@ final class SharedWorld {
 				broadcast(server, sync(), null);
 			}
 			case Net.Act.HIT -> {
-				story.hit(act.target(), new Vector3f(act.d(), act.e(), act.f()), act.a() > 1);
+				story.hit(act.target(), new Vector3f(act.d(), act.e(), act.f()), act.a() > 1, player.getId());
 				return;
 			}
 			case Net.Act.SAC -> {

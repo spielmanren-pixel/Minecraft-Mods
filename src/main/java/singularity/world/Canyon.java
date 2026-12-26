@@ -77,20 +77,24 @@ public final class Canyon {
 		ground += 5.5f * (float) Math.pow(Math.clamp(d / half, 0f, 1f), 3);
 		// Walls: terraced, lower on the sun side in places so shafts of light reach the floor.
 		float gap = 0.5f + 0.5f * n3(x * 0.017f + 5, side * 11, 0);
-		float top = 142 + 16 * fbm(x * 0.012f, 5, z * 0.012f, 3) - (side > 0 ? 34 * smooth(0.35f, 0.75f, gap) : 0);
+		float ox = Math.max(0, Math.max(-60 - x, x - 470)), oz = Math.max(0, Math.abs(z) - 120);
+		float out = (float) Math.sqrt(ox * ox + oz * oz);
+		// The far ground is drawn coarsely; bumps smaller than its triangles would turn into rows of dimples.
+		float fine = 1 - smooth(10, 150, out);
+		float top = 142 + 16 * (fine > 0 ? fbm(x * 0.012f, 5, z * 0.012f, 3) * fine : 0) - (side > 0 ? 34 * smooth(0.35f, 0.75f, gap) : 0);
 		float wallT = Math.clamp((d - half) / 24f, 0f, 1.6f);
 		float terrace = wallT + 0.055f * (float) Math.sin(wallT * 21 + 2 * n3(x * 0.03f, 0, z * 0.03f));
 		float rise = Math.clamp(terrace, 0f, 1f);
 		rise = rise * (0.55f + 0.45f * rise);
 		float h = ground + (top - ground) * rise;
-		h += 9 * wallT * fbm(x * 0.045f, 2, z * 0.045f, 4) * (1 - 0.85f * smooth(150, 330, Math.abs(z)));
+		if (fine > 0) h += 9 * wallT * fbm(x * 0.045f, 2, z * 0.045f, 4) * fine;
 		// Beyond the crafted area: open badlands toward the sun, mountains elsewhere.
 		float behind = smooth(-30, -70, x);
-		h = lerp(h, 150 + 14 * fbm(x * 0.02f, 8, z * 0.02f, 4), behind);
-		float ox = Math.max(0, Math.max(-60 - x, x - 470)), oz = Math.max(0, Math.abs(z) - 120);
-		float out = (float) Math.sqrt(ox * ox + oz * oz);
+		if (behind > 0) h = lerp(h, 150 + 14 * (fine > 0 ? lerp(0, fbm(x * 0.02f, 8, z * 0.02f, 4), fine) : 0), behind);
+		// Long dunes instead, wide enough to be drawn properly.
+		h += 16 * (1 - fine) * fbm(x * 0.0045f, 6, z * 0.0075f, 2);
 		if (x > 440) {
-			h = lerp(h, 50 + 18 * ridged(x * 0.006f, 1, z * 0.006f, 4), smooth(440, 640, x) * smooth(700, 150, Math.abs(z)));
+			h = lerp(h, 50 + 18 * lerp(ridged(x * 0.006f, 1, z * 0.006f, 1), fine > 0 ? ridged(x * 0.006f, 1, z * 0.006f, 4) : 0, fine), smooth(440, 640, x) * smooth(700, 150, Math.abs(z)));
 		}
 		if (out > 0) {
 			float mountains = 420 * ridged(x * 0.0011f, 3, z * 0.0011f, 4) - 60;
@@ -165,6 +169,11 @@ public final class Canyon {
 			if (dist > 30) return -99;
 			float t = (y - 62) / (top - 62);
 			float rad = r * (1.35f - 0.6f * smooth(0, 0.6f, t) + 0.35f * smooth(0.6f, 0.95f, t));
+			if (r < 9) { // the thin ones: upright flutes, cut by hard and soft beds
+				float bed = smooth(-0.1f, 0.12f, n3(px, y * 0.3f, off)) - 0.5f + 0.5f * (smooth(-0.05f, 0.1f, n3(off, y * 0.85f, px)) - 0.5f);
+				float flute = rad - dist + 0.5f * r * fbm(x * 0.12f, y * 0.018f, z * 0.12f, 4) + 0.75f * bed + 0.5f * n3(x * 0.35f, y * 0.3f, z * 0.35f);
+				return Math.min(flute, (top - y) * 0.7f);
+			}
 			float side = rad - dist + 3.4f * fbm(x * 0.1f, y * 0.05f, z * 0.1f, 4) + 0.55f * (float) Math.sin(y * 0.7f + 4 * n3(x * 0.13f, y * 0.05f, z * 0.13f)) + 0.8f * n3(x * 0.22f, y * 0.3f, z * 0.22f);
 			return Math.min(side, (top - y) * 0.7f);
 		}

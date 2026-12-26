@@ -64,6 +64,12 @@ public final class Game implements Rocks.Events {
 	private long lastFrame;
 	/** Tests raise this to play long stretches without drawing each frame. */
 	public static int drawEvery = 1;
+	/** Seconds left on the mark by the crosshair after a hit, and whether that hit finished something. */
+	public float marked;
+	public boolean felled;
+	/** Time all but stops for a moment when a blow lands. */
+	private float held;
+	private int struck = -1;
 	private int frames;
 	private static final float FIXED_STEP = Float.parseFloat(System.getProperty("singularity.step", "0"));
 	private float poseTimer, dt;
@@ -199,7 +205,13 @@ public final class Game implements Rocks.Events {
 				audio.at("throw", p, camera, 0.9f, 1, 24);
 			}
 			case Net.Act.REST -> rocks.settle(a.target(), p);
-			case Net.Act.KILLED -> foes.killed(a.target(), p, d, camera);
+			case Net.Act.KILLED -> {
+				if (a.target() == struck) {
+					marked = 0.3f;
+					felled = true;
+				}
+				foes.killed(a.target(), p, d, camera);
+			}
 			case Net.Act.SPIT -> rocks.spit(a.target(), p, d);
 			case Net.Act.BURST -> {
 				if (a.target() >= 0 && a.target() < 7) foes.burst(a.target(), a.a() > 1, camera);
@@ -309,13 +321,22 @@ public final class Game implements Rocks.Events {
 			if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.HIT, v.id, power, 0, 0, r.vel.x, r.vel.y, r.vel.z));
 			if (power > 1) smash(r.pos);
 			fx.shake(0.15f, 0);
+			if (mine && !shield) landed(v.id, power);
 			return true;
 		}
 		int part = foes.soft(r.pos, size);
 		if (part < 0) return false;
 		if (mine) ClientPlayNetworking.send(new Net.Act(r.owner, Net.Act.SAC, part, power, 0, 0, 0, 0, 0));
 		if (power > 1) smash(r.pos);
+		if (mine) landed(-1, power);
 		return true;
+	}
+
+	private void landed(int foe, int power) {
+		struck = foe;
+		marked = 0.22f;
+		felled = false;
+		held = power > 1 ? 0.09f : 0.045f;
 	}
 
 	/** A returned stone going to pieces. */
@@ -484,6 +505,8 @@ public final class Game implements Rocks.Events {
 	private void adaptScale(float real) {
 		if (fixedScale || mc.isPaused() || real > 0.25f) return;
 		float goal = 1f / Math.clamp(mc.options.framerateLimit().get(), 20, 60);
+		// Below half size the picture suffers more than a steady 40 frames would.
+		if (scale <= 0.5f) goal = Math.max(goal, 1 / 40f);
 		if (real > goal * 1.12f) {
 			slowFrames += real;
 			fastFrames = 0;
@@ -616,7 +639,10 @@ public final class Game implements Rocks.Events {
 		played += dt;
 		stageAge += dt;
 		float slow = smooth(slowUntil, slowUntil - 0.7f, clock) * (clock < slowUntil ? 1 : 0);
-		float simDt = dt * (1 - 0.76f * slow), selfDt = dt * (1 - 0.42f * slow);
+		marked = Math.max(0, marked - dt);
+		held = Math.max(0, held - dt);
+		float beat = held > 0 ? 0.12f : 1;
+		float simDt = dt * (1 - 0.76f * slow) * beat, selfDt = dt * (1 - 0.42f * slow) * beat;
 		scene.time = clock;
 		scene.slow = slow;
 		scene.bars = Math.max(0, 1 - played * 0.8f);
@@ -674,6 +700,8 @@ public final class Game implements Rocks.Events {
 		return null;
 	}
 
+	private float wantsDash;
+
 	private void control(float d) {
 		Figure me = hero.figure;
 		var o = mc.options;
@@ -689,7 +717,12 @@ public final class Game implements Rocks.Events {
 		}
 		if (hit[SHIFT]) {
 			if (!me.grounded && aim.y < -0.5f) me.slamming = true;
-			else if (hero.dash(fwd, side, aim)) send(Net.Act.DASH, 0, me.pos, new Vector3f(me.vel).mul(0.1f));
+			else wantsDash = 0.18f; // a press that comes a little early still counts
+		}
+		wantsDash -= d;
+		if (wantsDash > 0 && hero.dash(fwd, side, aim)) {
+			wantsDash = 0;
+			send(Net.Act.DASH, 0, me.pos, new Vector3f(me.vel).mul(0.1f));
 		}
 		float power = hero.step(d, fwd, side, free && !o.keySprint.isDown(), hit[JUMP], down[JUMP]);
 		if (hero.leapt) {
@@ -723,6 +756,7 @@ public final class Game implements Rocks.Events {
 				v.normalize(speed).add(0, 7.5f * time, 0); // aim high enough to arrive on the crosshair
 				send(Net.Act.THROW, mine.id, mine.pos, v);
 				fx.shake(0.22f, 0);
+				fov -= 3.5f;
 			} else if (waveCooldown <= 0 && me.grounded) {
 				waveCooldown = 1.2f;
 				send(Net.Act.SLAM, 0, me.pos, new Vector3f(0.45f, 0, 0));

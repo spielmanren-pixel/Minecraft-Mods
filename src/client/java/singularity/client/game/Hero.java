@@ -10,6 +10,10 @@ import singularity.world.Canyon;
 public final class Hero {
 	public final Figure figure;
 	private final Canyon canyon;
+	/** A jump pressed just before landing. */
+	private float early;
+	/** How long they have hung against the rock without falling. */
+	private float wedged;
 	private float airTime, dashTime, dashCooldown, fallSpeed;
 	private int jumps;
 	/** The wind beside the second bell is blowing. */
@@ -20,6 +24,7 @@ public final class Hero {
 	public boolean leapt;
 	private final Vector3f n = new Vector3f();
 	private final Vector3f safe = new Vector3f();
+	private final Vector3f before = new Vector3f();
 
 	Hero(int id, Canyon canyon) {
 		figure = new Figure(id);
@@ -92,6 +97,11 @@ public final class Hero {
 		boolean wade = f.pos.y < Canyon.WATER - 0.5f;
 		float top = (ml > 0 ? 1 : 0) * (run ? 10.5f : 3.2f) * (f.holding ? 0.75f : 1) * (wade ? 0.6f : 1);
 		f.gliding = !f.grounded && jumpHeld && f.vel.y < 1 && airTime > 0.3f && !f.slamming;
+		early = jump && jumps >= 2 ? 0.15f : early - dt;
+		if (early > 0 && f.grounded) {
+			jump = true;
+			early = 0;
+		}
 		if (jump && !f.slamming) {
 			if (f.grounded || airTime < 0.12f) {
 				f.vel.y = 9.6f;
@@ -133,7 +143,15 @@ public final class Hero {
 		fallSpeed = f.grounded ? 0 : -f.vel.y;
 		boolean was = f.grounded;
 		int steps = Math.clamp((int) Math.ceil(f.vel.length() * dt / 0.25f), 1, 16);
+		before.set(f.pos);
 		for (int i = 0; i < steps; i++) move(dt / steps, was);
+		// Caught between a slope and a wall: that is as good as standing.
+		wedged = !f.grounded && !f.dashing && before.distance(f.pos) < 0.7f * dt ? wedged + dt : 0;
+		if (wedged > 0.15f) {
+			wedged = 0;
+			f.grounded = true;
+			f.vel.y = 0;
+		}
 		airTime = f.grounded ? 0 : airTime + dt;
 		float landed = 0;
 		if (f.grounded) {

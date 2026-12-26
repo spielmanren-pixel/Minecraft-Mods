@@ -5,7 +5,7 @@ A Minecraft mod that replaces the Overworld of new worlds with something that do
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft **26.4.1**.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `singularity-1.1.0.jar` in your `mods` folder.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `singularity-1.2.0.jar` in your `mods` folder.
 3. Create a new world. The Singularity world type is already selected; pick *Default* under the World tab for a normal world.
 
 Worlds you already have are not changed.
@@ -30,9 +30,9 @@ These follow your Minecraft key bindings. Hold Space during the opening to skip 
 
 Three bells hang along the canyon. Throw a stone at one to ring it, then deal with what comes. Each bell teaches you something new; the third makes the slam much stronger. Past the last one something large is standing in front of the gate.
 
-Stones thrown at you are worth catching: sent back, they break shields, hurt everything around them and count double against the boss.
+Stones thrown at you are worth catching: sent back, they break shields, hurt everything around them, count double against the boss, and give you a mark of health back if they kill what they hit.
 
-You can take five hits, and get them back when nothing has touched you for a while. If you go down you return to the last bell. Progress is saved with the world, and starts over after the end.
+You can take five hits, and get them back when nothing has touched you for a while. If you go down you return to the last bell. The fights ease off a little when people keep going down, and pick up after a clean one. A red stroke round the crosshair points at anything about to jump at you from out of sight. Progress is saved with the world, and starts over after the end.
 
 ## Performance
 
@@ -42,8 +42,8 @@ The mod lowers its rendering resolution when frames take too long and raises it 
 
 Needs JDK 25.
 
-- `gradle build` makes `build/libs/singularity-1.1.0.jar`.
-- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `ending` (which also leaves the world and comes back) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at). `-PshotScale=0.6` lowers the resolution.
+- `gradle build` makes `build/libs/singularity-1.2.0.jar`.
+- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `ending` (which also leaves the world and comes back) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
 - `tools/make_audio.py` and `tools/make_textures.py` recreate the sounds and textures.
 
 ## Credits

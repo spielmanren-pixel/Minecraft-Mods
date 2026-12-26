@@ -21,7 +21,12 @@ final class Bot {
 	private float mx, mz;
 	private final Vector3f last = new Vector3f();
 	int falls;
+	private final Vector3f mark = new Vector3f();
+	private int sinceMark;
 	private boolean wasDown;
+
+	/** Aims slowly and often misses the moment to dodge, like someone playing for the first time. */
+	boolean clumsy;
 
 	/** One tick of play. */
 	void act(ClientGameTestContext context) {
@@ -130,7 +135,7 @@ final class Bot {
 				turn = -turn;
 				still = 0;
 			}
-			if (threat != null && sinceDash > 16 && Math.random() < 0.55) {
+			if (threat != null && sinceDash > 16 && Math.random() < (clumsy ? 0.035 : 0.55)) {
 				keys |= DASH;
 				sinceDash = 0;
 				float tx = me.pos.x - threat.pos.x, tz = me.pos.z - threat.pos.z;
@@ -144,7 +149,7 @@ final class Bot {
 			if (close >= 2 && !me.holding && g.waveCooldown <= 0 && me.grounded) keys |= ATTACK;
 			if (g.stage >= 2 && g.holeCooldown <= 0 && g.foes.all.size() >= 3 && prey != null && prey.pos.distance(me.pos) > 5 && prey.pos.distance(me.pos) < 22 && faces(g, prey.pos, 8)) keys |= HOLE;
 			if (g.stage >= 4 && g.slowCooldown <= 0 && (close >= 2 || g.stage == 7) && Math.random() < 0.02) keys |= SLOW;
-			if (g.waveAhead() && me.grounded) {
+			if (g.waveAhead() && me.grounded && (!clumsy || Math.random() < 0.15)) {
 				keys |= JUMP;
 				sinceJump = 0;
 			}
@@ -179,8 +184,8 @@ final class Bot {
 
 		if (aim != null) {
 			if (me.holding) {
-				look(mc, g, aim, 0.42f);
-				if (holding > 7 && faces(g, aim, 2.2f)) keys |= ATTACK;
+				look(mc, g, aim, clumsy ? 0.16f : 0.42f);
+				if (holding > (clumsy ? 20 : 7) && faces(g, aim, 2.2f)) keys |= ATTACK;
 			} else {
 				// Something is flying this way: catch it. Otherwise pull up the ground ahead.
 				Vector3f d = new Vector3f(aim).sub(me.pos);
@@ -230,6 +235,15 @@ final class Bot {
 		float d = (float) Math.hypot(to.x - me.pos.x, to.z - me.pos.z), reach = step + 1 < n ? Canyon.STEPS[step + 1][3] : 9;
 		look(mc, g, new Vector3f(to).add(0, 1, 0), 0.35f);
 		if (d > 1.2f) toward(me.pos, to.x, to.z);
+		// Ten seconds without getting anywhere: go round, as anyone would.
+		if (me.pos.distance(mark) > 3) {
+			mark.set(me.pos);
+			sinceMark = 0;
+		} else if (++sinceMark > 200) {
+			if (sinceMark == 201) System.out.printf("[journey] no way through at %s, going round%n", me.pos);
+			float a = sinceMark / 40 * 1.9f;
+			toward(me.pos, me.pos.x + (float) Math.cos(a), me.pos.z + (float) Math.sin(a));
+		}
 		int keys = walk(mc);
 		if (me.grounded) {
 			if (d < reach + 4.2f && sinceJump > 6 && me.speed() > 3 || still > 10) {

@@ -53,6 +53,9 @@ void main() {
     // Haze lies in front of a hole, and hardly any of it is lit.
     vec2 haze = mix(vUv, uv, dark);
     float lit = 0.12 + 0.88 * dark;
+    // The middle of the great hole stays black: glow gathers around it, not in it.
+    vec2 off = (vUv - SunScreen.xy) * vec2(SunScreen.w, 1.0);
+    lit *= 1.0 - 0.9 * exp(-dot(off, off) * 12.0) * SunScreen.z * smoothstep(0.40, 0.05, dot(col, vec3(0.3, 0.55, 0.15)));
     col += (texture(BloomTex, haze).rgb * 0.05 + texture(WideTex, haze).rgb * 0.055) * lit;
     col += vec3(1.0, 0.62, 0.36) * texture(ShaftTex, haze).r * 0.26 * lit;
 

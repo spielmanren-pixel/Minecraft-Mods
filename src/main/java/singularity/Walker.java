@@ -144,6 +144,9 @@ public final class Walker {
 		pos.z += dz / d * speed * dt;
 	}
 
+	/** Grows when people keep going down: it aims worse and takes longer over everything. */
+	float mercy;
+
 	private void fight(float dt, Vector3f near, List<Vector3f> players, World world) {
 		float dx = near.x - pos.x, dz = near.z - pos.z, d = (float) Math.hypot(dx, dz);
 		float want = (float) Math.atan2(dx, dz);
@@ -176,24 +179,24 @@ public final class Walker {
 				mark.set(at);
 			}
 			// From the second round on they come in pairs, then in threes.
-			stompIn = turn % phase != 0 ? 0.25f : 3.6f - 0.35f * phase;
+			stompIn = turn % phase != 0 ? 0.25f + 0.25f * mercy : 3.6f - 0.35f * phase + 0.7f * mercy;
 		}
 		if (stomper >= 0 && stompTime < RAISE) {
 			Vector3f at = null;
 			for (Vector3f p : players) if (at == null || p.distanceSquared(mark) < at.distanceSquared(mark)) at = p;
 			if (at != null) {
 				Vector3f move = new Vector3f(at).sub(mark);
-				float l = move.length(), most = 9.2f * dt;
+				float l = move.length(), most = (9.2f - 1.3f * mercy) * dt;
 				if (l > most) move.mul(most / l);
 				mark.add(move);
 			}
 		}
 		if (phase >= 2 && (dropIn -= dt) < 0) {
-			dropIn = 17 - phase;
+			dropIn = 17 - phase + 3 * mercy;
 			for (int i = 0; i < 1 + phase; i++) world.drop(new Vector3f(pos.x + (i - 1) * 2.2f, pos.y - 5, pos.z + (i % 2) * 2));
 		}
 		if (phase >= 3 && (lobIn -= dt) < 0) {
-			lobIn = 7.5f;
+			lobIn = 7.5f + 2 * mercy;
 			world.lob(new Vector3f(pos).add((float) Math.sin(yaw) * 14, -1, (float) Math.cos(yaw) * 14), near);
 		}
 	}

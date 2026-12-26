@@ -123,7 +123,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 	private static void journey(ClientGameTestContext context, TestSingleplayerContext world) {
 		skip(context, world);
 		String[] range = System.getProperty("singularity.shots", "").split(",");
-		int first = range.length == 2 ? Integer.parseInt(range[0]) : 0, last = range.length == 2 ? Integer.parseInt(range[1]) : 9;
+		int first = range.length > 1 ? Integer.parseInt(range[0]) : 0, last = range.length > 1 ? Integer.parseInt(range[1]) : 9;
 		if (first > 0) {
 			world.getServer().runOnServer(server -> SharedWorld.advance(server, first));
 			context.waitFor(mc -> Game.get().stage == first, 100);
@@ -138,6 +138,7 @@ public final class ExperienceTest implements FabricClientGameTest {
 		});
 		world.getServer().runCommand("tick rate 200");
 		Bot bot = new Bot();
+		bot.clumsy = range.length > 2;
 		int stage = first, ticks = 0, since = 0;
 		while (ticks++ < 20 * 60 * 30) {
 			bot.act(context);

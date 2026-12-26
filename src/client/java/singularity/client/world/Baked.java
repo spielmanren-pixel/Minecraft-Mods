@@ -170,6 +170,11 @@ public final class Baked {
 				}
 			}
 		}
+		// Everything here is sampled once per corner, so whatever is finer than the net has to be ironed out.
+		float[] tall = new float[m.verts], sun = new float[m.verts];
+		for (int v = 0; v < m.verts; v++) tall[v] = m.pos[v * 3 + 1];
+		iron(tall, seg, 60, 2);
+		for (int v = 0; v < m.verts; v++) m.pos[v * 3 + 1] = tall[v];
 		m.computeNormals();
 		IntStream.range(0, m.verts).parallel().forEach(v -> {
 			float x = m.pos[v * 3], y = m.pos[v * 3 + 1], z = m.pos[v * 3 + 2], vis = 1;
@@ -178,9 +183,26 @@ public final class Baked {
 				vis = Math.min(vis, smooth(-0.05f, 0.05f, over / t));
 				if (vis <= 0) break;
 			}
-			m.data(v, 0.85f, vis, 0, 0.5f * smooth(0.8f, 0.95f, m.nrm[v * 3 + 1]));
+			sun[v] = vis;
 		});
+		iron(sun, seg, 50, 3);
+		for (int v = 0; v < m.verts; v++) m.data(v, 0.85f, sun[v], 0, 0.5f * smooth(0.8f, 0.95f, m.nrm[v * 3 + 1]));
 		return m;
+	}
+
+	/** Averages each corner of the staggered rings with its six neighbours, from the given ring outward. */
+	private static void iron(float[] a, int seg, int from, int times) {
+		for (int n = 0; n < times; n++) {
+			float[] was = a.clone();
+			for (int r = from; r < a.length / seg - 1; r++) {
+				int near = (r & 1) == 0 ? seg - 1 : 1;
+				for (int s = 0; s < seg; s++) {
+					int o = (s + near) % seg;
+					a[r * seg + s] = 0.25f * was[r * seg + s] + 0.125f * (was[r * seg + (s + 1) % seg] + was[r * seg + (s + seg - 1) % seg]
+						+ was[(r - 1) * seg + s] + was[(r - 1) * seg + o] + was[(r + 1) * seg + s] + was[(r + 1) * seg + o]);
+				}
+			}
+		}
 	}
 
 	private Mesh waterMesh() {
