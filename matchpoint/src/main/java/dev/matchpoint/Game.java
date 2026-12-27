@@ -1462,6 +1462,7 @@ public class Game {
 
 	public boolean allowDamage(ServerPlayer victim, DamageSource source) {
 		// Except from falling out of the world, or it would never end.
+		if (source.getEntity() instanceof ServerPlayer by && owner.isFrozen(by)) return false;
 		if (owner.isSafe(victim) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
 		if (phase == Phase.COUNTDOWN || phase == Phase.BUILDING || phase == Phase.RESTORING || paused) return !contestants.containsKey(victim.getUUID());
 		boolean byPlayer = source.getEntity() instanceof ServerPlayer attacker && attacker != victim;
@@ -1743,8 +1744,8 @@ public class Game {
 		c.lives = settings.livesEach();
 		c.outAt = -1;
 		c.streak = 0;
-		if (settings.teams > 0 && c.team < 0) {
-			int[] sizes = new int[settings.teams];
+		if (settings.teamCount() > 0 && c.team < 0) {
+			int[] sizes = new int[settings.teamCount()];
 			contestants.values().stream().filter(o -> o.team >= 0 && o.lives > 0).forEach(o -> sizes[o.team]++);
 			c.team = 0;
 			for (int t = 0; t < sizes.length; t++) if (sizes[t] < sizes[c.team]) c.team = t;

@@ -173,7 +173,9 @@ public class Menus {
 		ServerPlayer owner = owner();
 		if (owner == null) return;
 		if (owner != player) {
-			List<String> what = Options.all().stream().filter(o -> changes.has(o.key) && o.shown(after)).map(o -> o.label(after) + ": " + o.value(after)).distinct().limit(4).toList();
+			List<String> what = new ArrayList<>(Options.all().stream().filter(o -> !(o instanceof Options.Special) && changes.has(o.key) && o.shown(after)).map(o -> o.label(after) + ": " + o.value(after)).distinct().limit(4).toList());
+			if (changes.has("twists")) what.add("Twists: " + (after.twists.isEmpty() ? "None" : String.join(" + ", after.twists.stream().map(t -> t.label).toList())));
+			if (changes.has("items")) what.add("Item list");
 			owner.sendSystemMessage(Component.literal(player.getPlainTextName() + " changed the settings" + (what.isEmpty() ? "" : ". " + String.join(", ", what))).withStyle(ChatFormatting.GRAY));
 		}
 		game.sendState(owner);

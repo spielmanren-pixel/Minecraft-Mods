@@ -214,10 +214,10 @@ public final class Options {
 		public final Twist twist;
 
 		TwistPower(Twist twist) {
-			super("power_" + twist.name(), s -> twist.label + ": " + twist.power.label().substring(0, 1).toLowerCase(java.util.Locale.ROOT) + twist.power.label().substring(1), Unit.PLAIN, null, twist.power.min(), twist.power.max(), twist.power.step());
+			super("power_" + twist.name(), s -> twist.label, Unit.PLAIN, null, twist.power.min(), twist.power.max(), twist.power.step());
 			this.twist = twist;
 			when(s -> s.twists.contains(twist));
-			help(twist.description);
+			help(twist.power.label() + ". " + twist.description);
 		}
 
 		@Override
@@ -469,7 +469,7 @@ public final class Options {
 			toggle("suddenDeath", "Sudden death", "When time is up, everyone is outlined, healing stops and the border closes in. Off: most lives wins, then most health.").when(s -> (s.goal == Goal.LAST_STANDING || s.goal == Goal.RANDOM) && s.fightMinutes > 0),
 			number("suddenSeconds", "It lasts", Unit.SECONDS, null, 20, 120, 10).then(600, 30).help("After this, most lives wins, then most health.").when(s -> s.goal == Goal.LAST_STANDING && s.fightMinutes > 0 && s.suddenDeath)),
 		section("When you die",
-			choice("afterDying", "You come back with", AfterDying.values()).when(s -> s.comingBack() && !s.goal.ownGear()),
+			choice("afterDying", "Items", AfterDying.values()).when(s -> s.comingBack() && !s.goal.ownGear()),
 			number("respawnSeconds", "Come back after", Unit.SECONDS, "No wait", 0, 30, 1).then(120, 5).help("How long you watch before you're back in.").when(Settings::comingBack),
 			number("safeSeconds", "Safe for", Unit.SECONDS, "No time", 0, 30, 1).help("Nobody can hurt you for this long after you come back, unless you attack first.").when(Settings::comingBack),
 			toggle("dropLoot", "Leave loot behind", "Whether players who are out for good drop their items.").when(s -> !s.endless() && s.usesItems())),

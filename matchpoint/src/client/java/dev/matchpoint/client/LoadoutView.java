@@ -102,7 +102,7 @@ class LoadoutView extends AbstractWidget {
 		Font font = Minecraft.getInstance().font;
 		if (loadout == null) {
 			graphics.fill(getX(), getY(), getRight(), getBottom(), 0x60000000);
-			graphics.centeredText(font, "Click New to make a loadout", getX() + width / 2, getY() + height / 2 - 4, 0xFFAAAAAA);
+			graphics.centeredText(font, "Click New to start", getX() + width / 2, getY() + height / 2 - 4, 0xFFAAAAAA);
 			return;
 		}
 		int hovered = slotAt(graphics.mouseX(), graphics.mouseY());

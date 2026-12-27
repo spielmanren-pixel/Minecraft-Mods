@@ -16,7 +16,7 @@ public final class Saving {
 	}
 
 	public static void use(Settings settings) {
-		MatchpointClient.use(settings);
+		MatchpointClient.use(Setups.use(settings));
 	}
 
 	public static String key() {

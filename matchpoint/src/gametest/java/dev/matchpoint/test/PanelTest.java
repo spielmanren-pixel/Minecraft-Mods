@@ -112,6 +112,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.takeScreenshot("setups");
 		context.runOnClient(c -> c.gui.screen().onClose());
 		context.waitTicks(3);
+		check(shows(context, "Friday night"), "A new setup gets its own button right away");
 		use(context, new Settings());
 		scroll(context, -20);
 		click(context, "Friday night");
@@ -261,7 +262,7 @@ public class PanelTest implements FabricClientGameTest {
 		check(Saving.settings().twists.equals(Set.of(Twist.MOON, Twist.SPEED)), "Several twists can be on at once " + Saving.settings().twists);
 		click(context, "Done");
 		context.waitTicks(3);
-		check(shows(context, "Twists: Moon jumps, Super speed...") && shows(context, "Moon jumps: less gravity: 60%"), "Chosen twists get their own sliders");
+		check(shows(context, "Twists: Moon jumps, Super speed...") && shows(context, "Moon jumps: 60%"), "Chosen twists get their own sliders");
 		context.takeScreenshot("play-twists");
 
 		tab(context, "Players", "rewards");
@@ -271,7 +272,7 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Reward: Golden Apple...");
 		context.waitTicks(3);
 		search(context, "ender pearl");
-		context.getInput().setCursorPos(120, 48 + 64 + 40);
+		context.getInput().setCursorPos(112, 187);
 		context.waitTicks(2);
 		context.takeScreenshot("reward-items");
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
@@ -281,7 +282,7 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Done");
 		context.waitTicks(3);
 		check(Saving.settings().killItems.size() == 2 && Saving.settings().killItems.toString().contains("ender_pearl") && shows(context, "Reward: 2 items..."), "A reward can be any items: " + Saving.settings().killItems);
-		click(context, "Heal: Nothing");
+		click(context, "Heal: Off");
 		click(context, "Heal: Some hearts");
 		context.waitTicks(3);
 		check(Saving.settings().healing == Settings.Healing.FULL, "Healing to full is a choice");

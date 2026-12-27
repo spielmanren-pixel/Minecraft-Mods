@@ -965,6 +965,15 @@ public class MatchpointScreen extends Screen {
 		return focused instanceof EditBox;
 	}
 
+	/** Another screen may have changed something, such as a new setup. */
+	@Override
+	public void added() {
+		super.added();
+		// Whatever opened that screen was let go of there.
+		mouseDown = false;
+		refreshSoon();
+	}
+
 	@Override
 	public void tick() {
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");

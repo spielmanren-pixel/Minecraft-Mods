@@ -129,6 +129,12 @@ public class HostTest implements FabricClientGameTest {
 		return context.computeOnClient(c -> find(c.gui.screen(), label) != null);
 	}
 
+	private static void scroll(ClientGameTestContext context, double amount) {
+		context.getInput().setCursorPos(420, 300);
+		context.getInput().scroll(amount);
+		context.waitTicks(3);
+	}
+
 	private static void use(ClientGameTestContext context, Settings settings) {
 		context.runOnClient(c -> Saving.use(settings));
 		// The panel tells the server within a second.
@@ -203,6 +209,7 @@ public class HostTest implements FabricClientGameTest {
 		click(context, "Owner");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-tab");
+		scroll(context, -4);
 		click(context, "See what friends see");
 		context.waitTicks(20);
 		context.takeScreenshot("menu-main");
@@ -330,19 +337,19 @@ public class HostTest implements FabricClientGameTest {
 		context.runOnClient(c -> c.gui.setScreen(null));
 		JsonObject stolen = new JsonObject();
 		stolen.addProperty("do", "gear");
-		stolen.addProperty("text", "{\"name\":\"x\",\"slots\":[{\"slot\":0,\"item\":{\"id\":\"minecraft:mace\",\"count\":1}}]}");
+		stolen.addProperty("text", "{\"name\":\"x\",\"slots\":[{\"slot\":0,\"item\":{\"id\":\"minecraft:dragon_egg\",\"count\":1}}]}");
 		server.runOnServer(s -> {
 			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", stolen.toString());
-			check(!has(s, "Friend1", Items.MACE) && !has(s, "Player0", Items.MACE), "Nobody else can use it, even with the mod");
+			check(!has(s, "Friend1", Items.DRAGON_EGG) && !has(s, "Player0", Items.DRAGON_EGG), "Nobody else can use it, even with the mod");
 		});
 		// During a round it isn't taken away by bans.
 		Settings settings = withLoadouts(server);
 		settings.gatherMode = Settings.GatherMode.RANDOM;
-		settings.items.addAll(List.of("minecraft:mace", "minecraft:netherite_sword"));
+		settings.items.addAll(List.of("minecraft:dragon_egg", "minecraft:netherite_sword"));
 		fight(context, server, settings);
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "owner", stolen.toString()));
 		context.waitTicks(30);
-		server.runOnServer(s -> check(has(s, "Player0", Items.MACE), "Bans leave the owner's gear alone"));
+		server.runOnServer(s -> check(has(s, "Player0", Items.DRAGON_EGG), "Bans leave the owner's gear alone"));
 		reset(server);
 		server.runOnServer(s -> host(s).getInventory().clearContent());
 	}
@@ -399,8 +406,6 @@ public class HostTest implements FabricClientGameTest {
 		context.getInput().scroll(-20);
 		context.waitTicks(3);
 		context.takeScreenshot("owner-powers-2");
-		context.getInput().scroll(20);
-		context.waitTicks(3);
 		click(context, "Put in");
 		context.waitTicks(30);
 		check(shows(context, "Take out"), "The panel follows along");
@@ -624,7 +629,7 @@ public class HostTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.safeSeconds = 0;
 		settings.lives = 5;
-		settings.twists.addAll(List.of(Twist.GIANT, Twist.SPEED, Twist.FIRE, Twist.FROST, Twist.MIRROR, Twist.SNOWBALL, Twist.SLIPPERY, Twist.BOUNCY));
+		settings.twists.addAll(List.of(Twist.GIANT, Twist.SPEED, Twist.FIRE, Twist.FROST, Twist.MIRROR, Twist.SLIPPERY, Twist.BOUNCY));
 		settings.twistPower.put(Twist.GIANT, 300);
 		settings.twistPower.put(Twist.MIRROR, 100);
 		fight(context, server, settings);
@@ -636,9 +641,6 @@ public class HostTest implements FabricClientGameTest {
 			check(a.getHealth() == 16, "Mirror hurts you as much: " + a.getHealth());
 		});
 		context.takeScreenshot("many-twists");
-		slay(server, "Friend2", "Friend1");
-		context.waitTicks(3);
-		server.runOnServer(s -> check(friend(s, "Friend1").getScale() > 3.5f, "A kill makes you grow: " + friend(s, "Friend1").getScale()));
 		reset(server);
 
 		settings = withLoadouts(server);
@@ -650,6 +652,15 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			check(friend(s, "Friend1").getAttributeValue(Attributes.JUMP_STRENGTH) == 0 && friend(s, "Friend1").getAttributeValue(Attributes.GRAVITY) > 0.1, "No jumping and lead boots work");
 		});
+		reset(server);
+
+		settings = withLoadouts(server);
+		settings.twists.add(Twist.SNOWBALL);
+		fight(context, server, settings);
+		float size = server.computeOnServer(s -> friend(s, "Friend1").getScale());
+		slay(server, "Friend2", "Friend1");
+		context.waitTicks(3);
+		server.runOnServer(s -> check(friend(s, "Friend1").getScale() > size * 1.1f, "A kill makes you grow: " + friend(s, "Friend1").getScale()));
 		reset(server);
 	}
 
@@ -708,7 +719,7 @@ public class HostTest implements FabricClientGameTest {
 		settings.bountyItems = new ArrayList<>(List.of(Peek.item("diamond", 5)));
 		settings.bountyGrows = true;
 		settings.starterGear = Settings.StarterGear.CUSTOM;
-		settings.starterItems = new ArrayList<>(List.of(Peek.item("turtle_helmet", 1), Peek.item("cooked_beef", 200)));
+		settings.starterItems = new ArrayList<>(List.of(Peek.item("turtle_helmet", 1), Peek.item("cooked_beef", 64)));
 		settings.useHandicaps = true;
 		settings.useDamageHandicaps = true;
 		server.runOnServer(s -> {
@@ -747,9 +758,10 @@ public class HostTest implements FabricClientGameTest {
 		fight(context, server, settings);
 		double normal = server.computeOnServer(s -> friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED));
 		for (String name : List.of("Player0", "Friend1", "Friend2")) slay(server, name, "Friend3");
+		waitFor(server, Phase.ENDED, 20);
 		waitFor(server, Phase.FIGHT, 600);
 		context.waitTicks(3);
-		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED) > normal && friend(s, "Friend3").getAttributeValue(Attributes.MOVEMENT_SPEED) == normal && friend(s, "Friend1").getMaxHealth() == 20, "Help for whoever is behind can be speed instead of hearts"));
+		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED) > normal && friend(s, "Friend3").getAttributeValue(Attributes.MOVEMENT_SPEED) == normal && friend(s, "Friend1").getMaxHealth() == 20, "Help for whoever is behind can be speed instead of hearts: " + normal + EVERYONE.stream().map(n -> " " + n + " " + friend(s, n).getAttributeValue(Attributes.MOVEMENT_SPEED) + " " + friend(s, n).getAttribute(Attributes.MOVEMENT_SPEED).getModifiers()).toList()));
 		reset(server);
 	}
 
