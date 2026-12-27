@@ -68,6 +68,9 @@ Always on:
 
 - **Who got you**: when someone takes you out, you see who, with what, and how many hearts they had left.
 - **Team chat**: in a team round, `/t <message>` talks to just your team.
+- **You took out...**: a takedown shows on your screen with a ding that climbs with your streak.
+- **Where you ended up**: when everyone plays for themselves, each player hears their own place, also below the top eight.
+- **You're out**: whoever is knocked out hears how many are still in and that they can fly around and watch.
 
 In **Players > Teams**, **Fair teams** spreads whoever wins most in this world over the teams, so the best players don't all end up together.
 

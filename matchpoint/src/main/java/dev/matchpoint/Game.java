@@ -1464,6 +1464,25 @@ public class Game {
 				.append(Component.literal("  " + roundScore(c) + c.kills + (c.kills == 1 ? " kill" : " kills")
 					+ (matchRunning ? "  -  " + match.scoreText(match.score(matchKey(c))) + " so far" : "")).withStyle(ChatFormatting.GRAY)));
 		}
+		// Everyone hears where they ended up, also below the top eight.
+		// Sides make places meaningless, so only when everyone plays for themselves.
+		if (order.size() < 3 || settings.teams > 0 || order.stream().anyMatch(c -> c.camp != null)) return;
+		for (int i = 0; i < order.size(); i++) {
+			Contestant c = order.get(i);
+			ServerPlayer p = player(c);
+			boolean first = won(c, winner);
+			if (p != null) p.sendSystemMessage(Component.literal(first ? "You won this round!" : "You came " + ordinal(i + 1) + " of " + order.size()).withStyle(first ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+		}
+	}
+
+	private static String ordinal(int n) {
+		String end = n % 100 >= 11 && n % 100 <= 13 ? "th" : switch (n % 10) {
+			case 1 -> "st";
+			case 2 -> "nd";
+			case 3 -> "rd";
+			default -> "th";
+		};
+		return n + end;
 	}
 
 	/** How far they got at what the round was about. */
@@ -1733,6 +1752,8 @@ public class Game {
 		if (c.lives == 0) {
 			c.outAt = clock;
 			broadcast(Component.literal(c.name + " is out!").withStyle(ChatFormatting.RED));
+			long left = contestants.values().stream().filter(o -> o.lives > 0).count();
+			player.sendSystemMessage(Component.literal("You're out. You can fly around and watch the rest" + (left > 1 ? ", " + left + " are still in." : ".")).withStyle(ChatFormatting.GRAY));
 			if (c.king) broadcast(Component.literal("The " + TEAM_NAMES.get(c.team) + " king has fallen! Their team won't come back any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 		} else if (settings.usesLives()) {
 			player.sendSystemMessage(Component.literal(c.lives + (c.lives == 1 ? " life left" : " lives left")).withStyle(ChatFormatting.YELLOW));
@@ -1746,6 +1767,9 @@ public class Game {
 		c.kills++;
 		c.streak++;
 		c.bestStreak = Math.max(c.bestStreak, c.streak);
+		// A small sign that it counted. Goals with their own messages write over it.
+		killer.sendOverlayMessage(Component.literal("You took out " + victim.name + (c.streak >= 2 ? "  -  " + c.streak + " in a row" : "")).withStyle(ChatFormatting.GOLD));
+		soundFor(killer, SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f + Math.min(c.streak, 5) * 0.08f);
 		if (settings.shoutOuts) {
 			if (!firstBlood) broadcast(Component.literal("First blood! " + c.name + " took out " + victim.name).withStyle(ChatFormatting.RED));
 			else if (victim.id.equals(c.nemesis)) broadcast(Component.literal(c.name + " got revenge on " + victim.name + "!").withStyle(ChatFormatting.GOLD));
@@ -2346,6 +2370,11 @@ public class Game {
 		server.getPlayerList().broadcastAll(new ClientboundSetTitlesAnimationPacket(0, stay, 10));
 		server.getPlayerList().broadcastAll(new ClientboundSetSubtitleTextPacket(subtitle));
 		server.getPlayerList().broadcastAll(new ClientboundSetTitleTextPacket(title));
+	}
+
+	/** A sound only this player hears. */
+	static void soundFor(ServerPlayer p, SoundEvent sound, float pitch) {
+		p.connection.send(new ClientboundSoundPacket(Holder.direct(sound), SoundSource.MASTER, p.getX(), p.getY(), p.getZ(), 0.8f, pitch, p.getRandom().nextLong()));
 	}
 
 	void sound(SoundEvent sound, float pitch) {
