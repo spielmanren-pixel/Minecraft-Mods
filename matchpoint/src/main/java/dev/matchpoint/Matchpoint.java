@@ -1,7 +1,7 @@
 package dev.matchpoint;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -141,13 +141,13 @@ public class Matchpoint implements ModInitializer {
 		}).then(Commands.literal("owner").executes(c -> {
 			if (game != null) game.tellOwner(c.getSource());
 			return Command.SINGLE_SUCCESS;
-		}).then(Commands.argument("player", StringArgumentType.word()).executes(c -> {
-			if (game != null) game.handOver(c.getSource(), StringArgumentType.getString(c, "player"));
+		}).then(Commands.argument("player", StringArgument.word()).executes(c -> {
+			if (game != null) game.handOver(c.getSource(), StringArgument.getString(c, "player"));
 			return Command.SINGLE_SUCCESS;
 		})))));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("bet")
-			.then(Commands.argument("player", StringArgumentType.word()).executes(c -> {
-				String problem = game == null ? null : game.bet(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "player"));
+			.then(Commands.argument("player", StringArgument.word()).executes(c -> {
+				String problem = game == null ? null : game.bet(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
 			}))));
