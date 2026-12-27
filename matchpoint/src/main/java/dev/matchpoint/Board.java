@@ -1,6 +1,7 @@
 package dev.matchpoint;
 
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.numbers.FixedFormat;
 import net.minecraft.server.MinecraftServer;
@@ -14,9 +15,11 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 /** The list at the side of the screen. It uses the normal scoreboard, so friends without the mod see it too. */
 class Board {
 	private static final String NAME = "matchpoint";
+	private static final String HEALTH = "matchpoint_health";
 	private final MinecraftServer server;
 	/** What the world was showing there before, to put back afterwards. */
 	private Objective previous;
+	private Objective previousBelow;
 
 	record Row(String player, int order, Component name, Component value) {
 	}
@@ -42,8 +45,25 @@ class Board {
 		}
 	}
 
+	/** Hearts under everyone's name. */
+	void showHealth() {
+		Scoreboard scoreboard = server.getScoreboard();
+		if (scoreboard.getObjective(HEALTH) != null) return;
+		previousBelow = scoreboard.getDisplayObjective(DisplaySlot.BELOW_NAME);
+		Objective objective = scoreboard.addObjective(HEALTH, ObjectiveCriteria.HEALTH, Component.literal("\u2764").withStyle(ChatFormatting.RED), ObjectiveCriteria.RenderType.HEARTS, false, null);
+		// The game only fills this in once someone's health changes.
+		server.getPlayerList().getPlayers().forEach(p -> scoreboard.getOrCreatePlayerScore(p, objective, true).set((int) Math.ceil(p.getHealth())));
+		scoreboard.setDisplayObjective(DisplaySlot.BELOW_NAME, objective);
+	}
+
 	void hide() {
 		Scoreboard scoreboard = server.getScoreboard();
+		Objective health = scoreboard.getObjective(HEALTH);
+		if (health != null) {
+			scoreboard.removeObjective(health);
+			if (previousBelow != null && scoreboard.getObjectives().contains(previousBelow)) scoreboard.setDisplayObjective(DisplaySlot.BELOW_NAME, previousBelow);
+			previousBelow = null;
+		}
 		Objective objective = scoreboard.getObjective(NAME);
 		if (objective == null) return;
 		scoreboard.removeObjective(objective);

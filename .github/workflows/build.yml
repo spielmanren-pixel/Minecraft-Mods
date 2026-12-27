@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [round, match, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon"]
+        tests: [round, match, panel, modes, goals, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon"]
     defaults:
       run:
         working-directory: matchpoint

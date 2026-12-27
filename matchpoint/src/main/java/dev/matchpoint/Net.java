@@ -8,7 +8,9 @@ import net.minecraft.resources.Identifier;
 
 /** The two messages between the panel and the game. Both carry JSON. */
 public final class Net {
-	public static final int MAX_BYTES = 512 * 1024;
+	public static final int MAX_BYTES = 4 * 1024 * 1024;
+	/** The longest text one message can carry. */
+	public static final int MAX_TEXT = MAX_BYTES / 4;
 
 	private Net() {
 	}
@@ -17,7 +19,7 @@ public final class Net {
 	public record Action(String action, String data) implements CustomPacketPayload {
 		public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("matchpoint", "action"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.composite(
-			ByteBufCodecs.stringUtf8(32), Action::action, ByteBufCodecs.stringUtf8(MAX_BYTES / 4), Action::data, Action::new);
+			ByteBufCodecs.stringUtf8(32), Action::action, ByteBufCodecs.stringUtf8(MAX_TEXT), Action::data, Action::new);
 
 		@Override
 		public Type<Action> type() {
@@ -29,7 +31,7 @@ public final class Net {
 	public record StateMessage(String json) implements CustomPacketPayload {
 		public static final Type<StateMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("matchpoint", "state"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, StateMessage> CODEC = StreamCodec.composite(
-			ByteBufCodecs.stringUtf8(MAX_BYTES / 4), StateMessage::json, StateMessage::new);
+			ByteBufCodecs.stringUtf8(MAX_TEXT), StateMessage::json, StateMessage::new);
 
 		@Override
 		public Type<StateMessage> type() {

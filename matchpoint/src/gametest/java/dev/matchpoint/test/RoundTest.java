@@ -80,23 +80,7 @@ public class RoundTest implements FabricClientGameTest {
 		context.takeScreenshot("pause-menu");
 		context.clickScreenButton("Matchpoint");
 		context.waitForScreen(MatchpointScreen.class);
-		String[] tabs = {"round", "items", "fight", "rules", "mobs", "players"};
-		for (int i = 0; i < tabs.length; i++) {
-			context.getInput().setCursorPos(117 + 124 * i, 27);
-			context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
-			context.getInput().setCursorPos(5, 200);
-			context.waitTicks(3);
-			context.takeScreenshot("panel-" + tabs[i]);
-			if (tabs[i].equals("items")) {
-				// First item in the grid, then a whole group.
-				context.getInput().setCursorPos(80, 160);
-				context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
-				context.getInput().setCursorPos(300, 105);
-				context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
-				context.waitTicks(3);
-				context.takeScreenshot("panel-items-banned");
-			}
-		}
+		context.waitTicks(3);
 		context.setScreen(() -> null);
 	}
 

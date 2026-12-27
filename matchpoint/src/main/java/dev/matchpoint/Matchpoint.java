@@ -1,6 +1,7 @@
 package dev.matchpoint;
 
 import com.mojang.brigadier.Command;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -77,6 +78,13 @@ public class Matchpoint implements ModInitializer {
 		});
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 			game == null || !(entity instanceof ServerPlayer player) || game.allowDamage(player, source));
+		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+			if (game != null && entity instanceof ServerPlayer player) game.beforeDeath(player);
+			return true;
+		});
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, dealt, taken, blocked) -> {
+			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof ServerPlayer attacker) game.onHurt(player, attacker, taken);
+		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (game != null && entity instanceof ServerPlayer player) game.onDeath(player);
 		});
@@ -90,6 +98,12 @@ public class Matchpoint implements ModInitializer {
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> blockIfFrozen(player));
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> blockIfFrozen(player));
 
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("loadout")
+			.then(Commands.argument("number", IntegerArgument.integer(1, 1000)).executes(c -> {
+				String problem = game == null ? null : game.chooseLoadout(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "number"));
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("ready").executes(c -> {
 			String problem = game == null ? null : game.markReady(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));

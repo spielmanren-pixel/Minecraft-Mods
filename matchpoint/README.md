@@ -20,23 +20,39 @@ On a dedicated server, put both jars on the server. Operators who also have the 
 
 1. **Go!** saves everyone's items, empties inventories and gives everyone time to gather.
 2. Everyone is moved to evenly spaced spots. 3, 2, 1, GO! Everyone is now in survival.
-3. Last player or team standing wins.
+3. Win the round: be the last one standing, get the most kills, or hold the hill.
 4. **Reset** puts back blocks, chests, mobs, rules, positions and inventories. **Play again** resets and starts over with the same settings.
 
-Set **Match** to "First to 3 wins", for example, and the next round starts by itself until someone gets there.
+**+1 minute** gives everyone more time while gathering. **Pause** freezes the whole fight.
 
 ## The panel
 
 | Tab | What's in it |
 | --- | --- |
-| Round | Quick setups, three slots for your own, how people get items (timer, item limit, copy of your kit, random loot), match length, clean-up |
-| Items | Click items to ban them, or switch to "only allow these". Search, or mark whole groups at once |
-| Fight | Map and size, spacing, shrinking border, supply drops, lives, time limit, teams, hearts, healing per kill, outlining the last two, grace period |
-| Rules | Keep inventory, PvP, healing, hunger, damage types, enchantments, glowing arrows, scoreboard, difficulty, time, weather |
-| Mobs | Mob limit, hostile and peaceful mobs, block breaking |
-| Players | Who plays, who watches, and who is on which team |
+| Play | Eight quick setups, how people get items, starter gear, the map, and three slots for your own setups |
+| Winning | How to win a round, lives, time limit, sudden death, and how to win the whole match |
+| Items | **Banned items**: ban whole groups by name or single items. **Loadouts**: make kits for everyone to use |
+| Players | Who plays or watches, teams, a loadout per player, hearts, rewards for kills |
+| Rules | Twists, outlines, shrinking border, supply drops, PvP, damage, what's on screen |
+| World | Time, weather, mobs, difficulty, fire and TNT, what Reset puts back |
 
 Hover over any setting for an explanation. Your settings are remembered.
+
+## Winning
+
+| Goal | How to win the round |
+| --- | --- |
+| Last one standing | Run out of lives and you're out |
+| Most kills | You keep coming back. Most kills when time is up |
+| King of the hill | You keep coming back. Hold the ring in the middle long enough |
+
+A match can be one round, a set number of rounds, or first to a score. The winner is decided by round wins, kills, points, time survived or damage dealt. The next round starts by itself, and a tie means an extra round.
+
+## Loadouts
+
+Make as many as you like in **Items > Loadouts**. Click items to add them, or **Copy mine** to use what you're carrying, enchantments included. They're saved on your computer until you delete them.
+
+Everyone can get the same one, a random one each round, or choose for themselves in chat. To give one person something different, use the **Players** tab.
 
 ## Maps
 
@@ -57,7 +73,8 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 ## Good to know
 
 - The scoreboard, supply drops and results also show for friends without the mod.
-- Spectral arrows turn into normal arrows during a round unless you switch on **Glowing arrows** in Rules.
+- Random loot is completely random: every allowed item is just as likely.
+- Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.
 - Reset undoes changes made since Go. It still works after quitting and coming back.
 - **Keep changes** (behind Reset) returns items and rules but leaves the damage.
 - Advancements and statistics earned during a round are not undone.

@@ -10,6 +10,11 @@ public class State {
 	public Phase phase = Phase.IDLE;
 	public boolean canReset;
 	public int changedBlocks;
+	/** Gathering is on a timer, so there is time to add. */
+	public boolean canExtend;
+	public boolean paused;
+	/** Such as "Round 2 of 5", or empty outside a match. */
+	public String match = "";
 	/** A match is waiting to start its next round. */
 	public boolean nextRound;
 	public List<PlayerInfo> players = new ArrayList<>();

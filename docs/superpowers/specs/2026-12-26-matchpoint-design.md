@@ -51,3 +51,15 @@ not tracked.
 - **Random loot:** always a bow with arrows when allowed, never two pieces for the same armor slot, potions with effects, mostly useful items. No spectral or tipped arrows.
 - **Glowing arrows** are off by default: spectral arrows become normal ones during a round.
 - **Copy my kit** reuses the first kit when playing again, not what the host had left.
+
+## Version 1.2
+
+- **Panel** rearranged into Play, Winning, Items, Players, Rules and World, most used first. Settings that don't apply are hidden. Go turns into +1 minute while gathering and Pause while fighting.
+- **Goals:** last one standing, most kills, king of the hill. **Matches:** one round, a number of rounds, or first to a score; won by round wins, kills, points, survival or damage. Ties get extra rounds, three at most.
+- **Loadouts** live on the host's computer in `config/matchpoint/loadouts.json` and are sent along with Go. For everyone, per player, random, or chosen in chat with `/loadout`. The item list doesn't apply to them.
+- **Item groups** no longer overlap, except Everything netherite. Unmarking a group leaves items that another fully marked group covers. Tipped arrows and creeper eggs that old group buttons banned unasked are allowed again once, when old settings are read.
+- **Random loot** picks evenly from all allowed items. This replaces the 1.1 behaviour of favouring useful items.
+- **Spectral arrows** are left alone. They have their own group with tipped arrows for anyone who wants to ban them.
+- **Outline players** can flash three times every minute, or show only the leader.
+- **Also new:** twists, sudden death, starter gear, what you keep after dying, rewards per kill, an extra heart for whoever is behind, no hit cooldown, health under names, lightning, no building.
+- Everything uses vanilla effects, attributes, chat and scoreboards, so friends still need nothing installed.

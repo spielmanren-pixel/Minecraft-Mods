@@ -60,6 +60,10 @@ public class MatchpointClient implements ClientModInitializer {
 	}
 
 	static void send(String action, String data) {
+		if (data.length() > Net.MAX_TEXT) {
+			Minecraft.getInstance().player.sendSystemMessage(Component.literal("Matchpoint: the loadouts are too big to send. Take out some full shulker boxes or books."));
+			return;
+		}
 		if (ClientPlayNetworking.canSend(Net.Action.TYPE)) ClientPlayNetworking.send(new Net.Action(action, data));
 	}
 

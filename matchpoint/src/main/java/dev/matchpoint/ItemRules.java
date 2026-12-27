@@ -6,18 +6,21 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -26,8 +29,10 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.item.equipment.Equippable;
 
 /** Applies the item settings to what players carry. */
 class ItemRules {
@@ -44,15 +49,14 @@ class ItemRules {
 		return listed == (settings.listMode == Settings.ListMode.ONLY_ALLOW);
 	}
 
-	private boolean isAllowed(ItemStack stack) {
-		if (!isAllowed(stack.getItem())) return false;
-		if (settings.noEnchantments && stack.is(Items.ENCHANTED_BOOK)) return false;
-		Stream<ItemStack> inside = Stream.of(
+	/** The item that isn't allowed: this one, or something inside it. Null when all is fine. */
+	private ItemStack notAllowed(ItemStack stack) {
+		if (!isAllowed(stack.getItem()) || settings.noEnchantments && stack.is(Items.ENCHANTED_BOOK)) return stack;
+		return Stream.of(
 			stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItemCopyStream(),
 			stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).itemCopies(),
 			stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).itemCopies()
-		).flatMap(s -> s);
-		return inside.allMatch(this::isAllowed);
+		).flatMap(s -> s).map(this::notAllowed).filter(Objects::nonNull).findFirst().orElse(null);
 	}
 
 	static int usedSlots(ServerPlayer player) {
@@ -65,26 +69,24 @@ class ItemRules {
 	/** Removes anything the player isn't allowed to have, and tells them why. */
 	void enforce(ServerPlayer player, boolean gathering) {
 		// While fighting, "only allow these" would eat every block and drop people pick up.
-		boolean checkList = gathering || settings.listMode == Settings.ListMode.BAN;
+		boolean checkList = listApplies() && (gathering || settings.listMode == Settings.ListMode.BAN);
 		Inventory inventory = player.getInventory();
 		String message = null;
 		for (int i = 0; i < inventory.getContainerSize(); i++) {
 			ItemStack stack = inventory.getItem(i);
 			if (stack.isEmpty()) continue;
-			if (!glowingArrowsStay()) {
-				ItemStack plain = withoutGlow(stack);
-				if (plain != stack) inventory.setItem(i, stack = plain);
-			}
-			if (checkList && !isAllowed(stack)) {
-				message = stack.getHoverName().getString() + " is not allowed this round";
+			ItemStack problem = checkList ? notAllowed(stack) : null;
+			if (problem != null) {
+				String name = problem.getHoverName().getString();
+				message = problem == stack ? name + " is banned this round" : stack.getHoverName().getString() + " has something banned inside: " + name;
 				inventory.setItem(i, ItemStack.EMPTY);
-			} else if (settings.noEnchantments && stack.isEnchanted()) {
+			} else if (settings.noEnchantments && listApplies() && stack.isEnchanted()) {
 				stack.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 			}
 		}
 		ItemStack carried = player.containerMenu.getCarried();
-		if (checkList && !carried.isEmpty() && !isAllowed(carried)) player.containerMenu.setCarried(ItemStack.EMPTY);
-		if (gathering) {
+		if (checkList && !carried.isEmpty() && notAllowed(carried) != null) player.containerMenu.setCarried(ItemStack.EMPTY);
+		if (gathering && listApplies()) {
 			String limit = enforceLimits(player, inventory);
 			if (limit != null) message = limit;
 		}
@@ -118,77 +120,87 @@ class ItemRules {
 		return message;
 	}
 
-	private boolean glowingArrowsStay() {
-		return settings.glowingArrows || settings.listMode == Settings.ListMode.ONLY_ALLOW && settings.items.contains(ItemGroups.id(Items.SPECTRAL_ARROW));
-	}
-
-	private ItemStack withoutGlow(ItemStack stack) {
-		if (stack.is(Items.SPECTRAL_ARROW)) return new ItemStack(Items.ARROW, stack.getCount());
-		ChargedProjectiles loaded = stack.get(DataComponents.CHARGED_PROJECTILES);
-		if (loaded != null && loaded.itemCopies().anyMatch(s -> s.is(Items.SPECTRAL_ARROW))) {
-			stack.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.ofNonEmpty(loaded.itemCopies().map(this::withoutGlow).toList()));
-		}
-		return stack;
-	}
-
-	/** Items worth fighting with. Arrows are missing because they only come along with a bow. */
-	private static final Set<String> USEFUL = Set.of("Melee weapons", "Bows and arrows", "Armor and shields", "Food", "Totems and golden apples",
-		"Potions", "Explosives", "Tools", "Flying and teleporting", "Lava, water and other buckets");
-
+	/** Every allowed item, each just as likely. */
 	private List<Item> pool() {
 		return BuiltInRegistries.ITEM.stream()
-			.filter(i -> i != Items.AIR && isAllowed(i) && !isArrow(i) && !ItemGroups.OPERATOR_ITEMS.contains(ItemGroups.id(i)) && i.isEnabled(net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS))
+			.filter(i -> i != Items.AIR && isAllowed(i) && !(settings.noEnchantments && i == Items.ENCHANTED_BOOK) && i.isEnabled(FeatureFlags.DEFAULT_FLAGS))
 			.toList();
 	}
 
-	private static boolean isArrow(Item item) {
-		return new ItemStack(item).is(ItemTags.ARROWS);
-	}
-
-	private static List<Item> useful(List<Item> pool) {
-		return pool.stream().filter(i -> ItemGroups.ALL.stream().anyMatch(g -> USEFUL.contains(g.name()) && g.contains().test(i))).toList();
-	}
-
-	/** Random items, always starting with a weapon, some armor and food if those are allowed. */
-	List<ItemStack> randomLoot(RandomSource random) {
+	/** Truly random: any allowed item, in any amount. */
+	List<ItemStack> randomLoot(RandomSource random, HolderLookup.Provider registries) {
 		List<Item> pool = pool();
 		List<ItemStack> loot = new ArrayList<>();
-		for (String name : List.of("Melee weapons", "Armor and shields", "Food", "Armor and shields", "Bows and arrows", "Blocks")) {
-			ItemGroups.Group group = ItemGroups.ALL.stream().filter(g -> g.name().equals(name)).findFirst().orElseThrow();
-			List<Item> choices = pool.stream().filter(group.contains()).filter(i -> loot.stream().noneMatch(have -> sameSlot(have, i))).toList();
-			if (!choices.isEmpty()) add(loot, choices, random);
-		}
-		List<Item> useful = useful(pool);
-		while (!pool.isEmpty() && loot.size() < settings.randomItems) add(loot, useful.isEmpty() || random.nextInt(4) == 0 ? pool : useful, random);
-		return loot.size() > settings.randomItems ? new ArrayList<>(loot.subList(0, settings.randomItems)) : loot;
-	}
-
-	/** What a supply drop holds. */
-	List<ItemStack> supplies(RandomSource random) {
-		List<Item> useful = useful(pool());
-		List<ItemStack> loot = new ArrayList<>();
-		while (!useful.isEmpty() && loot.size() < 6) add(loot, useful, random);
+		while (!pool.isEmpty() && loot.size() < settings.randomItems) loot.add(randomStack(pool.get(random.nextInt(pool.size())), random, registries));
 		return loot;
 	}
 
-	/** Two helmets are no use to anyone. */
-	private static boolean sameSlot(ItemStack have, Item item) {
-		Equippable a = have.get(DataComponents.EQUIPPABLE);
-		Equippable b = item.components().get(DataComponents.EQUIPPABLE);
-		return a != null && b != null && a.slot() == b.slot();
+	private static final Set<String> SUPPLIES = Set.of("Totems and god apples", "Maces and spears", "Swords and axes", "Bows, crossbows and tridents",
+		"Potions", "Explosives", "Flying and teleporting", "Armor", "Shields", "Food");
+
+	/** One random allowed item, for a kill. */
+	ItemStack randomItem(RandomSource random, HolderLookup.Provider registries) {
+		List<Item> pool = pool();
+		return pool.isEmpty() ? ItemStack.EMPTY : randomStack(pool.get(random.nextInt(pool.size())), random, registries);
 	}
 
-	private void add(List<ItemStack> loot, List<Item> choices, RandomSource random) {
-		Item item = choices.get(random.nextInt(choices.size()));
+	/** What a supply drop holds: only things worth running for. */
+	List<ItemStack> supplies(RandomSource random, HolderLookup.Provider registries) {
+		List<Item> useful = pool().stream().filter(i -> ItemGroups.ALL.stream().anyMatch(g -> SUPPLIES.contains(g.name()) && g.contains().test(i))).toList();
+		List<ItemStack> loot = new ArrayList<>();
+		while (!useful.isEmpty() && loot.size() < 6) loot.add(randomStack(useful.get(random.nextInt(useful.size())), random, registries));
+		return loot;
+	}
+
+	private static ItemStack randomStack(Item item, RandomSource random, HolderLookup.Provider registries) {
 		ItemStack stack = new ItemStack(item);
-		// Without this, potions would come out empty.
-		if (stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION) || stack.is(Items.LINGERING_POTION)) {
+		// Without these two, potions, tipped arrows and books would come out blank.
+		if (stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION) || stack.is(Items.LINGERING_POTION) || stack.is(Items.TIPPED_ARROW)) {
 			List<Holder.Reference<Potion>> potions = BuiltInRegistries.POTION.listElements().filter(p -> !p.value().getEffects().isEmpty()).toList();
 			stack = PotionContents.createItemStack(item, potions.get(random.nextInt(potions.size())));
+		} else if (item == Items.ENCHANTED_BOOK) {
+			List<Holder.Reference<Enchantment>> all = registries.lookupOrThrow(Registries.ENCHANTMENT).listElements().toList();
+			Holder<Enchantment> chosen = all.get(random.nextInt(all.size()));
+			stack = EnchantmentHelper.createBook(new EnchantmentInstance(chosen, 1 + random.nextInt(chosen.value().getMaxLevel())));
 		}
-		int max = stack.getMaxStackSize();
-		if (max > 1) stack.setCount(1 + random.nextInt(Math.min(max, 32)));
-		loot.add(stack);
-		if ((item == Items.BOW || item == Items.CROSSBOW) && isAllowed(Items.ARROW)) loot.add(new ItemStack(Items.ARROW, 16 + random.nextInt(17)));
+		stack.setCount(1 + random.nextInt(stack.getMaxStackSize()));
+		return stack;
+	}
+
+	/** The gear everyone gets when the fight starts. Armor only goes on empty slots. */
+	void giveStarterGear(ServerPlayer player) {
+		Settings.StarterGear gear = settings.starterGear;
+		if (gear == Settings.StarterGear.NONE) return;
+		Inventory inventory = player.getInventory();
+		if (gear != Settings.StarterGear.FOOD) {
+			boolean iron = gear == Settings.StarterGear.IRON;
+			wear(inventory, 36, iron ? Items.IRON_BOOTS : Items.DIAMOND_BOOTS);
+			wear(inventory, 37, iron ? Items.IRON_LEGGINGS : Items.DIAMOND_LEGGINGS);
+			wear(inventory, 38, iron ? Items.IRON_CHESTPLATE : Items.DIAMOND_CHESTPLATE);
+			wear(inventory, 39, iron ? Items.IRON_HELMET : Items.DIAMOND_HELMET);
+			wear(inventory, Inventory.SLOT_OFFHAND, Items.SHIELD);
+			give(inventory, new ItemStack(iron ? Items.IRON_SWORD : Items.DIAMOND_SWORD));
+			give(inventory, new ItemStack(Items.BOW));
+			give(inventory, new ItemStack(Items.ARROW, 16));
+		}
+		give(inventory, new ItemStack(Items.COOKED_BEEF, 16));
+	}
+
+	/** A ban applies here too. "Only allow these" is about gathering, so it doesn't. */
+	private boolean banned(Item item) {
+		return settings.listMode == Settings.ListMode.BAN && listApplies() && !isAllowed(item);
+	}
+
+	private void wear(Inventory inventory, int slot, Item item) {
+		if (inventory.getItem(slot).isEmpty() && !banned(item)) inventory.setItem(slot, new ItemStack(item));
+	}
+
+	private void give(Inventory inventory, ItemStack stack) {
+		if (!banned(stack.getItem())) inventory.add(stack);
+	}
+
+	/** Loadouts are exactly what the host picked, so the list has no say in them. */
+	private boolean listApplies() {
+		return settings.gatherMode != Settings.GatherMode.LOADOUT;
 	}
 }

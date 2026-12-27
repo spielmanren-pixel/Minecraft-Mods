@@ -1,50 +1,54 @@
 package dev.matchpoint.client;
 
 import dev.matchpoint.ItemGroups;
-import dev.matchpoint.Settings;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Every item in the game. Click one to ban or allow it. */
-class ItemGrid extends AbstractScrollArea {
+/** A scrolling grid of items to click. What a click does is up to whoever made it. */
+abstract class ItemGrid extends AbstractScrollArea {
 	private static final int CELL = 18;
 
-	private record Entry(String id, String name, ItemStack icon) {
+	private record Entry(String id, String search, ItemStack icon) {
 	}
 
-	private final Runnable onChange;
 	private final List<Entry> all;
 	private List<Entry> shown = List.of();
 
-	ItemGrid(int width, int height, Runnable onChange) {
+	ItemGrid(int width, int height, List<ItemStack> items) {
 		super(0, 0, width, height, Component.literal("Items"), defaultSettings(CELL));
-		this.onChange = onChange;
-		this.all = BuiltInRegistries.ITEM.stream().filter(i -> i != Items.AIR).map(ItemGrid::entry).toList();
+		this.all = items.stream().map(ItemGrid::entry).toList();
+		shown = all;
 	}
 
-	private static Entry entry(Item item) {
-		ItemStack stack = new ItemStack(item);
-		return new Entry(ItemGroups.id(item), stack.getHoverName().getString(), stack);
+	private static Entry entry(ItemStack stack) {
+		String text = stack.getHoverName().getString();
+		// All enchanted books have the same name, so search what's in them too.
+		if (stack.is(Items.ENCHANTED_BOOK)) {
+			text += String.join(" ", Screen.getTooltipFromItem(Minecraft.getInstance(), stack).stream().map(Component::getString).toList());
+		}
+		return new Entry(ItemGroups.id(stack.getItem()), text.toLowerCase(Locale.ROOT), stack);
 	}
 
-	void filter(String search, boolean selectedOnly) {
+	/** The outline of an item that is marked, or 0. */
+	abstract int color(ItemStack stack);
+
+	abstract List<Component> tooltip(ItemStack stack);
+
+	abstract void clicked(ItemStack stack);
+
+	void filter(String search, Predicate<String> ids) {
 		String wanted = search.toLowerCase(Locale.ROOT).trim();
-		Settings settings = MatchpointClient.settings();
-		shown = new ArrayList<>(all.stream()
-			.filter(e -> !selectedOnly || settings.items.contains(e.id))
-			.filter(e -> e.name.toLowerCase(Locale.ROOT).contains(wanted) || e.id.contains(wanted.replace(' ', '_')))
-			.toList());
+		shown = all.stream().filter(e -> ids.test(e.id)).filter(e -> e.search.contains(wanted) || e.id.contains(wanted.replace(' ', '_'))).toList();
 		setScrollAmount(0);
 	}
 
@@ -67,8 +71,6 @@ class ItemGrid extends AbstractScrollArea {
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-		Settings settings = MatchpointClient.settings();
-		boolean ban = settings.listMode == Settings.ListMode.BAN;
 		graphics.fill(getX(), getY(), getRight(), getBottom(), 0x60000000);
 		graphics.enableScissor(getX(), getY(), getRight(), getBottom());
 		int scroll = (int) scrollAmount();
@@ -78,12 +80,10 @@ class ItemGrid extends AbstractScrollArea {
 			Entry entry = shown.get(i);
 			int x = getX() + i % columns() * CELL;
 			int y = getY() + i / columns() * CELL - scroll;
-			boolean listed = settings.items.contains(entry.id);
-			if (listed) {
-				graphics.fill(x, y, x + CELL, y + CELL, ban ? 0xB0A02020 : 0xB0208030);
-			}
+			int color = color(entry.icon);
+			if (color != 0) graphics.fill(x, y, x + CELL, y + CELL, color & 0xFFFFFF | 0x70000000);
 			graphics.fakeItem(entry.icon, x + 1, y + 1);
-			if (listed) graphics.outline(x, y, CELL, CELL, ban ? 0xFFFF5555 : 0xFF55FF55);
+			if (color != 0) graphics.outline(x, y, CELL, CELL, color);
 		}
 		Entry hovered = entryAt(graphics.mouseX(), graphics.mouseY());
 		if (hovered != null) {
@@ -91,10 +91,7 @@ class ItemGrid extends AbstractScrollArea {
 			int x = getX() + index % columns() * CELL;
 			int y = getY() + index / columns() * CELL - scroll;
 			graphics.fill(x, y, x + CELL, y + CELL, 0x50FFFFFF);
-			boolean listed = settings.items.contains(hovered.id);
-			String hint = ban ? listed ? "Banned. Click to unban" : "Click to ban" : listed ? "Allowed. Click to remove" : "Click to allow";
-			graphics.setTooltipForNextFrame(Component.literal(hovered.name + "\n").append(Component.literal(hint).withStyle(net.minecraft.ChatFormatting.GRAY)).getString().lines()
-				.map(l -> Component.literal(l).getVisualOrderText()).toList(), graphics.mouseX(), graphics.mouseY());
+			graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tooltip(hovered.icon), graphics.mouseX(), graphics.mouseY());
 		}
 		if (shown.isEmpty()) graphics.centeredText(Minecraft.getInstance().font, "Nothing found", getX() + width / 2, getY() + height / 2 - 4, 0xFFAAAAAA);
 		graphics.disableScissor();
@@ -107,10 +104,8 @@ class ItemGrid extends AbstractScrollArea {
 		if (updateScrolling(event)) return true;
 		Entry entry = entryAt(event.x(), event.y());
 		if (entry == null) return false;
-		Settings settings = MatchpointClient.settings();
-		if (!settings.items.remove(entry.id)) settings.items.add(entry.id);
+		clicked(entry.icon);
 		playDownSound(Minecraft.getInstance().getSoundManager());
-		onChange.run();
 		return true;
 	}
 

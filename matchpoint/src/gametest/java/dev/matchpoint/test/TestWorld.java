@@ -4,12 +4,17 @@ import com.mojang.authlib.GameProfile;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Settings;
+import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
@@ -68,6 +73,37 @@ final class TestWorld {
 		});
 		int now = server.computeOnServer(MinecraftServer::getTickCount);
 		server.waitFor(s -> s.getTickCount() > now + 2, 20);
+	}
+
+	static void slay(TestServerContext server, String name, String killer) {
+		server.runOnServer(s -> {
+			ServerPlayer victim = friend(s, name);
+			ServerPlayer by = friend(s, killer);
+			by.setHealth(5);
+			victim.setInvulnerableTime(0);
+			victim.hurtServer(victim.level(), victim.damageSources().playerAttack(by), 10_000);
+			check(victim.isDeadOrDying(), killer + " killed " + name);
+		});
+	}
+
+	/** Clicks a button inside the scrolling page. */
+	static void click(ClientGameTestContext context, String label) {
+		double[] at = context.computeOnClient(c -> {
+			AbstractWidget widget = find(c.gui.screen(), label);
+			check(widget != null, "There is a button called " + label);
+			double scale = c.getWindow().getGuiScale();
+			return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
+		});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+	}
+
+	static AbstractWidget find(ContainerEventHandler parent, String label) {
+		for (GuiEventListener child : parent.children()) {
+			if (child instanceof AbstractWidget widget && widget.getMessage().getString().equals(label)) return widget;
+			if (child instanceof ContainerEventHandler inner && find(inner, label) instanceof AbstractWidget found) return found;
+		}
+		return null;
 	}
 
 	static void action(TestServerContext server, String action, Settings settings) {
