@@ -207,6 +207,11 @@ public class Game {
 		return true;
 	}
 
+	/** Who owns a dedicated server, or empty. */
+	String ownerName() {
+		return owner.ownerName();
+	}
+
 	/** /matchpoint owner */
 	public void tellOwner(CommandSourceStack source) {
 		if (!server.isDedicatedServer()) {

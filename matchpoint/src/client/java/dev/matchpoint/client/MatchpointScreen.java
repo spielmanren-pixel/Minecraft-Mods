@@ -509,7 +509,9 @@ public class MatchpointScreen extends Screen {
 			.tooltip(tooltip("Bring, freeze, launch or heal everyone, stop all friends from building or chatting, drop supplies, send monsters, or show a message.")).build());
 		for (State.PlayerInfo player : MatchpointClient.state.players) {
 			String line = PlayerScreen.line(player);
-			rows.wide(Button.builder(Component.literal(font.plainSubstrByWidth(line + "...", FULL - 12)), b -> minecraft.gui.setScreen(new PlayerScreen(this, player))).width(FULL)
+			// Cut long lines where they still read well, and keep the dots that say it opens something.
+			String shown = font.width(line + "...") <= FULL - 12 ? line : font.plainSubstrByWidth(line, FULL - 12 - font.width("...")).stripTrailing();
+			rows.wide(Button.builder(Component.literal(shown + "..."), b -> minecraft.gui.setScreen(new PlayerScreen(this, player))).width(FULL)
 				.tooltip(tooltip(line + "\n\nMove, heal, freeze or launch them, stop them from building, chests, items, fighting or chatting, and more.")).build());
 		}
 		if (friends().isEmpty()) rows.note("When friends join, each gets a line here. Click it for everything you can do to them.");

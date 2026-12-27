@@ -204,7 +204,8 @@ public class Menus {
 
 	public void open(ServerPlayer player) {
 		if (shared == null || !mayOpen(player)) {
-			player.sendSystemMessage(Component.literal("The owner hasn't turned on this menu for you.").withStyle(ChatFormatting.GRAY));
+			String owner = game.ownerName();
+			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner tab.").withStyle(ChatFormatting.GRAY));
 			close(player);
 			return;
 		}
