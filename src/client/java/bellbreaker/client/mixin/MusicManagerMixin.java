@@ -11,6 +11,6 @@ import bellbreaker.client.game.Game;
 abstract class MusicManagerMixin {
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true)
 	private void bellbreaker$silence(CallbackInfo ci) {
-		if (Game.get() != null) ci.cancel();
+		if (Game.get() != null || bellbreaker.client.home.Mood.loud()) ci.cancel();
 	}
 }

@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
@@ -17,6 +18,7 @@ import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -136,6 +138,23 @@ final class Shrine {
 			}
 		}
 		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, bell.getX() + 0.5, bell.getY(), bell.getZ() + 0.5, 60, 0.6, 0.8, 0.6, 0.3);
+	}
+
+	/** Thrown up out of where the big one fell, some for each of them. */
+	static void spoils(ServerLevel level, Vec3 at, int players) {
+		RandomSource random = level.getRandom();
+		for (int n = 0; n < players; n++)
+			for (ItemStack s : List.of(new ItemStack(Items.NETHERITE_INGOT, 2), new ItemStack(Items.DIAMOND, 4), new ItemStack(Items.DIAMOND, 4), new ItemStack(Items.DIAMOND, 4), new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), new ItemStack(Items.TOTEM_OF_UNDYING),
+				new ItemStack(Items.GOLD_INGOT, 16), new ItemStack(Items.EMERALD, 12), new ItemStack(Items.EXPERIENCE_BOTTLE, 16))) {
+				ItemEntity e = new ItemEntity(level, at.x, at.y, at.z, s);
+				double a = random.nextDouble() * 6.28, v = 0.1 + 0.14 * random.nextDouble();
+				e.setDeltaMovement(v * Math.cos(a), 0.5 + 0.25 * random.nextDouble(), v * Math.sin(a));
+				e.setPickUpDelay(30);
+				e.setGlowingTag(true);
+				e.setUnlimitedLifetime();
+				level.addFreshEntity(e);
+			}
+		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, at.x, at.y, at.z, 120, 0.6, 0.6, 0.6, 0.6);
 	}
 
 	static void firework(ServerLevel level, BlockPos at) {

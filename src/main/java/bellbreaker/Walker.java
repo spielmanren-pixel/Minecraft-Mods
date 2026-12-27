@@ -36,7 +36,7 @@ public final class Walker {
 
 	Walker(Canyon canyon, int players) {
 		this.canyon = canyon;
-		coreMax = 3 + players;
+		coreMax = 2 + players;
 		pos.set(Canyon.ARENA_X + 34, 0, Canyon.centre(Canyon.ARENA_X + 34) + 4);
 		pos.y = floor(pos.x, pos.z) + STAND;
 		for (int i = 0; i < 6; i++) {
@@ -110,22 +110,13 @@ public final class Walker {
 		}
 		if (part < 0 || part > 5 || state != FIGHT || sacs[part] <= 0) return 0;
 		if ((sacs[part] -= power) > 0) return 1;
-		if (++burst >= Math.min(5, 3 + phase)) { // never more than are left after it gets up undone
-			go(KNEEL, 12 + 2 * mercy);
+		if (++burst >= Math.min(4, 2 + phase)) { // never more than are left after it gets up undone
+			go(KNEEL, 14 + 2 * mercy);
 			// What was done to it the last time it knelt still counts.
 			if (core <= 0) core = 2 * (coreMax + phase - 1);
 			stomper = -1;
 		}
 		return 2;
-	}
-
-	/** Comes back the way another one was left. */
-	void resume(Walker old) {
-		if (old.state == KNEEL) old.rise(false);
-		phase = old.phase;
-		burst = old.burst;
-		core = old.core;
-		System.arraycopy(old.sacs, 0, sacs, 0, 6);
 	}
 
 	private void rise(boolean all) {
@@ -200,7 +191,7 @@ public final class Walker {
 		}
 		// It calls for help: when it first sees them, whenever it gets back up, and every so often in between.
 		if (stomper < 0 && (roarIn -= dt) < 0) {
-			roarIn = 25 - phase + 4 * mercy;
+			roarIn = 28 - phase + 4 * mercy;
 			stompIn = Math.max(stompIn, 2.2f);
 			world.roar(pos, phase);
 		} else roarIn = Math.max(roarIn, -1);
@@ -224,14 +215,14 @@ public final class Walker {
 				mark.set(at);
 			}
 			// From the second round on they come in pairs, then in threes.
-			stompIn = turn % phase != 0 ? 0.25f + 0.25f * mercy : 3.6f - 0.35f * phase + 0.7f * mercy;
+			stompIn = turn % phase != 0 ? 0.25f + 0.25f * mercy : 3.9f - 0.35f * phase + 0.7f * mercy;
 		}
 		if (stomper >= 0 && stompTime < RAISE) {
 			Vector3f at = null;
 			for (Vector3f p : players) if (at == null || p.distanceSquared(mark) < at.distanceSquared(mark)) at = p;
 			if (at != null) {
 				Vector3f move = new Vector3f(at).sub(mark);
-				float l = move.length(), most = (9.2f - 1.3f * mercy) * dt;
+				float l = move.length(), most = Math.max(3.4f, 8.7f - 1.3f * mercy) * dt;
 				if (l > most) move.mul(most / l);
 				mark.add(move);
 			}

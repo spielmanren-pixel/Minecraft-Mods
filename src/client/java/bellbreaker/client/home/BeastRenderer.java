@@ -3,6 +3,7 @@ package bellbreaker.client.home;
 import bellbreaker.Bellbreaker;
 import bellbreaker.home.Beast;
 import bellbreaker.home.Beasts;
+import bellbreaker.home.Bellwether;
 import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
@@ -18,11 +19,12 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.AABB;
 
 public final class BeastRenderer extends MobRenderer<Beast, BeastRenderer.State, BeastModel> {
 	public static final class State extends LivingEntityRenderState {
 		int act;
-		float since, bite;
+		float since, bite, dying;
 	}
 
 	private static final Map<String, Float> SHADOWS = Map.of("crawler", 0.5f, "burster", 0.55f, "lobber", 0.7f, "shellback", 0.9f, "kite", 0.6f, "delver", 0.5f, "bull", 1.7f, "bellwether", 3.2f);
@@ -65,6 +67,13 @@ public final class BeastRenderer extends MobRenderer<Beast, BeastRenderer.State,
 		s.act = b.act();
 		s.since = b.since(partial);
 		s.bite = b.getSwingAnimation(partial);
+		s.dying = 0;
+		if (b instanceof Bellwether && b.deathTime > 0) { // it does not just fall over like the others
+			s.dying = b.deathTime - 1 + partial;
+			s.deathTime = 0;
+			s.hasRedOverlay = false;
+			if (s.dying > Bellwether.FALL) s.lightCoords = 0xF000F0;
+		}
 	}
 
 	/** Many legged things end up on their backs. */
@@ -73,6 +82,27 @@ public final class BeastRenderer extends MobRenderer<Beast, BeastRenderer.State,
 		return small ? 180 : 90;
 	}
 
+	@Override
+	protected float getWhiteOverlayProgress(State s) {
+		return s.dying <= 0 || s.dying > Bellwether.FALL ? 0 : 0.9f * (float) Math.pow(s.dying / Bellwether.FALL, 6);
+	}
+
+	/** Its bell is only bone until it is free. */
+	@Override
+	protected int getModelTint(State s) {
+		return s.dying > Bellwether.FALL ? 0xFFFFC24A : super.getModelTint(s);
+	}
+
+	@Override
+	protected float getShadowRadius(State s) {
+		return s.dying > Bellwether.FALL ? 0 : super.getShadowRadius(s);
+	}
+
+	/** Its bell goes up a good deal higher than it ever stood. */
+	@Override
+	protected AABB getBoundingBoxForCulling(Beast b, float partial) {
+		return b.isDeadOrDying() ? super.getBoundingBoxForCulling(b, partial).inflate(4, 20, 4) : super.getBoundingBoxForCulling(b, partial);
+	}
 
 	@Override
 	public Identifier getTextureLocation(State s) {

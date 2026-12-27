@@ -137,7 +137,22 @@ public final class Net {
 		}
 	}
 
+	/** How far from its bell a fight lets people go. */
+	public static final int FREE = 44;
+
+	/** At home: what kind of fight a player is in, how hard the bell pulls at somebody who tries to leave it, and where that bell is. */
+	public record Mood(int what, float pull, float x, float y, float z) implements CustomPacketPayload {
+		public static final Type<Mood> TYPE = Net.type("mood");
+		public static final StreamCodec<FriendlyByteBuf, Mood> CODEC = StreamCodec.of((b, m) -> b.writeByte(m.what).writeFloat(m.pull).writeFloat(m.x).writeFloat(m.y).writeFloat(m.z), b -> new Mood(b.readByte(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat()));
+
+		@Override
+		public Type<Mood> type() {
+			return TYPE;
+		}
+	}
+
 	static void register() {
+		PayloadTypeRegistry.clientboundPlay().register(Mood.TYPE, Mood.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Sync.TYPE, Sync.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Pose.TYPE, Pose.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Act.TYPE, Act.CODEC);

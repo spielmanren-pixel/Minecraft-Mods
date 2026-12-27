@@ -127,6 +127,14 @@
    }
   ]
  },
+ "farewell": {
+  "sounds": [
+   {
+    "name": "bellbreaker:farewell",
+    "stream": true
+   }
+  ]
+ },
  "fight": {
   "sounds": [
    {
@@ -579,6 +587,14 @@
   "sounds": [
    {
     "name": "bellbreaker:swallow",
+    "stream": false
+   }
+  ]
+ },
+ "tear": {
+  "sounds": [
+   {
+    "name": "bellbreaker:tear",
     "stream": false
    }
   ]

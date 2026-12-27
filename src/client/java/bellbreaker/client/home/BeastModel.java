@@ -1,6 +1,7 @@
 package bellbreaker.client.home;
 
 import bellbreaker.home.Beast;
+import bellbreaker.home.Bellwether;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -80,6 +81,57 @@ final class BeastModel extends EntityModel<BeastRenderer.State> {
 		}
 		int size = json.get("size").getAsInt();
 		return LayerDefinition.create(mesh, size, size);
+	}
+
+	/** Lowers the big one, with its feet staying about where they are. */
+	private void sink(ModelPart body, float by) {
+		body.y += by;
+		for (int i = 0; i < legs; i++) {
+			float out = i % 2 == 0 ? 1 : -1;
+			part("leg" + i).y += by;
+			part("leg" + i).zRot += out * 0.0147f * by;
+			part("shin" + i).zRot -= out * 0.025f * by;
+		}
+	}
+
+	/** Rears up, loses its legs two by two, tries once more, and goes down. After that there is only its bell. */
+	private void die(BeastRenderer.State s, ModelPart body, ModelPart head) {
+		float t = s.dying;
+		if (t > Bellwether.FALL) {
+			ModelPart bell = part("bell");
+			body.setPos(0, 24 - 16 * Farewell.lift(t) - 30, 0);
+			body.setRotation(0, 0, 0);
+			head.setPos(0, 0, 0);
+			head.setRotation(0, t * 0.03f, 0);
+			bell.setPos(0, 0, 0);
+			float swing = 0.12f + 0.55f * (float) Math.exp(-Math.max(0, t - Bellwether.TITLE) * 0.025f) * Farewell.smooth(Bellwether.TITLE, Bellwether.TITLE + 4, t);
+			bell.setRotation(swing * Mth.sin(t * 0.22f), 0, 0);
+			bell.xScale = bell.yScale = bell.zScale = 3.4f * Farewell.smooth(Bellwether.FALL, Bellwether.FALL + 14, t) * (1 - Farewell.smooth(Bellwether.END - 22, Bellwether.END - 4, t));
+			return;
+		}
+		float rear = Farewell.smooth(6, 24, t) * (1 - Farewell.smooth(40, 56, t)), front = Farewell.smooth(54, 63, t), back = Farewell.smooth(78, 87, t), mid = Farewell.smooth(102, 111, t);
+		float last = Farewell.smooth(118, 134, t) * (1 - Farewell.smooth(140, 146, t)), down = Farewell.smooth(141, 150, t);
+		float drop = 16 * front + 16 * back + 14 * mid - 20 * last;
+		drop += (90 - drop) * down;
+		body.y += drop - 12 * rear;
+		body.xRot += -0.3f * rear + 0.2f * (front - back) - 0.12f * last;
+		body.zRot += 0.13f * (back - mid) + 0.06f * Mth.sin(t * 0.8f) * Math.min(1, t / 40) * (1 - down);
+		head.xRot += -0.5f * rear - 0.45f * last + 0.35f * (front - last) * (1 - down) + 0.2f * down;
+		head.zRot += 0.22f * Mth.sin(t * 0.45f) * (1 - down);
+		part("bell").xRot += 0.6f * Mth.sin(t * 0.34f) * (1 - down);
+		for (int i = 0; i < legs; i++) {
+			float out = i % 2 == 0 ? 1 : -1, gone = i < 2 ? front : i > 3 ? back : mid, by = Math.max(0, drop);
+			ModelPart leg = part("leg" + i), shin = part("shin" + i);
+			gone *= 0.35f + 0.65f * down;
+			leg.y += drop - 12 * rear;
+			leg.zRot += out * Mth.lerp(gone, 0.0147f * Math.min(by, 50), 0.7f);
+			shin.zRot += out * Mth.lerp(gone, -0.025f * Math.min(by, 50), 0.26f);
+			if (i < 2) { // up off the ground while it rears
+				leg.zRot += out * 0.45f * rear;
+				shin.zRot -= out * 0.5f * rear;
+				leg.yRot += out * 0.3f * rear * Mth.sin(t * 0.5f);
+			}
+		}
 	}
 
 	private ModelPart part(String n) {
@@ -164,6 +216,19 @@ final class BeastModel extends EntityModel<BeastRenderer.State> {
 				part("leg0").yRot += 0.5f * raise;
 				part("shin0").zRot -= 0.5f * raise;
 				part("bell").xRot += 0.18f * Mth.sin(t * 0.07f);
+				float crouch = s.act == Beast.CROUCH ? Farewell.smooth(0, 18, since) : 0, leap = s.act == Beast.LEAP ? Farewell.smooth(0, 5, since) : 0;
+				if (crouch > 0) sink(body, 46 * crouch);
+				if (leap > 0) { // legs trailing, then reaching for the ground
+					body.xRot += 0.22f * Mth.sin(since * 0.12f - 1.2f);
+					for (int i = 0; i < legs; i++) {
+						float out = i % 2 == 0 ? 1 : -1;
+						part("leg" + i).zRot += out * 0.35f * leap;
+						part("shin" + i).zRot += out * 0.4f * leap;
+						part("shin" + i).xRot += 0.5f * leap * (1 - since / 18);
+					}
+				}
+				for (ModelPart p : parts.values()) p.skipDraw = s.dying > Bellwether.FALL && p != part("bell");
+				if (s.dying > 0) die(s, body, head);
 			}
 			default -> {}
 		}

@@ -1,5 +1,6 @@
 package bellbreaker.home;
 
+import bellbreaker.Bellbreaker;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -7,6 +8,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -15,6 +17,8 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
@@ -34,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** The creatures of the canyon as they are in the block world. What each is doing is shared with clients, which pose it from that. */
 public abstract class Beast extends Monster {
-	public static final int CALM = 0, WINDUP = 1, ATTACK = 2, TIRED = 3, BURIED = 4;
+	public static final int CALM = 0, WINDUP = 1, ATTACK = 2, TIRED = 3, BURIED = 4, CROUCH = 5, LEAP = 6;
 	private static final EntityDataAccessor<Byte> ACT = SynchedEntityData.defineId(Beast.class, EntityDataSerializers.BYTE);
 
 	/** When it began what it is doing now. */
@@ -82,21 +86,76 @@ public abstract class Beast extends Monster {
 		targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, false));
 	}
 
+	/** Has seen somebody, and will not let go again. */
+	private boolean hunts;
+	private Vec3 last = Vec3.ZERO;
+	private int idle;
+
 	protected boolean hunting() {
-		return summoned;
+		return summoned || hunts;
+	}
+
+	/** Whom it is after: anybody in the fight, however far off. The ones that only wander about give up when their prey is gone. */
+	private Player prey(ServerLevel l) {
+		Player best = null;
+		double least = summoned ? Double.MAX_VALUE : 160 * 160;
+		for (Player p : l.players()) {
+			if (!p.isAlive() || p.isSpectator() || p.isCreative()) continue;
+			double d = distanceToSqr(p) * (summoned && !Homecoming.fights(p) ? 9 : 1);
+			if (d < least) {
+				least = d;
+				best = p;
+			}
+		}
+		return best;
+	}
+
+	private static final Identifier HASTE = Bellbreaker.id("haste");
+
+	/** Nobody outruns them for long: the further behind they are, the faster they come. */
+	protected double haste() {
+		LivingEntity t = getTarget();
+		return t == null ? 0 : Math.clamp((distanceTo(t) - 14) / 30, 0, 0.7);
+	}
+
+	/**
+	 * Keeps the chase going over any distance. A path only ever reaches so far, so a long way is walked in pieces, and something that
+	 * is stuck for good digs itself down and comes up again near whoever it is after.
+	 */
+	private void chase(ServerLevel l) {
+		LivingEntity t = getTarget();
+		var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+		if (speed != null) {
+			speed.removeModifier(HASTE);
+			if (haste() > 0.02) speed.addTransientModifier(new AttributeModifier(HASTE, haste(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+		}
+		if (t == null) return;
+		double d = distanceTo(t);
+		if (d > 26 && act() == CALM && getNavigation().isDone()) {
+			Vec3 to = position().add(flat(t).scale(18));
+			getNavigation().moveTo(to.x, l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) to.x, (int) to.z), to.z, 1.2);
+		}
+		if (!summoned || tickCount % 80 != 0) return;
+		idle = d > 9 && position().distanceToSqr(last) < 9 && !hasLineOfSight(t) || isInWater() && d > 9 ? idle + 1 : 0;
+		last = position();
+		if (idle > 2 && act() == CALM) {
+			idle = 0;
+			Homecoming.dig(l, this, t);
+		}
 	}
 
 	/** Those that came for a bell know where everybody is, trees or not. */
 	@Override
 	protected void customServerAiStep(ServerLevel l) {
 		super.customServerAiStep(l);
-		if (!hunting() || tickCount % 10 != 0 && getTarget() != null && getTarget().isAlive() || act() != CALM && getTarget() != null) return;
-		setTarget(l.getNearestPlayer(getX(), getY(), getZ(), 80, e -> e instanceof Player p && p.isAlive() && !p.isSpectator() && !p.isCreative()));
+		if (getTarget() instanceof Player) hunts = true;
+		if (hunting() && (tickCount % 10 == 0 || getTarget() == null || !getTarget().isAlive()) && (act() == CALM || getTarget() == null)) setTarget(prey(l));
+		if ((tickCount + getId()) % 10 == 0) chase(l);
 	}
 
 	@Override
 	public boolean removeWhenFarAway(double distance) {
-		return !summoned;
+		return !summoned && getTarget() == null; // never in the middle of a chase
 	}
 
 	@Override
@@ -515,7 +574,7 @@ public abstract class Beast extends Monster {
 					Vec3 about = t != null ? t.position() : position();
 					Vec3 to = t != null ? about.add(9 * Math.cos(round), 7 + Math.sin(round * 2.3), 9 * Math.sin(round)) : about.add(4 * Math.cos(round), Math.sin(round * 3), 4 * Math.sin(round));
 					Vec3 d = to.subtract(position());
-					v = v.lerp(d.length() < 0.1 ? Vec3.ZERO : d.normalize().scale(Math.min(0.5, d.length() * 0.12)), 0.12);
+					v = v.lerp(d.length() < 0.1 ? Vec3.ZERO : d.normalize().scale(Math.min(0.5 + 0.5 * haste(), d.length() * 0.12)), 0.12);
 					if (horizontalCollision) v = v.add(0, 0.08, 0);
 					if (t != null && timer <= 0 && hasLineOfSight(t) && distanceTo(t) < 20) {
 						act(WINDUP, 14);

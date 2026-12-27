@@ -198,6 +198,38 @@ def finale():
     return np.tanh(y)
 
 
+def farewell():
+    """The end of the big one at home, to the tick: it staggers for seven and a half seconds, falls, breaks, and what is left of it rises into the morning."""
+    L = 22
+    fall, up, title_ = 7.5, 9.8, 11.8
+    y = np.zeros((L * SR, 2))
+    add(y, space(boom(4, 80, 24, .8), 4, .4), 0, .8)
+    add(y, space(pad(7.4, [D1, D2, A2, D2 * 1.0595], bright=9) * env(7.4, [(0, 0), (1.2, .8), (6.2, 1), (7, .15), (7.4, 0)]), 3, .35), 0, .6)
+    add(y, noise(7.2, 90, 4200, -.7) * env(7.2, [(0, 0), (4, .15), (6.4, 1), (6.9, 0), (7.2, 0)]), 0, .4)
+    for i, at in enumerate((3.1, 4.3, 5.5)):  # the legs, two at a time
+        add(y, space(boom(2.8, 90 + 8 * i, 27, .9), 3, .3), at, .6 + .1 * i)
+        add(y, space(pad(1.6, [(D3, F3, A3)[i], (D4, F4, A4)[i]], bright=9) * decay(1.6, 2.4, .02), 3, .45), at, .35)
+    k = 0
+    at = 0.4
+    while at < 6.3:  # a pulse that hurries
+        add(y, boom(.7, 70, 38, .2), at, .22 + .05 * at)
+        at += .62 - .055 * at
+        k += 1
+    # Nothing at all for half a breath, and then all of it.
+    add(y, space(boom(6, 105, 21, 1), 6, .45), fall, 1.25)
+    add(y, space(noise(4, 60, 6500, -.8) * decay(4, 1.5), 5, .4), fall, .7)
+    add(y, space(pad(4.4, [D1, D2, A2, D3], bright=6) * env(4.4, [(0, 0), (.1, 1), (2.4, .35), (4.4, 0)]), 5, .5), fall, .6)
+    third = D3 * 1.2599
+    add(y, space(pad(4.2, [G2, D3, G2 * 2, G2 * 2.5198, D4], bright=6) * env(4.2, [(0, 0), (1.4, .9), (3.2, .9), (4.2, 0)]), 4, .5), up - .4, .5)
+    add(y, space(pad(9.4, [D2, A2, D3, third, A3, D4, third * 2, A4], bright=7) * env(9.4, [(0, 0), (.25, 1), (3.5, .8), (6, .4), (9.4, 0)]), 5, .5), title_, .8)
+    add(y, space(boom(4, 95, 27, .5), 4, .4), title_, .8)
+    for at, f, g in ((fall + .1, D3, .5), (up, D4, .22), (up + .7, A4, .2), (up + 1.35, D4 * 1.2599, .2), (title_, D3, .45), (title_ + 1.6, A3, .3), (title_ + 3.2, D4, .3), (title_ + 4.8, third * 2, .22), (title_ + 6, D4, .2)):  # bells
+        t = t_(5)
+        b = sum(a * np.exp(-t * d) * np.sin(2 * np.pi * f * r * t) for r, a, d in ((1, 1, .8), (2, .6, 1.3), (2.4, .35, 1.9), (3.01, .3, 2.6), (4.2, .15, 4)))
+        add(y, space((b * np.minimum(t / .003, 1))[:, None], 5, .5), at, g)
+    return np.tanh(1.1 * y) * env(L, [(0, 1), (19.5, 1), (22, 0)])
+
+
 def wind():
     x = noise(24, 90, 1500, -1.1)
     m = 0.65 + 0.35 * noise(24, .02, .35, 0)[:, :1]
@@ -543,7 +575,7 @@ def boss():
 
 
 sounds = {
-    "opening": lambda: (opening(), .95, 5), "score": lambda: (score(), .7, 4), "finale": lambda: (finale(), .95, 5), "wind": lambda: (wind(), .8, 3),
+    "opening": lambda: (opening(), .95, 5), "score": lambda: (score(), .7, 4), "finale": lambda: (finale(), .95, 5), "farewell": lambda: (farewell(), .95, 5), "wind": lambda: (wind(), .8, 3),
     "impact": lambda: (space(boom(2.6, 110, 28, .9), 2.5, .25), .95, 4),
     "rock": lambda: (space(noise(.9, 60, 3000, -1) * decay(.9, 9) + .8 * sweep(.9, 120, 45) * decay(.9, 12) + .4 * noise(.9, 800, 7000) * decay(.9, 30), 1.4, .2), .9, 3),
     "tear": lambda: (space(noise(1.6, 45, 2200, -1) * env(1.6, [(0, 0), (.25, 1), (.6, .6), (1.6, 0)]) * (1 + .5 * noise(1.6, 8, 40)) + .6 * sweep(1.6, 38, 75) * env(1.6, [(0, 0), (.3, 1), (1.6, 0)]), 2, .25), .9, 3),
@@ -588,5 +620,5 @@ for name, make in sounds.items():
 
 # The list the game reads. Anything long is streamed instead of being unpacked into memory. What make_effects.py has recorded stays.
 book = json.loads((out.parent / "sounds.json").read_text())
-book.update({n: {"sounds": [{"name": f"bellbreaker:{n}", "stream": n in LOOPS or n in ("opening", "finale")}]} for n in sounds if n not in RECORDED})
+book.update({n: {"sounds": [{"name": f"bellbreaker:{n}", "stream": n in LOOPS or n in ("opening", "finale", "farewell")}]} for n in sounds if n not in RECORDED})
 (out.parent / "sounds.json").write_text(json.dumps(dict(sorted(book.items())), indent=1) + "\n")

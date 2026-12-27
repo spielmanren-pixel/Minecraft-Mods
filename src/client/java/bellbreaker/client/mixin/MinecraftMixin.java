@@ -25,7 +25,12 @@ abstract class MinecraftMixin {
 	@Inject(method = "handleKeybinds", at = @At("HEAD"), cancellable = true)
 	private void bellbreaker$keys(CallbackInfo ci) {
 		Game game = Game.get();
-		if (game == null) return;
+		if (game == null) {
+			if (!bellbreaker.client.home.Farewell.watching()) return;
+			ci.cancel(); // nothing to hit or use while the film is on
+			for (KeyMapping k : new KeyMapping[] {options.keyAttack, options.keyUse, options.keyInventory, options.keyDrop, options.keySwapOffhand, options.keyTogglePerspective}) while (k.consumeClick()) {}
+			return;
+		}
 		ci.cancel();
 		gui.handleKeybinds();
 		game.clicks();

@@ -21,12 +21,26 @@ abstract class HudMixin {
 	private boolean isHidden;
 
 	@Shadow
+	private void extractTitle(GuiGraphicsExtractor graphics) {}
+
+	@Shadow
 	private void extractChat(GuiGraphicsExtractor graphics) {}
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
 	private void bellbreaker$replace(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		Game game = Game.get();
-		if (game == null) return;
+		if (game == null) {
+			if (isHidden) return;
+			bellbreaker.client.home.Mood.overlay(graphics);
+			if (!bellbreaker.client.home.Farewell.overlay(graphics, graphics.deltaTracker().getGameTimeDeltaPartialTick(false))) return;
+			ci.cancel();
+			minecraft.gameRenderer.gameRenderState().guiRenderState.isHudHidden = false;
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(0, bellbreaker.client.home.Farewell.below(graphics.guiHeight()));
+			extractTitle(graphics);
+			graphics.pose().popMatrix();
+			return;
+		}
 		ci.cancel();
 		minecraft.gameRenderer.gameRenderState().guiRenderState.isHudHidden = isHidden;
 		if (isHidden || minecraft.gui.screen() instanceof LevelLoadingScreen) return;

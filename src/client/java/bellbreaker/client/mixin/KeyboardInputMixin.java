@@ -15,7 +15,7 @@ import bellbreaker.client.game.Game;
 abstract class KeyboardInputMixin extends ClientInput {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void bellbreaker$still(CallbackInfo ci) {
-		if (Game.get() == null) return;
+		if (Game.get() == null && !bellbreaker.client.home.Farewell.watching()) return;
 		keyPresses = Input.EMPTY;
 		moveVector = Vec2.ZERO;
 	}

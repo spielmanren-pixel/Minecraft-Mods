@@ -5,7 +5,7 @@ A Minecraft mod whose new worlds begin somewhere that does not look like Minecra
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft **26.4.1**.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `bellbreaker-2.1.0.jar` in your `mods` folder.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and `bellbreaker-2.2.0.jar` in your `mods` folder.
 3. Create a new world. The Bellbreaker world type is already selected; pick *Default* under the World tab for a normal world.
 
 Normal worlds you already have are not changed. Worlds made with an older version of the mod still open, but only new ones have the block world behind the gate. Before version 2 this mod was called Singularity: delete the old jar from `mods`, and worlds made with it open where you left them. Servers need the new `level-type` below only for new worlds.
@@ -29,7 +29,7 @@ These follow your Minecraft key bindings. Hold Space to skip the opening or any 
 
 ## The game
 
-Three bells hang along the canyon. Throw a stone at one to ring it, then deal with what comes. Each fight comes in four waves; the strokes at the top of the screen show how many are left. The bells teach you the slam, the pit and the slow, and none of them works before the game has told you about it. The weather turns as you go: clear, then a thunderstorm over the stacks, blown sand on the dry mile, and near the gate the light fails. Past the last bell something large is standing in the way, and when it roars, a mixed pack comes to help it.
+Three bells hang along the canyon. Throw a stone at one to ring it, then deal with what comes. Each fight comes in four waves; the strokes at the top of the screen show how many are left. The bells teach you the slam, the pit and the slow, and none of them works before the game has told you about it. The weather turns as you go: clear, then a thunderstorm over the stacks, blown sand on the dry mile, and near the gate the light fails. Past the last bell something large is standing in the way, and when it roars, a mixed pack comes to help it. It has to be beaten in one go: when nobody is left standing it is whole again.
 
 What lives there:
 
@@ -48,7 +48,7 @@ Worth knowing:
 - Only loose stones can be picked up: those lying around, and those the lobbers spit. In a long fight more fall from the rim.
 - A slam hits wider and harder the further you fall, pays half again as many souls, and hurts the boss next to a leg or under its belly.
 - Nine pieces of the old world fell into the canyon before you did. They hum. Every third one lets you take one more hit, and what you find is what you see at the end.
-- The fights ease off a little when people keep going down, and pick up after a clean one.
+- The fights ease off a little when people keep going down, and pick up after a clean one. The last one gives way the most.
 
 Together:
 
@@ -61,9 +61,11 @@ Together:
 Through the gate is normal Minecraft: mine, craft, build, sleep, go to the Nether. The canyon's creatures are there too, in blocks, and they turn up in small packs.
 
 - Everybody gets a Bell Compass. It points to the first of three bells, each hanging on a piece of canyon that came through, with smoke rising from it. Lose it and you get it back with your next life.
-- Ringing a bell, or trying to break it, brings a siege in three or four waves. Win it and the bell is yours to take, with a chest next to it. If everybody there dies or leaves, it can be rung again.
+- Ringing a bell, or trying to break it, brings a siege in three or four waves. Win it and the bell is yours to take, with a chest next to it. If everybody in it dies, it can be rung again.
+- Nobody walks out of a siege. Some 44 blocks from the bell your legs get heavy, and heavier with every step after that, until you turn back. It lets go when the fight is won, or when you die. What came for the bell follows you as far as you get, and faster the further you are ahead.
 - The creatures keep their habits. Shellbacks and bulls block hits from the front until they run into something. Hit a lobber's stone to send it back. Delvers can't be hurt while they are under the ground. They drop things you can use.
-- With all three bells won, any bell you hang and ring calls the Bellwether, so choose where, and build something first. It stamps where you stand, calls for help, breaks through trees, and goes down on its knees each time it has lost a third of its health. That is when to hit it.
+- With all three bells won, any bell you hang and ring calls the Bellwether, so choose where, and build something first. It stamps where you stand, leaps after anyone who keeps away, calls for help, breaks through trees, and goes down on its knees each time it has lost a third of its health. That is when to hit it.
+- Stay and watch when it falls. (Hold Space if you have seen it.) Its bell is yours afterwards, and from then on ringing any bell turns whatever is left of the canyon nearby to dust.
 - More players bring bigger waves. The Bellbreaker page of your advancements shows how far you are.
 
 ## Performance
@@ -74,8 +76,8 @@ The mod lowers its rendering resolution when frames take too long and raises it 
 
 Needs JDK 25.
 
-- `gradle build` makes `build/libs/bellbreaker-2.1.0.jar`.
-- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `sounds` (plays the opening and ending through and checks every sound cue), `idle` (what the game tells someone who does nothing), `scenes` (`-Pshots=1,7` are the stages whose scene to play), `ending` (which also leaves the world and comes back), `home` (the block world: `-Pshots=line` for the creatures side by side, `each` for what every one of them does, `0,3` for the bells to fight at) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
+- `gradle build` makes `build/libs/bellbreaker-2.2.0.jar`.
+- `gradle runClientGameTest` runs the tests with real key presses and saves pictures in `build/run/clientGameTest/screenshots`. `-Ppart=` picks one: `opening` (`-Pshots=5,24,40.5` are the seconds to photograph), `skip`, `look` (`-Pshots=0,3` are the places to photograph) `powers`, `sounds` (plays the opening and ending through and checks every sound cue), `idle` (what the game tells someone who does nothing), `scenes` (`-Pshots=1,7` are the stages whose scene to play), `ending` (which also leaves the world and comes back), `home` (the block world: `-Pshots=line` for the creatures side by side, `each` for what every one of them does, `0`, `1-3` for the bells to fight at, `leash` for what happens to somebody who runs from a fight, `end` for the end of the Bellwether) or `journey`, where a bot plays from start to end (`-Pshots=2,5` are the stages to start and stop at; add `,clumsy` for one that aims slowly and rarely dodges). `-PshotScale=0.6` lowers the resolution.
 - `tools/make_mobs.py` builds the models and textures of the block world's creatures.
 - `tools/make_audio.py` and `tools/make_textures.py` recreate the music and textures. `tools/make_effects.py` cuts the recorded sounds; it needs the recordings listed in `licenses/sounds.txt`.
 

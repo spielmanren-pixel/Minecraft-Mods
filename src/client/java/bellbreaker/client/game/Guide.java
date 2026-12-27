@@ -162,6 +162,11 @@ public final class Guide {
 		once("burst", hurtBy == Foe.BURSTER, "The swollen ones burst. Hit them while they are near the others");
 		once("delve", hurtBy == Foe.DELVER, "When the ground heaves, move, or slam it out of there");
 		once("bull", hurtBy == Foe.BULL, "Let the big one run into a wall, then get behind it");
+		if (stage == 7 && faced && g.foes.boss == null && g.foes.dying < 0 && left <= 0) {
+			faced = false;
+			say("It is whole again. From the start, then", 4);
+		}
+		faced = stage == 7 && (faced || g.foes.boss != null);
 		if (stage == 7 && g.foes.boss != null) {
 			once("call", g.foes.all.size() > 3, "It roars for help. What comes is worth souls");
 			once("legs", g.foes.boss.state() == Walker.FIGHT, "Hit the swellings on its legs");
@@ -170,6 +175,9 @@ public final class Guide {
 		below = stage == 3 && me.pos.y < 84 ? below + dt : 0;
 		once("draught", below > 5, "Glide into the rising dust to get back up");
 	}
+
+	/** The last fight has been going on. */
+	private boolean faced;
 
 	/** The last one or two of a wave can be hard to find. After a while one of them gives itself away. */
 	private void leftovers(float dt, Game g, Figure me, Audio audio) {

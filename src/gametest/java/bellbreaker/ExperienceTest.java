@@ -542,6 +542,14 @@ public final class ExperienceTest implements FabricClientGameTest {
 			each(context, world);
 			return;
 		}
+		if (only.contains("leash")) {
+			leash(context, world);
+			return;
+		}
+		if (only.contains("end")) {
+			farewell(context, world);
+			return;
+		}
 		int from = only.matches("\\d.*") ? only.charAt(0) - '0' : 0, to = only.matches("\\d.*") ? only.charAt(only.length() - 1) - '0' : 3;
 		world.getServer().runOnServer(server -> Homecoming.chapter(server).won = from);
 		for (int bell = from; bell <= to; bell++) {
@@ -593,10 +601,162 @@ public final class ExperienceTest implements FabricClientGameTest {
 				});
 				if (world.getServer().computeOnServer(server -> Homecoming.fighting()) < 0) break;
 			}
+			if (n == 3) context.waitTicks(30);
 			context.takeScreenshot("home_won_" + n);
 			check(world.getServer().computeOnServer(server -> Homecoming.chapter(server).won) == Math.min(3, n + 1), "a won bell counts");
 		}
 		if (to == 3) check(world.getServer().computeOnServer(server -> Homecoming.chapter(server).over), "killing the Bellwether ends it");
+	}
+
+	private static ServerPlayer first(net.minecraft.server.MinecraftServer server) {
+		return server.getPlayerList().getPlayers().getFirst();
+	}
+
+	private static void ring(ClientGameTestContext context, TestSingleplayerContext world, int n) {
+		world.getServer().runOnServer(server -> {
+			Homecoming.chapter(server).won = n;
+			ServerPlayer p = first(server);
+			BlockPos b = Homecoming.chapter(server).bells.get(Math.min(n, 2));
+			p.level().getChunk(b);
+			p.teleportTo(b.getX() + 0.5, b.getY() - 3, b.getZ() + 6.5);
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 99999, 4, false, false));
+			((BellBlock) Blocks.BELL).attemptToRing(p, p.level(), b, null);
+			check(Homecoming.fighting() == n, "ringing it starts a fight");
+		});
+	}
+
+	private static void stand(TestSingleplayerContext world, double far) {
+		stand(world, far, 0);
+	}
+
+	/** Puts the player on the ground this far east of a bell. */
+	private static void stand(TestSingleplayerContext world, double far, int bell) {
+		world.getServer().runOnServer(server -> {
+			ServerPlayer p = first(server);
+			BlockPos b = Homecoming.chapter(server).bells.get(bell);
+			int x = (int) (b.getX() + far);
+			p.level().getChunk(x >> 4, b.getZ() >> 4);
+			p.teleportTo(x + 0.5, p.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, b.getZ()), b.getZ() + 0.5);
+		});
+	}
+
+	private static int slowed(TestSingleplayerContext world) {
+		return world.getServer().computeOnServer(server -> {
+			var e = first(server).getEffect(net.minecraft.world.effect.MobEffects.SLOWNESS);
+			return e == null ? -1 : e.getAmplifier();
+		});
+	}
+
+	private static void leash(ClientGameTestContext context, TestSingleplayerContext world) {
+		ring(context, world, 0);
+		context.waitTicks(100);
+		check(slowed(world) == -1, "nobody is held by the bell");
+		int[] far = {47, 56, 65, 74, 83};
+		for (int i = 0; i < far.length; i++) {
+			stand(world, far[i]);
+			context.waitTicks(12);
+			int s = slowed(world);
+			System.out.printf("[home] %d blocks out: slowness %d%n", far[i], s + 1);
+			check(s == i, "it gets heavier further out");
+			if (i == 0 || i == 3) context.takeScreenshot("leash_" + far[i]);
+		}
+		// They come after somebody who is this far out, on their own legs.
+		int[] ids = world.getServer().computeOnServer(server -> first(server).level().getEntitiesOfClass(Beast.class, first(server).getBoundingBox().inflate(200)).stream().mapToInt(net.minecraft.world.entity.Entity::getId).toArray());
+		double before = nearest(world, ids);
+		double[] jump = {0};
+		var was = new java.util.HashMap<Integer, net.minecraft.world.phys.Vec3>();
+		for (int i = 0; i < 100 && nearest(world, ids) > 5; i++) {
+			context.waitTicks(10);
+			world.getServer().runOnServer(server -> {
+				for (int id : ids) if (first(server).level().getEntity(id) instanceof Beast b) {
+					var old = was.put(id, b.position());
+					if (old != null) jump[0] = Math.max(jump[0], old.distanceTo(b.position()));
+				}
+			});
+			if (i % 8 == 0) System.out.printf("[home] nearest of %d is %.0f away%n", ids.length, nearest(world, ids));
+		}
+		System.out.printf("[home] from %.0f to %.0f blocks, longest step in half a second %.1f%n", before, nearest(world, ids), jump[0]);
+		check(ids.length >= 4 && world.getServer().computeOnServer(server -> { int n = 0; for (int id : ids) if (first(server).level().getEntity(id) != null) n++; return n; }) == ids.length, "none of them disappears");
+		check(nearest(world, ids) < 6, "they come all the way");
+		check(jump[0] < 9, "and walk it");
+		stand(world, 4);
+		context.waitTicks(12);
+		check(slowed(world) == -1, "coming back lets go");
+		stand(world, 70);
+		context.waitTicks(12);
+		check(slowed(world) > 0, "held again");
+		for (int i = 0; i < 40 && world.getServer().computeOnServer(server -> Homecoming.fighting()) == 0; i++) {
+			world.getServer().runOnServer(server -> first(server).level().getEntitiesOfClass(Beast.class, first(server).getBoundingBox().inflate(200)).forEach(b -> b.kill(first(server).level())));
+			context.waitTicks(20);
+		}
+		check(world.getServer().computeOnServer(server -> Homecoming.fighting()) < 0, "the fight ends");
+		check(slowed(world) == -1, "and nothing holds anybody any more");
+		// Dying frees whoever died, and the bell can be rung again.
+		ring(context, world, 1);
+		context.waitTicks(100);
+		world.getServer().runOnServer(server -> first(server).kill(first(server).level()));
+		context.waitTicks(20);
+		context.runOnClient(mc -> mc.player.respawn());
+		context.waitTicks(120);
+		check(world.getServer().computeOnServer(server -> Homecoming.fighting()) < 0, "a fight nobody is left in ends");
+		check(slowed(world) == -1, "the next life is free to go");
+		// The big one gets to somebody who keeps away from it, over whatever is in between.
+		ring(context, world, 3);
+		context.waitTicks(100);
+		stand(world, -40, 2);
+		double[] least = {999};
+		boolean[] leapt = {false};
+		for (int i = 0; i < 50; i++) {
+			context.waitTicks(10);
+			String line = world.getServer().computeOnServer(server -> first(server).level().getEntitiesOfClass(Bellwether.class, first(server).getBoundingBox().inflate(200)).stream().map(b -> {
+				least[0] = Math.min(least[0], b.distanceTo(first(server)));
+				leapt[0] |= b.act() == Beast.LEAP;
+				return String.format("%.0f away, act %d", b.distanceTo(first(server)), b.act());
+			}).toList().toString());
+			if (i % 5 == 0) System.out.println("[home] bellwether " + line);
+			if (i == 12 || i == 16 || i == 20) context.takeScreenshot("leap_" + i);
+		}
+		check(leapt[0] && least[0] < 9, "the Bellwether leaps after whoever keeps away");
+	}
+
+	private static double nearest(TestSingleplayerContext world, int[] ids) {
+		return world.getServer().computeOnServer(server -> {
+			double d = 999;
+			for (int id : ids) if (first(server).level().getEntity(id) instanceof Beast b && b.isAlive()) d = Math.min(d, b.distanceTo(first(server)));
+			return d;
+		});
+	}
+
+	/** The end of the big one, picture by picture. */
+	private static void farewell(ClientGameTestContext context, TestSingleplayerContext world) {
+		ring(context, world, 3);
+		context.waitTicks(150);
+		world.getServer().runOnServer(server -> {
+			for (Beast b : first(server).level().getEntitiesOfClass(Bellwether.class, first(server).getBoundingBox().inflate(120))) b.kill(first(server).level());
+		});
+		context.waitFor(mc -> bellbreaker.client.home.Farewell.age() > 0, 40);
+		int next = 0;
+		int[] at = {20, 34, 50, 64, 88, 112, 132, 147, 152, 158, 168, 184, 200, 216, 232, 244, 262, 284, 300, 316};
+		for (int i = 0; i < 400 && next < at.length; i++) {
+			context.waitTick();
+			int age = context.computeOnClient(mc -> bellbreaker.client.home.Farewell.age());
+			if (age < at[next]) continue;
+			context.takeScreenshot(String.format("end_%03d", at[next++]));
+		}
+		context.waitTicks(60);
+		context.takeScreenshot("end_after");
+		check(context.computeOnClient(mc -> bellbreaker.client.home.Farewell.age() < 0 && mc.options.getCameraType().isFirstPerson()), "the player has their own eyes back");
+		check(world.getServer().computeOnServer(server -> Homecoming.chapter(server).over && Homecoming.fighting() < 0), "it is over");
+		check(world.getServer().computeOnServer(server -> first(server).getInventory().contains(s -> s.is(net.minecraft.world.item.Items.BELL))), "its bell stays with whoever beat it");
+		check(slowed(world) == -1, "and everybody can go where they like");
+		// The bell works for them now.
+		world.getServer().runOnServer(server -> {
+			ServerPlayer p = first(server);
+			Beasts.CRAWLER.spawn(p.level(), p.blockPosition().offset(6, 1, 0), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+			Homecoming.rung(p.level(), p.blockPosition(), p);
+		});
+		context.waitTicks(30);
+		check(world.getServer().computeOnServer(server -> first(server).level().getEntitiesOfClass(Beast.class, first(server).getBoundingBox().inflate(50)).isEmpty()), "ringing it clears the land");
 	}
 
 	/** Every kind alone against somebody who just stands there, on flat ground: it has to do what it is for, and hurt about as much as it should. */

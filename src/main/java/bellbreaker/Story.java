@@ -237,7 +237,8 @@ public final class Story implements Walker.World {
 	/** power: 1 for a quick throw, 2 for a full one, 3 for a caught stone. */
 	void sac(int part, int power, int by) {
 		if (walker == null) return;
-		int r = walker.hit(part, Math.clamp(power, 1, 2));
+		int was = walker.phase, r = walker.hit(part, Math.clamp(power, 1, 2));
+		if (walker.phase > was && walker.phase < 4) for (Player p : players.values()) if (p.down <= 0) p.health = Math.min(most, p.health + 1); // a third of it done is worth a breath
 		if (r > 0) reap(by, power > 2 ? 14 : 4 * power);
 		if (r > 0) tell.accept(new Net.Act(-1, Net.Act.BURST, part, r, 0, 0, 0, 0, 0));
 	}
@@ -371,27 +372,21 @@ public final class Story implements Walker.World {
 
 	/** Everyone went down: the fight starts again from the wave they had reached. */
 	private void regroup() {
-		lean(0.5f);
+		lean(stage == 7 ? 0.8f : 0.5f); // the last fight has to be won in one go, so it gives way sooner
 		foes.clear();
 		queue.clear();
 		pause = DOWN_TIME + 3;
 		if (stage % 2 == 0 && lastPack >= 0) met[lastPack] = false;
 		else if (stage < 7) wave = Math.max(0, wave - 1);
-		if (walker != null) {
-			if (walker.phase <= 3) resume = walker;
-			walker = null;
-		}
+		walker = null; // whole again, and from the beginning
 	}
-
-	/** The walker as it was when everybody went down. What was broken off it stays broken. */
-	private Walker resume;
 
 	/** Above zero after people have gone down, below it after a clean fight. Everything about the fights leans on it. */
 	private float ease;
 	private boolean clean = true;
 
 	private void lean(float by) {
-		ease = Math.clamp(ease + by, -2, 2.5f);
+		ease = Math.clamp(ease + by, -2, stage == 7 ? 4 : 2.5f);
 	}
 
 	private int turns() {
@@ -402,7 +397,6 @@ public final class Story implements Walker.World {
 		if (stage == 6) {
 			for (Player p : players.values()) {
 				if (p.down <= 0 && p.pos.x > Canyon.ARENA_X - 28 && calm(p.pos, false)) {
-					resume = null;
 					advance.accept(7);
 					return;
 				}
@@ -580,11 +574,10 @@ public final class Story implements Walker.World {
 			pause -= dt;
 			if (pause > 0) return;
 			walker = new Walker(canyon, crowd());
-			if (resume != null) walker.resume(resume);
 		}
 		List<Vector3f> up = new ArrayList<>();
 		for (Player p : players.values()) if (p.down <= 0 && p.placed) up.add(p.pos);
-		walker.mercy = Math.max(0, ease);
+		walker.mercy = Math.max(0, ease + 0.3f);
 		if (!up.isEmpty() && walker.tick(dt, up, this)) advance.accept(8);
 	}
 
