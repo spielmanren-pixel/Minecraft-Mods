@@ -53,6 +53,9 @@ import net.minecraft.sounds.SoundEvents;
 public class Menus {
 	public static final Identifier CLICK = Matchpoint.id("menu");
 	private static final int WIDTH = 300;
+	/** Buttons side by side, like the tabs of the owner's panel. */
+	private static final int COLUMNS = 3;
+	private static final int BUTTON = 98;
 	/** Numbers with a longer range than this are typed instead, because a slider couldn't hit them. */
 	private static final int LONGEST_SLIDER = 150;
 	private static final int LONGEST_LIST = 1000;
@@ -96,7 +99,7 @@ public class Menus {
 		return game.mayControl(player) || mayStart(player) && shared.startersStop;
 	}
 
-	private boolean mayOpen(ServerPlayer player) {
+	boolean mayOpen(ServerPlayer player) {
 		return mayChange(player) || mayStart(player);
 	}
 
@@ -112,8 +115,11 @@ public class Menus {
 		syncedBy = owner.getUUID();
 		if (!pending.isEmpty()) shared = merge(shared, pending);
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
+			boolean before = invited.contains(player.getUUID());
 			if (mayOpen(player)) invite(player);
 			else invited.remove(player.getUUID());
+			// Friends with the mod get the button in their Esc menu.
+			if (before != invited.contains(player.getUUID())) game.sendState(player);
 		}
 	}
 
@@ -209,30 +215,85 @@ public class Menus {
 		player.connection.send(ClientboundClearDialogPacket.INSTANCE);
 	}
 
-	/** Someone clicked something. The data may be anything, because it comes from their computer. */
+	/**
+	 * Someone clicked something. The data may be anything, because it comes from their computer.
+	 * "save:1:..." first keeps what was filled in on tab 1, then does the rest, so switching tabs never loses anything.
+	 */
 	public void onClick(ServerPlayer player, Tag payload) {
 		CompoundTag data = payload instanceof CompoundTag tag ? tag : new CompoundTag();
-		String[] to = data.getStringOr("to", "main").split(":", -1);
-		if (to[0].equals("allow") || to[0].equals("deny")) {
-			if (game.mayControl(player) && to.length == 2) answer(player, to[1], to[0].equals("allow"));
+		String to = data.getStringOr("to", "main");
+		String[] parts = to.split(":", -1);
+		if (parts[0].equals("allow") || parts[0].equals("deny")) {
+			if (game.mayControl(player) && parts.length == 2) answer(player, parts[1], parts[0].equals("allow"));
 			return;
 		}
 		if (shared == null || !mayOpen(player)) {
 			open(player);
 			return;
 		}
-		switch (to[0]) {
+		String message = null;
+		if (parts[0].equals("save")) {
+			String[] save = to.split(":", 3);
+			int p = save.length > 1 ? number(save[1]) : -1;
+			if (p < 0 || p >= Options.SHARED.size()) {
+				main(player, null);
+				return;
+			}
+			if (mayChange(player)) {
+				String problem = save(player, p, data);
+				if (problem != null) {
+					tab(player, p, problem);
+					return;
+				}
+			}
+			to = save.length > 2 ? save[2] : "tab:" + p;
+			if (to.equals("tab:" + p) && mayChange(player)) message = "Saved";
+			parts = to.split(":", -1);
+		}
+		switch (parts[0]) {
 			case "close" -> close(player);
 			case "start" -> askToStart(player);
 			case "control" -> {
-				if (to.length == 2 && mayStop(player) && Set.of("stop", "skip", "more", "pause", "reset").contains(to[1])) game.control(player, to[1]);
-				if (to.length == 2 && Set.of("more", "pause").contains(to[1])) main(player, null);
+				if (parts.length == 2 && mayStop(player) && Set.of("stop", "skip", "more", "pause", "reset").contains(parts[1])) game.control(player, parts[1]);
+				if (parts.length == 2 && Set.of("more", "pause").contains(parts[1])) main(player, null);
 				else close(player);
 			}
-			default -> {
-				if (mayChange(player)) settings(player, to, data);
-				else main(player, "You can start games, but not change the settings.");
+			case "tab", "help", "twists", "settwists", "pick", "choose" -> {
+				int p = parts.length > 1 ? number(parts[1]) : -1;
+				if (!mayChange(player)) main(player, "You can start games, but not change the settings.");
+				else if (p < 0 || p >= Options.SHARED.size()) main(player, null);
+				else tabClick(player, p, parts, data, message);
 			}
+			default -> main(player, message);
+		}
+	}
+
+	private void tabClick(ServerPlayer player, int p, String[] parts, CompoundTag data, String message) {
+		switch (parts[0]) {
+			case "help" -> help(player, p);
+			case "twists" -> twists(player, p);
+			case "settwists" -> {
+				Settings before = settingsOf(player);
+				Settings after = before.copy();
+				// New ones last, so they win from an opposite that was on already.
+				for (Twist twist : Twist.values()) if (after.twists.contains(twist) && !data.getBooleanOr("twist_" + twist.name(), true)) after.twists.remove(twist);
+				for (Twist twist : Twist.values()) if (!after.twists.contains(twist) && data.getBooleanOr("twist_" + twist.name(), false)) Twist.toggle(after.twists, twist);
+				changed(player, before, after);
+				tab(player, p, null);
+			}
+			case "pick" -> {
+				Settings settings = settingsOf(player);
+				if (parts.length > 2 && find(p, parts[2], settings) instanceof Options.Choice<?> choice) pick(player, p, choice, settings);
+				else tab(player, p, null);
+			}
+			case "choose" -> {
+				Settings before = settingsOf(player);
+				Settings after = before.copy();
+				if (parts.length > 3 && find(p, parts[2], before) instanceof Options.Choice<?> choice) choose(choice, after, number(parts[3]));
+				changed(player, before, after);
+				tab(player, p, null);
+			}
+			default -> tab(player, p, message);
 		}
 	}
 
@@ -244,56 +305,26 @@ public class Menus {
 		}
 	}
 
-	private void settings(ServerPlayer player, String[] to, CompoundTag data) {
-		int p = to.length > 1 ? number(to[1]) : -1;
-		int s = to.length > 2 ? number(to[2]) : -1;
-		if (p < 0 || p >= Options.SHARED.size()) {
-			main(player, null);
-			return;
-		}
-		Page page = Options.SHARED.get(p);
-		if (s < 0 || s >= page.sections().size()) {
-			page(player, p);
-			return;
-		}
-		Section section = page.sections().get(s);
+	/** Keeps everything filled in on a tab. Returns what's wrong with it, or null. */
+	private String save(ServerPlayer player, int p, CompoundTag data) {
 		Settings before = settingsOf(player);
-		switch (to[0]) {
-			case "save" -> {
-				Settings after = before.copy();
-				String problem = read(player, section, before, after, data);
-				changed(player, before, after);
-				String next = to.length > 3 ? to[3] : "";
-				if (problem == null && next.equals("done")) page(player, p);
-				else if (problem == null && next.equals("help")) help(player, p, s);
-				else if (problem == null && next.equals("twists")) twists(player, p, s);
-				else if (problem == null && next.equals("pick") && to.length > 4) pick(player, p, s, to[4]);
-				else form(player, p, s, problem == null ? "Saved" : problem);
-			}
-			case "choose" -> {
-				Settings after = before.copy();
-				if (to.length > 4 && find(section, to[3], before) instanceof Options.Choice<?> choice) choose(choice, after, number(to[4]));
-				changed(player, before, after);
-				form(player, p, s, null);
-			}
-			case "twists" -> {
-				Settings after = before.copy();
-				// New ones last, so they win from an opposite that was on already.
-				for (Twist twist : Twist.values()) if (after.twists.contains(twist) && !data.getBooleanOr("twist_" + twist.name(), true)) after.twists.remove(twist);
-				for (Twist twist : Twist.values()) if (!after.twists.contains(twist) && data.getBooleanOr("twist_" + twist.name(), false)) Twist.toggle(after.twists, twist);
-				changed(player, before, after);
-				form(player, p, s, null);
-			}
-			default -> form(player, p, s, null);
+		Settings after = before.copy();
+		String problem = null;
+		for (Section section : Options.SHARED.get(p).sections()) {
+			String found = read(player, section, before, after, data);
+			if (problem == null) problem = found;
 		}
+		changed(player, before, after);
+		return problem;
 	}
 
 	private static <T> void choose(Options.Choice<T> choice, Settings settings, int index) {
 		if (index >= 0 && index < choice.values.size()) choice.set(settings, choice.values.get(index));
 	}
 
-	private static Option find(Section section, String key, Settings settings) {
-		return section.shown(settings).stream().filter(o -> o.key.equals(key)).findFirst().orElse(null);
+	/** An option that friends can see on this tab right now. */
+	private static Option find(int p, String key, Settings settings) {
+		return Options.SHARED.get(p).sections().stream().flatMap(s -> options(s, settings).stream()).filter(o -> o.key.equals(key)).findFirst().orElse(null);
 	}
 
 	/** Takes over what was filled in. Returns what's wrong with it, or null. */
@@ -456,7 +487,7 @@ public class Menus {
 	}
 
 	private static ActionButton action(String text, String help, String to) {
-		return action(Component.literal(text), help, 150, to);
+		return action(Component.literal(text), help, BUTTON, to);
 	}
 
 	private static DialogBody text(String text, ChatFormatting color) {
@@ -467,29 +498,43 @@ public class Menus {
 		Component name = Component.literal(title);
 		// The screen waits for the server after a click, so the next page appears in its place.
 		CommonDialogData common = new CommonDialogData(name, Optional.empty(), true, false, DialogAction.WAIT_FOR_RESPONSE, body, inputs);
-		Dialog dialog = new MultiActionDialog(common, actions, Optional.ofNullable(exit), 2);
+		Dialog dialog = new MultiActionDialog(common, actions, Optional.ofNullable(exit), COLUMNS);
 		player.openDialog(Holder.direct(dialog));
 	}
 
-	private void main(ServerPlayer player, String message) {
-		Settings settings = settingsOf(player);
+	/** What the bottom of the owner's panel says: the game going on, or what's chosen. */
+	private void status(ServerPlayer player, Settings settings, List<DialogBody> body, String message) {
+		if (message != null) body.add(text(message, message.equals("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
-		List<DialogBody> body = new ArrayList<>();
-		if (message != null) body.add(text(message, ChatFormatting.YELLOW));
-		body.add(text(busy ? game.isPaused() ? "Paused" : game.phase().label : settings.summary(), ChatFormatting.WHITE));
+		long playing = game.server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).count();
+		body.add(text(busy ? game.isPaused() ? "Paused" : game.phase().label : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
 		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These settings are your own." : "Everyone shares these settings.", ChatFormatting.GRAY));
-		List<ActionButton> actions = new ArrayList<>();
-		if (mayStart(player) && !busy) actions.add(action(Component.literal("Start the game").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first." : null, 150, "start"));
-		if (mayStop(player)) {
-			if (game.canExtend()) actions.add(action("+1 minute", "Give everyone more time.", "control:more"));
-			if (game.phase() == Phase.GATHER) actions.add(action("Fight now", "End gathering early.", "control:skip"));
-			if (game.phase() == Phase.FIGHT) actions.add(action(game.isPaused() ? "Resume" : "Pause", "Freeze everything while someone takes a break.", "control:pause"));
-			if (game.phase().running() || game.isBetweenRounds()) actions.add(action("Stop", "End the game without a winner.", "control:stop"));
-			if (game.canReset()) actions.add(action("Reset the world", "Puts everything back to how it was before the game.", "control:reset"));
-		}
+	}
+
+	/** The same buttons as at the bottom of the owner's panel. */
+	private void controls(ServerPlayer player, String save, List<ActionButton> actions) {
+		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
+		if (mayStart(player) && !busy) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first." : "Start the game.", BUTTON, save + "start"));
+		if (!mayStop(player)) return;
+		if (game.canExtend()) actions.add(action("+1 minute", "Give everyone more time.", save + "control:more"));
+		if (game.phase() == Phase.GATHER) actions.add(action("Fight now", "End gathering early.", save + "control:skip"));
+		if (game.phase() == Phase.FIGHT) actions.add(action(game.isPaused() ? "Resume" : "Pause", "Freeze everything while someone takes a break.", save + "control:pause"));
+		if (game.phase().running() || game.isBetweenRounds()) actions.add(action("Stop", "End the game without a winner.", save + "control:stop"));
+		if (game.canReset()) actions.add(action("Reset", "Puts everything back to how it was before the game.", save + "control:reset"));
+	}
+
+	/** Friends who can change settings see the first tab, the same as the owner. Others just the buttons they may use. */
+	private void main(ServerPlayer player, String message) {
 		if (mayChange(player)) {
-			for (int p = 0; p < Options.SHARED.size(); p++) actions.add(action(Options.SHARED.get(p).title() + "...", contents(Options.SHARED.get(p), settings), "page:" + p));
+			tab(player, 0, message);
+			return;
 		}
+		Settings settings = settingsOf(player);
+		List<DialogBody> body = new ArrayList<>();
+		status(player, settings, body, message);
+		body.add(text("You can start games, but not change the settings.", ChatFormatting.GRAY));
+		List<ActionButton> actions = new ArrayList<>();
+		controls(player, "", actions);
 		if (actions.isEmpty()) actions.add(action("Look again", null, "main"));
 		show(player, "Matchpoint", body, List.of(), actions, action("Close", null, "close"));
 	}
@@ -503,53 +548,52 @@ public class Menus {
 		return String.join(", ", page.sections().stream().filter(s -> !options(s, settings).isEmpty()).map(Section::title).toList());
 	}
 
-	private void page(ServerPlayer player, int p) {
+	/**
+	 * One tab of the owner's panel, made of the game's own dialog: the tabs, everything on this tab, and the same
+	 * buttons as at the bottom of the panel. Plain Minecraft puts a dialog's buttons below what's filled in.
+	 */
+	private void tab(ServerPlayer player, int p, String message) {
 		Page page = Options.SHARED.get(p);
 		Settings settings = settingsOf(player);
-		List<Integer> shown = IntStream.range(0, page.sections().size()).filter(s -> !options(page.sections().get(s), settings).isEmpty()).boxed().toList();
-		List<ActionButton> actions = new ArrayList<>();
-		for (int s : shown) {
-			Section section = page.sections().get(s);
-			// Shows what's chosen, so you don't have to open everything to look.
-			String now = String.join("\n", options(section, settings).stream().filter(o -> !(o instanceof Options.Note) && !(o instanceof Options.Special)).map(o -> o.label(settings) + ": " + o.value(settings)).toList());
-			actions.add(action(section.title(), now, "form:" + p + ":" + s));
-		}
-		show(player, page.title(), List.of(text(settings.summary(), ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "main"));
-	}
-
-	private void form(ServerPlayer player, int p, int s, String message) {
-		Section section = Options.SHARED.get(p).sections().get(s);
-		Settings settings = settingsOf(player);
-		String here = p + ":" + s;
+		String save = "save:" + p + ":";
 		List<DialogBody> body = new ArrayList<>();
-		if (message != null) body.add(text(message, message.equals("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		status(player, settings, body, message);
 		List<Input> inputs = new ArrayList<>();
-		List<ActionButton> actions = new ArrayList<>();
+		List<ActionButton> extras = new ArrayList<>();
 		boolean explained = false;
-		for (Option option : options(section, settings)) {
-			String label = option.label(settings);
-			explained |= option.help() != null || option instanceof Options.Choice<?>;
-			switch (option) {
-				case Options.Note note -> body.add(text(label, ChatFormatting.GRAY));
-				case Options.Special special -> special(special.key, settings, inputs, actions, here);
-				case Options.Toggle toggle -> inputs.add(new Input(option.key, new BooleanInput(Component.literal(label), toggle.on(settings), "true", "false")));
-				case Options.Number number -> inputs.add(new Input(option.key, number(label, number, number.get(settings), number.stops(settings))));
-				case Options.Choice<?> choice -> {
-					if (choice.list) actions.add(action(label + ": " + choice.value(settings) + "...", "Choose from a list.", "save:" + here + ":pick:" + option.key));
-					else inputs.add(new Input(option.key, choice(label, choice, settings)));
-				}
-				case Options.Items items -> {
-					String text = Stacks.text(items.get(settings));
-					inputs.add(new Input(option.key, new TextInput(WIDTH, Component.literal(label + " (such as 2 golden apple, 16 arrow)"), true, text, Math.max(LONGEST_LIST, text.length()), Optional.empty())));
-				}
-				default -> {
+		for (Section section : page.sections()) {
+			for (Option option : options(section, settings)) {
+				String label = option.label(settings);
+				explained |= option.help() != null || option instanceof Options.Choice<?>;
+				switch (option) {
+					case Options.Note note -> body.add(text(label, ChatFormatting.GRAY));
+					case Options.Special special -> special(special.key, settings, inputs, extras, p);
+					case Options.Toggle toggle -> inputs.add(new Input(option.key, new BooleanInput(Component.literal(label), toggle.on(settings), "true", "false")));
+					case Options.Number number -> inputs.add(new Input(option.key, number(label, number, number.get(settings), number.stops(settings))));
+					case Options.Choice<?> choice -> {
+						if (choice.list) extras.add(action(label + ": " + choice.value(settings) + "...", "Choose from a list.", save + "pick:" + p + ":" + option.key));
+						else inputs.add(new Input(option.key, choice(label, choice, settings)));
+					}
+					case Options.Items items -> {
+						String text = Stacks.text(items.get(settings));
+						inputs.add(new Input(option.key, new TextInput(WIDTH, Component.literal(label + " (such as 2 golden apple, 16 arrow)"), true, text, Math.max(LONGEST_LIST, text.length()), Optional.empty())));
+					}
+					default -> {
+					}
 				}
 			}
 		}
-		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "More settings can appear after this.", 150, "save:" + here + ":stay"));
-		if (explained) actions.add(action("What do these do?", null, "save:" + here + ":help"));
-		if (actions.isEmpty()) actions.add(action("Back", null, "page:" + p));
-		show(player, section.title(), body, inputs, actions, action(inputs.isEmpty() ? "Back" : "Save and go back", null, "save:" + here + ":done"));
+		List<ActionButton> actions = new ArrayList<>();
+		for (int i = 0; i < Options.SHARED.size(); i++) {
+			Page other = Options.SHARED.get(i);
+			Component name = Component.literal(other.title()).withStyle(i == p ? ChatFormatting.YELLOW : ChatFormatting.WHITE);
+			actions.add(action(name, i == p ? "You're here: " + contents(other, settings) : contents(other, settings), BUTTON, save + "tab:" + i));
+		}
+		actions.addAll(extras);
+		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
+		controls(player, save, actions);
+		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "More settings can appear after this.", BUTTON, save + "tab:" + p));
+		show(player, "Matchpoint", body, inputs, actions, action(inputs.isEmpty() ? "Done" : "Save and close", null, save + "close"));
 	}
 
 	private static InputControl number(String label, Options.Number option, int value, List<Integer> stops) {
@@ -574,10 +618,10 @@ public class Menus {
 		return new SingleOptionInput.Entry(id, Optional.of(Component.literal(name)), now);
 	}
 
-	private void special(String key, Settings settings, List<Input> inputs, List<ActionButton> actions, String here) {
+	private void special(String key, Settings settings, List<Input> inputs, List<ActionButton> actions, int p) {
 		List<ServerPlayer> players = game.server.getPlayerList().getPlayers();
 		switch (key) {
-			case "twists" -> actions.add(action("Choose twists (" + settings.twists.size() + " on)...", String.join(", ", settings.twists.stream().map(t -> t.label).toList()), "save:" + here + ":twists"));
+			case "twists" -> actions.add(action("Choose twists (" + settings.twists.size() + " on)...", String.join(", ", settings.twists.stream().map(t -> t.label).toList()), "save:" + p + ":twists:" + p));
 			case "loadout" -> {
 				List<String> choices = loadoutChoices(settings);
 				if (choices.isEmpty()) return;
@@ -617,37 +661,36 @@ public class Menus {
 		}
 	}
 
-	private void twists(ServerPlayer player, int p, int s) {
+	private void twists(ServerPlayer player, int p) {
 		Settings settings = settingsOf(player);
 		List<Input> inputs = new ArrayList<>();
 		for (Twist twist : Twist.values()) inputs.add(new Input("twist_" + twist.name(), new BooleanInput(Component.literal(twist.label + ": " + twist.description), settings.twists.contains(twist), "true", "false")));
-		show(player, "Twists", List.of(text("Pick as many as you like.", ChatFormatting.GRAY)), inputs, List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, 150, "twists:" + p + ":" + s)), action("Back without saving", null, "form:" + p + ":" + s));
+		show(player, "Twists", List.of(text("Pick as many as you like.", ChatFormatting.GRAY)), inputs, List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, "settwists:" + p)), action("Back without saving", null, "tab:" + p));
 	}
 
-	private void pick(ServerPlayer player, int p, int s, String key) {
-		Settings settings = settingsOf(player);
-		if (find(Options.SHARED.get(p).sections().get(s), key, settings) instanceof Options.Choice<?> choice) pick(player, p, s, choice, settings);
-		else form(player, p, s, null);
-	}
-
-	private <T> void pick(ServerPlayer player, int p, int s, Options.Choice<T> choice, Settings settings) {
+	private <T> void pick(ServerPlayer player, int p, Options.Choice<T> choice, Settings settings) {
 		List<ActionButton> actions = new ArrayList<>();
 		for (int i = 0; i < choice.values.size(); i++) {
 			T value = choice.values.get(i);
 			Component name = Component.literal(choice.name(value)).withStyle(value.equals(choice.get(settings)) ? ChatFormatting.GREEN : ChatFormatting.WHITE);
-			actions.add(action(name, choice.about(value), 150, "choose:" + p + ":" + s + ":" + choice.key + ":" + i));
+			actions.add(action(name, choice.about(value), BUTTON, "choose:" + p + ":" + choice.key + ":" + i));
 		}
-		show(player, choice.label(settings), List.of(text("Point at one to read about it.", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "form:" + p + ":" + s));
+		show(player, choice.label(settings), List.of(text("Point at one to read about it.", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "tab:" + p));
 	}
 
-	private void help(ServerPlayer player, int p, int s) {
+	private void help(ServerPlayer player, int p) {
 		Settings settings = settingsOf(player);
 		List<DialogBody> body = new ArrayList<>();
-		for (Option option : options(Options.SHARED.get(p).sections().get(s), settings)) {
-			String help = option instanceof Options.Choice<?> choice ? about(choice, settings) : option.help();
-			if (help != null) body.add(new PlainMessage(Component.literal(option.label(settings) + ": ").withStyle(ChatFormatting.YELLOW).append(Component.literal(help).withStyle(ChatFormatting.GRAY)), WIDTH));
+		for (Section section : Options.SHARED.get(p).sections()) {
+			List<Option> shown = options(section, settings).stream().filter(o -> o instanceof Options.Choice<?> || o.help() != null).toList();
+			if (shown.isEmpty()) continue;
+			body.add(text(section.title(), ChatFormatting.AQUA));
+			for (Option option : shown) {
+				String help = option instanceof Options.Choice<?> choice ? about(choice, settings) : option.help();
+				if (help != null) body.add(new PlainMessage(Component.literal(option.label(settings) + ": ").withStyle(ChatFormatting.YELLOW).append(Component.literal(help).withStyle(ChatFormatting.GRAY)), WIDTH));
+			}
 		}
-		show(player, "What do these do?", body, List.of(), List.of(action("Back", null, "form:" + p + ":" + s)), null);
+		show(player, "What do these do?", body, List.of(), List.of(action("Back", null, "tab:" + p)), null);
 	}
 
 	private static <T> String about(Options.Choice<T> choice, Settings settings) {

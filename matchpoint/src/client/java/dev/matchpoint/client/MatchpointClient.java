@@ -49,12 +49,15 @@ public class MatchpointClient implements ClientModInitializer {
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {
-				if (state.allowed && client.gui.screen() == null) client.gui.setScreen(new MatchpointScreen(null));
+				if (client.gui.screen() != null) continue;
+				// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
+				if (state.allowed) client.gui.setScreen(new MatchpointScreen(null));
+				else send("menu", "");
 			}
 			if (++ticks % 20 == 0) sync();
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && state.allowed) addButton(client, pause);
+			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu)) addButton(client, pause);
 		});
 	}
 
@@ -87,9 +90,16 @@ public class MatchpointClient implements ClientModInitializer {
 	private static void addButton(Minecraft client, PauseScreen screen) {
 		List<AbstractWidget> widgets = Screens.getWidgets(screen);
 		AbstractWidget options = widgets.stream().filter(w -> w.getMessage().equals(OPTIONS)).findFirst().orElse(null);
-		SpriteIconButton button = SpriteIconButton.builder(Component.literal("Matchpoint"), b -> client.gui.setScreen(new MatchpointScreen(screen)), true)
+		SpriteIconButton button = SpriteIconButton.builder(Component.literal("Matchpoint"), b -> {
+			if (state.allowed) {
+				client.gui.setScreen(new MatchpointScreen(screen));
+				return;
+			}
+			client.gui.setScreen(null);
+			send("menu", "");
+		}, true)
 			.width(20).sprite(Matchpoint.id("icon"), 16, 16).build();
-		button.setTooltip(Tooltip.create(Component.literal("Matchpoint: set up a round")));
+		button.setTooltip(Tooltip.create(Component.literal(state.allowed ? "Matchpoint: set up a round" : "Matchpoint: the menu the owner shares with you")));
 		if (options != null) button.setPosition(options.getX() - 24, options.getY());
 		else button.setPosition(4, 4);
 		widgets.add(button);

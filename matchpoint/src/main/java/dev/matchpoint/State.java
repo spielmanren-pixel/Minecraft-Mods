@@ -8,6 +8,10 @@ import java.util.List;
 public class State {
 	/** Whether this player may run rounds. The pause menu button only shows when true. */
 	public boolean allowed;
+	/** Isn't the owner, but the owner lets them use the menu for friends. */
+	public boolean menu;
+	/** Who owns a dedicated server, or empty. */
+	public String owner = "";
 	public Phase phase = Phase.IDLE;
 	public boolean canReset;
 	public int changedBlocks;
@@ -34,6 +38,13 @@ public class State {
 		public boolean frozen;
 		public boolean safe;
 		public boolean flying;
+		public boolean glowing;
+		/** -1 tiny, 0 normal, 1 giant. */
+		public int size;
+		/** Names of what the owner stopped them from doing, see {@link dev.matchpoint.Limit}. */
+		public List<String> limits = new ArrayList<>();
+		/** This one is the owner. */
+		public boolean owner;
 		/** Isn't in this round, but could be. */
 		public boolean canJoin;
 		/** Such as "7 of 10 hearts, 2 kills". */
@@ -58,7 +69,7 @@ public class State {
 		/** Everything that should make the panel draw itself again. */
 		@Override
 		public String toString() {
-			return id + name + in + frozen + safe + flying + canJoin;
+			return id + name + in + frozen + safe + flying + glowing + size + limits + owner + canJoin;
 		}
 	}
 }

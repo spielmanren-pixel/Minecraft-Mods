@@ -287,10 +287,10 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		check(Saving.settings().healing == Settings.Healing.FULL, "Healing to full is a choice");
 		tab(context, "Owner", "owner");
-		click(context, "Friends can use the menu: OFF");
+		click(context, "Friends' menu: OFF");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-on");
-		check(shows(context, "Settings: Shared with everyone") && shows(context, "Bring here"), "The owner tab shows who may do what");
+		check(shows(context, "Settings: Shared with everyone") && shows(context, "Friends can: Start and change") && shows(context, "Everyone at once..."), "The owner tab shows who may do what, and everyone in the world");
 		use(context, new Settings());
 	}
 

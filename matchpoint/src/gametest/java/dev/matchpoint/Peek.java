@@ -66,23 +66,17 @@ public final class Peek {
 		Matchpoint.game().menus.onClick(player, tag);
 	}
 
-	/** Every page and section friends can open. */
+	/** Every tab and screen friends can open. */
 	public static List<String> forms() {
 		List<String> forms = new ArrayList<>(List.of("main"));
-		for (int p = 0; p < Options.SHARED.size(); p++) {
-			forms.add("page:" + p);
-			for (int s = 0; s < Options.SHARED.get(p).sections().size(); s++) forms.addAll(List.of("form:" + p + ":" + s, "save:" + p + ":" + s + ":help", "save:" + p + ":" + s + ":twists", "save:" + p + ":" + s + ":pick:goal", "save:" + p + ":" + s + ":pick:map"));
-		}
+		for (int p = 0; p < Options.SHARED.size(); p++) forms.addAll(List.of("tab:" + p, "help:" + p, "twists:" + p, "pick:" + p + ":goal", "pick:" + p + ":map", "save:" + p + ":tab:" + p));
 		return forms;
 	}
 
-	/** Where a section is: "3:1". */
-	public static String find(String page, String section) {
-		for (int p = 0; p < Options.SHARED.size(); p++) {
-			if (!Options.SHARED.get(p).title().equals(page)) continue;
-			for (int s = 0; s < Options.SHARED.get(p).sections().size(); s++) if (Options.SHARED.get(p).sections().get(s).title().equals(section)) return p + ":" + s;
-		}
-		throw new AssertionError("No " + section + " on " + page);
+	/** Which tab of the menu for friends: "3". */
+	public static String tab(String page) {
+		for (int p = 0; p < Options.SHARED.size(); p++) if (Options.SHARED.get(p).title().equals(page)) return "" + p;
+		throw new AssertionError("No tab called " + page);
 	}
 
 	public static List<Field> fields() {

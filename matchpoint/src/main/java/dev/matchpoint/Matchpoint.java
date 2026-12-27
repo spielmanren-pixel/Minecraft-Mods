@@ -1,6 +1,7 @@
 package dev.matchpoint;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -10,8 +11,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -22,7 +25,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,8 +83,12 @@ public class Matchpoint implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			if (game != null) game.onLeave(handler.player);
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-			game == null || !(entity instanceof ServerPlayer player) || game.allowDamage(player, source));
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			if (game == null) return true;
+			// Stopped from fighting means mobs too, also with arrows.
+			if (source.getEntity() instanceof ServerPlayer by && by != entity && game.blocks(by, Limit.FIGHT)) return false;
+			return !(entity instanceof ServerPlayer player) || game.allowDamage(player, source);
+		});
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
 			if (game != null && entity instanceof ServerPlayer player) game.beforeDeath(player);
 			return true;
@@ -93,11 +104,19 @@ public class Matchpoint implements ModInitializer {
 			if (game != null && !alive) game.onRespawn(player);
 		});
 
-		UseItemCallback.EVENT.register((player, level, hand) -> blockIfFrozen(player));
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> blockIfFrozen(player));
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> blockIfFrozen(player));
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> blockIfFrozen(player));
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> blockIfFrozen(player));
+		UseItemCallback.EVENT.register((player, level, hand) -> refuse(player, Limit.ITEMS));
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			Item held = player.getItemInHand(hand).getItem();
+			// Clicking a chest opens it, unless sneaking, even with a block in hand.
+			boolean opens = level.getBlockEntity(hit.getBlockPos()) instanceof Container && !player.isShiftKeyDown();
+			if (opens) return refuse(player, Limit.OPEN);
+			return held instanceof BlockItem || held instanceof BucketItem ? refuse(player, Limit.BUILD) : refuse(player, null);
+		});
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, null));
+		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> refuse(player, Limit.BUILD));
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, Limit.FIGHT));
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS);
+		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT));
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("loadout")
 			.then(Commands.argument("number", IntegerArgument.integer(1, 1000)).executes(c -> {
@@ -119,7 +138,19 @@ public class Matchpoint implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("matchpoint").executes(c -> {
 			if (game != null) game.menus.open(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
-		})));
+		}).then(Commands.literal("owner").executes(c -> {
+			if (game != null) game.tellOwner(c.getSource());
+			return Command.SINGLE_SUCCESS;
+		}).then(Commands.argument("player", StringArgumentType.word()).executes(c -> {
+			if (game != null) game.handOver(c.getSource(), StringArgumentType.getString(c, "player"));
+			return Command.SINGLE_SUCCESS;
+		})))));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("bet")
+			.then(Commands.argument("player", StringArgumentType.word()).executes(c -> {
+				String problem = game == null ? null : game.bet(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "player"));
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("ready").executes(c -> {
 			String problem = game == null ? null : game.markReady(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
@@ -132,7 +163,10 @@ public class Matchpoint implements ModInitializer {
 		if (game != null && id.equals(Menus.CLICK)) game.menus.onClick(player, data);
 	}
 
-	private static InteractionResult blockIfFrozen(Player player) {
-		return player instanceof ServerPlayer && game != null && game.handsTied(player) ? InteractionResult.FAIL : InteractionResult.PASS;
+	/** Frozen players and the countdown stop everything. The owner can also stop someone from one thing. */
+	private static InteractionResult refuse(Player player, Limit limit) {
+		if (!(player instanceof ServerPlayer) || game == null) return InteractionResult.PASS;
+		if (game.handsTied(player)) return InteractionResult.FAIL;
+		return limit != null && game.refuses(player, limit) ? InteractionResult.FAIL : InteractionResult.PASS;
 	}
 }

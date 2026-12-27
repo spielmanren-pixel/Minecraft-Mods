@@ -14,7 +14,7 @@ Only the host needs the mod. Friends can join with plain Minecraft.
 
 Updating from Scramble, the old name? Delete the old Scramble jar. Your settings and any round you haven't reset yet carry over.
 
-On a dedicated server, put both jars on the server. Operators who also have the mod get the button.
+On a dedicated server, put both jars on the server. The first operator who joins becomes the owner, and only they get the panel. To hand it to someone else, type `/matchpoint owner <name>` (the owner or the server console can).
 
 ## A round
 
@@ -35,7 +35,7 @@ On a dedicated server, put both jars on the server. Operators who also have the 
 | Players | Who plays or watches, teams, hearts, handicaps, rewards for kills, bounties, help for whoever is behind, all-time records |
 | Rules | The start, outlines, shrinking border, supply drops, tracker compass, PvP, damage, what's on screen |
 | World | Time, weather, mobs, monster waves, difficulty, fire and TNT, what Reset puts back |
-| Owner | Only for you: what friends may do, your own gear, and power over players |
+| Owner | Only for you: what friends may do, your own gear, and a page for every player |
 
 Details only show up once you turn on what they belong to. Hover over any setting for an explanation, and right-click a slider to type an exact number. Your settings are remembered.
 
@@ -43,12 +43,25 @@ A saved setup or copied text holds every single choice in every tab, loadouts in
 
 ## The Owner tab
 
-Nobody else can see or use this, and the server refuses anyone who tries. In a world you host, that means only you. On a dedicated server it's every operator with the mod.
+Only the owner sees or uses this, and the server refuses anyone else who tries, even friends who have the mod or are operators. In a world you host, that's you. On a dedicated server it's the one operator who owns it.
 
-- **Friends can use the menu**: friends get a menu of their own, also without the mod. They open it with `/matchpoint` or the Quick Actions key (G). You decide for each person whether they can change settings and start games, whether everyone shares your settings or has their own, and whether a friend's game has to wait for your OK.
+- **Friends' menu**: friends get a menu that looks like your panel, with the same tabs and the same Go!, Stop and Reset buttons, whether they have the mod or not. They open it with `/matchpoint`, the Quick Actions key (G), or with the mod also K and the button in the Esc menu. One line says what new friends can do: just play, start games, change settings, or both. You also choose whether everyone shares your settings or has their own, and whether a friend's game waits for your OK.
 - **My own gear**: save gear for yourself, as strong as you like, and get all of it with one click. **Make OP gear** fills it for you, and **Enchant all** goes up to level 255. It stays saved in every world until you delete it, and it's never part of a setup you share.
-- **Power over a player**: bring them to you, go to them, heal, freeze, protect, let fly, give an extra life, empty their items, take them out of the round or put them back in, kick.
-- **Power over everyone**: the same for all at once, plus a message on everyone's screen, and during a fight a supply drop, monsters, swapping places, sudden death, or ending the round.
+- **Players**: one line for each player. Click it for their own page:
+  - **Move and hold**: bring them to you, go to them, freeze, let fly
+  - **Help**: heal, protect, an extra life
+  - **Just for fun**: launch them into the air, make them glow, make them tiny or a giant
+  - **Stop them from**: building, opening chests, using items, fighting, or chatting. It lasts until you allow it again, also after they leave or the server restarts.
+  - **Their menu**: whether they can change settings or start games
+  - **This round**: take them out or put them in, empty their items, kick
+- **Everyone at once**: the same for everyone but you, stopping all friends from something, allowing everything again, a message on everyone's screen, and during a fight a supply drop, monsters, swapping places, sudden death, or ending the round.
+
+## Fun with friends
+
+In **Players > Fun with friends**:
+
+- **Bets**: before the fight, everyone can guess who wins, also who's watching. Click a name in chat or type `/bet <name>`. Whoever guessed right gets a shout-out.
+- **Shout-outs**: first blood, revenge when you take out whoever took you out, and the best streak of the round.
 
 ## Winning
 
@@ -80,11 +93,13 @@ These work without the mod.
 
 | Command | What it does |
 | --- | --- |
-| `/matchpoint` | Opens the menu, when the owner turned it on for you |
+| `/matchpoint` | Opens the menu, when the owner turned it on for you. With the mod, K does the same |
 | `/ready` | Done gathering |
 | `/loadout` | Choose a loadout, when the host lets everyone pick |
 | `/mapvote` | Vote for a map. Clicking one in chat does the same |
 | `/records` | Wins, kills and best streaks in this world |
+| `/bet <name>` | Guess who wins, until the fight is 15 seconds in |
+| `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
 
 ## Loadouts
 

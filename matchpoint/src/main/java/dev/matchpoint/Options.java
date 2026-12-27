@@ -521,6 +521,9 @@ public final class Options {
 			items("bountyItems", "Pays").help("What claiming a bounty gives.").when(s -> s.bounty),
 			toggle("bountyGrows", "Pays more each kill", "Every kill past that streak adds the same items again.").when(s -> s.bounty),
 			toggle("bountyOutline", "Outline them", "Whoever has a bounty on them can be seen through walls.").when(s -> s.bounty)),
+		section("Fun with friends",
+			toggle("bets", "Bets", "Before the fight, everyone can guess who wins, by clicking a name in chat or with /bet. Who guessed right gets a shout-out."),
+			toggle("shoutOuts", "Shout-outs", "First blood, revenge kills, and the best streak of the round in chat.")),
 		new Section("Records in this world", List.of(new Special("records")))));
 
 	private static final Page RULES = new Page("Rules", List.of(
@@ -579,17 +582,17 @@ public final class Options {
 			toggle("autoReset", "Reset between rounds", "Puts the world back by itself when you press Go again."),
 			toggle("returnItems", "Give old items back", "Reset hands everyone the inventory and XP they had before the first round."))));
 
-	/** Only for whoever hosts. Friends can't see it, and the server refuses all of it from anyone else. */
+	/** Only for the owner. Nobody else sees it, even with the mod, and the server refuses all of it from anyone else. */
 	private static final Page OWNER = new Page("Owner", List.of(
-		section("What friends can do",
-			toggle("friendsMenu", "Friends can use the menu", "Friends get a menu of their own, also without this mod. They open it with /matchpoint, or with the Quick Actions key, which is G unless they changed it.").wide(),
-			choice("menuKind", "Settings", Settings.MenuKind.values()).wide().when(s -> s.friendsMenu),
+		section("Friends",
+			toggle("friendsMenu", "Friends' menu", "Friends get a menu that looks like this panel, also without the mod. They open it with /matchpoint, the Quick Actions key (G), or K and the Esc menu button if they have the mod.").wide(),
 			new Special("access").when(s -> s.friendsMenu),
-			toggle("startersStop", "Can stop games too", "Whoever can start games can also pause, stop and reset them.").when(s -> s.friendsMenu),
-			toggle("askFirst", "Ask me first", "When a friend wants to start a game, you get a message to allow it.").when(s -> s.friendsMenu)),
+			choice("menuKind", "Settings", Settings.MenuKind.values()).when(s -> s.friendsMenu),
+			toggle("askFirst", "Ask me first", "When a friend wants to start a game, you get a message to allow it.").when(s -> s.friendsMenu),
+			toggle("startersStop", "Starters can stop", "Whoever can start games can also pause, stop and reset them.").when(s -> s.friendsMenu),
+			new Special("seeMenu").when(s -> s.friendsMenu)),
 		section("My own gear", new Special("gear")),
-		new Section("Power over a player", List.of(new Special("powers"))),
-		new Section("Power over everyone", List.of(new Special("everyone")))));
+		new Section("Players", List.of(new Special("powers")))));
 
 	/** The panel shows these its own way, with every single item. */
 	private static final Page ITEMS = new Page("Items", List.of(

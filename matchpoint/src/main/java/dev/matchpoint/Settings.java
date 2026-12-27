@@ -766,6 +766,12 @@ public class Settings {
 	public int waveGrowth = 2;
 	public Monsters waveMonsters = Monsters.MIXED;
 
+	// Fun with friends
+	/** Everyone can guess who wins with /bet. */
+	public boolean bets = true;
+	/** First blood, revenge kills and the round's best moments in chat. */
+	public boolean shoutOuts = true;
+
 	/** Player ids that watch instead of playing. */
 	public Set<String> spectators = new LinkedHashSet<>();
 

@@ -1,0 +1,75 @@
+package dev.matchpoint.client;
+
+import dev.matchpoint.Limit;
+import dev.matchpoint.Phase;
+import dev.matchpoint.State;
+import java.util.List;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
+
+/** What the owner can do to everyone at once. */
+final class EveryoneScreen extends PowersScreen {
+	private static String typed = "";
+
+	EveryoneScreen(MatchpointScreen parent) {
+		super(parent, "Everyone at once");
+	}
+
+	@Override
+	String showing() {
+		return MatchpointClient.state.players.toString() + MatchpointClient.state.phase;
+	}
+
+	@Override
+	void build(Rows rows) {
+		List<State.PlayerInfo> others = others();
+		rows.label("Everyone but you");
+		if (others.isEmpty()) {
+			rows.note("Nobody else is here yet. Open your world to LAN, or invite friends to your server.");
+		} else {
+			rows.small(power("Bring all", "Moves everyone to you.", "bring", null));
+			rows.small(power(others.stream().allMatch(p -> p.frozen) ? "Unfreeze all" : "Freeze all", "Nobody can move or do anything. Ends by itself after the round.", "freeze", null));
+			rows.small(power("Launch all", "Everyone up into the air, and gently back down.", "launch", null));
+			rows.small(power(others.stream().allMatch(p -> p.glowing) ? "Stop glow" : "Glow all", "An outline everyone can see through walls.", "glow", null));
+		}
+
+		rows.label("Everyone, you too");
+		rows.small(power("Heal all", "Full health and food for everyone.", "heal", null));
+
+		if (!others.isEmpty()) {
+			rows.label("Stop all friends from");
+			for (Limit limit : Limit.values()) {
+				boolean stopped = others.stream().allMatch(p -> p.limits.contains(limit.name()));
+				rows.half(limit(limit, stopped, stopped ? "Nobody but you can do this. Click to allow it again." : "Click so nobody but you can do this: " + limit.what + ".", null));
+			}
+			if (others.stream().anyMatch(p -> !p.limits.isEmpty())) {
+				rows.half(MatchpointScreen.sure("Allow everything", "Lets everyone do everything again, also who isn't here right now.", HALF, () -> MatchpointScreen.power("unlimit", null, null)));
+			}
+		}
+
+		rows.label("During the fight");
+		if (MatchpointClient.state.phase == Phase.FIGHT) {
+			rows.small(power("Supply drop", "A chest with loot, right now.", "supplies", null));
+			rows.small(power("Monsters", "A wave of monsters, right now.", "wave", null));
+			rows.small(power("Swap places", "Everyone who's playing swaps places.", "swap", null));
+			rows.small(MatchpointScreen.sure("Sudden death", "Outlines everyone, stops healing and closes the border.", SMALL, () -> MatchpointScreen.power("sudden", null, null)));
+			rows.small(MatchpointScreen.sure("End round", "Whoever is ahead now wins.", SMALL, () -> MatchpointScreen.power("finish", null, null)));
+		} else {
+			rows.note("Supply drops, monsters, swapping places, sudden death and ending the round show up here during a fight.");
+		}
+
+		rows.label("A message on everyone's screen");
+		EditBox message = new EditBox(font, 0, 0, SMALL * 3 + 8, 20, Component.literal("Message"));
+		message.setMaxLength(100);
+		message.setHint(Component.literal("Pizza is here!").withStyle(EditBox.SEARCH_HINT_STYLE));
+		message.setValue(typed);
+		message.setResponder(text -> typed = text);
+		rows.cells(message, 3);
+		rows.small(Button.builder(Component.literal("Show"), b -> {
+			MatchpointScreen.power("say", null, typed);
+			typed = "";
+			message.setValue("");
+		}).width(SMALL).tooltip(MatchpointScreen.tooltip("Shows it on everyone's screen and in chat.")).build());
+	}
+}

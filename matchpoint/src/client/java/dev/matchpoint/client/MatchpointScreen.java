@@ -71,10 +71,6 @@ public class MatchpointScreen extends Screen {
 	/** Which settings the page was made for. */
 	private List<Object> visible = List.of();
 	private boolean listening;
-	private String powerOver = "";
-	private StringWidget about;
-	private EditBox message;
-	private String typed = "";
 	private String pasted;
 
 	private Button go;
@@ -102,8 +98,6 @@ public class MatchpointScreen extends Screen {
 	protected void init() {
 		MatchpointClient.send("state", "");
 		visible = Options.visible(s());
-		about = null;
-		message = null;
 		MenuTabBar.Builder bar = MenuTabBar.builder(tabs, width);
 		for (int i = 0; i < Options.PAGES.size(); i++) {
 			Options.Page page = Options.PAGES.get(i);
@@ -276,9 +270,9 @@ public class MatchpointScreen extends Screen {
 			case "handicaps" -> addHandicaps(rows);
 			case "records" -> addRecords(rows);
 			case "access" -> addAccess(rows);
+			case "seeMenu" -> addSeeMenu(rows);
 			case "gear" -> addGear(rows);
 			case "powers" -> addPowers(rows);
-			case "everyone" -> addEveryone(rows);
 			default -> {
 			}
 		}
@@ -427,26 +421,27 @@ public class MatchpointScreen extends Screen {
 		return MatchpointClient.state.players.stream().filter(p -> !p.id().equals(me)).toList();
 	}
 
-	/** Who may do what, one line per friend. */
+	private static final List<String> ACCESS = List.of("Just play", "Start games", "Change settings", "Start and change");
+	private static final List<String> ACCESS_HELP = List.of("They can open the menu to look, but not start games or change anything.", "They can start games with the settings as they are.",
+		"They can change the settings, but not start games.", "They can change the settings and start games.");
+
+	/** What friends may do, in one line. Each friend's own page can say something else for them. */
 	private void addAccess(Rows rows) {
-		for (State.PlayerInfo friend : friends()) {
-			access(rows, friend.name(), s().mayChange(friend.id()), v -> s().mayChange.put(friend.id(), v), s().mayStart(friend.id()), v -> s().mayStart.put(friend.id(), v));
-		}
-		access(rows, friends().isEmpty() ? "Every friend" : "New friends", s().allMayChange, v -> s().allMayChange = v, s().allMayStart, v -> s().allMayStart = v);
-		rows.wide(Button.builder(Component.literal("See what friends see"), b -> {
+		int now = (s().allMayStart ? 1 : 0) + (s().allMayChange ? 2 : 0);
+		String who = friends().isEmpty() ? "Friends can" : "New friends can";
+		rows.wide(cycle(who, List.of(0, 1, 2, 3), now, ACCESS::get, k -> ACCESS_HELP.get(k) + (friends().isEmpty() ? "" : "\n\nTo choose for one friend, click their name under Players."), k -> {
+			s().allMayStart = (k & 1) != 0;
+			s().allMayChange = (k & 2) != 0;
+		}, FULL));
+	}
+
+	private void addSeeMenu(Rows rows) {
+		rows.add(Button.builder(Component.literal("See their menu"), b -> {
 			MatchpointClient.saveSettings();
 			MatchpointClient.sync();
 			close();
 			MatchpointClient.send("menu", "");
-		}).width(FULL).tooltip(tooltip("Opens the menu that friends without the mod get.")).build());
-	}
-
-	private void access(Rows rows, String name, boolean change, Consumer<Boolean> onChange, boolean start, Consumer<Boolean> onStart) {
-		LinearLayout row = LinearLayout.horizontal().spacing(4);
-		row.addChild(new StringWidget(84, 20, Component.literal(font.plainSubstrByWidth(name, 84)), font));
-		row.addChild(toggle("Settings", change, onChange, name + " can change the settings.", 104));
-		row.addChild(toggle("Start games", start, onStart, name + " can start games.", 104));
-		rows.wide(row);
+		}).width(COLUMN).tooltip(tooltip("Opens the menu that friends get. It looks like this panel, with the same tabs, whether they have the mod or not.")).build());
 	}
 
 	/** One click for everything in it. */
@@ -464,7 +459,7 @@ public class MatchpointScreen extends Screen {
 			.width(FULL).tooltip(tooltip("Gear for yourself, as strong as you like. It stays saved in every world until you delete it, and nobody else can see or use it.")).build());
 	}
 
-	private static void power(String what, String player, String text) {
+	static void power(String what, String player, String text) {
 		JsonObject json = new JsonObject();
 		json.addProperty("do", what);
 		if (player != null) json.addProperty("player", player);
@@ -472,80 +467,16 @@ public class MatchpointScreen extends Screen {
 		MatchpointClient.send("owner", json.toString());
 	}
 
-	private Button powerButton(String label, String help, String what, String player) {
-		return Button.builder(Component.literal(label), b -> power(what, player, null)).width(72).tooltip(tooltip(help)).build();
-	}
-
-	/** Four buttons to a line. */
-	private void grid(Rows rows, List<? extends AbstractWidget> buttons) {
-		for (int i = 0; i < buttons.size(); i += 4) {
-			LinearLayout row = LinearLayout.horizontal().spacing(4);
-			buttons.subList(i, Math.min(i + 4, buttons.size())).forEach(row::addChild);
-			rows.wide(row);
-		}
-	}
-
+	/** One line per player. Everything you can do to them is on their own page, so this tab stays short. */
 	private void addPowers(Rows rows) {
-		List<State.PlayerInfo> players = MatchpointClient.state.players;
-		if (players.isEmpty()) return;
-		State.PlayerInfo player = players.stream().filter(p -> p.id().equals(powerOver)).findFirst().orElse(friends().isEmpty() ? players.getFirst() : friends().getFirst());
-		powerOver = player.id();
-		boolean me = player.id().equals(minecraft.player.getStringUUID());
-		rows.add(cycle("Player", players, player, p -> p.name() + (p.id().equals(minecraft.player.getStringUUID()) ? " (you)" : ""), p -> "Click for the next player.", p -> {
-			powerOver = p.id();
-			refreshSoon();
-		}, COLUMN));
-		about = new StringWidget(COLUMN, 20, Component.literal(player.about).withStyle(ChatFormatting.GRAY), font);
-		rows.add(about);
-		boolean fight = MatchpointClient.state.phase == Phase.FIGHT;
-		List<Button> buttons = new ArrayList<>();
-		if (!me) {
-			buttons.add(powerButton("Bring here", "Moves them to you.", "bring", player.id()));
-			buttons.add(powerButton("Go there", "Moves you to them.", "goto", player.id()));
+		rows.wide(Button.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new EveryoneScreen(this))).width(FULL)
+			.tooltip(tooltip("Bring, freeze, launch or heal everyone, stop all friends from building or chatting, drop supplies, send monsters, or show a message.")).build());
+		for (State.PlayerInfo player : MatchpointClient.state.players) {
+			String line = PlayerScreen.line(player);
+			rows.wide(Button.builder(Component.literal(font.plainSubstrByWidth(line + "...", FULL - 12)), b -> minecraft.gui.setScreen(new PlayerScreen(this, player))).width(FULL)
+				.tooltip(tooltip(line + "\n\nMove, heal, freeze or launch them, stop them from building, chests, items, fighting or chatting, and more.")).build());
 		}
-		buttons.add(powerButton("Heal", "Full health and food, and no bad effects.", "heal", player.id()));
-		if (!me) buttons.add(powerButton(player.frozen ? "Unfreeze" : "Freeze", "They can't move or do anything. Ends by itself after the round.", "freeze", player.id()));
-		buttons.add(powerButton(player.safe ? "Unprotect" : "Protect", "Nothing can hurt them, except falling out of the world.", "protect", player.id()));
-		buttons.add(powerButton(player.flying ? "Stop flying" : "Let fly", "They can fly by pressing jump twice, like in creative.", "fly", player.id()));
-		if (fight && player.in) {
-			if (s().usesLives()) buttons.add(powerButton("Extra life", "One more try before they're out.", "life", player.id()));
-			buttons.add(powerButton("Take out", "They watch the rest of the round. Nobody gets the kill.", "out", player.id()));
-		}
-		if (player.canJoin) buttons.add(powerButton("Put in", "Lets them play in this round, with the same gear as someone else.", "in", player.id()));
-		buttons.add(sure("Empty items", "Takes away everything they carry.", 72, () -> power("empty", player.id(), null)));
-		if (!me) buttons.add(sure("Kick", "Takes them out of your world. They can join again.", 72, () -> power("kick", player.id(), null)));
-		grid(rows, buttons);
-	}
-
-	private void addEveryone(Rows rows) {
-		List<Button> buttons = new ArrayList<>();
-		if (!friends().isEmpty()) {
-			buttons.add(powerButton("Bring all", "Moves everyone to you.", "bring", null));
-			boolean frozen = friends().stream().allMatch(p -> p.frozen);
-			buttons.add(powerButton(frozen ? "Unfreeze all" : "Freeze all", "Everyone but you.", "freeze", null));
-		}
-		buttons.add(powerButton("Heal all", "Full health and food for everyone.", "heal", null));
-		if (MatchpointClient.state.phase == Phase.FIGHT) {
-			buttons.add(powerButton("Supply drop", "A chest with loot, right now.", "supplies", null));
-			buttons.add(powerButton("Monsters", "A wave of monsters, right now.", "wave", null));
-			buttons.add(powerButton("Swap places", "Everyone who's playing swaps places.", "swap", null));
-			buttons.add(sure("Sudden death", "Outlines everyone, stops healing and closes the border.", 72, () -> power("sudden", null, null)));
-			buttons.add(sure("End round", "Whoever is ahead now wins.", 72, () -> power("finish", null, null)));
-		}
-		grid(rows, buttons);
-		if (MatchpointClient.state.phase != Phase.FIGHT) rows.note("More powers show up here during a fight, such as supply drops and monsters.");
-		LinearLayout row = LinearLayout.horizontal().spacing(4);
-		message = new EditBox(font, 0, 0, FULL - 76, 20, Component.literal("Message"));
-		message.setMaxLength(100);
-		message.setHint(Component.literal("Message for everyone's screen...").withStyle(EditBox.SEARCH_HINT_STYLE));
-		message.setValue(typed);
-		message.setResponder(text -> typed = text);
-		row.addChild(message);
-		row.addChild(Button.builder(Component.literal("Show"), b -> {
-			power("say", null, typed);
-			message.setValue("");
-		}).width(72).tooltip(tooltip("Shows it on everyone's screen and in chat.")).build());
-		rows.wide(row);
+		if (friends().isEmpty()) rows.note("When friends join, each gets a line here. Click it for everything you can do to them.");
 	}
 
 	/** The Items tab fills the whole area, so its two halves lay themselves out. */
@@ -878,7 +809,7 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** Asks once more before something that can't be undone. */
-	private Button sure(String label, String help, int width, Runnable action) {
+	static Button sure(String label, String help, int width, Runnable action) {
 		return Button.builder(Component.literal(label), b -> {
 			if (!b.getMessage().getString().equals("Sure?")) {
 				b.setMessage(Component.literal("Sure?").withStyle(ChatFormatting.RED));
@@ -889,7 +820,7 @@ public class MatchpointScreen extends Screen {
 		}).width(width).tooltip(tooltip(help)).build();
 	}
 
-	private static Tooltip tooltip(String text) {
+	static Tooltip tooltip(String text) {
 		return text == null ? null : Tooltip.create(Component.literal(text));
 	}
 
@@ -978,7 +909,6 @@ public class MatchpointScreen extends Screen {
 	public void tick() {
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
 		if (selectedTab() >= PLAYERS_TAB && !nowShowing().equals(shownFor)) refreshSoon();
-		if (about != null) MatchpointClient.state.players.stream().filter(p -> p.id().equals(powerOver)).findFirst().ifPresent(p -> about.setMessage(Component.literal(p.about).withStyle(ChatFormatting.GRAY)));
 		if (refreshWanted && !mouseDown && !typing()) refresh();
 		updateFooter();
 	}

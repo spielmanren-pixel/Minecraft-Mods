@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
@@ -42,7 +43,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -163,6 +163,9 @@ public class Game {
 	/** Won by something that happened halfway through a tick, such as a kill. */
 	private Optional<Object> pendingWinner = Optional.empty();
 	private final Records records;
+	/** Who bet on whom this round, by player id. */
+	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
+	private boolean firstBlood;
 
 	public Game(MinecraftServer server) {
 		this.server = server;
@@ -170,6 +173,7 @@ public class Game {
 		bar.setVisible(false);
 		records = new Records(file().resolveSibling("matchpoint-records.json"));
 		menus = new Menus(this, file().resolveSibling("matchpoint-menus.json"));
+		owner.load(file().resolveSibling("matchpoint-owner.json"));
 		load();
 	}
 
@@ -183,12 +187,62 @@ public class Game {
 
 	// Who may do what
 
+	/** Only the owner: whoever hosts the world, or on a dedicated server the one operator who owns it. */
 	public boolean mayControl(ServerPlayer player) {
-		if (server.isSingleplayerOwner(player.nameAndId())) return true;
-		return server.isDedicatedServer() && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+		return owner.isOwner(player);
+	}
+
+	/** Whether the owner stopped this player from doing it. */
+	public boolean blocks(net.minecraft.world.entity.player.Player player, Limit limit) {
+		return owner.blocks(player, limit);
+	}
+
+	/** The same, and tells them why nothing happens. */
+	public boolean refuses(net.minecraft.world.entity.player.Player player, Limit limit) {
+		if (!owner.blocks(player, limit)) return false;
+		if (player instanceof ServerPlayer p) owner.warn(p, limit);
+		return true;
+	}
+
+	/** /matchpoint owner */
+	public void tellOwner(CommandSourceStack source) {
+		if (!server.isDedicatedServer()) {
+			source.sendSystemMessage(Component.literal("In a world someone hosts, the host is always the owner.").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+		String name = owner.ownerName();
+		source.sendSystemMessage(Component.literal(name.isEmpty() ? "Nobody owns Matchpoint on this server yet. The first operator who joins becomes the owner." : name + " owns Matchpoint on this server.").withStyle(ChatFormatting.GRAY));
+	}
+
+	/** /matchpoint owner name: only the owner, or the server's console, can hand it over. */
+	public void handOver(CommandSourceStack source, String name) {
+		if (!server.isDedicatedServer()) {
+			source.sendFailure(Component.literal("In a world you host, you're always the owner."));
+			return;
+		}
+		ServerPlayer by = source.getPlayer();
+		if (by != null && !mayControl(by)) {
+			source.sendFailure(Component.literal("Only the owner can hand it over."));
+			return;
+		}
+		ServerPlayer to = server.getPlayerList().getPlayerByName(name);
+		if (to == null) {
+			source.sendFailure(Component.literal("Nobody called " + name + " is here."));
+			return;
+		}
+		owner.handOver(to);
+		source.sendSystemMessage(Component.literal(to.getPlainTextName() + " is the owner now.").withStyle(ChatFormatting.GREEN));
+		to.sendSystemMessage(Component.literal("You're the owner of Matchpoint on this server now. Press K or click the M button in the Esc menu.").withStyle(ChatFormatting.AQUA));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) sendState(p);
 	}
 
 	public void onAction(ServerPlayer player, String action, String data) {
+		owner.claim(player);
+		// Friends who have the mod get the same menu as friends who don't.
+		if (action.equals("menu") && !mayControl(player)) {
+			menus.open(player);
+			return;
+		}
 		if (mayControl(player)) {
 			switch (action) {
 				case "start" -> start(player, Settings.fromJson(data));
@@ -212,6 +266,8 @@ public class Game {
 		if (!ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE)) return;
 		State state = new State();
 		state.allowed = mayControl(player);
+		state.menu = !state.allowed && menus.mayOpen(player);
+		state.owner = owner.ownerName();
 		if (state.allowed) {
 			state.phase = phase;
 			state.canReset = canReset();
@@ -229,6 +285,10 @@ public class Game {
 				info.frozen = owner.isFrozen(p);
 				info.safe = owner.isSafe(p);
 				info.flying = owner.isFlying(p);
+				info.glowing = owner.isGlowing(p);
+				info.size = owner.size(p);
+				info.limits = owner.limitsOf(p);
+				info.owner = mayControl(p);
 				info.canJoin = canPutIn(p);
 				info.about = Math.round(p.getHealth() / 2) + " of " + Math.round(p.getMaxHealth() / 2) + " hearts" + (c == null || !phase.running() ? "" : c.lives <= 0 ? ", out" : ", " + c.kills + (c.kills == 1 ? " kill" : " kills"));
 				state.players.add(info);
@@ -330,6 +390,8 @@ public class Game {
 		juggernaut = null;
 		pendingWinner = Optional.empty();
 		votes.clear();
+		bets.clear();
+		firstBlood = false;
 		goals.begin();
 		chooseGoal();
 		twists.choose();
@@ -461,6 +523,52 @@ public class Game {
 			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number)))).append(" ");
 		}
 		eachContestant((c, p) -> p.sendSystemMessage(message));
+	}
+
+	// Bets
+
+	private boolean betsOpen() {
+		return phase == Phase.GATHER || phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.FIGHT && clock < 15 * 20;
+	}
+
+	/** Everyone, also who watches, can guess who wins. A click in chat is enough. */
+	private void offerBets() {
+		if (!settings.bets || contestants.size() < 2 || settings.goal == Settings.Goal.SIEGE) return;
+		MutableComponent message = Component.literal("Who wins? Bet: ").withStyle(ChatFormatting.AQUA);
+		for (Contestant c : contestants.values()) {
+			message.append(Component.literal("[" + c.name + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/bet " + c.name)))).append(" ");
+		}
+		broadcast(message);
+	}
+
+	public String bet(ServerPlayer player, String name) {
+		if (!settings.bets || settings.goal == Settings.Goal.SIEGE) return "There are no bets this round.";
+		if (!betsOpen()) return "Bets are taken until the fight is 15 seconds in.";
+		Contestant on = contestants.values().stream().filter(c -> c.name.equalsIgnoreCase(name)).findFirst().orElse(null);
+		if (on == null) return "Nobody called " + name + " is playing.";
+		UUID before = bets.put(player.getUUID(), on.id);
+		if (on.id.equals(before)) return null;
+		broadcast(Component.literal(player.getPlainTextName() + (on.id.equals(player.getUUID()) ? " bets on themselves" : " bets on " + on.name)).withStyle(ChatFormatting.GRAY));
+		return null;
+	}
+
+	/** Who guessed right, and the round's best moments. */
+	private void shoutOuts(Optional<Object> winner) {
+		if (settings.bets && !bets.isEmpty()) {
+			List<String> right = new ArrayList<>();
+			bets.forEach((by, on) -> {
+				Contestant c = contestants.get(on);
+				ServerPlayer p = server.getPlayerList().getPlayer(by);
+				if (c != null && won(c, winner)) right.add(p != null ? p.getPlainTextName() : contestants.containsKey(by) ? contestants.get(by).name : "someone");
+			});
+			broadcast(right.isEmpty() ? Component.literal("Nobody bet on the winner this time.").withStyle(ChatFormatting.GRAY)
+				: Component.literal("Good call, " + String.join(" and ", right) + "!").withStyle(ChatFormatting.LIGHT_PURPLE));
+		}
+		if (!settings.shoutOuts || contestants.size() < 2) return;
+		contestants.values().stream().filter(c -> c.bestStreak >= 2).max(Comparator.comparingInt((Contestant c) -> c.bestStreak))
+			.ifPresent(c -> broadcast(Component.literal("Best streak: " + c.name + ", " + c.bestStreak + " in a row").withStyle(ChatFormatting.LIGHT_PURPLE)));
+		contestants.values().stream().filter(c -> c.deaths >= 2).max(Comparator.comparingInt((Contestant c) -> c.deaths))
+			.ifPresent(c -> broadcast(Component.literal("Never gave up: " + c.name + ", came back " + c.deaths + " times").withStyle(ChatFormatting.LIGHT_PURPLE)));
 	}
 
 	public String vote(ServerPlayer player, int number) {
@@ -669,6 +777,7 @@ public class Game {
 		}
 		setPhase(Phase.COUNTDOWN);
 		assignTeams();
+		offerBets();
 		List<Contestant> order = new ArrayList<>(contestants.values());
 		Collections.shuffle(order);
 		// Teammates start next to each other.
@@ -1352,6 +1461,7 @@ public class Game {
 			sendResults(winner);
 			contestants.values().forEach(c -> records.add(c.id.toString(), c.name, won(c, winner), c.kills, c.deaths, c.bestStreak));
 			records.save();
+			shoutOuts(winner);
 			if (settings.fireworks) celebrate(winner);
 		}
 		List<String> champions = matchRunning && contested ? match.champions() : List.of();
@@ -1462,7 +1572,7 @@ public class Game {
 
 	public boolean allowDamage(ServerPlayer victim, DamageSource source) {
 		// Except from falling out of the world, or it would never end.
-		if (source.getEntity() instanceof ServerPlayer by && owner.isFrozen(by)) return false;
+		if (source.getEntity() instanceof ServerPlayer by && by != victim && (owner.isFrozen(by) || owner.blocks(by, Limit.FIGHT))) return false;
 		if (owner.isSafe(victim) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
 		if (phase == Phase.COUNTDOWN || phase == Phase.BUILDING || phase == Phase.RESTORING || paused) return !contestants.containsKey(victim.getUUID());
 		boolean byPlayer = source.getEntity() instanceof ServerPlayer attacker && attacker != victim;
@@ -1573,6 +1683,13 @@ public class Game {
 		c.kills++;
 		c.streak++;
 		c.bestStreak = Math.max(c.bestStreak, c.streak);
+		if (settings.shoutOuts) {
+			if (!firstBlood) broadcast(Component.literal("First blood! " + c.name + " took out " + victim.name).withStyle(ChatFormatting.RED));
+			else if (victim.id.equals(c.nemesis)) broadcast(Component.literal(c.name + " got revenge on " + victim.name + "!").withStyle(ChatFormatting.GOLD));
+		}
+		firstBlood = true;
+		if (victim.id.equals(c.nemesis)) c.nemesis = null;
+		victim.nemesis = c.id;
 		statsOf(c).forEach(s -> {
 			s.kills++;
 			s.points += settings.pointsKill;
@@ -1786,6 +1903,7 @@ public class Game {
 	}
 
 	public void onJoin(ServerPlayer player) {
+		owner.claim(player);
 		menus.invite(player);
 		if (!journal.isActive()) {
 			CompoundTag backup = backups.remove(player.getUUID());

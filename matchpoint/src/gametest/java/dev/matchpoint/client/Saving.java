@@ -23,6 +23,16 @@ public final class Saving {
 		return MatchpointClient.OPEN.saveString();
 	}
 
+	/** The owner's page for one player. */
+	public static void openPlayer(String name) {
+		dev.matchpoint.State.PlayerInfo player = MatchpointClient.state.players.stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow(() -> new AssertionError("The panel doesn't know " + name));
+		net.minecraft.client.Minecraft.getInstance().gui.setScreen(new PlayerScreen(new MatchpointScreen(null), player));
+	}
+
+	public static void openEveryone() {
+		net.minecraft.client.Minecraft.getInstance().gui.setScreen(new EveryoneScreen(new MatchpointScreen(null)));
+	}
+
 	/** What's on disk of the owner's gear. */
 	public static String gear() {
 		try {

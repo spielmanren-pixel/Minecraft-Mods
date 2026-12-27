@@ -37,6 +37,8 @@ final class Contestant {
 	boolean king;
 	/** Who this assassin is after. */
 	UUID target;
+	/** Who took them out last, for a revenge shout-out. */
+	UUID nemesis;
 	/** Watching until this tick before coming back, or 0. */
 	int backAt;
 	String loadout;
