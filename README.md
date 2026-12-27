@@ -48,7 +48,7 @@ Worth knowing:
 - Only loose stones can be picked up: those lying around, and those the lobbers spit. In a long fight more fall from the rim.
 - A slam hits wider and harder the further you fall, pays half again as many souls, and hurts the boss next to a leg or under its belly.
 - Nine pieces of the old world fell into the canyon before you did. They hum. Every third one lets you take one more hit, and what you find is what you see at the end.
-- The fights ease off a little when people keep going down, and pick up after a clean one. The last one gives way the most.
+- The fights ease off a little when people keep going down, and pick up after a clean one. The last one has to be won in one go, but every time it beats you, you come back with one more mark of health (up to three) and it has a little less in it.
 
 Together:
 

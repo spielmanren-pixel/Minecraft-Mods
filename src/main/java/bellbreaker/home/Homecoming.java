@@ -440,7 +440,7 @@ public final class Homecoming {
 
 	/** With everything won, the bells work for whoever rings them: what is left of the canyon falls to dust in earshot. */
 	private static void quiet(ServerLevel level, BlockPos bell) {
-		if (level.getGameTime() < quietAt) return;
+		if (level.getGameTime() < quietAt && quietAt - level.getGameTime() <= 20 * 40) return; // further off than that was another world's
 		quietAt = level.getGameTime() + 20 * 40;
 		Vec3 at = Vec3.atCenterOf(bell);
 		for (Beast b : level.getEntitiesOfClass(Beast.class, new net.minecraft.world.phys.AABB(bell).inflate(64))) b.kill(level);
