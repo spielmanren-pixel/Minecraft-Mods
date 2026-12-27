@@ -540,7 +540,8 @@ public class HostTest implements FabricClientGameTest {
 		context.takeScreenshot("gems");
 		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT, "Emeralds from somewhere else don't count"));
 		slay(server, "Friend1", "Friend2");
-		context.waitTicks(3);
+		// The score is counted every 5 ticks.
+		context.waitTicks(8);
 		server.runOnServer(s -> check(lying(s).stream().mapToInt(e -> e.getItem().getCount()).sum() >= 3 && Peek.held("Friend1") == 0, "Whoever dies drops them"));
 		respawn(server, context, "Friend1");
 		collect(server, 5);

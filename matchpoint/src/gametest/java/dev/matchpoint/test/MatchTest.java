@@ -98,6 +98,7 @@ public class MatchTest implements FabricClientGameTest {
 		Settings settings = kit();
 		settings.matchMode = Settings.MatchMode.FIRST_TO;
 		settings.matchTarget = 2;
+		settings.healing = Settings.Healing.SOME;
 		settings.healOnKill = 4;
 		settings.map = ArenaMap.RANDOM;
 		settings.supplyMinutes = 1;
