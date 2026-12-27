@@ -59,7 +59,8 @@ public final class Net {
 	public record Life(int player, int health, float down, int soul) {}
 
 	/** The walker. feet holds xyz for six feet; sacs is a bit per leg. */
-	public record Boss(int state, float x, float y, float z, float yaw, int phase, int sacs, int core, float[] feet) {}
+	/** legs is how many swellings have to burst this round, whole what the belly can take, grace the health everybody has been given on top. */
+	public record Boss(int state, float x, float y, float z, float yaw, int phase, int sacs, int core, int legs, int whole, int grace, float[] feet) {}
 
 	/** Everything alive, ten times a second. wave of waves is how far a fight has come (0 of 0 outside one), queued how many are still on their way. */
 	public record Creatures(List<FoeState> foes, List<Life> lives, Boss boss, int wave, int waves, int queued) implements CustomPacketPayload {
@@ -79,7 +80,7 @@ public final class Net {
 			b.writeBoolean(c.boss != null);
 			if (c.boss == null) return;
 			Boss o = c.boss;
-			b.writeByte(o.state).writeFloat(o.x).writeFloat(o.y).writeFloat(o.z).writeFloat(o.yaw).writeByte(o.phase).writeByte(o.sacs).writeByte(o.core);
+			b.writeByte(o.state).writeFloat(o.x).writeFloat(o.y).writeFloat(o.z).writeFloat(o.yaw).writeByte(o.phase).writeByte(o.sacs).writeByte(o.core).writeByte(o.legs).writeByte(o.whole).writeByte(o.grace);
 			for (int i = 0; i < 18; i++) b.writeFloat(o.feet[i]);
 		}, b -> {
 			List<FoeState> foes = new ArrayList<>();
@@ -92,10 +93,10 @@ public final class Net {
 			if (!b.readBoolean()) return new Creatures(foes, lives, null, wave, waves, queued);
 			int state = b.readByte();
 			float x = b.readFloat(), y = b.readFloat(), z = b.readFloat(), yaw = b.readFloat();
-			int phase = b.readByte(), sacs = b.readByte(), core = b.readByte();
+			int phase = b.readByte(), sacs = b.readByte(), core = b.readByte(), legs = b.readByte(), whole = b.readByte(), grace = b.readByte();
 			float[] feet = new float[18];
 			for (int i = 0; i < 18; i++) feet[i] = b.readFloat();
-			return new Creatures(foes, lives, new Boss(state, x, y, z, yaw, phase, sacs, core, feet), wave, waves, queued);
+			return new Creatures(foes, lives, new Boss(state, x, y, z, yaw, phase, sacs, core, legs, whole, grace, feet), wave, waves, queued);
 		});
 
 		@Override

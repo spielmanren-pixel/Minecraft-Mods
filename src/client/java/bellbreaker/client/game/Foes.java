@@ -187,7 +187,7 @@ public final class Foes {
 		float[] f = new float[18];
 		for (int i = 0; i < 18; i++) f[i] = lerp(bossBefore.feet()[i], boss.feet()[i], k);
 		float yaw = bossBefore.yaw() + (float) Math.IEEEremainder(boss.yaw() - bossBefore.yaw(), Math.PI * 2) * k;
-		return new Net.Boss(boss.state(), lerp(bossBefore.x(), boss.x(), k), lerp(bossBefore.y(), boss.y(), k), lerp(bossBefore.z(), boss.z(), k), yaw, boss.phase(), boss.sacs(), boss.core(), f);
+		return new Net.Boss(boss.state(), lerp(bossBefore.x(), boss.x(), k), lerp(bossBefore.y(), boss.y(), k), lerp(bossBefore.z(), boss.z(), k), yaw, boss.phase(), boss.sacs(), boss.core(), boss.legs(), boss.whole(), boss.grace(), f);
 	}
 
 	// --- what stones and people can touch ---

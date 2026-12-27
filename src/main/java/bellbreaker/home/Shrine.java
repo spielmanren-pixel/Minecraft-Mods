@@ -20,10 +20,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BellAttachType;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 
@@ -88,10 +91,39 @@ final class Shrine {
 			for (int h = 2; h <= 4; h++) level.setBlock(p.set(cx + s, y + h, cz), log, QUIET);
 		}
 		for (int x = -3; x <= 3; x++) level.setBlock(p.set(cx + x, y + 5, cz), log.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X), QUIET);
+		// A roof over it with its ends turned up, braces, and lanterns on chains.
+		BlockState stairs = Blocks.DARK_OAK_STAIRS.defaultBlockState();
+		for (int s : new int[] {-1, 1}) {
+			for (int x = -4; x <= 4; x++) level.setBlock(p.set(cx + x, y + 5, cz + s), stairs.setValue(StairBlock.FACING, s < 0 ? Direction.SOUTH : Direction.NORTH), QUIET);
+			Direction out = s < 0 ? Direction.WEST : Direction.EAST;
+			level.setBlock(p.set(cx + 4 * s, y + 5, cz), Blocks.DARK_OAK_PLANKS.defaultBlockState(), QUIET);
+			level.setBlock(p.set(cx + 4 * s, y + 6, cz), stairs.setValue(StairBlock.FACING, out), QUIET);
+			level.setBlock(p.set(cx + s, y + 4, cz), stairs.setValue(StairBlock.FACING, out).setValue(StairBlock.HALF, Half.TOP), QUIET);
+			level.setBlock(p.set(cx + 3 * s, y + 4, cz), Blocks.IRON_CHAIN.defaultBlockState(), QUIET);
+			level.setBlock(p.set(cx + 3 * s, y + 3, cz), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), QUIET);
+		}
+		for (int x = -3; x <= 3; x++) level.setBlock(p.set(cx + x, y + 6, cz), Blocks.DARK_OAK_SLAB.defaultBlockState(), QUIET);
+		// Behind it the ribs of something that came through long before.
+		BlockState bone = Blocks.BONE_BLOCK.defaultBlockState();
+		for (int i = 0; i < 2 + which / 2; i++)
+			for (int s : new int[] {-1, 1}) {
+				int z = cz - 3 - 2 * i, tall = 4 - i + which / 2;
+				for (int h = 1; h <= tall; h++) level.setBlock(p.set(cx + s * (h == 1 ? 4 : 5), y + h, z), bone, QUIET);
+				level.setBlock(p.set(cx + s * 4, y + tall + 1, z), bone.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X), QUIET);
+				if (random.nextInt(3) > 0) level.setBlock(p.set(cx + s * 3, y + tall + 1, z), bone.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X), QUIET);
+			}
+		// What people have worn into the ground around it, and what grows where they do not walk.
+		for (int x = -R; x <= R; x++)
+			for (int z = -R; z <= R; z++) {
+				double d = Math.sqrt(x * x + z * z);
+				if (d < 2.4 + 0.8 * random.nextDouble()) level.setBlock(p.set(cx + x, y, cz + z), (x == 0 && z == 0 ? Blocks.CHISELED_RED_SANDSTONE : random.nextInt(3) == 0 ? Blocks.SMOOTH_RED_SANDSTONE : Blocks.CUT_RED_SANDSTONE).defaultBlockState(), QUIET);
+				else if (d > 3.5 && d < R - 0.5 && random.nextInt(9) == 0 && level.getBlockState(p.set(cx + x, y, cz + z)).is(Blocks.RED_SAND) && level.getBlockState(p.set(cx + x, y + 1, cz + z)).isAir())
+					level.setBlock(p, (random.nextInt(3) == 0 ? Blocks.RED_SANDSTONE_SLAB : Blocks.DEAD_BUSH).defaultBlockState(), QUIET);
+			}
 		// Smoke, to be seen from far away.
 		for (int s : new int[] {-1, 1}) {
-			level.setBlock(p.set(cx + 4 * s, y, cz + 3 * s), Blocks.HAY_BLOCK.defaultBlockState(), QUIET);
-			level.setBlock(p.set(cx + 4 * s, y + 1, cz + 3 * s), Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.SIGNAL_FIRE, true), Block.UPDATE_ALL);
+			level.setBlock(p.set(cx + 5 * s, y, cz + 2), Blocks.HAY_BLOCK.defaultBlockState(), QUIET);
+			level.setBlock(p.set(cx + 5 * s, y + 1, cz + 2), Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.SIGNAL_FIRE, true), Block.UPDATE_ALL);
 		}
 		BlockPos bell = new BlockPos(cx, y + 4, cz);
 		hang(level, bell);

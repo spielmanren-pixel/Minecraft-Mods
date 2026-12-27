@@ -75,6 +75,12 @@ public final class Story implements Walker.World {
 	}
 
 	private int most = HEALTH, falls;
+	/** One more mark of health for every time the last fight was lost. */
+	private int grace;
+
+	private int most() {
+		return most + (stage == 7 ? grace : 0);
+	}
 
 	int takeFalls() {
 		int n = falls;
@@ -89,13 +95,14 @@ public final class Story implements Walker.World {
 		strayAt = s < 2 ? 30 : s < 6 ? Canyon.BELLS[s / 2 - 1][0] + 14 : 322;
 		pause = s == 7 ? 0.8f : Moments.opening(s) + 0.6f;
 		if (s == 0) ease = 0;
+		grace = 0;
 		queue.clear();
 		walker = null;
 		// Whatever was left behind on the way drops when the bell sounds.
 		while (!foes.isEmpty()) kill(foes.getFirst(), 0, 0, 0);
 		if (s == 0) Arrays.fill(met, false);
 		// A bell that rings makes everybody whole. Otherwise wounds stay until somebody spends souls on them.
-		if (s == 0 || s % 2 == 1) for (Player p : players.values()) if (p.down <= 0) p.health = most;
+		if (s == 0 || s % 2 == 1) for (Player p : players.values()) if (p.down <= 0) p.health = most();
 	}
 
 	/** What is left of the current fight, for the tests. */
@@ -229,7 +236,7 @@ public final class Story implements Walker.World {
 
 	boolean heal(int player) {
 		Player p = players.get(player);
-		if (p == null || p.health >= most || !pay(player)) return false;
+		if (p == null || p.health >= most() || !pay(player)) return false;
 		p.health++;
 		return true;
 	}
@@ -238,7 +245,7 @@ public final class Story implements Walker.World {
 	void sac(int part, int power, int by) {
 		if (walker == null) return;
 		int was = walker.phase, r = walker.hit(part, Math.clamp(power, 1, 2));
-		if (walker.phase > was && walker.phase < 4) for (Player p : players.values()) if (p.down <= 0) p.health = Math.min(most, p.health + 1); // a third of it done is worth a breath
+		if (walker.phase > was && walker.phase < 4) for (Player p : players.values()) if (p.down <= 0) p.health = Math.min(most(), p.health + 1 + (int) (walker.mercy / 1.8f)); // a third of it done is worth a breath
 		if (r > 0) reap(by, power > 2 ? 14 : 4 * power);
 		if (r > 0) tell.accept(new Net.Act(-1, Net.Act.BURST, part, r, 0, 0, 0, 0, 0));
 	}
@@ -329,7 +336,7 @@ public final class Story implements Walker.World {
 					p.safe = 2;
 					tell.accept(new Net.Act(-1, Net.Act.RETURN, e.getKey(), p.pos.x, p.pos.y, p.pos.z, 1, 0, 0));
 				} else if (p.down <= 0) {
-					p.health = most;
+					p.health = most();
 					p.safe = 2;
 					Vector3f c = canyon.checkpoint(stage);
 					p.pos.set(c);
@@ -372,6 +379,7 @@ public final class Story implements Walker.World {
 
 	/** Everyone went down: the fight starts again from the wave they had reached. */
 	private void regroup() {
+		if (stage == 7) grace = Math.min(3, grace + 1);
 		lean(stage == 7 ? 0.8f : 0.5f); // the last fight has to be won in one go, so it gives way sooner
 		foes.clear();
 		queue.clear();
@@ -578,6 +586,7 @@ public final class Story implements Walker.World {
 		List<Vector3f> up = new ArrayList<>();
 		for (Player p : players.values()) if (p.down <= 0 && p.placed) up.add(p.pos);
 		walker.mercy = Math.max(0, ease + 0.3f);
+		walker.grace = grace;
 		if (!up.isEmpty() && walker.tick(dt, up, this)) advance.accept(8);
 	}
 

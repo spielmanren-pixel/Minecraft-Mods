@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -18,12 +19,19 @@ public final class Mood {
 	private static int what;
 	private static float pull, shown;
 	private static Vec3 bell = Vec3.ZERO;
-	private static int since;
+	private static int since, won = 999;
 
 	private Mood() {}
 
 	public static void set(Net.Mood m) {
 		if (what == 0 && m.what() > 0) Minecraft.getInstance().getMusicManager().stopPlaying();
+		if (m.what() == 3) {
+			if (what != 3) AUDIO.once("earn", 0.9f, 1);
+			won = 0;
+			what = 0;
+			pull = 0;
+			return;
+		}
 		if (what == 0 && m.what() > 0) since = 0;
 		if (m.what() > 0) bell = new Vec3(m.x(), m.y(), m.z());
 		what = m.what();
@@ -43,6 +51,7 @@ public final class Mood {
 			return;
 		}
 		since++;
+		won++;
 		boolean home = Game.get() == null;
 		AUDIO.bed("fight", home && what == 1 ? 0.55f : 0, true, 0.04f);
 		AUDIO.bed("boss", home && what == 2 ? 0.7f : 0, true, Farewell.age() >= 0 ? 0.3f : 0.04f);
@@ -66,6 +75,7 @@ public final class Mood {
 	/** How far the bell lets people go: a ring of light runs out to there when it is rung, and stands there for whoever comes near it. */
 	public static void draw(LevelSubmitContext c) {
 		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != null && won < 150) light(c, won + mc.getDeltaTracker().getGameTimeDeltaPartialTick(true));
 		if (what == 0 || mc.level == null || mc.player == null || Farewell.age() >= 0) return;
 		float t = since + mc.getDeltaTracker().getGameTimeDeltaPartialTick(true), run = Math.min(1, t / 34), far = Net.FREE * (1 - (1 - run) * (1 - run));
 		double off = Math.hypot(mc.player.getX() - bell.x, mc.player.getZ() - bell.z);
@@ -100,6 +110,18 @@ public final class Mood {
 				b.addVertex(pose, x[i], y[i], z[i]).setColor(low);
 			}
 		});
+		p.popPose();
+	}
+
+	/** Straight up from a bell that has just been won. */
+	private static void light(LevelSubmitContext c, float t) {
+		Vec3 eye = c.levelState().cameraRenderState.pos;
+		float wide = Farewell.smooth(0, 9, t) * (1 - Farewell.smooth(90, 148, t));
+		if (wide < 0.02f) return;
+		PoseStack p = c.poseStack();
+		p.pushPose();
+		p.translate(bell.x - 0.5 - eye.x, bell.y + 1.6 - eye.y, bell.z - 0.5 - eye.z);
+		BeaconRenderer.submitBeaconBeam(p, c.submitNodeCollector(), BeaconRenderer.BEAM_LOCATION, 1, t, 0, 300, 0xFFFFCB66, 0.2f * wide, 0.5f * wide);
 		p.popPose();
 	}
 

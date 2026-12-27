@@ -524,8 +524,12 @@ public final class Game implements Rocks.Events {
 		return out;
 	}
 
+	private int grace;
+
 	public int mostHealth() {
-		return 5 + Integer.bitCount(found) / 3;
+		if (stage != 7) grace = 0;
+		else if (foes.boss != null) grace = foes.boss.grace();
+		return 5 + Integer.bitCount(found) / 3 + grace;
 	}
 
 	/** Standing close enough to a bell to throw at it. */

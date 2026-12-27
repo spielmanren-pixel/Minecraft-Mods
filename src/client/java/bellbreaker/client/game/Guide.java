@@ -164,7 +164,7 @@ public final class Guide {
 		once("bull", hurtBy == Foe.BULL, "Let the big one run into a wall, then get behind it");
 		if (stage == 7 && faced && g.foes.boss == null && g.foes.dying < 0 && left <= 0) {
 			faced = false;
-			say("It is whole again. From the start, then", 4);
+			say("It is whole again. So are you, and a little tougher", 4);
 		}
 		faced = stage == 7 && (faced || g.foes.boss != null);
 		if (stage == 7 && g.foes.boss != null) {

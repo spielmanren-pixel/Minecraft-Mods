@@ -24,7 +24,8 @@ public final class Walker {
 	private final Canyon canyon;
 	final Vector3f pos = new Vector3f();
 	float yaw = -(float) Math.PI / 2, timer, stompIn = 3, dropIn = 6, lobIn = 5, roarIn = 1;
-	int state = ARRIVE, phase = 1, core, coreMax;
+	int state = ARRIVE, phase = 1, core;
+	private final int players;
 	private final int[] sacs = new int[6];
 	private int burst, turn;
 	private final Vector3f[] feet = new Vector3f[6], from = new Vector3f[6], to = new Vector3f[6];
@@ -36,7 +37,7 @@ public final class Walker {
 
 	Walker(Canyon canyon, int players) {
 		this.canyon = canyon;
-		coreMax = 2 + players;
+		this.players = players;
 		pos.set(Canyon.ARENA_X + 34, 0, Canyon.centre(Canyon.ARENA_X + 34) + 4);
 		pos.y = floor(pos.x, pos.z) + STAND;
 		for (int i = 0; i < 6; i++) {
@@ -72,7 +73,7 @@ public final class Walker {
 			f[i * 3 + 1] = feet[i].y;
 			f[i * 3 + 2] = feet[i].z;
 		}
-		return new Net.Boss(state, pos.x, pos.y, pos.z, yaw, phase, mask(), core, f);
+		return new Net.Boss(state, pos.x, pos.y, pos.z, yaw, phase, mask(), core, legs(), core(), grace, f);
 	}
 
 	/** Legs with something left to burst that stand close enough to a pit to be twisted when it closes. */
@@ -110,25 +111,35 @@ public final class Walker {
 		}
 		if (part < 0 || part > 5 || state != FIGHT || sacs[part] <= 0) return 0;
 		if ((sacs[part] -= power) > 0) return 1;
-		if (++burst >= Math.min(4, 2 + phase)) { // never more than are left after it gets up undone
+		if (++burst >= legs()) { // never more than are left after it gets up undone
 			go(KNEEL, 14 + 2 * mercy);
 			// What was done to it the last time it knelt still counts.
-			if (core <= 0) core = 2 * (coreMax + phase - 1);
+			if (core <= 0) core = core();
 			stomper = -1;
 		}
 		return 2;
 	}
 
+	/** Swellings to burst before it goes down on its knees. */
+	int legs() {
+		return Math.max(2, Math.min(4, 2 + phase) - (int) (mercy / 1.8f));
+	}
+
+	/** What its belly can take each time. */
+	int core() {
+		return Math.max(4, 2 * (1 + players + phase) - 2 * (int) (mercy / 1.8f));
+	}
+
 	private void rise(boolean all) {
 		go(FIGHT, 0);
 		// Getting back up undone costs you part of the work.
-		burst = all ? 0 : phase;
 		int grow = all ? 6 : 2;
 		for (int i = 0; i < 6 && grow > 0; i++) {
 			if (sacs[i] > 0) continue;
 			sacs[i] = 4;
 			grow--;
 		}
+		burst = 6 - Integer.bitCount(mask());
 		stompIn = 2.4f;
 		roarIn = 0.8f;
 	}
@@ -174,8 +185,9 @@ public final class Walker {
 		pos.z += dz / d * speed * dt;
 	}
 
-	/** Grows when people keep going down: it aims worse and takes longer over everything. */
+	/** Grows when people keep going down: it aims worse, takes longer over everything and has less in it. */
 	float mercy;
+	int grace;
 
 	private void fight(float dt, Vector3f near, List<Vector3f> players, World world) {
 		float dx = near.x - pos.x, dz = near.z - pos.z, d = (float) Math.hypot(dx, dz);

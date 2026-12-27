@@ -702,19 +702,21 @@ public final class ExperienceTest implements FabricClientGameTest {
 		check(slowed(world) == -1, "the next life is free to go");
 		// The big one gets to somebody who keeps away from it, over whatever is in between.
 		ring(context, world, 3);
-		context.waitTicks(100);
+		context.waitTicks(60);
 		stand(world, -40, 2);
 		double[] least = {999};
 		boolean[] leapt = {false};
+		int[] shots = {0};
 		for (int i = 0; i < 50; i++) {
 			context.waitTicks(10);
+			world.getServer().runOnServer(server -> first(server).level().getEntitiesOfClass(Bellwether.class, first(server).getBoundingBox().inflate(200)).forEach(b -> first(server).lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, b.position().add(0, 5, 0))));
 			String line = world.getServer().computeOnServer(server -> first(server).level().getEntitiesOfClass(Bellwether.class, first(server).getBoundingBox().inflate(200)).stream().map(b -> {
 				least[0] = Math.min(least[0], b.distanceTo(first(server)));
 				leapt[0] |= b.act() == Beast.LEAP;
 				return String.format("%.0f away, act %d", b.distanceTo(first(server)), b.act());
 			}).toList().toString());
 			if (i % 5 == 0) System.out.println("[home] bellwether " + line);
-			if (i == 12 || i == 16 || i == 20) context.takeScreenshot("leap_" + i);
+			if (leapt[0] && shots[0]++ < 6 || i < 3) context.takeScreenshot("leap_" + i);
 		}
 		check(leapt[0] && least[0] < 9, "the Bellwether leaps after whoever keeps away");
 	}

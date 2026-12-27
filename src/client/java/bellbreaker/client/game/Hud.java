@@ -172,6 +172,19 @@ public final class Hud {
 			}
 			text(g, SMALL, left == 0 ? "More coming" : left + " left", w / 2f, 18, 0.9f, 0.5f, INK, 0.8f * in);
 		}
+		bellbreaker.Net.Boss b = game.foes.boss;
+		if (game.stage == 7 && b != null && b.phase() < 4 && b.state() != bellbreaker.Walker.ARRIVE) { // three rounds, and how far into this one
+			boolean down = b.state() == bellbreaker.Walker.KNEEL;
+			int need = b.legs(), open = Math.min(need, 6 - Integer.bitCount(b.sacs()));
+			float part = down ? 0.5f * Math.clamp(b.core() / (float) b.whole(), 0f, 1f) : 1 - 0.5f * open / need;
+			for (int i = 0; i < 3; i++) {
+				int x = w / 2 - 63 + i * 43;
+				g.fill(x, 12, x + 40, 13, alpha(FAINT, 0.3f * in));
+				float full = i + 1 < b.phase() ? 0 : i + 1 == b.phase() ? part : 1;
+				if (full > 0) g.fill(x, 12, x + Math.max(1, Math.round(40 * full)), 14, alpha(i + 1 == b.phase() ? RUST : INK, 0.9f * in));
+			}
+			text(g, SMALL, down ? "Now, the belly" : need - open + (need - open == 1 ? " swelling" : " swellings") + " until it kneels", w / 2f, 18, 0.9f, 0.5f, INK, 0.8f * in);
+		}
 		float t = game.guide.won;
 		if (t < 4.5f) text(g, TITLE, game.stage == 6 ? "The last bell is free" : "The bell is free", w / 2f, h * 0.2f, Math.min(1, w / 460f) * 0.6f, 0.5f, INK, smooth(0, 0.4f, t) * (1 - smooth(3.4f, 4.4f, t)) * in);
 	}

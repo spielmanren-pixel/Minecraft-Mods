@@ -467,12 +467,13 @@ public final class Homecoming {
 		private Bellwether boss;
 		private int wave = -1, pause = 70, most = 1, alone, age, toll, misses, fading, turned;
 		private long night;
+		private boolean knees;
 
 		Siege(ServerLevel level, BlockPos at, int bell) {
 			this.bell = bell;
 			this.at = at;
 			centre = Vec3.atCenterOf(at);
-			bar = new ServerBossEvent(UUID.randomUUID(), Component.literal(bell < 3 ? NAMES[bell] : "The Bellwether"), BossEvent.BossBarColor.YELLOW, bell < 3 ? BossEvent.BossBarOverlay.NOTCHED_6 : BossEvent.BossBarOverlay.PROGRESS);
+			bar = new ServerBossEvent(UUID.randomUUID(), Component.literal(bell < 3 ? NAMES[bell] : "The Bellwether"), BossEvent.BossBarColor.YELLOW, bell < 3 ? BossEvent.BossBarOverlay.NOTCHED_6 : BossEvent.BossBarOverlay.NOTCHED_12);
 			bar.setProgress(bell < 3 ? 1 : 0);
 			sound(level, SoundEvents.BELL_RESONATE, 4, 0.7f);
 			everyone(level, p -> {
@@ -538,7 +539,7 @@ public final class Homecoming {
 				p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, weight, false, false, true));
 			}
 			mood(p, bell < 3 ? 1 : 2, (float) Math.clamp((d - FREE) / (6 * STEP), 0.15, 1));
-			if (age % 10 == 0) p.sendOverlayMessage(Component.literal(step == 0 ? "You can't leave the fight. The bell is holding you." : step < 3 ? "You can't leave the fight. It gets heavier with every step." : "You can't leave the fight. Turn back.").withStyle(step < 3 ? ChatFormatting.GOLD : ChatFormatting.RED));
+			if (age % 10 == 0) p.sendOverlayMessage(Component.literal(step == 0 ? "The bell is holding you" : step < 3 ? "It gets heavier with every step" : "You can't leave the fight. Turn back").withStyle(step < 3 ? ChatFormatting.GOLD : ChatFormatting.RED));
 			if (step > warned.getOrDefault(id, -1)) {
 				warned.put(id, step);
 				if (step == 0) title(p, Component.empty(), Component.literal("You can't leave the fight").withStyle(ChatFormatting.GOLD), 40);
@@ -587,7 +588,15 @@ public final class Homecoming {
 				else if (boss.isDeadOrDying()) {
 					fading = 1;
 					farewell(level);
-				} else bar.setProgress(boss.getHealth() / boss.getMaxHealth());
+				} else {
+					bar.setProgress(boss.getHealth() / boss.getMaxHealth());
+					boolean down = boss.act() == Beast.TIRED;
+					if (down != knees) {
+						bar.setColor(down ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.RED);
+						if (down) for (ServerPlayer p : fighters(level)) p.sendOverlayMessage(Component.literal("It's on its knees. Hit it now!").withStyle(ChatFormatting.GOLD));
+					}
+					knees = down;
+				}
 				return;
 			}
 			int[][] waves = SIEGES[bell];
@@ -646,6 +655,11 @@ public final class Homecoming {
 		private void win(ServerLevel level) {
 			Chapter c = chapter;
 			List<ServerPlayer> here = fighters(level);
+			for (ServerPlayer p : here) mood(p, 3, 0);
+			bound.clear();
+			for (ServerPlayer p : here) {
+				if (out.containsKey(p.getUUID())) p.removeEffect(MobEffects.SLOWNESS);
+			}
 			end(level);
 			c.won = Math.max(c.won, bell + 1);
 			Shrine.reward(level, at, bell);
@@ -753,7 +767,7 @@ public final class Homecoming {
 		}
 	}
 
-	/** Tells a player's own game how to sound and look: 0 nothing, 1 a fight at a bell, 2 the big one, and how hard the bell is pulling. */
+	/** Tells a player's own game how to sound and look: 0 nothing, 1 a fight at a bell, 2 the big one, 3 a bell just won, and how hard the bell is pulling. */
 	private static void mood(ServerPlayer p, int what, float pull) {
 		Vec3 at = siege == null ? Vec3.ZERO : siege.centre;
 		if (ServerPlayNetworking.canSend(p, Net.Mood.TYPE)) ServerPlayNetworking.send(p, new Net.Mood(what, pull, (float) at.x, (float) at.y, (float) at.z));
