@@ -1,0 +1,65 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: matchpoint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      # Loom 1.20.2 can crash while downloading several Minecraft jars at once
+      # ("operation has not been started"). Finished jars are kept, so a second
+      # pass has only one left to download and can't hit it.
+      - name: Download Minecraft
+        run: ./gradlew help || ./gradlew help
+      - run: ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matchpoint
+          path: matchpoint/build/libs/*.jar
+
+  play-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon", "town,mushrooms,volcano"]
+    defaults:
+      run:
+        working-directory: matchpoint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      # Loom 1.20.2 can crash while downloading several Minecraft jars at once
+      # ("operation has not been started"). Finished jars are kept, so a second
+      # pass has only one left to download and can't hit it.
+      - name: Download Minecraft
+        run: |
+          ./gradlew help || ./gradlew help
+          # The same crash can hit the sounds and textures, which are thousands of files.
+          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
+          exit 1
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - run: xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest
+        timeout-minutes: 15
+        env:
+          MATCHPOINT_TESTS: ${{ matrix.tests }}
+          # The virtual screen has no sRGB support.
+          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip

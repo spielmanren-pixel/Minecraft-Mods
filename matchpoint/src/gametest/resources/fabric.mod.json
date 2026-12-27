@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "matchpoint-test",
+	"version": "1.0.0",
+	"name": "Matchpoint tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["dev.matchpoint.test.RoundTest", "dev.matchpoint.test.MatchTest", "dev.matchpoint.test.PanelTest", "dev.matchpoint.test.ModesTest", "dev.matchpoint.test.ExtrasTest", "dev.matchpoint.test.MapTest", "dev.matchpoint.test.HostTest"]
+	}
+}

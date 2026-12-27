@@ -1,0 +1,68 @@
+package dev.matchpoint.client;
+
+import static dev.matchpoint.test.TestWorld.check;
+
+import dev.matchpoint.Peek;
+import dev.matchpoint.Settings;
+import java.util.ArrayList;
+
+/** Whether setups and copied text really hold everything. */
+public final class Saving {
+	private Saving() {
+	}
+
+	public static Settings settings() {
+		return MatchpointClient.settings();
+	}
+
+	public static void use(Settings settings) {
+		MatchpointClient.use(Setups.use(settings));
+	}
+
+	public static String key() {
+		return MatchpointClient.OPEN.saveString();
+	}
+
+	/** What's on disk of the owner's gear. */
+	public static String gear() {
+		try {
+			return java.nio.file.Files.readString(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("matchpoint/owner-gear.json"));
+		} catch (java.io.IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** Everything in a copied setup. */
+	public static String text() {
+		return Setups.read(Setups.text(settings())).toJson();
+	}
+
+	public static void checkAll() {
+		Settings all = Peek.allDifferent();
+		check(Peek.unchanged(all).isEmpty(), "Every setting can be changed " + Peek.unchanged(all));
+		check(Peek.unreachable().isEmpty(), "Every setting has a place in the panel " + Peek.unreachable());
+		Loadouts.GAME.all().addAll(all.loadouts);
+		String text = Setups.text(all);
+		Settings copy = Setups.read(text.substring(0, 60) + "\n" + text.substring(60) + "  ");
+		check(copy != null && Peek.lost(all, copy).isEmpty(), "Copied text holds every single setting, in " + text.length() + " letters " + (copy == null ? "" : Peek.lost(all, copy)));
+		Setups.add("Everything", all);
+		Settings saved = Setups.all().getLast().read();
+		check(Peek.lost(all, saved).isEmpty(), "A setup holds every single setting " + Peek.lost(all, saved));
+
+		// The same loadout isn't added twice, a changed one doesn't replace yours, and a deleted one comes back.
+		int before = Loadouts.GAME.all().size();
+		Setups.use(Setups.read(text));
+		check(Loadouts.GAME.all().size() == before, "Pasting your own setup doesn't double your loadouts");
+		Loadouts.GAME.find("kit").slots = new ArrayList<>();
+		Settings used = Setups.use(Setups.read(text));
+		check(Loadouts.GAME.all().size() == before + 1 && Loadouts.GAME.find("kit").slots.isEmpty() && !used.loadout.equals("kit") && Loadouts.GAME.find(used.loadout).name.equals("Kit (2)") && used.loadoutPicks.containsValue(used.loadout), "A loadout you changed since stays, and the setup brings its own along");
+		Loadouts.GAME.all().clear();
+		used = Setups.use(Setups.read(text));
+		check(used.loadout.equals("kit") && Loadouts.GAME.find("kit").slots.size() == 1, "A setup brings back loadouts that are gone");
+		Loadouts.GAME.all().clear();
+		Loadouts.GAME.save();
+		Setups.delete(Setups.all().getLast());
+		check(Setups.read("hello") == null && Setups.read("MATCHPOINT:nonsense!") == null && Setups.read("{\"gatherMode\":") == null, "Other text is no setup");
+		check(Setups.read("{\"version\":2,\"gatherMode\":\"KIT\",\"twist\":\"SWAP\"}").twists.size() == 1, "Text copied from an older version still works");
+	}
+}

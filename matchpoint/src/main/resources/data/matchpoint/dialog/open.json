@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:multi_action",
+	"title": "Matchpoint",
+	"body": { "type": "minecraft:plain_message", "contents": "Set up a game or start one, if the owner lets you." },
+	"after_action": "wait_for_response",
+	"pause": false,
+	"columns": 1,
+	"actions": [
+		{ "label": "Open the menu", "action": { "type": "minecraft:dynamic/custom", "id": "matchpoint:menu" } }
+	]
+}

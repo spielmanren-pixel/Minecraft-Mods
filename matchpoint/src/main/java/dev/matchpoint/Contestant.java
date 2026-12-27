@@ -1,0 +1,66 @@
+package dev.matchpoint;
+
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+/** Someone playing this round, and everything the round remembers about them. */
+final class Contestant {
+	/** Sides that a goal makes by itself. */
+	enum Camp { SURVIVORS, INFECTED, DEFENDERS }
+
+	final UUID id;
+	final String name;
+	int team = -1;
+	int lives;
+	int kills;
+	int streak;
+	/** Tick they were knocked out, or -1 while still in. */
+	int outAt = -1;
+	/** Just respawned, so nobody can hurt them until this tick. */
+	int safeUntil;
+	/** Help for being behind: hearts or percent, depending on the settings. */
+	int help;
+	/** Health a moment ago, so a killing blow counts for what it really took. */
+	float health;
+	int deaths;
+	int bestStreak;
+	Camp camp;
+	int infectedAt = -1;
+	/** Weapons finished in an arms race. */
+	int level;
+	/** Kills with the current weapon in an arms race. */
+	int levelKills;
+	/** Kills since coming back, for the twist that makes you grow. */
+	int grown;
+	boolean king;
+	/** Who this assassin is after. */
+	UUID target;
+	/** Watching until this tick before coming back, or 0. */
+	int backAt;
+	String loadout;
+	List<ItemStack> gear = List.of();
+	boolean ready;
+	Vec3 spot;
+	float yaw;
+	Vec3 diedAt;
+
+	Contestant(UUID id, String name) {
+		this.id = id;
+		this.name = name;
+	}
+
+	Object side() {
+		return camp != null ? camp : team >= 0 ? team : id;
+	}
+
+	boolean against(Contestant other) {
+		return !side().equals(other.side());
+	}
+
+	/** In the round and not waiting to come back. */
+	boolean in() {
+		return lives > 0 && backAt == 0;
+	}
+}

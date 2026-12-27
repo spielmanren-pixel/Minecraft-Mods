@@ -1,0 +1,976 @@
+package dev.matchpoint;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+
+/** Everything the host can choose. Saved on the host's computer and sent along when they press Go. {@link Options} says how each choice looks. */
+public class Settings {
+	public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	public static final int NO_MOB_LIMIT = 301;
+	private static final int VERSION = 3;
+
+	/** A choice with a name, and maybe an explanation. */
+	public interface Named {
+		String label();
+
+		default String help() {
+			return null;
+		}
+	}
+
+	public enum GatherMode implements Named {
+		TIMER("Timer", "Everyone grabs as much as they can before time runs out."),
+		ITEM_LIMIT("Item limit", "Everyone picks a set number of items. Starts once everyone is ready."),
+		LOADOUT("Loadouts", "No gathering. Everyone gets a loadout you made in the Items tab."),
+		KIT("Copy my kit", "No gathering. Everyone gets a copy of what you're carrying right now. Playing again uses the same kit, so reset first to change it."),
+		RANDOM("Random loot", "No gathering. Completely random: every allowed item is just as likely.");
+
+		public final String label;
+		public final String help;
+
+		GatherMode(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+
+		/** Players choose their own items, so the item list and limits matter. */
+		public boolean picking() {
+			return this == TIMER || this == ITEM_LIMIT;
+		}
+	}
+
+	/** How a round is won. */
+	public enum Goal implements Named {
+		LAST_STANDING("Last one standing", "Run out of lives and you're out. The last player or team left wins."),
+		MOST_KILLS("Most kills", "You keep coming back. Most kills when time runs out wins, or be first to a number of kills."),
+		HILL("King of the hill", "You keep coming back. Hold the ring, alone or with your team, for long enough."),
+		FLAG("Capture the flag", "Teams. Walk into the other team's flag to grab it, then run it back to your own base."),
+		KINGS("Protect the king", "Teams. Everyone keeps coming back for as long as their king lives. Kill the other king, then finish the team."),
+		GEMS("Emerald rush", "Emeralds keep appearing. Carry enough of them to win. Die and you drop them all."),
+		ASSASSINS("Assassins", "Everyone gets a secret target. Only killing your target counts, and then you get a new one."),
+		JUGGERNAUT("Juggernaut", "One player is huge, strong and always outlined. Kill them to take over. Be the juggernaut for long enough to win."),
+		HOT_POTATO("Hot potato", "Hit someone to pass on the potato. Whoever holds it when time runs out explodes. Last one left wins."),
+		ARMS_RACE("Arms race", "Everyone starts with the same weapon. Each kill gives you the next, worse one. Get a kill with the last one to win."),
+		INFECTION("Infection", "Someone starts infected. Whoever dies joins them. Survive until time runs out, or be the last to turn."),
+		SIEGE("Monster siege", "Everyone together against waves of monsters. Survive them all to win. Also good on your own."),
+		RANDOM("Surprise me", "A different goal every round.");
+
+		public final String label;
+		public final String help;
+
+		Goal(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+
+		/** Won by collecting something, which the round keeps count of for every side. */
+		public boolean counted() {
+			return timed() || this == FLAG || this == GEMS || this == ASSASSINS;
+		}
+
+		/** Won by collecting seconds. */
+		public boolean timed() {
+			return this == HILL || this == JUGGERNAUT;
+		}
+
+		/** Makes no sense without teams, so there are always at least two. */
+		public boolean needsTeams() {
+			return this == FLAG || this == KINGS;
+		}
+
+		/** Makes its own sides. */
+		public boolean noTeams() {
+			return this == INFECTION || this == SIEGE;
+		}
+
+		/** The goal decides what you carry when you come back. */
+		public boolean ownGear() {
+			return this == ARMS_RACE || this == INFECTION || this == HOT_POTATO;
+		}
+	}
+
+	public enum MatchMode implements Named {
+		SINGLE("Just one round", "Play one round at a time."),
+		ROUNDS("Set number of rounds", "Play this many rounds. The best total wins. A tie means extra rounds."),
+		FIRST_TO("First to a score", "Keep playing rounds until someone gets there.");
+
+		public final String label;
+		public final String help;
+
+		MatchMode(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** What decides a match. */
+	public enum WinBy implements Named {
+		WINS("Rounds won", "Each round won counts as one."),
+		KILLS("Most kills", "Kills from all rounds added up."),
+		POINTS("Points", "Points for placing well and for kills. You decide how many."),
+		SURVIVAL("Longest alive", "Time spent alive in all rounds added up. Good for careful players."),
+		DAMAGE("Most damage", "Damage done to other players, added up. Rewards fighting, not hiding.");
+
+		public final String label;
+		public final String help;
+
+		WinBy(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** What helps whoever is behind. */
+	public enum Underdog implements Named {
+		HEARTS("Extra hearts", "More health."),
+		SPEED("Speed", "They run faster."),
+		DAMAGE("Stronger hits", "Their melee hits do more damage.");
+
+		public final String label;
+		public final String help;
+
+		Underdog(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** What happens to your items when you die and come back. */
+	public enum AfterDying implements Named {
+		REFILL("Fresh gear", "You come back with everything you started the fight with. Nothing drops."),
+		KEEP("Keep items", "You come back with what you had."),
+		DROP("Lose items", "Your items drop, and you come back with only the starter gear.");
+
+		public final String label;
+		public final String help;
+
+		AfterDying(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** Health for a kill. */
+	public enum Healing implements Named {
+		NONE("Off", "Kills don't heal you."),
+		SOME("Some hearts", "Choose how many hearts a kill gives back."),
+		FULL("To full health", "Every kill fills your health all the way up.");
+
+		public final String label;
+		public final String help;
+
+		Healing(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** Something handed out for a kill. */
+	public enum KillItem implements Named {
+		NONE("Nothing", null),
+		PICKED("Items you pick", "Every kill gives all of the items you pick."),
+		ONE_OF("One of your picks", "Every kill gives one of the items you pick, at random."),
+		RANDOM("Random item", "Any allowed item at all.");
+
+		public final String label;
+		public final String help;
+
+		KillItem(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+
+		public boolean picked() {
+			return this == PICKED || this == ONE_OF;
+		}
+	}
+
+	/** A short boost for a kill. */
+	public enum KillEffect implements Named {
+		NONE("Off", null),
+		SPEED("Speed", null),
+		STRENGTH("Strength", null),
+		RESISTANCE("Resistance", null),
+		REGENERATION("Regeneration", null),
+		INVISIBILITY("Invisibility", "Armor and held items still show."),
+		ABSORPTION("Golden hearts", null),
+		JUMP("Jump boost", null);
+
+		public final String label;
+		public final String help;
+
+		KillEffect(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum StarterGear implements Named {
+		NONE("Nothing", "Only what players got for themselves."),
+		FOOD("Food", "Everyone also gets 16 steak when the fight starts."),
+		IRON("Iron set", "Everyone also gets iron armor, a sword, a shield, a bow and food. Never replaces armor they already wear."),
+		DIAMOND("Diamond set", "Everyone also gets diamond armor, a sword, a shield, a bow and food. Never replaces armor they already wear."),
+		CUSTOM("Items you pick", "Everyone also gets the items you pick. Armor is put on if that spot is empty.");
+
+		public final String label;
+		public final String help;
+
+		StarterGear(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** What everyone wears in an arms race. */
+	public enum ArmsArmor implements Named {
+		NONE("None", null),
+		LEATHER("Leather", null),
+		CHAIN("Chainmail", null),
+		IRON("Iron", null),
+		DIAMOND("Diamond", null);
+
+		public final String label;
+		public final String help;
+
+		ArmsArmor(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum ListMode { BAN, ONLY_ALLOW }
+
+	public enum Difficulty implements Named {
+		PEACEFUL("Peaceful", null),
+		EASY("Easy", null),
+		NORMAL("Normal", null),
+		HARD("Hard", null);
+
+		public final String label;
+		public final String help;
+
+		Difficulty(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum Time implements Named {
+		KEEP("Don't change", null),
+		DAY("Always day", null),
+		NIGHT("Always night", null),
+		CYCLE("Day and night", null);
+
+		public final String label;
+		public final String help;
+
+		Time(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum Weather implements Named {
+		KEEP("Don't change", null),
+		CLEAR("Clear", null),
+		RAIN("Rain", null),
+		THUNDER("Thunder", null);
+
+		public final String label;
+		public final String help;
+
+		Weather(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** What comes in a wave. */
+	public enum Monsters implements Named {
+		MIXED("A mix", "Husks and spiders, with vindicators from the third wave on."),
+		ZOMBIES("Zombies", null),
+		SKELETONS("Skeletons", null),
+		SPIDERS("Spiders", null),
+		CREEPERS("Creepers", null),
+		ILLAGERS("Pillagers", "Pillagers with crossbows and vindicators with axes."),
+		NETHER("Nether mobs", "Blazes, wither skeletons and piglin brutes.");
+
+		public final String label;
+		public final String help;
+
+		Monsters(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum SupplyLoot implements Named {
+		USEFUL("Useful things", "Weapons, armor, potions and food. Never anything banned."),
+		ANYTHING("Anything", "Any allowed item at all."),
+		PICKED("Items you pick", "Every drop has exactly these.");
+
+		public final String label;
+		public final String help;
+
+		SupplyLoot(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** Whose settings friends change. */
+	public enum MenuKind implements Named {
+		SHARED("Shared with everyone", "Everyone changes the same settings, yours included. You see their changes right away."),
+		OWN("Everyone has their own", "Each friend has settings of their own, starting from yours. Whoever starts a game plays it with theirs. Yours never change.");
+
+		public final String label;
+		public final String help;
+
+		MenuKind(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum MapSize implements Named {
+		AUTO("Auto", 40), SMALL("Small", 24), MEDIUM("Medium", 40), LARGE("Large", 64), CUSTOM("Your own", 40);
+
+		public final String label;
+		/** Blocks from the middle to the wall. */
+		public final int radius;
+
+		MapSize(String label, int radius) {
+			this.label = label;
+			this.radius = radius;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return this == AUTO ? "Picks a size that fits the number of players." : this == CUSTOM ? "Set the exact size." : radius * 2 + " blocks across. Players start evenly spaced around it.";
+		}
+
+		/** Keeps players close enough to find each other. */
+		static MapSize fitting(int players) {
+			return players <= 3 ? SMALL : players <= 7 ? MEDIUM : LARGE;
+		}
+	}
+
+	/** When players are outlined through walls. */
+	public enum Reveal implements Named {
+		NEVER("Never", "Nobody can be seen through walls."),
+		FLASHING("Flashing", "Every so often everyone flashes a few times and can be seen through walls. Then they're hidden again."),
+		LAST_TWO("Last two", "The last two players are outlined through walls, so nobody can hide forever."),
+		LEADER("The leader", "Whoever is winning is outlined through walls. Get them!"),
+		ALWAYS("Always", "Everyone is always outlined through walls.");
+
+		public final String label;
+		public final String help;
+
+		Reveal(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	// Round
+	/** 0 for settings saved before version 1.2. See {@link #update}. */
+	public int version = 0;
+	public MatchMode matchMode = MatchMode.SINGLE;
+	/** The number of rounds, or the score to reach. */
+	public int matchTarget = 3;
+	public WinBy winBy = WinBy.WINS;
+	public int breakSeconds = 10;
+	/** Extra hearts for whoever has won fewer rounds. */
+	public boolean underdog = false;
+	public Underdog underdogHelp = Underdog.HEARTS;
+	/** Extra hearts for every round win behind the best, and the most there can be. */
+	public int underdogHearts = 1;
+	public int underdogMaxHearts = 5;
+	/** The same, as a percentage, for the other kinds of help. */
+	public int underdogPercent = 10;
+	public int underdogMaxPercent = 50;
+	/** For a match won by points. */
+	public int pointsFirst = 3;
+	public int pointsSecond = 2;
+	public int pointsThird = 1;
+	public int pointsKill = 1;
+	public GatherMode gatherMode = GatherMode.TIMER;
+	public int gatherSeconds = 180;
+	public int itemSlots = 9;
+	/** Item limit mode only. 0 means wait until everyone is ready. */
+	public int limitSeconds = 0;
+	public int randomItems = 12;
+	public boolean sameLoot = true;
+	/** Special values for {@link #loadout}. */
+	public static final String RANDOM_LOADOUT = "random", PLAYERS_CHOOSE = "choose";
+	/** The loadout everyone gets, unless they have their own in {@link #loadoutPicks}. */
+	public String loadout = "";
+	/** How long players have to choose their own loadout. */
+	public int chooseSeconds = 30;
+	/** Player id to loadout id. */
+	public Map<String, String> loadoutPicks = new LinkedHashMap<>();
+	/** Filled in when a round starts, and in saved setups. The host's computer keeps the real collection. */
+	public List<Loadout> loadouts = new ArrayList<>();
+	public boolean cleanBeforeFight = true;
+	public boolean autoReset = true;
+	public boolean returnItems = true;
+
+	// Items
+	public ListMode listMode = ListMode.BAN;
+	public Set<String> items = new TreeSet<>(ItemGroups.OPERATOR_ITEMS);
+	public boolean noEnchantments = false;
+	/** Most slots one kind of item may fill. 0 means no limit. */
+	public int maxSameItem = 0;
+
+	// Fight
+	public Goal goal = Goal.LAST_STANDING;
+	/** Seconds to hold the hill, or to be the juggernaut. */
+	public int hillSeconds = 60;
+	public int hillRadius = 4;
+	/** Seconds before the ring moves somewhere else. 0 means it stays in the middle. */
+	public int hillMoveSeconds = 0;
+	/** Kills that end a round early. 0 means only time does. */
+	public int killTarget = 0;
+	public int assassinTarget = 5;
+	public int flagTarget = 3;
+	public int flagSlow = 10;
+	public boolean flagOutline = true;
+	public int kingHearts = 10;
+	public boolean kingOutline = true;
+	public int gemTarget = 10;
+	/** Seconds between new emeralds. */
+	public int gemSeconds = 5;
+	public int fuseSeconds = 30;
+	public int potatoSpeed = 20;
+	public int juggernautHearts = 10;
+	public int juggernautDamage = 50;
+	public int juggernautSize = 30;
+	/** 0 means one for every five players. */
+	public int firstInfected = 0;
+	public int infectedSpeed = 15;
+	public int siegeWaves = 10;
+	public int siegeBreak = 10;
+	/** How many weapons there are in an arms race. */
+	public int weapons = 8;
+	public int killsPerWeapon = 1;
+	public ArmsArmor armsArmor = ArmsArmor.CHAIN;
+	/** Seconds you watch before coming back. */
+	public int respawnSeconds = 0;
+	/** How long nobody can hurt you after coming back. */
+	public int safeSeconds = 3;
+	/** Someone who joins during a round can play right away, in goals where you keep coming back. */
+	public boolean lateJoin = false;
+	/** Instead of judging when time is up, close the border in on everyone. */
+	public boolean suddenDeath = true;
+	public int suddenSeconds = 90;
+	/** All of these at the same time. */
+	public Set<Twist> twists = new LinkedHashSet<>();
+	/** How many more to pick at random every round. */
+	public int randomTwists = 0;
+	/** How strong or how often, for twists where that was changed. */
+	public Map<Twist, Integer> twistPower = new LinkedHashMap<>();
+	/** Off means nobody can place or break blocks while fighting. */
+	public boolean building = true;
+	public AfterDying afterDying = AfterDying.REFILL;
+	/** Whether players who are out for good leave their items behind. */
+	public boolean dropLoot = true;
+	public StarterGear starterGear = StarterGear.FOOD;
+	public List<JsonElement> starterItems = new ArrayList<>();
+	/** Mix the teams again every round of a match. */
+	public boolean newTeams = false;
+	public ArenaMap map = ArenaMap.MY_WORLD;
+	public MapSize mapSize = MapSize.AUTO;
+	/** For {@link MapSize#CUSTOM}, from the middle to the wall. */
+	public int mapRadius = 40;
+	/** When players vote for the map. */
+	public int voteSeconds = 20;
+	public int voteMaps = 4;
+	public int spacing = 24;
+	public int countdown = 3;
+	public int fightMinutes = 0;
+	public int lives = 1;
+	public int teams = 0;
+	public boolean friendlyFire = false;
+	public int graceSeconds = 0;
+	public int hearts = 10;
+	public int borderMinutes = 0;
+	/** How small the shrinking border gets, in blocks. */
+	public int borderSize = 10;
+	/** Minutes before it starts to move. */
+	public int borderDelay = 0;
+	public Reveal reveal = Reveal.NEVER;
+	public int flashSeconds = 60;
+	public int flashCount = 3;
+	/** Everyone gets a compass that points at the nearest enemy. */
+	public boolean tracker = false;
+	/** Rewards come with every kill, or every second, third and so on. */
+	public int killEvery = 1;
+	public Healing healing = Healing.NONE;
+	/** Hearts given back for a kill. */
+	public int healOnKill = 5;
+	public KillItem killItem = KillItem.NONE;
+	public List<JsonElement> killItems = new ArrayList<>(List.of(Stacks.of("golden_apple", 1)));
+	public KillEffect killEffect = KillEffect.NONE;
+	public int killEffectSeconds = 10;
+	public int killEffectLevel = 1;
+	/** Minutes between chests in the middle. 0 means none. */
+	public int supplyMinutes = 0;
+	public boolean supplyAnywhere = false;
+	public SupplyLoot supplyLoot = SupplyLoot.USEFUL;
+	public int supplyCount = 6;
+	public List<JsonElement> supplyItems = new ArrayList<>();
+	/** Killing someone on a streak pays extra. */
+	public boolean bounty = false;
+	public int bountyStreak = 3;
+	public List<JsonElement> bountyItems = new ArrayList<>(List.of(Stacks.of("golden_apple", 2)));
+	/** Pays the items again for every kill beyond the streak. */
+	public boolean bountyGrows = false;
+	public boolean bountyOutline = false;
+	/** Killed players drop their head. */
+	public boolean trophies = false;
+	public boolean fireworks = true;
+	public boolean useHandicaps = false;
+	/** Player id to extra hearts, or fewer when negative. */
+	public Map<String, Integer> handicaps = new LinkedHashMap<>();
+	public boolean useDamageHandicaps = false;
+	/** Player id to how much harder they hit, in percent. */
+	public Map<String, Integer> damageHandicaps = new LinkedHashMap<>();
+	/** Player id to team number. Everyone else is spread evenly. */
+	public Map<String, Integer> teamPicks = new LinkedHashMap<>();
+
+	// Rules
+	public boolean pvp = true;
+	/** Hits are always at full strength, like in old versions of the game. */
+	public boolean noCooldown = false;
+	public boolean showHealth = false;
+	public boolean lightning = false;
+	public boolean naturalRegen = true;
+	public boolean hunger = true;
+	public boolean fallDamage = true;
+	public boolean fireDamage = true;
+	public boolean fireSpread = true;
+	public boolean tntExplodes = true;
+	public boolean locatorBar = true;
+	public boolean scoreboard = true;
+	public Difficulty difficulty = Difficulty.NORMAL;
+	public Time time = Time.DAY;
+	public Weather weather = Weather.CLEAR;
+
+	// Mobs
+	public int maxMobs = 70;
+	public boolean hostileMobs = true;
+	public boolean passiveMobs = true;
+	public boolean mobGriefing = true;
+	/** Minutes between waves of monsters. 0 means none. */
+	public int waveMinutes = 0;
+	/** Monsters in the first wave, and how many more come every time. */
+	public int waveSize = 6;
+	public int waveGrowth = 2;
+	public Monsters waveMonsters = Monsters.MIXED;
+
+	/** Player ids that watch instead of playing. */
+	public Set<String> spectators = new LinkedHashSet<>();
+
+	// Owner: what friends may do. Friends never see or change these.
+	/** Lets friends open a menu of their own, also without the mod. */
+	public boolean friendsMenu = false;
+	public MenuKind menuKind = MenuKind.SHARED;
+	/** For everyone who isn't in the maps below. */
+	public boolean allMayChange = true;
+	public boolean allMayStart = true;
+	/** Player id to whether they may change settings, or start games. */
+	public Map<String, Boolean> mayChange = new LinkedHashMap<>();
+	public Map<String, Boolean> mayStart = new LinkedHashMap<>();
+	/** Whoever may start games may also pause, stop and reset them. */
+	public boolean startersStop = true;
+	/** The owner has to agree before a friend's game starts. */
+	public boolean askFirst = false;
+
+	/** The fields only the owner decides about. */
+	static final Set<String> OWNER_ONLY = Set.of("friendsMenu", "menuKind", "allMayChange", "allMayStart", "mayChange", "mayStart", "startersStop", "askFirst");
+
+	public boolean mayChange(String id) {
+		return friendsMenu && mayChange.getOrDefault(id, allMayChange);
+	}
+
+	public boolean mayStart(String id) {
+		return friendsMenu && mayStart.getOrDefault(id, allMayStart);
+	}
+
+	/** Takes over what the owner decided about friends from other settings. */
+	public Settings keepOwner(Settings from) {
+		try {
+			for (Field field : fields()) if (OWNER_ONLY.contains(field.getName())) field.set(this, field.get(from));
+		} catch (IllegalAccessException e) {
+			throw new AssertionError(e);
+		}
+		return this;
+	}
+
+	public String toJson() {
+		version = VERSION;
+		return GSON.toJson(this);
+	}
+
+	public Settings copy() {
+		return fromJson(toJson());
+	}
+
+	/** Reads settings, falling back to defaults for anything missing or broken. */
+	public static Settings fromJson(String json) {
+		Settings settings = null;
+		try {
+			JsonObject object = GSON.fromJson(json, JsonObject.class);
+			settings = GSON.fromJson(object, Settings.class);
+			if (settings != null && settings.version < VERSION) settings.update(object);
+		} catch (JsonParseException | IllegalStateException | UnsupportedOperationException | NumberFormatException e) {
+			Matchpoint.LOGGER.warn("Could not read Matchpoint settings, using defaults", e);
+			settings = null;
+		}
+		return (settings == null ? new Settings() : settings).clamp();
+	}
+
+	/** Carries over choices from older versions that are stored differently now. */
+	private void update(JsonObject old) {
+		if (version < 2) {
+			if (old.has("winsNeeded") && old.get("winsNeeded").getAsInt() > 1) {
+				matchMode = MatchMode.FIRST_TO;
+				matchTarget = old.get("winsNeeded").getAsInt();
+			}
+			if (old.has("keepInventory") && old.get("keepInventory").getAsBoolean()) afterDying = AfterDying.KEEP;
+			if (old.has("starterFood") && !old.get("starterFood").getAsBoolean()) starterGear = StarterGear.NONE;
+			// The Potions and Explosives buttons used to mark these as well, without saying so.
+			if (items != null && listMode == ListMode.BAN) {
+				if (items.contains("minecraft:lingering_potion")) items.remove("minecraft:tipped_arrow");
+				if (items.contains("minecraft:tnt_minecart") && !items.contains("minecraft:zombie_spawn_egg")) items.remove("minecraft:creeper_spawn_egg");
+			}
+		}
+		// Before 1.4 there was one twist at a time, and rewards were fixed.
+		if (old.has("twist") && twists != null) {
+			String twist = old.get("twist").getAsString();
+			if (twist.equals("RANDOM")) randomTwists = 1;
+			for (Twist t : Twist.values()) if (t.name().equals(twist)) twists.add(t);
+		}
+		if (healOnKill > 0 && old.has("healOnKill")) healing = Healing.SOME;
+		else healOnKill = new Settings().healOnKill;
+		String item = old.has("killItem") ? old.get("killItem").getAsString() : "";
+		if (item.equals("GOLDEN_APPLE")) killItem = KillItem.PICKED;
+		if (item.equals("ARROWS")) {
+			killItem = KillItem.PICKED;
+			killItems = new ArrayList<>(List.of(Stacks.of("arrow", 16)));
+		}
+		if (handicaps != null && !handicaps.isEmpty()) useHandicaps = true;
+		if (old.has("maxMobs") && old.get("maxMobs").getAsInt() == 201) maxMobs = NO_MOB_LIMIT;
+	}
+
+	/** The fields that hold a choice. */
+	static List<Field> fields() {
+		return java.util.Arrays.stream(Settings.class.getFields()).filter(f -> !Modifier.isStatic(f.getModifiers())).toList();
+	}
+
+	/** Forces every value into a range the game can handle. */
+	public Settings clamp() {
+		Settings d = new Settings();
+		try {
+			for (Field field : fields()) if (field.get(this) == null) field.set(this, field.get(d));
+		} catch (IllegalAccessException e) {
+			throw new AssertionError(e);
+		}
+		twists.removeIf(Objects::isNull);
+		twistPower.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getKey().power == null);
+		twistPower.replaceAll((twist, power) -> Math.clamp(power, twist.power.min(), twist.power.max()));
+		items.removeIf(Objects::isNull);
+		loadouts.removeIf(l -> l == null || l.id == null || l.name == null || l.slots == null);
+		for (List<JsonElement> list : List.of(starterItems, killItems, bountyItems, supplyItems)) list.removeIf(e -> e == null || !e.isJsonObject());
+		handicaps.values().removeIf(h -> h == null || h == 0);
+		handicaps.replaceAll((id, h) -> Math.clamp(h, Options.HANDICAP.min(), Options.HANDICAP.max()));
+		damageHandicaps.values().removeIf(h -> h == null || h == 0);
+		damageHandicaps.replaceAll((id, h) -> Math.clamp(h, Options.DAMAGE_HANDICAP.min(), Options.DAMAGE_HANDICAP.max()));
+		teamPicks.values().removeIf(Objects::isNull);
+		loadoutPicks.values().removeIf(Objects::isNull);
+		mayChange.values().removeIf(Objects::isNull);
+		mayStart.values().removeIf(Objects::isNull);
+		if (teams == 1) teams = 0;
+		Options.clamp(this);
+		if (needsTimeLimit() && fightMinutes == 0) fightMinutes = 5;
+		return this;
+	}
+
+	/** Would never end without a time limit. */
+	public boolean needsTimeLimit() {
+		return goal == Goal.MOST_KILLS && killTarget == 0 || goal == Goal.INFECTION || goal == Goal.RANDOM;
+	}
+
+	/** Nobody is ever out. You come back until the round is over. */
+	public boolean endless() {
+		return goal != Goal.LAST_STANDING && goal != Goal.KINGS && goal != Goal.HOT_POTATO && goal != Goal.SIEGE;
+	}
+
+	/** How often you can die, where that matters. */
+	public int livesEach() {
+		return usesLives() ? lives : 1;
+	}
+
+	public boolean usesLives() {
+		return goal == Goal.LAST_STANDING || goal == Goal.SIEGE || goal == Goal.RANDOM;
+	}
+
+	/** Whether anyone ever comes back after dying. */
+	public boolean comingBack() {
+		return endless() || goal == Goal.KINGS || livesEach() > 1;
+	}
+
+	/** Players bring items of their own. In some goals the goal hands out everything. */
+	public boolean usesItems() {
+		return goal != Goal.ARMS_RACE && goal != Goal.HOT_POTATO;
+	}
+
+	/** Players choose their own items first. */
+	public boolean gathering() {
+		return usesItems() && gatherMode.picking();
+	}
+
+	/** The number of teams there really are, whatever was chosen. */
+	public int teamCount() {
+		return goal.noTeams() ? 0 : goal.needsTeams() ? Math.max(2, teams) : teams;
+	}
+
+	/** What a side has to collect to win, for goals that count something. */
+	public int target() {
+		return switch (goal) {
+			case HILL, JUGGERNAUT -> hillSeconds;
+			case FLAG -> flagTarget;
+			case GEMS -> gemTarget;
+			case ASSASSINS -> assassinTarget;
+			case MOST_KILLS -> killTarget;
+			default -> 0;
+		};
+	}
+
+	int power(Twist twist) {
+		return twist.power == null ? 0 : twistPower.getOrDefault(twist, twist.power.normal());
+	}
+
+	/** The choices that matter most, in one line. */
+	public String summary() {
+		String gather = !usesItems() ? "no gathering" : switch (gatherMode) {
+			case TIMER -> duration(gatherSeconds) + " to gather";
+			case ITEM_LIMIT -> itemSlots + (itemSlots == 1 ? " item each" : " items each");
+			case LOADOUT -> "loadouts";
+			case KIT -> "your kit";
+			case RANDOM -> "random loot";
+		};
+		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "surprise goal" : goal.label.toLowerCase(java.util.Locale.ROOT);
+		String match = goal == Goal.SIEGE ? "" : switch (matchMode) {
+			case SINGLE -> "";
+			case ROUNDS -> "  -  " + matchTarget + " rounds";
+			case FIRST_TO -> "  -  first to " + (winBy == WinBy.SURVIVAL ? duration(matchTarget * 10) : matchTarget);
+		};
+		int odd = twists.size() + randomTwists;
+		return gather + "  -  " + map.label + "  -  " + win + match + (odd == 0 ? "" : odd == 1 ? "  -  1 twist" : "  -  " + odd + " twists");
+	}
+
+	/** Splits seconds the way people say them: 45s, 3 min, 2:30. */
+	public static String duration(int seconds) {
+		if (seconds < 60) return seconds + "s";
+		return seconds % 60 == 0 ? seconds / 60 + " min" : String.format("%d:%02d", seconds / 60, seconds % 60);
+	}
+}

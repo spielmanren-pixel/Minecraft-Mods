@@ -1,0 +1,551 @@
+package dev.matchpoint;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** The goals with moving parts of their own: flags, kings, emeralds, assassins, the hot potato, and monsters. */
+class Goals {
+	private static final Identifier CARRY = Matchpoint.id("carry");
+	private static final int HELMET = 39;
+	/** More emeralds than this don't lie around at once. */
+	private static final int MOST_GEMS = 30;
+	private static final List<DyeColor> BANNERS = List.of(DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.CYAN, DyeColor.PURPLE, DyeColor.ORANGE, DyeColor.WHITE);
+
+	private static final class Flag {
+		final int team;
+		final BlockPos home;
+		UUID carrier;
+		ItemStack hat = ItemStack.EMPTY;
+
+		Flag(int team, BlockPos home) {
+			this.team = team;
+			this.home = home;
+		}
+	}
+
+	private final Game game;
+	private final List<Flag> flags = new ArrayList<>();
+	private final List<ItemEntity> gems = new ArrayList<>();
+	private UUID potato;
+	private UUID potatoFrom;
+	private int potatoSince;
+	private int fuse;
+	int wave;
+	/** Monsters of a siege. They are part of the goal, so the mob settings leave them alone. */
+	private final List<Mob> monsters = new ArrayList<>();
+	private int nextWave;
+	private boolean summoning;
+
+	Goals(Game game) {
+		this.game = game;
+	}
+
+	private Settings settings() {
+		return game.settings;
+	}
+
+	private Contestant contestant(UUID id) {
+		return id == null ? null : game.contestants.get(id);
+	}
+
+	void begin() {
+		flags.clear();
+		gems.clear();
+		monsters.clear();
+		potato = null;
+		wave = 0;
+	}
+
+	/** Everyone is standing at their start. */
+	void start() {
+		switch (settings().goal) {
+			case FLAG -> {
+				for (int team = 0; team < settings().teamCount(); team++) {
+					int t = team;
+					game.contestants.values().stream().filter(c -> c.team == t && c.spot != null).findFirst().ifPresent(c -> flags.add(new Flag(t, BlockPos.containing(c.spot))));
+				}
+				flags.forEach(this::plant);
+			}
+			case KINGS -> {
+				for (int team = 0; team < settings().teamCount(); team++) {
+					int t = team;
+					List<Contestant> mates = new ArrayList<>(game.contestants.values().stream().filter(c -> c.team == t && game.player(c) != null).toList());
+					if (mates.isEmpty()) continue;
+					Contestant king = mates.get(game.random().nextInt(mates.size()));
+					king.king = true;
+					ServerPlayer player = game.player(king);
+					game.applyRole(king, player);
+					player.setHealth(player.getMaxHealth());
+					game.broadcast(Component.literal(king.name + " is the " + Game.TEAM_NAMES.get(t) + " king!").withStyle(Game.TEAM_CHAT.get(t)));
+				}
+			}
+			case SIEGE -> nextWave = Math.max(60, settings().graceSeconds * 20);
+			default -> {
+			}
+		}
+	}
+
+	void tick() {
+		switch (settings().goal) {
+			case FLAG -> tickFlags();
+			case KINGS -> {
+				if (settings().kingOutline && game.clock % 20 == 0) game.eachFighter((c, p) -> {
+					if (c.king) outline(p);
+				});
+			}
+			case GEMS -> tickGems();
+			case ASSASSINS -> tickAssassins();
+			case HOT_POTATO -> tickPotato();
+			case SIEGE -> tickSiege();
+			default -> {
+			}
+		}
+	}
+
+	private static void outline(ServerPlayer player) {
+		player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
+	}
+
+	/** Items a goal needs have a mark, so nobody can bring their own. */
+	private static ItemStack mark(ItemStack stack, String as) {
+		CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString("matchpoint", as));
+		return stack;
+	}
+
+	private static boolean marked(ItemStack stack, String as) {
+		return stack.has(DataComponents.CUSTOM_DATA) && stack.get(DataComponents.CUSTOM_DATA).copyTag().getStringOr("matchpoint", "").equals(as);
+	}
+
+	/** Belongs to a goal, so banning the item doesn't take it away. */
+	static boolean isPartOfGoal(ItemStack stack) {
+		return marked(stack, "gem") || marked(stack, "flag") || marked(stack, "potato");
+	}
+
+	/** Takes away every marked item, and says how many there were. */
+	private static int take(ServerPlayer player, String as) {
+		int count = 0;
+		Inventory inventory = player.getInventory();
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			if (!marked(inventory.getItem(i), as)) continue;
+			count += inventory.getItem(i).getCount();
+			inventory.setItem(i, ItemStack.EMPTY);
+		}
+		ItemStack carried = player.containerMenu.getCarried();
+		if (marked(carried, as)) {
+			count += carried.getCount();
+			player.containerMenu.setCarried(ItemStack.EMPTY);
+		}
+		return count;
+	}
+
+	// Capture the flag
+
+	private void plant(Flag flag) {
+		ServerLevel level = game.arenaLevel();
+		Block banner = Blocks.BANNER.pick(BANNERS.get(flag.team));
+		if (!level.getBlockState(flag.home).is(banner)) level.setBlockAndUpdate(flag.home, banner.defaultBlockState());
+	}
+
+	private static double away(ServerPlayer player, Flag flag) {
+		return player.position().distanceTo(Vec3.atBottomCenterOf(flag.home));
+	}
+
+	private void tickFlags() {
+		if (game.clock % 2 != 0) return;
+		ServerLevel level = game.arenaLevel();
+		for (Flag flag : flags) {
+			String name = Game.TEAM_NAMES.get(flag.team);
+			ChatFormatting color = Game.TEAM_CHAT.get(flag.team);
+			if (flag.carrier == null) {
+				if (game.clock % 20 == 0) {
+					plant(flag);
+					level.sendParticles(ParticleTypes.END_ROD, flag.home.getX() + 0.5, flag.home.getY() + 6, flag.home.getZ() + 0.5, 12, 0.05, 3, 0.05, 0);
+				}
+				if (game.clock < settings().graceSeconds * 20) continue;
+				for (Contestant c : game.fighters()) {
+					boolean busy = flags.stream().anyMatch(f -> c.id.equals(f.carrier));
+					if (c.team == flag.team || busy || away(game.player(c), flag) > 1.5) continue;
+					flag.carrier = c.id;
+					level.setBlockAndUpdate(flag.home, Blocks.AIR.defaultBlockState());
+					ServerPlayer player = game.player(c);
+					flag.hat = player.getInventory().getItem(HELMET).copy();
+					player.getInventory().setItem(HELMET, banner(flag));
+					Game.setModifier(player, Attributes.MOVEMENT_SPEED, CARRY, -settings().flagSlow / 100.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+					game.title(Component.empty(), Component.literal(c.name + " has the " + name + " flag!").withStyle(color), 40);
+					game.broadcast(Component.literal(c.name + " took the " + name + " flag").withStyle(color));
+					game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f);
+					break;
+				}
+				continue;
+			}
+			Contestant c = contestant(flag.carrier);
+			ServerPlayer player = c == null ? null : game.player(c);
+			if (player == null || !Game.fighting(c, player)) {
+				giveBack(flag);
+				continue;
+			}
+			if (settings().flagOutline && game.clock % 20 == 0) outline(player);
+			if (!marked(player.getInventory().getItem(HELMET), "flag")) {
+				take(player, "flag");
+				Game.hand(player, player.getInventory().getItem(HELMET).copy());
+				player.getInventory().setItem(HELMET, banner(flag));
+			}
+			Flag own = flags.stream().filter(f -> f.team == c.team).findFirst().orElse(null);
+			if (own == null || away(player, own) > 2) continue;
+			giveBack(flag);
+			game.broadcast(Component.literal(c.name + " captured the " + name + " flag!").withStyle(Game.TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
+			game.title(Component.empty(), Component.literal(Game.TEAM_NAMES.get(c.team) + " scores!").withStyle(Game.TEAM_CHAT.get(c.team)), 40);
+			game.sound(SoundEvents.PLAYER_LEVELUP, 1);
+			if (game.score(c, 1)) return;
+		}
+	}
+
+	private static ItemStack banner(Flag flag) {
+		ItemStack banner = mark(new ItemStack(Items.BANNER.pick(BANNERS.get(flag.team))), "flag");
+		banner.set(DataComponents.ITEM_NAME, Component.literal(Game.TEAM_NAMES.get(flag.team) + " flag"));
+		return banner;
+	}
+
+	/** The flag goes home, and whoever carried it gets their helmet back. */
+	private void giveBack(Flag flag) {
+		Contestant c = contestant(flag.carrier);
+		ServerPlayer player = c == null ? null : game.player(c);
+		if (player != null) {
+			take(player, "flag");
+			if (player.getInventory().getItem(HELMET).isEmpty()) player.getInventory().setItem(HELMET, flag.hat);
+			else if (!flag.hat.isEmpty()) Game.hand(player, flag.hat);
+			Game.setModifier(player, Attributes.MOVEMENT_SPEED, CARRY, 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		}
+		flag.carrier = null;
+		flag.hat = ItemStack.EMPTY;
+		plant(flag);
+	}
+
+	private void dropFlag(Contestant c) {
+		for (Flag flag : flags) {
+			if (!c.id.equals(flag.carrier)) continue;
+			giveBack(flag);
+			game.broadcast(Component.literal("The " + Game.TEAM_NAMES.get(flag.team) + " flag is back home").withStyle(Game.TEAM_CHAT.get(flag.team)));
+		}
+	}
+
+	// Kings
+
+	boolean kingAlive(Contestant c) {
+		return game.contestants.values().stream().anyMatch(o -> o.king && o.lives > 0 && o.team == c.team);
+	}
+
+	// Emeralds
+
+	private ItemStack gem(int count) {
+		ItemStack gem = mark(new ItemStack(Items.EMERALD, count), "gem");
+		gem.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+		return gem;
+	}
+
+	private void dropGems(Vec3 at, int count) {
+		ServerLevel level = game.arenaLevel();
+		RandomSource random = game.random();
+		while (count > 0) {
+			int some = Math.min(count, 5);
+			count -= some;
+			ItemEntity item = new ItemEntity(level, at.x, at.y + 0.5, at.z, gem(some), random.nextDouble() * 0.3 - 0.15, 0.25, random.nextDouble() * 0.3 - 0.15);
+			item.setUnlimitedLifetime();
+			item.setGlowingTag(true);
+			item.setDefaultPickUpDelay();
+			level.addFreshEntity(item);
+			gems.add(item);
+		}
+	}
+
+	private void tickGems() {
+		if (game.clock % (settings().gemSeconds * 20) == 1) {
+			gems.removeIf(item -> !item.isAlive());
+			if (gems.size() < MOST_GEMS) dropGems(Vec3.atBottomCenterOf(game.supplySpot(game.arenaLevel())), 1);
+		}
+		if (game.clock % 5 != 0) return;
+		// Fell out of the world: lost ones come back as new ones.
+		if (game.starts != null) gems.stream().filter(item -> item.isAlive() && item.getY() < game.center.getY() - MapBuilder.DEATH_DEPTH).toList().forEach(ItemEntity::discard);
+		java.util.Map<Object, Integer> now = new java.util.HashMap<>();
+		game.eachFighter((c, p) -> {
+			int count = 0;
+			for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (marked(p.getInventory().getItem(i), "gem")) count += p.getInventory().getItem(i).getCount();
+			if (marked(p.containerMenu.getCarried(), "gem")) count += p.containerMenu.getCarried().getCount();
+			now.merge(c.side(), count, Integer::sum);
+		});
+		if (!now.equals(game.held)) {
+			game.held.clear();
+			game.held.putAll(now);
+			game.showBoard();
+		}
+		now.entrySet().stream().filter(e -> e.getValue() >= settings().gemTarget).max(java.util.Map.Entry.comparingByValue()).ifPresent(e -> game.finish(Optional.of(e.getKey())));
+	}
+
+	// Assassins
+
+	private void tickAssassins() {
+		if (game.clock % 20 != 0) return;
+		for (Contestant c : game.fighters()) {
+			Contestant target = contestant(c.target);
+			if (target == null || target.lives <= 0 || game.player(target) == null) {
+				target = newTarget(c);
+				if (target == null) continue;
+			}
+			ServerPlayer player = game.player(c);
+			boolean near = target.in() && game.player(target).level() == player.level();
+			player.sendOverlayMessage(Component.literal("Your target: ").withStyle(ChatFormatting.GRAY).append(Component.literal(target.name).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
+				.append(Component.literal(near ? "  " + Math.round(player.distanceTo(game.player(target))) + " blocks away" : "").withStyle(ChatFormatting.GRAY)));
+		}
+	}
+
+	private Contestant newTarget(Contestant c) {
+		List<Contestant> choices = new ArrayList<>(game.contestants.values().stream().filter(o -> o.lives > 0 && o.against(c) && game.player(o) != null).toList());
+		if (choices.size() > 1) choices.removeIf(o -> o.id.equals(c.target));
+		if (choices.isEmpty()) return null;
+		Contestant target = choices.get(game.random().nextInt(choices.size()));
+		c.target = target.id;
+		game.player(c).sendSystemMessage(Component.literal("Your target is " + target.name).withStyle(ChatFormatting.RED));
+		return target;
+	}
+
+	/** Whether that was the right one. */
+	void onKill(Contestant killer, Contestant victim) {
+		if (settings().goal != Settings.Goal.ASSASSINS) return;
+		if (victim.id.equals(killer.target)) {
+			game.broadcast(Component.literal(killer.name + " got their target!").withStyle(ChatFormatting.GOLD));
+			newTarget(killer);
+			game.score(killer, 1);
+		} else if (game.player(killer) != null) {
+			game.player(killer).sendSystemMessage(Component.literal("That wasn't your target.").withStyle(ChatFormatting.GRAY));
+		}
+	}
+
+	// Hot potato
+
+	private void give(Contestant to, Contestant from) {
+		Contestant before = contestant(potato);
+		if (before != null && game.player(before) != null) {
+			take(game.player(before), "potato");
+			Game.setModifier(game.player(before), Attributes.MOVEMENT_SPEED, CARRY, 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			game.player(before).removeEffect(MobEffects.GLOWING);
+		}
+		potato = to.id;
+		potatoFrom = from == null ? null : from.id;
+		potatoSince = game.clock;
+		ServerPlayer player = game.player(to);
+		ItemStack hot = mark(new ItemStack(Items.BAKED_POTATO), "potato");
+		hot.set(DataComponents.ITEM_NAME, Component.literal("Hot potato").withStyle(ChatFormatting.RED));
+		player.getInventory().setItem(0, hot);
+		player.getInventory().setItem(HELMET, mark(new ItemStack(Items.TNT), "potato"));
+		Game.setModifier(player, Attributes.MOVEMENT_SPEED, CARRY, settings().potatoSpeed / 100.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		outline(player);
+		game.title(Component.empty(), Component.literal(to.name + " has the potato!").withStyle(ChatFormatting.RED), 20);
+		game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f);
+	}
+
+	/** Every hit counts, but nobody gets hurt by it. */
+	void onHit(Contestant by, Contestant victim) {
+		if (by == null || victim == null || !by.id.equals(potato) || !victim.in() || !by.against(victim) || game.clock - potatoSince < 10) return;
+		give(victim, by);
+	}
+
+	private void tickPotato() {
+		Contestant holder = contestant(potato);
+		if (holder == null || holder.lives <= 0 || game.player(holder) == null || !Game.fighting(holder, game.player(holder))) {
+			List<Contestant> fighters = game.fighters();
+			if (fighters.isEmpty()) return;
+			fuse = settings().fuseSeconds * 20;
+			give(fighters.get(game.random().nextInt(fighters.size())), null);
+			return;
+		}
+		ServerPlayer player = game.player(holder);
+		if (game.clock % 20 == 0) outline(player);
+		fuse--;
+		if (fuse > 0) {
+			if (fuse % 20 == 0 && fuse <= 100) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1 + (100 - fuse) / 100f);
+			if (game.clock % 4 == 0) player.level().sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 2.5, player.getZ(), 3, 0.1, 0.1, 0.1, 0.01);
+			return;
+		}
+		player.level().sendParticles(ParticleTypes.EXPLOSION_EMITTER, player.getX(), player.getY() + 1, player.getZ(), 1, 0, 0, 0, 0);
+		game.sound(SoundEvents.GENERIC_EXPLODE.value(), 1);
+		game.broadcast(Component.literal("Boom! " + holder.name + " had the potato").withStyle(ChatFormatting.RED));
+		Contestant from = contestant(potatoFrom);
+		take(player, "potato");
+		potato = null;
+		if (from != null && from.in() && game.player(from) != null) game.creditKill(game.player(from), holder);
+		player.hurtServer(player.level(), player.damageSources().genericKill(), Float.MAX_VALUE);
+	}
+
+	// Monsters
+
+	/** The next of the waves that come every few minutes, on top of what the round is about. */
+	void spawnWave() {
+		wave++;
+		int left = settings().maxMobs == Settings.NO_MOB_LIMIT ? Integer.MAX_VALUE : settings().maxMobs;
+		summon(Math.min(left, settings().waveSize + (wave - 1) * settings().waveGrowth));
+	}
+
+	private List<Mob> summon(int size) {
+		ServerLevel level = game.arenaLevel();
+		RandomSource random = game.random();
+		List<Vec3> spots = game.contestants.values().stream().map(c -> c.spot).filter(java.util.Objects::nonNull).toList();
+		List<Contestant> fighters = game.fighters();
+		List<Mob> mobs = new ArrayList<>();
+		if (spots.isEmpty() || fighters.isEmpty()) return mobs;
+		for (int i = 0; i < Math.min(size, 150); i++) {
+			// On a map, half of them come from anywhere. The starting spots are always safe to stand on.
+			BlockPos at = game.starts != null && random.nextBoolean() ? game.supplySpot(level) : BlockPos.containing(spots.get(random.nextInt(spots.size()))).offset(random.nextInt(3) - 1, 0, random.nextInt(3) - 1);
+			Mob mob = monster(random).spawn(level, at, EntitySpawnReason.EVENT);
+			if (mob == null) continue;
+			// Keeps them from burning in daylight.
+			if (mob.getType() == EntityTypes.SKELETON && mob.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
+				mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+				mob.setDropChance(EquipmentSlot.HEAD, 0);
+			}
+			mob.setTarget(game.player(fighters.get(random.nextInt(fighters.size()))));
+			mobs.add(mob);
+		}
+		game.title(Component.empty(), Component.literal("Monster wave " + wave + "!").withStyle(ChatFormatting.RED), 40);
+		game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f);
+		return mobs;
+	}
+
+	private EntityType<? extends Mob> monster(RandomSource random) {
+		return switch (settings().waveMonsters) {
+			case MIXED -> wave >= 3 && random.nextInt(4) == 0 ? EntityTypes.VINDICATOR : random.nextInt(3) == 0 ? EntityTypes.SPIDER : EntityTypes.HUSK;
+			case ZOMBIES -> EntityTypes.HUSK;
+			case SKELETONS -> EntityTypes.SKELETON;
+			case SPIDERS -> random.nextInt(4) == 0 ? EntityTypes.CAVE_SPIDER : EntityTypes.SPIDER;
+			case CREEPERS -> EntityTypes.CREEPER;
+			case ILLAGERS -> random.nextInt(3) == 0 ? EntityTypes.VINDICATOR : EntityTypes.PILLAGER;
+			case NETHER -> random.nextInt(4) == 0 ? EntityTypes.BLAZE : random.nextInt(5) == 0 ? EntityTypes.PIGLIN_BRUTE : EntityTypes.WITHER_SKELETON;
+		};
+	}
+
+	/** Whether the mob settings have nothing to say about this one. */
+	boolean isPartOfSiege(Mob mob) {
+		return summoning || monsters.contains(mob);
+	}
+
+	int monstersLeft() {
+		return monsters.size();
+	}
+
+	private void tickSiege() {
+		int before = monsters.size();
+		monsters.removeIf(mob -> !mob.isAlive() || mob.isRemoved());
+		if (game.starts != null) monsters.stream().filter(m -> m.getY() < game.center.getY() - MapBuilder.DEATH_DEPTH).toList().forEach(m -> m.hurtServer(game.arenaLevel(), m.damageSources().fellOutOfWorld(), Float.MAX_VALUE));
+		if (before > 0 && monsters.isEmpty()) {
+			if (wave >= settings().siegeWaves) {
+				game.finish(Optional.of(Contestant.Camp.DEFENDERS));
+				return;
+			}
+			nextWave = game.clock + settings().siegeBreak * 20;
+			game.title(Component.empty(), Component.literal("Wave " + wave + " beaten!").withStyle(ChatFormatting.GREEN), 40);
+			game.sound(SoundEvents.PLAYER_LEVELUP, 1);
+		}
+		if (monsters.isEmpty() && game.clock >= nextWave) {
+			wave++;
+			summoning = true;
+			try {
+				monsters.addAll(summon(settings().waveSize + (wave - 1) * settings().waveGrowth));
+			} finally {
+				summoning = false;
+			}
+			if (monsters.isEmpty()) {
+				wave--;
+				nextWave = game.clock + 40;
+			}
+		}
+		if (game.clock % 40 != 0) return;
+		List<Contestant> fighters = game.fighters();
+		if (fighters.isEmpty()) return;
+		for (Mob mob : monsters) {
+			// Nobody has to go looking for the last few, and none of them wander off.
+			if (monsters.size() <= 5) mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false));
+			if (mob.getTarget() == null) mob.setTarget(game.player(Collections.min(fighters, java.util.Comparator.comparingDouble(c -> game.player(c).distanceToSqr(mob)))));
+		}
+	}
+
+	// Whatever the goal
+
+	/** What the bar at the top says, or null when the goal has nothing special to say. */
+	String barText() {
+		return switch (settings().goal) {
+			case FLAG -> game.leaderText("Bring the other flag home");
+			case KINGS -> "Kill the other king";
+			case GEMS -> game.leaderText("Collect emeralds");
+			case ASSASSINS -> game.leaderText("Find your target");
+			case HOT_POTATO -> {
+				Contestant holder = contestant(potato);
+				yield holder == null ? "Hot potato" : holder.name + " has the potato: " + Math.max(0, (fuse + 19) / 20);
+			}
+			case SIEGE -> monsters.isEmpty() ? (wave == 0 ? "Get ready" : "Wave " + (wave + 1) + " in " + Math.max(0, (nextWave - game.clock + 19) / 20))
+				: "Wave " + wave + " of " + settings().siegeWaves + ": " + monsters.size() + (monsters.size() == 1 ? " monster left" : " monsters left");
+			default -> null;
+		};
+	}
+
+	float potatoProgress() {
+		return Math.clamp((float) fuse / (settings().fuseSeconds * 20), 0f, 1f);
+	}
+
+	/** Called while the player still has their items. */
+	void beforeDeath(Contestant c, ServerPlayer player) {
+		dropFlag(c);
+		int count = take(player, "gem");
+		if (count > 0) {
+			boolean lost = game.starts != null && player.getY() < game.center.getY() - 8 || player.getY() < player.level().getMinY();
+			dropGems(lost ? Vec3.atBottomCenterOf(game.supplySpot(game.arenaLevel())) : player.position(), count);
+		}
+		take(player, "potato");
+	}
+
+	/** Takes everything that belongs to the goal from players again. */
+	void end() {
+		for (Flag flag : flags) if (flag.carrier != null) giveBack(flag);
+		game.eachContestant((c, p) -> {
+			for (String mark : List.of("gem", "flag", "potato")) take(p, mark);
+		});
+		gems.stream().filter(ItemEntity::isAlive).forEach(ItemEntity::discard);
+		gems.clear();
+		flags.clear();
+		monsters.clear();
+		potato = null;
+	}
+
+	static void clearModifiers(ServerPlayer player) {
+		Game.setModifier(player, Attributes.MOVEMENT_SPEED, CARRY, 0, AttributeModifier.Operation.ADD_VALUE);
+	}
+}
