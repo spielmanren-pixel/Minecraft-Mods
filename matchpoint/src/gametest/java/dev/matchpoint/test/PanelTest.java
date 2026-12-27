@@ -180,8 +180,11 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(117, 27);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(3);
+		// Still scrolled down from pasting.
+		scroll(context, 20);
 		click(context, "Tournament");
 		context.waitTicks(3);
+		check(shows(context, "Map: Surprise me...") && !shows(context, "Map: Town..."), "A ready-made game replaces the one before");
 	}
 
 	private static void bans(ClientGameTestContext context) {
