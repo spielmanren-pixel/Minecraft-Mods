@@ -409,7 +409,6 @@ public final class Options {
 
 	/** What you change most: where the items come from, where to fight, and what's odd about it. */
 	private static final Page PLAY = new Page("Play", List.of(
-		new Section("Quick start", List.of(new Special("quick"))),
 		section("Items",
 			note("This goal hands out everything you need, so there is nothing to gather.").when(s -> !s.usesItems()),
 			choice("gatherMode", "Items from", Settings.GatherMode.values()).when(Settings::usesItems),
@@ -430,7 +429,7 @@ public final class Options {
 			number("voteMaps", "Maps to vote on", Unit.PLAIN, null, 2, 10, 1).help("Picked at random.").when(s -> s.map == ArenaMap.VOTE),
 			number("voteSeconds", "Time to vote", Unit.SECONDS, null, 5, 60, 5).then(300, 15).help("When there is gathering first, players vote while they gather.").when(s -> s.map == ArenaMap.VOTE && !s.gathering())),
 		section("Twists", twists()),
-		new Section("My setups", List.of(new Special("setups"))),
+		new Section("Quick start and my setups", List.of(new Special("quick"), new Special("setups"))),
 		new Section("This panel", List.of(new Special("key")))));
 
 	private static final Page WINNING = new Page("Winning", List.of(
