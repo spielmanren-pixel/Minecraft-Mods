@@ -167,6 +167,7 @@ public class Game {
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
 	private final Set<UUID> rematchVotes = new HashSet<>();
+	private boolean recheckRematch;
 	private boolean firstBlood;
 
 	public Game(MinecraftServer server) {
@@ -571,20 +572,30 @@ public class Game {
 	public String rematch(ServerPlayer player) {
 		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || !settings.rematch) return "There's nothing to play again right now.";
 		if (!rematchVotes.add(player.getUUID())) return "You already asked. Waiting for the others.";
+		checkRematch(player);
+		return null;
+	}
+
+	/** Starts the rematch once everyone here wants it. Also when the last one who didn't leaves. */
+	private void checkRematch(ServerPlayer by) {
+		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || rematchVotes.isEmpty()) return;
 		List<ServerPlayer> voters = rematchVoters();
 		long yes = voters.stream().filter(p -> rematchVotes.contains(p.getUUID())).count();
 		if (yes < voters.size()) {
+			if (by == null) return;
 			List<String> waiting = voters.stream().filter(p -> !rematchVotes.contains(p.getUUID())).map(ServerPlayer::getPlainTextName).toList();
-			broadcast(Component.literal(player.getPlainTextName() + " wants a rematch (" + yes + " of " + voters.size() + "). Waiting for " + String.join(", ", waiting)).withStyle(ChatFormatting.GRAY));
-			return null;
+			broadcast(Component.literal(by.getPlainTextName() + " wants a rematch (" + yes + " of " + voters.size() + "). Waiting for " + String.join(", ", waiting)).withStyle(ChatFormatting.GRAY));
+			return;
 		}
 		ServerPlayer starter = server.getPlayerList().getPlayer(host);
 		if (starter == null) starter = server.getPlayerList().getPlayers().stream().filter(this::mayControl).findFirst().orElse(null);
-		if (starter == null) return "The owner has to be here to play again.";
+		if (starter == null) {
+			broadcast(Component.literal("Everyone wants a rematch, but the owner has to be here to start it.").withStyle(ChatFormatting.GRAY));
+			return;
+		}
 		rematchVotes.clear();
 		broadcast(Component.literal("Rematch! Everyone wants to play again.").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-		start(starter, Settings.fromJson(chosenJson), player);
-		return null;
+		start(starter, Settings.fromJson(chosenJson), by == null ? starter : by);
 	}
 
 	// Team chat
@@ -2019,6 +2030,9 @@ public class Game {
 
 	public void onLeave(ServerPlayer player) {
 		owner.forget(player);
+		rematchVotes.remove(player.getUUID());
+		// They're still in the list until this returns, so look again next tick.
+		recheckRematch = true;
 		menus.forget(player);
 		bar.removePlayer(player);
 		clearModifiers(player);
@@ -2091,6 +2105,10 @@ public class Game {
 			return;
 		}
 		owner.tick();
+		if (recheckRematch) {
+			recheckRematch = false;
+			checkRematch(null);
+		}
 		if (!phase.running()) return;
 		if (paused) {
 			// Nobody drifts off or falls while the game is paused.

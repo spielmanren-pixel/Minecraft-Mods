@@ -29,6 +29,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.FlintAndSteelItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
@@ -110,9 +111,10 @@ public class Matchpoint implements ModInitializer {
 			// Clicking a chest opens it, unless sneaking, even with a block in hand.
 			boolean opens = level.getBlockEntity(hit.getBlockPos()) instanceof Container && !player.isShiftKeyDown();
 			if (opens) return refuse(player, Limit.OPEN);
-			return held instanceof BlockItem || held instanceof BucketItem ? refuse(player, Limit.BUILD) : refuse(player, null);
+			return held instanceof BlockItem || held instanceof BucketItem || held instanceof FlintAndSteelItem ? refuse(player, Limit.BUILD) : refuse(player, null);
 		});
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, null));
+		// Chest minecarts and boats with chests are containers too.
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, entity instanceof Container && !player.isShiftKeyDown() ? Limit.OPEN : null));
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> refuse(player, Limit.BUILD));
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, Limit.FIGHT));
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS);
