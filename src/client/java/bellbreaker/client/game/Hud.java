@@ -165,6 +165,8 @@ public final class Hud {
 	/** During a fight: a stroke for each wave, filled in as they come, and how many are left of this one. After it, that it is over. */
 	private static void tracker(GuiGraphicsExtractor g, Game game, int w, int h, float in) {
 		int left = game.foes.all.size() + game.foes.queued, n = game.foes.waves;
+		if (n > 0 && game.stage % 2 == 1 && game.foes.wave > 0 || game.stage == 7 && game.foes.boss != null) // it has to be read against the brightest part of the sky
+			g.fillGradient(0, 0, w, 44, alpha(0x120906, 0.6f * in), alpha(0x120906, 0));
 		if (n > 0 && game.stage % 2 == 1 && game.foes.wave > 0) {
 			for (int i = 0; i < n; i++) {
 				boolean now = i == game.foes.wave - 1;

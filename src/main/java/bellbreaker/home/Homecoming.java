@@ -306,7 +306,7 @@ public final class Homecoming {
 		if (ticks % 20 != 0) return;
 		for (ServerPlayer p : level.players()) {
 			compass(p, false);
-			if (siege == null || !siege.near(p, 96) && !fights(p)) wander(level, c, p);
+			if (siege == null || siege.fading == 0 && !siege.near(p, 96) && !fights(p)) wander(level, c, p);
 			if (siege == null && c.won < 3 && c.bells.size() == 3 && ticks % 280 == 0) {
 				// The next bell can be heard from far off, from where it hangs.
 				BlockPos b = c.bells.get(c.won);
