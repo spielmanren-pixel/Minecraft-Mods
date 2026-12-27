@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 public class MapTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		List<ArenaMap> maps = Arrays.stream(ArenaMap.values()).filter(m -> m != ArenaMap.MY_WORLD && m != ArenaMap.RANDOM && wanted(m.name())).toList();
+		List<ArenaMap> maps = Arrays.stream(ArenaMap.values()).filter(m -> m != ArenaMap.MY_WORLD && m != ArenaMap.RANDOM && m != ArenaMap.VOTE && wanted(m.name())).toList();
 		if (maps.isEmpty()) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();

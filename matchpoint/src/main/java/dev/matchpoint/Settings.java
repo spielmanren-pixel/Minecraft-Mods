@@ -37,7 +37,10 @@ public class Settings {
 	public enum Goal {
 		LAST_STANDING("Last one standing", "Run out of lives and you're out. The last player or team left wins."),
 		MOST_KILLS("Most kills", "You keep coming back. Most kills when time runs out wins."),
-		HILL("King of the hill", "You keep coming back. Hold the ring in the middle, alone or with your team, for long enough.");
+		HILL("King of the hill", "You keep coming back. Hold the ring in the middle, alone or with your team, for long enough."),
+		JUGGERNAUT("Juggernaut", "One player is huge, strong and always outlined. Kill them to take over. Be the juggernaut for long enough to win."),
+		ARMS_RACE("Arms race", "Everyone starts with the same weapon. Each kill gives you the next, worse one. Get a kill with the last one to win."),
+		INFECTION("Infection", "Someone starts infected. Whoever dies joins them. Survive until time runs out, or be the last to turn.");
 
 		public final String label;
 		public final String description;
@@ -45,6 +48,21 @@ public class Settings {
 		Goal(String label, String description) {
 			this.label = label;
 			this.description = description;
+		}
+
+		/** Won by collecting seconds. */
+		public boolean timed() {
+			return this == HILL || this == JUGGERNAUT;
+		}
+
+		/** Would never end without a time limit. */
+		public boolean needsTimeLimit() {
+			return this == MOST_KILLS || this == INFECTION;
+		}
+
+		/** The goal decides what you carry when you come back. */
+		public boolean ownGear() {
+			return this == ARMS_RACE || this == INFECTION;
 		}
 	}
 
@@ -183,6 +201,10 @@ public class Settings {
 	// Fight
 	public Goal goal = Goal.LAST_STANDING;
 	public int hillSeconds = 60;
+	/** How many weapons there are in an arms race. */
+	public int weapons = 8;
+	/** Seconds you watch before coming back. */
+	public int respawnSeconds = 0;
 	/** Instead of judging when time is up, close the border in on everyone. */
 	public boolean suddenDeath = true;
 	public Twist twist = Twist.NONE;
@@ -202,12 +224,24 @@ public class Settings {
 	public int graceSeconds = 0;
 	public int hearts = 10;
 	public int borderMinutes = 0;
+	/** How small the shrinking border gets, in blocks. */
+	public int borderSize = 10;
 	public Reveal reveal = Reveal.NEVER;
+	/** Everyone gets a compass that points at the nearest enemy. */
+	public boolean tracker = false;
 	/** Hearts given back for a kill. */
 	public int healOnKill = 0;
 	public KillItem killItem = KillItem.NONE;
 	/** Minutes between chests in the middle. 0 means none. */
 	public int supplyMinutes = 0;
+	public boolean supplyAnywhere = false;
+	/** Killing someone on a streak pays extra. */
+	public boolean bounty = false;
+	/** Killed players drop their head. */
+	public boolean trophies = false;
+	public boolean fireworks = true;
+	/** Player id to extra hearts, or fewer when negative. */
+	public Map<String, Integer> handicaps = new LinkedHashMap<>();
 	/** Player id to team number. Everyone else is spread evenly. */
 	public Map<String, Integer> teamPicks = new LinkedHashMap<>();
 
@@ -234,6 +268,8 @@ public class Settings {
 	public boolean hostileMobs = true;
 	public boolean passiveMobs = true;
 	public boolean mobGriefing = true;
+	/** Minutes between waves of monsters. 0 means none. */
+	public int waveMinutes = 0;
 
 	/** Player ids that watch instead of playing. */
 	public Set<String> spectators = new LinkedHashSet<>();
@@ -276,7 +312,7 @@ public class Settings {
 		Settings d = null;
 		if (gatherMode == null || listMode == null || difficulty == null || time == null || weather == null || items == null || spectators == null
 			|| map == null || mapSize == null || reveal == null || teamPicks == null || goal == null || matchMode == null || winBy == null || twist == null
-			|| afterDying == null || starterGear == null || killItem == null || loadout == null || loadoutPicks == null || loadouts == null) {
+			|| afterDying == null || starterGear == null || killItem == null || loadout == null || loadoutPicks == null || loadouts == null || handicaps == null) {
 			d = new Settings();
 		}
 		if (gatherMode == null) gatherMode = d.gatherMode;
@@ -296,6 +332,7 @@ public class Settings {
 		if (loadout == null) loadout = d.loadout;
 		if (loadoutPicks == null) loadoutPicks = d.loadoutPicks;
 		if (loadouts == null) loadouts = d.loadouts;
+		if (handicaps == null) handicaps = d.handicaps;
 		if (reveal == null) reveal = d.reveal;
 		if (teamPicks == null) teamPicks = d.teamPicks;
 		if (items == null) items = d.items;
@@ -307,10 +344,15 @@ public class Settings {
 		maxSameItem = Math.clamp(maxSameItem, 0, 10);
 		spacing = Math.clamp(spacing, 4, 200);
 		fightMinutes = Math.clamp(fightMinutes, 0, 60);
-		// A race for kills needs an end.
-		if (goal == Goal.MOST_KILLS && fightMinutes == 0) fightMinutes = 5;
+		if (goal.needsTimeLimit() && fightMinutes == 0) fightMinutes = 5;
 		hillSeconds = Math.clamp(hillSeconds, 10, 600);
 		matchTarget = Math.clamp(matchTarget, 2, 100);
+		weapons = Math.clamp(weapons, 3, 12);
+		respawnSeconds = Math.clamp(respawnSeconds, 0, 60);
+		borderSize = Math.clamp(borderSize, 4, 100);
+		waveMinutes = Math.clamp(waveMinutes, 0, 10);
+		handicaps.values().removeIf(h -> h == null || h == 0);
+		handicaps.replaceAll((id, h) -> Math.clamp(h, -5, 10));
 		breakSeconds = Math.clamp(breakSeconds, 3, 60);
 		healOnKill = Math.clamp(healOnKill, 0, 20);
 		supplyMinutes = Math.clamp(supplyMinutes, 0, 10);
@@ -328,6 +370,16 @@ public class Settings {
 		return goal != Goal.LAST_STANDING;
 	}
 
+	/** Players bring items of their own. In an arms race the goal hands out everything. */
+	public boolean usesItems() {
+		return goal != Goal.ARMS_RACE;
+	}
+
+	/** Players choose their own items first. */
+	public boolean gathering() {
+		return usesItems() && gatherMode.picking();
+	}
+
 	/** A complete game in one click. */
 	public enum Preset {
 		CLASSIC("Classic", "3 minutes to gather anything you like, then last one standing."),
@@ -337,7 +389,11 @@ public class Settings {
 		CHAOS("Chaos", "Truly random items, a random map and a random twist every round. 3 lives, supply drops."),
 		KILL_RACE("Kill race", "Iron gear and 5 minutes. You keep coming back, and most kills wins."),
 		HILL("King of hill", "Iron gear on Lava Bridges. Hold the middle for a minute to win."),
-		TOURNAMENT("Tournament", "5 rounds on random maps. Points for placing well and for kills.");
+		TOURNAMENT("Tournament", "5 rounds on random maps. Points for placing well and for kills."),
+		ARMS_RACE("Arms race", "No gathering. Every kill gives you the next weapon. First through all 8 wins."),
+		INFECTION("Infection", "Iron gear in a town. Whoever dies joins the infected. Survive for 5 minutes."),
+		JUGGERNAUT("Juggernaut", "Iron gear. Kill the juggernaut to become it. A minute as the juggernaut wins."),
+		MIX("Mix it up", "Goal, map, twist and items all picked at random. Click again for another mix.");
 
 		public final String label;
 		public final String description;
@@ -360,6 +416,7 @@ public class Settings {
 		s.teamPicks = teamPicks;
 		s.loadout = loadout;
 		s.loadoutPicks = loadoutPicks;
+		s.handicaps = handicaps;
 		switch (preset) {
 			case CLASSIC -> {
 			}
@@ -419,8 +476,45 @@ public class Settings {
 				s.reveal = Reveal.LAST_TWO;
 				s.underdog = true;
 			}
+			case ARMS_RACE -> {
+				s.goal = Goal.ARMS_RACE;
+				s.map = ArenaMap.COLOSSEUM;
+				s.building = false;
+			}
+			case INFECTION -> {
+				s.goal = Goal.INFECTION;
+				s.gatherSeconds = 30;
+				s.starterGear = StarterGear.IRON;
+				s.fightMinutes = 5;
+				s.map = ArenaMap.TOWN;
+				s.building = false;
+			}
+			case JUGGERNAUT -> {
+				s.goal = Goal.JUGGERNAUT;
+				s.gatherSeconds = 30;
+				s.starterGear = StarterGear.IRON;
+				s.map = ArenaMap.VOLCANO;
+			}
+			case MIX -> {
+				java.util.Random random = new java.util.Random();
+				s.goal = Goal.values()[random.nextInt(Goal.values().length)];
+				s.map = ArenaMap.BUILT.get(random.nextInt(ArenaMap.BUILT.size()));
+				s.twist = Twist.REAL.get(random.nextInt(Twist.REAL.size()));
+				s.gatherMode = random.nextBoolean() ? GatherMode.RANDOM : GatherMode.TIMER;
+				s.gatherSeconds = 60;
+				s.starterGear = StarterGear.IRON;
+				s.fightMinutes = 5;
+			}
 		}
 		return s;
+	}
+
+	/** Who plays, teams and so on depend on who is here today, not on a saved setup. */
+	public static void keepPeople(Settings from, Settings to) {
+		to.spectators = from.spectators;
+		to.teamPicks = from.teamPicks;
+		to.loadoutPicks = from.loadoutPicks;
+		to.handicaps = from.handicaps;
 	}
 
 	/** Splits seconds the way people say them: 45s, 3 min, 2:30. */

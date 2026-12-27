@@ -70,7 +70,7 @@ public class ModesTest implements FabricClientGameTest {
 		}
 	}
 
-	private static void reset(TestServerContext server) {
+	static void reset(TestServerContext server) {
 		action(server, "reset", null);
 		waitFor(server, Phase.IDLE, 1200);
 	}
@@ -83,7 +83,7 @@ public class ModesTest implements FabricClientGameTest {
 		return loadout;
 	}
 
-	private static Settings withLoadouts(TestServerContext server) {
+	static Settings withLoadouts(TestServerContext server) {
 		Settings settings = new Settings();
 		settings.gatherMode = Settings.GatherMode.LOADOUT;
 		settings.spacing = 12;
@@ -133,7 +133,8 @@ public class ModesTest implements FabricClientGameTest {
 
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
 		for (Twist twist : Twist.values()) {
-			if (twist == Twist.NONE) continue;
+			// The newer ones are in ExtrasTest.
+			if (twist == Twist.NONE || twist.ordinal() > Twist.SWAP.ordinal()) continue;
 			Settings settings = withLoadouts(server);
 			settings.twist = twist;
 			settings.noCooldown = twist == Twist.SPEED;
@@ -236,7 +237,7 @@ public class ModesTest implements FabricClientGameTest {
 	}
 
 	/** Clicks Respawn for a friend. */
-	private static void respawn(TestServerContext server, ClientGameTestContext context, String name) {
+	static void respawn(TestServerContext server, ClientGameTestContext context, String name) {
 		server.runOnServer(s -> {
 			ServerPlayer p = friend(s, name);
 			p.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));

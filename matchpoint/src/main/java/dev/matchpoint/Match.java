@@ -83,8 +83,13 @@ class Match {
 			.sorted(Comparator.comparingInt((Map.Entry<Object, Stats> e) -> -score(e.getKey())).thenComparing(e -> e.getValue().name)).toList();
 	}
 
+	/** Time alive counts in steps of 10 seconds. */
+	private int target() {
+		return rules.winBy == Settings.WinBy.SURVIVAL ? rules.matchTarget * 10 : rules.matchTarget;
+	}
+
 	String label() {
-		if (rules.matchMode == Settings.MatchMode.FIRST_TO) return "First to " + scoreText(rules.matchTarget);
+		if (rules.matchMode == Settings.MatchMode.FIRST_TO) return "First to " + scoreText(target());
 		return round > rules.matchTarget ? "Tiebreaker" : "Round " + round + " of " + rules.matchTarget;
 	}
 
@@ -93,7 +98,7 @@ class Match {
 		List<Map.Entry<Object, Stats>> standings = standings();
 		if (standings.isEmpty()) return List.of();
 		int best = score(standings.getFirst().getKey());
-		boolean over = rules.matchMode == Settings.MatchMode.ROUNDS ? round >= rules.matchTarget : best >= rules.matchTarget;
+		boolean over = rules.matchMode == Settings.MatchMode.ROUNDS ? round >= rules.matchTarget : best >= target();
 		if (!over) return List.of();
 		List<String> top = standings.stream().filter(e -> score(e.getKey()) == best).map(e -> e.getValue().name).toList();
 		if (top.size() > 1 && extra < MAX_EXTRA) {

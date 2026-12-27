@@ -104,6 +104,16 @@ public class Matchpoint implements ModInitializer {
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
 			}))));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("mapvote")
+			.then(Commands.argument("number", IntegerArgument.integer(1, 100)).executes(c -> {
+				String problem = game == null ? null : game.vote(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "number"));
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("records").executes(c -> {
+			if (game != null) game.tellRecords(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("ready").executes(c -> {
 			String problem = game == null ? null : game.markReady(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));

@@ -18,9 +18,14 @@ public enum Twist {
 	REACH("Long arms", "Hit players from much further away.", Map.of(Attributes.ENTITY_INTERACTION_RANGE, 1.0)),
 	KNOCKBACK("Big knockback", "Every hit sends people flying.", Map.of()),
 	VAMPIRE("Vampires", "Hurting someone heals you for half of it.", Map.of()),
-	SWAP("Musical chairs", "Everyone swaps places every 45 seconds.", Map.of());
+	SWAP("Musical chairs", "Everyone swaps places every 45 seconds.", Map.of()),
+	GLASS("Glass hearts", "Everyone has just one heart.", Map.of()),
+	GHOSTS("Ghosts", "Sneak to turn invisible. Armor and held items still show.", Map.of()),
+	TNT_RAIN("TNT rain", "Lit TNT keeps falling near everyone. Don't stand still.", Map.of()),
+	LUCKY("Lucky dip", "Everyone gets a random item every 30 seconds.", Map.of()),
+	BLACKOUT("Blackout", "Darkness closes in on everyone.", Map.of());
 
-	static final List<Twist> REAL = List.of(MOON, SPEED, TINY, GIANT, HEAVY, REACH, KNOCKBACK, VAMPIRE, SWAP);
+	static final List<Twist> REAL = List.of(MOON, SPEED, TINY, GIANT, HEAVY, REACH, KNOCKBACK, VAMPIRE, SWAP, GLASS, GHOSTS, TNT_RAIN, LUCKY, BLACKOUT);
 
 	public final String label;
 	public final String description;

@@ -63,3 +63,15 @@ not tracked.
 - **Outline players** can flash three times every minute, or show only the leader.
 - **Also new:** twists, sudden death, starter gear, what you keep after dying, rewards per kill, an extra heart for whoever is behind, no hit cooldown, health under names, lightning, no building.
 - Everything uses vanilla effects, attributes, chat and scoreboards, so friends still need nothing installed.
+
+## Version 1.3
+
+- **Goals:** juggernaut, arms race and infection, all in Winning. An arms race hands out its own items, so the item settings disappear. Infection makes its own two sides, so teams don't apply.
+- **Lists:** goal, map and twist open a list that explains every choice, since there are too many to click through.
+- **Play:** four more ready-made games, one of them random. Maps can be voted on in chat while gathering, or for 20 seconds when there is no gathering. Setups can be copied and pasted as text, without who plays, teams, handicaps or loadouts.
+- **Maps:** Town, Mushrooms and Volcano.
+- **Rules:** five more twists, a tracker compass, how small the border gets and where supplies land. The last two only show when they apply.
+- **Players:** handicaps, bounties, dropped heads, and records kept in the world's folder. Reset leaves the records alone.
+- **World:** monster waves that count towards the mob limit.
+- A wait before coming back, for every goal where you do.
+- Still vanilla only for friends: compasses, heads, boss bar, chat and scoreboard teams.

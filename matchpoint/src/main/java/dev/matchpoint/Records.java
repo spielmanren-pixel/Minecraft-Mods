@@ -1,0 +1,78 @@
+package dev.matchpoint;
+
+import com.google.gson.JsonParseException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** How everyone has done in this world, over all rounds. Reset doesn't touch it. */
+class Records {
+	static class Entry {
+		String name = "";
+		int wins;
+		int rounds;
+		int kills;
+		int deaths;
+		int bestStreak;
+	}
+
+	private static class Data {
+		Map<String, Entry> players = new LinkedHashMap<>();
+	}
+
+	private final Path file;
+	private Data data = new Data();
+
+	Records(Path file) {
+		this.file = file;
+		try {
+			if (!Files.exists(file)) return;
+			Data saved = Settings.GSON.fromJson(Files.readString(file), Data.class);
+			if (saved != null && saved.players != null) data = saved;
+			data.players.values().removeIf(e -> e == null || e.name == null);
+		} catch (IOException | JsonParseException e) {
+			Matchpoint.LOGGER.warn("Could not read {}", file, e);
+		}
+	}
+
+	void add(String id, String name, boolean won, int kills, int deaths, int streak) {
+		Entry e = data.players.computeIfAbsent(id, i -> new Entry());
+		e.name = name;
+		e.rounds++;
+		if (won) e.wins++;
+		e.kills += kills;
+		e.deaths += deaths;
+		e.bestStreak = Math.max(e.bestStreak, streak);
+	}
+
+	/** Best first, in words. */
+	List<String> lines() {
+		return data.players.values().stream()
+			.sorted(Comparator.comparingInt((Entry e) -> -e.wins).thenComparingInt(e -> -e.kills).thenComparing(e -> e.name)).limit(8)
+			.map(e -> e.name + ": " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak).toList();
+	}
+
+	private static String count(int n, String what) {
+		return n + " " + what + (n == 1 ? "" : "s");
+	}
+
+	void clear() {
+		data = new Data();
+		save();
+	}
+
+	void save() {
+		try {
+			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+			Files.writeString(temp, Settings.GSON.toJson(data));
+			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			Matchpoint.LOGGER.warn("Could not save {}", file, e);
+		}
+	}
+}

@@ -43,6 +43,7 @@ public class PanelTest implements FabricClientGameTest {
 			context.waitTicks(25);
 			setups(context);
 			tabs(context);
+			lists(context);
 			bans(context);
 			loadouts(context, server);
 		}
@@ -134,6 +135,53 @@ public class PanelTest implements FabricClientGameTest {
 		context.takeScreenshot("tab-players-teams");
 		tab(context, 4, "rules");
 		tab(context, 5, "world");
+	}
+
+	/** Settings with many choices open a list instead of making you click through them all. */
+	private static void lists(ClientGameTestContext context) {
+		tab(context, 1, "winning-again");
+		click(context, "Goal: Last one standing...");
+		context.waitTicks(3);
+		context.takeScreenshot("list-goals");
+		// The fifth row: arms race.
+		context.getInput().setCursorPos(300, 48 + 64 * 4 + 20);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(3);
+		context.takeScreenshot("winning-arms-race");
+		check(shows(context, "Goal: Arms race...") && shows(context, "Weapons: 8"), "Picking from a list works and shows what belongs to it");
+		context.getInput().setCursorPos(117, 27);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(3);
+		context.takeScreenshot("play-arms-race");
+		check(!shows(context, "Items from: Timer"), "An arms race has no item settings");
+		click(context, "Infection");
+		context.waitTicks(3);
+		tab(context, 3, "players-infection");
+		click(context, "Handicaps: OFF");
+		scroll(context, -20);
+		context.takeScreenshot("players-more");
+		check(shows(context, "Friend1: 0 hearts"), "Handicaps show a slider for each player");
+		tab(context, 0, "play-infection");
+		scroll(context, -20);
+		click(context, "Copy setup as text");
+		scroll(context, 20);
+		click(context, "Classic");
+		context.waitTicks(3);
+		scroll(context, -20);
+		click(context, "Paste setup");
+		context.waitTicks(3);
+		check(shows(context, "Map: Town..."), "A copied setup can be pasted");
+		tab(context, 4, "rules-again");
+		click(context, "Twist: None...");
+		context.waitTicks(3);
+		context.takeScreenshot("list-twists");
+		context.runOnClient(c -> c.gui.screen().onClose());
+		context.waitTicks(3);
+		context.getInput().setCursorPos(117, 27);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(3);
+		click(context, "Tournament");
+		context.waitTicks(3);
 	}
 
 	private static void bans(ClientGameTestContext context) {

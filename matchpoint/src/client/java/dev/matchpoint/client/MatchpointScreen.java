@@ -58,6 +58,7 @@ public class MatchpointScreen extends Screen {
 	private int ticks;
 	private String playersShown = "";
 	private boolean refreshOnRelease;
+	private boolean showHandicaps;
 
 	private Button go;
 	private Button middle;
@@ -182,14 +183,12 @@ public class MatchpointScreen extends Screen {
 	private void playPage(Rows rows) {
 		rows.label("Pick a game");
 		Settings.Preset[] presets = Settings.Preset.values();
-		Settings.Preset current = null;
 		String now = s().toJson();
 		for (int i = 0; i < presets.length; i += 4) {
 			LinearLayout row = LinearLayout.horizontal().spacing(4);
 			for (int j = i; j < Math.min(i + 4, presets.length); j++) {
 				Settings.Preset preset = presets[j];
 				boolean active = s().withPreset(preset).toJson().equals(now);
-				if (active) current = preset;
 				row.addChild(Button.builder(Component.literal(preset.label).withStyle(active ? ChatFormatting.GREEN : ChatFormatting.WHITE), b -> {
 					MatchpointClient.use(s().withPreset(preset));
 					refresh();
@@ -197,58 +196,80 @@ public class MatchpointScreen extends Screen {
 			}
 			rows.wide(row);
 		}
-		rows.note(current != null ? current.description : "Your own mix. Save it at the bottom of this page to use it again.");
 
 		rows.label("Items and map");
-		rows.add(cycle("Items from", List.of(Settings.GatherMode.values()), s().gatherMode, m -> m.label, m -> switch (m) {
-			case TIMER -> "Everyone grabs as much as they can before time runs out.";
-			case ITEM_LIMIT -> "Everyone picks a set number of items. Starts once everyone is ready.";
-			case LOADOUT -> "No gathering. Everyone gets a loadout you made in the Items tab.";
-			case KIT -> "No gathering. Everyone gets a copy of what you're carrying right now. Playing again uses the same kit, so reset first to change it.";
-			case RANDOM -> "No gathering. Completely random: every allowed item is just as likely.";
-		}, m -> {
-			s().gatherMode = m;
-			if (m == Settings.GatherMode.LOADOUT) loadoutsShown = true;
-			refresh();
-		}));
-		switch (s().gatherMode) {
-			case TIMER -> rows.add(slider(10, 900, 10, s().gatherSeconds, v -> "Time: " + Settings.duration(v), v -> s().gatherSeconds = v, "How long everyone has to grab items. You can add a minute while they gather."));
-			case ITEM_LIMIT -> {
-				rows.add(slider(1, 41, 1, s().itemSlots, v -> "Items each: " + v, v -> s().itemSlots = v, "How many inventory slots each player may fill. A full stack counts as one."));
-				rows.add(slider(0, 600, 30, s().limitSeconds, v -> "Time cap: " + (v == 0 ? "Off" : Settings.duration(v)), v -> s().limitSeconds = v, "Start anyway after this long, even if someone isn't ready."));
-			}
-			case LOADOUT -> rows.add(loadoutChoice(COLUMN));
-			case KIT -> {
-			}
-			case RANDOM -> {
-				rows.add(slider(1, 36, 1, s().randomItems, v -> "Items each: " + v, v -> s().randomItems = v, "How many random stacks everyone gets."));
-				rows.add(toggle("Same loot for all", s().sameLoot, v -> s().sameLoot = v, "On: everyone gets the same random items. Off: pure luck."));
-			}
-		}
-		AbstractWidget gear = cycle("Starter gear", List.of(Settings.StarterGear.values()), s().starterGear, g -> g.label, g -> switch (g) {
-			case NONE -> "Only what players got for themselves.";
-			case FOOD -> "Everyone also gets 16 steak when the fight starts.";
-			case IRON -> "Everyone also gets iron armor, a sword, a shield, a bow and food. Never replaces armor they already wear.";
-			case DIAMOND -> "Everyone also gets diamond armor, a sword, a shield, a bow and food. Never replaces armor they already wear.";
-		}, g -> s().starterGear = g);
-		// Next to the item settings when there's a gap, so the map settings always start a new line.
-		boolean gap = s().gatherMode != Settings.GatherMode.TIMER && s().gatherMode != Settings.GatherMode.LOADOUT;
-		if (gap) rows.add(gear);
-		rows.add(cycle("Map", List.of(ArenaMap.values()), s().map, m -> m.label, m -> m.description, m -> {
-			s().map = m;
-			refresh();
-		}));
-		if (s().map == ArenaMap.MY_WORLD) {
-			rows.add(slider(4, 200, 4, s().spacing, v -> "Spacing: " + v + " blocks", v -> s().spacing = v, "How far each player starts from the next one."));
+		if (!s().usesItems()) {
+			rows.note("The arms race hands out the weapons, so there is nothing to gather.");
+			addMap(rows);
 		} else {
-			rows.add(cycle("Size", List.of(Settings.MapSize.values()), s().mapSize, m -> m.label, m -> m == Settings.MapSize.AUTO ? "Picks a size that fits the number of players." : m.radius * 2 + " blocks across. Players start evenly spaced around it.", m -> s().mapSize = m));
+			rows.add(cycle("Items from", List.of(Settings.GatherMode.values()), s().gatherMode, m -> m.label, m -> switch (m) {
+				case TIMER -> "Everyone grabs as much as they can before time runs out.";
+				case ITEM_LIMIT -> "Everyone picks a set number of items. Starts once everyone is ready.";
+				case LOADOUT -> "No gathering. Everyone gets a loadout you made in the Items tab.";
+				case KIT -> "No gathering. Everyone gets a copy of what you're carrying right now. Playing again uses the same kit, so reset first to change it.";
+				case RANDOM -> "No gathering. Completely random: every allowed item is just as likely.";
+			}, m -> {
+				s().gatherMode = m;
+				if (m == Settings.GatherMode.LOADOUT) loadoutsShown = true;
+				refresh();
+			}));
+			switch (s().gatherMode) {
+				case TIMER -> rows.add(slider(10, 900, 10, s().gatherSeconds, v -> "Time: " + Settings.duration(v), v -> s().gatherSeconds = v, "How long everyone has to grab items. You can add a minute while they gather."));
+				case ITEM_LIMIT -> {
+					rows.add(slider(1, 41, 1, s().itemSlots, v -> "Items each: " + v, v -> s().itemSlots = v, "How many inventory slots each player may fill. A full stack counts as one."));
+					rows.add(slider(0, 600, 30, s().limitSeconds, v -> "Time cap: " + (v == 0 ? "Off" : Settings.duration(v)), v -> s().limitSeconds = v, "Start anyway after this long, even if someone isn't ready."));
+				}
+				case LOADOUT -> rows.add(loadoutChoice(COLUMN));
+				case KIT -> {
+				}
+				case RANDOM -> {
+					rows.add(slider(1, 36, 1, s().randomItems, v -> "Items each: " + v, v -> s().randomItems = v, "How many random stacks everyone gets."));
+					rows.add(toggle("Same loot for all", s().sameLoot, v -> s().sameLoot = v, "On: everyone gets the same random items. Off: pure luck."));
+				}
+			}
+			AbstractWidget gear = cycle("Starter gear", List.of(Settings.StarterGear.values()), s().starterGear, g -> g.label, g -> switch (g) {
+				case NONE -> "Only what players got for themselves.";
+				case FOOD -> "Everyone also gets 16 steak when the fight starts.";
+				case IRON -> "Everyone also gets iron armor, a sword, a shield, a bow and food. Never replaces armor they already wear.";
+				case DIAMOND -> "Everyone also gets diamond armor, a sword, a shield, a bow and food. Never replaces armor they already wear.";
+			}, g -> s().starterGear = g);
+			// Next to the item settings when there's a gap, so the map settings always start a new line.
+			boolean gap = s().gatherMode != Settings.GatherMode.TIMER && s().gatherMode != Settings.GatherMode.LOADOUT;
+			if (gap) rows.add(gear);
+			addMap(rows);
+			if (!gap) rows.add(gear);
 		}
-		if (!gap) rows.add(gear);
 
 		rows.label("My setups");
 		LinearLayout own = LinearLayout.horizontal().spacing(3);
 		for (int i = 0; i < Setups.SLOTS; i++) own.addChild(setupButton(i));
 		rows.wide(own);
+		rows.add(Button.builder(Component.literal("Copy setup as text"), b -> {
+			Settings copy = Settings.fromJson(s().toJson());
+			Settings.keepPeople(new Settings(), copy);
+			minecraft.keyboardHandler.setClipboard(copy.toJson());
+			b.setMessage(Component.literal("Copied!"));
+		}).width(COLUMN).tooltip(tooltip("Puts everything you've chosen on the clipboard, to send to another host.")).build());
+		rows.add(Button.builder(Component.literal("Paste setup"), b -> {
+			String text = minecraft.keyboardHandler.getClipboard().trim();
+			if (!text.startsWith("{") || !text.contains("\"gatherMode\"")) {
+				b.setMessage(Component.literal("No setup on the clipboard"));
+				return;
+			}
+			Settings pasted = Settings.fromJson(text);
+			Settings.keepPeople(s(), pasted);
+			MatchpointClient.use(pasted);
+			refresh();
+		}).width(COLUMN).tooltip(tooltip("Use a setup someone sent you. Copy their text first. Loadouts aren't included.")).build());
+	}
+
+	private void addMap(Rows rows) {
+		rows.add(pick("Map", List.of(ArenaMap.values()), s().map, m -> m.label, m -> m.description, m -> s().map = m, COLUMN));
+		if (s().map == ArenaMap.MY_WORLD) {
+			rows.add(slider(4, 200, 4, s().spacing, v -> "Spacing: " + v + " blocks", v -> s().spacing = v, "How far each player starts from the next one."));
+		} else {
+			rows.add(cycle("Size", List.of(Settings.MapSize.values()), s().mapSize, m -> m.label, m -> m == Settings.MapSize.AUTO ? "Picks a size that fits the number of players." : m.radius * 2 + " blocks across. Players start evenly spaced around it.", m -> s().mapSize = m));
+		}
 	}
 
 	/** Which loadout everyone gets. Used on the Play tab and next to the loadouts themselves. */
@@ -284,9 +305,7 @@ public class MatchpointScreen extends Screen {
 				Setups.save(slot, s());
 			} else {
 				// Who plays depends on who is here today, not on the setup.
-				saved.spectators = s().spectators;
-				saved.teamPicks = s().teamPicks;
-				saved.loadoutPicks = s().loadoutPicks;
+				Settings.keepPeople(s(), saved);
 				MatchpointClient.use(saved);
 			}
 			refresh();
@@ -296,10 +315,9 @@ public class MatchpointScreen extends Screen {
 
 	private void winningPage(Rows rows) {
 		rows.label("How to win a round");
-		rows.wide(cycle("Goal", List.of(Settings.Goal.values()), s().goal, g -> g.label, g -> null, g -> {
+		rows.wide(pick("Goal", List.of(Settings.Goal.values()), s().goal, g -> g.label, g -> g.description, g -> {
 			s().goal = g;
 			s().clamp();
-			refresh();
 		}, FULL));
 		rows.note(s().goal.description);
 		if (s().goal == Settings.Goal.LAST_STANDING) {
@@ -309,10 +327,13 @@ public class MatchpointScreen extends Screen {
 				if (changed) refreshSoon();
 			}, "How many times you can die before you're out."));
 		}
-		if (s().goal == Settings.Goal.HILL) {
-			rows.add(slider(10, 300, 5, s().hillSeconds, v -> "Hold it for: " + Settings.duration(v), v -> s().hillSeconds = v, "Time adds up, so you can leave and come back. It only counts while no enemy is in the ring."));
+		if (s().goal.timed()) {
+			boolean hill = s().goal == Settings.Goal.HILL;
+			rows.add(slider(10, 300, 5, s().hillSeconds, v -> (hill ? "Hold it for: " : "Be it for: ") + Settings.duration(v), v -> s().hillSeconds = v,
+				hill ? "Time adds up, so you can leave and come back. It only counts while no enemy is in the ring." : "Time adds up over the round. The juggernaut has 10 extra hearts and hits harder."));
 		}
-		boolean needsTime = s().goal == Settings.Goal.MOST_KILLS;
+		if (s().goal == Settings.Goal.ARMS_RACE) rows.add(slider(3, 12, 1, s().weapons, v -> "Weapons: " + v, v -> s().weapons = v, "How many kills it takes to win, each with the next weapon."));
+		boolean needsTime = s().goal.needsTimeLimit();
 		rows.add(slider(needsTime ? 1 : 0, 60, 1, s().fightMinutes, v -> "Time limit: " + (v == 0 ? "None" : v + " min"), v -> {
 			boolean changed = (v > 0) != (s().fightMinutes > 0);
 			s().fightMinutes = v;
@@ -321,12 +342,15 @@ public class MatchpointScreen extends Screen {
 		if (s().goal == Settings.Goal.LAST_STANDING && s().fightMinutes > 0) {
 			rows.add(toggle("Sudden death", s().suddenDeath, v -> s().suddenDeath = v, "When time is up, everyone is outlined, healing stops and the border closes in. Off: most lives wins, then most health."));
 		}
-		if (s().endless() || s().lives > 1) {
+		if ((s().endless() || s().lives > 1) && !s().goal.ownGear()) {
 			rows.add(cycle("When you die", List.of(Settings.AfterDying.values()), s().afterDying, a -> a.label, a -> switch (a) {
 				case REFILL -> "You come back with everything you started the fight with. Nothing drops.";
 				case KEEP -> "You come back with what you had.";
 				case DROP -> "Your items drop, and you come back with only the starter gear.";
 			}, a -> s().afterDying = a));
+		}
+		if (s().endless() || s().lives > 1) {
+			rows.add(slider(0, 30, 1, s().respawnSeconds, v -> "Come back after: " + (v == 0 ? "No wait" : v + "s"), v -> s().respawnSeconds = v, "How long you watch before you're back in. You're safe for 3 seconds after that."));
 		}
 
 		rows.label("How to win the match");
@@ -355,7 +379,7 @@ public class MatchpointScreen extends Screen {
 
 	private void rulesPage(Rows rows) {
 		rows.label("Make it exciting");
-		rows.add(cycle("Twist", List.of(Twist.values()), s().twist, t -> t.label, t -> t.description, t -> s().twist = t));
+		rows.add(pick("Twist", List.of(Twist.values()), s().twist, t -> t.label, t -> t.description, t -> s().twist = t, COLUMN));
 		rows.add(cycle("Outline players", List.of(Settings.Reveal.values()), s().reveal, r -> r.label, r -> switch (r) {
 			case NEVER -> "Nobody can be seen through walls.";
 			case FLASHING -> "Every minute, everyone flashes three times and can be seen through walls. Then they're hidden again.";
@@ -363,8 +387,19 @@ public class MatchpointScreen extends Screen {
 			case LEADER -> "Whoever is winning is outlined through walls. Get them!";
 			case ALWAYS -> "Everyone is always outlined through walls.";
 		}, r -> s().reveal = r));
-		rows.add(slider(0, 20, 1, s().borderMinutes, v -> "Shrinking border: " + (v == 0 ? "Off" : v + " min"), v -> s().borderMinutes = v, "The world border closes in over this long, forcing everyone together."));
-		rows.add(slider(0, 10, 1, s().supplyMinutes, v -> "Supply drops: " + (v == 0 ? "Off" : "every " + v + " min"), v -> s().supplyMinutes = v, "A chest with useful items appears in the middle. Good for getting people to meet."));
+		rows.add(slider(0, 20, 1, s().borderMinutes, v -> "Shrinking border: " + (v == 0 ? "Off" : v + " min"), v -> {
+			boolean changed = (v > 0) != (s().borderMinutes > 0);
+			s().borderMinutes = v;
+			if (changed) refreshSoon();
+		}, "The world border closes in over this long, forcing everyone together."));
+		rows.add(slider(0, 10, 1, s().supplyMinutes, v -> "Supply drops: " + (v == 0 ? "Off" : "every " + v + " min"), v -> {
+			boolean changed = (v > 0) != (s().supplyMinutes > 0);
+			s().supplyMinutes = v;
+			if (changed) refreshSoon();
+		}, "A chest with useful items appears. Good for getting people to meet."));
+		if (s().borderMinutes > 0) rows.add(slider(4, 60, 2, s().borderSize, v -> "Shrinks to: " + v + " blocks", v -> s().borderSize = v, "How wide the last bit of ground is."));
+		if (s().supplyMinutes > 0) rows.add(cycle("Drops land", List.of(false, true), s().supplyAnywhere, v -> v ? "Anywhere" : "In the middle", v -> "Chat tells everyone the exact spot.", v -> s().supplyAnywhere = v));
+		rows.add(toggle("Tracker compass", s().tracker, v -> s().tracker = v, "Everyone gets a compass that points at the nearest enemy. Hold it to see who it is and how far."));
 		rows.label("Combat");
 		rows.add(toggle("PvP", s().pvp, v -> s().pvp = v, "Whether players can hurt each other at all."));
 		rows.add(toggle("No hit cooldown", s().noCooldown, v -> s().noCooldown = v, "Every hit is at full strength, however fast you click. Like old Minecraft PvP."));
@@ -380,6 +415,7 @@ public class MatchpointScreen extends Screen {
 		rows.add(toggle("Show health", s().showHealth, v -> s().showHealth = v, "Everyone's health under their name."));
 		rows.add(toggle("Locator bar", s().locatorBar, v -> s().locatorBar = v, "Shows where other players are above the hotbar."));
 		rows.add(toggle("Lightning on death", s().lightning, v -> s().lightning = v, "Harmless lightning strikes where someone dies."));
+		rows.add(toggle("Fireworks for winners", s().fireworks, v -> s().fireworks = v, "They can't hurt anyone."));
 	}
 
 	private void worldPage(Rows rows) {
@@ -394,15 +430,24 @@ public class MatchpointScreen extends Screen {
 		rows.label("Mobs");
 		rows.wide(slider(0, Settings.NO_MOB_LIMIT, 1, s().maxMobs, v -> "Most mobs at once: " + (v == Settings.NO_MOB_LIMIT ? "No limit" : v == 0 ? "None" : v), v -> s().maxMobs = v,
 			"Extra mobs disappear during the round. Pets and named mobs are always left alone, and Reset brings the rest back.", FULL));
-		rows.add(toggle("Hostile mobs", s().hostileMobs, v -> s().hostileMobs = v, "Zombies, creepers and friends."));
+		rows.add(toggle("Hostile mobs", s().hostileMobs, v -> {
+			s().hostileMobs = v;
+			refresh();
+		}, "Zombies, creepers and friends."));
 		rows.add(toggle("Peaceful mobs", s().passiveMobs, v -> s().passiveMobs = v, "Cows, villagers, fish and so on."));
-		rows.add(cycle("Difficulty", List.of(Settings.Difficulty.values()), s().difficulty, MatchpointScreen::nice, d -> null, d -> s().difficulty = d));
+		rows.add(cycle("Difficulty", List.of(Settings.Difficulty.values()), s().difficulty, MatchpointScreen::nice, d -> null, d -> {
+			s().difficulty = d;
+			refresh();
+		}));
 		rows.add(toggle("Mobs break blocks", s().mobGriefing, v -> s().mobGriefing = v, "Creeper holes, endermen moving blocks and so on."));
+		if (s().hostileMobs && s().maxMobs > 0 && s().difficulty != Settings.Difficulty.PEACEFUL) {
+			rows.add(slider(0, 10, 1, s().waveMinutes, v -> "Monster waves: " + (v == 0 ? "Off" : "every " + v + " min"), v -> s().waveMinutes = v, "Groups of monsters attack, and every wave is bigger. Also fun on your own. Counts towards the mob limit."));
+		}
 		rows.label("Blocks");
 		rows.add(toggle("Fire spreads", s().fireSpread, v -> s().fireSpread = v, null));
 		rows.add(toggle("TNT explodes", s().tntExplodes, v -> s().tntExplodes = v, null));
 		rows.label("Putting things back");
-		if (s().gatherMode.picking()) {
+		if (s().gathering()) {
 			rows.add(toggle("Undo building", s().cleanBeforeFight, v -> s().cleanBeforeFight = v, "Removes anything placed, broken or dropped while gathering before the fight starts."));
 		}
 		rows.add(toggle("Reset between rounds", s().autoReset, v -> s().autoReset = v, "Puts the world back by itself when you press Go again."));
@@ -410,16 +455,18 @@ public class MatchpointScreen extends Screen {
 	}
 
 	private void playersPage(Rows rows) {
-		playersShown = MatchpointClient.state.players.toString();
+		playersShown = MatchpointClient.state.players.toString() + MatchpointClient.state.records;
+		boolean noTeams = s().goal == Settings.Goal.INFECTION;
+		int teams = noTeams ? 0 : s().teams;
 		rows.label("Who's playing");
 		List<Integer> choices = new ArrayList<>(List.of(PLAYING));
-		for (int i = 0; i < s().teams; i++) choices.add(i);
+		for (int i = 0; i < teams; i++) choices.add(i);
 		choices.add(WATCHING);
-		boolean loadouts = s().gatherMode == Settings.GatherMode.LOADOUT && !Loadouts.all().isEmpty();
+		boolean loadouts = s().usesItems() && s().gatherMode == Settings.GatherMode.LOADOUT && !Loadouts.all().isEmpty();
 		for (State.PlayerInfo player : MatchpointClient.state.players) {
 			int pick = s().teamPicks.getOrDefault(player.id(), PLAYING);
-			int now = s().spectators.contains(player.id()) ? WATCHING : pick < s().teams ? pick : PLAYING;
-			rows.add(cycle(player.name(), choices, now, i -> i == WATCHING ? "Watching" : i == PLAYING ? s().teams > 0 ? "Any team" : "Playing" : Game.TEAM_NAMES.get(i), i -> null, i -> {
+			int now = s().spectators.contains(player.id()) ? WATCHING : pick < teams ? pick : PLAYING;
+			rows.add(cycle(player.name(), choices, now, i -> i == WATCHING ? "Watching" : i == PLAYING ? teams > 0 ? "Any team" : "Playing" : Game.TEAM_NAMES.get(i), i -> null, i -> {
 				if (i == WATCHING) s().spectators.add(player.id());
 				else s().spectators.remove(player.id());
 				if (i >= 0) s().teamPicks.put(player.id(), i);
@@ -436,21 +483,53 @@ public class MatchpointScreen extends Screen {
 		}
 		if (MatchpointClient.state.players.size() < 2) rows.note("Open your world to LAN so friends can join. They don't need this mod.");
 		rows.label("Teams");
-		rows.add(cycle("Teams", List.of(0, 2, 3, 4), s().teams, n -> n == 0 ? "Off" : n + " teams", n -> "Teams are made at random, as even as possible. Choose someone's team above.", n -> {
-			s().teams = n;
-			refresh();
-		}));
-		if (s().teams > 0) {
-			rows.add(toggle("Friendly fire", s().friendlyFire, v -> s().friendlyFire = v, "Whether teammates can hurt each other."));
-			if (s().matchMode != Settings.MatchMode.SINGLE) {
-				rows.add(toggle("New teams each round", s().newTeams, v -> s().newTeams = v, "On: teams are mixed every round and everyone scores for themselves. Off: teams stay together and score together."));
+		if (noTeams) {
+			rows.note("Infection makes its own teams: survivors and infected.");
+		} else {
+			rows.add(cycle("Teams", List.of(0, 2, 3, 4), s().teams, n -> n == 0 ? "Off" : n + " teams", n -> "Teams are made at random, as even as possible. Choose someone's team above.", n -> {
+				s().teams = n;
+				refresh();
+			}));
+			if (s().teams > 0) {
+				rows.add(toggle("Friendly fire", s().friendlyFire, v -> s().friendlyFire = v, "Whether teammates can hurt each other."));
+				if (s().matchMode != Settings.MatchMode.SINGLE) {
+					rows.add(toggle("New teams each round", s().newTeams, v -> s().newTeams = v, "On: teams are mixed every round and everyone scores for themselves. Off: teams stay together and score together."));
+				}
 			}
 		}
 		rows.label("Everyone");
 		rows.add(slider(1, 40, 1, s().hearts, v -> "Hearts: " + v, v -> s().hearts = v, "Everyone's maximum health. Normal is 10."));
+		boolean handicaps = showHandicaps || !s().handicaps.isEmpty();
+		rows.add(toggle("Handicaps", handicaps, v -> {
+			showHandicaps = v;
+			if (!v) s().handicaps.clear();
+			refresh();
+		}, "Give weaker players more hearts, or strong ones fewer. Turning this off clears them."));
+		if (handicaps) {
+			for (State.PlayerInfo player : MatchpointClient.state.players) {
+				rows.add(slider(-5, 10, 1, s().handicaps.getOrDefault(player.id(), 0), v -> player.name() + ": " + (v > 0 ? "+" : "") + v + (Math.abs(v) == 1 ? " heart" : " hearts"), v -> {
+					if (v == 0) s().handicaps.remove(player.id());
+					else s().handicaps.put(player.id(), v);
+				}, null));
+			}
+		}
 		rows.label("Reward for a kill");
 		rows.add(slider(0, 20, 1, s().healOnKill, v -> "Heal: " + (v == 0 ? "Off" : v + (v == 1 ? " heart" : " hearts")), v -> s().healOnKill = v, "Winning one fight won't leave you helpless in the next."));
 		rows.add(cycle("Item", List.of(Settings.KillItem.values()), s().killItem, k -> k.label, k -> null, k -> s().killItem = k));
+		rows.add(toggle("Bounties", s().bounty, v -> s().bounty = v, "Kill someone who is on a streak of 3 or more to get 2 golden apples."));
+		rows.add(toggle("Drop heads", s().trophies, v -> s().trophies = v, "Killed players drop their head, as a trophy."));
+		rows.label("Records in this world");
+		List<String> records = MatchpointClient.state.records;
+		if (records.isEmpty()) {
+			rows.note("Wins and kills are kept here once you've finished a round. Friends can see them with /records.");
+			return;
+		}
+		records.forEach(rows::note);
+		rows.add(Button.builder(Component.literal("Clear records"), b -> {
+			// Asking twice is enough for something this small.
+			if (b.getMessage().getString().equals("Click again to clear")) MatchpointClient.send("clearRecords", "");
+			else b.setMessage(Component.literal("Click again to clear"));
+		}).width(COLUMN).build());
 	}
 
 	/** The Items tab fills the whole area, so its two halves lay themselves out. */
@@ -677,7 +756,7 @@ public class MatchpointScreen extends Screen {
 	}
 
 	private boolean nothingAllowed() {
-		return s().gatherMode != Settings.GatherMode.LOADOUT && s().gatherMode != Settings.GatherMode.KIT && s().listMode == Settings.ListMode.ONLY_ALLOW && s().items.isEmpty();
+		return s().usesItems() && s().gatherMode != Settings.GatherMode.LOADOUT && s().gatherMode != Settings.GatherMode.KIT && s().listMode == Settings.ListMode.ONLY_ALLOW && s().items.isEmpty();
 	}
 
 	private void updateGrid() {
@@ -770,6 +849,16 @@ public class MatchpointScreen extends Screen {
 			});
 	}
 
+	/** Opens a list with an explanation for every choice. */
+	private <T> AbstractWidget pick(String label, List<T> values, T value, Function<T, String> name, Function<T, String> help, Consumer<T> onChange, int width) {
+		return Button.builder(Component.literal(label + ": " + name.apply(value) + "..."), b -> {
+			minecraft.gui.setScreen(new ChoiceScreen<>(this, label, values, value, name, help, v -> {
+				onChange.accept(v);
+				refresh();
+			}));
+		}).width(width).tooltip(tooltip(help.apply(value))).build();
+	}
+
 	private AbstractWidget slider(int min, int max, int step, int value, IntFunction<String> text, IntConsumer onChange, String help) {
 		return slider(min, max, step, value, text, onChange, help, COLUMN);
 	}
@@ -800,7 +889,7 @@ public class MatchpointScreen extends Screen {
 			return;
 		}
 		Settings sent = Settings.fromJson(s().toJson());
-		if (sent.gatherMode == Settings.GatherMode.LOADOUT) sent.loadouts = Loadouts.all();
+		if (sent.usesItems() && sent.gatherMode == Settings.GatherMode.LOADOUT) sent.loadouts = Loadouts.all();
 		MatchpointClient.send(action, sent.toJson());
 	}
 
@@ -827,7 +916,7 @@ public class MatchpointScreen extends Screen {
 		if (go == null) return;
 		State state = MatchpointClient.state;
 		boolean busy = state.phase.running() || state.phase == Phase.RESTORING;
-		boolean noLoadout = s().gatherMode == Settings.GatherMode.LOADOUT && Loadouts.all().isEmpty();
+		boolean noLoadout = s().usesItems() && s().gatherMode == Settings.GatherMode.LOADOUT && Loadouts.all().isEmpty();
 		boolean fighting = state.phase == Phase.FIGHT;
 		go.active = state.canExtend || fighting || !busy && !nothingAllowed() && !noLoadout;
 		go.setTooltip(tooltip(state.canExtend ? "Give everyone one more minute." : fighting ? "Freeze everything while someone takes a break." : busy ? null
@@ -854,7 +943,7 @@ public class MatchpointScreen extends Screen {
 
 	/** The choices that matter most, in one line. */
 	private static String rules(Settings s) {
-		String gather = switch (s.gatherMode) {
+		String gather = !s.usesItems() ? "no gathering" : switch (s.gatherMode) {
 			case TIMER -> Settings.duration(s.gatherSeconds) + " to gather";
 			case ITEM_LIMIT -> s.itemSlots + " items each";
 			case LOADOUT -> "loadouts";
@@ -865,6 +954,9 @@ public class MatchpointScreen extends Screen {
 			case LAST_STANDING -> s.lives == 1 ? "last one standing" : s.lives + " lives";
 			case MOST_KILLS -> "most kills";
 			case HILL -> "king of the hill";
+			case JUGGERNAUT -> "juggernaut";
+			case ARMS_RACE -> "arms race";
+			case INFECTION -> "infection";
 		};
 		String match = switch (s.matchMode) {
 			case SINGLE -> "";
@@ -877,7 +969,7 @@ public class MatchpointScreen extends Screen {
 	@Override
 	public void tick() {
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
-		String players = MatchpointClient.state.players.toString();
+		String players = MatchpointClient.state.players.toString() + MatchpointClient.state.records;
 		if (selectedTab() == PLAYERS_TAB && !players.equals(playersShown)) refresh();
 		updateFooter();
 	}

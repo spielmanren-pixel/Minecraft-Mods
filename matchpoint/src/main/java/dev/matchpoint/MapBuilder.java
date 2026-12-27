@@ -7,11 +7,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -53,7 +55,10 @@ final class MapBuilder {
 			case JUNGLE -> jungle();
 			case MAZE -> maze();
 			case CANYON -> canyon();
-			case MY_WORLD, RANDOM -> throw new IllegalArgumentException(map + " has nothing to build");
+			case TOWN -> town();
+			case MUSHROOMS -> mushrooms();
+			case VOLCANO -> volcano();
+			case MY_WORLD, RANDOM, VOTE -> throw new IllegalArgumentException(map + " has nothing to build");
 		}
 		this.placing = plan.long2ObjectEntrySet().fastIterator();
 	}
@@ -248,6 +253,97 @@ final class MapBuilder {
 		scatter(40, 1, 0, radius, p -> set(p, Blocks.DEAD_BUSH));
 		startPads(2, Blocks.SMOOTH_RED_SANDSTONE);
 		wall(-4, 9, r -> pick(Blocks.TERRACOTTA, Blocks.DYED_TERRACOTTA.orange(), Blocks.DYED_TERRACOTTA.red()));
+	}
+
+	/** Houses on a loose grid, with streets between them. */
+	private void town() {
+		floor(0, (dx, dz, d) -> d < 6 ? Blocks.POLISHED_ANDESITE : pick(Blocks.COBBLESTONE, Blocks.STONE, Blocks.GRAVEL, Blocks.ANDESITE), Blocks.STONE);
+		for (int x = -radius; x <= radius; x += 12) {
+			for (int z = -radius; z <= radius; z += 12) {
+				BlockPos at = center.offset(x + 6 + random.nextInt(3) - 1, 0, z + 6 + random.nextInt(3) - 1);
+				double d = Math.hypot(at.getX() - center.getX(), at.getZ() - center.getZ());
+				if (d > 9 && d < radius - 5 && isClear(at, 7)) house(at, random.nextInt(4) > 0);
+			}
+		}
+		for (BlockPos pos : BlockPos.betweenClosed(-1, 0, -1, 1, 0, 1)) set(center.offset(pos), pos.getX() == 0 && pos.getZ() == 0 ? Blocks.CHISELED_STONE_BRICKS : Blocks.STONE_BRICK_SLAB);
+		scatter(60, 3, 7, radius, p -> {
+			if (p.getY() == center.getY()) set(p, pick(Blocks.HAY_BLOCK, Blocks.BARREL, Blocks.OAK_LEAVES, Blocks.LANTERN));
+		});
+		startPads(1, Blocks.POLISHED_ANDESITE);
+		wall(-4, 8, r -> r.nextInt(4) == 0 ? Blocks.CRACKED_STONE_BRICKS : Blocks.STONE_BRICKS);
+	}
+
+	/** Seven by seven, open on three sides, with steps up to the second floor. */
+	private void house(BlockPos at, boolean tall) {
+		Block walls = pick(Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.BRICKS, Blocks.DYED_TERRACOTTA.white());
+		int top = tall ? 9 : 4;
+		for (BlockPos pos : BlockPos.betweenClosed(-3, 0, -3, 3, top, 3)) {
+			int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+			boolean edgeX = Math.abs(x) == 3, edgeZ = Math.abs(z) == 3;
+			boolean ceiling = y == 4 || y == 9;
+			if (edgeX && edgeZ) {
+				set(at.offset(pos), Blocks.SPRUCE_LOG);
+			} else if (ceiling) {
+				// The gap above the steps.
+				if (tall && y == 4 && z == -2 && x >= -1 && x <= 1) continue;
+				set(at.offset(pos), Blocks.SPRUCE_PLANKS);
+			} else if (edgeX || edgeZ) {
+				int along = edgeX ? z : x;
+				boolean door = y < 2 && along == 0 && z != -3;
+				boolean window = y > 4 && (y == 6 || y == 7) && Math.abs(along) <= 1;
+				if (!door && !window) set(at.offset(pos), y == 1 && Math.abs(along) == 2 && z != -3 ? Blocks.GLASS : walls);
+			} else if (tall && y < 4 && z == -2 && x >= -2 && x <= 1 && y <= x + 2) {
+				set(at.offset(pos), Blocks.STONE_BRICKS);
+			}
+		}
+		set(at.offset(2, 0, -1), Blocks.LANTERN);
+	}
+
+	/** Ladders up the stems, slime to land on. */
+	private void mushrooms() {
+		floor(2, (dx, dz, d) -> pick(Blocks.MYCELIUM, Blocks.MYCELIUM, Blocks.MYCELIUM, Blocks.PODZOL), Blocks.DIRT);
+		mushroom(center, 6, 5, Blocks.RED_MUSHROOM_BLOCK);
+		int count = radius * radius / 90;
+		List<BlockPos> placed = new ArrayList<>(List.of(center));
+		for (int attempt = 0; attempt < count * 8 && placed.size() <= count; attempt++) {
+			BlockPos at = around(random.nextDouble() * Math.TAU, 8 + random.nextDouble() * (radius - 14));
+			if (!isClear(at, 7) || placed.stream().anyMatch(p -> p.closerThan(at, 8))) continue;
+			placed.add(at);
+			mushroom(at, 5 + random.nextInt(7), 2 + random.nextInt(3), random.nextBoolean() ? Blocks.RED_MUSHROOM_BLOCK : Blocks.BROWN_MUSHROOM_BLOCK);
+		}
+		scatter(60, 3, 3, radius, ground -> {
+			if (ground.getY() > center.getY() + 3 || !at(ground.above()).isAir()) return;
+			for (BlockPos pos : BlockPos.betweenClosed(0, -1, 0, 1, -1, 1)) if (planned(ground.offset(pos)) && !planned(ground.offset(pos).above())) set(ground.offset(pos), Blocks.SLIME_BLOCK);
+		});
+		scatter(14, 2, 0, radius, p -> set(p, pick(Blocks.RED_MUSHROOM, Blocks.BROWN_MUSHROOM)));
+		startPads(1, Blocks.MYCELIUM);
+		wall(-4, 9, r -> r.nextInt(4) == 0 ? Blocks.RED_MUSHROOM_BLOCK : Blocks.MUSHROOM_STEM);
+	}
+
+	private void mushroom(BlockPos foot, int height, int cap, Block block) {
+		BlockPos ladder = foot.north();
+		pillar(foot, Blocks.MUSHROOM_STEM, height);
+		for (BlockPos pos : BlockPos.betweenClosed(-cap, height, -cap, cap, height, cap)) {
+			if (pos.getX() * pos.getX() + pos.getZ() * pos.getZ() <= cap * cap + 1) set(foot.offset(pos), block);
+		}
+		for (int y = 0; y <= height; y++) plan.put(ladder.above(y).asLong(), Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH));
+	}
+
+	/** A cone you can walk up, with a lava ring around a small island on top. */
+	private void volcano() {
+		int top = Math.min(9, radius / 5 + 3);
+		disc(radius, (dx, dz, d) -> {
+			int height = d < 6 ? top : Math.max(0, (int) Math.round(top - (d - 6) * 0.75));
+			for (int y = -4; y < height - 1; y++) set(dx, y, dz, Blocks.BASALT);
+			double streak = Math.sin(Math.atan2(dz, dx) * 5 + d / 6);
+			set(dx, height - 1, dz, height > 0 && streak > 0.92 ? Blocks.MAGMA_BLOCK : pick(Blocks.BLACKSTONE, Blocks.BLACKSTONE, Blocks.BASALT, Blocks.TUFF));
+			if (d > 2.5 && d < 4.5) set(dx, height - 1, dz, Blocks.LAVA);
+			if (d <= 2.5) set(dx, height - 1, dz, Blocks.OBSIDIAN);
+		});
+		scatter(70, 3, 6 + top, radius, p -> boulder(p, Blocks.BLACKSTONE));
+		scatter(150, 3, 6 + top, radius, p -> pillar(p, Blocks.POLISHED_BASALT, 3 + random.nextInt(4)));
+		startPads(2, Blocks.POLISHED_BLACKSTONE);
+		wall(-4, 9, r -> r.nextInt(5) == 0 ? Blocks.MAGMA_BLOCK : Blocks.BLACKSTONE);
 	}
 
 	// Ground and walls

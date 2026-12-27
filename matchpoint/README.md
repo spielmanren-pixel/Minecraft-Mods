@@ -20,7 +20,7 @@ On a dedicated server, put both jars on the server. Operators who also have the 
 
 1. **Go!** saves everyone's items, empties inventories and gives everyone time to gather.
 2. Everyone is moved to evenly spaced spots. 3, 2, 1, GO! Everyone is now in survival.
-3. Win the round: be the last one standing, get the most kills, or hold the hill.
+3. Win the round: be the last one standing, get the most kills, survive the infected, or one of the other goals.
 4. **Reset** puts back blocks, chests, mobs, rules, positions and inventories. **Play again** resets and starts over with the same settings.
 
 **+1 minute** gives everyone more time while gathering. **Pause** freezes the whole fight.
@@ -29,12 +29,12 @@ On a dedicated server, put both jars on the server. Operators who also have the 
 
 | Tab | What's in it |
 | --- | --- |
-| Play | Eight quick setups, how people get items, starter gear, the map, and three slots for your own setups |
+| Play | Twelve ready-made games, how people get items, starter gear, the map, and your own setups to save or share as text |
 | Winning | How to win a round, lives, time limit, sudden death, and how to win the whole match |
 | Items | **Banned items**: ban whole groups by name or single items. **Loadouts**: make kits for everyone to use |
-| Players | Who plays or watches, teams, a loadout per player, hearts, rewards for kills |
-| Rules | Twists, outlines, shrinking border, supply drops, PvP, damage, what's on screen |
-| World | Time, weather, mobs, difficulty, fire and TNT, what Reset puts back |
+| Players | Who plays or watches, teams, a loadout per player, hearts, handicaps, rewards for kills, all-time records |
+| Rules | Twists, outlines, shrinking border, supply drops, tracker compass, PvP, damage, what's on screen |
+| World | Time, weather, mobs, monster waves, difficulty, fire and TNT, what Reset puts back |
 
 Hover over any setting for an explanation. Your settings are remembered.
 
@@ -45,8 +45,26 @@ Hover over any setting for an explanation. Your settings are remembered.
 | Last one standing | Run out of lives and you're out |
 | Most kills | You keep coming back. Most kills when time is up |
 | King of the hill | You keep coming back. Hold the ring in the middle long enough |
+| Juggernaut | One player is huge and strong. Kill them to take over, and be it long enough |
+| Arms race | Every kill gives you the next, worse weapon. Get a kill with the last one |
+| Infection | Whoever dies joins the infected. Survive until time runs out, or be the last to turn |
 
 A match can be one round, a set number of rounds, or first to a score. The winner is decided by round wins, kills, points, time survived or damage dealt. The next round starts by itself, and a tie means an extra round.
+
+## Twists
+
+Pick one in **Rules**, or let Surprise choose a new one every round: moon jumps, super speed, tiny players, giants, vampires, swapping places, glass hearts, ghosts, TNT rain, lucky dip, blackout and more. The list explains each one.
+
+## Commands for friends
+
+These work without the mod.
+
+| Command | What it does |
+| --- | --- |
+| `/ready` | Done gathering |
+| `/loadout` | Choose a loadout, when the host lets everyone pick |
+| `/mapvote` | Vote for a map. Clicking one in chat does the same |
+| `/records` | Wins, kills and best streaks in this world |
 
 ## Loadouts
 
@@ -68,6 +86,10 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 | Jungle | Trees and bushes. Sneak and ambush |
 | Maze | Tight corridors and blind corners |
 | Canyon | Tall mesas with ramps. High ground and bows |
+| Town | Two-floor houses around a square. Room to room, or shoot from windows |
+| Mushrooms | Climb giant mushrooms, jump down onto slime |
+| Volcano | A steep climb to a crater full of lava |
+| Players vote | Everyone votes between four random maps |
 | Surprise me | A different one of these every round |
 
 ## Good to know

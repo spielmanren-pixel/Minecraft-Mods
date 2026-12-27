@@ -19,6 +19,9 @@ public class State {
 	public boolean nextRound;
 	public List<PlayerInfo> players = new ArrayList<>();
 
+	/** All-time results in this world, one line per player. */
+	public List<String> records = new ArrayList<>();
+
 	public record PlayerInfo(String id, String name) {
 	}
 }
