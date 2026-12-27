@@ -92,19 +92,19 @@ public class ExtrasTest implements FabricClientGameTest {
 		settings.spacing = 12;
 		// None of these may get in the way: the goal decides the items.
 		settings.gatherMode = Settings.GatherMode.LOADOUT;
-		settings.items.add("minecraft:diamond_sword");
+		settings.items.add("minecraft:netherite_sword");
 		settings.noEnchantments = true;
 		fight(context, server, settings);
-		server.runOnServer(s -> EVERYONE.forEach(n -> check(weapon(s, n).is(Items.DIAMOND_SWORD) && friend(s, n).getInventory().getItem(38).is(Items.CHAINMAIL_CHESTPLATE), n + " starts the arms race with the first weapon")));
+		server.runOnServer(s -> EVERYONE.forEach(n -> check(weapon(s, n).is(Items.NETHERITE_SWORD) && friend(s, n).getInventory().getItem(38).is(Items.CHAINMAIL_CHESTPLATE), n + " starts the arms race with the first weapon")));
 		slay(server, "Friend1", "Friend2");
 		respawn(server, context, "Friend1");
-		server.runOnServer(s -> check(weapon(s, "Friend2").is(Items.STONE_SWORD) && weapon(s, "Friend1").is(Items.DIAMOND_SWORD), "A kill gives the next weapon, dying doesn't take one away"));
+		server.runOnServer(s -> check(weapon(s, "Friend2").is(Items.COPPER_SWORD) && weapon(s, "Friend1").is(Items.NETHERITE_SWORD), "A kill gives the next weapon, dying doesn't take one away"));
 		server.runOnServer(s -> friend(s, "Friend2").getInventory().clearContent());
 		context.waitTicks(25);
-		server.runOnServer(s -> check(weapon(s, "Friend2").is(Items.STONE_SWORD), "Nobody can lose their weapon"));
+		server.runOnServer(s -> check(weapon(s, "Friend2").is(Items.COPPER_SWORD), "Nobody can lose their weapon"));
 		context.takeScreenshot("arms-race");
 		slay(server, "Friend3", "Friend2");
-		check(server.computeOnServer(s -> weapon(s, "Friend2").is(Items.WOODEN_HOE)), "The last weapon is a wooden hoe");
+		check(server.computeOnServer(s -> weapon(s, "Friend2").is(Items.STICK)), "The last weapon is a stick");
 		slay(server, "Player0", "Friend2");
 		waitFor(server, Phase.ENDED, 10);
 		context.waitTicks(10);
@@ -209,6 +209,7 @@ public class ExtrasTest implements FabricClientGameTest {
 		settings.fightMinutes = 1;
 		settings.respawnSeconds = 3;
 		settings.bounty = true;
+		settings.useHandicaps = true;
 		settings.trophies = true;
 		settings.supplyMinutes = 1;
 		server.runOnServer(s -> {
@@ -249,7 +250,7 @@ public class ExtrasTest implements FabricClientGameTest {
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
 		for (Twist twist : List.of(Twist.GLASS, Twist.GHOSTS, Twist.TNT_RAIN, Twist.LUCKY, Twist.BLACKOUT)) {
 			Settings settings = withLoadouts(server);
-			settings.twist = twist;
+			settings.twists.add(twist);
 			settings.supplyMinutes = 1;
 			settings.supplyAnywhere = true;
 			fight(context, server, settings);

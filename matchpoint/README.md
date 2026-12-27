@@ -10,7 +10,7 @@ Only the host needs the mod. Friends can join with plain Minecraft.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 or newer for Minecraft 26.4.1.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and the Matchpoint jar in your `mods` folder.
-3. Open a world, press Esc, and click the small **M** button beside **Options**, or just press **K** (you can change the key in Controls).
+3. Open a world, press Esc, and click the small **M** button beside **Options**, or just press **K** (you can change the key at the bottom of the Play tab).
 
 Updating from Scramble, the old name? Delete the old Scramble jar. Your settings and any round you haven't reset yet carry over.
 
@@ -29,31 +29,50 @@ On a dedicated server, put both jars on the server. Operators who also have the 
 
 | Tab | What's in it |
 | --- | --- |
-| Play | Twelve ready-made games, how people get items, starter gear, the map, and your own setups to save or share as text |
-| Winning | How to win a round, lives, time limit, sudden death, and how to win the whole match |
+| Play | How people get items, starter gear, the map, twists, your own setups to save or share as text, and the key that opens this menu |
+| Winning | The goal and its details, lives, time limit, sudden death, and how to win the whole match |
 | Items | **Banned items**: ban whole groups by name or single items. **Loadouts**: make kits for everyone to use |
-| Players | Who plays or watches, teams, a loadout per player, hearts, handicaps, rewards for kills, all-time records |
-| Rules | Twists, outlines, shrinking border, supply drops, tracker compass, PvP, damage, what's on screen |
+| Players | Who plays or watches, teams, hearts, handicaps, rewards for kills, bounties, help for whoever is behind, all-time records |
+| Rules | The start, outlines, shrinking border, supply drops, tracker compass, PvP, damage, what's on screen |
 | World | Time, weather, mobs, monster waves, difficulty, fire and TNT, what Reset puts back |
+| Owner | Only for you: what friends may do, your own gear, and power over players |
 
-Hover over any setting for an explanation. Your settings are remembered.
+Details only show up once you turn on what they belong to. Hover over any setting for an explanation, and right-click a slider to type an exact number. Your settings are remembered.
+
+A saved setup or copied text holds every single choice in every tab, loadouts included.
+
+## The Owner tab
+
+Nobody else can see or use this, and the server refuses anyone who tries. In a world you host, that means only you. On a dedicated server it's every operator with the mod.
+
+- **Friends can use the menu**: friends get a menu of their own, also without the mod. They open it with `/matchpoint` or the Quick Actions key (G). You decide for each person whether they can change settings and start games, whether everyone shares your settings or has their own, and whether a friend's game has to wait for your OK.
+- **My own gear**: save gear for yourself, as strong as you like, and get all of it with one click. **Make OP gear** fills it for you, and **Enchant all** goes up to level 255. It stays saved in every world until you delete it, and it's never part of a setup you share.
+- **Power over a player**: bring them to you, go to them, heal, freeze, protect, let fly, give an extra life, empty their items, take them out of the round or put them back in, kick.
+- **Power over everyone**: the same for all at once, plus a message on everyone's screen, and during a fight a supply drop, monsters, swapping places, sudden death, or ending the round.
 
 ## Winning
 
 | Goal | How to win the round |
 | --- | --- |
 | Last one standing | Run out of lives and you're out |
-| Most kills | You keep coming back. Most kills when time is up |
-| King of the hill | You keep coming back. Hold the ring in the middle long enough |
+| Most kills | You keep coming back. Most kills when time is up, or first to a number |
+| King of the hill | You keep coming back. Hold the ring long enough. It can move around |
+| Capture the flag | Teams. Bring the other team's flag to your own base |
+| Protect the king | Teams. You keep coming back for as long as your king lives |
+| Emerald rush | Carry enough emeralds. Die and you drop them all |
+| Assassins | Everyone has a secret target, and only that kill counts |
 | Juggernaut | One player is huge and strong. Kill them to take over, and be it long enough |
+| Hot potato | Hit someone to pass it on. Whoever holds it when time runs out is out |
 | Arms race | Every kill gives you the next, worse weapon. Get a kill with the last one |
 | Infection | Whoever dies joins the infected. Survive until time runs out, or be the last to turn |
+| Monster siege | Everyone together against waves of monsters. Also good on your own |
+| Surprise me | A different one every round |
 
 A match can be one round, a set number of rounds, or first to a score. The winner is decided by round wins, kills, points, time survived or damage dealt. The next round starts by itself, and a tie means an extra round.
 
 ## Twists
 
-Pick one in **Rules**, or let Surprise choose a new one every round: moon jumps, super speed, tiny players, giants, vampires, swapping places, glass hearts, ghosts, TNT rain, lucky dip, blackout and more. The list explains each one.
+Pick as many as you like in **Play > Twists**. There are 29: moon jumps, super speed, giants, bouncy ground, fire fists, mirror, anvils from the sky, thunderstorms, potion roulette and more. Most have a slider for how strong they are or how often they happen. **Surprise twists** adds random ones every round.
 
 ## Commands for friends
 
@@ -61,6 +80,7 @@ These work without the mod.
 
 | Command | What it does |
 | --- | --- |
+| `/matchpoint` | Opens the menu, when the owner turned it on for you |
 | `/ready` | Done gathering |
 | `/loadout` | Choose a loadout, when the host lets everyone pick |
 | `/mapvote` | Vote for a map. Clicking one in chat does the same |
@@ -74,7 +94,7 @@ Everyone can get the same one, a random one each round, or choose for themselves
 
 ## Maps
 
-Every map is round, has a border and comes in small (48 blocks across), medium (80) and large (128). Auto picks one that fits the number of players. They are built in the sky above you and removed by Reset.
+Every map is round, has a border and comes in small (48 blocks across), medium (80) and large (128), or any size you set. Auto picks one that fits the number of players. They are built in the sky above you and removed by Reset.
 
 | Map | How it plays |
 | --- | --- |
@@ -89,7 +109,7 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 | Town | Two-floor houses around a square. Room to room, or shoot from windows |
 | Mushrooms | Climb giant mushrooms, jump down onto slime |
 | Volcano | A steep climb to a crater full of lava |
-| Players vote | Everyone votes between four random maps |
+| Players vote | Everyone votes between a few random maps |
 | Surprise me | A different one of these every round |
 
 ## Good to know

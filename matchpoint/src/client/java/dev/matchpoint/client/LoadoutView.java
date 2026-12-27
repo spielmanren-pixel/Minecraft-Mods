@@ -23,26 +23,32 @@ class LoadoutView extends AbstractWidget {
 	static final int WIDTH = CELL * 11 + 8;
 	static final int HEIGHT = CELL * 4 + 4;
 
+	private final Loadouts from;
 	private final Loadout loadout;
 	private final List<ItemStack> items;
 	/** Where the next item goes, or -1 to pick a fitting slot. */
 	private int selected = -1;
 
-	LoadoutView(Loadout loadout) {
+	LoadoutView(Loadouts from, Loadout loadout) {
 		super(0, 0, WIDTH, HEIGHT, Component.literal("Loadout"));
+		this.from = from;
 		this.loadout = loadout;
 		this.items = loadout == null ? List.of() : new ArrayList<>(loadout.read(Minecraft.getInstance().level.registryAccess()));
 	}
 
 	private void save() {
 		loadout.write(items, Minecraft.getInstance().level.registryAccess());
-		Loadouts.save();
+		from.save();
 	}
 
 	void copy(List<ItemStack> from) {
 		for (int i = 0; i < Loadout.SLOTS; i++) items.set(i, i < from.size() ? from.get(i).copy() : ItemStack.EMPTY);
 		selected = -1;
 		save();
+	}
+
+	List<ItemStack> items() {
+		return items;
 	}
 
 	void add(ItemStack stack) {

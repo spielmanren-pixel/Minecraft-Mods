@@ -43,7 +43,7 @@ class Match {
 	}
 
 	boolean byTeam() {
-		return rules.teams > 0 && !rules.newTeams;
+		return rules.teamCount() > 0 && !rules.newTeams;
 	}
 
 	/** Whether these settings can carry on with this score. */

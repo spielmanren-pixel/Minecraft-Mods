@@ -87,6 +87,7 @@ public class Matchpoint implements ModInitializer {
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (game != null && entity instanceof ServerPlayer player) game.onDeath(player);
+			if (game != null && entity instanceof net.minecraft.world.entity.Mob mob && source.getEntity() instanceof ServerPlayer killer) game.onMobKilled(mob, killer);
 		});
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, player, alive) -> {
 			if (game != null && !alive) game.onRespawn(player);
@@ -114,11 +115,21 @@ public class Matchpoint implements ModInitializer {
 			if (game != null) game.tellRecords(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
 		})));
+		// Open to everyone, or friends would be asked to confirm it. The menu itself checks who may use it.
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("matchpoint").executes(c -> {
+			if (game != null) game.menus.open(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("ready").executes(c -> {
 			String problem = game == null ? null : game.markReady(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 			return Command.SINGLE_SUCCESS;
 		})));
+	}
+
+	/** Someone clicked something in the menu for friends. */
+	public static void onMenuClick(ServerPlayer player, Identifier id, net.minecraft.nbt.Tag data) {
+		if (game != null && id.equals(Menus.CLICK)) game.menus.onClick(player, data);
 	}
 
 	private static InteractionResult blockIfFrozen(Player player) {

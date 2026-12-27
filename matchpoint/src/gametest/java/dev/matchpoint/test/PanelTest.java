@@ -5,9 +5,12 @@ import static dev.matchpoint.test.TestWorld.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.ItemGroups;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
+import dev.matchpoint.Twist;
 import dev.matchpoint.client.MatchpointScreen;
+import dev.matchpoint.client.Saving;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -20,6 +23,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -41,6 +46,7 @@ public class PanelTest implements FabricClientGameTest {
 			context.getInput().pressKey(InputConstants.KEY_K);
 			context.waitForScreen(MatchpointScreen.class);
 			context.waitTicks(25);
+			Saving.checkAll();
 			setups(context);
 			tabs(context);
 			lists(context);
@@ -56,6 +62,9 @@ public class PanelTest implements FabricClientGameTest {
 		check(s.matchMode == Settings.MatchMode.FIRST_TO && s.matchTarget == 3 && s.afterDying == Settings.AfterDying.KEEP && s.starterGear == Settings.StarterGear.NONE, "Old settings carry over");
 		s.items.add("minecraft:tipped_arrow");
 		check(Settings.fromJson(s.toJson()).items.contains("minecraft:tipped_arrow"), "Banning tipped arrows yourself sticks");
+		Settings last = Settings.fromJson("{\"version\":2,\"twist\":\"GIANT\",\"healOnKill\":3,\"killItem\":\"ARROWS\",\"handicaps\":{\"x\":2},\"maxMobs\":201,\"items\":[]}");
+		check(last.twists.equals(Set.of(Twist.GIANT)) && last.healing == Settings.Healing.SOME && last.healOnKill == 3 && last.killItem == Settings.KillItem.PICKED && last.killItems.toString().contains("arrow") && last.useHandicaps && last.maxMobs == Settings.NO_MOB_LIMIT && last.items.isEmpty(), "Settings from 1.3 carry over");
+		check(Settings.fromJson("{\"version\":2,\"healOnKill\":0,\"killItem\":\"NONE\",\"twist\":\"RANDOM\"}").healing == Settings.Healing.NONE, "No healing stays no healing");
 		check(Settings.fromJson("not json").goal == Settings.Goal.LAST_STANDING && Settings.fromJson("[]").lives == 1 && Settings.fromJson("{\"goal\":\"NOPE\",\"loadouts\":null}").loadouts.isEmpty(), "Broken settings fall back to defaults");
 	}
 
@@ -86,23 +95,91 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void setups(ClientGameTestContext context) {
-		click(context, "Tournament");
-		context.waitTicks(2);
+		context.takeScreenshot("tab-play");
+		check(!shows(context, "Pick a game"), "There are no ready-made games any more");
+		use(context, new Settings());
+		drag(context, "Time: 3 min", 1);
+		check(shows(context, "Time: 60 min") && Saving.settings().gatherSeconds == 3600, "Sliders reach far");
+		type(context, "Time: 60 min", "137");
+		check(shows(context, "Time: 2:17"), "Right-click types an exact number");
 		scroll(context, -20);
 		context.takeScreenshot("tab-play-2");
-		click(context, "Save as 1");
-		context.waitTicks(2);
-		scroll(context, 20);
-		click(context, "Classic");
-		context.getInput().setCursorPos(5, 200);
-		context.waitTicks(2);
-		context.takeScreenshot("tab-play");
-		check(shows(context, "Time: 3 min"), "A quick setup changes the settings");
+		click(context, "Save this setup...");
+		context.waitTicks(3);
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Friday night"));
+		click(context, "Save as new");
+		context.waitTicks(3);
+		context.takeScreenshot("setups");
+		context.runOnClient(c -> c.gui.screen().onClose());
+		context.waitTicks(3);
+		use(context, new Settings());
 		scroll(context, -20);
-		click(context, "My setup 1");
-		context.waitTicks(2);
+		click(context, "Friday night");
+		context.waitTicks(3);
 		scroll(context, 20);
-		check(shows(context, "Time: 1 min"), "A saved setup can be loaded again");
+		check(shows(context, "Time: 2:17"), "A saved setup can be loaded again");
+
+		scroll(context, -20);
+		click(context, "Copy setup as text");
+		use(context, new Settings());
+		scroll(context, -20);
+		click(context, "Paste setup");
+		context.waitTicks(3);
+		check(shows(context, "Pasted!"), "Pasting says so");
+		scroll(context, 20);
+		check(shows(context, "Time: 2:17"), "A copied setup can be pasted");
+
+		scroll(context, -20);
+		click(context, "Open this menu with: K");
+		context.waitTicks(2);
+		context.getInput().pressKey(InputConstants.KEY_J);
+		context.waitTicks(3);
+		check(shows(context, "Open this menu with: J") && Saving.key().equals("key.keyboard.j"), "The shortcut can be changed in the menu");
+		context.takeScreenshot("key-changed");
+		context.getInput().pressKey(InputConstants.KEY_J);
+		context.waitTicks(3);
+		check(context.computeOnClient(c -> c.gui.screen() == null), "The same key closes the menu");
+		context.getInput().pressKey(InputConstants.KEY_J);
+		context.waitForScreen(MatchpointScreen.class);
+		context.waitTicks(5);
+		use(context, new Settings());
+	}
+
+	/** Starts over with other settings. */
+	private static void use(ClientGameTestContext context, Settings settings) {
+		context.runOnClient(c -> {
+			Saving.use(settings);
+			c.gui.setScreen(new MatchpointScreen(null));
+		});
+		context.waitTicks(3);
+	}
+
+	private static double[] place(ClientGameTestContext context, String label, double along) {
+		return context.computeOnClient(c -> {
+			AbstractWidget widget = find(c.gui.screen(), label);
+			check(widget != null, "There is a slider called " + label);
+			double scale = c.getWindow().getGuiScale();
+			return new double[] {(widget.getX() + 4 + (widget.getWidth() - 8) * along) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
+		});
+	}
+
+	/** Clicks a slider at some point between 0 and 1. */
+	private static void drag(ClientGameTestContext context, String label, double along) {
+		double[] at = place(context, label, along);
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(3);
+	}
+
+	private static void type(ClientGameTestContext context, String label, String number) {
+		double[] at = place(context, label, 0.5);
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		context.waitTicks(3);
+		context.takeScreenshot("type-number");
+		context.runOnClient(c -> c.gui.screen().children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow().setValue(number));
+		click(context, "OK");
+		context.waitTicks(3);
 	}
 
 	private static void scroll(ClientGameTestContext context, double amount) {
@@ -115,80 +192,109 @@ public class PanelTest implements FabricClientGameTest {
 		return context.computeOnClient(c -> find(c.gui.screen(), label) != null);
 	}
 
-	private static void tab(ClientGameTestContext context, int index, String name) {
-		context.getInput().setCursorPos(117 + 124 * index, 27);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+	private static void tab(ClientGameTestContext context, String label, String name) {
+		click(context, label);
 		context.getInput().setCursorPos(5, 200);
 		context.waitTicks(3);
 		context.takeScreenshot("tab-" + name);
 	}
 
+	/** Every tab from top to bottom. */
+	private static void pages(ClientGameTestContext context, String name) {
+		for (String page : List.of("Play", "Winning", "Players", "Rules", "World", "Owner")) {
+			tab(context, page, name + "-" + page.toLowerCase());
+			for (int i = 2; i <= 3; i++) {
+				scroll(context, -11);
+				context.getInput().setCursorPos(5, 200);
+				context.waitTicks(1);
+				context.takeScreenshot("tab-" + name + "-" + page.toLowerCase() + "-" + i);
+			}
+		}
+	}
+
 	private static void tabs(ClientGameTestContext context) {
-		tab(context, 1, "winning");
-		context.getInput().setCursorPos(420, 300);
-		context.getInput().scroll(-6);
+		pages(context, "normal");
+		// Everything on at once, to see that it all fits and nothing overlaps.
+		Settings all = Peek.allDifferent();
+		all.loadouts.clear();
+		all.killItem = Settings.KillItem.PICKED;
+		all.healing = Settings.Healing.SOME;
+		all.menuKind = Settings.MenuKind.SHARED;
+		use(context, all);
+		pages(context, "full");
+		use(context, new Settings());
+		tab(context, "Players", "players-again");
+		check(!shows(context, "Handicaps: ON") && !shows(context, "After a streak of: 3"), "Details stay hidden until they matter");
+		scroll(context, -6);
+		click(context, "Handicaps: OFF");
 		context.waitTicks(3);
-		context.takeScreenshot("tab-winning-2");
-		tab(context, 3, "players");
-		click(context, "Teams: Off");
-		context.waitTicks(3);
-		context.takeScreenshot("tab-players-teams");
-		tab(context, 4, "rules");
-		tab(context, 5, "world");
+		check(shows(context, "Friend1: None"), "Handicaps show a slider for each player");
+		drag(context, "Friend1: None", 0);
+		check(shows(context, "Friend1: -50 hearts"), "Handicaps go far down");
+		drag(context, "Friend1: -50 hearts", 1);
+		check(shows(context, "Friend1: +100 hearts"), "And far up");
 	}
 
 	/** Settings with many choices open a list instead of making you click through them all. */
 	private static void lists(ClientGameTestContext context) {
-		tab(context, 1, "winning-again");
+		use(context, new Settings());
+		tab(context, "Winning", "winning-again");
 		click(context, "Goal: Last one standing...");
 		context.waitTicks(3);
 		context.takeScreenshot("list-goals");
-		// The fifth row: arms race.
-		context.getInput().setCursorPos(300, 48 + 64 * 4 + 20);
+		// The second row: most kills.
+		context.getInput().setCursorPos(300, 48 + 64 + 20);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(3);
-		context.takeScreenshot("winning-arms-race");
-		check(shows(context, "Goal: Arms race...") && shows(context, "Weapons: 8"), "Picking from a list works and shows what belongs to it");
-		context.getInput().setCursorPos(117, 27);
+		check(shows(context, "Goal: Most kills...") && shows(context, "First to: Off"), "Picking from a list works and shows what belongs to it");
+
+		tab(context, "Play", "play-again");
+		click(context, "Twists: None...");
+		context.waitTicks(3);
+		// The first two rows, under the first heading.
+		context.getInput().setCursorPos(300, 48 + 28 + 20);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-		context.waitTicks(3);
-		context.takeScreenshot("play-arms-race");
-		check(!shows(context, "Items from: Timer"), "An arms race has no item settings");
-		click(context, "Infection");
-		context.waitTicks(3);
-		tab(context, 3, "players-infection");
-		click(context, "Handicaps: OFF");
-		scroll(context, -20);
-		context.takeScreenshot("players-more");
-		check(shows(context, "Friend1: 0 hearts"), "Handicaps show a slider for each player");
-		tab(context, 0, "play-infection");
-		scroll(context, -20);
-		click(context, "Copy setup as text");
-		scroll(context, 20);
-		click(context, "Classic");
-		context.waitTicks(3);
-		scroll(context, -20);
-		click(context, "Paste setup");
-		context.waitTicks(3);
-		check(shows(context, "Map: Town..."), "A copied setup can be pasted");
-		tab(context, 4, "rules-again");
-		click(context, "Twist: None...");
+		context.getInput().setCursorPos(300, 48 + 28 + 64 * 2 + 20);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(3);
 		context.takeScreenshot("list-twists");
-		context.runOnClient(c -> c.gui.screen().onClose());
+		check(Saving.settings().twists.equals(Set.of(Twist.MOON, Twist.SPEED)), "Several twists can be on at once " + Saving.settings().twists);
+		click(context, "Done");
 		context.waitTicks(3);
-		context.getInput().setCursorPos(117, 27);
+		check(shows(context, "Twists: Moon jumps, Super speed...") && shows(context, "Moon jumps: less gravity: 60%"), "Chosen twists get their own sliders");
+		context.takeScreenshot("play-twists");
+
+		tab(context, "Players", "rewards");
+		scroll(context, -9);
+		click(context, "Gives: Nothing");
+		context.waitTicks(3);
+		click(context, "Reward: Golden Apple...");
+		context.waitTicks(3);
+		search(context, "ender pearl");
+		context.getInput().setCursorPos(120, 48 + 64 + 40);
+		context.waitTicks(2);
+		context.takeScreenshot("reward-items");
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		context.takeScreenshot("reward-items-added");
+		click(context, "Done");
 		context.waitTicks(3);
-		// Still scrolled down from pasting.
-		scroll(context, 20);
-		click(context, "Tournament");
+		check(Saving.settings().killItems.size() == 2 && Saving.settings().killItems.toString().contains("ender_pearl") && shows(context, "Reward: 2 items..."), "A reward can be any items: " + Saving.settings().killItems);
+		click(context, "Heal: Nothing");
+		click(context, "Heal: Some hearts");
 		context.waitTicks(3);
-		check(shows(context, "Map: Surprise me...") && !shows(context, "Map: Town..."), "A ready-made game replaces the one before");
+		check(Saving.settings().healing == Settings.Healing.FULL, "Healing to full is a choice");
+		tab(context, "Owner", "owner");
+		click(context, "Friends can use the menu: OFF");
+		context.waitTicks(3);
+		context.takeScreenshot("owner-on");
+		check(shows(context, "Settings: Shared with everyone") && shows(context, "Bring here"), "The owner tab shows who may do what");
+		use(context, new Settings());
 	}
 
 	private static void bans(ClientGameTestContext context) {
-		tab(context, 2, "items");
+		tab(context, "Items", "items");
 		// First row of the group list.
 		context.getInput().setCursorPos(140, 165);
 		context.waitTicks(2);
@@ -229,7 +335,7 @@ public class PanelTest implements FabricClientGameTest {
 		waitFor(server, Phase.IDLE, 1200);
 		context.setScreen(() -> new MatchpointScreen(null));
 		context.waitTicks(3);
-		tab(context, 2, "items-loadouts");
+		tab(context, "Items", "items-loadouts");
 		click(context, "Loadouts");
 		context.waitTicks(3);
 		click(context, "Delete");
@@ -249,7 +355,7 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void search(ClientGameTestContext context, String text) {
-		context.runOnClient(c -> ((net.minecraft.client.gui.components.EditBox) find(c.gui.screen(), "Search")).setValue(text));
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Search")).setValue(text));
 		context.waitTicks(2);
 	}
 }

@@ -2,6 +2,7 @@ package dev.matchpoint.client;
 
 import dev.matchpoint.Net;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Menus;
 import dev.matchpoint.Settings;
 import dev.matchpoint.State;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -29,23 +30,58 @@ public class MatchpointClient implements ClientModInitializer {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("matchpoint.json");
 	private static final Component OPTIONS = Component.translatable("menu.options");
 	private static final Path OLD_FILE = FILE.resolveSibling("scramble.json");
-	private static final KeyMapping OPEN = new KeyMapping("key.matchpoint.open", InputConstants.KEY_K, KeyMapping.Category.MULTIPLAYER);
+	static final KeyMapping OPEN = new KeyMapping("key.matchpoint.open", InputConstants.KEY_K, KeyMapping.Category.MULTIPLAYER);
 	private static Settings settings;
 	static State state = new State();
+	/** What the server last heard of the settings, for the menu that friends use. */
+	private static String synced;
+	private static boolean sharing;
+	private static int ticks;
 
 	@Override
 	public void onInitializeClient() {
-		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> state = Settings.GSON.fromJson(message.json(), State.class));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> state = new State());
+		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> receive(Settings.GSON.fromJson(message.json(), State.class)));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			state = new State();
+			synced = null;
+			sharing = false;
+		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {
 				if (state.allowed && client.gui.screen() == null) client.gui.setScreen(new MatchpointScreen(null));
 			}
+			if (++ticks % 20 == 0) sync();
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && state.allowed) addButton(client, pause);
 		});
+	}
+
+	private static void receive(State received) {
+		state = received;
+		if (state.changes == null) return;
+		// A friend changed something in their menu.
+		use(Menus.merge(settings(), state.changes));
+		saveSettings();
+		if (Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+	}
+
+	/** Everything the server needs to play with these settings. */
+	static String complete(Settings settings) {
+		Settings sent = settings.copy();
+		sent.loadouts = Loadouts.GAME.all();
+		return sent.toJson();
+	}
+
+	/** Friends use these settings too, so the server has to know them. Only while the menu for friends is on. */
+	static void sync() {
+		if (!state.allowed || !settings().friendsMenu && !sharing) return;
+		String now = complete(settings());
+		if (now.equals(synced)) return;
+		send("sync", now);
+		synced = now;
+		sharing = settings().friendsMenu;
 	}
 
 	private static void addButton(Minecraft client, PauseScreen screen) {

@@ -1,0 +1,767 @@
+package dev.matchpoint.test;
+
+import static dev.matchpoint.test.ModesTest.*;
+import static dev.matchpoint.test.TestWorld.*;
+
+import com.google.gson.JsonObject;
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
+import dev.matchpoint.Phase;
+import dev.matchpoint.Settings;
+import dev.matchpoint.Twist;
+import dev.matchpoint.client.MatchpointScreen;
+import dev.matchpoint.client.Saving;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.ByteTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/** What came with 1.4: the menu for friends, the owner's powers, and more goals, twists and rewards. */
+public class HostTest implements FabricClientGameTest {
+	private static final List<String> EVERYONE = List.of("Player0", "Friend1", "Friend2", "Friend3");
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		List<String> names = List.of("friends", "owner", "teamgoals", "sologoals", "moretwists", "rewards");
+		if (names.stream().noneMatch(TestWorld::wanted)) return;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			BlockPos middle = server.computeOnServer(s -> {
+				for (int i = 1; i <= 3; i++) join(s, "Friend" + i);
+				return host(s).blockPosition();
+			});
+			context.waitTicks(20);
+			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 40));
+			if (wanted("friends")) friends(context, server);
+			if (wanted("owner")) {
+				gear(context, server);
+				owner(context, server);
+			}
+			if (wanted("teamgoals")) {
+				flag(context, server);
+				kings(context, server);
+				siege(context, server);
+			}
+			if (wanted("sologoals")) {
+				gems(context, server);
+				assassins(context, server);
+				potato(context, server);
+			}
+			if (wanted("moretwists")) {
+				stacked(context, server);
+				falling(context, server);
+				clock(context, server);
+			}
+			if (wanted("rewards")) {
+				rewards(context, server);
+				underdog(context, server);
+				lateJoin(context, server);
+			}
+			reset(server);
+			server.runOnServer(s -> {
+				same(before, snapshot(s.overworld(), middle, 40), "Everything is put back after all of that");
+				for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+					for (var a : List.of(Attributes.SCALE, Attributes.GRAVITY, Attributes.MOVEMENT_SPEED, Attributes.JUMP_STRENGTH, Attributes.MAX_HEALTH, Attributes.ATTACK_DAMAGE, Attributes.STEP_HEIGHT, Attributes.BOUNCINESS, Attributes.FRICTION_MODIFIER, Attributes.FALL_DAMAGE_MULTIPLIER)) {
+						if (p.getAttribute(a).getModifiers().stream().anyMatch(m -> m.id().getNamespace().equals("matchpoint"))) throw new AssertionError(p.getPlainTextName() + " still has a changed " + a);
+					}
+					check(p.getActiveEffects().isEmpty(), p.getPlainTextName() + " is back to normal");
+				}
+			});
+		}
+	}
+
+	private static void fight(ClientGameTestContext context, TestServerContext server, Settings settings) {
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 1200);
+		context.waitTicks(3);
+	}
+
+	private static void owner(TestServerContext server, String what, String player, String text) {
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "owner", power(s, what, player, text)));
+	}
+
+	private static String power(MinecraftServer s, String what, String player, String text) {
+		JsonObject json = new JsonObject();
+		json.addProperty("do", what);
+		if (player != null) json.addProperty("player", friend(s, player).getStringUUID());
+		if (text != null) json.addProperty("text", text);
+		return json.toString();
+	}
+
+	private static boolean has(MinecraftServer s, String name, Item item) {
+		return count(s, name, item) > 0;
+	}
+
+	private static int count(MinecraftServer s, String name, Item item) {
+		int count = 0;
+		var inventory = friend(s, name).getInventory();
+		for (int i = 0; i < inventory.getContainerSize(); i++) if (inventory.getItem(i).is(item)) count += inventory.getItem(i).getCount();
+		return count;
+	}
+
+	private static void moveTo(TestServerContext server, String name, Vec3 to) {
+		server.runOnServer(s -> friend(s, name).teleportTo(to.x, to.y, to.z));
+	}
+
+	private static boolean shows(ClientGameTestContext context, String label) {
+		return context.computeOnClient(c -> find(c.gui.screen(), label) != null);
+	}
+
+	private static void use(ClientGameTestContext context, Settings settings) {
+		context.runOnClient(c -> Saving.use(settings));
+		// The panel tells the server within a second.
+		context.waitTicks(30);
+	}
+
+	// Friends
+
+	private static void friends(ClientGameTestContext context, TestServerContext server) {
+		Friend[] friends = server.computeOnServer(s -> new Friend[] {new Friend(s, "Friend1"), new Friend(s, "Friend2")});
+		Friend one = friends[0], two = friends[1];
+		server.runOnServer(s -> {
+			one.look();
+			one.visit("main");
+			check(!one.hasMenu(), "Friends have no menu until the owner turns it on");
+			Matchpoint.game().onAction(friend(s, "Friend1"), "start", new Settings().toJson());
+			Matchpoint.game().onAction(friend(s, "Friend1"), "sync", Peek.allDifferent().toJson());
+			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", power(s, "kick", "Friend2", null));
+			check(Matchpoint.game().phase() == Phase.IDLE && friend(s, "Friend2") != null, "Pretending to have the mod gives nobody any power");
+		});
+
+		Settings settings = withLoadouts(server);
+		settings.friendsMenu = true;
+		use(context, settings);
+		server.runOnServer(s -> {
+			one.look();
+			check(one.chat.stream().anyMatch(m -> m.contains("You can use the Matchpoint menu")), "Friends hear that they can use the menu");
+			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "matchpoint");
+			one.look();
+			check(one.title().equals("Matchpoint") && one.shows("Start the game") && one.shows("Play..."), "/matchpoint opens the menu");
+			for (String page : List.of("Play", "Winning", "Items", "Players", "Rules", "World")) check(one.shows(page + "..."), "Friends have " + page);
+			check(!one.shows("Owner"), "Friends don't see the owner's page");
+			for (String form : Peek.forms()) one.visit(form);
+			check(true, "Every page of the menu can be sent and read");
+
+			one.visit("main");
+			one.click("Players...");
+			one.click("Reward for a kill");
+			check(!one.asks("killEffectSeconds"), "Details stay hidden here too");
+			one.click("Save", Map.of("healing", StringTag.valueOf("2"), "killItem", StringTag.valueOf("1")));
+			check(one.asks("killItems"), "And show up once they matter");
+			one.click("Save", Map.of("killItems", StringTag.valueOf("3 diamond, 1 nonsense")));
+			check(one.says().contains("an item I don't know"), "A typing mistake is explained");
+			one.click("Save and go back", Map.of("killItems", StringTag.valueOf("3 diamond, bow")));
+			one.visit("form:" + Peek.find("Winning", "How to win a round"));
+			one.click("Goal: Last one standing");
+			one.click("Emerald rush");
+			check(one.asks("gemTarget"), "Choosing from a list works for friends");
+			one.visit("form:" + Peek.find("Play", "Twists"));
+			one.click("Choose twists");
+			one.click("Save", Map.of("twist_GIANT", ByteTag.valueOf(true), "twist_FIRE", ByteTag.valueOf(true)));
+			check(one.asks("power_GIANT"), "Friends can pick several twists and their strength");
+			// Anything can come from someone else's computer.
+			var bad = new net.minecraft.nbt.CompoundTag();
+			bad.putString("to", "save:" + Peek.find("Players", "Reward for a kill") + ":stay");
+			bad.putString("friendsMenu", "x");
+			bad.putBoolean("askFirst", true);
+			bad.putBoolean("startersStop", false);
+			bad.putFloat("healOnKill", Float.NaN);
+			for (String to : List.of("page:99", "form:-1:7", "save", "choose:1:0:goal:999", "choose:::", "twists:a:b", "allow:x", "control:clearRecords", "::")) one.visit(to);
+			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(bad)));
+			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.empty()));
+		});
+		context.waitTicks(10);
+		Settings now = context.computeOnClient(c -> Saving.settings());
+		check(now.healing == Settings.Healing.FULL && now.killItem == Settings.KillItem.PICKED && now.killItems.size() == 2 && now.goal == Settings.Goal.GEMS && now.twists.equals(Set.of(Twist.GIANT, Twist.FIRE)), "What friends change shows up in the owner's panel");
+		check(now.friendsMenu && !now.askFirst && now.startersStop && now.loadout.equals("Knight"), "Nothing else changes, and friends can't give themselves more rights");
+
+		// The owner sees the same screens.
+		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
+		context.waitTicks(3);
+		click(context, "Owner");
+		context.waitTicks(3);
+		context.takeScreenshot("owner-tab");
+		click(context, "See what friends see");
+		context.waitTicks(20);
+		context.takeScreenshot("menu-main");
+		click(context, "Players...");
+		context.waitTicks(10);
+		context.takeScreenshot("menu-players");
+		click(context, "Reward for a kill");
+		context.waitTicks(10);
+		context.takeScreenshot("menu-form");
+		server.runOnServer(s -> Peek.click(host(s), "save:" + Peek.find("Play", "Twists") + ":twists"));
+		context.waitTicks(10);
+		context.takeScreenshot("menu-twists");
+		server.runOnServer(s -> Peek.click(host(s), "save:" + Peek.find("Winning", "How to win a round") + ":pick:goal"));
+		context.waitTicks(10);
+		context.takeScreenshot("menu-list");
+		server.runOnServer(s -> Peek.click(host(s), "close"));
+		context.waitTicks(10);
+		check(context.computeOnClient(c -> c.gui.screen() == null), "The menu closes");
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		context.waitTicks(10);
+		context.takeScreenshot("quick-actions");
+		click(context, "Open the menu");
+		context.waitTicks(10);
+		check(shows(context, "Players..."), "The Quick Actions key opens the menu, also without the mod");
+		server.runOnServer(s -> Peek.click(host(s), "close"));
+		context.waitTicks(5);
+
+		// One friend may only change things, the other only start.
+		Settings some = withLoadouts(server);
+		some.friendsMenu = true;
+		some.askFirst = true;
+		server.runOnServer(s -> {
+			some.mayStart.put(friend(s, "Friend1").getStringUUID(), false);
+			some.mayChange.put(friend(s, "Friend2").getStringUUID(), false);
+		});
+		use(context, some);
+		server.runOnServer(s -> {
+			one.visit("main");
+			two.visit("main");
+			check(!one.shows("Start") && one.shows("Rules...") && two.shows("Start") && !two.shows("Rules..."), "Rights are per person");
+			one.visit("start");
+			two.visit("save:" + Peek.find("Winning", "How to win a round") + ":pick:goal");
+			check(Matchpoint.game().phase() == Phase.IDLE && two.title().equals("Matchpoint"), "And hold for clicks that weren't offered");
+			two.click("Start the game");
+			check(Matchpoint.game().phase() == Phase.IDLE, "A friend's game waits for the owner");
+			two.visit("allow:" + friend(s, "Friend2").getStringUUID());
+			check(Matchpoint.game().phase() == Phase.IDLE, "Friends can't agree with themselves");
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("asked-to-start");
+		server.runOnServer(s -> Peek.click(host(s), "allow:" + friend(s, "Friend2").getStringUUID()));
+		waitFor(server, Phase.FIGHT, 400);
+		server.runOnServer(s -> {
+			check(has(s, "Friend3", Items.DIAMOND_SWORD), "A friend's game has the owner's loadouts");
+			one.visit("main");
+			check(!one.shows("Stop"), "Only who may start may stop");
+			two.visit("main");
+			two.click("Stop");
+		});
+		reset(server);
+
+		Settings own = withLoadouts(server);
+		own.friendsMenu = true;
+		own.menuKind = Settings.MenuKind.OWN;
+		use(context, own);
+		server.runOnServer(s -> {
+			one.visit("form:" + Peek.find("Rules", "Staying alive"));
+			one.click("Save", Map.of("fallDamage", ByteTag.valueOf(false)));
+			two.visit("choose:" + Peek.find("Winning", "How to win a round") + ":goal:1");
+		});
+		context.waitTicks(10);
+		check(context.computeOnClient(c -> Saving.settings().fallDamage && Saving.settings().goal == Settings.Goal.LAST_STANDING), "With settings of their own, friends don't touch yours");
+		server.runOnServer(s -> {
+			one.visit("main");
+			one.click("Start the game");
+		});
+		waitFor(server, Phase.FIGHT, 400);
+		server.runOnServer(s -> check(!Peek.settings().fallDamage && Peek.settings().goal == Settings.Goal.LAST_STANDING, "Everyone starts games with their own settings"));
+		reset(server);
+
+		use(context, new Settings());
+		server.runOnServer(s -> {
+			one.look();
+			one.forget();
+			one.visit("start");
+			one.visit("main");
+			check(!one.hasMenu() && Matchpoint.game().phase() == Phase.IDLE, "Turning it off takes the menu away again");
+		});
+	}
+
+	// Owner
+
+	private static void gear(ClientGameTestContext context, TestServerContext server) {
+		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
+		context.waitTicks(3);
+		click(context, "Owner");
+		context.waitTicks(3);
+		click(context, "Make my first gear...");
+		context.waitTicks(3);
+		context.takeScreenshot("gear-empty");
+		click(context, "Make OP gear");
+		context.waitTicks(3);
+		context.takeScreenshot("gear-op");
+		check(Saving.gear().contains("netherite_helmet") && Saving.gear().contains("sharpness"), "Gear is saved to disk right away");
+		server.runOnServer(s -> {
+			host(s).getInventory().clearContent();
+			host(s).getInventory().setItem(0, new ItemStack(Items.DIRT, 5));
+		});
+		click(context, "Give it to me");
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerPlayer me = host(s);
+			check(me.getInventory().getItem(39).is(Items.NETHERITE_HELMET) && me.getInventory().getItem(0).is(Items.NETHERITE_SWORD) && me.getInventory().getItem(0).isEnchanted(), "One click gives the owner all of it");
+			check(count(s, "Player0", Items.DIRT) == 5, "What was in the way isn't lost");
+			me.getInventory().getItem(0).setDamageValue(100);
+			me.getInventory().removeItem(39, 1);
+		});
+		context.runOnClient(c -> c.gui.screen().onClose());
+		context.waitTicks(3);
+		context.takeScreenshot("gear-in-tab");
+		click(context, "Get My gear 1");
+		context.waitTicks(5);
+		server.runOnServer(s -> check(count(s, "Player0", Items.NETHERITE_SWORD) == 1 && host(s).getInventory().getItem(0).getDamageValue() == 0 && count(s, "Player0", Items.NETHERITE_HELMET) == 1 && count(s, "Player0", Items.TOTEM_OF_UNDYING) < 5, "A second click fills it up again without doubles"));
+		check(!context.computeOnClient(c -> Saving.text()).contains("sharpness"), "Your gear is never in a copied setup");
+		context.runOnClient(c -> c.gui.setScreen(null));
+		JsonObject stolen = new JsonObject();
+		stolen.addProperty("do", "gear");
+		stolen.addProperty("text", "{\"name\":\"x\",\"slots\":[{\"slot\":0,\"item\":{\"id\":\"minecraft:mace\",\"count\":1}}]}");
+		server.runOnServer(s -> {
+			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", stolen.toString());
+			check(!has(s, "Friend1", Items.MACE) && !has(s, "Player0", Items.MACE), "Nobody else can use it, even with the mod");
+		});
+		// During a round it isn't taken away by bans.
+		Settings settings = withLoadouts(server);
+		settings.gatherMode = Settings.GatherMode.RANDOM;
+		settings.items.addAll(List.of("minecraft:mace", "minecraft:netherite_sword"));
+		fight(context, server, settings);
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "owner", stolen.toString()));
+		context.waitTicks(30);
+		server.runOnServer(s -> check(has(s, "Player0", Items.MACE), "Bans leave the owner's gear alone"));
+		reset(server);
+		server.runOnServer(s -> host(s).getInventory().clearContent());
+	}
+
+	private static void owner(ClientGameTestContext context, TestServerContext server) {
+		owner(server, "bring", "Friend1", null);
+		server.runOnServer(s -> check(friend(s, "Friend1").distanceTo(host(s)) < 1, "Bring here works"));
+		moveTo(server, "Friend2", server.computeOnServer(s -> host(s).position().add(10, 0, 0)));
+		owner(server, "goto", "Friend2", null);
+		context.waitTicks(3);
+		server.runOnServer(s -> {
+			check(friend(s, "Friend2").distanceTo(host(s)) < 1, "Go there works");
+			friend(s, "Friend1").setHealth(3);
+		});
+		owner(server, "heal", "Friend1", null);
+		owner(server, "freeze", null, null);
+		server.runOnServer(s -> {
+			check(friend(s, "Friend1").getHealth() == 20, "Heal works");
+			check(friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED) == 0 && host(s).getAttributeValue(Attributes.MOVEMENT_SPEED) > 0, "Freeze all stops everyone but the owner");
+			ServerPlayer a = friend(s, "Friend1");
+			check(!friend(s, "Friend2").hurtServer(a.level(), a.damageSources().playerAttack(a), 3), "Frozen players can't fight");
+		});
+		owner(server, "freeze", null, null);
+		owner(server, "fly", "Friend1", null);
+		owner(server, "say", null, "Pizza is here!");
+		context.waitTicks(5);
+		context.takeScreenshot("owner-message");
+		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED) > 0 && friend(s, "Friend1").getAbilities().mayfly, "Unfreeze and fly work"));
+		owner(server, "fly", "Friend1", null);
+
+		Settings settings = withLoadouts(server);
+		settings.lives = 2;
+		settings.safeSeconds = 0;
+		fight(context, server, settings);
+		owner(server, "protect", "Friend1", null);
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1");
+			check(!a.hurtServer(a.level(), a.damageSources().playerAttack(host(s)), 5), "Protected players can't be hurt");
+		});
+		owner(server, "protect", "Friend1", null);
+		owner(server, "life", "Friend1", null);
+		owner(server, "empty", "Friend1", null);
+		server.runOnServer(s -> check(Peek.lives("Friend1") == 3 && friend(s, "Friend1").getInventory().isEmpty(), "Extra life and empty items work"));
+		owner(server, "out", "Friend1", null);
+		context.waitTicks(3);
+		server.runOnServer(s -> check(!Peek.plays("Friend1") && friend(s, "Friend1").gameMode() == GameType.SPECTATOR && Matchpoint.game().phase() == Phase.FIGHT, "Take out works"));
+		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
+		context.waitTicks(3);
+		click(context, "Owner");
+		context.waitTicks(25);
+		check(shows(context, "Player: Friend1") && shows(context, "Put in") && !shows(context, "Take out"), "The panel only offers what makes sense now");
+		context.takeScreenshot("owner-powers");
+		context.getInput().setCursorPos(420, 300);
+		context.getInput().scroll(-20);
+		context.waitTicks(3);
+		context.takeScreenshot("owner-powers-2");
+		context.getInput().scroll(20);
+		context.waitTicks(3);
+		click(context, "Put in");
+		context.waitTicks(30);
+		check(shows(context, "Take out"), "The panel follows along");
+		server.runOnServer(s -> check(Peek.plays("Friend1") && has(s, "Friend1", Items.DIAMOND_SWORD) && friend(s, "Friend1").gameMode() == GameType.SURVIVAL, "Put in gives them gear again"));
+		context.runOnClient(c -> c.gui.setScreen(null));
+		owner(server, "wave", null, null);
+		owner(server, "supplies", null, null);
+		owner(server, "swap", null, null);
+		context.waitTicks(5);
+		check(server.computeOnServer(s -> monsters(s).size()) >= 4, "Monsters on request");
+		owner(server, "sudden", null, null);
+		context.waitTicks(30);
+		server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.GLOWING), "Sudden death on request"));
+		slay(server, "Friend1", "Friend2");
+		owner(server, "finish", null, null);
+		waitFor(server, Phase.ENDED, 20);
+		reset(server);
+		owner(server, "kick", "Friend3", null);
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			boolean told = false;
+			for (Object packet; (packet = CHANNELS.get("Friend3").readOutbound()) != null; ) told |= packet instanceof net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+			check(told, "Kick works");
+			ServerPlayer gone = friend(s, "Friend3");
+			if (gone != null) s.getPlayerList().remove(gone);
+			join(s, "Friend3");
+		});
+	}
+
+	private static List<Mob> monsters(MinecraftServer s) {
+		List<Mob> mobs = new ArrayList<>();
+		s.overworld().getAllEntities().forEach(e -> {
+			if (e instanceof Mob mob && e instanceof net.minecraft.world.entity.monster.Enemy && mob.isAlive() && !mob.getType().equals(EntityTypes.SLIME)) mobs.add(mob);
+		});
+		return mobs;
+	}
+
+	// Goals
+
+	private static void flag(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.goal = Settings.Goal.FLAG;
+		settings.flagTarget = 1;
+		settings.starterGear = Settings.StarterGear.IRON;
+		settings.safeSeconds = 0;
+		fight(context, server, settings);
+		int team = Peek.team("Friend1"), other = 1 - team;
+		String enemy = EVERYONE.stream().filter(n -> Peek.team(n) == other).findFirst().orElseThrow();
+		Vec3 theirs = server.computeOnServer(s -> Peek.home(other)), ours = server.computeOnServer(s -> Peek.home(team));
+		moveTo(server, "Friend1", theirs);
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ItemStack hat = friend(s, "Friend1").getInventory().getItem(39);
+			check(hat.getHoverName().getString().endsWith(" flag"), "Walking into a flag picks it up: " + hat);
+			check(s.overworld().getBlockState(BlockPos.containing(theirs)).isAir(), "It's gone from its base");
+		});
+		slay(server, "Friend1", enemy);
+		context.waitTicks(5);
+		server.runOnServer(s -> check(!s.overworld().getBlockState(BlockPos.containing(theirs)).isAir(), "The flag goes back when its carrier dies"));
+		respawn(server, context, "Friend1");
+		server.runOnServer(s -> check(friend(s, "Friend1").getInventory().getItem(39).is(Items.IRON_HELMET), "And the helmet comes back"));
+		context.takeScreenshot("flag");
+		moveTo(server, "Friend1", theirs);
+		context.waitTicks(5);
+		moveTo(server, "Friend1", ours);
+		waitFor(server, Phase.ENDED, 20);
+		context.waitTicks(5);
+		context.takeScreenshot("flag-won");
+		reset(server);
+	}
+
+	private static void kings(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.goal = Settings.Goal.KINGS;
+		settings.kingHearts = 15;
+		settings.safeSeconds = 0;
+		fight(context, server, settings);
+		int team = 1 - Peek.team("Player0");
+		String king = EVERYONE.stream().filter(n -> Peek.team(n) == team && Peek.king(n)).findFirst().orElseThrow();
+		String mate = EVERYONE.stream().filter(n -> Peek.team(n) == team && !Peek.king(n)).findFirst().orElseThrow();
+		server.runOnServer(s -> check(friend(s, king).getMaxHealth() == 50, "The king has more health"));
+		context.takeScreenshot("kings");
+		slay(server, mate, "Player0");
+		respawn(server, context, mate);
+		server.runOnServer(s -> check(friend(s, mate).gameMode() == GameType.SURVIVAL, "You come back while your king lives"));
+		slay(server, king, "Player0");
+		context.waitTicks(3);
+		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT && !Peek.plays(king), "The rest of the team fights on without a king"));
+		slay(server, mate, "Player0");
+		waitFor(server, Phase.ENDED, 20);
+		context.waitTicks(5);
+		context.takeScreenshot("kings-won");
+		reset(server);
+	}
+
+	private static void siege(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.goal = Settings.Goal.SIEGE;
+		settings.siegeWaves = 2;
+		settings.siegeBreak = 5;
+		settings.waveSize = 3;
+		settings.waveGrowth = 2;
+		// The monsters are the goal, so these don't matter.
+		settings.hostileMobs = false;
+		settings.maxMobs = 0;
+		settings.map = ArenaMap.COLOSSEUM;
+		settings.mapSize = Settings.MapSize.SMALL;
+		fight(context, server, settings);
+		for (int wave = 1; wave <= 2; wave++) {
+			int size = wave == 1 ? 3 : 5;
+			server.waitFor(s -> monsters(s).size() == size, 200);
+			check(true, "Wave " + wave + " has " + size + " monsters");
+			context.waitTicks(10);
+			if (wave == 2) context.takeScreenshot("siege");
+			server.runOnServer(s -> monsters(s).forEach(m -> m.hurtServer(s.overworld(), m.damageSources().playerAttack(friend(s, "Friend1")), 1000)));
+		}
+		waitFor(server, Phase.ENDED, 60);
+		context.waitTicks(5);
+		context.takeScreenshot("siege-won");
+		reset(server);
+	}
+
+	private static void gems(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.goal = Settings.Goal.GEMS;
+		settings.gemTarget = 5;
+		settings.gemSeconds = 1;
+		settings.safeSeconds = 0;
+		fight(context, server, settings);
+		server.runOnServer(s -> friend(s, "Friend1").getInventory().add(new ItemStack(Items.EMERALD, 30)));
+		collect(server, 3);
+		context.takeScreenshot("gems");
+		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT, "Emeralds from somewhere else don't count"));
+		slay(server, "Friend1", "Friend2");
+		context.waitTicks(3);
+		server.runOnServer(s -> check(lying(s).stream().mapToInt(e -> e.getItem().getCount()).sum() >= 3 && Peek.held("Friend1") == 0, "Whoever dies drops them"));
+		respawn(server, context, "Friend1");
+		collect(server, 5);
+		waitFor(server, Phase.ENDED, 20);
+		context.waitTicks(5);
+		context.takeScreenshot("gems-won");
+		reset(server);
+	}
+
+	private static List<ItemEntity> lying(MinecraftServer s) {
+		return new ArrayList<>(s.overworld().getEntities(EntityTypes.ITEM, e -> e.isAlive() && e.getItem().is(Items.EMERALD) && !e.getItem().getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, CustomData.EMPTY).isEmpty()));
+	}
+
+	/** Simulated friends don't walk over items by themselves. */
+	private static void collect(TestServerContext server, int count) {
+		server.waitFor(s -> {
+			if (Matchpoint.game().phase() == Phase.ENDED) return true;
+			if (Peek.held("Friend1") < count) lying(s).stream().findFirst().ifPresent(e -> e.playerTouch(friend(s, "Friend1")));
+			return Peek.held("Friend1") >= count;
+		}, 600);
+	}
+
+	private static void assassins(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.goal = Settings.Goal.ASSASSINS;
+		settings.assassinTarget = 2;
+		settings.safeSeconds = 0;
+		fight(context, server, settings);
+		context.waitTicks(25);
+		context.takeScreenshot("assassins");
+		String target = server.computeOnServer(s -> Peek.target("Friend1"));
+		String wrong = List.of("Friend2", "Friend3").stream().filter(n -> !n.equals(target)).findFirst().orElseThrow();
+		slay(server, wrong, "Friend1");
+		respawn(server, context, wrong);
+		check(Peek.held("Friend1") == 0, "Killing the wrong one doesn't count");
+		for (int i = 1; i <= 2; i++) {
+			String next = server.computeOnServer(s -> Peek.target("Friend1"));
+			slay(server, next, "Friend1");
+			if (i == 2) break;
+			check(Peek.held("Friend1") == 1 && !Peek.target("Friend1").equals(next), "The right one does, and then you get another");
+			respawn(server, context, next);
+			context.waitTicks(5);
+		}
+		waitFor(server, Phase.ENDED, 20);
+		reset(server);
+	}
+
+	private static String holder(MinecraftServer s) {
+		return EVERYONE.stream().filter(n -> has(s, n, Items.BAKED_POTATO)).findFirst().orElse("");
+	}
+
+	private static void potato(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = new Settings();
+		settings.goal = Settings.Goal.HOT_POTATO;
+		settings.fuseSeconds = 5;
+		settings.graceSeconds = 0;
+		fight(context, server, settings);
+		context.waitTicks(15);
+		String first = server.computeOnServer(HostTest::holder);
+		String next = first.equals("Friend1") ? "Friend2" : "Friend1";
+		server.runOnServer(s -> {
+			ServerPlayer victim = friend(s, next);
+			float health = victim.getHealth();
+			victim.hurtServer(victim.level(), victim.damageSources().playerAttack(friend(s, first)), 5);
+			check(holder(s).equals(next) && !has(s, first, Items.TNT), "Hitting someone passes the potato on");
+			check(victim.getHealth() == health, "Without hurting them");
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("potato");
+		server.waitFor(s -> !Peek.plays(next), 120);
+		check(true, "Whoever holds it when time runs out is out");
+		waitFor(server, Phase.ENDED, 400);
+		server.runOnServer(s -> check(holder(s).isEmpty(), "No potatoes are left behind"));
+		reset(server);
+	}
+
+	// Twists
+
+	private static void hit(MinecraftServer s, String victim, String by, float damage) {
+		ServerPlayer player = friend(s, victim);
+		player.setInvulnerableTime(0);
+		player.hurtServer(player.level(), player.damageSources().playerAttack(friend(s, by)), damage);
+	}
+
+	private static void stacked(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.safeSeconds = 0;
+		settings.lives = 5;
+		settings.twists.addAll(List.of(Twist.GIANT, Twist.SPEED, Twist.FIRE, Twist.FROST, Twist.MIRROR, Twist.SNOWBALL, Twist.SLIPPERY, Twist.BOUNCY));
+		settings.twistPower.put(Twist.GIANT, 300);
+		settings.twistPower.put(Twist.MIRROR, 100);
+		fight(context, server, settings);
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			check(a.getScale() == 3 && a.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0.15 && a.getAttributeValue(Attributes.FRICTION_MODIFIER) < 0.5 && a.getAttributeValue(Attributes.BOUNCINESS) > 0.5, "Several twists work at the same time, as strong as you like");
+			hit(s, "Friend2", "Friend1", 4);
+			check(b.isOnFire() && b.hasEffect(MobEffects.SLOWNESS), "Fire fists and frostbite work together");
+			check(a.getHealth() == 16, "Mirror hurts you as much: " + a.getHealth());
+		});
+		context.takeScreenshot("many-twists");
+		slay(server, "Friend2", "Friend1");
+		context.waitTicks(3);
+		server.runOnServer(s -> check(friend(s, "Friend1").getScale() > 3.5f, "A kill makes you grow: " + friend(s, "Friend1").getScale()));
+		reset(server);
+
+		settings = withLoadouts(server);
+		settings.twists.addAll(List.of(Twist.LEAD, Twist.RAGE, Twist.GROUNDED));
+		settings.randomTwists = 3;
+		fight(context, server, settings);
+		List<Twist> on = server.computeOnServer(s -> Peek.twists());
+		check(on.size() == 6 && on.containsAll(settings.twists) && !on.contains(Twist.MOON), "Surprise twists come on top " + on);
+		server.runOnServer(s -> {
+			check(friend(s, "Friend1").getAttributeValue(Attributes.JUMP_STRENGTH) == 0 && friend(s, "Friend1").getAttributeValue(Attributes.GRAVITY) > 0.1, "No jumping and lead boots work");
+		});
+		reset(server);
+	}
+
+	private static void falling(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.twists.addAll(List.of(Twist.ARROW_RAIN, Twist.ANVILS, Twist.STORM));
+		for (Twist twist : settings.twists) settings.twistPower.put(twist, 1);
+		settings.lives = 50;
+		fight(context, server, settings);
+		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.ARROW, e -> true).isEmpty(), 60);
+		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.FALLING_BLOCK, e -> true).isEmpty(), 60);
+		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.LIGHTNING_BOLT, e -> true).isEmpty(), 60);
+		context.waitTicks(20);
+		context.takeScreenshot("falling-things");
+		check(true, "Arrows, anvils and lightning come down");
+		context.waitTicks(60);
+		reset(server);
+	}
+
+	private static void clock(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.twists.addAll(List.of(Twist.REGEN, Twist.FLOATY));
+		settings.twistPower.put(Twist.REGEN, 1);
+		settings.twistPower.put(Twist.FLOATY, 5);
+		settings.naturalRegen = false;
+		fight(context, server, settings);
+		server.runOnServer(s -> friend(s, "Friend1").setHealth(5));
+		server.waitFor(s -> friend(s, "Friend1").getHealth() >= 9, 60);
+		check(true, "Fast healing works");
+		server.waitFor(s -> friend(s, "Friend1").hasEffect(MobEffects.LEVITATION), 120);
+		check(true, "Everyone floats up");
+		reset(server);
+		settings = withLoadouts(server);
+		settings.twists.add(Twist.ROULETTE);
+		settings.twistPower.put(Twist.ROULETTE, 5);
+		fight(context, server, settings);
+		server.waitFor(s -> EVERYONE.stream().anyMatch(n -> !friend(s, n).getActiveEffects().isEmpty()), 130);
+		check(true, "Potion roulette works");
+		reset(server);
+	}
+
+	// Rewards
+
+	private static void rewards(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.goal = Settings.Goal.MOST_KILLS;
+		settings.safeSeconds = 0;
+		settings.healing = Settings.Healing.FULL;
+		settings.killItem = Settings.KillItem.PICKED;
+		settings.killItems = new ArrayList<>(List.of(Peek.item("ender_pearl", 2), Peek.item("arrow", 30)));
+		settings.killEvery = 2;
+		settings.killEffect = Settings.KillEffect.STRENGTH;
+		settings.killEffectLevel = 3;
+		settings.bounty = true;
+		settings.bountyStreak = 2;
+		settings.bountyItems = new ArrayList<>(List.of(Peek.item("diamond", 5)));
+		settings.bountyGrows = true;
+		settings.starterGear = Settings.StarterGear.CUSTOM;
+		settings.starterItems = new ArrayList<>(List.of(Peek.item("turtle_helmet", 1), Peek.item("cooked_beef", 200)));
+		settings.useHandicaps = true;
+		settings.useDamageHandicaps = true;
+		server.runOnServer(s -> {
+			settings.handicaps.put(friend(s, "Friend1").getStringUUID(), -9);
+			settings.handicaps.put(friend(s, "Friend3").getStringUUID(), 100);
+			settings.damageHandicaps.put(friend(s, "Friend1").getStringUUID(), 500);
+		});
+		fight(context, server, settings);
+		server.runOnServer(s -> {
+			check(friend(s, "Friend1").getMaxHealth() == 2 && friend(s, "Friend3").getMaxHealth() == 220, "Handicaps go from almost nothing to a mountain of hearts");
+			check(friend(s, "Friend1").getAttributeValue(Attributes.ATTACK_DAMAGE) > 5 * friend(s, "Friend2").getAttributeValue(Attributes.ATTACK_DAMAGE), "And some hit harder");
+			check(friend(s, "Friend1").getInventory().getItem(39).is(Items.TURTLE_HELMET) && count(s, "Friend1", Items.COOKED_BEEF) >= 64, "Starter gear can be anything");
+		});
+		context.takeScreenshot("many-hearts");
+		slay(server, "Friend3", "Friend2");
+		server.runOnServer(s -> check(friend(s, "Friend2").getHealth() < 20 && !has(s, "Friend2", Items.ENDER_PEARL), "Rewards can wait for every second kill"));
+		respawn(server, context, "Friend3");
+		slay(server, "Friend1", "Friend2");
+		server.runOnServer(s -> check(friend(s, "Friend2").getHealth() == 20 && count(s, "Friend2", Items.ENDER_PEARL) == 2 && count(s, "Friend2", Items.ARROW) == 30 && friend(s, "Friend2").getEffect(MobEffects.STRENGTH).getAmplifier() == 2, "A kill heals to full, gives your items and a boost"));
+		respawn(server, context, "Friend1");
+		slay(server, "Friend1", "Friend2");
+		respawn(server, context, "Friend1");
+		slay(server, "Friend2", "Friend3");
+		server.runOnServer(s -> check(count(s, "Friend3", Items.DIAMOND) == 10, "Bounties pay what you chose, and more for longer streaks: " + count(s, "Friend3", Items.DIAMOND)));
+		respawn(server, context, "Friend2");
+		reset(server);
+	}
+
+	private static void underdog(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.matchMode = Settings.MatchMode.ROUNDS;
+		settings.matchTarget = 3;
+		settings.breakSeconds = 3;
+		settings.underdog = true;
+		settings.underdogHelp = Settings.Underdog.SPEED;
+		fight(context, server, settings);
+		double normal = server.computeOnServer(s -> friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED));
+		for (String name : List.of("Player0", "Friend1", "Friend2")) slay(server, name, "Friend3");
+		waitFor(server, Phase.FIGHT, 600);
+		context.waitTicks(3);
+		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED) > normal && friend(s, "Friend3").getAttributeValue(Attributes.MOVEMENT_SPEED) == normal && friend(s, "Friend1").getMaxHealth() == 20, "Help for whoever is behind can be speed instead of hearts"));
+		reset(server);
+	}
+
+	private static void lateJoin(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = withLoadouts(server);
+		settings.goal = Settings.Goal.MOST_KILLS;
+		settings.lateJoin = true;
+		fight(context, server, settings);
+		server.runOnServer(s -> join(s, "Friend4"));
+		context.waitTicks(10);
+		server.runOnServer(s -> check(Peek.plays("Friend4") && friend(s, "Friend4").gameMode() == GameType.SURVIVAL && has(s, "Friend4", Items.DIAMOND_SWORD), "Whoever joins late can play along"));
+		reset(server);
+		server.runOnServer(s -> s.getPlayerList().remove(friend(s, "Friend4")));
+	}
+}

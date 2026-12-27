@@ -28,7 +28,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /** Helpers shared by the tests. */
-final class TestWorld {
+public final class TestWorld {
+	/** What the server sends to the simulated friends. */
+	static final Map<String, EmbeddedChannel> CHANNELS = new java.util.HashMap<>();
+
 	private TestWorld() {
 	}
 
@@ -38,7 +41,7 @@ final class TestWorld {
 		return only == null || List.of(only.toUpperCase().split(",")).contains(name.toUpperCase());
 	}
 
-	static void check(boolean ok, String what) {
+	public static void check(boolean ok, String what) {
 		if (!ok) throw new AssertionError(what);
 		Matchpoint.LOGGER.info("PASS: {}", what);
 	}
@@ -52,7 +55,7 @@ final class TestWorld {
 		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.nameUUIDFromBytes(name.getBytes()), name), false);
 		ServerPlayer player = new ServerPlayer(server, server.overworld(), cookie.gameProfile(), cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
-		new EmbeddedChannel(connection);
+		CHANNELS.put(name, new EmbeddedChannel(connection));
 		server.getPlayerList().placeNewPlayer(connection, player, cookie);
 		return player;
 	}

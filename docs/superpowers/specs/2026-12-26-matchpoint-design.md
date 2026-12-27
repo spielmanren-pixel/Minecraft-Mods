@@ -75,3 +75,16 @@ not tracked.
 - **World:** monster waves that count towards the mob limit.
 - A wait before coming back, for every goal where you do.
 - Still vanilla only for friends: compasses, heads, boss bar, chat and scoreboard teams.
+
+## Version 1.4
+
+- **One list of options** (`Options.java`) says for every setting what it's called, its range, and when it shows. The host's panel and the friends' menu are both drawn from it, so they can't drift apart. A test checks that every setting is in it.
+- **No more ready-made games.** Own setups take their place: named, up to 50, first six on the Play tab. Setups and copied text hold every setting, loadouts included; the 1.3 slots are imported.
+- **Details show only when they matter.** Sliders have fine steps at the low end and bigger ones further on, and a right-click types any number.
+- **Several twists at once**, each with its own strength. Moon jumps and lead boots, and tiny and giant, replace each other.
+- **Goals:** capture the flag, protect the king, emerald rush, assassins, hot potato, monster siege.
+- **Kill rewards, bounties, starter gear and supply drops** can be any items.
+- **The friends' menu** uses the game's own dialogs, so it needs no mod. Clicks come back as custom click packets, not commands: many commands in a row get a player kicked for spam. The server checks every click again, and only listed fields can be changed.
+- **Shared or own settings:** the owner's panel sends its settings to the server while the menu is on, and takes over what friends change. Friends' own settings are kept in the world's folder.
+- **Owner tab:** rights per person, power over players and the round, and own gear. The gear is in `config/matchpoint/owner-gear.json`, separate from loadouts, so it never ends up in a setup, in copied text, or with friends. Item bans leave it alone until the round ends.
+- Everything the owner does goes through the same check as starting a game: the host of the world, or an operator on a dedicated server.

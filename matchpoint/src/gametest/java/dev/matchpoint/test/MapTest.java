@@ -38,6 +38,8 @@ public class MapTest implements FabricClientGameTest {
 					settings.gatherMode = Settings.GatherMode.RANDOM;
 					settings.map = map;
 					settings.mapSize = size;
+					// The smallest odd one, and the biggest there is.
+					settings.mapRadius = map == ArenaMap.SKY_ISLANDS ? 100 : 33;
 					String name = map.label + " " + size.label;
 					long started = System.nanoTime();
 					action(server, "start", settings);

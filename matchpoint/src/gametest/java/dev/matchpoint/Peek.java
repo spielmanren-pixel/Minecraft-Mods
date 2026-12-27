@@ -1,0 +1,155 @@
+package dev.matchpoint;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.ParameterizedType;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Lets the tests look at things only the game itself knows. */
+public final class Peek {
+	private Peek() {
+	}
+
+	private static Contestant of(String name) {
+		return Matchpoint.game().contestants.values().stream().filter(c -> c.name.equals(name)).findFirst().orElseThrow();
+	}
+
+	public static String target(String name) {
+		Contestant target = Matchpoint.game().contestants.get(of(name).target);
+		return target == null ? "" : target.name;
+	}
+
+	public static boolean king(String name) {
+		return of(name).king;
+	}
+
+	public static int lives(String name) {
+		return of(name).lives;
+	}
+
+	public static int team(String name) {
+		return of(name).team;
+	}
+
+	public static boolean plays(String name) {
+		return Matchpoint.game().contestants.values().stream().anyMatch(c -> c.name.equals(name) && c.lives > 0);
+	}
+
+	/** Where a team's flag stands. */
+	public static net.minecraft.world.phys.Vec3 home(int team) {
+		return Matchpoint.game().contestants.values().stream().filter(c -> c.team == team && c.spot != null).findFirst().orElseThrow().spot;
+	}
+
+	public static List<Twist> twists() {
+		return java.util.Arrays.stream(Twist.values()).filter(Matchpoint.game().twists::on).toList();
+	}
+
+	public static com.google.gson.JsonElement item(String id, int count) {
+		return Stacks.of(id, count);
+	}
+
+	public static Settings settings() {
+		return Matchpoint.game().settings;
+	}
+
+	public static int held(String name) {
+		return Matchpoint.game().held.getOrDefault(of(name).side(), 0);
+	}
+
+	public static void click(ServerPlayer player, String to) {
+		net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+		tag.putString("to", to);
+		Matchpoint.game().menus.onClick(player, tag);
+	}
+
+	/** Every page and section friends can open. */
+	public static List<String> forms() {
+		List<String> forms = new ArrayList<>(List.of("main"));
+		for (int p = 0; p < Options.SHARED.size(); p++) {
+			forms.add("page:" + p);
+			for (int s = 0; s < Options.SHARED.get(p).sections().size(); s++) forms.addAll(List.of("form:" + p + ":" + s, "save:" + p + ":" + s + ":help", "save:" + p + ":" + s + ":twists", "save:" + p + ":" + s + ":pick:goal", "save:" + p + ":" + s + ":pick:map"));
+		}
+		return forms;
+	}
+
+	/** Where a section is: "3:1". */
+	public static String find(String page, String section) {
+		for (int p = 0; p < Options.SHARED.size(); p++) {
+			if (!Options.SHARED.get(p).title().equals(page)) continue;
+			for (int s = 0; s < Options.SHARED.get(p).sections().size(); s++) if (Options.SHARED.get(p).sections().get(s).title().equals(section)) return p + ":" + s;
+		}
+		throw new AssertionError("No " + section + " on " + page);
+	}
+
+	public static List<Field> fields() {
+		return Settings.fields();
+	}
+
+	/** Settings nobody can reach would be a mistake. These have a place of their own in the panel. */
+	public static Set<String> unreachable() {
+		Set<String> missing = new HashSet<>(fields().stream().map(Field::getName).toList());
+		Options.all().forEach(o -> missing.remove(o.key));
+		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart"));
+		return missing;
+	}
+
+	/** Settings in which every single thing is different from normal. */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static Settings allDifferent() {
+		Settings s = new Settings();
+		try {
+			for (Field field : fields()) {
+				Object value = field.get(s);
+				String name = field.getName();
+				if (name.equals("version")) continue;
+				if (value instanceof Boolean on) field.set(s, !on);
+				else if (value instanceof Integer number) {
+					Options.Number option = (Options.Number) Options.all().stream().filter(o -> o.key.equals(name) && o instanceof Options.Number).findFirst().orElse(null);
+					field.set(s, option == null ? number + 2 : number == option.max() ? number - 1 : number + 1);
+				} else if (value instanceof Enum<?> choice) {
+					Object[] all = field.getType().getEnumConstants();
+					field.set(s, all[(choice.ordinal() + 1) % all.length]);
+				} else if (value instanceof Map map) {
+					ParameterizedType type = (ParameterizedType) field.getGenericType();
+					Object key = type.getActualTypeArguments()[0] == Twist.class ? Twist.GIANT : "00000000-0000-0000-0000-000000000001";
+					map.put(key, type.getActualTypeArguments()[1] == Boolean.class ? false : type.getActualTypeArguments()[1] == String.class ? "kit" : key == Twist.GIANT ? (Object) 210 : (Object) 3);
+				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.FIRE));
+				else if (value instanceof Set set) set.add("minecraft:mace");
+				else if (name.equals("loadouts")) {
+					Loadout loadout = new Loadout();
+					loadout.id = "kit";
+					loadout.name = "Kit";
+					loadout.slots.add(new Loadout.Slot(0, Stacks.of("bow", 1)));
+					s.loadouts.add(loadout);
+				} else if (value instanceof List list) list.add(Stacks.of("stick", 3));
+				else if (value instanceof String) field.set(s, "kit");
+				else throw new AssertionError("No idea how to change " + name);
+			}
+		} catch (IllegalAccessException e) {
+			throw new AssertionError(e);
+		}
+		return s.clamp();
+	}
+
+	/** What a copy lost or changed. */
+	public static List<String> lost(Settings original, Settings copy) {
+		List<String> lost = new ArrayList<>();
+		var a = Settings.GSON.fromJson(original.toJson(), com.google.gson.JsonObject.class);
+		var b = Settings.GSON.fromJson(copy.toJson(), com.google.gson.JsonObject.class);
+		a.entrySet().forEach(e -> {
+			if (!e.getValue().equals(b.get(e.getKey()))) lost.add(e.getKey() + ": " + e.getValue() + " became " + b.get(e.getKey()));
+		});
+		return lost;
+	}
+
+	/** Fields that a changed copy still has at their normal value, so the test above would miss them. */
+	public static List<String> unchanged(Settings s) {
+		var a = Settings.GSON.fromJson(new Settings().toJson(), com.google.gson.JsonObject.class);
+		var b = Settings.GSON.fromJson(s.toJson(), com.google.gson.JsonObject.class);
+		return a.keySet().stream().filter(k -> !k.equals("version") && a.get(k).equals(b.get(k))).toList();
+	}
+}

@@ -1,5 +1,6 @@
 package dev.matchpoint;
 
+import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +23,42 @@ public class State {
 	/** All-time results in this world, one line per player. */
 	public List<String> records = new ArrayList<>();
 
-	public record PlayerInfo(String id, String name) {
+	/** What friends changed in the menu since the last message, by the name of the setting. */
+	public JsonObject changes;
+
+	public static class PlayerInfo {
+		public String id;
+		public String name;
+		/** Playing in the round that's going on. */
+		public boolean in;
+		public boolean frozen;
+		public boolean safe;
+		public boolean flying;
+		/** Isn't in this round, but could be. */
+		public boolean canJoin;
+		/** Such as "7 of 10 hearts, 2 kills". */
+		public String about = "";
+
+		public PlayerInfo() {
+		}
+
+		public PlayerInfo(String id, String name) {
+			this.id = id;
+			this.name = name;
+		}
+
+		public String id() {
+			return id;
+		}
+
+		public String name() {
+			return name;
+		}
+
+		/** Everything that should make the panel draw itself again. */
+		@Override
+		public String toString() {
+			return id + name + in + frozen + safe + flying + canJoin;
+		}
 	}
 }

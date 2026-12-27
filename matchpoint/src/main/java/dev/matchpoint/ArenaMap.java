@@ -1,7 +1,7 @@
 package dev.matchpoint;
 
 /** Where the fight happens. Each built map is meant to play differently, not just look different. */
-public enum ArenaMap {
+public enum ArenaMap implements Settings.Named {
 	MY_WORLD("My world", "Fight right here, spread around where you're standing.", 0),
 	COLOSSEUM("Colosseum", "Wide open sand with a few pillars. Straight-up melee, nowhere to hide.", 0.65),
 	FROZEN_LAKE("Frozen Lake", "A huge slippery lake with ice spikes. Fast, slidy fights.", 0.7),
@@ -13,7 +13,7 @@ public enum ArenaMap {
 	TOWN("Town", "Houses with two floors around a square. Fight room to room, or shoot from the windows.", 0.75),
 	MUSHROOMS("Mushrooms", "Climb giant mushrooms and jump down. Slime pads break your fall.", 0.7),
 	VOLCANO("Volcano", "A steep climb to a crater full of lava. Whoever holds the top sees everyone.", 0.8),
-	VOTE("Players vote", "Everyone votes in chat between four random maps.", 0),
+	VOTE("Players vote", "Everyone votes in chat between a few random maps.", 0),
 	RANDOM("Surprise me", "A different built map every round.", 0);
 
 	/** The maps that get built in the sky. */
@@ -28,5 +28,15 @@ public enum ArenaMap {
 		this.label = label;
 		this.description = description;
 		this.startDistance = startDistance;
+	}
+
+	@Override
+	public String label() {
+		return label;
+	}
+
+	@Override
+	public String help() {
+		return description;
 	}
 }

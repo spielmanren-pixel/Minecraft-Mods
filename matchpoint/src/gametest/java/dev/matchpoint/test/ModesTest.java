@@ -134,9 +134,9 @@ public class ModesTest implements FabricClientGameTest {
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
 		for (Twist twist : Twist.values()) {
 			// The newer ones are in ExtrasTest.
-			if (twist == Twist.NONE || twist.ordinal() > Twist.SWAP.ordinal()) continue;
+			if (!List.of(Twist.MOON, Twist.SPEED, Twist.TINY, Twist.GIANT, Twist.HEAVY, Twist.REACH, Twist.KNOCKBACK, Twist.VAMPIRE, Twist.SWAP).contains(twist)) continue;
 			Settings settings = withLoadouts(server);
-			settings.twist = twist;
+			settings.twists.add(twist);
 			settings.noCooldown = twist == Twist.SPEED;
 			settings.showHealth = twist == Twist.GIANT;
 			settings.reveal = Settings.Reveal.FLASHING;
@@ -251,7 +251,7 @@ public class ModesTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.goal = Settings.Goal.MOST_KILLS;
 		settings.fightMinutes = 1;
-		settings.killItem = Settings.KillItem.GOLDEN_APPLE;
+		settings.killItem = Settings.KillItem.PICKED;
 		settings.lightning = true;
 		settings.starterGear = Settings.StarterGear.IRON;
 		settings.building = false;

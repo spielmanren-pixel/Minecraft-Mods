@@ -11,65 +11,81 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** The host's loadouts. Every change is written straight to disk, so they stay until deleted. */
+/** A collection of loadouts. Every change is written straight to disk, so they stay until deleted. */
 final class Loadouts {
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("matchpoint").resolve("loadouts.json");
-	private static List<Loadout> all;
+	/** For games. The server and friends get to know these. */
+	static final Loadouts GAME = new Loadouts("loadouts", "Loadout");
+	/** The owner's own gear. Never part of the settings, so it's never in a copied setup or in a menu for friends. */
+	static final Loadouts MINE = new Loadouts("owner-gear", "My gear");
 
-	private Loadouts() {
+	private final Path file;
+	private final String word;
+	private List<Loadout> all;
+
+	private Loadouts(String file, String word) {
+		this.file = FabricLoader.getInstance().getConfigDir().resolve("matchpoint").resolve(file + ".json");
+		this.word = word;
 	}
 
-	static List<Loadout> all() {
+	List<Loadout> all() {
 		if (all != null) return all;
 		all = new ArrayList<>();
 		try {
-			if (Files.exists(FILE)) {
-				Loadout[] saved = Settings.GSON.fromJson(Files.readString(FILE), Loadout[].class);
+			if (Files.exists(file)) {
+				Loadout[] saved = Settings.GSON.fromJson(Files.readString(file), Loadout[].class);
 				if (saved != null) for (Loadout l : saved) if (l != null && l.id != null && l.name != null && l.slots != null) all.add(l);
 			}
 		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", FILE, e);
+			Matchpoint.LOGGER.warn("Could not read {}", file, e);
 			// Never write over loadouts that might still be rescued.
 			try {
-				Files.copy(FILE, FILE.resolveSibling("loadouts-unreadable.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				Files.copy(file, file.resolveSibling(file.getFileName().toString().replace(".json", "-unreadable.json")), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 			} catch (IOException ignored) {
-				Matchpoint.LOGGER.warn("Could not keep a copy of {}", FILE);
+				Matchpoint.LOGGER.warn("Could not keep a copy of {}", file);
 			}
 		}
 		return all;
 	}
 
-	static Loadout find(String id) {
+	Loadout find(String id) {
 		return all().stream().filter(l -> l.id.equals(id)).findFirst().orElse(null);
 	}
 
-	static Loadout create() {
+	Loadout create() {
 		Loadout loadout = new Loadout();
 		int number = 1;
-		while (named("Loadout " + number)) number++;
-		loadout.name = "Loadout " + number;
+		while (named(word + " " + number)) number++;
+		loadout.name = word + " " + number;
 		all().add(loadout);
 		save();
 		return loadout;
 	}
 
-	private static boolean named(String name) {
+	/** The same name, or with a number behind it when it's taken. */
+	String freeName(String name) {
+		if (!named(name)) return name;
+		int number = 2;
+		while (named(name + " (" + number + ")")) number++;
+		return name + " (" + number + ")";
+	}
+
+	private boolean named(String name) {
 		return all().stream().anyMatch(l -> l.name.equals(name));
 	}
 
-	static void delete(Loadout loadout) {
+	void delete(Loadout loadout) {
 		all().remove(loadout);
 		save();
 	}
 
-	static void save() {
+	void save() {
 		try {
-			Files.createDirectories(FILE.getParent());
-			Path temp = FILE.resolveSibling("loadouts.json.tmp");
+			Files.createDirectories(file.getParent());
+			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
 			Files.writeString(temp, Settings.GSON.toJson(all()));
-			Files.move(temp, FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			Files.move(temp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", FILE, e);
+			Matchpoint.LOGGER.warn("Could not save {}", file, e);
 		}
 	}
 }

@@ -19,6 +19,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Item;
@@ -29,6 +30,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
@@ -74,7 +76,7 @@ class ItemRules {
 		String message = null;
 		for (int i = 0; i < inventory.getContainerSize(); i++) {
 			ItemStack stack = inventory.getItem(i);
-			if (stack.isEmpty()) continue;
+			if (stack.isEmpty() || Goals.isPartOfGoal(stack)) continue;
 			ItemStack problem = checkList ? notAllowed(stack) : null;
 			if (problem != null) {
 				String name = problem.getHoverName().getString();
@@ -144,11 +146,12 @@ class ItemRules {
 		return pool.isEmpty() ? ItemStack.EMPTY : randomStack(pool.get(random.nextInt(pool.size())), random, registries);
 	}
 
-	/** What a supply drop holds: only things worth running for. */
+	/** What a supply drop holds. Usually only things worth running for. */
 	List<ItemStack> supplies(RandomSource random, HolderLookup.Provider registries) {
-		List<Item> useful = pool().stream().filter(i -> ItemGroups.ALL.stream().anyMatch(g -> SUPPLIES.contains(g.name()) && g.contains().test(i))).toList();
+		if (settings.supplyLoot == Settings.SupplyLoot.PICKED) return Stacks.read(settings.supplyItems, registries);
+		List<Item> useful = settings.supplyLoot == Settings.SupplyLoot.ANYTHING ? pool() : pool().stream().filter(i -> ItemGroups.ALL.stream().anyMatch(g -> SUPPLIES.contains(g.name()) && g.contains().test(i))).toList();
 		List<ItemStack> loot = new ArrayList<>();
-		while (!useful.isEmpty() && loot.size() < 6) loot.add(randomStack(useful.get(random.nextInt(useful.size())), random, registries));
+		while (!useful.isEmpty() && loot.size() < settings.supplyCount) loot.add(randomStack(useful.get(random.nextInt(useful.size())), random, registries));
 		return loot;
 	}
 
@@ -172,6 +175,10 @@ class ItemRules {
 		Settings.StarterGear gear = settings.starterGear;
 		if (gear == Settings.StarterGear.NONE) return;
 		Inventory inventory = player.getInventory();
+		if (gear == Settings.StarterGear.CUSTOM) {
+			for (ItemStack stack : Stacks.read(settings.starterItems, player.registryAccess())) wearOrGive(player, stack);
+			return;
+		}
 		if (gear != Settings.StarterGear.FOOD) {
 			boolean iron = gear == Settings.StarterGear.IRON;
 			wear(inventory, 36, iron ? Items.IRON_BOOTS : Items.DIAMOND_BOOTS);
@@ -193,6 +200,13 @@ class ItemRules {
 
 	private void wear(Inventory inventory, int slot, Item item) {
 		if (inventory.getItem(slot).isEmpty() && !banned(item)) inventory.setItem(slot, new ItemStack(item));
+	}
+
+	/** Puts armor on if there's room for it. The host picked these one by one, so the banned list has no say. */
+	private static void wearOrGive(ServerPlayer player, ItemStack stack) {
+		Equippable worn = stack.get(DataComponents.EQUIPPABLE);
+		if (worn != null && worn.slot() != EquipmentSlot.MAINHAND && player.getItemBySlot(worn.slot()).isEmpty() && worn.slot().getType() != EquipmentSlot.Type.ANIMAL_ARMOR && worn.slot() != EquipmentSlot.SADDLE) player.setItemSlot(worn.slot(), stack.copy());
+		else Game.hand(player, stack.copy());
 	}
 
 	private void give(Inventory inventory, ItemStack stack) {
