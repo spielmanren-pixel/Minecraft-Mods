@@ -50,6 +50,13 @@ class Records {
 		e.bestStreak = Math.max(e.bestStreak, streak);
 	}
 
+	/** How likely someone is to win, from 0 to about 1.25. Someone new counts as average. */
+	double skill(String id) {
+		Entry e = data.players.get(id);
+		if (e == null || e.rounds == 0) return 0.6;
+		return (e.wins + 1.0) / (e.rounds + 2.0) + Math.min(1, e.kills / (double) e.rounds) * 0.25;
+	}
+
 	/** Best first, in words. */
 	List<String> lines() {
 		return data.players.values().stream()

@@ -151,6 +151,17 @@ public class Matchpoint implements ModInitializer {
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
 			}))));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("again").executes(c -> {
+			String problem = game == null ? null : game.rematch(c.getSource().getPlayerOrException());
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		})));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("t")
+			.then(Commands.argument("message", StringArgument.greedyString()).executes(c -> {
+				String problem = game == null ? null : game.teamChat(c.getSource().getPlayerOrException(), StringArgument.getString(c, "message"));
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("ready").executes(c -> {
 			String problem = game == null ? null : game.markReady(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));

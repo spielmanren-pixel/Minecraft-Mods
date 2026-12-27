@@ -409,6 +409,7 @@ public final class Options {
 
 	/** What you change most: where the items come from, where to fight, and what's odd about it. */
 	private static final Page PLAY = new Page("Play", List.of(
+		new Section("Quick start", List.of(new Special("quick"))),
 		section("Items",
 			note("This goal hands out everything you need, so there is nothing to gather.").when(s -> !s.usesItems()),
 			choice("gatherMode", "Items from", Settings.GatherMode.values()).when(Settings::usesItems),
@@ -499,6 +500,7 @@ public final class Options {
 			new Choice<>("teams", s -> "Teams", TEAMS, n -> n == 0 ? "Off" : n + " teams", n -> TEAMS_HELP).when(s -> !s.goal.noTeams()),
 			note("This goal needs teams, so there will be two.").when(s -> s.goal.needsTeams() && s.teams == 0),
 			toggle("friendlyFire", "Friendly fire", "Whether teammates can hurt each other.").when(s -> s.teamCount() > 0),
+			toggle("fairTeams", "Fair teams", "Whoever wins most in this world is spread over the teams, so no team stacks the best players. Choices above still count.").when(s -> s.teamCount() > 0),
 			toggle("newTeams", "New teams each round", "On: teams are mixed every round and everyone scores for themselves. Off: teams stay together and score together.").when(s -> s.teamCount() > 0 && s.matchMode != MatchMode.SINGLE)),
 		section("Health",
 			number("hearts", "Hearts", Unit.PLAIN, null, 1, 40, 1).then(200, 10).help("Everyone's maximum health. Normal is 10."),
@@ -523,7 +525,8 @@ public final class Options {
 			toggle("bountyOutline", "Outline them", "Whoever has a bounty on them can be seen through walls.").when(s -> s.bounty)),
 		section("Fun with friends",
 			toggle("bets", "Bets", "Before the fight, everyone can guess who wins, by clicking a name in chat or with /bet. Who guessed right gets a shout-out."),
-			toggle("shoutOuts", "Shout-outs", "First blood, revenge kills, and the best streak of the round in chat.")),
+			toggle("shoutOuts", "Shout-outs", "First blood, revenge kills, and the best streak of the round in chat."),
+			toggle("rematch", "Rematch vote", "After a round, everyone gets a Play again button in chat. Once everyone who plays has clicked it, the same game starts again.")),
 		new Section("Records in this world", List.of(new Special("records")))));
 
 	private static final Page RULES = new Page("Rules", List.of(

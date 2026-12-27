@@ -29,7 +29,7 @@ On a dedicated server, put both jars on the server. The first operator who joins
 
 | Tab | What's in it |
 | --- | --- |
-| Play | How people get items, starter gear, the map, twists, your own setups to save or share as text, and the key that opens this menu |
+| Play | Quick start (Classic, Team battle, Chaos, Surprise me), how people get items, starter gear, the map, twists, your own setups to save or share as text, and the key that opens this menu |
 | Winning | The goal and its details, lives, time limit, sudden death, and how to win the whole match |
 | Items | **Banned items**: ban whole groups by name or single items. **Loadouts**: make kits for everyone to use |
 | Players | Who plays or watches, teams, hearts, handicaps, rewards for kills, bounties, help for whoever is behind, all-time records |
@@ -62,6 +62,14 @@ In **Players > Fun with friends**:
 
 - **Bets**: before the fight, everyone can guess who wins, also who's watching. Click a name in chat or type `/bet <name>`. Whoever guessed right gets a shout-out.
 - **Shout-outs**: first blood, revenge when you take out whoever took you out, and the best streak of the round.
+- **Rematch vote**: after a round, everyone gets a **[Play again]** button in chat (or `/again`). Once everyone who plays has clicked it, the same game starts again, without anyone opening a menu.
+
+Always on:
+
+- **Who got you**: when someone takes you out, you see who, with what, and how many hearts they had left.
+- **Team chat**: in a team round, `/t <message>` talks to just your team.
+
+In **Players > Teams**, **Fair teams** spreads whoever wins most in this world over the teams, so the best players don't all end up together.
 
 ## Winning
 
@@ -99,6 +107,8 @@ These work without the mod.
 | `/mapvote` | Vote for a map. Clicking one in chat does the same |
 | `/records` | Wins, kills and best streaks in this world |
 | `/bet <name>` | Guess who wins, until the fight is 15 seconds in |
+| `/again` | Vote to play the same game again, after a round |
+| `/t <message>` | Talk to just your team |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
 
 ## Loadouts

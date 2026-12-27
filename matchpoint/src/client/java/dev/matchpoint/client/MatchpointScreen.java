@@ -262,6 +262,7 @@ public class MatchpointScreen extends Screen {
 	/** What depends on more than the settings alone. */
 	private void addSpecial(Rows rows, String key) {
 		switch (key) {
+			case "quick" -> addQuick(rows);
 			case "loadout" -> rows.add(loadoutChoice(COLUMN));
 			case "twists" -> addTwists(rows);
 			case "setups" -> addSetups(rows);
@@ -276,6 +277,39 @@ public class MatchpointScreen extends Screen {
 			default -> {
 			}
 		}
+	}
+
+	/** A good place to start, in one click. Only what the fight is about changes: items, players and maps stay. */
+	private void addQuick(Rows rows) {
+		rows.add(quick("Classic", "Last one standing. No teams, no twists.", s -> {
+			s.goal = Settings.Goal.LAST_STANDING;
+			s.teams = 0;
+			s.twists.clear();
+			s.randomTwists = 0;
+		}));
+		rows.add(quick("Team battle", "Two teams, last team standing. Teams are made fair from everyone's wins.", s -> {
+			s.goal = Settings.Goal.LAST_STANDING;
+			s.teams = 2;
+			s.fairTeams = true;
+		}));
+		rows.add(quick("Chaos", "Most kills, three surprise twists every round, and supply drops every two minutes.", s -> {
+			s.goal = Settings.Goal.MOST_KILLS;
+			s.randomTwists = 3;
+			s.supplyMinutes = 2;
+		}));
+		rows.add(quick("Surprise me", "A different goal and map every round, with one surprise twist.", s -> {
+			s.goal = Settings.Goal.RANDOM;
+			s.map = dev.matchpoint.ArenaMap.RANDOM;
+			s.randomTwists = 1;
+		}));
+	}
+
+	private Button quick(String label, String help, Consumer<Settings> change) {
+		return Button.builder(Component.literal(label), b -> {
+			change.accept(s());
+			changed();
+			refresh();
+		}).width(COLUMN).tooltip(tooltip(help + "\n\nEverything else stays as you set it.")).build();
 	}
 
 	private void addTwists(Rows rows) {

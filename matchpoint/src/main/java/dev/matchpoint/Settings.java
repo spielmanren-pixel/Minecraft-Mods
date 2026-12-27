@@ -771,6 +771,10 @@ public class Settings {
 	public boolean bets = true;
 	/** First blood, revenge kills and the round's best moments in chat. */
 	public boolean shoutOuts = true;
+	/** After a round, everyone can vote to play again. It starts once all of them want it. */
+	public boolean rematch = true;
+	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
+	public boolean fairTeams = false;
 
 	/** Player ids that watch instead of playing. */
 	public Set<String> spectators = new LinkedHashSet<>();

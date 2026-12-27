@@ -165,6 +165,8 @@ public class Game {
 	private final Records records;
 	/** Who bet on whom this round, by player id. */
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
+	/** Who wants to play the same again, after the round. */
+	private final Set<UUID> rematchVotes = new HashSet<>();
 	private boolean firstBlood;
 
 	public Game(MinecraftServer server) {
@@ -391,6 +393,7 @@ public class Game {
 		pendingWinner = Optional.empty();
 		votes.clear();
 		bets.clear();
+		rematchVotes.clear();
 		firstBlood = false;
 		goals.begin();
 		chooseGoal();
@@ -550,6 +553,61 @@ public class Game {
 		if (on.id.equals(before)) return null;
 		broadcast(Component.literal(player.getPlainTextName() + (on.id.equals(player.getUUID()) ? " bets on themselves" : " bets on " + on.name)).withStyle(ChatFormatting.GRAY));
 		return null;
+	}
+
+	// Rematch
+
+	private void offerRematch() {
+		rematchVotes.clear();
+		broadcast(Component.literal("Again? ").withStyle(ChatFormatting.AQUA).append(Component.literal("[Play again]")
+			.withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")))).append(Component.literal(" It starts once everyone wants it.").withStyle(ChatFormatting.GRAY)));
+	}
+
+	/** Who has to agree to a rematch: everyone here who played or would play. */
+	private List<ServerPlayer> rematchVoters() {
+		return server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).toList();
+	}
+
+	public String rematch(ServerPlayer player) {
+		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || !settings.rematch) return "There's nothing to play again right now.";
+		if (!rematchVotes.add(player.getUUID())) return "You already asked. Waiting for the others.";
+		List<ServerPlayer> voters = rematchVoters();
+		long yes = voters.stream().filter(p -> rematchVotes.contains(p.getUUID())).count();
+		if (yes < voters.size()) {
+			List<String> waiting = voters.stream().filter(p -> !rematchVotes.contains(p.getUUID())).map(ServerPlayer::getPlainTextName).toList();
+			broadcast(Component.literal(player.getPlainTextName() + " wants a rematch (" + yes + " of " + voters.size() + "). Waiting for " + String.join(", ", waiting)).withStyle(ChatFormatting.GRAY));
+			return null;
+		}
+		ServerPlayer starter = server.getPlayerList().getPlayer(host);
+		if (starter == null) starter = server.getPlayerList().getPlayers().stream().filter(this::mayControl).findFirst().orElse(null);
+		if (starter == null) return "The owner has to be here to play again.";
+		rematchVotes.clear();
+		broadcast(Component.literal("Rematch! Everyone wants to play again.").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+		start(starter, Settings.fromJson(chosenJson), player);
+		return null;
+	}
+
+	// Team chat
+
+	/** /t: only your own team hears it. */
+	public String teamChat(ServerPlayer player, String text) {
+		Contestant c = contestants.get(player.getUUID());
+		if (!phase.running() || settings.teams == 0 || c == null || c.team < 0) return "You're not on a team right now.";
+		if (refuses(player, Limit.CHAT)) return null;
+		String message = text.strip();
+		if (message.isEmpty()) return null;
+		if (message.length() > 200) message = message.substring(0, 200);
+		Component line = Component.literal("[" + TEAM_NAMES.get(c.team) + " team] " + c.name + ": ").withStyle(TEAM_CHAT.get(c.team)).append(Component.literal(message).withStyle(ChatFormatting.WHITE));
+		eachContestant((o, p) -> {
+			if (o.team == c.team) p.sendSystemMessage(line);
+		});
+		return null;
+	}
+
+	/** Half hearts, in words: "3.5 hearts". */
+	private static String hearts(float health) {
+		int half = Math.round(health);
+		return half / 2 + (half % 2 == 1 ? ".5" : "") + (half == 2 ? " heart" : " hearts");
 	}
 
 	/** Who guessed right, and the round's best moments. */
@@ -1491,6 +1549,7 @@ public class Game {
 		showBoard();
 		if (!contested) matchRunning = false;
 		if (matchRunning) nextRoundIn = settings.breakSeconds * 20;
+		else if (contested && settings.rematch) offerRematch();
 		endRound();
 	}
 
@@ -1646,6 +1705,10 @@ public class Game {
 		boolean wasJuggernaut = c.id.equals(juggernaut);
 		if (wasJuggernaut) juggernaut = null;
 		if (player.getKillCredit() instanceof ServerPlayer killer) {
+			if (killer != player) {
+				ItemStack weapon = killer.getMainHandItem();
+				player.sendSystemMessage(Component.literal(killer.getPlainTextName() + " got you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left.").withStyle(ChatFormatting.GRAY));
+			}
 			creditKill(killer, c);
 			Contestant by = contestants.get(killer.getUUID());
 			if (by != null && !side(by).equals(side(c))) {
@@ -2175,21 +2238,32 @@ public class Game {
 		List<Contestant> shuffled = new ArrayList<>(contestants.values());
 		Collections.shuffle(shuffled);
 		int[] sizes = new int[settings.teams];
+		double[] strength = new double[settings.teams];
 		for (int i = 0; i < shuffled.size(); i++) {
 			Contestant c = shuffled.get(i);
 			Integer pick = settings.teamPicks.get(c.id.toString());
 			if (pick == null && match.byTeam()) pick = match.teams.get(c.id);
 			c.team = pick != null && pick >= 0 && pick < settings.teams ? pick : -1;
-			if (c.team >= 0) sizes[c.team]++;
-		}
-		for (Contestant c : shuffled) {
-			if (c.team < 0) {
-				for (int t = 0; t < sizes.length; t++) if (c.team < 0 || sizes[t] < sizes[c.team]) c.team = t;
+			if (c.team >= 0) {
 				sizes[c.team]++;
+				strength[c.team] += records.skill(c.id.toString());
 			}
+		}
+		// The best go first, each to the weakest of the smallest teams.
+		List<Contestant> open = new ArrayList<>(shuffled.stream().filter(c -> c.team < 0).toList());
+		if (settings.fairTeams) open.sort(Comparator.comparingDouble((Contestant c) -> -records.skill(c.id.toString())));
+		for (Contestant c : open) {
+			int best = 0;
+			for (int t = 1; t < sizes.length; t++) if (sizes[t] < sizes[best] || sizes[t] == sizes[best] && settings.fairTeams && strength[t] < strength[best]) best = t;
+			c.team = best;
+			sizes[best]++;
+			strength[best] += records.skill(c.id.toString());
+		}
+		if (settings.fairTeams && !open.isEmpty()) broadcast(Component.literal("Teams are made fair from everyone's wins in this world.").withStyle(ChatFormatting.GRAY));
+		for (Contestant c : shuffled) {
 			match.teams.put(c.id, c.team);
 			scoreboard.addPlayerToTeam(c.name, teams.get(c.team));
-			player(c).sendSystemMessage(Component.literal("You're on the " + TEAM_NAMES.get(c.team) + " team"));
+			player(c).sendSystemMessage(Component.literal("You're on the " + TEAM_NAMES.get(c.team) + " team. ").append(Component.literal("Talk to just your team with /t").withStyle(ChatFormatting.GRAY)));
 		}
 	}
 
