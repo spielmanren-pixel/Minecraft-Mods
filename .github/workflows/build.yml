@@ -51,7 +51,11 @@ jobs:
       # ("operation has not been started"). Finished jars are kept, so a second
       # pass has only one left to download and can't hit it.
       - name: Download Minecraft
-        run: ./gradlew help || ./gradlew help
+        run: |
+          ./gradlew help || ./gradlew help
+          # The same crash can hit the sounds and textures, which are thousands of files.
+          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
+          exit 1
       - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
       - run: xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest
         timeout-minutes: 15
