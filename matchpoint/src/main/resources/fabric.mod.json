@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "matchpoint",
+	"version": "${version}",
+	"name": "Matchpoint",
+	"description": "Host fair, repeatable PvP rounds: gather items, get spread out, fight, then restore the world with one click. Only the host needs it.",
+	"authors": [
+		"spielmanren-pixel"
+	],
+	"license": "MIT",
+	"icon": "assets/matchpoint/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.matchpoint.Matchpoint"
+		],
+		"client": [
+			"dev.matchpoint.client.MatchpointClient"
+		]
+	},
+	"mixins": [
+		"matchpoint.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"breaks": {
+		"scramble": "*"
+	}
+}
