@@ -1,0 +1,24 @@
+{
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.bellbreaker.fend.title"
+    },
+    "description": {
+      "translate": "advancements.bellbreaker.fend.description"
+    },
+    "icon": {
+      "id": "minecraft:iron_sword"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "parent": "bellbreaker:home/root"
+}

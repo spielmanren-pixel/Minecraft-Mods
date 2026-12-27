@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "bellbreaker",
+  "version": "${version}",
+  "name": "Bellbreaker",
+  "description": "New worlds become a canyon under a black hole, with three bells to ring and things that hear them.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "bellbreaker.Bellbreaker"
+    ],
+    "client": [
+      "bellbreaker.client.BellbreakerClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "bellbreaker.mixins.json",
+    {
+      "config": "bellbreaker.client.mixins.json",
+      "environment": "client"
+    }
+  ]
+}

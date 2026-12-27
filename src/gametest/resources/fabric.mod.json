@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "bellbreaker-test",
+  "version": "1.2.0",
+  "name": "Bellbreaker tests",
+  "environment": "*",
+  "entrypoints": { "fabric-client-gametest": ["bellbreaker.ExperienceTest"] }
+}

@@ -1,0 +1,25 @@
+{
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.bellbreaker.over.title"
+    },
+    "description": {
+      "translate": "advancements.bellbreaker.over.description"
+    },
+    "icon": {
+      "id": "minecraft:bone_block"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "parent": "bellbreaker:home/bell3"
+}

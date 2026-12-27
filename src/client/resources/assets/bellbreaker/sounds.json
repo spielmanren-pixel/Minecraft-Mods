@@ -1,0 +1,666 @@
+{
+ "answer": {
+  "sounds": [
+   {
+    "name": "bellbreaker:answer_1",
+    "stream": false
+   }
+  ]
+ },
+ "bell": {
+  "sounds": [
+   {
+    "name": "bellbreaker:bell_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:bell_2",
+    "stream": false
+   }
+  ]
+ },
+ "blast": {
+  "sounds": [
+   {
+    "name": "bellbreaker:blast_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:blast_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:blast_3",
+    "stream": false
+   }
+  ]
+ },
+ "boss": {
+  "sounds": [
+   {
+    "name": "bellbreaker:boss",
+    "stream": true
+   }
+  ]
+ },
+ "charge": {
+  "sounds": [
+   {
+    "name": "bellbreaker:charge",
+    "stream": false
+   }
+  ]
+ },
+ "collapse": {
+  "sounds": [
+   {
+    "name": "bellbreaker:collapse_1",
+    "stream": false
+   }
+  ]
+ },
+ "crack": {
+  "sounds": [
+   {
+    "name": "bellbreaker:crack_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:crack_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:crack_3",
+    "stream": false
+   }
+  ]
+ },
+ "creak": {
+  "sounds": [
+   {
+    "name": "bellbreaker:creak_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:creak_2",
+    "stream": false
+   }
+  ]
+ },
+ "dash": {
+  "sounds": [
+   {
+    "name": "bellbreaker:dash_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:dash_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:dash_3",
+    "stream": false
+   }
+  ]
+ },
+ "dodge": {
+  "sounds": [
+   {
+    "name": "bellbreaker:dodge",
+    "stream": false
+   }
+  ]
+ },
+ "earn": {
+  "sounds": [
+   {
+    "name": "bellbreaker:earn",
+    "stream": false
+   }
+  ]
+ },
+ "ember": {
+  "sounds": [
+   {
+    "name": "bellbreaker:ember",
+    "stream": false
+   }
+  ]
+ },
+ "farewell": {
+  "sounds": [
+   {
+    "name": "bellbreaker:farewell",
+    "stream": true
+   }
+  ]
+ },
+ "fight": {
+  "sounds": [
+   {
+    "name": "bellbreaker:fight",
+    "stream": true
+   }
+  ]
+ },
+ "finale": {
+  "sounds": [
+   {
+    "name": "bellbreaker:finale",
+    "stream": true
+   }
+  ]
+ },
+ "find": {
+  "sounds": [
+   {
+    "name": "bellbreaker:find",
+    "stream": false
+   }
+  ]
+ },
+ "flap": {
+  "sounds": [
+   {
+    "name": "bellbreaker:flap_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:flap_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:flap_3",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:flap_4",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:flap_5",
+    "stream": false
+   }
+  ]
+ },
+ "fuse": {
+  "sounds": [
+   {
+    "name": "bellbreaker:fuse_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:fuse_2",
+    "stream": false
+   }
+  ]
+ },
+ "gate": {
+  "sounds": [
+   {
+    "name": "bellbreaker:gate_1",
+    "stream": false
+   }
+  ]
+ },
+ "grab": {
+  "sounds": [
+   {
+    "name": "bellbreaker:grab_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:grab_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:grab_3",
+    "stream": false
+   }
+  ]
+ },
+ "groan": {
+  "sounds": [
+   {
+    "name": "bellbreaker:groan_1",
+    "stream": false
+   }
+  ]
+ },
+ "help": {
+  "sounds": [
+   {
+    "name": "bellbreaker:help",
+    "stream": false
+   }
+  ]
+ },
+ "hiss": {
+  "sounds": [
+   {
+    "name": "bellbreaker:hiss_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:hiss_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:hiss_3",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:hiss_4",
+    "stream": false
+   }
+  ]
+ },
+ "hole": {
+  "sounds": [
+   {
+    "name": "bellbreaker:hole",
+    "stream": false
+   }
+  ]
+ },
+ "horn": {
+  "sounds": [
+   {
+    "name": "bellbreaker:horn_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:horn_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:horn_3",
+    "stream": false
+   }
+  ]
+ },
+ "hum": {
+  "sounds": [
+   {
+    "name": "bellbreaker:hum",
+    "stream": true
+   }
+  ]
+ },
+ "hurt": {
+  "sounds": [
+   {
+    "name": "bellbreaker:hurt_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:hurt_2",
+    "stream": false
+   }
+  ]
+ },
+ "impact": {
+  "sounds": [
+   {
+    "name": "bellbreaker:impact_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:impact_2",
+    "stream": false
+   }
+  ]
+ },
+ "lift": {
+  "sounds": [
+   {
+    "name": "bellbreaker:lift_1",
+    "stream": false
+   }
+  ]
+ },
+ "lock": {
+  "sounds": [
+   {
+    "name": "bellbreaker:lock_1",
+    "stream": false
+   }
+  ]
+ },
+ "meteor": {
+  "sounds": [
+   {
+    "name": "bellbreaker:meteor_1",
+    "stream": false
+   }
+  ]
+ },
+ "opening": {
+  "sounds": [
+   {
+    "name": "bellbreaker:opening",
+    "stream": true
+   }
+  ]
+ },
+ "plunge": {
+  "sounds": [
+   {
+    "name": "bellbreaker:plunge",
+    "stream": false
+   }
+  ]
+ },
+ "rain": {
+  "sounds": [
+   {
+    "name": "bellbreaker:rain",
+    "stream": true
+   }
+  ]
+ },
+ "rip": {
+  "sounds": [
+   {
+    "name": "bellbreaker:rip_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:rip_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:rip_3",
+    "stream": false
+   }
+  ]
+ },
+ "rise": {
+  "sounds": [
+   {
+    "name": "bellbreaker:rise",
+    "stream": false
+   }
+  ]
+ },
+ "roar": {
+  "sounds": [
+   {
+    "name": "bellbreaker:roar_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:roar_2",
+    "stream": false
+   }
+  ]
+ },
+ "rock": {
+  "sounds": [
+   {
+    "name": "bellbreaker:rock_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:rock_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:rock_3",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:rock_4",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:rock_5",
+    "stream": false
+   }
+  ]
+ },
+ "sand": {
+  "sounds": [
+   {
+    "name": "bellbreaker:sand",
+    "stream": true
+   }
+  ]
+ },
+ "score": {
+  "sounds": [
+   {
+    "name": "bellbreaker:score",
+    "stream": true
+   }
+  ]
+ },
+ "score_dusk": {
+  "sounds": [
+   {
+    "name": "bellbreaker:score_dusk",
+    "stream": true
+   }
+  ]
+ },
+ "score_storm": {
+  "sounds": [
+   {
+    "name": "bellbreaker:score_storm",
+    "stream": true
+   }
+  ]
+ },
+ "screech": {
+  "sounds": [
+   {
+    "name": "bellbreaker:screech_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:screech_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:screech_3",
+    "stream": false
+   }
+  ]
+ },
+ "slow": {
+  "sounds": [
+   {
+    "name": "bellbreaker:slow",
+    "stream": false
+   }
+  ]
+ },
+ "spit": {
+  "sounds": [
+   {
+    "name": "bellbreaker:spit_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:spit_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:spit_3",
+    "stream": false
+   }
+  ]
+ },
+ "splash": {
+  "sounds": [
+   {
+    "name": "bellbreaker:splash_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:splash_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:splash_3",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:splash_4",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:splash_5",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:splash_6",
+    "stream": false
+   }
+  ]
+ },
+ "step": {
+  "sounds": [
+   {
+    "name": "bellbreaker:step_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_3",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_4",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_5",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_6",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_7",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_8",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_9",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:step_10",
+    "stream": false
+   }
+  ]
+ },
+ "stride": {
+  "sounds": [
+   {
+    "name": "bellbreaker:stride_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:stride_2",
+    "stream": false
+   }
+  ]
+ },
+ "strider": {
+  "sounds": [
+   {
+    "name": "bellbreaker:strider_1",
+    "stream": false
+   }
+  ]
+ },
+ "swallow": {
+  "sounds": [
+   {
+    "name": "bellbreaker:swallow",
+    "stream": false
+   }
+  ]
+ },
+ "tear": {
+  "sounds": [
+   {
+    "name": "bellbreaker:tear",
+    "stream": false
+   }
+  ]
+ },
+ "throw": {
+  "sounds": [
+   {
+    "name": "bellbreaker:throw_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:throw_2",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:throw_3",
+    "stream": false
+   }
+  ]
+ },
+ "thunder": {
+  "sounds": [
+   {
+    "name": "bellbreaker:thunder_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:thunder_2",
+    "stream": false
+   }
+  ]
+ },
+ "title": {
+  "sounds": [
+   {
+    "name": "bellbreaker:title",
+    "stream": false
+   }
+  ]
+ },
+ "toll": {
+  "sounds": [
+   {
+    "name": "bellbreaker:toll_1",
+    "stream": false
+   }
+  ]
+ },
+ "whoosh": {
+  "sounds": [
+   {
+    "name": "bellbreaker:whoosh_1",
+    "stream": false
+   },
+   {
+    "name": "bellbreaker:whoosh_2",
+    "stream": false
+   }
+  ]
+ },
+ "wind": {
+  "sounds": [
+   {
+    "name": "bellbreaker:wind",
+    "stream": true
+   }
+  ]
+ }
+}
