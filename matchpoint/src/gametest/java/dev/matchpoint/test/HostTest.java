@@ -151,7 +151,7 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			one.look();
 			one.visit("main");
-			check(!one.hasMenu(), "Friends have no menu until the owner turns it on");
+			check(!one.hasMenu() || one.title().equals("Matchpoint: You") && !one.shows("Go!") && !one.shows("Rules"), "Friends have no menu until the owner turns it on, only their own page");
 			Matchpoint.game().onAction(friend(s, "Friend1"), "start", new Settings().toJson());
 			Matchpoint.game().onAction(friend(s, "Friend1"), "sync", Peek.allDifferent().toJson());
 			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", power(s, "kick", "Friend2", null));
@@ -302,7 +302,7 @@ public class HostTest implements FabricClientGameTest {
 			one.forget();
 			one.visit("start");
 			one.visit("main");
-			check(!one.hasMenu() && Matchpoint.game().phase() == Phase.IDLE, "Turning it off takes the menu away again");
+			check((!one.hasMenu() || one.title().equals("Matchpoint: You") && !one.shows("Go!")) && Matchpoint.game().phase() == Phase.IDLE, "Turning it off takes the menu away again");
 		});
 	}
 

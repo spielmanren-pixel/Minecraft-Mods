@@ -2506,6 +2506,23 @@ public class Game {
 		player.sendSystemMessage(line);
 	}
 
+	/** For the You page: the maps to vote on, who voted for what, and whether bets are open. */
+	List<ArenaMap> ballot() {
+		return phase == Phase.GATHER && settings.map == ArenaMap.VOTE ? ballot : List.of();
+	}
+
+	ArenaMap votedFor(UUID id) {
+		return votes.get(id);
+	}
+
+	boolean takingBets() {
+		return phase.running() && settings.bets && settings.goal != Settings.Goal.SIEGE && betsOpen() && contestants.size() >= 2;
+	}
+
+	UUID betOf(UUID id) {
+		return bets.get(id);
+	}
+
 	boolean readyForNext(UUID id) {
 		return breakReady.contains(id);
 	}

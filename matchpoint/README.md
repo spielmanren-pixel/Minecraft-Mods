@@ -194,6 +194,13 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - `/quiet` turns Matchpoint's sounds off just for you. `/matchpoint help` lists what everyone can do, and new players hear it once when they join.
 - In the panel, Ctrl+Z undoes your last change, and every tab has **Reset this tab**.
 - The owner can send a message to one player from their page.
+- Every hint below can be turned off in **Rules > Hints and help**: a one-line explanation of a new goal and a summary of the round at the countdown, a tip each round, a title for the final two, the safe timer after coming back, the kill feed and assists, a heads-up before the border closes, monsters come, supplies drop or time runs out, warnings for breaking gear, the last arrows and hunger, armor that goes on by itself, which way the nearest enemy is in a long standoff, and seeing through the eyes of whoever got you.
+- Supply drops, the hill ring and the juggernaut show how far they are and which way.
+- Holding Tab shows the goal, the map, the time, how many are still in and how you're doing (Rules > On screen > Round info in Tab).
+- Between rounds of a match, `/ready` cuts the break short once everyone is. After a match the owner can start the rematch without waiting.
+- `/t` on its own sends your chat to your team until you type it again. With **Team chat by default** (Players), that's how it starts, and a line starting with ! goes to everyone.
+- The owner's last three powers are one click away, and player pages have buttons for the previous and next player.
+- Everyone on a Matchpoint server gets the button in the pause menu: the panel, the menu, or their own page.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.
 - Reset undoes changes made since Go. It still works after quitting and coming back.

@@ -665,6 +665,9 @@ public class Menus {
 				}
 			}
 			case "join" -> message = game.askToJoin(player);
+			case "vote" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.vote(player, number(parts[2]) + 1) : null;
+			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;
+			case "bet" -> message = parts.length > 2 ? game.bet(player, parts[2]) : null;
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
 			case "records", "commands", "round" -> {
 				if (what.equals("records")) game.tellRecords(player);
@@ -693,6 +696,23 @@ public class Menus {
 		if (game.isBetweenRounds() && c != null) actions.add(action(Component.literal(game.readyForNext(c.id) ? "Not ready yet" : "Ready for the next round").withStyle(ChatFormatting.GREEN), "Once everyone is, the next round starts right away.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !player.isSpectator()) actions.add(action("Show my team where I am", "Your team gets your position in chat, and how far that is from each of them. /here does it too.", "me:here"));
+		// The choices that are otherwise only clicks in chat.
+		List<ArenaMap> ballot = game.ballot();
+		if (c != null) for (int i = 0; i < ballot.size(); i++) {
+			boolean mine = ballot.get(i) == game.votedFor(c.id);
+			actions.add(action(Component.literal((mine ? "\u2714 " : "Vote: ") + ballot.get(i).label).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Vote for this map.", BUTTON, "me:vote:" + i));
+		}
+		if (c != null && game.phase() == Phase.GATHER && game.settings.gatherMode == Settings.GatherMode.LOADOUT) {
+			for (int i = 0; i < game.settings.loadouts.size(); i++) {
+				Loadout l = game.settings.loadouts.get(i);
+				boolean mine = l.id.equals(c.loadout);
+				actions.add(action(Component.literal((mine ? "\u2714 " : "") + l.name).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Play with this loadout.", BUTTON, "me:loadout:" + i));
+			}
+		}
+		if (game.takingBets()) {
+			UUID on = game.betOf(player.getUUID());
+			for (Contestant o : game.contestants.values()) actions.add(action(Component.literal((o.id.equals(on) ? "\u2714 Bet: " : "Bet: ") + o.name).withStyle(o.id.equals(on) ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY), "Guess who wins.", BUTTON, "me:bet:" + o.name));
+		}
 		if (game.canPutIn(player) && !game.settings.spectators.contains(player.getStringUUID())) actions.add(action(Component.literal("Ask to join").withStyle(ChatFormatting.GREEN), "Asks the owner to let you play in this round. /mp join does it too.", BUTTON, "me:join"));
 		if (player.isSpectator() && game.phase() == Phase.FIGHT) {
 			actions.add(action("Watch the next one", "See through the eyes of the next player who's still in.", "me:next"));
