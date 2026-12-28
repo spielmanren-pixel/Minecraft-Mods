@@ -572,6 +572,7 @@ public final class Options {
 			toggle("pointTheWay", "Point the way", "When only 2 or 3 are left and nobody has been hurt for 45 seconds, everyone sees which way the nearest enemy is."),
 			toggle("heartbeat", "Low health warning", "A soft heartbeat when you're down to 3 hearts, only you hear it."),
 			toggle("glowDrops", "Find dropped items", "What someone drops when they die glows for 30 seconds, so it's easy to find."),
+			toggle("autoArmor", "Put armor on by itself", "Armor you pick up goes on right away when that slot is empty."),
 			toggle("hitInfo", "Hit info", "After a hit, the attacker sees how much it did and how many hearts are left."),
 			toggle("watcherNightVision", "Night vision for watchers", "Whoever is out or watching can see in the dark, and is brought back if they fly too far off."),
 			toggle("followKiller", "Watch who got you", "Once you're out, you see through the eyes of whoever got you for a moment. Sneak to fly free."),

@@ -1305,6 +1305,9 @@ public class Game {
 		if (settings.warnings && clock % 20 == 0) eachFighter((c, p) -> {
 			if (p.isAlive()) warn(p);
 		});
+		if (settings.autoArmor && clock % 20 == 10) eachFighter((c, p) -> {
+			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
+		});
 		tickReveal();
 		twists.tick();
 		if (settings.tracker && clock % 20 == 0) tickTrackers();
@@ -2285,6 +2288,23 @@ public class Game {
 		}
 	}
 
+	/** Armor picked up goes on by itself when that slot is empty. */
+	private static void putOnArmor(ServerPlayer p) {
+		net.minecraft.world.entity.player.Inventory inventory = p.getInventory();
+		for (int i = 0; i < 36; i++) {
+			ItemStack stack = inventory.getItem(i);
+			if (stack.isEmpty() || Goals.isPartOfGoal(stack)) continue;
+			net.minecraft.world.item.equipment.Equippable worn = stack.get(DataComponents.EQUIPPABLE);
+			if (worn == null || worn.slot().getType() != net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR || !p.getItemBySlot(worn.slot()).isEmpty()) continue;
+			// A carved pumpkin or a head is worn too, but nobody wants that by surprise.
+			if (worn.slot() == net.minecraft.world.entity.EquipmentSlot.HEAD && !stack.isDamageableItem()) continue;
+			p.setItemSlot(worn.slot(), stack.copy());
+			inventory.setItem(i, ItemStack.EMPTY);
+			p.sendOverlayMessage(Component.literal("Put on " + stack.getHoverName().getString()).withStyle(ChatFormatting.GREEN));
+			return;
+		}
+	}
+
 	/** For /here: your team hears where you are, and how far that is from each of them. */
 	public String shareSpot(ServerPlayer player) {
 		Contestant c = contestants.get(player.getUUID());
@@ -2308,7 +2328,8 @@ public class Game {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			Contestant c = contestants.get(p.getUUID());
 			String you = c == null ? "You're watching" : c.lives <= 0 ? "You're out" : c.kills + (c.kills == 1 ? " kill" : " kills") + (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
-			Component footer = Component.literal(time + "  -  " + in + " still in").withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
+			long watching = server.getPlayerList().getPlayers().stream().filter(o -> o.isSpectator() && !contestants.containsKey(o.getUUID())).count();
+			Component footer = Component.literal(time + "  -  " + in + " still in" + (watching > 0 ? "  -  " + watching + " watching" : "")).withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
 				.append(Component.literal("\n/mp me for your page").withStyle(ChatFormatting.DARK_GRAY));
 			p.connection.send(new net.minecraft.network.protocol.game.ClientboundTabListPacket(header, footer));
 			tabShown = true;
