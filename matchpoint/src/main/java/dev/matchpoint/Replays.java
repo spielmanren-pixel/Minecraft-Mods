@@ -571,8 +571,16 @@ public final class Replays {
 				tag.putBoolean("NoGravity", true);
 				tag.putBoolean("Silent", true);
 				Entity made = EntityType.loadEntityRecursive(tag, level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), e -> e);
-				LivingEntity puppet = made instanceof LivingEntity living ? living : null;
-				if (puppet == null) throw new IllegalStateException("Could not make a mannequin");
+				if (!(made instanceof LivingEntity)) {
+					// Should a skin ever not load, an armor stand with arms still shows where they were and what they held.
+					CompoundTag stand = new CompoundTag();
+					stand.putString("id", "minecraft:armor_stand");
+					stand.putBoolean("ShowArms", true);
+					stand.putBoolean("NoGravity", true);
+					stand.putBoolean("Silent", true);
+					made = EntityType.loadEntityRecursive(stand, level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), e -> e);
+				}
+				LivingEntity puppet = (LivingEntity) made;
 				puppet.setCustomName(Component.literal(actor == null ? "?" : actor.name()));
 				puppet.setCustomNameVisible(true);
 				puppet.getEntityData().packDirty();
