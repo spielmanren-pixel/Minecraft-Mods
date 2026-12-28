@@ -438,7 +438,11 @@ public class Menus {
 			main(player, "You can change the settings, but not start games.");
 			return;
 		}
-		if (game.phase().running() || game.phase() == Phase.RESTORING) {
+		if (game.replaying()) {
+			main(player, "A replay is playing. Games can start once the owner stops it.");
+			return;
+		}
+		if (game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds()) {
 			main(player, "There is a game going on already.");
 			return;
 		}
@@ -463,8 +467,9 @@ public class Menus {
 
 	private void start(ServerPlayer player, Settings settings) {
 		ServerPlayer owner = owner();
-		game.broadcast(Component.literal(player.getPlainTextName() + " started a game").withStyle(ChatFormatting.AQUA));
 		game.start(owner == null ? player : owner, settings, player);
+		// Only once it really began.
+		if (game.phase().running() || game.phase() == Phase.RESTORING) game.broadcast(Component.literal(player.getPlainTextName() + " started a game").withStyle(ChatFormatting.AQUA));
 	}
 
 	private void answer(ServerPlayer owner, String id, boolean yes) {
@@ -531,13 +536,13 @@ public class Menus {
 		if (message != null) body.add(text(message, message.equals("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
 		long playing = game.server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).count();
-		body.add(text(game.replaying() ? "A replay is playing. Games can start once the owner stops it." : busy ? game.isPaused() ? "Paused" : game.phase().label : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
+		body.add(text(game.replaying() ? "A replay is playing. Games can start once the owner stops it." : game.isBetweenRounds() ? "The next round starts in a moment." : busy ? game.isPaused() ? "Paused" : game.phase().label : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
 		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These settings are your own." : "Everyone shares these settings.", ChatFormatting.GRAY));
 	}
 
 	/** The same buttons as at the bottom of the owner's panel. */
 	private void controls(ServerPlayer player, String save, List<ActionButton> actions) {
-		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
+		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds();
 		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first." : "Start the game.", BUTTON, save + "start"));
 		if (!mayStop(player)) return;
 		if (game.canExtend()) actions.add(action("+1 minute", "Give everyone more time.", save + "control:more"));

@@ -170,6 +170,8 @@ public class Game {
 	final Ghosts ghosts = new Ghosts(this);
 	public final Replays replays = new Replays(this);
 	private boolean recheckRematch;
+	/** Only after a round that offered it. */
+	private boolean rematchOpen;
 	private boolean firstBlood;
 
 	public Game(MinecraftServer server) {
@@ -242,7 +244,7 @@ public class Game {
 		}
 		owner.handOver(to);
 		source.sendSystemMessage(Component.literal(to.getPlainTextName() + " is the owner now.").withStyle(ChatFormatting.GREEN));
-		to.sendSystemMessage(Component.literal("You're the owner of Matchpoint on this server now. Press K or click the M button in the Esc menu, or type /matchpoint if you don't have the mod.").withStyle(ChatFormatting.AQUA));
+		to.sendSystemMessage(Component.literal("You're the owner of Matchpoint on this server now. Press K or click the Matchpoint button in the Esc menu, or type /matchpoint if you don't have the mod.").withStyle(ChatFormatting.AQUA));
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) sendState(p);
 	}
 
@@ -259,8 +261,12 @@ public class Game {
 				case "start" -> start(player, Settings.fromJson(data));
 				case "stop", "skip", "more", "pause", "reset" -> control(player, action);
 				case "keep" -> {
-					cancelMatch();
-					keepChanges();
+					if (replays.playing()) {
+						player.sendSystemMessage(Component.literal("A replay is playing. Stop it first, in the replay controls.").withStyle(ChatFormatting.GRAY));
+					} else {
+						cancelMatch();
+						keepChanges();
+					}
 				}
 				case "clearRecords" -> records.clear();
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
@@ -408,8 +414,11 @@ public class Game {
 
 	private void begin(UUID hostId, Settings chosen, List<ItemStack> kit) {
 		ServerPlayer host = server.getPlayerList().getPlayer(hostId);
+		// Whoever started it left during the break: the owner carries on, if they're here.
+		if (host == null) host = server.getPlayerList().getPlayers().stream().filter(this::mayControl).findFirst().orElse(null);
 		if (host == null) {
 			cancelMatch();
+			broadcast(Component.literal("The match ended, because whoever started it left.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		settings = chosen;
@@ -423,6 +432,7 @@ public class Game {
 		votes.clear();
 		bets.clear();
 		rematchVotes.clear();
+		rematchOpen = false;
 		firstBlood = false;
 		goals.begin();
 		chooseGoal();
@@ -590,6 +600,7 @@ public class Game {
 
 	private void offerRematch() {
 		rematchVotes.clear();
+		rematchOpen = true;
 		broadcast(Component.literal("Again? ").withStyle(ChatFormatting.AQUA).append(Component.literal("[Play again]")
 			.withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")))).append(Component.literal(" It starts once everyone wants it.").withStyle(ChatFormatting.GRAY)));
 	}
@@ -600,7 +611,8 @@ public class Game {
 	}
 
 	public String rematch(ServerPlayer player) {
-		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || !settings.rematch) return "There's nothing to play again right now.";
+		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || !settings.rematch || !rematchOpen) return "There's nothing to play again right now.";
+		if (replays.playing()) return "A replay is playing. Vote again once it's over.";
 		if (!rematchVotes.add(player.getUUID())) return "You already asked. Waiting for the others.";
 		checkRematch(player);
 		return null;
@@ -608,8 +620,9 @@ public class Game {
 
 	/** Starts the rematch once everyone here wants it. Also when the last one who didn't leaves. */
 	private void checkRematch(ServerPlayer by) {
-		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || rematchVotes.isEmpty()) return;
+		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || rematchVotes.isEmpty() || replays.playing()) return;
 		List<ServerPlayer> voters = rematchVoters();
+		if (voters.isEmpty()) return;
 		long yes = voters.stream().filter(p -> rematchVotes.contains(p.getUUID())).count();
 		if (yes < voters.size()) {
 			if (by == null) return;
@@ -660,7 +673,7 @@ public class Game {
 
 	/** Who guessed right, and the round's best moments. */
 	private void shoutOuts(Optional<Object> winner) {
-		if (settings.bets && !bets.isEmpty()) {
+		if (settings.bets && !bets.isEmpty() && winner.isPresent()) {
 			List<String> right = new ArrayList<>();
 			bets.forEach((by, on) -> {
 				Contestant c = contestants.get(on);
@@ -688,7 +701,10 @@ public class Game {
 		if (number < 1 || number > ballot.size()) return "Choose a number from 1 to " + ballot.size() + ".";
 		ArenaMap map = ballot.get(number - 1);
 		if (votes.put(c.id, map) != map) broadcast(Component.literal(c.name + " votes for " + map.label).withStyle(ChatFormatting.GRAY));
-		if (voteOnly) c.ready = true;
+		if (voteOnly) {
+			c.ready = true;
+			showBoard();
+		}
 		return null;
 	}
 
@@ -736,6 +752,7 @@ public class Game {
 		Loadout chosen = settings.loadouts.get(number - 1);
 		c.loadout = chosen.id;
 		c.ready = true;
+		showBoard();
 		player.sendSystemMessage(Component.literal("You'll play with " + chosen.name).withStyle(ChatFormatting.GREEN));
 		return null;
 	}
@@ -813,6 +830,7 @@ public class Game {
 		if (phase != Phase.GATHER || c == null) return "There is nothing to get ready for right now.";
 		c.ready = !c.ready;
 		broadcast(Component.literal(c.name + (c.ready ? " is ready" : " is no longer ready")).withStyle(c.ready ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		showBoard();
 		return null;
 	}
 
@@ -1536,6 +1554,7 @@ public class Game {
 			for (Contestant c : all) sides.computeIfAbsent(side(c), k -> new ArrayList<>()).add(c);
 			int room = 15 - sides.size();
 			int each = Math.max(1, room / Math.max(1, sides.size()));
+			boolean trim = all.size() + sides.size() > 15;
 			for (Map.Entry<Object, List<Contestant>> e : sides.entrySet()) {
 				List<Contestant> mates = e.getValue();
 				Contestant first = mates.getFirst();
@@ -1546,8 +1565,8 @@ public class Game {
 				if (phase == Phase.FIGHT) value.append(Component.literal(left + " in ").withStyle(ChatFormatting.WHITE));
 				if (settings.goal.counted()) value.append(Component.literal(held.getOrDefault(e.getKey(), 0) + goalMark()).withStyle(ChatFormatting.GREEN));
 				value.append(Component.literal(mates.stream().mapToInt(c -> c.kills).sum() + "\u2694").withStyle(ChatFormatting.GRAY));
-				rows.add(new Board.Row("#side" + rows.size(), order--, Component.literal(sideName(e.getKey())).withStyle(color, ChatFormatting.BOLD), value));
-				List<Contestant> shown = mates.size() + rows.size() > 15 ? mates.subList(0, Math.min(mates.size(), each)) : mates;
+				rows.add(new Board.Row("~side" + rows.size(), order--, Component.literal(sideName(e.getKey())).withStyle(color, ChatFormatting.BOLD), value));
+				List<Contestant> shown = trim ? mates.subList(0, Math.min(mates.size(), each)) : mates;
 				for (Contestant c : shown) rows.add(boardRow(c, order--, " "));
 			}
 		} else {
@@ -1718,6 +1737,7 @@ public class Game {
 
 	/** Ends the round early, without a winner. */
 	private void stop() {
+		rematchOpen = false;
 		if (!phase.running()) return;
 		title(Component.literal("Round stopped").withStyle(ChatFormatting.YELLOW), Component.empty(), 40);
 		endRound();
@@ -2134,6 +2154,8 @@ public class Game {
 		rematchVotes.remove(player.getUUID());
 		ghosts.forget(player);
 		replays.onLeave(player);
+		// Only the owner can stop a replay, so it can't outlast them.
+		if (replays.playing() && mayControl(player) && server.getPlayerList().getPlayers().stream().noneMatch(p -> p != player && mayControl(p))) replays.stop();
 		// They're still in the list until this returns, so look again next tick.
 		recheckRematch = true;
 		menus.forget(player);
@@ -2145,6 +2167,7 @@ public class Game {
 			c.lives = 0;
 			c.outAt = phase == Phase.FIGHT ? clock : 0;
 			broadcast(Component.literal(c.name + " left and is out!").withStyle(ChatFormatting.RED));
+			showBoard();
 		}
 	}
 
@@ -2188,6 +2211,7 @@ public class Game {
 	// Tick
 
 	public void tick() {
+		ghosts.tick();
 		replays.tick(phase.running(), phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
@@ -2209,7 +2233,6 @@ public class Game {
 			return;
 		}
 		owner.tick();
-		ghosts.tick();
 		if (recheckRematch) {
 			recheckRematch = false;
 			checkRematch(null);
@@ -2239,6 +2262,7 @@ public class Game {
 	// Resetting
 
 	private void reset(Runnable then) {
+		rematchOpen = false;
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
 		if (phase.running()) endRound();
 		broadcast(Component.literal("Putting the world back...").withStyle(ChatFormatting.GRAY));

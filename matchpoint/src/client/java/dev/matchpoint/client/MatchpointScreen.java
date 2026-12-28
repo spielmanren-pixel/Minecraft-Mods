@@ -497,7 +497,7 @@ public class MatchpointScreen extends Screen {
 	/** One line per player. Everything you can do to them is on their own page, so this tab stays short. */
 	private void addPowers(Rows rows) {
 		rows.wide(Button.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new EveryoneScreen(this))).width(FULL)
-			.tooltip(tooltip("Bring, freeze, launch or heal everyone, stop all friends from building or chatting, drop supplies, send monsters, or show a message.")).build());
+			.tooltip(tooltip("Bring, freeze, launch, glow or heal everyone, stop all friends from building, chests, items, fighting or chatting, drop supplies, send monsters, or show a message.")).build());
 		for (State.PlayerInfo player : MatchpointClient.state.players) {
 			String line = PlayerScreen.line(player);
 			// Cut long lines where they still read well, and keep the dots that say it opens something.

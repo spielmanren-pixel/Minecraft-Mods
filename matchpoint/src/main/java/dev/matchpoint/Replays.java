@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,6 +64,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -83,6 +85,8 @@ public final class Replays {
 	private static final double[] SPEEDS = {0.25, 0.5, 1, 2, 4, 8};
 	/** More block changes than this in one match are no longer kept, so the memory can't run out. */
 	private static final int MOST_CHANGES = 3_000_000;
+	/** And no more moves than this, about ten players for three hours. */
+	private static final int MOST_FRAMES = 2_000_000;
 	private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 	private static final int PRESENT = 1, CROUCH = 2, SWIM = 4, GLIDE = 8, SWING = 16, HURT = 32, SLEEP = 64;
 	private static final int FRAME = 7;
@@ -164,11 +168,14 @@ public final class Replays {
 
 	/** A round begins. The first round of a match starts a new recording, which replaces the last one. */
 	void roundStarted(boolean newMatch, ResourceKey<Level> dimension, BlockPos center, String goal, int number) {
+		// A round that began in the same moment the last one ended.
+		if (open && round != null && round.end < 0) round.end = last.length;
 		if (newMatch || last == null || !open) {
 			last = new Recording();
 			last.when = System.currentTimeMillis();
 			last.dimension = dimension;
 			tooMany = false;
+			frames = 0;
 			open = true;
 		}
 		round = new Round();
@@ -264,7 +271,13 @@ public final class Replays {
 		return name;
 	}
 
+	private int frames;
+
 	private void frame(Track track, ServerPlayer player) {
+		if (++frames > MOST_FRAMES) {
+			if (frames == MOST_FRAMES + 1) Matchpoint.LOGGER.warn("Matchpoint replay: the match is too long to keep every move, the rest isn't recorded");
+			return;
+		}
 		boolean there = player != null && player.isAlive() && !player.isSpectator() && player.level().dimension() == last.dimension;
 		if (!there) {
 			for (int i = 0; i < FRAME; i++) track.frames.add(0);
@@ -286,7 +299,8 @@ public final class Replays {
 		track.frames.add(flags);
 		for (int s = 0; s < SLOTS.length; s++) {
 			ItemStack now = player.getItemBySlot(SLOTS[s]);
-			if (track.last[s] != null && ItemStack.matches(track.last[s], now)) continue;
+			// A sword that wears down is the same sword. Only a different item or amount is a change.
+			if (track.last[s] != null && ItemStack.isSameItem(track.last[s], now) && track.last[s].getCount() == now.getCount()) continue;
 			track.last[s] = now.copy();
 			track.gearTicks.add(last.length);
 			track.gearSlots.add(s);
@@ -351,6 +365,10 @@ public final class Replays {
 		if (playing != null) playing.leave(player);
 	}
 
+	/** A chunk to send again to someone, once their game has it. */
+	private record Due(UUID player, long chunk, int at) {
+	}
+
 	/** Where they stood before the replay, to put them back. */
 	private record Before(GameType mode, ResourceKey<Level> level, Vec3 pos, float yaw, float pitch) {
 	}
@@ -365,6 +383,11 @@ public final class Replays {
 		boolean paused;
 		/** Blocks shown as something else than they are now. */
 		final Long2ObjectOpenHashMap<BlockState> view = new Long2ObjectOpenHashMap<>();
+		/** The same, by chunk, to send a chunk's blocks again. */
+		final Long2ObjectOpenHashMap<LongOpenHashSet> byChunk = new Long2ObjectOpenHashMap<>();
+		/** Which chunks each watcher had in view at the last look. */
+		final Map<UUID, LongOpenHashSet> near = new HashMap<>();
+		final List<Due> due = new ArrayList<>();
 		int nextChange;
 		final Map<UUID, LivingEntity> puppets = new HashMap<>();
 		final Set<UUID> shown = new HashSet<>();
@@ -391,7 +414,7 @@ public final class Replays {
 		}
 
 		void send(Packet<? super ClientGamePacketListener> packet) {
-			for (ServerPlayer p : watchers()) p.connection.send(packet);
+			for (ServerPlayer p : watchers()) if (p.level() == level) p.connection.send(packet);
 		}
 
 		void begin() {
@@ -406,11 +429,11 @@ public final class Replays {
 			BlockPos c = rec.rounds.isEmpty() ? player.blockPosition() : round().center;
 			player.teleportTo(level, c.getX() + 0.5, c.getY() + 8, c.getZ() + 0.5, Set.of(), player.getYRot(), 30, true);
 			loading.put(player.getUUID(), ticks + SETTLE);
+			near.remove(player.getUUID());
 		}
 
 		/** Everything that's shown differently now, for someone who just arrived. */
 		void catchUp(ServerPlayer player) {
-			for (Long2ObjectMap.Entry<BlockState> e : view.long2ObjectEntrySet()) player.connection.send(new ClientboundBlockUpdatePacket(BlockPos.of(e.getLongKey()), e.getValue()));
 			for (UUID id : shown) {
 				player.connection.send(new ClientboundRemoveEntitiesPacket(puppet(id).getId()));
 				spawnFor(player, id);
@@ -431,7 +454,7 @@ public final class Replays {
 
 		void end() {
 			for (ServerPlayer p : watchers()) {
-				for (long key : view.keySet()) {
+				if (p.level() == level) for (long key : view.keySet()) {
 					BlockPos pos = BlockPos.of(key);
 					p.connection.send(new ClientboundBlockUpdatePacket(pos, level.getBlockState(pos)));
 				}
@@ -455,8 +478,53 @@ public final class Replays {
 				if (p.distanceToSqr(Vec3.atCenterOf(r.center)) <= 128 * 128 && p.level() == level) continue;
 				p.teleportTo(level, r.center.getX() + 0.5, r.center.getY() + 8, r.center.getZ() + 0.5, Set.of(), p.getYRot(), 30, true);
 				loading.put(p.getUUID(), ticks + SETTLE);
+				near.remove(p.getUUID());
 			}
 			game.title(Component.literal("Round " + r.number).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Component.literal(r.goal), 40);
+		}
+
+		/**
+		 * Shows a block as it was. Only blocks that look different from the world now are kept and sent, so a
+		 * replay of a big match doesn't flood anyone's game.
+		 */
+		void showBlock(long key, BlockState then) {
+			BlockPos pos = BlockPos.of(key);
+			BlockState real = level.getBlockState(pos);
+			BlockState shownNow = view.getOrDefault(key, real);
+			if (then != real) {
+				if (view.put(key, then) == null) byChunk.computeIfAbsent(ChunkPos.pack(pos), k -> new LongOpenHashSet()).add(key);
+			} else if (view.remove(key) != null) {
+				LongOpenHashSet in = byChunk.get(ChunkPos.pack(pos));
+				if (in != null) in.remove(key);
+			}
+			if (then != shownNow) send(new ClientboundBlockUpdatePacket(pos, then));
+		}
+
+		/**
+		 * When a part of the world comes into someone's view again, their game gets it as it is now, which
+		 * would undo the replay there. So those chunks get their replay blocks again once they've arrived.
+		 */
+		void watchChunks() {
+			int radius = game.server.getPlayerList().getViewDistance() + 1;
+			for (ServerPlayer p : watchers()) {
+				LongOpenHashSet now = new LongOpenHashSet();
+				int cx = p.blockPosition().getX() >> 4, cz = p.blockPosition().getZ() >> 4;
+				for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) now.add(ChunkPos.pack(new BlockPos((cx + dx) << 4, 0, (cz + dz) << 4)));
+				LongOpenHashSet before = near.getOrDefault(p.getUUID(), new LongOpenHashSet());
+				for (long chunk : now) {
+					if (!before.contains(chunk) && byChunk.containsKey(chunk)) due.add(new Due(p.getUUID(), chunk, ticks + SETTLE));
+				}
+				near.put(p.getUUID(), now);
+			}
+			for (java.util.Iterator<Due> it = due.iterator(); it.hasNext();) {
+				Due d = it.next();
+				if (ticks < d.at()) continue;
+				it.remove();
+				ServerPlayer p = game.server.getPlayerList().getPlayer(d.player());
+				LongOpenHashSet in = byChunk.get(d.chunk());
+				if (p == null || in == null || p.level() != level) continue;
+				for (long key : in) p.connection.send(new ClientboundBlockUpdatePacket(BlockPos.of(key), view.get(key)));
+			}
 		}
 
 		/** Shows the blocks and players exactly as they were at tick t. */
@@ -470,11 +538,7 @@ public final class Replays {
 				i++;
 			}
 			nextChange = i;
-			for (Long2ObjectMap.Entry<BlockState> e : then.long2ObjectEntrySet()) {
-				if (view.get(e.getLongKey()) == e.getValue()) continue;
-				view.put(e.getLongKey(), e.getValue());
-				send(new ClientboundBlockUpdatePacket(BlockPos.of(e.getLongKey()), e.getValue()));
-			}
+			for (Long2ObjectMap.Entry<BlockState> e : then.long2ObjectEntrySet()) showBlock(e.getLongKey(), e.getValue());
 			cursor = t;
 			gearAt.clear();
 			for (Map.Entry<UUID, Track> e : r.tracks.entrySet()) {
@@ -490,12 +554,16 @@ public final class Replays {
 				gearAt.put(id, at);
 				int frame = track.at(t);
 				boolean there = frame >= 0 && (track.frames.getInt(frame + 6) & PRESENT) != 0;
-				if (there && !shown.contains(id)) show(id);
-				else if (!there && shown.contains(id)) hide(id);
-				if (there) {
-					dress(id);
-					move(id, track, frame, 0);
+				if (!there) {
+					if (shown.contains(id)) hide(id);
+					continue;
 				}
+				// In place first, and shown again where they are now, so nobody slides across the map.
+				boolean was = shown.contains(id);
+				move(id, track, frame, 0);
+				if (was) respawn(id);
+				else show(id);
+				dress(id);
 			}
 		}
 
@@ -509,6 +577,7 @@ public final class Replays {
 				goToRound(0, true);
 				return;
 			}
+			if (ticks % 10 == 0) watchChunks();
 			for (Map.Entry<UUID, Integer> e : List.copyOf(loading.entrySet())) {
 				if (ticks < e.getValue()) continue;
 				loading.remove(e.getKey());
@@ -521,7 +590,7 @@ public final class Replays {
 			}
 			if (paused) return;
 			Round r = round();
-			double next = Math.min(cursor + SPEEDS[speed], r.end);
+			double next = Math.min(cursor + SPEEDS[speed], r.end - 1);
 			int from = (int) cursor, to = (int) next;
 			cursor = next;
 			for (int t = from + 1; t <= to; t++) step(t, to);
@@ -537,10 +606,7 @@ public final class Replays {
 		/** One tick of the recording. Only the last one of a step moves everyone, the others only add what happened. */
 		void step(int t, int last) {
 			while (nextChange < rec.changeTicks.size() && rec.changeTicks.getInt(nextChange) <= t) {
-				long key = rec.changePositions.getLong(nextChange);
-				BlockState state = rec.changeStates.get(nextChange);
-				view.put(key, state);
-				send(new ClientboundBlockUpdatePacket(BlockPos.of(key), state));
+				showBlock(rec.changePositions.getLong(nextChange), rec.changeStates.get(nextChange));
 				nextChange++;
 			}
 			for (Map.Entry<UUID, Track> e : round().tracks.entrySet()) {
@@ -552,7 +618,10 @@ public final class Replays {
 					if (shown.contains(id)) hide(id);
 					continue;
 				}
-				if (!shown.contains(id)) show(id);
+				if (!shown.contains(id)) {
+					move(id, track, frame, 0);
+					show(id);
+				}
 				int[] at = gearAt.computeIfAbsent(id, k -> new int[SLOTS.length]);
 				boolean changed = false;
 				for (int g = 0; g < track.gearTicks.size(); g++) {
@@ -566,7 +635,8 @@ public final class Replays {
 				// At high speed there are too many swings to show.
 				if ((flags & SWING) != 0 && speed <= 3) send(new ClientboundAnimatePacket(puppet, 0));
 				if ((flags & HURT) != 0) send(new ClientboundHurtAnimationPacket(puppet));
-				if (t == last) move(id, track, frame, flags);
+				// A respawn or a teleport is a jump, not a walk.
+				if (t == last && move(id, track, frame, flags) > 8 * 8) respawn(id);
 			}
 		}
 
@@ -599,7 +669,7 @@ public final class Replays {
 
 		void show(UUID id) {
 			shown.add(id);
-			for (ServerPlayer p : watchers()) spawnFor(p, id);
+			for (ServerPlayer p : watchers()) if (p.level() == level) spawnFor(p, id);
 			dress(id);
 		}
 
@@ -632,9 +702,11 @@ public final class Replays {
 			return new ClientboundSetEquipmentPacket(puppet.getId(), slots);
 		}
 
-		void move(UUID id, Track track, int frame, int flags) {
+		/** Returns how far they went, squared. */
+		double move(UUID id, Track track, int frame, int flags) {
 			LivingEntity puppet = puppet(id);
 			IntArrayList f = track.frames;
+			Vec3 from = puppet.position();
 			float yaw = f.getInt(frame + 3) / 100f, pitch = f.getInt(frame + 4) / 100f, head = f.getInt(frame + 5) / 100f;
 			puppet.snapTo(f.getInt(frame) / 64.0, f.getInt(frame + 1) / 64.0, f.getInt(frame + 2) / 64.0, yaw, pitch);
 			puppet.setYHeadRot(head);
@@ -642,11 +714,20 @@ public final class Replays {
 			int all = f.getInt(frame + 6);
 			puppet.setShiftKeyDown((all & CROUCH) != 0);
 			puppet.setPose((all & SLEEP) != 0 ? Pose.SLEEPING : (all & GLIDE) != 0 ? Pose.FALL_FLYING : (all & SWIM) != 0 ? Pose.SWIMMING : (all & CROUCH) != 0 ? Pose.CROUCHING : Pose.STANDING);
-			if (!shown.contains(id)) return;
+			double moved = from.distanceToSqr(puppet.position());
+			if (!shown.contains(id)) return moved;
 			send(ClientboundEntityPositionSyncPacket.of(puppet));
 			send(new ClientboundRotateHeadPacket(puppet, (byte) Math.floor(head * 256f / 360f)));
 			List<SynchedEntityData.DataValue<?>> changed = puppet.getEntityData().packDirty();
 			if (changed != null) send(new ClientboundSetEntityDataPacket(puppet.getId(), changed));
+			return moved;
+		}
+
+		/** Shown again from scratch, where they are now. */
+		void respawn(UUID id) {
+			LivingEntity puppet = puppet(id);
+			send(new ClientboundRemoveEntitiesPacket(puppet.getId()));
+			for (ServerPlayer p : watchers()) if (p.level() == level) spawnFor(p, id);
 		}
 
 		Component status() {
@@ -699,7 +780,6 @@ public final class Replays {
 			// Someone in a hurry: show it now.
 			if (!p.started && !Set.of("", "close", "watch", "open", "menu").contains(what)) {
 				p.started = true;
-				p.loading.clear();
 				p.goToRound(0, true);
 			}
 			switch (what) {
@@ -780,11 +860,11 @@ public final class Replays {
 	}
 
 	private void file(ServerPlayer owner, String id) {
-		Path file = folder().resolve(id + ".dat");
-		if (!Files.exists(file) || !id.matches("[a-z0-9-]+")) {
+		if (!id.matches("[a-z0-9-]+") || !Files.exists(folder().resolve(id + ".dat"))) {
 			saved(owner, null);
 			return;
 		}
+		Path file = folder().resolve(id + ".dat");
 		List<net.minecraft.server.dialog.ActionButton> actions = new ArrayList<>();
 		if (!game.matchHappening() && playing == null) actions.add(Menus.action(Component.literal("Watch").withStyle(ChatFormatting.GREEN), null, Menus.BUTTON, "replay:open:" + id));
 		actions.add(Menus.action(Component.literal("Delete").withStyle(ChatFormatting.RED), "Gone for good.", Menus.BUTTON, "replay:delete:" + id));
@@ -1009,6 +1089,7 @@ public final class Replays {
 				round.start = rt.getIntOr("start", 0);
 				round.fight = rt.getIntOr("fight", -1);
 				round.end = rt.getIntOr("end", 0);
+				if (round.end <= round.start) continue;
 				for (Tag tt : rt.getListOrEmpty("tracks")) {
 					CompoundTag c = (CompoundTag) tt;
 					Track track = new Track();
@@ -1017,6 +1098,9 @@ public final class Replays {
 					track.gearTicks.addElements(0, c.getIntArray("gear_t").orElse(new int[0]));
 					track.gearSlots.addElements(0, c.getIntArray("gear_slot").orElse(new int[0]));
 					for (Tag item : c.getListOrEmpty("gear")) track.gearItems.add(item instanceof CompoundTag ct2 && ct2.isEmpty() ? ItemStack.EMPTY : ItemStack.CODEC.parse(ops, item).result().orElse(ItemStack.EMPTY));
+					// A damaged file is refused here, instead of failing while it plays.
+					if (track.frames.size() % FRAME != 0 || track.gearTicks.size() != track.gearSlots.size() || track.gearTicks.size() != track.gearItems.size()) return null;
+					for (int g = 0; g < track.gearSlots.size(); g++) if (track.gearSlots.getInt(g) < 0 || track.gearSlots.getInt(g) >= SLOTS.length) return null;
 					round.tracks.put(UUIDUtil.uuidFromIntArray(c.getIntArray("id").orElse(new int[4])), track);
 				}
 				r.rounds.add(round);
