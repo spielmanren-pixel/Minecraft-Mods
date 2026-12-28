@@ -377,7 +377,7 @@ class Owner {
 			}
 			case "lightning" -> {
 				// Only for show: it doesn't hurt or set anything on fire.
-				var bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+				var bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
 				if (bolt == null) return;
 				bolt.setVisualOnly(true);
 				bolt.snapTo(player.position());
@@ -436,9 +436,12 @@ class Owner {
 				for (ServerPlayer player : game.server.getPlayerList().getPlayers()) tell(player, i == 1 ? "The game runs at normal speed again" : i == 0 ? "Slow motion!" : "Everything is fast now!");
 			}
 			case "day", "night" -> {
-				for (var level : game.server.getAllLevels()) level.setDayTime(what.equals("day") ? 1000 : 13000);
+				// The next morning or nightfall, so the day count still goes forward.
+				long now = game.server.overworld().getOverworldClockTime();
+				long at = what.equals("day") ? 1000 : 13000;
+				game.setTime(now - Math.floorMod(now, 24000) + at + (Math.floorMod(now, 24000) >= at ? 24000 : 0));
 			}
-			case "clear", "rain", "storm" -> game.server.overworld().setWeatherParameters(what.equals("clear") ? 6000 : 0, what.equals("clear") ? 0 : 6000, !what.equals("clear"), what.equals("storm"));
+			case "clear", "rain", "storm" -> game.server.setWeatherParameters(what.equals("clear") ? 6000 : 0, what.equals("clear") ? 0 : 6000, !what.equals("clear"), what.equals("storm"));
 			case "unlimit" -> {
 				// Lets everyone do everything again, also who isn't here right now.
 				limits.clear();

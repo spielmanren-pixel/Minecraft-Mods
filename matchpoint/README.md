@@ -48,14 +48,18 @@ Only the owner sees or uses this, and the server refuses anyone else who tries, 
 - **Friends' menu**: friends get a menu that looks like your panel, with the same tabs and the same Go!, Stop and Reset buttons, whether they have the mod or not. They open it with `/matchpoint`, the Quick Actions key (G), or with the mod also K and the button in the Esc menu. One line says what new friends can do: just play, start games, change settings, or both. You also choose whether everyone shares your settings or has their own, and whether a friend's game waits for your OK.
 - **My own gear**: save gear for yourself, as strong as you like, and get all of it with one click. **Make OP gear** fills it for you, and **Enchant all** goes up to level 255. It stays saved in every world until you delete it, and it's never part of a setup you share.
 - **Players**: one line for each player. Click it for their own page:
-  - **Move and hold**: bring them to you, go to them, freeze, let fly
+  - **Move and hold**: bring them to you, go to them, swap places with them, freeze, let fly, and **Watch them**: see through their eyes in spectator mode, then click again to come back where you were
   - **Help**: heal, protect, an extra life
-  - **Just for fun**: launch them into the air, make them glow, make them tiny or a giant
+  - **Boosts**: speed, strength, jump boost or invisible. Each stays on until you turn it off, also after they die
+  - **Just for fun**: launch them into the air, a harmless lightning bolt, make them glow, make them tiny or a giant
+  - **Give them**: a copy of what you hold, or one of your own gears
   - **Stop them from**: building, opening chests, using items, fighting, or chatting. It lasts until you allow it again, also after they leave or the server restarts.
   - **Their menu**: whether they can change settings or start games
   - **This round**: take them out or put them in, empty their items, kick
 - Every power you use shows a short green line above your hotbar, like "Froze Alex", so you know it worked.
-- **Everyone at once**: the same for everyone but you, stopping all friends from something, allowing everything again, a message on everyone's screen, and during a fight a supply drop, monsters, swapping places, sudden death, or ending the round.
+- **Everyone at once**: the same for everyone but you (lightning and giving what you hold too), healing, flying and boosts for everyone with you, stopping all friends from something, allowing everything again, a message on everyone's screen, and during a fight a supply drop, monsters, swapping places, sudden death, or ending the round.
+- **The whole world**: game speed (slow motion, normal or fast, for everything at once, back to normal after the round), day or night, and a clear sky, rain or a storm.
+- **Without the mod**: the owner gets the same powers from **Owner powers...** in `/matchpoint`. Pick a player, everyone, or the world, then a short page of buttons. Kick, emptying items, sudden death and ending the round ask Sure? first.
 
 ## Replays
 

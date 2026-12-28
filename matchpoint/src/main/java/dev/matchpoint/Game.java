@@ -2340,7 +2340,7 @@ public class Game {
 		}
 	}
 
-	private void setTime(long ticks) {
+	void setTime(long ticks) {
 		server.registryAccess().get(net.minecraft.world.clock.WorldClocks.OVERWORLD).ifPresent(clock -> server.clockManager().setTotalTicks(clock, ticks));
 	}
 

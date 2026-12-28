@@ -79,7 +79,8 @@ final class Ghosts {
 
 	/** Spectators and whoever is out. */
 	private static boolean watching(ServerPlayer player) {
-		return player.isSpectator();
+		// Someone seeing through another player's eyes would float right in that player's face.
+		return player.isSpectator() && player.getCamera() == player;
 	}
 
 	private ArmorStand make(ServerPlayer watcher) {
