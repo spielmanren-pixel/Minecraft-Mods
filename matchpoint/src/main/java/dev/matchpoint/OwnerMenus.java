@@ -136,6 +136,8 @@ class OwnerMenus {
 			groups.add(new Group("Give them", "A copy of what you hold.", List.of(Power.of("What I hold", "A copy of the item in your hand.", "givehand"))));
 		}
 
+		if (!self) groups.add(new Group("Message", "A message on just their screen, and in their chat.", List.of(Power.of("Send", "Sends what you typed above to them only.", "tell"))));
+
 		List<Power> round = new ArrayList<>();
 		if (game.phase() == Phase.FIGHT && c != null && c.in()) round.add(Power.of("Take out", "They watch the rest of the round. Nobody gets the kill.", "out"));
 		if (game.canPutIn(player)) round.add(Power.of("Put in", "Lets them play in this round, with the same gear as someone else.", "in"));
@@ -310,13 +312,13 @@ class OwnerMenus {
 			sure(me, where, title, group, power);
 			return;
 		}
-		if (what.equals("say")) {
+		if (what.equals("say") || what.equals("tell")) {
 			String typed = data.getStringOr("message", "").strip();
 			if (typed.isEmpty()) {
 				group(me, where, title, group, null, back);
 				return;
 			}
-			do_(me, what, typed, null);
+			do_(me, what, typed, what.equals("tell") ? player : null);
 		} else {
 			do_(me, what, text, player);
 		}

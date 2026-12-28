@@ -263,6 +263,7 @@ class Owner {
 			case "in" -> "Put " + who + " in the round";
 			case "boost" -> (turn.boost() ? "Gave " + who + " " : "Took away the ") + BOOST_NAMES.getOrDefault(text, "").toLowerCase() + (turn.boost() ? "" : " of " + who);
 			case "swapme" -> "You swapped places with " + who;
+			case "tell" -> "Sent to " + who;
 			case "lightning" -> "Lightning on " + who;
 			case "troll" -> Trolls.named(text) == null ? null : Trolls.named(text).name() + ": " + who;
 			case "sneaky" -> Sneaky.named(text) == null ? null : Sneaky.named(text).name() + (turn.sneaky() ? " is on for " : " is off for ") + who;
@@ -393,6 +394,18 @@ class Owner {
 				player.level().addFreshEntity(bolt);
 			}
 			case "watch" -> watch(owner, player);
+			case "tell" -> {
+				// A message on just their screen, and in their chat.
+				String message = text.strip();
+				if (message.isEmpty()) return;
+				if (message.length() > LONGEST_MESSAGE) message = message.substring(0, LONGEST_MESSAGE);
+				Component shown = Component.literal(message).withStyle(ChatFormatting.YELLOW);
+				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0, 70, 10));
+				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(shown));
+				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.empty()));
+				player.sendSystemMessage(Component.literal(owner.getPlainTextName() + " to you: ").withStyle(ChatFormatting.GOLD).append(shown));
+				Game.soundFor(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
+			}
 			case "troll" -> trolls.play(player, text);
 			case "sneaky" -> sneaky.set(player, text, turn.sneaky());
 			case "givegear" -> {
@@ -523,6 +536,11 @@ class Owner {
 
 	UUID watched() {
 		return watched;
+	}
+
+	/** The owner, while they look through someone's eyes, so the game leaves their view alone. */
+	UUID watchedBy() {
+		return watched == null ? null : ownerId != null ? ownerId : game.server.getPlayerList().getPlayers().stream().filter(this::isOwner).map(ServerPlayer::getUUID).findFirst().orElse(null);
 	}
 
 	/** The owner sees through someone's eyes, in spectator mode. A second time puts them back. */

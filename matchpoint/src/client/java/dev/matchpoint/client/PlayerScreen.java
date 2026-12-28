@@ -14,6 +14,7 @@ final class PlayerScreen extends PowersScreen {
 	private static final List<String> SIZES = List.of("Tiny", "Normal", "Giant");
 	private final String id;
 	private final String name;
+	private static String typed = "";
 
 	PlayerScreen(MatchpointScreen parent, State.PlayerInfo player) {
 		super(parent, player.name());
@@ -112,6 +113,21 @@ final class PlayerScreen extends PowersScreen {
 				rows.small(Button.builder(Component.literal(font.plainSubstrByWidth(gear.name, SMALL - 8)), b -> MatchpointScreen.power("givegear", id, dev.matchpoint.Settings.GSON.toJson(gear)))
 					.width(SMALL).tooltip(MatchpointScreen.tooltip("Gives them your gear " + gear.name + ":\n" + GearScreen.contents(gear))).build());
 			}
+		}
+
+		if (!me) {
+			rows.label("A message just for them");
+			net.minecraft.client.gui.components.EditBox message = new net.minecraft.client.gui.components.EditBox(font, 0, 0, SMALL * 3 + 8, 20, Component.literal("Message"));
+			message.setMaxLength(100);
+			message.setHint(Component.literal("Nice shot!").withStyle(net.minecraft.client.gui.components.EditBox.SEARCH_HINT_STYLE));
+			message.setValue(typed);
+			message.setResponder(text -> typed = text);
+			rows.cells(message, 3);
+			rows.small(Button.builder(Component.literal("Send"), b -> {
+				MatchpointScreen.power("tell", id, typed);
+				typed = "";
+				message.setValue("");
+			}).width(SMALL).tooltip(MatchpointScreen.tooltip("Shows it on their screen and in their chat. Nobody else sees it.")).build());
 		}
 
 		rows.label("This round");

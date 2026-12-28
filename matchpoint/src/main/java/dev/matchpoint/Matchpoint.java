@@ -153,7 +153,10 @@ public class Matchpoint implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("matchpoint").executes(c -> {
 			if (game != null) game.menus.open(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
-		}).then(Commands.literal("owner").executes(c -> {
+		}).then(Commands.literal("help").executes(c -> {
+			if (game != null) game.help(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("owner").executes(c -> {
 			if (game != null) game.tellOwner(c.getSource());
 			return Command.SINGLE_SUCCESS;
 		}).then(Commands.argument("player", StringArgument.word()).executes(c -> {
@@ -172,6 +175,10 @@ public class Matchpoint implements ModInitializer {
 			if (game == null) return Command.SINGLE_SUCCESS;
 			if (game.mayControl(player)) game.replays.open(player, null);
 			else c.getSource().sendFailure(Component.literal("Only the owner can show replays."));
+			return Command.SINGLE_SUCCESS;
+		})));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("quiet").executes(c -> {
+			if (game != null) game.toggleQuiet(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
 		})));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("watch")

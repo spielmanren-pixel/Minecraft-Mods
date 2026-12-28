@@ -135,7 +135,7 @@ public class MatchpointScreen extends Screen {
 			close();
 		});
 		reset = footerButton("Reset", x + (buttonWidth + 4) * 2, y, buttonWidth, b -> askReset());
-		footerButton("Done", x + (buttonWidth + 4) * 3, y, buttonWidth, b -> onClose());
+		footerButton("Done", x + (buttonWidth + 4) * 3, y, buttonWidth, b -> onClose()).setTooltip(tooltip("Ctrl+Z undoes your last change, also after closing this."));
 
 		tabBar.selectTab(selectedTab, false);
 		repositionElements();
@@ -228,6 +228,8 @@ public class MatchpointScreen extends Screen {
 			rows.label(section.title());
 			for (Options.Option option : shown) add(rows, option);
 		}
+		// One click back to how a tab starts. The Owner tab holds who may do what, so it's left alone.
+		if (from != Options.PAGES.get(OWNER_TAB)) rows.wide(sure("Reset this tab", "Puts every setting on this tab back to how it starts. Ctrl+Z undoes it.", FULL, () -> resetTab(from)));
 		// Friends who may only start games see the settings, but can't change them.
 		if (MatchpointClient.friendMode() && !MatchpointClient.state.mayChange) page.content.visitWidgets(w -> w.active = false);
 		page.scroll.arrangeElements();
@@ -264,6 +266,46 @@ public class MatchpointScreen extends Screen {
 			if (v == Settings.GatherMode.LOADOUT) loadoutsShown = true;
 		};
 		return choice.list ? pick(label, choice.values, choice.get(s()), choice::name, choice::about, onChange, width) : cycle(label, choice.values, choice.get(s()), choice::name, choice::about, onChange, width);
+	}
+
+	/** Every setting on this tab as it starts. Specials like who plays stay as they are. */
+	private void resetTab(Options.Page from) {
+		com.google.gson.JsonObject now = Settings.GSON.fromJson(s().toJson(), com.google.gson.JsonObject.class);
+		com.google.gson.JsonObject fresh = Settings.GSON.fromJson(new Settings().toJson(), com.google.gson.JsonObject.class);
+		for (Options.Section section : from.sections()) for (Options.Option option : section.options()) {
+			String key = option instanceof Options.Special ? (option.key.equals("twists") ? "twists" : null) : option.key;
+			if (key != null && fresh.has(key)) now.add(key, fresh.get(key));
+		}
+		MatchpointClient.use(Settings.fromJson(now.toString()).keepOwner(s()));
+		MatchpointClient.saveSettings();
+		refresh();
+	}
+
+	// Undo
+
+	/** Earlier settings, newest first, so Ctrl+Z can step back. Kept while the game runs. */
+	private static final java.util.ArrayDeque<String> HISTORY = new java.util.ArrayDeque<>();
+	private static String lastSeen;
+	private int undoneAt = -100;
+
+	private void watchForChanges() {
+		String now = s().toJson();
+		if (lastSeen != null && !now.equals(lastSeen)) {
+			HISTORY.push(lastSeen);
+			while (HISTORY.size() > 40) HISTORY.removeLast();
+		}
+		lastSeen = now;
+	}
+
+	private void undo() {
+		watchForChanges();
+		String before = HISTORY.poll();
+		if (before == null) return;
+		MatchpointClient.use(Settings.fromJson(before));
+		lastSeen = before;
+		MatchpointClient.saveSettings();
+		undoneAt = ticks;
+		refresh();
 	}
 
 	/** What depends on more than the settings alone. */
@@ -946,7 +988,8 @@ public class MatchpointScreen extends Screen {
 		}
 		reset.setTooltip(tooltip(state.canReset ? "Put the world back to how it was." : "Nothing to reset yet."));
 		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? "Next round starts in a moment" : state.phase.label) + (state.changedBlocks > 0 ? "  -  " + state.changedBlocks + " blocks changed" : "");
-		Component message = Component.literal(text).withStyle(ChatFormatting.GRAY);
+		if (ticks - undoneAt < 40) text = "Undid your last change";
+		Component message = Component.literal(text).withStyle(ticks - undoneAt < 40 ? ChatFormatting.YELLOW : ChatFormatting.GRAY);
 		status.setMessage(message);
 		status.setWidth(font.width(message));
 		status.setX((width - font.width(message)) / 2);
@@ -989,6 +1032,7 @@ public class MatchpointScreen extends Screen {
 			return;
 		}
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
+		if (ticks % 5 == 0) watchForChanges();
 		if (selectedTab() >= PLAYERS_TAB && !nowShowing().equals(shownFor)) refreshSoon();
 		if (refreshWanted && !mouseDown && !typing() && !armed()) refresh();
 		updateFooter();
@@ -1000,6 +1044,11 @@ public class MatchpointScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		boolean control = (event.modifiers() & (org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL | org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER)) != 0;
+		if (!listening && control && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_Z && !typing()) {
+			undo();
+			return true;
+		}
 		if (listening) {
 			listening = false;
 			bind(event.isEscape() ? InputConstants.UNKNOWN : InputConstants.getKey(event));

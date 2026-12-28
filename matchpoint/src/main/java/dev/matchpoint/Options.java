@@ -564,6 +564,8 @@ public final class Options {
 			toggle("showHealth", "Show health", "Everyone's health under their name, and in the list of players when you hold Tab."),
 			toggle("heartbeat", "Low health warning", "A soft heartbeat when you're down to 3 hearts, only you hear it."),
 			toggle("glowDrops", "Find dropped items", "What someone drops when they die glows for 30 seconds, so it's easy to find."),
+			toggle("hitInfo", "Hit info", "After a hit, the attacker sees how much it did and how many hearts are left."),
+			toggle("watcherNightVision", "Night vision for watchers", "Whoever is out or watching can see in the dark, and is brought back if they fly too far off."),
 			toggle("locatorBar", "Locator bar", "Shows where other players are above the hotbar."),
 			toggle("lightning", "Lightning on death", "Harmless lightning strikes where someone dies."),
 			toggle("fireworks", "Fireworks for winners", "They can't hurt anyone."))));

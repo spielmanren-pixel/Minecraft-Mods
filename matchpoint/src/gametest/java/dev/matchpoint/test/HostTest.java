@@ -510,6 +510,14 @@ public class HostTest implements FabricClientGameTest {
 		});
 		owner(server, "sneaky", "Friend3", "sticky");
 		server.runOnServer(s -> check(!Peek.sneaky("Friend3").contains("sticky") && friend(s, "Friend3").getAttributeValue(Attributes.MOVEMENT_SPEED) == host(s).getAttributeValue(Attributes.MOVEMENT_SPEED), "Clicking again turns one off"));
+		// 2.5: a message for one player, and sounds off for yourself.
+		owner(server, "tell", "Friend2", "Nice shot!");
+		server.runOnServer(s -> {
+			Matchpoint.game().toggleQuiet(friend(s, "Friend2"));
+			check(dev.matchpoint.Game.QUIET.contains(friend(s, "Friend2").getUUID()), "/quiet turns the sounds off for one player");
+			Matchpoint.game().toggleQuiet(friend(s, "Friend2"));
+			check(!dev.matchpoint.Game.QUIET.contains(friend(s, "Friend2").getUUID()), "And on again");
+		});
 		owner(server, "undoall", null, null);
 		server.runOnServer(s -> {
 			for (String name : List.of("Friend1", "Friend2", "Friend3")) check(Peek.sneaky(name).isEmpty(), "Undo all my powers turns off every prank on " + name);

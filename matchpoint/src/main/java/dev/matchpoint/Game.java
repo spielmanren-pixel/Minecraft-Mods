@@ -836,8 +836,43 @@ public class Game {
 		});
 	}
 
-	private static void setItems(ServerPlayer player, List<ItemStack> items) {
+	private void setItems(ServerPlayer player, List<ItemStack> items) {
 		for (int i = 0; i < Math.min(items.size(), player.getInventory().getContainerSize()); i++) player.getInventory().setItem(i, items.get(i).copy());
+		arrangeHotbar(player);
+	}
+
+	/** Where each player kept each kind of item on their hotbar last round, so a loadout comes the way they like it. */
+	private final Map<UUID, Map<net.minecraft.world.item.Item, Integer>> hotbars = new HashMap<>();
+
+	private void rememberHotbars() {
+		if (settings.gatherMode != Settings.GatherMode.LOADOUT || phase != Phase.FIGHT && phase != Phase.ENDED) return;
+		eachContestant((c, p) -> {
+			Map<net.minecraft.world.item.Item, Integer> where = new HashMap<>();
+			for (int i = 0; i < 9; i++) {
+				ItemStack stack = p.getInventory().getItem(i);
+				if (!stack.isEmpty()) where.putIfAbsent(stack.getItem(), i);
+			}
+			if (!where.isEmpty()) hotbars.put(c.id, where);
+		});
+	}
+
+	private void arrangeHotbar(ServerPlayer player) {
+		Map<net.minecraft.world.item.Item, Integer> where = hotbars.get(player.getUUID());
+		if (where == null) return;
+		var inventory = player.getInventory();
+		// A few passes, since a swap can move something else out of its place.
+		for (int pass = 0; pass < 3; pass++) {
+			for (int i = 0; i < inventory.getContainerSize() && i < 36; i++) {
+				ItemStack stack = inventory.getItem(i);
+				Integer wanted = stack.isEmpty() ? null : where.get(stack.getItem());
+				if (wanted == null || wanted == i) continue;
+				ItemStack there = inventory.getItem(wanted);
+				// Leave a slot alone that already holds what belongs there.
+				if (!there.isEmpty() && where.get(there.getItem()) != null && where.get(there.getItem()).intValue() == wanted) continue;
+				inventory.setItem(wanted, stack);
+				inventory.setItem(i, there);
+			}
+		}
 	}
 
 	private static List<ItemStack> copyItems(ServerPlayer player) {
@@ -1164,6 +1199,7 @@ public class Game {
 
 	private void tickFight() {
 		tickDrops();
+		if (clock % 20 == 0) tickWatchers();
 		if (settings.heartbeat && clock % 30 == 0) eachFighter((c, p) -> {
 			if (p.isAlive() && p.getHealth() <= 6) p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.WARDEN_HEARTBEAT), net.minecraft.sounds.SoundSource.PLAYERS, p.getX(), p.getY(), p.getZ(), 0.8f, 1, p.getRandom().nextLong()));
 		});
@@ -1227,6 +1263,12 @@ public class Game {
 			bar.setColor(BossEvent.BossBarColor.RED);
 			bar.setProgress(limit > 0 ? Math.clamp((float) left / limit, 0f, 1f) : settings.goal == Settings.Goal.HOT_POTATO ? goals.potatoProgress() : settings.goal.counted() ? Math.clamp((float) held.values().stream().mapToInt(i -> i).max().orElse(0) / settings.target(), 0f, 1f)
 				: contestants.isEmpty() ? 0 : (float) alive / contestants.size());
+		}
+		// The last ten seconds tick, so nobody is surprised by the end.
+		if (phase == Phase.FIGHT && !paused && limit > 0 && left > 0 && left <= 200 && left % 20 == 0) {
+			int seconds = left / 20;
+			sound(SoundEvents.NOTE_BLOCK_HAT.value(), 0.8f + (10 - seconds) * 0.08f);
+			eachFighter((c, p) -> p.sendOverlayMessage(Component.literal(seconds + (seconds == 1 ? " second left" : " seconds left")).withStyle(seconds <= 3 ? ChatFormatting.RED : ChatFormatting.YELLOW)));
 		}
 		checkForWinner();
 		if (phase == Phase.FIGHT && limit > 0 && left <= 0) {
@@ -1862,7 +1904,13 @@ public class Game {
 	}
 
 	private void endRound() {
+		rememberHotbars();
 		glowingDrops.keySet().forEach(item -> item.setGlowingTag(false));
+		// The night vision watchers got goes with the round.
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			MobEffectInstance sight = p.getEffect(MobEffects.NIGHT_VISION);
+			if (sight != null && !sight.isInfiniteDuration() && sight.getDuration() <= 400) p.removeEffect(MobEffects.NIGHT_VISION);
+		}
 		glowingDrops.clear();
 		dropsAt.clear();
 		setPaused(false);
@@ -1940,6 +1988,9 @@ public class Game {
 		Contestant c = contestants.get(victim.getUUID());
 		Contestant by = contestants.get(attacker.getUUID());
 		if (phase != Phase.FIGHT || c == null || by == null || side(c).equals(side(by))) return;
+		// How much the hit did, and what's left, right where the attacker looks.
+		if (settings.hitInfo && victim.isAlive() && amount > 0) attacker.sendOverlayMessage(Component.literal(victim.getPlainTextName() + "  ").withStyle(ChatFormatting.WHITE)
+			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
 		float counted = Math.min(amount, c.health);
 		countDamage(by, counted);
 		twists.onDamage(attacker, victim, counted);
@@ -2023,6 +2074,30 @@ public class Game {
 			if (e.getKey().isAlive()) e.getKey().setGlowingTag(false);
 			return true;
 		});
+	}
+
+	/** Watching is easy: the view moves on when the one you watch is out, it's never too dark, and nobody gets lost. */
+	private void tickWatchers() {
+		ServerLevel level = arenaLevel();
+		List<ServerPlayer> fighting = new ArrayList<>();
+		eachFighter((c, p) -> {
+			if (c.lives > 0 && p.isAlive() && !p.isSpectator()) fighting.add(p);
+		});
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (!p.isSpectator() || replays.playing()) continue;
+			boolean ownerWatching = p.getUUID().equals(owner.watchedBy());
+			if (p.getCamera() instanceof ServerPlayer seen && seen != p && !ownerWatching && (!seen.isAlive() || seen.isSpectator() || !fighting.contains(seen))) {
+				ServerPlayer next = fighting.stream().filter(f -> f != p).findFirst().orElse(null);
+				p.setCamera(next == null ? p : next);
+				if (next != null) p.sendOverlayMessage(Component.literal("Now watching " + next.getPlainTextName()).withStyle(ChatFormatting.AQUA));
+			}
+			if (!settings.watcherNightVision) continue;
+			if (clock % 100 == 0) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false));
+			if (!mayControl(p) && p.level() == level && p.getCamera() == p && p.distanceToSqr(Vec3.atCenterOf(center)) > 300 * 300) {
+				p.teleportTo(level, center.getX() + 0.5, center.getY() + 20, center.getZ() + 0.5, java.util.Set.of(), p.getYRot(), 30, true);
+				p.sendOverlayMessage(Component.literal("Back to the fight").withStyle(ChatFormatting.GRAY));
+			}
+		}
 	}
 
 	/** Whoever is out can click a name to watch through that player's eyes. */
@@ -2280,7 +2355,17 @@ public class Game {
 		showBoard();
 	}
 
+	/** Who heard what Matchpoint lets them do, so they only hear it once. */
+	private final Set<UUID> greeted = new java.util.HashSet<>();
+
+	/** What everyone can do, for /matchpoint help and once when someone joins. */
+	public void help(ServerPlayer player) {
+		player.sendSystemMessage(Component.literal("Matchpoint: ").withStyle(ChatFormatting.GOLD)
+			.append(Component.literal("/t talks to your team, /watch <name> follows a player once you're out, /bet <name> bets on who wins, /again votes for a rematch, /records shows all-time results, /quiet turns Matchpoint's sounds off for you.").withStyle(ChatFormatting.GRAY)));
+	}
+
 	public void onJoin(ServerPlayer player) {
+		if (greeted.add(player.getUUID()) && !mayControl(player)) help(player);
 		owner.claim(player);
 		menus.invite(player);
 		if (!journal.isActive()) {
@@ -2682,11 +2767,23 @@ public class Game {
 
 	/** A sound only this player hears. */
 	static void soundFor(ServerPlayer p, SoundEvent sound, float pitch) {
+		if (QUIET.contains(p.getUUID())) return;
 		p.connection.send(new ClientboundSoundPacket(Holder.direct(sound), SoundSource.MASTER, p.getX(), p.getY(), p.getZ(), 0.8f, pitch, p.getRandom().nextLong()));
+	}
+
+	/** Players who turned Matchpoint's sounds off for themselves with /quiet. */
+	public static final Set<UUID> QUIET = new java.util.HashSet<>();
+
+	public String toggleQuiet(ServerPlayer player) {
+		boolean now = !QUIET.remove(player.getUUID());
+		if (now) QUIET.add(player.getUUID());
+		player.sendSystemMessage(Component.literal(now ? "Matchpoint's sounds are off for you. /quiet turns them back on." : "Matchpoint's sounds are on again.").withStyle(ChatFormatting.GRAY));
+		return null;
 	}
 
 	void sound(SoundEvent sound, float pitch) {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (QUIET.contains(p.getUUID())) continue;
 			p.connection.send(new ClientboundSoundPacket(Holder.direct(sound), SoundSource.MASTER, p.getX(), p.getY(), p.getZ(), 1, pitch, p.getRandom().nextLong()));
 		}
 	}
