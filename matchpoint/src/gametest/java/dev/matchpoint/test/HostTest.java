@@ -446,11 +446,11 @@ public class HostTest implements FabricClientGameTest {
 		owner(server, "storm", null, null);
 		server.runOnServer(s -> {
 			check(s.tickRateManager().tickrate() == 20, "And normal speed again");
-			check(s.overworld().getDayTime() % 24000 == 13000 && s.overworld().isThundering(), "Night and a storm");
+			check(s.overworld().getOverworldClockTime() % 24000 == 13000 && s.getWeatherData().isThundering(), "Night and a storm");
 		});
 		owner(server, "day", null, null);
 		owner(server, "clear", null, null);
-		server.runOnServer(s -> check(s.overworld().getDayTime() % 24000 == 1000 && !s.overworld().isRaining(), "Day and a clear sky"));
+		server.runOnServer(s -> check(s.overworld().getOverworldClockTime() % 24000 == 1000 && !s.getWeatherData().isRaining(), "Day and a clear sky"));
 		GameType before = server.computeOnServer(s -> host(s).gameMode());
 		owner(server, "watch", "Friend2", null);
 		context.waitTicks(3);
@@ -472,7 +472,7 @@ public class HostTest implements FabricClientGameTest {
 			check(host(s).hasEffect(MobEffects.JUMP_BOOST) && friend(s, "Friend3").hasEffect(MobEffects.JUMP_BOOST), "Boosts for everyone, the owner too");
 			Peek.click(host(s), "powers:all:do:Everyone, you too:boost:jump");
 			Peek.click(host(s), "powers:world:do:The world:night:");
-			check(s.overworld().getDayTime() % 24000 == 13000, "The world page works");
+			check(s.overworld().getOverworldClockTime() % 24000 == 13000, "The world page works");
 			Peek.click(host(s), "powers:world:do:The world:day:");
 			Peek.click(friend(s, "Friend1"), "powers:all:do:Everyone, you too:heal:");
 			Peek.click(host(s), "close");
