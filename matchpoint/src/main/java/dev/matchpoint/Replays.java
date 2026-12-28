@@ -103,7 +103,6 @@ public final class Replays {
 		final List<ItemStack> gearItems = new ArrayList<>();
 		// Only while recording.
 		final ItemStack[] last = new ItemStack[SLOTS.length];
-		float swing;
 
 		int count() {
 			return frames.size() / FRAME;
@@ -154,6 +153,7 @@ public final class Replays {
 	private Round round;
 	private boolean tooMany;
 	private final Set<UUID> hurt = new HashSet<>();
+	private final Set<UUID> swung = new HashSet<>();
 	private Playback playing;
 
 	Replays(Game game) {
@@ -198,6 +198,10 @@ public final class Replays {
 		last.changeStates.add(now);
 	}
 
+	public void onSwing(ServerPlayer player) {
+		if (round != null && round.end < 0) swung.add(player.getUUID());
+	}
+
 	public void onHurt(ServerPlayer player) {
 		if (round != null && round.end < 0) hurt.add(player.getUUID());
 	}
@@ -222,6 +226,7 @@ public final class Replays {
 			}
 		}
 		hurt.clear();
+		swung.clear();
 		last.length++;
 		if (matchOver && (round == null || round.end >= 0)) {
 			open = false;
@@ -261,10 +266,7 @@ public final class Replays {
 		if (player.isVisuallySwimming()) flags |= SWIM;
 		if (player.isFallFlying()) flags |= GLIDE;
 		if (player.isSleeping()) flags |= SLEEP;
-		// A new swing starts when the arm's movement begins again.
-		float swing = player.getAttackAnim(1);
-		if (swing > 0 && (track.swing == 0 || swing < track.swing)) flags |= SWING;
-		track.swing = swing;
+		if (swung.contains(player.getUUID())) flags |= SWING;
 		if (hurt.contains(player.getUUID())) flags |= HURT;
 		track.frames.add((int) Math.round(player.getX() * 64));
 		track.frames.add((int) Math.round(player.getY() * 64));

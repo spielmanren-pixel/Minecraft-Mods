@@ -2,6 +2,12 @@
 	"required": true,
 	"package": "dev.matchpoint.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": ["CustomClickMixin", "LevelChunkMixin"],
-	"injectors": { "defaultRequire": 1 }
+	"mixins": [
+		"CustomClickMixin",
+		"LevelChunkMixin",
+		"LivingEntityMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
 }
