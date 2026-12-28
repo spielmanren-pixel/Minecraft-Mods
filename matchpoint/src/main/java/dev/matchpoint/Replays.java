@@ -466,6 +466,8 @@ public final class Replays {
 			}
 			viewers.clear();
 			game.broadcast(Component.literal("The replay is over.").withStyle(ChatFormatting.GRAY));
+			game.title(Component.empty(), Component.literal("Back to the game").withStyle(ChatFormatting.GRAY), 30);
+			game.sound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 0.8f);
 		}
 
 		void goToRound(int index, boolean fromStart) {
@@ -481,6 +483,7 @@ public final class Replays {
 				near.remove(p.getUUID());
 			}
 			game.title(Component.literal("Round " + r.number).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Component.literal(r.goal), 40);
+			game.sound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
 		}
 
 		/**
@@ -804,6 +807,11 @@ public final class Replays {
 				}
 				default -> {
 				}
+			}
+			// Everyone sees the new speed or place at once, not a moment later.
+			if (playing != null) {
+				Component bar = playing.status();
+				for (ServerPlayer w : playing.watchers()) w.sendOverlayMessage(bar);
 			}
 		}
 		open(owner, problem);
