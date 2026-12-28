@@ -29,6 +29,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.item.FlintAndSteelItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.player.Player;
@@ -113,7 +114,8 @@ public class Matchpoint implements ModInitializer {
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			Item held = player.getItemInHand(hand).getItem();
 			// Clicking a chest opens it, unless sneaking, even with a block in hand.
-			boolean opens = level.getBlockEntity(hit.getBlockPos()) instanceof Container && !player.isShiftKeyDown();
+			// An ender chest isn't a container in the world, but it opens like one.
+			boolean opens = (level.getBlockEntity(hit.getBlockPos()) instanceof Container || level.getBlockState(hit.getBlockPos()).getBlock() instanceof EnderChestBlock) && !player.isShiftKeyDown();
 			if (opens) return refuse(player, Limit.OPEN);
 			return held instanceof BlockItem || held instanceof BucketItem || held instanceof FlintAndSteelItem ? refuse(player, Limit.BUILD) : refuse(player, null);
 		});
