@@ -201,7 +201,7 @@ public final class Trolls {
 			case "yeet" -> {
 				double angle = player.getRandom().nextDouble() * Math.PI * 2;
 				player.setDeltaMovement(Math.cos(angle) * 2.2, 0.9, Math.sin(angle) * 2.2);
-				player.hurtMarked = true;
+				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
 				later(player, 80, () -> {
 					ServerPlayer p = find(id);
 					if (p != null) p.resetFallDistance();
@@ -240,7 +240,6 @@ public final class Trolls {
 					level.addFreshEntity(chicken);
 					chickens.add(chicken);
 				}
-				hear(player, SoundEvents.CHICKEN_AMBIENT, 1, 1, player.position().add(0, 3, 0));
 				later(player, 400, null, () -> chickens.forEach(c -> {
 					if (c.isAlive()) c.discard();
 				}));
