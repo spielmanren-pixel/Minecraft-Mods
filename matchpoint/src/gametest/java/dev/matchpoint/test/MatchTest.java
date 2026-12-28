@@ -129,7 +129,6 @@ public class MatchTest implements FabricClientGameTest {
 			check(board.listPlayerScores(objective).stream().filter(e -> e.owner().equals("Friend2")).findFirst().orElseThrow().value() > board.listPlayerScores(objective).stream().filter(e -> e.owner().equals("Friend1")).findFirst().orElseThrow().value(),
 				"Who has more kills stands higher");
 		});
-		server.runOnServer(s -> check(Peek.ghosts() > 0, "Whoever is out shows up for the others as a floating head"));
 		slay(server, "Player0", "Friend2");
 		waitFor(server, Phase.ENDED, 20);
 		context.waitTicks(20);
@@ -138,8 +137,16 @@ public class MatchTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isAlive), "The next round starts by itself with everyone alive");
 			check(friend(s, "Friend1").getInventory().getItem(0).is(Items.BOW), "Everyone has the kit again");
+			friend(s, "Friend3").setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
 		});
-		context.waitTicks(70);
+		context.waitTicks(6);
+		server.runOnServer(s -> {
+			check(Peek.ghosts() > 0, "Whoever watches shows up for the players as a floating head");
+			friend(s, "Friend3").setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		});
+		context.waitTicks(6);
+		server.runOnServer(s -> check(Peek.ghosts() == 0, "And goes when they play again"));
+		context.waitTicks(64);
 		for (String name : List.of("Friend1", "Friend3", "Player0")) slay(server, name, "Friend2");
 		waitFor(server, Phase.ENDED, 20);
 		context.waitTicks(10);
