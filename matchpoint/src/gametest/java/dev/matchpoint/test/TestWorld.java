@@ -50,8 +50,20 @@ public final class TestWorld {
 		return server.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().startsWith("Friend")).findFirst().orElseThrow();
 	}
 
+	private static boolean answering;
+
 	/** A player without this mod, joined through the normal path. */
 	static ServerPlayer join(MinecraftServer server, String name) {
+		// A real game says when each part of the map arrived, and the server waits for that before sending more.
+		if (!answering) {
+			answering = true;
+			net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(s -> {
+				for (String friend : CHANNELS.keySet()) {
+					ServerPlayer p = s.getPlayerList().getPlayer(friend);
+					if (p != null) p.connection.chunkSender.onChunkBatchReceivedByClient(64);
+				}
+			});
+		}
 		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.nameUUIDFromBytes(name.getBytes()), name), false);
 		ServerPlayer player = new ServerPlayer(server, server.overworld(), cookie.gameProfile(), cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
