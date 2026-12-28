@@ -32,6 +32,8 @@ final class PlayerScreen extends PowersScreen {
 		if (p.flying) flags.add("flying");
 		if (p.size != 0) flags.add(p.size < 0 ? "tiny" : "giant");
 		if (!p.limits.isEmpty()) flags.add(p.limits.size() == 1 ? "1 thing stopped" : p.limits.size() + " things stopped");
+		if (!p.boosts.isEmpty()) flags.add(p.boosts.size() == 1 ? "1 boost" : p.boosts.size() + " boosts");
+		if (p.watched) flags.add("you're watching");
 		if (!flags.isEmpty()) parts.add(String.join(", ", flags));
 		return String.join("  -  ", parts);
 	}
@@ -64,9 +66,11 @@ final class PlayerScreen extends PowersScreen {
 		if (!me) {
 			rows.small(power("Bring here", "Moves them to you.", "bring", id));
 			rows.small(power("Go there", "Moves you to them.", "goto", id));
+			rows.small(power("Swap with me", "You and they trade places.", "swapme", id));
 			rows.small(power(p.frozen ? "Unfreeze" : "Freeze", "They can't move or do anything. Ends by itself after the round.", "freeze", id));
 		}
 		rows.small(power(p.flying ? "Stop flying" : "Let fly", "Fly by pressing jump twice, like in creative.", "fly", id));
+		if (!me) rows.small(power(p.watched ? "Stop watching" : "Watch them", p.watched ? "Puts you back where you were." : "See through their eyes in spectator mode. Click again to come back.", "watch", id));
 
 		rows.label("Help");
 		rows.small(power("Heal", "Full health and food, and no bad effects.", "heal", id));
@@ -74,8 +78,12 @@ final class PlayerScreen extends PowersScreen {
 		boolean fight = MatchpointClient.state.phase == Phase.FIGHT;
 		if (fight && p.in && s().usesLives()) rows.small(power("Extra life", "One more try before they're out.", "life", id));
 
+		rows.label("Boosts");
+		for (int i = 0; i < BOOSTS.size(); i++) rows.half(boost(i, p.boosts.contains(BOOSTS.get(i)), id, me ? "you" : "them"));
+
 		rows.label("Just for fun");
 		rows.small(power("Launch", "Up into the air, and gently back down.", "launch", id));
+		rows.small(power("Lightning", "A harmless bolt right where they stand.", "lightning", id));
 		rows.small(power(p.glowing ? "Stop glowing" : "Glow", "An outline everyone can see through walls.", "glow", id));
 		String next = p.size == 0 ? "giant" : p.size > 0 ? "tiny" : "normal";
 		rows.half(Button.builder(Component.literal("Size: " + SIZES.get(p.size + 1)), b -> MatchpointScreen.power("size", id, next)).width(HALF)
@@ -93,6 +101,15 @@ final class PlayerScreen extends PowersScreen {
 			rows.label("Their menu");
 			rows.half(toggle("Change settings", s().mayChange(id), name + " can change the settings in the menu for friends.", v -> s().mayChange.put(id, v)));
 			rows.half(toggle("Start games", s().mayStart(id), name + " can start games from the menu for friends.", v -> s().mayStart.put(id, v)));
+		}
+
+		if (!me) {
+			rows.label("Give them");
+			rows.small(power("What I hold", "A copy of the item in your hand.", "givehand", id));
+			for (dev.matchpoint.Loadout gear : Loadouts.MINE.all().subList(0, Math.min(3, Loadouts.MINE.all().size()))) {
+				rows.small(Button.builder(Component.literal(font.plainSubstrByWidth(gear.name, SMALL - 8)), b -> MatchpointScreen.power("givegear", id, dev.matchpoint.Settings.GSON.toJson(gear)))
+					.width(SMALL).tooltip(MatchpointScreen.tooltip("Gives them your gear " + gear.name + ":\n" + GearScreen.contents(gear))).build());
+			}
 		}
 
 		rows.label("This round");

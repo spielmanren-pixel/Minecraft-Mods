@@ -102,6 +102,17 @@ abstract class PowersScreen extends Screen {
 		return Button.builder(Component.literal(label), b -> MatchpointScreen.power(what, player, text)).width(SMALL).tooltip(MatchpointScreen.tooltip(help)).build();
 	}
 
+	static final List<String> BOOSTS = List.of("speed", "strength", "jump", "invisible");
+	static final List<String> BOOST_NAMES = List.of("Speed", "Strength", "Jump boost", "Invisible");
+	static final List<String> BOOST_HELP = List.of("Run faster.", "Hit harder.", "Jump higher.", "Nobody can see them, except what they hold and wear.");
+
+	/** An effect that stays until it's turned off. Green while it's on. */
+	Button boost(int i, boolean on, String player, String who) {
+		Component label = Component.literal(BOOST_NAMES.get(i) + ": ").append(Component.literal(on ? "On" : "Off").withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+		return Button.builder(label, b -> MatchpointScreen.power("boost", player, BOOSTS.get(i))).width(HALF)
+			.tooltip(MatchpointScreen.tooltip(BOOST_HELP.get(i) + " It stays on for " + who + " until you turn it off, also after dying.")).build();
+	}
+
 	/** Stops or allows one thing. Red while it's stopped. */
 	Button limit(Limit limit, boolean stopped, String help, String player) {
 		Component label = Component.literal(limit.label + ": ").append(Component.literal(stopped ? "Stopped" : "Allowed").withStyle(stopped ? ChatFormatting.RED : ChatFormatting.GREEN));

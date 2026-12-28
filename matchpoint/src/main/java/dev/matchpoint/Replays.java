@@ -344,6 +344,7 @@ public final class Replays {
 		if (playing != null) return "A replay is playing already.";
 		ServerLevel level = game.server.getLevel(recording.dimension);
 		if (level == null) return "The world this was played in isn't here any more.";
+		game.owner().stopWatching();
 		playing = new Playback(recording, level);
 		playing.begin();
 		return null;

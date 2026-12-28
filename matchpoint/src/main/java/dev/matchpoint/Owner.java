@@ -38,9 +38,24 @@ class Owner {
 	private static final Identifier SIZE = Matchpoint.id("owner_size");
 	private static final int LONGEST_MESSAGE = 100;
 	/** Meant for the others when nobody is named, so the owner doesn't freeze or launch themselves. */
-	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size");
+	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand");
 	/** How much bigger or smaller, by size: tiny, normal, giant. */
 	private static final double[] SCALES = {-0.5, 0, 1};
+	/** Effects the owner can turn on for someone until they turn them off. */
+	static final Map<String, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> BOOSTS = new LinkedHashMap<>();
+	static final Map<String, Integer> BOOST_LEVELS = Map.of("speed", 1, "strength", 0, "jump", 1, "invisible", 0);
+	static final Map<String, String> BOOST_NAMES = Map.of("speed", "Speed", "strength", "Strength", "jump", "Jump boost", "invisible", "Invisible");
+
+	static {
+		BOOSTS.put("speed", MobEffects.SPEED);
+		BOOSTS.put("strength", MobEffects.STRENGTH);
+		BOOSTS.put("jump", MobEffects.JUMP_BOOST);
+		BOOSTS.put("invisible", MobEffects.INVISIBILITY);
+	}
+
+	/** How fast the whole game runs, as the owner set it. */
+	static final List<String> SPEEDS = List.of("slow", "normal", "fast");
+	private static final float[] TICK_RATES = {10, 20, 40};
 
 	private final Game game;
 	private final Set<UUID> frozen = new HashSet<>();
@@ -53,6 +68,16 @@ class Owner {
 	private final Map<UUID, Set<Limit>> limits = new HashMap<>();
 	/** When someone last heard that they can't, so trying again and again doesn't flood their screen. */
 	private final Map<UUID, Integer> warned = new HashMap<>();
+	/** Effects someone has from the owner. */
+	private final Map<UUID, Set<String>> boosts = new HashMap<>();
+	/** The owner watching through someone's eyes, with where they were before. */
+	private UUID watched;
+	private Before beforeWatching;
+	private int speed = 1;
+
+	private record Before(GameType mode, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level, net.minecraft.world.phys.Vec3 pos, float yaw, float pitch) {
+	}
+
 	/** Took their own gear during this round. */
 	private final Set<UUID> geared = new HashSet<>();
 
@@ -177,7 +202,7 @@ class Owner {
 
 	// Powers
 
-	private record Turn(boolean freeze, boolean protect, boolean fly, boolean glow, boolean limit) {
+	private record Turn(boolean freeze, boolean protect, boolean fly, boolean glow, boolean limit, boolean boost) {
 	}
 
 	/** The data says what to do, and to whom. Without a player it's for everyone. */
@@ -208,7 +233,7 @@ class Owner {
 		if (players.isEmpty()) return;
 		// For everyone at once, all of them end up the same.
 		Turn turn = new Turn(players.stream().anyMatch(p -> !isFrozen(p)), players.stream().anyMatch(p -> !isSafe(p)), players.stream().anyMatch(p -> !isFlying(p)),
-			players.stream().anyMatch(p -> !isGlowing(p)), limit != null && players.stream().anyMatch(p -> !blocks(p, limit)));
+			players.stream().anyMatch(p -> !isGlowing(p)), limit != null && players.stream().anyMatch(p -> !blocks(p, limit)), players.stream().anyMatch(p -> !boosts(p).contains(text)));
 		for (ServerPlayer player : players) one(owner, player, what, text, turn);
 		if (what.equals("limit")) save();
 		// A quiet word that it worked, unless they did it to themselves and already got told.
@@ -229,6 +254,10 @@ class Owner {
 			case "life" -> "Gave " + who + " an extra life";
 			case "out" -> "Took " + who + " out of the round";
 			case "in" -> "Put " + who + " in the round";
+			case "boost" -> (turn.boost() ? "Gave " + who + " " : "Took away the ") + BOOST_NAMES.getOrDefault(text, "").toLowerCase() + (turn.boost() ? "" : " of " + who);
+			case "swapme" -> "You swapped places with " + who;
+			case "lightning" -> "Lightning on " + who;
+			case "givegear", "givehand" -> "Gave " + who + " the items";
 			default -> null;
 		};
 		if (done != null) owner.sendOverlayMessage(Component.literal(Character.toUpperCase(done.charAt(0)) + done.substring(1)).withStyle(ChatFormatting.GREEN));
@@ -320,6 +349,59 @@ class Owner {
 			case "kick" -> {
 				if (player != owner && !isOwner(player)) player.connection.disconnect(Component.literal("The owner took you out of the game"));
 			}
+			case "boost" -> {
+				var effect = BOOSTS.get(text);
+				if (effect == null) return;
+				Set<String> set = boosts.computeIfAbsent(player.getUUID(), id -> new HashSet<>());
+				if (turn.boost()) {
+					set.add(text);
+					player.addEffect(new MobEffectInstance(effect, 60, BOOST_LEVELS.get(text), false, false));
+				} else {
+					set.remove(text);
+					MobEffectInstance now = player.getEffect(effect);
+					if (now != null && !now.isInfiniteDuration()) player.removeEffect(effect);
+				}
+				if (set.isEmpty()) boosts.remove(player.getUUID());
+				tell(player, (turn.boost() ? "The owner gave you " : "No more ") + BOOST_NAMES.get(text).toLowerCase());
+			}
+			case "swapme" -> {
+				if (player == owner || !player.isAlive() || !owner.isAlive()) return;
+				var at = owner.position();
+				var level = owner.level();
+				float yaw = owner.getYRot(), pitch = owner.getXRot();
+				owner.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), player.getYRot(), player.getXRot(), true);
+				player.teleportTo(level, at.x, at.y, at.z, Set.of(), yaw, pitch, true);
+				owner.resetFallDistance();
+				player.resetFallDistance();
+				tell(player, "The owner swapped places with you");
+			}
+			case "lightning" -> {
+				// Only for show: it doesn't hurt or set anything on fire.
+				var bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+				if (bolt == null) return;
+				bolt.setVisualOnly(true);
+				bolt.snapTo(player.position());
+				player.level().addFreshEntity(bolt);
+			}
+			case "watch" -> watch(owner, player);
+			case "givegear" -> {
+				Loadout loadout;
+				try {
+					loadout = Settings.GSON.fromJson(text, Loadout.class);
+				} catch (JsonParseException e) {
+					return;
+				}
+				if (loadout == null || loadout.slots == null || !player.isAlive()) return;
+				for (ItemStack stack : loadout.read(player.level().registryAccess())) if (!stack.isEmpty()) Game.hand(player, stack);
+				tell(player, "The owner gave you " + (loadout.name == null ? "some gear" : loadout.name));
+				player.playSound(SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1, 1);
+			}
+			case "givehand" -> {
+				ItemStack held = owner.getMainHandItem();
+				if (held.isEmpty() || player == owner || !player.isAlive()) return;
+				Game.hand(player, held.copy());
+				tell(player, "The owner gave you " + held.getCount() + " " + held.getHoverName().getString());
+			}
 			default -> {
 			}
 		}
@@ -346,6 +428,17 @@ class Owner {
 			case "sudden" -> game.suddenDeathNow();
 			case "finish" -> game.finishNow();
 			case "swap" -> game.swapNow();
+			case "speed" -> {
+				int i = SPEEDS.indexOf(text);
+				if (i < 0) return true;
+				speed = i;
+				game.server.tickRateManager().setTickRate(TICK_RATES[i]);
+				for (ServerPlayer player : game.server.getPlayerList().getPlayers()) tell(player, i == 1 ? "The game runs at normal speed again" : i == 0 ? "Slow motion!" : "Everything is fast now!");
+			}
+			case "day", "night" -> {
+				for (var level : game.server.getAllLevels()) level.setDayTime(what.equals("day") ? 1000 : 13000);
+			}
+			case "clear", "rain", "storm" -> game.server.overworld().setWeatherParameters(what.equals("clear") ? 6000 : 0, what.equals("clear") ? 0 : 6000, !what.equals("clear"), what.equals("storm"));
 			case "unlimit" -> {
 				// Lets everyone do everything again, also who isn't here right now.
 				limits.clear();
@@ -384,6 +477,74 @@ class Owner {
 		owner.playSound(SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1, 1);
 	}
 
+	Set<String> boosts(Player player) {
+		return boosts.getOrDefault(player.getUUID(), Set.of());
+	}
+
+	String speed() {
+		return SPEEDS.get(speed);
+	}
+
+	UUID watched() {
+		return watched;
+	}
+
+	/** The owner sees through someone's eyes, in spectator mode. A second time puts them back. */
+	private void watch(ServerPlayer owner, ServerPlayer player) {
+		if (player == owner || game.replaying()) return;
+		if (player.getUUID().equals(watched)) {
+			stopWatching();
+			return;
+		}
+		Contestant mine = game.contestants.get(owner.getUUID());
+		if (watched == null && mine != null && mine.in() && game.phase().running()) {
+			owner.sendOverlayMessage(Component.literal("You're in the round. Watch them once you're out or the round is over.").withStyle(ChatFormatting.YELLOW));
+			return;
+		}
+		if (watched == null) beforeWatching = new Before(owner.gameMode(), owner.level().dimension(), owner.position(), owner.getYRot(), owner.getXRot());
+		watched = player.getUUID();
+		owner.setGameMode(GameType.SPECTATOR);
+		owner.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), player.getYRot(), player.getXRot(), true);
+		owner.setCamera(player);
+		owner.sendOverlayMessage(Component.literal("Watching " + player.getPlainTextName() + ". Click Stop watching on their page to come back.").withStyle(ChatFormatting.AQUA));
+	}
+
+	private ServerPlayer ownerOnline() {
+		return game.server.getPlayerList().getPlayers().stream().filter(this::isOwner).findFirst().orElse(null);
+	}
+
+	/** Sneaking or a new round would let go of the camera, so it's held on to. */
+	private void keepWatching() {
+		ServerPlayer owner = ownerOnline();
+		ServerPlayer target = game.server.getPlayerList().getPlayer(watched);
+		if (owner == null || target == null) {
+			stopWatching();
+			return;
+		}
+		if (owner.getCamera() != target && game.server.getTickCount() % 10 == 0) {
+			if (owner.level() != target.level() || owner.distanceToSqr(target) > 64 * 64) owner.teleportTo(target.level(), target.getX(), target.getY(), target.getZ(), Set.of(), owner.getYRot(), owner.getXRot(), true);
+			owner.setCamera(target);
+		}
+	}
+
+	void stopWatching() {
+		if (watched == null) return;
+		ServerPlayer owner = ownerOnline();
+		watched = null;
+		Before b = beforeWatching;
+		beforeWatching = null;
+		if (owner == null) return;
+		owner.setCamera(owner);
+		if (b != null) putBack(owner, b);
+	}
+
+	private void putBack(ServerPlayer player, Before b) {
+		var level = game.server.getLevel(b.level());
+		if (level == null) level = game.server.overworld();
+		player.teleportTo(level, b.pos().x, b.pos().y, b.pos().z, Set.of(), b.yaw(), b.pitch(), true);
+		player.setGameMode(b.mode());
+	}
+
 	/** Banned items and limits don't take the owner's own gear away for the rest of the round. */
 	boolean hasGear(ServerPlayer player) {
 		return geared.contains(player.getUUID());
@@ -412,12 +573,14 @@ class Owner {
 
 	/** Coming back to life, a new round or changing game mode undoes these, so they are kept up. */
 	void tick() {
-		if (frozen.isEmpty() && flying.isEmpty() && glowing.isEmpty() && sizes.isEmpty() || game.server.getTickCount() % 10 != 0) return;
+		if (watched != null) keepWatching();
+		if (frozen.isEmpty() && flying.isEmpty() && glowing.isEmpty() && sizes.isEmpty() && boosts.isEmpty() || game.server.getTickCount() % 10 != 0) return;
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
 			if (isFrozen(player)) hold(player, true);
 			if (isFlying(player)) fly(player, true);
 			if (isGlowing(player)) player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false));
 			if (size(player) != 0) resize(player, size(player));
+			for (String boost : boosts(player)) player.addEffect(new MobEffectInstance(BOOSTS.get(boost), 60, BOOST_LEVELS.get(boost), false, false));
 		}
 	}
 
@@ -426,6 +589,12 @@ class Owner {
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) if (frozen.remove(player.getUUID())) hold(player, false);
 		frozen.clear();
 		geared.clear();
+		if (watched != null) stopWatching();
+		// The game's speed doesn't outlast the round, so nobody is left in slow motion.
+		if (speed != 1) {
+			speed = 1;
+			game.server.tickRateManager().setTickRate(20);
+		}
 	}
 
 	/** They left. What the owner stopped them from doing stays, the rest is undone. */
@@ -434,6 +603,15 @@ class Owner {
 		if (flying.remove(player.getUUID())) fly(player, false);
 		if (sizes.remove(player.getUUID()) != null) resize(player, 0);
 		glowing.remove(player.getUUID());
+		boosts.remove(player.getUUID());
+		if (player.getUUID().equals(watched)) stopWatching();
+		if (isOwner(player) && watched != null) {
+			watched = null;
+			ServerPlayer self = player;
+			Before b = beforeWatching;
+			beforeWatching = null;
+			if (b != null) putBack(self, b);
+		}
 		safe.remove(player.getUUID());
 		warned.remove(player.getUUID());
 	}

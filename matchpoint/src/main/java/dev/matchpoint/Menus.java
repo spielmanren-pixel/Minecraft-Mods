@@ -236,6 +236,10 @@ public class Menus {
 			if (game.mayControl(player)) game.replays.click(player, parts);
 			return;
 		}
+		if (parts[0].equals("powers")) {
+			if (game.mayControl(player)) game.ownerMenus.click(player, parts, data);
+			return;
+		}
 		if (parts[0].equals("allow") || parts[0].equals("deny")) {
 			if (game.mayControl(player) && parts.length == 2) answer(player, parts[1], parts[0].equals("allow"));
 			return;
@@ -267,6 +271,10 @@ public class Menus {
 		}
 		switch (parts[0]) {
 			case "close" -> close(player);
+			case "powers" -> {
+				if (game.mayControl(player)) game.ownerMenus.list(player, null);
+				else main(player, null);
+			}
 			case "start" -> askToStart(player);
 			case "control" -> {
 				if (parts.length == 2 && mayStop(player) && Set.of("stop", "skip", "more", "pause", "reset").contains(parts[1])) game.control(player, parts[1]);
@@ -618,6 +626,8 @@ public class Menus {
 			Component name = Component.literal(other.title()).withStyle(i == p ? ChatFormatting.YELLOW : ChatFormatting.WHITE);
 			actions.add(action(name, i == p ? "You're here: " + contents(other, settings) : contents(other, settings), BUTTON, save + "tab:" + i));
 		}
+		// The owner without the mod gets the panel's Players and Everyone powers here.
+		if (game.mayControl(player)) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Freeze, boost, watch, stop someone from building, change the weather and more.", BUTTON, save + "powers"));
 		actions.addAll(extras);
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		controls(player, save, actions);

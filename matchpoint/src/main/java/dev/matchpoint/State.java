@@ -12,6 +12,8 @@ public class State {
 	public boolean menu;
 	/** A replay is playing, so the owner's key opens its controls. */
 	public boolean replaying;
+	/** How fast the owner made the game run: slow, normal or fast. */
+	public String speed = "normal";
 	/** Who owns a dedicated server, or empty. */
 	public String owner = "";
 	public Phase phase = Phase.IDLE;
@@ -47,6 +49,10 @@ public class State {
 		public List<String> limits = new ArrayList<>();
 		/** This one is the owner. */
 		public boolean owner;
+		/** Effects the owner gave them, see {@link dev.matchpoint.Owner}. */
+		public List<String> boosts = new ArrayList<>();
+		/** The owner watches through their eyes. */
+		public boolean watched;
 		/** Isn't in this round, but could be. */
 		public boolean canJoin;
 		/** Such as "7 of 10 hearts, 2 kills". */
@@ -71,7 +77,7 @@ public class State {
 		/** Everything that should make the panel draw itself again. */
 		@Override
 		public String toString() {
-			return id + name + in + frozen + safe + flying + glowing + size + limits + owner + canJoin;
+			return id + name + in + frozen + safe + flying + glowing + size + limits + owner + canJoin + boosts + watched;
 		}
 	}
 }

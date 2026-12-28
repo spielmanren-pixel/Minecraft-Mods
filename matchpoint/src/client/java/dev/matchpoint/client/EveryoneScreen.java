@@ -18,7 +18,7 @@ final class EveryoneScreen extends PowersScreen {
 
 	@Override
 	String showing() {
-		return MatchpointClient.state.players.toString() + MatchpointClient.state.phase;
+		return MatchpointClient.state.players.toString() + MatchpointClient.state.phase + MatchpointClient.state.speed;
 	}
 
 	@Override
@@ -32,10 +32,29 @@ final class EveryoneScreen extends PowersScreen {
 			rows.small(power(others.stream().allMatch(p -> p.frozen) ? "Unfreeze all" : "Freeze all", "Nobody can move or do anything. Ends by itself after the round.", "freeze", null));
 			rows.small(power("Launch all", "Everyone up into the air, and gently back down.", "launch", null));
 			rows.small(power(others.stream().allMatch(p -> p.glowing) ? "Stop all glowing" : "Glow all", "An outline everyone can see through walls.", "glow", null));
+			rows.small(power("Lightning", "A harmless bolt on everyone but you.", "lightning", null));
+			rows.small(power("Give what I hold", "Everyone gets a copy of the item in your hand.", "givehand", null));
 		}
 
 		rows.label("Everyone, you too");
 		rows.small(power("Heal all", "Full health and food for everyone.", "heal", null));
+		List<State.PlayerInfo> all = MatchpointClient.state.players;
+		rows.small(power(all.stream().allMatch(p -> p.flying) ? "Stop flying" : "Let all fly", "Fly by pressing jump twice, like in creative.", "fly", null));
+		for (int i = 0; i < BOOSTS.size(); i++) {
+			String key = BOOSTS.get(i);
+			rows.half(boost(i, !all.isEmpty() && all.stream().allMatch(p -> p.boosts.contains(key)), null, "everyone"));
+		}
+
+		rows.label("The whole world");
+		String speed = MatchpointClient.state.speed;
+		String next = speed.equals("normal") ? "slow" : speed.equals("slow") ? "fast" : "normal";
+		rows.half(Button.builder(Component.literal("Game speed: " + Character.toUpperCase(speed.charAt(0)) + speed.substring(1)), b -> MatchpointScreen.power("speed", null, next)).width(HALF)
+			.tooltip(MatchpointScreen.tooltip("Click for slow motion, then fast, then normal again. Everything runs at that speed: players, mobs, arrows and the clock. It's normal again after the round.")).build());
+		rows.small(power("Day", "Morning, right now.", "day", null));
+		rows.small(power("Night", "Nightfall, right now.", "night", null));
+		rows.small(power("Clear sky", "No more rain.", "clear", null));
+		rows.small(power("Rain", "A rain shower.", "rain", null));
+		rows.small(power("Storm", "Thunder and rain.", "storm", null));
 
 		if (!others.isEmpty()) {
 			rows.label("Stop all friends from");

@@ -414,6 +414,69 @@ public class HostTest implements FabricClientGameTest {
 			check(friend(s, "Friend2").hasEffect(MobEffects.LEVITATION) && friend(s, "Friend2").hasEffect(MobEffects.SLOW_FALLING), "Launch sends them up and lets them float down");
 			friend(s, "Friend2").removeAllEffects();
 		});
+		// 2.2: boosts, swapping places, lightning, giving, the world, watching, and the same powers without the mod.
+		owner(server, "boost", "Friend1", "speed");
+		server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.SPEED) && !friend(s, "Friend2").hasEffect(MobEffects.SPEED), "A boost goes to just that player"));
+		context.waitTicks(80);
+		server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.SPEED), "And it stays on"));
+		owner(server, "boost", "Friend1", "speed");
+		server.runOnServer(s -> check(!friend(s, "Friend1").hasEffect(MobEffects.SPEED), "Clicking again takes it away"));
+		moveTo(server, "Friend2", server.computeOnServer(s -> host(s).position().add(6, 0, 0)));
+		context.waitTicks(3);
+		Vec3 mine = server.computeOnServer(s -> host(s).position()), theirs2 = server.computeOnServer(s -> friend(s, "Friend2").position());
+		owner(server, "swapme", "Friend2", null);
+		context.waitTicks(3);
+		server.runOnServer(s -> check(host(s).position().distanceTo(theirs2) < 1 && friend(s, "Friend2").position().distanceTo(mine) < 1, "Swap with me trades places"));
+		owner(server, "lightning", "Friend1", null);
+		context.waitTicks(10);
+		server.runOnServer(s -> {
+			check(friend(s, "Friend1").getHealth() == 20 && !friend(s, "Friend1").isOnFire(), "Lightning doesn't hurt");
+			host(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(Items.DIAMOND, 5));
+		});
+		owner(server, "givehand", "Friend3", null);
+		server.runOnServer(s -> {
+			check(has(s, "Friend3", Items.DIAMOND) && host(s).getMainHandItem().getCount() == 5, "Give what I hold copies it");
+			host(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+			friend(s, "Friend3").getInventory().clearContent();
+		});
+		owner(server, "speed", null, "slow");
+		server.runOnServer(s -> check(s.tickRateManager().tickrate() == 10, "Slow motion slows the whole game"));
+		owner(server, "speed", null, "normal");
+		owner(server, "night", null, null);
+		owner(server, "storm", null, null);
+		server.runOnServer(s -> {
+			check(s.tickRateManager().tickrate() == 20, "And normal speed again");
+			check(s.overworld().getDayTime() % 24000 == 13000 && s.overworld().isThundering(), "Night and a storm");
+		});
+		owner(server, "day", null, null);
+		owner(server, "clear", null, null);
+		server.runOnServer(s -> check(s.overworld().getDayTime() % 24000 == 1000 && !s.overworld().isRaining(), "Day and a clear sky"));
+		GameType before = server.computeOnServer(s -> host(s).gameMode());
+		owner(server, "watch", "Friend2", null);
+		context.waitTicks(3);
+		server.runOnServer(s -> check(host(s).gameMode() == GameType.SPECTATOR && host(s).getCamera() == friend(s, "Friend2"), "Watch them sees through their eyes"));
+		owner(server, "watch", "Friend2", null);
+		context.waitTicks(3);
+		server.runOnServer(s -> check(host(s).gameMode() == before && host(s).getCamera() == host(s) && host(s).position().distanceTo(theirs2) < 1, "Clicking again puts the owner back"));
+		server.runOnServer(s -> {
+			String id = friend(s, "Friend1").getStringUUID();
+			Peek.click(host(s), "powers");
+			Peek.click(host(s), "powers:p:" + id);
+			Peek.click(host(s), "powers:p:" + id + ":open:Move");
+			Peek.click(host(s), "powers:p:" + id + ":do:Move:freeze:");
+			check(friend(s, "Friend1").getAttributeValue(Attributes.MOVEMENT_SPEED) == 0, "Without the mod, the owner's menu has the same powers");
+			Peek.click(host(s), "powers:p:" + id + ":do:Move:freeze:");
+			Peek.click(host(s), "powers:p:" + id + ":do:Move:kick:");
+			check(friend(s, "Friend1").connection != null && s.getPlayerList().getPlayer(friend(s, "Friend1").getUUID()) != null, "A click it doesn't offer does nothing");
+			Peek.click(host(s), "powers:all:do:Everyone, you too:boost:jump");
+			check(host(s).hasEffect(MobEffects.JUMP_BOOST) && friend(s, "Friend3").hasEffect(MobEffects.JUMP_BOOST), "Boosts for everyone, the owner too");
+			Peek.click(host(s), "powers:all:do:Everyone, you too:boost:jump");
+			Peek.click(host(s), "powers:world:do:The world:night:");
+			check(s.overworld().getDayTime() % 24000 == 13000, "The world page works");
+			Peek.click(host(s), "powers:world:do:The world:day:");
+			Peek.click(friend(s, "Friend1"), "powers:all:do:Everyone, you too:heal:");
+			Peek.click(host(s), "close");
+		});
 
 		Settings settings = withLoadouts(server);
 		settings.lives = 2;

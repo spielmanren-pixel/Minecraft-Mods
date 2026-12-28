@@ -141,6 +141,13 @@ public class Game {
 	final Twists twists = new Twists(this);
 	private final Goals goals = new Goals(this);
 	private final Owner owner = new Owner(this);
+
+	/** The same powers in the game's own dialogs, for an owner without the mod. */
+	final OwnerMenus ownerMenus = new OwnerMenus(this, owner);
+
+	Owner owner() {
+		return owner;
+	}
 	final Menus menus;
 	private Settings.Goal lastGoal;
 	/** The middle of the ring in king of the hill. */
@@ -287,6 +294,7 @@ public class Game {
 		state.menu = !state.allowed && menus.mayOpen(player);
 		state.owner = owner.ownerName();
 		state.replaying = replays.playing();
+		state.speed = owner.speed();
 		if (state.allowed) {
 			state.phase = phase;
 			state.canReset = canReset();
@@ -306,6 +314,8 @@ public class Game {
 				info.flying = owner.isFlying(p);
 				info.glowing = owner.isGlowing(p);
 				info.size = owner.size(p);
+				info.boosts = List.copyOf(owner.boosts(p));
+				info.watched = p.getUUID().equals(owner.watched());
 				info.limits = owner.limitsOf(p);
 				info.owner = mayControl(p);
 				info.canJoin = canPutIn(p);
@@ -421,6 +431,8 @@ public class Game {
 			broadcast(Component.literal("The match ended, because whoever started it left.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
+		// The round puts everyone where they belong, the owner too.
+		if (owner.watched() != null) owner.stopWatching();
 		settings = chosen;
 		match.round++;
 		supplyChest = null;
@@ -665,7 +677,7 @@ public class Game {
 	}
 
 	/** Half hearts, in words: "3.5 hearts". */
-	private static String hearts(float health) {
+	static String hearts(float health) {
 		// Someone still standing never has "0 hearts" left.
 		int half = health > 0 ? Math.max(1, Math.round(health)) : 0;
 		return half / 2 + (half % 2 == 1 ? ".5" : "") + (half == 2 ? " heart" : " hearts");
