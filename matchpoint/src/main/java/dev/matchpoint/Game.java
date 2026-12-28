@@ -643,6 +643,8 @@ public class Game {
 		if (!settings.shoutOuts || contestants.size() < 2) return;
 		contestants.values().stream().filter(c -> c.bestStreak >= 2).max(Comparator.comparingInt((Contestant c) -> c.bestStreak))
 			.ifPresent(c -> broadcast(Component.literal("Best streak: " + c.name + ", " + c.bestStreak + " in a row").withStyle(ChatFormatting.LIGHT_PURPLE)));
+		contestants.values().stream().filter(c -> c.dealt >= 10).max(Comparator.comparingDouble((Contestant c) -> c.dealt))
+			.ifPresent(c -> broadcast(Component.literal("Most damage: " + c.name + ", " + hearts(c.dealt)).withStyle(ChatFormatting.LIGHT_PURPLE)));
 		contestants.values().stream().filter(c -> c.deaths >= 2).max(Comparator.comparingInt((Contestant c) -> c.deaths))
 			.ifPresent(c -> broadcast(Component.literal("Never gave up: " + c.name + ", came back " + c.deaths + " times").withStyle(ChatFormatting.LIGHT_PURPLE)));
 	}
@@ -1482,14 +1484,22 @@ public class Game {
 				.append(Component.literal("  " + roundScore(c) + c.kills + (c.kills == 1 ? " kill" : " kills")
 					+ (matchRunning ? "  -  " + match.scoreText(match.score(matchKey(c))) + " so far" : "")).withStyle(ChatFormatting.GRAY)));
 		}
-		// Everyone hears where they ended up, also below the top eight.
-		// Sides make places meaningless, so only when everyone plays for themselves.
-		if (order.size() < 3 || settings.teams > 0 || order.stream().anyMatch(c -> c.camp != null)) return;
+		if (order.size() < 2) return;
+		// Everyone hears how their own round went, and where they ended up, also below the top eight.
+		// Sides make places meaningless, so places only when everyone plays for themselves.
+		boolean places = order.size() >= 3 && settings.teams == 0 && order.stream().noneMatch(c -> c.camp != null);
 		for (int i = 0; i < order.size(); i++) {
 			Contestant c = order.get(i);
 			ServerPlayer p = player(c);
+			if (p == null) continue;
 			boolean first = won(c, winner);
-			if (p != null) p.sendSystemMessage(Component.literal(first ? "You won this round!" : "You came " + ordinal(i + 1) + " of " + order.size()).withStyle(first ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+			String head = first ? "You won this round!" : places ? "You came " + ordinal(i + 1) + " of " + order.size() : "Your round:";
+			List<String> parts = new ArrayList<>();
+			parts.add(c.kills + (c.kills == 1 ? " kill" : " kills"));
+			if (c.deaths > 0) parts.add(c.deaths + (c.deaths == 1 ? " death" : " deaths"));
+			if (c.dealt > 0) parts.add(hearts(c.dealt) + " of damage");
+			if (c.bestStreak >= 2) parts.add("best streak " + c.bestStreak);
+			p.sendSystemMessage(Component.literal(head).withStyle(first ? ChatFormatting.GOLD : ChatFormatting.AQUA).append(Component.literal("  " + String.join(", ", parts)).withStyle(ChatFormatting.GRAY)));
 		}
 	}
 
@@ -1729,6 +1739,7 @@ public class Game {
 	}
 
 	private void countDamage(Contestant by, float amount) {
+		by.dealt += amount;
 		statsOf(by).forEach(s -> s.damage += amount);
 	}
 

@@ -26,6 +26,8 @@ final class Contestant {
 	float health;
 	int deaths;
 	int bestStreak;
+	/** Damage done to others this round, in half hearts. */
+	float dealt;
 	Camp camp;
 	int infectedAt = -1;
 	/** Weapons finished in an arms race. */
