@@ -31,7 +31,7 @@ final class EveryoneScreen extends PowersScreen {
 			rows.small(power("Bring all", "Moves everyone to you.", "bring", null));
 			rows.small(power(others.stream().allMatch(p -> p.frozen) ? "Unfreeze all" : "Freeze all", "Nobody can move or do anything. Ends by itself after the round.", "freeze", null));
 			rows.small(power("Launch all", "Everyone up into the air, and gently back down.", "launch", null));
-			rows.small(power(others.stream().allMatch(p -> p.glowing) ? "Stop glow" : "Glow all", "An outline everyone can see through walls.", "glow", null));
+			rows.small(power(others.stream().allMatch(p -> p.glowing) ? "Stop all glowing" : "Glow all", "An outline everyone can see through walls.", "glow", null));
 		}
 
 		rows.label("Everyone, you too");

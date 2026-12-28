@@ -76,7 +76,7 @@ final class PlayerScreen extends PowersScreen {
 
 		rows.label("Just for fun");
 		rows.small(power("Launch", "Up into the air, and gently back down.", "launch", id));
-		rows.small(power(p.glowing ? "Stop glow" : "Glow", "An outline everyone can see through walls.", "glow", id));
+		rows.small(power(p.glowing ? "Stop glowing" : "Glow", "An outline everyone can see through walls.", "glow", id));
 		String next = p.size == 0 ? "giant" : p.size > 0 ? "tiny" : "normal";
 		rows.half(Button.builder(Component.literal("Size: " + SIZES.get(p.size + 1)), b -> MatchpointScreen.power("size", id, next)).width(HALF)
 			.tooltip(MatchpointScreen.tooltip("Click for the next size: tiny, normal or giant. It stays until you change it back.")).build());

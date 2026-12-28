@@ -105,7 +105,11 @@ public class Matchpoint implements ModInitializer {
 			if (game != null && !alive) game.onRespawn(player);
 		});
 
-		UseItemCallback.EVENT.register((player, level, hand) -> refuse(player, Limit.ITEMS));
+		UseItemCallback.EVENT.register((player, level, hand) -> {
+			// Buckets pour without clicking a block's side, so they come here too.
+			InteractionResult build = player.getItemInHand(hand).getItem() instanceof BucketItem ? refuse(player, Limit.BUILD) : InteractionResult.PASS;
+			return build != InteractionResult.PASS ? build : refuse(player, Limit.ITEMS);
+		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			Item held = player.getItemInHand(hand).getItem();
 			// Clicking a chest opens it, unless sneaking, even with a block in hand.
@@ -181,7 +185,10 @@ public class Matchpoint implements ModInitializer {
 	/** Frozen players and the countdown stop everything. The owner can also stop someone from one thing. */
 	private static InteractionResult refuse(Player player, Limit limit) {
 		if (!(player instanceof ServerPlayer) || game == null) return InteractionResult.PASS;
-		if (game.handsTied(player)) return InteractionResult.FAIL;
-		return limit != null && game.refuses(player, limit) ? InteractionResult.FAIL : InteractionResult.PASS;
+		if (!game.handsTied(player) && (limit == null || !game.blocks(player, limit))) return InteractionResult.PASS;
+		if (limit != null && !game.handsTied(player)) game.refuses(player, limit);
+		// The game already took one away on their screen. Show them what they really have.
+		((ServerPlayer) player).containerMenu.sendAllDataToRemote();
+		return InteractionResult.FAIL;
 	}
 }
