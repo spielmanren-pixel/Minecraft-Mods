@@ -362,6 +362,11 @@ public final class Replays {
 		final Map<UUID, int[]> gearAt = new HashMap<>();
 		final Map<UUID, Before> viewers = new LinkedHashMap<>();
 		int ticks;
+		/** Whoever was just moved, with when their screen has the chunks there to show blocks in. */
+		final Map<UUID, Integer> loading = new HashMap<>();
+		/** Ticks to wait after moving someone, before the blocks are sent. Sooner, their game would drop them. */
+		static final int SETTLE = 40;
+		boolean started;
 
 		Playback(Recording rec, ServerLevel level) {
 			this.rec = rec;
@@ -382,7 +387,6 @@ public final class Replays {
 
 		void begin() {
 			for (ServerPlayer player : List.copyOf(game.server.getPlayerList().getPlayers())) join(player);
-			goToRound(0, true);
 			game.broadcast(Component.literal("Replay of " + (rec.name.isEmpty() ? "the last match" : rec.name) + ". Fly around freely. It ends when the owner stops it.").withStyle(ChatFormatting.AQUA));
 		}
 
@@ -392,8 +396,16 @@ public final class Replays {
 			player.setGameMode(GameType.SPECTATOR);
 			BlockPos c = rec.rounds.isEmpty() ? player.blockPosition() : round().center;
 			player.teleportTo(level, c.getX() + 0.5, c.getY() + 8, c.getZ() + 0.5, Set.of(), player.getYRot(), 30, true);
+			loading.put(player.getUUID(), ticks + SETTLE);
+		}
+
+		/** Everything that's shown differently now, for someone who just arrived. */
+		void catchUp(ServerPlayer player) {
 			for (Long2ObjectMap.Entry<BlockState> e : view.long2ObjectEntrySet()) player.connection.send(new ClientboundBlockUpdatePacket(BlockPos.of(e.getLongKey()), e.getValue()));
-			for (UUID id : shown) spawnFor(player, id);
+			for (UUID id : shown) {
+				player.connection.send(new ClientboundRemoveEntitiesPacket(puppet(id).getId()));
+				spawnFor(player, id);
+			}
 		}
 
 		void leave(ServerPlayer player) {
@@ -431,7 +443,9 @@ public final class Replays {
 			seek(fromStart ? r.start : r.fightOrStart());
 			paused = false;
 			for (ServerPlayer p : watchers()) {
-				if (p.distanceToSqr(Vec3.atCenterOf(r.center)) > 128 * 128 || p.level() != level) p.teleportTo(level, r.center.getX() + 0.5, r.center.getY() + 8, r.center.getZ() + 0.5, Set.of(), p.getYRot(), 30, true);
+				if (p.distanceToSqr(Vec3.atCenterOf(r.center)) <= 128 * 128 && p.level() == level) continue;
+				p.teleportTo(level, r.center.getX() + 0.5, r.center.getY() + 8, r.center.getZ() + 0.5, Set.of(), p.getYRot(), 30, true);
+				loading.put(p.getUUID(), ticks + SETTLE);
 			}
 			game.title(Component.literal("Round " + r.number).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Component.literal(r.goal), 40);
 		}
@@ -478,6 +492,20 @@ public final class Replays {
 
 		void tick() {
 			ticks++;
+			if (!started) {
+				for (ServerPlayer p : watchers()) p.sendOverlayMessage(Component.literal("Loading the replay...").withStyle(ChatFormatting.AQUA));
+				if (ticks < SETTLE) return;
+				started = true;
+				loading.clear();
+				goToRound(0, true);
+				return;
+			}
+			for (Map.Entry<UUID, Integer> e : List.copyOf(loading.entrySet())) {
+				if (ticks < e.getValue()) continue;
+				loading.remove(e.getKey());
+				ServerPlayer p = game.server.getPlayerList().getPlayer(e.getKey());
+				if (p != null) catchUp(p);
+			}
 			if (ticks % 10 == 0) {
 				Component bar = status();
 				for (ServerPlayer p : watchers()) p.sendOverlayMessage(bar);
@@ -651,6 +679,12 @@ public final class Replays {
 		}
 		if (playing != null) {
 			Playback p = playing;
+			// Someone in a hurry: show it now.
+			if (!p.started && !what.isEmpty() && !what.equals("close")) {
+				p.started = true;
+				p.loading.clear();
+				p.goToRound(0, true);
+			}
 			switch (what) {
 				case "pause" -> {
 					if (p.paused && p.cursor >= p.round().end - 1) p.seek(p.round().start);
