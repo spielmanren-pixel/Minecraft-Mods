@@ -211,6 +211,27 @@ class Owner {
 			players.stream().anyMatch(p -> !isGlowing(p)), limit != null && players.stream().anyMatch(p -> !blocks(p, limit)));
 		for (ServerPlayer player : players) one(owner, player, what, text, turn);
 		if (what.equals("limit")) save();
+		// A quiet word that it worked, unless they did it to themselves and already got told.
+		if (players.size() == 1 && players.getFirst() == owner) return;
+		String who = players.size() == 1 ? players.getFirst().getPlainTextName() : "everyone";
+		String done = switch (what) {
+			case "bring" -> "Brought " + who + " to you";
+			case "goto" -> "You're with " + who;
+			case "heal" -> "Healed " + who;
+			case "freeze" -> (turn.freeze() ? "Froze " : "Unfroze ") + who;
+			case "protect" -> (turn.protect() ? "Protected " : "Stopped protecting ") + who;
+			case "fly" -> who + (turn.fly() ? " can fly" : " can't fly any more");
+			case "limit" -> turn.limit() ? "Stopped " + who + " from " + limit.what : who + " can go back to " + limit.what;
+			case "launch" -> "Launched " + who;
+			case "glow" -> who + (turn.glow() ? " glows" : " stopped glowing");
+			case "size" -> who + (text.equals("tiny") ? " is tiny" : text.equals("giant") ? " is a giant" : " is back to normal size");
+			case "empty" -> "Emptied the items of " + who;
+			case "life" -> "Gave " + who + " an extra life";
+			case "out" -> "Took " + who + " out of the round";
+			case "in" -> "Put " + who + " in the round";
+			default -> null;
+		};
+		if (done != null) owner.sendOverlayMessage(Component.literal(Character.toUpperCase(done.charAt(0)) + done.substring(1)).withStyle(ChatFormatting.GREEN));
 	}
 
 	private void one(ServerPlayer owner, ServerPlayer player, String what, String text, Turn turn) {
