@@ -166,13 +166,13 @@ public class HostTest implements FabricClientGameTest {
 			check(one.chat.stream().anyMatch(m -> m.contains("You can use the Matchpoint menu")), "Friends hear that they can use the menu");
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "matchpoint");
 			one.look();
-			check(one.title().equals("Matchpoint") && one.shows("Go!") && one.asks("gatherMode"), "/matchpoint opens the first tab, like the owner's panel");
+			check(one.title().equals("Matchpoint: Play") && one.shows("Go!") && one.asks("gatherMode"), "/matchpoint opens the first tab, like the owner's panel");
 			for (String page : List.of("Play", "Winning", "Items", "Players", "Rules", "World")) check(one.shows(page), "Friends have the " + page + " tab");
 			check(!one.shows("Owner"), "Friends don't see the owner's tab");
 			// The menu for friends who have the mod is the very same.
 			Matchpoint.game().onAction(friend(s, "Friend1"), "menu", "");
 			one.look();
-			check(one.title().equals("Matchpoint") && one.shows("Go!"), "Friends with the mod get the same menu");
+			check(one.title().startsWith("Matchpoint") && one.shows("Go!"), "Friends with the mod get the same menu");
 			for (String form : Peek.forms()) one.visit(form);
 			check(true, "Every tab of the menu can be sent and read");
 

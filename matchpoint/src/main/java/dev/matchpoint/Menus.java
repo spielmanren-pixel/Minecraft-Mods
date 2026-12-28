@@ -596,7 +596,8 @@ public class Menus {
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		controls(player, save, actions);
 		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "More settings can appear after this.", BUTTON, save + "tab:" + p));
-		show(player, "Matchpoint", body, inputs, actions, action(inputs.isEmpty() ? "Done" : "Save and close", null, save + "close"));
+		// The title says which tab this is, like the highlighted tab in the owner's panel.
+		show(player, "Matchpoint: " + page.title(), body, inputs, actions, action(inputs.isEmpty() ? "Done" : "Save and close", null, save + "close"));
 	}
 
 	private static InputControl number(String label, Options.Number option, int value, List<Integer> stops) {
