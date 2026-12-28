@@ -240,7 +240,7 @@ public class Game {
 		}
 		owner.handOver(to);
 		source.sendSystemMessage(Component.literal(to.getPlainTextName() + " is the owner now.").withStyle(ChatFormatting.GREEN));
-		to.sendSystemMessage(Component.literal("You're the owner of Matchpoint on this server now. Press K or click the M button in the Esc menu.").withStyle(ChatFormatting.AQUA));
+		to.sendSystemMessage(Component.literal("You're the owner of Matchpoint on this server now. Press K or click the M button in the Esc menu, or type /matchpoint if you don't have the mod.").withStyle(ChatFormatting.AQUA));
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) sendState(p);
 	}
 
@@ -298,7 +298,7 @@ public class Game {
 				info.limits = owner.limitsOf(p);
 				info.owner = mayControl(p);
 				info.canJoin = canPutIn(p);
-				info.about = Math.round(p.getHealth() / 2) + " of " + Math.round(p.getMaxHealth() / 2) + " hearts" + (c == null || !phase.running() ? "" : c.lives <= 0 ? ", out" : ", " + c.kills + (c.kills == 1 ? " kill" : " kills"));
+				info.about = halves(p.getHealth()) + " of " + halves(p.getMaxHealth()) + " hearts" + (c == null || !phase.running() ? "" : c.lives <= 0 ? ", out" : ", " + c.kills + (c.kills == 1 ? " kill" : " kills"));
 				state.players.add(info);
 			}
 		}
@@ -619,6 +619,12 @@ public class Game {
 			if (o.team == c.team) p.sendSystemMessage(line);
 		});
 		return null;
+	}
+
+	/** Health as hearts, to the half: "3.5". */
+	private static String halves(float health) {
+		int half = health > 0 ? Math.max(1, Math.round(health)) : 0;
+		return half / 2 + (half % 2 == 1 ? ".5" : "");
 	}
 
 	/** Half hearts, in words: "3.5 hearts". */

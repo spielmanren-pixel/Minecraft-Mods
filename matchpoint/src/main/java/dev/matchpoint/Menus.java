@@ -203,6 +203,11 @@ public class Menus {
 	// Clicks
 
 	public void open(ServerPlayer player) {
+		// An owner without the mod has no panel to send its settings, so they start from the last game's.
+		if (shared == null && game.mayControl(player)) {
+			shared = game.settings.copy();
+			syncedBy = player.getUUID();
+		}
 		if (shared == null || !mayOpen(player)) {
 			String owner = game.ownerName();
 			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner tab.").withStyle(ChatFormatting.GRAY));
