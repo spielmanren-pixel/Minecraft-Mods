@@ -1044,8 +1044,8 @@ public class MatchpointScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		boolean control = (event.modifiers() & (org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL | org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER)) != 0;
-		if (!listening && control && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_Z && !typing()) {
+		boolean control = minecraft.hasControlDown();
+		if (!listening && control && event.key() == InputConstants.KEY_Z && !typing()) {
 			undo();
 			return true;
 		}
