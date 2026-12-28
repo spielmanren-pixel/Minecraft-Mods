@@ -569,6 +569,8 @@ public final class Options {
 			toggle("explainGoal", "Explain the goal", "The first time a goal is played, everyone gets one line on how it works. /matchpoint how shows it again."),
 			toggle("bigMoments", "Big moments", "A title for the final two, and a word to whoever is the last one left on their team."),
 			toggle("safeTimer", "Safe timer", "After coming back, you see how long nothing can hurt you."),
+			toggle("killFeed", "Kill feed", "Who took out whom, as a short grey line in chat."),
+			toggle("warnings", "Friendly warnings", "A word when your weapon or armor is about to break, your arrows run low, you're hungry, or the border is close."),
 			toggle("locatorBar", "Locator bar", "Shows where other players are above the hotbar."),
 			toggle("lightning", "Lightning on death", "Harmless lightning strikes where someone dies."),
 			toggle("fireworks", "Fireworks for winners", "They can't hurt anyone."))));

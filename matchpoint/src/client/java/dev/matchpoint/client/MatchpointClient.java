@@ -32,6 +32,10 @@ public class MatchpointClient implements ClientModInitializer {
 	private static final Component OPTIONS = Component.translatable("menu.options");
 	private static final Path OLD_FILE = FILE.resolveSibling("scramble.json");
 	static final KeyMapping OPEN = new KeyMapping("key.matchpoint.open", InputConstants.KEY_K, KeyMapping.Category.MULTIPLAYER);
+	/** Your own page, for everyone: how to play, sounds, getting ready, watching. Unbound until someone picks a key. */
+	static final KeyMapping YOU = new KeyMapping("key.matchpoint.you", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
+	/** Once you're out: the next player to watch. */
+	static final KeyMapping NEXT = new KeyMapping("key.matchpoint.next", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
 	private static Settings settings;
 	static State state = new State();
 	/** The key was pressed before the server said who's the owner. */
@@ -57,6 +61,8 @@ public class MatchpointClient implements ClientModInitializer {
 			friendSent = null;
 		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
+		KeyMappingHelper.registerKeyMapping(YOU);
+		KeyMappingHelper.registerKeyMapping(NEXT);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {
 				if (client.gui.screen() != null) continue;
@@ -70,6 +76,12 @@ public class MatchpointClient implements ClientModInitializer {
 					wantsPanel = true;
 					send("panel", "");
 				}
+			}
+			while (YOU.consumeClick()) {
+				if (client.gui.screen() == null && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("me", "");
+			}
+			while (NEXT.consumeClick()) {
+				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
 			}
 			if (++ticks % 20 == 0) {
 				sync();

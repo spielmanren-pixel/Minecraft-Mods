@@ -574,6 +574,9 @@ public class MatchpointScreen extends Screen {
 
 	/** One line per player. Everything you can do to them is on their own page, so this tab stays short. */
 	private void addPowers(Rows rows) {
+		String again = MatchpointClient.state.again;
+		if (again != null && !again.isEmpty()) rows.wide(Button.builder(Component.literal("Again: " + again).withStyle(ChatFormatting.GREEN), b -> power("again", null, null)).width(FULL)
+			.tooltip(tooltip("Does your last power once more, the same way.")).build());
 		rows.wide(Button.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new EveryoneScreen(this))).width(FULL)
 			.tooltip(tooltip("Bring, freeze, launch, glow or heal everyone, stop all friends from building, chests, items, fighting or chatting, drop supplies, send monsters, or show a message.")).build());
 		for (State.PlayerInfo player : MatchpointClient.state.players) {
@@ -1025,7 +1028,7 @@ public class MatchpointScreen extends Screen {
 	private String nowShowing() {
 		State state = MatchpointClient.state;
 		// The owner tab also shows everyone's health and kills, so keep those fresh there.
-		String about = tabBar != null && selectedTab() == OWNER_TAB ? state.players.stream().map(p -> p.about).toList().toString() : "";
+		String about = tabBar != null && selectedTab() == OWNER_TAB ? state.players.stream().map(p -> p.about).toList().toString() + state.again : "";
 		return state.players.toString() + about + state.records + (state.phase == Phase.FIGHT);
 	}
 

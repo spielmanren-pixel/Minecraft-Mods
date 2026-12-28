@@ -630,6 +630,7 @@ public class Menus {
 					return;
 				}
 			}
+			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
 			case "records", "commands" -> {
 				if (what.equals("records")) game.tellRecords(player);
 				else game.help(player);
@@ -650,6 +651,7 @@ public class Menus {
 		boolean quiet = Game.QUIET.contains(player.getUUID());
 		actions.add(action(Component.literal("Sounds: ").append(Component.literal(quiet ? "Off" : "On").withStyle(quiet ? ChatFormatting.GRAY : ChatFormatting.GREEN)), "Matchpoint's own sounds, like the countdown and the heartbeat. Only for you.", BUTTON, "me:quiet"));
 		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
+		if (game.phase() == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !player.isSpectator()) actions.add(action("Show my team where I am", "Your team gets your position in chat, and how far that is from each of them. /here does it too.", "me:here"));
 		if (player.isSpectator() && game.phase() == Phase.FIGHT) {
 			actions.add(action("Watch the next one", "See through the eyes of the next player who's still in.", "me:next"));
 			actions.add(action("Fly free", "Stop watching someone and fly around on your own.", "me:free"));

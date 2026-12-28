@@ -749,6 +749,8 @@ public class Settings {
 	public boolean explainGoal = true;
 	public boolean bigMoments = true;
 	public boolean safeTimer = true;
+	public boolean killFeed = true;
+	public boolean warnings = true;
 	public boolean naturalRegen = true;
 	public boolean hunger = true;
 	public boolean fallDamage = true;

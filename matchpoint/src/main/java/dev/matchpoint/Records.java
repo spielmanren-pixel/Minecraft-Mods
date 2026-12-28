@@ -40,14 +40,21 @@ class Records {
 		}
 	}
 
-	void add(String id, String name, boolean won, int kills, int deaths, int streak) {
+	/** Counts a round. Says what was a first or a best, such as "Your first win here!", or null. */
+	String add(String id, String name, boolean won, int kills, int deaths, int streak) {
 		Entry e = data.players.computeIfAbsent(id, i -> new Entry());
+		boolean known = e.rounds > 0;
+		int bestBefore = e.bestStreak;
 		e.name = name;
 		e.rounds++;
 		if (won) e.wins++;
 		e.kills += kills;
 		e.deaths += deaths;
 		e.bestStreak = Math.max(e.bestStreak, streak);
+		if (won && e.wins == 1 && known) return "Your first win in this world!";
+		if (known && streak >= 3 && streak > bestBefore) return "New personal best: " + streak + " kills in a row!";
+		if (won && e.wins % 10 == 0) return e.wins + " wins in this world!";
+		return null;
 	}
 
 	/** How likely someone is to win, from 0 to about 1.25. Someone new counts as average. */
@@ -55,6 +62,13 @@ class Records {
 		Entry e = data.players.get(id);
 		if (e == null || e.rounds == 0) return 0.6;
 		return (e.wins + 1.0) / (e.rounds + 2.0) + Math.min(1, e.kills / (double) e.rounds) * 0.25;
+	}
+
+	/** This player's own line, or null if they never finished a round here. */
+	String lineOf(String id) {
+		Entry e = data.players.get(id);
+		if (e == null || e.rounds == 0) return null;
+		return "You: " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak;
 	}
 
 	/** Best first, in words. */

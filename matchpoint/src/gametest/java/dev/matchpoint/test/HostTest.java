@@ -537,6 +537,8 @@ public class HostTest implements FabricClientGameTest {
 			b.connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(click)));
 			check(!dev.matchpoint.Game.QUIET.contains(b.getUUID()), "And on again");
 			check(Matchpoint.game().watchNext(b) != null, "Only someone who is watching can switch to the next player");
+			check(Matchpoint.game().shareSpot(b) != null, "Sharing where you are needs a team");
+			check(Matchpoint.game().watchList(b) != null, "There's nobody to watch outside a fight");
 		});
 		owner(server, "undoall", null, null);
 		server.runOnServer(s -> {

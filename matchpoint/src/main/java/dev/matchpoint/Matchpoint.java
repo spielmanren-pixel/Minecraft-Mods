@@ -201,7 +201,16 @@ public class Matchpoint implements ModInitializer {
 			if (game != null) game.toggleQuiet(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
 		})));
-		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("watch")
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("here").executes(c -> {
+			String problem = game == null ? "Matchpoint isn't running." : game.shareSpot(c.getSource().getPlayerOrException());
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		})));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("watch").executes(c -> {
+				String problem = game == null ? "Matchpoint isn't running." : game.watchList(c.getSource().getPlayerOrException());
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			})
 			.then(Commands.literal("next").executes(c -> {
 				String problem = game == null ? "Matchpoint isn't running." : game.watchNext(c.getSource().getPlayerOrException());
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));

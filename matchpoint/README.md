@@ -39,7 +39,7 @@ On a dedicated server, put both jars on the server. The first operator who joins
 
 Details only show up once you turn on what they belong to. Hover over any setting for an explanation, and right-click a slider to type an exact number. Your settings are remembered.
 
-**Find** (or Ctrl+F) finds any setting by a word and opens its tab with it picked out. **You** opens a page just for you: how to play the goal, your sounds, getting ready, watching the next player, a rematch and your records. Friends without the mod find the same page behind **You...** in their menu, or with `/mp me`. Ctrl+Z undoes your last change.
+**Find** (or Ctrl+F) finds any setting by a word and opens its tab with it picked out. **You** opens a page just for you: how to play the goal, your sounds, getting ready, watching the next player, a rematch and your records. Friends without the mod find the same page behind **You...** in their menu, or with `/mp me`. Ctrl+Z undoes your last change. In Controls you can give your own page, and watching the next player, a key of their own.
 
 A saved setup or copied text holds every single choice in every tab, loadouts included. Your first three setups have a button on the Play tab. All of them, and copying or pasting a setup as text, are behind **Save, copy or paste setups...**.
 
@@ -149,6 +149,7 @@ These work without the mod.
 | `/t <message>` | Talk to just your team |
 | `/watch <name>`, `/watch next`, `/watch free` | Once you're out: watch a player, switch to the next one, or fly on your own again |
 | `/quiet` | Turns Matchpoint's sounds off just for you |
+| `/here` | Shows your team where you are, and how far that is from each of them |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
 
 ## Loadouts
