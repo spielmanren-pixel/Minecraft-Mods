@@ -2625,13 +2625,47 @@ public class Game {
 	private final Map<UUID, String> lastLoadout = new HashMap<>();
 
 	/** What everyone can do, for /matchpoint help and once when someone joins. */
+	/** Every command on a line of its own. A click puts it in the chat box, ready to send. */
+	private static final List<String[]> COMMANDS = List.of(
+		new String[] {"/mp", "opens the menu (K with the mod)"},
+		new String[] {"/mp me", "your own page: sounds, ready, watching, records"},
+		new String[] {"/matchpoint how", "how this round's goal works"},
+		new String[] {"/mp round", "everyone's kills and damage so far"},
+		new String[] {"/ready", "when you're done gathering, or for the next round"},
+		new String[] {"/t ", "talk to just your team"},
+		new String[] {"/here", "show your team where you are"},
+		new String[] {"/watch", "once you're out: who you can follow (/watch next switches)"},
+		new String[] {"/bet ", "guess who wins"},
+		new String[] {"/again", "vote for a rematch"},
+		new String[] {"/records", "all-time results in this world"},
+		new String[] {"/quiet", "Matchpoint's sounds off or on, just for you"});
+
 	public void help(ServerPlayer player) {
-		player.sendSystemMessage(Component.literal("Matchpoint: ").withStyle(ChatFormatting.GOLD)
-			.append(Component.literal("/mp opens the menu, /matchpoint how explains the goal, /ready when you're set, /t talks to your team, /here shows your team where you are, /watch lists who you can follow once you're out (/watch next switches), /bet <name> bets on who wins, /again votes for a rematch, /records shows all-time results, /quiet turns Matchpoint's sounds off for you.").withStyle(ChatFormatting.GRAY)));
+		player.sendSystemMessage(Component.literal("Matchpoint commands").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal("  (click one to use it)").withStyle(ChatFormatting.GRAY)));
+		for (String[] c : COMMANDS) {
+			player.sendSystemMessage(Component.literal(c[0].strip()).withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.SuggestCommand(c[0])))
+				.append(Component.literal("  " + c[1]).withStyle(ChatFormatting.GRAY)));
+		}
+	}
+
+	/** For /mp round: how everyone is doing in this round so far. */
+	public void tellRound(ServerPlayer player) {
+		if (!phase.running() || contestants.isEmpty()) {
+			player.sendSystemMessage(Component.literal("No round is being played right now.").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+		player.sendSystemMessage(Component.literal("This round so far" + (phase == Phase.FIGHT ? "  (" + clockText(clock) + " in)" : "")).withStyle(ChatFormatting.AQUA));
+		contestants.values().stream().sorted(Comparator.comparingInt((Contestant c) -> -c.kills).thenComparingDouble(c -> -c.dealt)).limit(10).forEach(c -> {
+			String state = phase == Phase.FIGHT ? c.lives <= 0 ? "out" : settings.usesLives() ? c.lives + (c.lives == 1 ? " life" : " lives") : "in" : "";
+			player.sendSystemMessage(Component.literal(c.name).withStyle(c.id.equals(player.getUUID()) ? ChatFormatting.GREEN : ChatFormatting.WHITE)
+				.append(Component.literal("  " + c.kills + (c.kills == 1 ? " kill" : " kills") + ", " + hearts(c.dealt) + " damage" + (state.isEmpty() ? "" : ", " + state)).withStyle(ChatFormatting.GRAY)));
+		});
 	}
 
 	public void onJoin(ServerPlayer player) {
-		if (greeted.add(player.getUUID()) && !mayControl(player)) help(player);
+		if (greeted.add(player.getUUID()) && !mayControl(player)) player.sendSystemMessage(Component.literal("Matchpoint is on here. ").withStyle(ChatFormatting.GOLD)
+			.append(Component.literal("[Your page]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp me"))))
+			.append(" ").append(Component.literal("[Commands]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/matchpoint help")))));
 		owner.claim(player);
 		menus.invite(player);
 		if (!journal.isActive()) {

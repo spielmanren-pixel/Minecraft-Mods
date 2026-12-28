@@ -22,6 +22,21 @@ final class PlayerScreen extends PowersScreen {
 		this.name = player.name();
 	}
 
+	/** Back and forth between players without going back to the list. */
+	@Override
+	protected void init() {
+		super.init();
+		List<State.PlayerInfo> all = MatchpointClient.state.players;
+		int at = -1;
+		for (int i = 0; i < all.size(); i++) if (all.get(i).id().equals(id)) at = i;
+		if (all.size() < 2 || at < 0 || width < 420) return;
+		State.PlayerInfo before = all.get((at - 1 + all.size()) % all.size()), after = all.get((at + 1) % all.size());
+		addRenderableWidget(Button.builder(Component.literal("< " + before.name()), b -> minecraft.gui.setScreen(new PlayerScreen(parent, before)))
+			.bounds(width / 2 - 79 - 154, height - 26, 75, 20).tooltip(MatchpointScreen.tooltip(before.name())).build());
+		addRenderableWidget(Button.builder(Component.literal(after.name() + " >"), b -> minecraft.gui.setScreen(new PlayerScreen(parent, after)))
+			.bounds(width / 2 - 79 - 75, height - 26, 75, 20).tooltip(MatchpointScreen.tooltip(after.name())).build());
+	}
+
 	/** One line about someone, for the list on the Owner tab. */
 	static String line(State.PlayerInfo p) {
 		List<String> parts = new ArrayList<>();

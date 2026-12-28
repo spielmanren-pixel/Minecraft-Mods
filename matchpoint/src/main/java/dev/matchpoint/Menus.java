@@ -631,8 +631,9 @@ public class Menus {
 				}
 			}
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
-			case "records", "commands" -> {
+			case "records", "commands", "round" -> {
 				if (what.equals("records")) game.tellRecords(player);
+				else if (what.equals("round")) game.tellRound(player);
 				else game.help(player);
 				close(player);
 				return;
@@ -662,6 +663,7 @@ public class Menus {
 			actions.add(action("Fly free", "Stop watching someone and fly around on your own.", "me:free"));
 		}
 		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));
+		if (game.phase().running()) actions.add(action("This round so far", "Everyone's kills, damage and lives, in chat.", "me:round"));
 		actions.add(action("My records", "All-time results in this world, in chat.", "me:records"));
 		actions.add(action("Commands", "Every Matchpoint command, in chat.", "me:commands"));
 		boolean menu = shared != null && mayOpen(player);
