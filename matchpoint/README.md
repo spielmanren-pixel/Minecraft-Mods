@@ -57,6 +57,19 @@ Only the owner sees or uses this, and the server refuses anyone else who tries, 
 - Every power you use shows a short green line above your hotbar, like "Froze Alex", so you know it worked.
 - **Everyone at once**: the same for everyone but you, stopping all friends from something, allowing everything again, a message on everyone's screen, and during a fight a supply drop, monsters, swapping places, sudden death, or ending the round.
 
+## Replays
+
+Every match is recorded while you play: every player's moves, where they look, how they stand, what they hold and wear, every swing and hit, and every block that changes in the arena. Nobody needs the mod for this.
+
+In the **Owner tab > Replays**, or with `/replay` if you don't have the mod, you can watch the last match again once it's over:
+
+- Everyone is put in spectator mode and can fly around freely. The players show up with their own skins and names, and the blocks look exactly as they did.
+- You get the controls: **Pause**, **Slower** and **Faster** (a quarter of the speed up to eight times), **Back 10 s** and **Forward 10 s**, **To the fight** to skip gathering, and a button for every round of the match.
+- **Save this round** or **Save the match** keeps it for good. **Saved replays...** lists them to watch or delete.
+- **Stop replay** puts everyone back where they were, in the game mode they had. That also happens if someone leaves, or the server stops.
+
+Only the owner can start or control a replay, and it can't start while a match is going on. Nothing in the world changes: the players and blocks you see are only shown on screen. Mobs, arrows and dropped items aren't part of a replay. If you fly far away from the arena, blocks there show as they are now.
+
 ## Fun with friends
 
 In **Players > Fun with friends**:
@@ -64,6 +77,8 @@ In **Players > Fun with friends**:
 - **Bets**: before the fight, everyone can guess who wins, also who's watching. Click a name in chat or type `/bet <name>`. Whoever guessed right gets a shout-out.
 - **Shout-outs**: first blood, revenge when you take out whoever took you out, the best streak and the most damage of the round.
 - **Rematch vote**: after a round, everyone gets a **[Play again]** button in chat (or `/again`). Once everyone who plays has clicked it, the same game starts again, without anyone opening a menu.
+
+In **Players > Who's playing**, **See who's watching** (on by default) shows spectators and whoever is out to the players as their own floating head, so they know where they are. The heads are only on screen, so nobody can hit, push or bump into them.
 
 Always on:
 
@@ -74,6 +89,14 @@ Always on:
 - **You're out**: whoever is knocked out hears how many are still in and that they can fly around and watch.
 
 In **Players > Teams**, **Fair teams** spreads whoever wins most in this world over the teams, so the best players don't all end up together.
+
+## The scoreboard
+
+The list at the side of everyone's screen shows the round's goal as its title, and everyone in the order they're placed, best first. It shows lives, match stars, kills, the weapon level in an arms race, the crown of a king, and what the goal counts, like flags or seconds on the hill. Whoever is out says so, and while gathering it shows who's ready.
+
+In a team or infection round each side gets a line with how many are still in and its total, with its players under it. With more players than fit, each side shows its best ones.
+
+In **Rules > On screen** you can turn it off, and choose **Team lines**, **Number the places**, **Show streaks** (3 or more kills in a row) and **Show deaths**.
 
 ## Winning
 
