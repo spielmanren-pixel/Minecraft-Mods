@@ -509,14 +509,14 @@ public final class Replays {
 		 * would undo the replay there. So those chunks get their replay blocks again once they've arrived.
 		 */
 		void watchChunks() {
-			int radius = game.server.getPlayerList().getViewDistance() + 1;
+			// Only chunks their game really has, so the blocks go right after the chunk and are never lost on the way.
 			for (ServerPlayer p : watchers()) {
+				if (p.level() != level) continue;
 				LongOpenHashSet now = new LongOpenHashSet();
-				int cx = p.blockPosition().getX() >> 4, cz = p.blockPosition().getZ() >> 4;
-				for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) now.add(ChunkPos.pack(new BlockPos((cx + dx) << 4, 0, (cz + dz) << 4)));
+				for (long chunk : byChunk.keySet()) if (Game.hasChunk(p, (int) chunk, (int) (chunk >>> 32))) now.add(chunk);
 				LongOpenHashSet before = near.getOrDefault(p.getUUID(), new LongOpenHashSet());
 				for (long chunk : now) {
-					if (!before.contains(chunk) && byChunk.containsKey(chunk)) due.add(new Due(p.getUUID(), chunk, ticks + SETTLE));
+					if (!before.contains(chunk)) due.add(new Due(p.getUUID(), chunk, ticks + 1));
 				}
 				near.put(p.getUUID(), now);
 			}
@@ -575,15 +575,19 @@ public final class Replays {
 			ticks++;
 			if (!started) {
 				for (ServerPlayer p : watchers()) p.sendOverlayMessage(Component.literal("Loading the replay...").withStyle(ChatFormatting.AQUA));
-				if (ticks < SETTLE) return;
+				BlockPos middle = rec.rounds.isEmpty() ? null : round().center;
+				boolean ready = middle == null || watchers().stream().allMatch(p -> p.level() != level || Game.hasChunksAround(p, middle, 2));
+				if (ticks < 10 || ticks < SETTLE * 4 && !ready) return;
 				started = true;
 				loading.clear();
 				goToRound(0, true);
 				return;
 			}
-			if (ticks % 10 == 0) watchChunks();
+			if (ticks % 2 == 0) watchChunks();
 			for (Map.Entry<UUID, Integer> e : List.copyOf(loading.entrySet())) {
-				if (ticks < e.getValue()) continue;
+				ServerPlayer arriving = game.server.getPlayerList().getPlayer(e.getKey());
+				boolean ready = arriving != null && arriving.level() == level && Game.hasChunk(arriving, arriving.getBlockX() >> 4, arriving.getBlockZ() >> 4);
+				if (ticks < e.getValue() && !(ready && ticks >= e.getValue() - SETTLE + 5)) continue;
 				loading.remove(e.getKey());
 				ServerPlayer p = game.server.getPlayerList().getPlayer(e.getKey());
 				if (p != null) catchUp(p);

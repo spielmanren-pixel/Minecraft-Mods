@@ -93,6 +93,10 @@ import net.minecraft.world.scores.TeamColor;
 /** One world's round: who plays, what happens next, and cleaning up afterwards. */
 public class Game {
 	private static final int READY_TICKS = 40;
+	/** The longest the countdown waits for everyone's game to have the map. */
+	private static final int LONGEST_LOAD = 15 * 20;
+	/** When everyone's game had the map, so the countdown can start. -1 while it's still coming. */
+	private int loadedAt = -1;
 	private static final Identifier COOLDOWN = Matchpoint.id("cooldown");
 	private static final Identifier FREEZE = Matchpoint.id("freeze");
 	private static final Identifier HEARTS = Matchpoint.id("hearts");
@@ -917,6 +921,7 @@ public class Game {
 			return;
 		}
 		setPhase(Phase.COUNTDOWN);
+		loadedAt = -1;
 		assignTeams();
 		offerBets();
 		List<Contestant> order = new ArrayList<>(contestants.values());
@@ -972,6 +977,18 @@ public class Game {
 		if (settings.reveal == Settings.Reveal.ALWAYS) reveal(player);
 	}
 
+	/** Whether this player's game has every chunk this close to the spot, sent and not waiting to be. */
+	static boolean hasChunksAround(ServerPlayer player, BlockPos at, int radius) {
+		int cx = at.getX() >> 4, cz = at.getZ() >> 4;
+		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) if (!hasChunk(player, cx + dx, cz + dz)) return false;
+		return true;
+	}
+
+	static boolean hasChunk(ServerPlayer player, int x, int z) {
+		return player.getChunkTrackingView().contains(new net.minecraft.world.level.ChunkPos(x, z))
+			&& !player.connection.chunkSender.isPending(net.minecraft.world.level.ChunkPos.pack(new BlockPos(x << 4, 0, z << 4)));
+	}
+
 	private int startingHearts(Contestant c) {
 		int hearts = twists.startingHearts(settings.hearts + (settings.useHandicaps ? settings.handicaps.getOrDefault(c.id.toString(), 0) : 0));
 		return Math.max(1, hearts) + (settings.underdogHelp == Settings.Underdog.HEARTS ? c.help : 0);
@@ -985,7 +1002,21 @@ public class Game {
 		eachContestant((c, p) -> {
 			if (p.position().distanceToSqr(c.spot) > 0.3) moveTo(p, c.spot, p.getYRot());
 		});
-		int counting = clock - READY_TICKS;
+		// Nobody sees the map before their game has it, so the countdown waits for that, instead of
+		// leaving people standing among blocks they can't see yet.
+		if (loadedAt < 0) {
+			boolean ready = clock >= LONGEST_LOAD || clock >= 10 && contestants.values().stream().allMatch(c -> {
+				ServerPlayer p = player(c);
+				return p == null || c.spot == null || hasChunksAround(p, BlockPos.containing(c.spot), 2);
+			});
+			if (!ready) {
+				if (clock % 10 == 0) eachContestant((c, p) -> p.sendOverlayMessage(Component.literal("Loading the map...").withStyle(ChatFormatting.AQUA)));
+				return;
+			}
+			// A moment more, so their game can draw what just arrived.
+			loadedAt = clock + 10;
+		}
+		int counting = clock - loadedAt - READY_TICKS;
 		if (counting < 0 || counting % 20 != 0) return;
 		int number = settings.countdown - counting / 20;
 		if (number > 0) {

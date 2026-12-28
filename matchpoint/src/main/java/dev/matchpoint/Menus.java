@@ -533,8 +533,9 @@ public class Menus {
 
 	static void show(ServerPlayer player, String title, List<DialogBody> body, List<Input> inputs, List<ActionButton> actions, ActionButton exit, boolean pause, int columns) {
 		Component name = Component.literal(title);
-		// The screen waits for the server after a click, so the next page appears in its place.
-		CommonDialogData common = new CommonDialogData(name, Optional.empty(), true, pause, DialogAction.WAIT_FOR_RESPONSE, body, inputs);
+		// The page stays up after a click until the next one replaces it, or the server closes it. Waiting for an
+		// answer instead left people on a "waiting for the server" screen for seconds after Close.
+		CommonDialogData common = new CommonDialogData(name, Optional.empty(), true, pause, DialogAction.NONE, body, inputs);
 		Dialog dialog = new MultiActionDialog(common, actions, Optional.ofNullable(exit), columns);
 		player.openDialog(Holder.direct(dialog));
 	}
