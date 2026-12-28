@@ -185,6 +185,18 @@ public class Matchpoint implements ModInitializer {
 		})).then(Commands.literal("round").executes(c -> {
 			if (game != null) game.tellRound(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("join").executes(c -> {
+			String problem = game == null ? null : game.askToJoin(c.getSource().getPlayerOrException());
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("putin").then(Commands.argument("player", StringArgument.word()).executes(c -> {
+			String problem = game == null ? null : game.ownerCommand(c.getSource().getPlayerOrException(), "putin", StringArgument.getString(c, "player"));
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		}))).then(Commands.argument("action", StringArgument.word()).executes(c -> {
+			String problem = game == null ? null : game.ownerCommand(c.getSource().getPlayerOrException(), StringArgument.getString(c, "action"), "");
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
 		})).then(Commands.literal("help").executes(c -> {
 			if (game != null) game.help(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;

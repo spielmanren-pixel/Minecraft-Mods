@@ -635,6 +635,11 @@ public class Menus {
 
 	private static final String YOU_HELP = "Just for you: how to play, your sounds, getting ready, watching someone, your records.";
 
+	/** What /mp go starts with: the settings the menu shows, or the last game's. */
+	Settings startSettings() {
+		return shared != null ? shared.copy() : game.settings.copy();
+	}
+
 	/** The goal to explain: the one being played, or the one this player would start. */
 	Settings.Goal goalFor(ServerPlayer player) {
 		return shared == null || !mayOpen(player) ? game.settings.goal : settingsOf(player).goal;
@@ -659,6 +664,7 @@ public class Menus {
 					return;
 				}
 			}
+			case "join" -> message = game.askToJoin(player);
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
 			case "records", "commands", "round" -> {
 				if (what.equals("records")) game.tellRecords(player);
@@ -687,6 +693,7 @@ public class Menus {
 		if (game.isBetweenRounds() && c != null) actions.add(action(Component.literal(game.readyForNext(c.id) ? "Not ready yet" : "Ready for the next round").withStyle(ChatFormatting.GREEN), "Once everyone is, the next round starts right away.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !player.isSpectator()) actions.add(action("Show my team where I am", "Your team gets your position in chat, and how far that is from each of them. /here does it too.", "me:here"));
+		if (game.canPutIn(player) && !game.settings.spectators.contains(player.getStringUUID())) actions.add(action(Component.literal("Ask to join").withStyle(ChatFormatting.GREEN), "Asks the owner to let you play in this round. /mp join does it too.", BUTTON, "me:join"));
 		if (player.isSpectator() && game.phase() == Phase.FIGHT) {
 			actions.add(action("Watch the next one", "See through the eyes of the next player who's still in.", "me:next"));
 			actions.add(action("Fly free", "Stop watching someone and fly around on your own.", "me:free"));

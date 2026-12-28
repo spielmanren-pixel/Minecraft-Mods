@@ -536,7 +536,21 @@ public class MatchpointScreen extends Screen {
 				else s().loadoutPicks.put(player.id(), id);
 			}, COLUMN));
 		}
-		if (MatchpointClient.state.players.size() < 2) rows.note("Open your world to LAN so friends can join. They don't need this mod.");
+		if (MatchpointClient.state.players.size() < 2) {
+			rows.note("Open your world to LAN so friends can join. They don't need this mod.");
+			return;
+		}
+		// One click instead of going through everyone.
+		rows.add(Button.builder(Component.literal("Everyone plays"), b -> {
+			s().spectators.clear();
+			changed();
+			refresh();
+		}).width(COLUMN).tooltip(tooltip("Nobody just watches. Team choices stay.")).build());
+		if (teams > 0) rows.add(Button.builder(Component.literal("Teams: any for all"), b -> {
+			s().teamPicks.clear();
+			changed();
+			refresh();
+		}).width(COLUMN).tooltip(tooltip("Forgets every team choice, so the teams are made for everyone at the start" + (s().fairTeams ? ", fairly." : "."))).build());
 	}
 
 	private void addHandicaps(Rows rows) {

@@ -150,6 +150,9 @@ These work without the mod.
 | `/watch <name>`, `/watch next`, `/watch free` | Once you're out: watch a player, switch to the next one, or fly on your own again |
 | `/quiet` | Turns Matchpoint's sounds off just for you |
 | `/here` | Shows your team where you are, and how far that is from each of them |
+| `/mp round` | Everyone's kills, damage and lives in this round so far |
+| `/mp join` | Asks the owner to let you play in the round that's going on |
+| `/mp go`, `stop`, `pause`, `more`, `skip` | For the owner: the panel's buttons, typed |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
 
 ## Loadouts

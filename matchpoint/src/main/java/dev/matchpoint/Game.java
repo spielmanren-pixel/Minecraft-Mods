@@ -2744,6 +2744,50 @@ public class Game {
 		showBoard();
 	}
 
+	/** For /mp join: someone watching asks to play in this round. The owner lets them in with a click. */
+	public String askToJoin(ServerPlayer player) {
+		if (!canPutIn(player)) return "You can ask to join while a round is being fought and you're not in it.";
+		if (settings.spectators.contains(player.getStringUUID())) return "The owner has you down as watching this game.";
+		if (mayControl(player)) {
+			putIn(player);
+			return null;
+		}
+		if (settings.lateJoin && settings.endless()) {
+			putIn(player);
+			return null;
+		}
+		List<ServerPlayer> owners = server.getPlayerList().getPlayers().stream().filter(this::mayControl).toList();
+		if (owners.isEmpty()) return "The owner isn't here to let you in.";
+		String name = player.getPlainTextName();
+		for (ServerPlayer o : owners) o.sendSystemMessage(Component.literal(name + " wants to join this round. ").withStyle(ChatFormatting.AQUA)
+			.append(Component.literal("[Let them in]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/mp putin " + name)))));
+		player.sendSystemMessage(Component.literal("You asked the owner to let you in.").withStyle(ChatFormatting.GRAY));
+		return null;
+	}
+
+	/** The owner's buttons, typed: /mp go, stop, pause, more, skip, putin <name>. */
+	public String ownerCommand(ServerPlayer player, String what, String name) {
+		if (!mayControl(player)) return "Only the owner can do that.";
+		switch (what) {
+			case "go" -> {
+				if (phase.running() || phase == Phase.RESTORING || nextRoundIn > 0) return "A game is already going.";
+				if (replays.playing()) return "A replay is playing. Stop it first.";
+				start(player, menus.startSettings());
+			}
+			case "putin" -> {
+				ServerPlayer target = server.getPlayerList().getPlayerByName(name);
+				if (target == null) return "Nobody called " + name + " is here.";
+				if (!canPutIn(target)) return target.getPlainTextName() + " can't be put in right now.";
+				putIn(target);
+			}
+			default -> {
+				if (!Set.of("stop", "pause", "more", "skip").contains(what)) return "Try go, stop, pause, more or skip.";
+				control(player, what);
+			}
+		}
+		return null;
+	}
+
 	/** Makes someone watch the rest of the round, without anyone getting the kill. */
 	void takeOut(ServerPlayer player) {
 		Contestant c = contestants.get(player.getUUID());
@@ -2784,6 +2828,8 @@ public class Game {
 		new String[] {"/mp me", "your own page: sounds, ready, watching, records"},
 		new String[] {"/matchpoint how", "how this round's goal works"},
 		new String[] {"/mp round", "everyone's kills and damage so far"},
+		new String[] {"/mp join", "ask the owner to let you play in this round"},
+		new String[] {"/mp go", "owner: start, or stop, pause, more, skip"},
 		new String[] {"/ready", "when you're done gathering, or for the next round"},
 		new String[] {"/t ", "talk to just your team"},
 		new String[] {"/here", "show your team where you are"},
