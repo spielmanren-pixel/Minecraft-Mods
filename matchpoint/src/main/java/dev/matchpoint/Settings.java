@@ -742,6 +742,8 @@ public class Settings {
 	public boolean noCooldown = false;
 	public boolean showHealth = false;
 	public boolean lightning = false;
+	public boolean heartbeat = true;
+	public boolean glowDrops = true;
 	public boolean naturalRegen = true;
 	public boolean hunger = true;
 	public boolean fallDamage = true;

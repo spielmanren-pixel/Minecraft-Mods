@@ -59,6 +59,8 @@ public class State {
 		public boolean owner;
 		/** Effects the owner gave them, see {@link dev.matchpoint.Owner}. */
 		public List<String> boosts = new ArrayList<>();
+		/** Slow-burn pranks on them, see {@link dev.matchpoint.Sneaky}. */
+		public List<String> sneaky = new ArrayList<>();
 		/** The owner watches through their eyes. */
 		public boolean watched;
 		/** Isn't in this round, but could be. */
@@ -85,7 +87,7 @@ public class State {
 		/** Everything that should make the panel draw itself again. */
 		@Override
 		public String toString() {
-			return id + name + in + frozen + safe + flying + glowing + size + limits + owner + canJoin + boosts + watched;
+			return id + name + in + frozen + safe + flying + glowing + size + limits + owner + canJoin + boosts + watched + sneaky;
 		}
 	}
 }

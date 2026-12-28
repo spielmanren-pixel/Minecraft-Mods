@@ -561,7 +561,9 @@ public final class Options {
 			toggle("boardPlaces", "Number the places", "1., 2., 3. in front of the names, when everyone plays for themselves.").when(s -> s.scoreboard),
 			toggle("boardStreaks", "Show streaks", "A lightning sign and the number for whoever has 3 or more kills in a row.").when(s -> s.scoreboard),
 			toggle("boardDeaths", "Show deaths", "How often everyone died, next to their kills.").when(s -> s.scoreboard),
-			toggle("showHealth", "Show health", "Everyone's health under their name."),
+			toggle("showHealth", "Show health", "Everyone's health under their name, and in the list of players when you hold Tab."),
+			toggle("heartbeat", "Low health warning", "A soft heartbeat when you're down to 3 hearts, only you hear it."),
+			toggle("glowDrops", "Find dropped items", "What someone drops when they die glows for 30 seconds, so it's easy to find."),
 			toggle("locatorBar", "Locator bar", "Shows where other players are above the hotbar."),
 			toggle("lightning", "Lightning on death", "Harmless lightning strikes where someone dies."),
 			toggle("fireworks", "Fireworks for winners", "They can't hurt anyone."))));

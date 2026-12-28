@@ -174,6 +174,12 @@ public class Matchpoint implements ModInitializer {
 			else c.getSource().sendFailure(Component.literal("Only the owner can show replays."));
 			return Command.SINGLE_SUCCESS;
 		})));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("watch")
+			.then(Commands.argument("player", StringArgument.word()).executes(c -> {
+				String problem = game == null ? "Matchpoint isn't running." : game.watch(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("again").executes(c -> {
 			String problem = game == null ? null : game.rematch(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));

@@ -38,7 +38,7 @@ class Owner {
 	private static final Identifier SIZE = Matchpoint.id("owner_size");
 	private static final int LONGEST_MESSAGE = 100;
 	/** Meant for the others when nobody is named, so the owner doesn't freeze or launch themselves. */
-	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll");
+	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll", "sneaky");
 	/** How much bigger or smaller, by size: tiny, normal, giant. */
 	private static final double[] SCALES = {-0.5, 0, 1};
 	/** Effects the owner can turn on for someone until they turn them off. */
@@ -88,10 +88,13 @@ class Owner {
 
 	/** Harmless pranks, see {@link Trolls}. */
 	final Trolls trolls;
+	/** Slow-burn pranks that stay on, see {@link Sneaky}. */
+	final Sneaky sneaky;
 
 	Owner(Game game) {
 		this.game = game;
 		this.trolls = new Trolls(game);
+		this.sneaky = new Sneaky(game);
 	}
 
 	// Who the owner is
@@ -206,7 +209,7 @@ class Owner {
 
 	// Powers
 
-	private record Turn(boolean freeze, boolean protect, boolean fly, boolean glow, boolean limit, boolean boost) {
+	private record Turn(boolean freeze, boolean protect, boolean fly, boolean glow, boolean limit, boolean boost, boolean sneaky) {
 	}
 
 	/** The data says what to do, and to whom. Without a player it's for everyone. */
@@ -237,7 +240,7 @@ class Owner {
 		if (players.isEmpty()) return;
 		// For everyone at once, all of them end up the same.
 		Turn turn = new Turn(players.stream().anyMatch(p -> !isFrozen(p)), players.stream().anyMatch(p -> !isSafe(p)), players.stream().anyMatch(p -> !isFlying(p)),
-			players.stream().anyMatch(p -> !isGlowing(p)), limit != null && players.stream().anyMatch(p -> !blocks(p, limit)), players.stream().anyMatch(p -> !boosts(p).contains(text)));
+			players.stream().anyMatch(p -> !isGlowing(p)), limit != null && players.stream().anyMatch(p -> !blocks(p, limit)), players.stream().anyMatch(p -> !boosts(p).contains(text)), players.stream().anyMatch(p -> !sneaky.has(p, text)));
 		for (ServerPlayer player : players) one(owner, player, what, text, turn);
 		if (what.equals("limit")) save();
 		// A quiet word that it worked, unless they did it to themselves and already got told.
@@ -262,6 +265,7 @@ class Owner {
 			case "swapme" -> "You swapped places with " + who;
 			case "lightning" -> "Lightning on " + who;
 			case "troll" -> Trolls.named(text) == null ? null : Trolls.named(text).name() + ": " + who;
+			case "sneaky" -> Sneaky.named(text) == null ? null : Sneaky.named(text).name() + (turn.sneaky() ? " is on for " : " is off for ") + who;
 			case "givegear", "givehand" -> "Gave " + who + " the items";
 			default -> null;
 		};
@@ -390,6 +394,7 @@ class Owner {
 			}
 			case "watch" -> watch(owner, player);
 			case "troll" -> trolls.play(player, text);
+			case "sneaky" -> sneaky.set(player, text, turn.sneaky());
 			case "givegear" -> {
 				Loadout loadout;
 				try {
@@ -448,6 +453,28 @@ class Owner {
 				game.setTime(now - Math.floorMod(now, 24000) + at + (Math.floorMod(now, 24000) >= at ? 24000 : 0));
 			}
 			case "clear", "rain", "storm" -> game.server.setWeatherParameters(what.equals("clear") ? 6000 : 0, what.equals("clear") ? 0 : 6000, !what.equals("clear"), what.equals("storm"));
+			case "undoall" -> {
+				// Everything the owner did to anyone, undone at once. What they stopped people from doing stays.
+				for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
+					if (frozen.remove(player.getUUID())) hold(player, false);
+					if (flying.remove(player.getUUID())) fly(player, false);
+					if (sizes.remove(player.getUUID()) != null) resize(player, 0);
+					if (glowing.remove(player.getUUID())) {
+						MobEffectInstance glow = player.getEffect(MobEffects.GLOWING);
+						if (glow != null && !glow.isInfiniteDuration()) player.removeEffect(MobEffects.GLOWING);
+					}
+					for (String boost : List.copyOf(boosts(player))) {
+						MobEffectInstance now = player.getEffect(BOOSTS.get(boost));
+						if (now != null && !now.isInfiniteDuration()) player.removeEffect(BOOSTS.get(boost));
+					}
+					boosts.remove(player.getUUID());
+					safe.remove(player.getUUID());
+				}
+				sneaky.clear(null);
+				trolls.undo(null);
+				if (watched != null) stopWatching();
+				owner.sendOverlayMessage(Component.literal("Undid all your powers on everyone").withStyle(ChatFormatting.GREEN));
+			}
 			case "unlimit" -> {
 				// Lets everyone do everything again, also who isn't here right now.
 				limits.clear();
@@ -583,6 +610,7 @@ class Owner {
 	/** Coming back to life, a new round or changing game mode undoes these, so they are kept up. */
 	void tick() {
 		trolls.tick();
+		sneaky.tick();
 		if (watched != null) keepWatching();
 		if (frozen.isEmpty() && flying.isEmpty() && glowing.isEmpty() && sizes.isEmpty() && boosts.isEmpty() || game.server.getTickCount() % 10 != 0) return;
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
@@ -616,6 +644,7 @@ class Owner {
 		glowing.remove(player.getUUID());
 		boosts.remove(player.getUUID());
 		trolls.undo(player.getUUID());
+		sneaky.forget(player);
 		if (player.getUUID().equals(watched)) stopWatching();
 		if (isOwner(player) && watched != null) {
 			watched = null;

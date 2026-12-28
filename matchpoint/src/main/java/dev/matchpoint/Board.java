@@ -20,6 +20,8 @@ class Board {
 	/** What the world was showing there before, to put back afterwards. */
 	private Objective previous;
 	private Objective previousBelow;
+	/** What the list of players showed before, if anything. Only an empty list is taken over. */
+	private Objective previousList;
 
 	record Row(String player, int order, Component name, Component value) {
 	}
@@ -60,6 +62,9 @@ class Board {
 		// The game only fills this in once someone's health changes.
 		server.getPlayerList().getPlayers().forEach(p -> scoreboard.getOrCreatePlayerScore(p, objective, true).set((int) Math.ceil(p.getHealth())));
 		scoreboard.setDisplayObjective(DisplaySlot.BELOW_NAME, objective);
+		// And in the list of players (Tab), so everyone's health is one key away.
+		previousList = scoreboard.getDisplayObjective(DisplaySlot.LIST);
+		if (previousList == null) scoreboard.setDisplayObjective(DisplaySlot.LIST, objective);
 	}
 
 	void hide() {
@@ -69,6 +74,7 @@ class Board {
 			scoreboard.removeObjective(health);
 			if (previousBelow != null && scoreboard.getObjectives().contains(previousBelow)) scoreboard.setDisplayObjective(DisplaySlot.BELOW_NAME, previousBelow);
 			previousBelow = null;
+			previousList = null;
 		}
 		Objective objective = scoreboard.getObjective(NAME);
 		if (objective == null) return;

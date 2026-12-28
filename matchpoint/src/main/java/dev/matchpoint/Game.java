@@ -373,6 +373,7 @@ public class Game {
 				info.glowing = owner.isGlowing(p);
 				info.size = owner.size(p);
 				info.boosts = List.copyOf(owner.boosts(p));
+				info.sneaky = List.copyOf(owner.sneaky.of(p.getUUID()));
 				info.watched = p.getUUID().equals(owner.watched());
 				info.limits = owner.limitsOf(p);
 				info.owner = mayControl(p);
@@ -1162,6 +1163,10 @@ public class Game {
 	}
 
 	private void tickFight() {
+		tickDrops();
+		if (settings.heartbeat && clock % 30 == 0) eachFighter((c, p) -> {
+			if (p.isAlive() && p.getHealth() <= 6) p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.WARDEN_HEARTBEAT), net.minecraft.sounds.SoundSource.PLAYERS, p.getX(), p.getY(), p.getZ(), 0.8f, 1, p.getRandom().nextLong()));
+		});
 		if (clock % 5 == 0) {
 			eachContestant((c, p) -> {
 				if (c.camp != Camp.INFECTED) enforce(p, false);
@@ -1857,6 +1862,9 @@ public class Game {
 	}
 
 	private void endRound() {
+		glowingDrops.keySet().forEach(item -> item.setGlowingTag(false));
+		glowingDrops.clear();
+		dropsAt.clear();
 		setPaused(false);
 		goals.end();
 		owner.end();
@@ -1970,6 +1978,7 @@ public class Game {
 		}
 		c.streak = 0;
 		if (c.camp == Camp.SURVIVORS) infect(c, clock);
+		if (settings.glowDrops) dropsAt.add(new Drop(player.level(), player.position(), clock));
 		if (settings.lightning) {
 			LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(player.level(), EntitySpawnReason.TRIGGERED);
 			if (bolt != null) {
@@ -1983,11 +1992,64 @@ public class Game {
 			broadcast(Component.literal(c.name + " is out!").withStyle(ChatFormatting.RED));
 			long left = contestants.values().stream().filter(o -> o.lives > 0).count();
 			player.sendSystemMessage(Component.literal("You're out. You can fly around and watch the rest" + (left > 1 ? ", " + left + " are still in." : ".")).withStyle(ChatFormatting.GRAY));
+			offerWatching(player);
 			if (c.king) broadcast(Component.literal("The " + TEAM_NAMES.get(c.team) + " king has fallen! Their team won't come back any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 		} else if (settings.usesLives()) {
 			player.sendSystemMessage(Component.literal(c.lives + (c.lives == 1 ? " life left" : " lives left")).withStyle(ChatFormatting.YELLOW));
 		}
 		showBoard();
+	}
+
+	/** Where someone died, so what they dropped can glow. */
+	private record Drop(net.minecraft.server.level.ServerLevel level, Vec3 at, int when) {
+	}
+
+	private final List<Drop> dropsAt = new ArrayList<>();
+	private final Map<net.minecraft.world.entity.item.ItemEntity, Integer> glowingDrops = new HashMap<>();
+
+	/** The items show up a moment after the death, then glow for 30 seconds. */
+	private void tickDrops() {
+		for (java.util.Iterator<Drop> it = dropsAt.iterator(); it.hasNext();) {
+			Drop d = it.next();
+			if (clock < d.when() + 2) continue;
+			it.remove();
+			for (var item : d.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(d.at(), d.at()).inflate(4), e -> e.getAge() < 100)) {
+				item.setGlowingTag(true);
+				glowingDrops.put(item, clock + 600);
+			}
+		}
+		glowingDrops.entrySet().removeIf(e -> {
+			if (e.getKey().isAlive() && clock < e.getValue()) return false;
+			if (e.getKey().isAlive()) e.getKey().setGlowingTag(false);
+			return true;
+		});
+	}
+
+	/** Whoever is out can click a name to watch through that player's eyes. */
+	private void offerWatching(ServerPlayer player) {
+		List<ServerPlayer> still = new ArrayList<>();
+		eachFighter((c, p) -> {
+			if (p != player && c.lives > 0) still.add(p);
+		});
+		if (still.isEmpty()) return;
+		net.minecraft.network.chat.MutableComponent line = Component.literal("Watch someone: ").withStyle(ChatFormatting.GRAY);
+		for (ServerPlayer p : still.subList(0, Math.min(8, still.size()))) {
+			line.append(Component.literal("[" + p.getPlainTextName() + "]").withStyle(st -> st.withColor(ChatFormatting.AQUA)
+				.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch " + p.getPlainTextName()))
+				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("See through their eyes. Sneak to fly free again.")))));
+			line.append(" ");
+		}
+		player.sendSystemMessage(line);
+	}
+
+	/** For /watch: only someone who is watching anyway, and only someone who is playing. */
+	public String watch(ServerPlayer player, String name) {
+		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
+		ServerPlayer target = server.getPlayerList().getPlayerByName(name);
+		if (target == null || target == player || target.isSpectator()) return "Nobody called " + name + " is playing right now.";
+		if (target.level() != player.level() || target.distanceToSqr(player) > 64 * 64) player.teleportTo(target.level(), target.getX(), target.getY(), target.getZ(), java.util.Set.of(), player.getYRot(), player.getXRot(), true);
+		player.setCamera(target);
+		return null;
 	}
 
 	void creditKill(ServerPlayer killer, Contestant victim) {

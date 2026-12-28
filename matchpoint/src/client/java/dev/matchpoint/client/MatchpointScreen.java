@@ -103,7 +103,8 @@ public class MatchpointScreen extends Screen {
 		// A friend's panel is the owner's, without the Owner tab. The server checks every change again.
 		boolean friend = MatchpointClient.friendMode();
 		for (int i = 0; i < Options.PAGES.size(); i++) {
-			if (friend && i == OWNER_TAB) continue;
+			// Only the owner ever gets the Owner tab, whatever the server said before.
+			if (!MatchpointClient.state.allowed && i == OWNER_TAB) continue;
 			Options.Page page = Options.PAGES.get(i);
 			bar.addTab(Component.literal(page.title()), i != ITEMS_TAB ? page(page) : loadoutsShown && !friend ? new LoadoutsTab() : new BannedTab());
 		}
@@ -982,6 +983,11 @@ public class MatchpointScreen extends Screen {
 
 	@Override
 	public void tick() {
+		// Someone who isn't the owner, and whom the owner doesn't let use the menu any more, can't keep it open.
+		if (!MatchpointClient.state.allowed && !MatchpointClient.friendMode()) {
+			onClose();
+			return;
+		}
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
 		if (selectedTab() >= PLAYERS_TAB && !nowShowing().equals(shownFor)) refreshSoon();
 		if (refreshWanted && !mouseDown && !typing() && !armed()) refresh();

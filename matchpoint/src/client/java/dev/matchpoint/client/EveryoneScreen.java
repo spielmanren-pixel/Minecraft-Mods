@@ -47,6 +47,8 @@ final class EveryoneScreen extends PowersScreen {
 			rows.half(boost(i, !all.isEmpty() && all.stream().allMatch(p -> p.boosts.contains(key)), null, "everyone"));
 		}
 
+		rows.half(MatchpointScreen.sure("Undo all my powers", "Unfreezes, stops flying, glowing, boosts, sizes, protection and every prank, for everyone. What you stopped people from doing stays.", HALF, () -> MatchpointScreen.power("undoall", null, null)));
+
 		rows.label("The whole world");
 		String speed = MatchpointClient.state.speed;
 		String next = speed.equals("normal") ? "slow" : speed.equals("slow") ? "fast" : "normal";

@@ -124,7 +124,7 @@ class OwnerMenus {
 			Power.of(owner.isGlowing(player) ? "Stop glowing" : "Glow", "An outline everyone can see through walls.", "glow"),
 			new Power("Size: " + (size < 0 ? "Tiny" : size > 0 ? "Giant" : "Normal"), "Click for the next size: tiny, normal or giant.", "size", size == 0 ? "giant" : size > 0 ? "tiny" : "normal", false))));
 
-		if (!self) groups.addAll(trolls("Harmless pranks, only for them."));
+		if (!self) groups.addAll(trolls("Harmless pranks, only for them.", List.of(player)));
 
 		if (!self) {
 			List<Power> stop = new ArrayList<>();
@@ -158,7 +158,7 @@ class OwnerMenus {
 				Power.of("Lightning", "A harmless bolt on everyone but you.", "lightning"),
 				Power.of("Give what I hold", "Everyone gets a copy of the item in your hand.", "givehand"))));
 		}
-		if (!others.isEmpty()) groups.addAll(trolls("Harmless pranks on everyone but you."));
+		if (!others.isEmpty()) groups.addAll(trolls("Harmless pranks on everyone but you.", others));
 		List<Power> you = new ArrayList<>();
 		you.add(Power.of("Heal all", "Full health and food for everyone.", "heal"));
 		you.add(Power.of(allOf(all, owner::isFlying) ? "Stop flying" : "Let all fly", "Fly by pressing jump twice, like in creative.", "fly"));
@@ -166,7 +166,8 @@ class OwnerMenus {
 			boolean on = allOf(all, p -> owner.boosts(p).contains(boost));
 			you.add(new Power(Owner.BOOST_NAMES.get(boost) + (on ? ": On" : ": Off"), "For everyone, until you turn it off.", "boost", boost, false));
 		}
-		groups.add(new Group("Everyone, you too", "Healing, flying and boosts for all.", you));
+		you.add(new Power("Undo all my powers", "Unfreezes, stops flying, glowing, boosts, sizes, protection and every prank, for everyone. What you stopped people from doing stays.", "undoall", "", true));
+		groups.add(new Group("Everyone, you too", "Healing, flying and boosts for all, and undoing all your powers at once.", you));
 		if (!others.isEmpty()) {
 			List<Power> stop = new ArrayList<>();
 			for (Limit limit : Limit.values()) {
@@ -188,9 +189,15 @@ class OwnerMenus {
 		return groups;
 	}
 
-	/** The pranks, one page for each kind. */
-	private static List<Group> trolls(String about) {
+	/** The pranks, one page for each kind, and the slow-burn ones that stay on. */
+	private List<Group> trolls(String about, List<ServerPlayer> who) {
 		List<Group> groups = new ArrayList<>();
+		List<Power> slow = new ArrayList<>();
+		for (Sneaky.Troll t : Sneaky.ALL) {
+			boolean on = allOf(who, p -> owner.sneaky.has(p, t.key()));
+			slow.add(new Power(t.name() + (on ? ": On" : ": Off"), t.help() + " Stays on until you turn it off.", "sneaky", t.key(), false));
+		}
+		groups.add(new Group("Slow burn", "Sneaky pranks that stay on until you turn them off, and do something small now and then.", slow));
 		for (String name : Trolls.GROUPS) {
 			List<Power> powers = Trolls.ALL.stream().filter(t -> t.group().equals(name)).map(t -> new Power(t.name(), t.help(), "troll", t.key(), false)).toList();
 			groups.add(new Group(name, about + " " + String.join(", ", powers.stream().map(Power::label).toList()) + ".", powers));

@@ -19,6 +19,11 @@ public final class Peek {
 	}
 
 	/** How many floating heads of watchers the players can see. */
+	public static java.util.Set<String> sneaky(String name) {
+		var p = Matchpoint.game().server.getPlayerList().getPlayerByName(name);
+		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());
+	}
+
 	public static int ghosts() {
 		return Matchpoint.game().ghosts.shown();
 	}

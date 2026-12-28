@@ -53,7 +53,7 @@ Only the owner sees or uses this, and the server refuses anyone else who tries, 
   - **Boosts**: speed, strength, jump boost or invisible. Each stays on until you turn it off, also after they die
   - **Just for fun**: launch them into the air, a harmless lightning bolt, make them glow, make them tiny or a giant
   - **Give them**: a copy of what you hold, or one of your own gears
-  - **Troll them...**: harmless pranks. Scares: jumpscare, fake creeper, fake TNT, creeper hiss, cave noise, lights out. Mess with them: spin, dizzy, pumpkin head, shuffle hotbar, butterfingers, yeet, glass cage, cobweb. Silly: chicken rain, snail, moon jump, hungry, teleport nearby, demo screen. Nothing hurts anyone or breaks anything, fake creepers and TNT are only on their screen, and cages, cobwebs, pumpkins and chickens go away by themselves. **Troll everyone...** on the Everyone page does the same for everyone but you
+  - **Troll them...**: harmless pranks. Scares: jumpscare, fake creeper, fake TNT, creeper hiss, cave noise, lights out. Mess with them: spin, dizzy, pumpkin head, shuffle hotbar, butterfingers, yeet, glass cage, cobweb. Silly: chicken rain, snail, moon jump, hungry, teleport nearby, demo screen. Nothing hurts anyone or breaks anything, fake creepers and TNT are only on their screen, and cages, cobwebs, pumpkins and chickens go away by themselves. **Troll everyone...** on the Everyone page does the same for everyone but you. **Slow burn** pranks stay on until you turn them off and do something small now and then, so they take a while to notice: item swap, hotbar drift, hand roulette, slowly shrinking or growing, sticky shoes, short arms, heavy pockets, always peckish, hiccups, sneezes, footsteps, bee in the ear, phantom ouch, own little cloud, phantom blocks, wobbly view, lag spikes, chilly, fake level up. Turning one off puts everything back, and **Undo all my powers** on the Everyone page turns everything off at once
   - **Stop them from**: building, opening chests, using items, fighting, or chatting. It lasts until you allow it again, also after they leave or the server restarts.
   - **Their menu**: whether they can change settings or start games
   - **This round**: take them out or put them in, empty their items, kick
@@ -174,6 +174,9 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 ## Good to know
 
 - The scoreboard, supply drops and results also show for friends without the mod.
+- Health shows under names and in the list of players (Tab). Below 3 hearts you hear a soft heartbeat, and what someone drops when they die glows for 30 seconds. Both can be turned off in Rules > On screen.
+- Whoever is out gets clickable names in chat to watch a player through their eyes, or types `/watch <name>`.
+- Only the owner ever sees the Owner tab, with or without the mod.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.
 - Reset undoes changes made since Go. It still works after quitting and coming back.

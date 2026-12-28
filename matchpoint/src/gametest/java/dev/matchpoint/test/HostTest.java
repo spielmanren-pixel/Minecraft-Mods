@@ -497,6 +497,24 @@ public class HostTest implements FabricClientGameTest {
 			// Simulated friends don't move, so their effects never wear off by themselves.
 			friend(s, "Friend2").removeAllEffects();
 		});
+		// 2.4: slow-burn pranks stay on until they're turned off, and turning them off puts everything back.
+		for (String sneaky : List.of("sticky", "arms", "heavy", "swap", "lag", "cloud", "phantom")) owner(server, "sneaky", "Friend3", sneaky);
+		owner(server, "sneaky", null, "hiccups");
+		context.waitTicks(25);
+		server.runOnServer(s -> {
+			ServerPlayer c = friend(s, "Friend3");
+			check(c.getAttributeValue(Attributes.MOVEMENT_SPEED) < host(s).getAttributeValue(Attributes.MOVEMENT_SPEED) && c.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) < host(s).getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE), "Sticky shoes and short arms are on");
+			check(Peek.sneaky("Friend3").containsAll(List.of("swap", "lag", "cloud")) && Peek.sneaky("Friend1").contains("hiccups") && !Peek.sneaky(host(s).getPlainTextName()).contains("hiccups"), "Slow burn for everyone leaves the owner alone");
+			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", power(s, "sneaky", "Friend2", "swap"));
+			check(!Peek.sneaky("Friend2").contains("swap"), "Friends can't turn slow burn on either");
+		});
+		owner(server, "sneaky", "Friend3", "sticky");
+		server.runOnServer(s -> check(!Peek.sneaky("Friend3").contains("sticky") && friend(s, "Friend3").getAttributeValue(Attributes.MOVEMENT_SPEED) == host(s).getAttributeValue(Attributes.MOVEMENT_SPEED), "Clicking again turns one off"));
+		owner(server, "undoall", null, null);
+		server.runOnServer(s -> {
+			for (String name : List.of("Friend1", "Friend2", "Friend3")) check(Peek.sneaky(name).isEmpty(), "Undo all my powers turns off every prank on " + name);
+			check(friend(s, "Friend3").getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) == host(s).getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE), "And puts everything back");
+		});
 		// Nobody but the owner gets any power, also friends with the mod, by any way in.
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
