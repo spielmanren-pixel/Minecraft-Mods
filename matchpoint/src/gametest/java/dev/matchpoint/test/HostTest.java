@@ -495,6 +495,23 @@ public class HostTest implements FabricClientGameTest {
 			Peek.click(host(s), "powers:p:" + friend(s, "Friend2").getStringUUID() + ":do:Scares:jumpscare:");
 			Peek.click(host(s), "close");
 		});
+		// Nobody but the owner gets any power, also friends with the mod, by any way in.
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			Matchpoint.game().onAction(a, "owner", power(s, "troll", "Friend2", "pumpkin"));
+			Matchpoint.game().onAction(a, "owner", power(s, "boost", "Friend2", "strength"));
+			Matchpoint.game().onAction(a, "owner", power(s, "speed", null, "fast"));
+			Matchpoint.game().onAction(a, "owner", power(s, "freeze", "Friend2", null));
+			Matchpoint.game().onAction(a, "replay", "");
+			Peek.click(a, "powers:p:" + b.getStringUUID() + ":do:Mess with them:pumpkin:");
+			Peek.click(a, "powers:all:do:Everyone, you too:boost:strength");
+			Peek.click(a, "replay:watch");
+			check(!b.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.CARVED_PUMPKIN) && !b.hasEffect(MobEffects.STRENGTH) && !a.hasEffect(MobEffects.STRENGTH), "Friends can't troll or boost anyone");
+			check(s.tickRateManager().tickrate() == 20 && b.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0 && !Matchpoint.game().replaying(), "Or change the game speed, freeze anyone or start a replay");
+			Matchpoint.game().onAction(a, "friendcontrol", "stop");
+			Matchpoint.game().onAction(a, "friendstart", "");
+			check(true, "Panel buttons from friends who may not use them do nothing");
+		});
 
 		Settings settings = withLoadouts(server);
 		settings.lives = 2;

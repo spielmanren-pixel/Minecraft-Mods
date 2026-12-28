@@ -146,6 +146,9 @@ public class Game {
 	private final Goals goals = new Goals(this);
 	private final Owner owner = new Owner(this);
 
+	/** The settings each friend's panel was last sent, so they're only sent again when they change. */
+	private final Map<UUID, String> sentSettings = new HashMap<>();
+
 	/** The same powers in the game's own dialogs, for an owner without the mod. */
 	final OwnerMenus ownerMenus = new OwnerMenus(this, owner);
 
@@ -263,8 +266,27 @@ public class Game {
 		owner.claim(player);
 		// Friends who have the mod get the same menu as friends who don't.
 		// "panel" is the key or button: the owner gets their panel from the state below, everyone else the menu.
-		if ((action.equals("menu") || action.equals("panel")) && !mayControl(player)) {
-			menus.open(player);
+		if (!mayControl(player)) {
+			switch (action) {
+				// With the mod, K gives friends the same panel as the owner's, without the Owner tab. Their settings
+				// come with the next state, and the panel opens then.
+				case "panel" -> {
+					if (ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE) && menus.mayOpen(player)) {
+						sentSettings.remove(player.getUUID());
+						sendState(player);
+					} else {
+						menus.open(player);
+					}
+				}
+				case "menu" -> menus.open(player);
+				case "friendsync" -> menus.changeFromPanel(player, Settings.fromJson(data));
+				case "friendstart" -> menus.startFromPanel(player);
+				case "friendcontrol" -> menus.controlFromPanel(player, data);
+				default -> {
+				}
+			}
+			// Nothing else is for anyone but the owner, also when they have the mod.
+			sendState(player);
 			return;
 		}
 		if (mayControl(player)) {
@@ -281,7 +303,7 @@ public class Game {
 				}
 				case "clearRecords" -> records.clear();
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
-				case "menu" -> menus.open(player);
+				case "menu" -> menus.open(player, data.equals("preview"));
 				case "owner" -> owner.act(player, data);
 				case "replay" -> replays.open(player, null);
 				default -> {
@@ -299,6 +321,38 @@ public class Game {
 		state.owner = owner.ownerName();
 		state.replaying = replays.playing();
 		state.speed = owner.speed();
+		if (state.allowed || state.menu) {
+			// What the panel's footer and status line need, the same for the owner and friends.
+			state.phase = phase;
+			state.canReset = canReset();
+			state.nextRound = nextRoundIn > 0;
+			state.canExtend = canExtend();
+			state.paused = paused;
+			state.match = matchRunning ? match.label() : "";
+			state.records = records.lines();
+			state.changedBlocks = journal.changedBlocks();
+		}
+		if (state.menu) {
+			state.mayChange = menus.friendMayChange(player);
+			state.mayStart = menus.friendMayStart(player);
+			state.mayStop = menus.friendMayStop(player);
+			Settings view = menus.viewFor(player);
+			String json = view == null ? null : view.toJson();
+			if (json != null && !json.equals(sentSettings.get(player.getUUID()))) {
+				state.settings = json;
+				sentSettings.put(player.getUUID(), json);
+			}
+			// Who's here, for choosing who plays. Nothing about the owner's powers.
+			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+				Contestant c = contestants.get(p.getUUID());
+				State.PlayerInfo info = new State.PlayerInfo(p.getStringUUID(), p.getPlainTextName());
+				info.in = c != null && c.lives > 0;
+				info.owner = mayControl(p);
+				state.players.add(info);
+			}
+		} else {
+			sentSettings.remove(player.getUUID());
+		}
 		if (state.allowed) {
 			state.phase = phase;
 			state.canReset = canReset();
@@ -2194,6 +2248,7 @@ public class Game {
 	}
 
 	public void onLeave(ServerPlayer player) {
+		sentSettings.remove(player.getUUID());
 		owner.forget(player);
 		rematchVotes.remove(player.getUUID());
 		ghosts.forget(player);

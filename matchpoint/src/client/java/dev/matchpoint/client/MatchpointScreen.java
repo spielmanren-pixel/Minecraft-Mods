@@ -100,9 +100,12 @@ public class MatchpointScreen extends Screen {
 		MatchpointClient.send("state", "");
 		visible = Options.visible(s());
 		MenuTabBar.Builder bar = MenuTabBar.builder(tabs, width);
+		// A friend's panel is the owner's, without the Owner tab. The server checks every change again.
+		boolean friend = MatchpointClient.friendMode();
 		for (int i = 0; i < Options.PAGES.size(); i++) {
+			if (friend && i == OWNER_TAB) continue;
 			Options.Page page = Options.PAGES.get(i);
-			bar.addTab(Component.literal(page.title()), i != ITEMS_TAB ? page(page) : loadoutsShown ? new LoadoutsTab() : new BannedTab());
+			bar.addTab(Component.literal(page.title()), i != ITEMS_TAB ? page(page) : loadoutsShown && !friend ? new LoadoutsTab() : new BannedTab());
 		}
 		tabBar = bar
 			.build();
@@ -224,6 +227,8 @@ public class MatchpointScreen extends Screen {
 			rows.label(section.title());
 			for (Options.Option option : shown) add(rows, option);
 		}
+		// Friends who may only start games see the settings, but can't change them.
+		if (MatchpointClient.friendMode() && !MatchpointClient.state.mayChange) page.content.visitWidgets(w -> w.active = false);
 		page.scroll.arrangeElements();
 		return page;
 	}
@@ -266,7 +271,10 @@ public class MatchpointScreen extends Screen {
 			case "quick" -> addQuick(rows);
 			case "loadout" -> rows.add(loadoutChoice(COLUMN));
 			case "twists" -> addTwists(rows);
-			case "setups" -> addSetups(rows);
+			case "setups" -> {
+				// Setups are saved on the owner's computer.
+				if (!MatchpointClient.friendMode()) addSetups(rows);
+			}
 			case "key" -> addKey(rows);
 			case "players" -> addPlayers(rows);
 			case "handicaps" -> addHandicaps(rows);
@@ -369,6 +377,12 @@ public class MatchpointScreen extends Screen {
 	private AbstractWidget loadoutChoice(int width) {
 		List<String> choices = new ArrayList<>(Loadouts.GAME.all().stream().map(l -> l.id).toList());
 		if (choices.size() > 1) choices.addAll(List.of(Settings.RANDOM_LOADOUT, Settings.PLAYERS_CHOOSE));
+		if (choices.isEmpty() && MatchpointClient.friendMode()) {
+			Button none = Button.builder(Component.literal("No loadouts yet"), b -> {
+			}).width(width).tooltip(tooltip("Only the owner makes loadouts.")).build();
+			none.active = false;
+			return none;
+		}
 		if (choices.isEmpty()) {
 			return Button.builder(Component.literal("Make a loadout..."), b -> {
 				loadoutsShown = true;
@@ -438,7 +452,7 @@ public class MatchpointScreen extends Screen {
 			return;
 		}
 		records.forEach(rows::note);
-		rows.add(sure("Clear records", null, COLUMN, () -> MatchpointClient.send("clearRecords", "")));
+		if (!MatchpointClient.friendMode()) rows.add(sure("Clear records", null, COLUMN, () -> MatchpointClient.send("clearRecords", "")));
 	}
 
 	// Owner
@@ -467,8 +481,8 @@ public class MatchpointScreen extends Screen {
 			MatchpointClient.saveSettings();
 			MatchpointClient.sync();
 			close();
-			MatchpointClient.send("menu", "");
-		}).width(COLUMN).tooltip(tooltip("Opens the menu that friends get. It looks like this panel, with the same tabs, whether they have the mod or not.")).build());
+			MatchpointClient.send("menu", "preview");
+		}).width(COLUMN).tooltip(tooltip("Opens the menu friends without the mod get, without your powers. Friends with the mod get this very panel, without the Owner tab.")).build());
 	}
 
 	/** One click for everything in it. */
@@ -527,6 +541,10 @@ public class MatchpointScreen extends Screen {
 				refresh();
 			}).width((fullWidth - 4) / 2).tooltip(tooltip(loadouts ? "Decide exactly what everyone fights with." : "Choose what players can't take.")).build();
 			button.active = loadouts != loadoutsShown;
+			if (loadouts && MatchpointClient.friendMode()) {
+				button.active = false;
+				button.setTooltip(tooltip("Only the owner makes loadouts. You can pick one on the Play tab."));
+			}
 			return button;
 		}
 
@@ -867,6 +885,11 @@ public class MatchpointScreen extends Screen {
 
 	private void act(String action) {
 		MatchpointClient.saveSettings();
+		if (MatchpointClient.friendMode()) {
+			if (action.equals("start")) MatchpointClient.send("friendstart", "");
+			else MatchpointClient.send("friendcontrol", action);
+			return;
+		}
 		if (!action.equals("start")) {
 			MatchpointClient.send(action, "");
 			return;
@@ -876,16 +899,18 @@ public class MatchpointScreen extends Screen {
 
 	private void askReset() {
 		PopupScreen.Builder popup = new PopupScreen.Builder(this, Component.literal("Reset the world?")).setWidth(310)
-			.addMessage(Component.literal("Everything goes back to how it was when you pressed Go: blocks, chests, animals and mobs, rules, and where everyone was.\n\nKeep changes leaves the world as it is now, but still gives players their things back."))
+			.addMessage(Component.literal("Everything goes back to how it was when you pressed Go: blocks, chests, animals and mobs, rules, and where everyone was."
+				+ (MatchpointClient.friendMode() ? "" : "\n\nKeep changes leaves the world as it is now, but still gives players their things back.")))
 			.addButton(Component.literal("Reset world"), p -> {
 				act("reset");
 				close();
-			})
-			.addButton(Component.literal("Keep changes"), p -> {
-				act("keep");
-				close();
-			})
-			.addButton(Component.literal("Cancel"), PopupScreen::onClose);
+			});
+		// Keeping the changes is the owner's call.
+		if (!MatchpointClient.friendMode()) popup.addButton(Component.literal("Keep changes"), p -> {
+			act("keep");
+			close();
+		});
+		popup.addButton(Component.literal("Cancel"), PopupScreen::onClose);
 		minecraft.gui.setScreen(popup.build());
 	}
 
@@ -909,6 +934,15 @@ public class MatchpointScreen extends Screen {
 		middle.setMessage(Component.literal(gathering ? "Fight now" : state.nextRound ? "End match" : "Stop"));
 		middle.setTooltip(tooltip(gathering ? "End gathering early and start the countdown." : state.nextRound ? "Don't start another round." : "End the round without a winner."));
 		reset.active = state.canReset;
+		if (MatchpointClient.friendMode()) {
+			// Only what the owner lets them do.
+			if (!state.mayStart && !state.canExtend && state.phase != Phase.FIGHT) go.active = false;
+			if ((state.canExtend || state.phase == Phase.FIGHT) && !state.mayStop) go.active = false;
+			if (!state.mayStop) {
+				middle.active = false;
+				reset.active = false;
+			}
+		}
 		reset.setTooltip(tooltip(state.canReset ? "Put the world back to how it was." : "Nothing to reset yet."));
 		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? "Next round starts in a moment" : state.phase.label) + (state.changedBlocks > 0 ? "  -  " + state.changedBlocks + " blocks changed" : "");
 		Component message = Component.literal(text).withStyle(ChatFormatting.GRAY);

@@ -31,6 +31,14 @@ public class State {
 	/** All-time results in this world, one line per player. */
 	public List<String> records = new ArrayList<>();
 
+	/**
+	 * For friends with the mod: the settings their panel shows, only when they changed since the last message.
+	 * Owner-only parts are never in it.
+	 */
+	public String settings;
+	/** What a friend may do in their panel. */
+	public boolean mayChange, mayStart, mayStop;
+
 	/** What friends changed in the menu since the last message, by the name of the setting. */
 	public JsonObject changes;
 

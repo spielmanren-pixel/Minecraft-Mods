@@ -40,6 +40,10 @@ public class MatchpointClient implements ClientModInitializer {
 	private static String synced;
 	private static boolean sharing;
 	private static int ticks;
+	/** For a friend with the mod: the settings the owner lets them see and change, from the server. */
+	private static Settings friendView;
+	/** What the server last had of them, so only real changes are sent. */
+	private static String friendSent;
 
 	@Override
 	public void onInitializeClient() {
@@ -49,6 +53,8 @@ public class MatchpointClient implements ClientModInitializer {
 			wantsPanel = false;
 			synced = null;
 			sharing = false;
+			friendView = null;
+			friendSent = null;
 		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -57,7 +63,7 @@ public class MatchpointClient implements ClientModInitializer {
 				// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
 				// During a replay the key gives the owner its controls.
 				if (state.allowed && state.replaying) send("replay", "");
-				else if (state.allowed) client.gui.setScreen(new MatchpointScreen(null));
+				else if (state.allowed || friendMode()) client.gui.setScreen(new MatchpointScreen(null));
 				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("Matchpoint isn't on this server, so there's no menu here.").withStyle(ChatFormatting.GRAY));
 				else {
 					// Right after joining the server may not have said yet that this is the owner. It answers either way.
@@ -65,7 +71,10 @@ public class MatchpointClient implements ClientModInitializer {
 					send("panel", "");
 				}
 			}
-			if (++ticks % 20 == 0) sync();
+			if (++ticks % 20 == 0) {
+				sync();
+				friendSync();
+			}
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu)) addButton(client, pause);
@@ -74,16 +83,41 @@ public class MatchpointClient implements ClientModInitializer {
 
 	private static void receive(State received) {
 		state = received;
+		if (!state.menu) friendView = null;
+		if (state.settings != null) {
+			boolean changed = !state.settings.equals(friendSent);
+			friendView = Settings.fromJson(state.settings);
+			friendSent = state.settings;
+			if (changed && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+		}
 		if (wantsPanel) {
-			wantsPanel = false;
 			Minecraft client = Minecraft.getInstance();
-			if (state.allowed && client.gui.screen() == null) client.gui.setScreen(new MatchpointScreen(null));
+			if ((state.allowed || friendMode()) && client.gui.screen() == null) {
+				wantsPanel = false;
+				client.gui.setScreen(new MatchpointScreen(null));
+			} else if (!state.allowed && !state.menu) {
+				wantsPanel = false;
+			}
 		}
 		if (state.changes == null) return;
 		// A friend changed something in their menu.
 		use(Menus.merge(settings(), state.changes));
 		saveSettings();
 		if (Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+	}
+
+	/** A friend with the mod, whom the owner lets use the menu. Their panel is the owner's, without the Owner tab. */
+	static boolean friendMode() {
+		return !state.allowed && state.menu && friendView != null;
+	}
+
+	/** A friend's changes go to the server, which keeps only what they may change. */
+	static void friendSync() {
+		if (!friendMode() || !state.mayChange) return;
+		String now = friendView.toJson();
+		if (now.equals(friendSent)) return;
+		send("friendsync", now);
+		friendSent = now;
 	}
 
 	/** Everything the server needs to play with these settings. */
@@ -107,7 +141,7 @@ public class MatchpointClient implements ClientModInitializer {
 		List<AbstractWidget> widgets = Screens.getWidgets(screen);
 		AbstractWidget options = widgets.stream().filter(w -> w.getMessage().equals(OPTIONS)).findFirst().orElse(null);
 		SpriteIconButton button = SpriteIconButton.builder(Component.literal("Matchpoint"), b -> {
-			if (state.allowed && !state.replaying) {
+			if (state.allowed && !state.replaying || friendMode()) {
 				client.gui.setScreen(new MatchpointScreen(screen));
 				return;
 			}
@@ -130,6 +164,7 @@ public class MatchpointClient implements ClientModInitializer {
 	}
 
 	static Settings settings() {
+		if (friendMode()) return friendView;
 		if (settings == null) {
 			try {
 				Path file = Files.exists(FILE) ? FILE : OLD_FILE;
@@ -143,10 +178,19 @@ public class MatchpointClient implements ClientModInitializer {
 	}
 
 	static void use(Settings replacement) {
+		if (friendMode()) {
+			friendView = replacement;
+			return;
+		}
 		settings = replacement;
 	}
 
 	static void saveSettings() {
+		// A friend's settings live on the server, not on their computer.
+		if (friendMode()) {
+			friendSync();
+			return;
+		}
 		try {
 			Files.writeString(FILE, settings().toJson());
 		} catch (IOException e) {

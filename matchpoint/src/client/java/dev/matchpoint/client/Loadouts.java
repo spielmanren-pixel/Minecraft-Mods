@@ -28,6 +28,8 @@ final class Loadouts {
 	}
 
 	List<Loadout> all() {
+		// In a friend's panel the loadouts are the owner's, and only to look at.
+		if (this == GAME && MatchpointClient.friendMode()) return MatchpointClient.settings().loadouts == null ? new ArrayList<>() : MatchpointClient.settings().loadouts;
 		if (all != null) return all;
 		all = new ArrayList<>();
 		try {
@@ -79,6 +81,7 @@ final class Loadouts {
 	}
 
 	void save() {
+		if (this == GAME && MatchpointClient.friendMode()) return;
 		try {
 			Files.createDirectories(file.getParent());
 			Path temp = file.resolveSibling(file.getFileName() + ".tmp");

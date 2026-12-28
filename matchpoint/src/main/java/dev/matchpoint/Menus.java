@@ -105,6 +105,45 @@ public class Menus {
 		return mayChange(player) || mayStart(player);
 	}
 
+	// The panel for friends who have the mod
+
+	boolean friendMayChange(ServerPlayer player) {
+		return shared != null && mayChange(player);
+	}
+
+	boolean friendMayStart(ServerPlayer player) {
+		return shared != null && mayStart(player);
+	}
+
+	boolean friendMayStop(ServerPlayer player) {
+		return shared != null && mayStop(player);
+	}
+
+	/** What their panel shows. */
+	Settings viewFor(ServerPlayer player) {
+		return shared == null ? null : settingsOf(player);
+	}
+
+	/** Their panel changed something. Only what friends may change is kept. */
+	void changeFromPanel(ServerPlayer player, Settings after) {
+		if (shared == null || after == null || !mayChange(player) || game.mayControl(player)) return;
+		Settings before = settingsOf(player);
+		// Loadouts are always the owner's.
+		after.loadouts = before.loadouts;
+		changed(player, before.copy(), after);
+	}
+
+	void startFromPanel(ServerPlayer player) {
+		if (shared == null || game.mayControl(player)) return;
+		askToStart(player, true);
+	}
+
+	/** The panel's Stop, Fight now, +1 minute, Pause and Reset. */
+	void controlFromPanel(ServerPlayer player, String what) {
+		if (shared == null || game.mayControl(player) || !mayStop(player) || !Set.of("stop", "skip", "more", "pause", "reset").contains(what)) return;
+		game.control(player, what);
+	}
+
 	private boolean hasOwn(ServerPlayer player) {
 		return shared.menuKind == Settings.MenuKind.OWN && !game.mayControl(player);
 	}
@@ -132,6 +171,7 @@ public class Menus {
 	}
 
 	void forget(ServerPlayer player) {
+		previewing.remove(player.getUUID());
 		invited.remove(player.getUUID());
 		requests.remove(player.getUUID());
 	}
@@ -203,6 +243,15 @@ public class Menus {
 	}
 
 	// Clicks
+
+	/** The owner looking at what friends get, so nothing only the owner has is in it. */
+	private final Set<UUID> previewing = new java.util.HashSet<>();
+
+	public void open(ServerPlayer player, boolean preview) {
+		if (preview && game.mayControl(player)) previewing.add(player.getUUID());
+		else previewing.remove(player.getUUID());
+		open(player);
+	}
 
 	public void open(ServerPlayer player) {
 		// An owner without the mod has no panel to send its settings, so they start from the last game's.
@@ -442,23 +491,32 @@ public class Menus {
 	// Starting
 
 	private void askToStart(ServerPlayer player) {
+		askToStart(player, false);
+	}
+
+	/** From the panel, a reason goes in chat, so the panel isn't replaced by this menu. */
+	private void askToStart(ServerPlayer player, boolean panel) {
+		java.util.function.Consumer<String> no = text -> {
+			if (panel) player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.GRAY));
+			else main(player, text);
+		};
 		if (!mayStart(player)) {
-			main(player, "You can change the settings, but not start games.");
+			no.accept("You can change the settings, but not start games.");
 			return;
 		}
 		if (game.replaying()) {
-			main(player, "A replay is playing. Games can start once the owner stops it.");
+			no.accept("A replay is playing. Games can start once the owner stops it.");
 			return;
 		}
 		if (game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds()) {
-			main(player, "There is a game going on already.");
+			no.accept("There is a game going on already.");
 			return;
 		}
 		ServerPlayer owner = owner();
 		Settings settings = settingsOf(player).copy();
 		if (shared.askFirst && !game.mayControl(player)) {
 			if (owner == null) {
-				main(player, "The owner has to agree first, but they aren't here.");
+				no.accept("The owner has to agree first, but they aren't here.");
 				return;
 			}
 			close(player);
@@ -547,6 +605,7 @@ public class Menus {
 		long playing = game.server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).count();
 		body.add(text(game.replaying() ? "A replay is playing. Games can start once the owner stops it." : game.isBetweenRounds() ? "The next round starts in a moment." : busy ? game.isPaused() ? "Paused" : game.phase().label : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
 		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These settings are your own." : "Everyone shares these settings.", ChatFormatting.GRAY));
+		if (previewing.contains(player.getUUID())) body.add(text("This is what friends see. Your own powers aren't in it.", ChatFormatting.GRAY));
 	}
 
 	/** The same buttons as at the bottom of the owner's panel. */
@@ -628,7 +687,7 @@ public class Menus {
 			actions.add(action(name, i == p ? "You're here: " + contents(other, settings) : contents(other, settings), BUTTON, save + "tab:" + i));
 		}
 		// The owner without the mod gets the panel's Players and Everyone powers here.
-		if (game.mayControl(player)) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Freeze, boost, watch, stop someone from building, change the weather and more.", BUTTON, save + "powers"));
+		if (game.mayControl(player) && !previewing.contains(player.getUUID())) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Freeze, boost, watch, stop someone from building, change the weather and more.", BUTTON, save + "powers"));
 		actions.addAll(extras);
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		controls(player, save, actions);
