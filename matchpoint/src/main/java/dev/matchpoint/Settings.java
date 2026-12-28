@@ -754,6 +754,8 @@ public class Settings {
 	public boolean followKiller = true;
 	public boolean teamChatDefault;
 	public boolean tabInfo = true;
+	public boolean headsUp = true;
+	public boolean pointTheWay = true;
 	public boolean naturalRegen = true;
 	public boolean hunger = true;
 	public boolean fallDamage = true;

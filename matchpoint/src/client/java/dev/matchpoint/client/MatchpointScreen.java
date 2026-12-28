@@ -1122,7 +1122,7 @@ public class MatchpointScreen extends Screen {
 			undo();
 			return true;
 		}
-		if (!listening && control && event.isConfirmation() && go != null && go.active && go.visible) {
+		if (!listening && control && event.isConfirmation() && go != null && go.active) {
 			pressGo();
 			return true;
 		}

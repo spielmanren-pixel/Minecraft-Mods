@@ -564,6 +564,12 @@ public final class Options {
 			toggle("boardDeaths", "Show deaths", "How often everyone died, next to their kills.").when(s -> s.scoreboard),
 			toggle("showHealth", "Show health", "Everyone's health under their name, and in the list of players when you hold Tab."),
 			toggle("tabInfo", "Round info in Tab", "Holding Tab shows the goal, the map, the time, how many are still in, and how you're doing."),
+			toggle("locatorBar", "Locator bar", "Shows where other players are above the hotbar."),
+			toggle("lightning", "Lightning on death", "Harmless lightning strikes where someone dies."),
+			toggle("fireworks", "Fireworks for winners", "They can't hurt anyone.")),
+		section("Hints and help",
+			toggle("headsUp", "Heads-up", "A word before the border closes, monsters come, supplies drop, and when 1 minute or 30 seconds are left."),
+			toggle("pointTheWay", "Point the way", "When only 2 or 3 are left and nobody has been hurt for 45 seconds, everyone sees which way the nearest enemy is."),
 			toggle("heartbeat", "Low health warning", "A soft heartbeat when you're down to 3 hearts, only you hear it."),
 			toggle("glowDrops", "Find dropped items", "What someone drops when they die glows for 30 seconds, so it's easy to find."),
 			toggle("hitInfo", "Hit info", "After a hit, the attacker sees how much it did and how many hearts are left."),
@@ -573,10 +579,7 @@ public final class Options {
 			toggle("bigMoments", "Big moments", "A title for the final two, and a word to whoever is the last one left on their team."),
 			toggle("safeTimer", "Safe timer", "After coming back, you see how long nothing can hurt you."),
 			toggle("killFeed", "Kill feed", "Who took out whom, as a short grey line in chat."),
-			toggle("warnings", "Friendly warnings", "A word when your weapon or armor is about to break, your arrows run low, you're hungry, or the border is close."),
-			toggle("locatorBar", "Locator bar", "Shows where other players are above the hotbar."),
-			toggle("lightning", "Lightning on death", "Harmless lightning strikes where someone dies."),
-			toggle("fireworks", "Fireworks for winners", "They can't hurt anyone."))));
+			toggle("warnings", "Friendly warnings", "A word when your weapon or armor is about to break, your arrows run low, you're hungry, or the border is close.")))));
 
 	private static final Page WORLD = new Page("World", List.of(
 		section("Time and weather",

@@ -1220,6 +1220,7 @@ public class Game {
 			else holdBorder(borderReach() * 2);
 		}
 		hill = center;
+		lastHit = 0;
 		setPhase(Phase.FIGHT);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!contestants.containsKey(p.getUUID()) && p.isSpectator()) offerWatching(p);
 		if (settings.goal == Settings.Goal.INFECTION && contested) startInfection();
@@ -1296,6 +1297,15 @@ public class Game {
 			title(Component.empty(), Component.literal("The border is closing in!").withStyle(ChatFormatting.RED), 40);
 		}
 		if (settings.waveMinutes > 0 && settings.hostileMobs && settings.goal != Settings.Goal.SIEGE && clock % (settings.waveMinutes * 1200) == 200) goals.spawnWave();
+		// A heads-up before things happen, so nobody is caught by surprise.
+		if (settings.headsUp) {
+			if (settings.borderMinutes > 0 && settings.borderDelay > 0 && !suddenDeath && clock == settings.borderDelay * 1200 - 600) headsUp("The border starts closing in 30 seconds");
+			if (settings.waveMinutes > 0 && settings.hostileMobs && settings.goal != Settings.Goal.SIEGE && clock > 0 && clock % (settings.waveMinutes * 1200) == 0) headsUp("Monsters are coming in 10 seconds");
+			if (settings.supplyMinutes > 0 && phase == Phase.FIGHT && clock % (settings.supplyMinutes * 1200) == settings.supplyMinutes * 1200 - 200) headsUp("Supplies drop in 10 seconds");
+			int timeLimit = settings.fightMinutes * 1200;
+			if (timeLimit >= 2400 && !suddenDeath && (clock == timeLimit - 1200 || clock == timeLimit - 600)) headsUp(clock == timeLimit - 1200 ? "1 minute left" : "30 seconds left");
+		}
+		if (settings.pointTheWay && clock % 100 == 0) pointTheWay();
 		if (settings.goal == Settings.Goal.HILL) tickHill();
 		if (settings.goal == Settings.Goal.JUGGERNAUT) tickJuggernaut();
 		if (settings.goal == Settings.Goal.ARMS_RACE) tickArmsRace();
@@ -2102,6 +2112,7 @@ public class Game {
 		if (settings.hitInfo && victim.isAlive() && amount > 0) attacker.sendOverlayMessage(Component.literal(victim.getPlainTextName() + "  ").withStyle(ChatFormatting.WHITE)
 			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
 		float counted = Math.min(amount, c.health);
+		lastHit = clock;
 		countDamage(by, counted);
 		by.dealtTo.merge(c.id, counted, Float::sum);
 		twists.onDamage(attacker, victim, counted);
@@ -2267,6 +2278,35 @@ public class Game {
 		if (!tabShown) return;
 		tabShown = false;
 		server.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundTabListPacket(Component.empty(), Component.empty()));
+	}
+
+	private void headsUp(String text) {
+		server.getPlayerList().getPlayers().forEach(p -> p.sendOverlayMessage(Component.literal(text).withStyle(ChatFormatting.YELLOW)));
+		sound(SoundEvents.NOTE_BLOCK_BIT.value(), 1.2f);
+	}
+
+	/** When the last tick someone got hurt by another player. */
+	private int lastHit;
+
+	/**
+	 * When only a few are left and nobody has found anyone for a while, each of them sees which way the nearest
+	 * enemy is, so a round doesn't end in hide and seek.
+	 */
+	private void pointTheWay() {
+		if (phase != Phase.FIGHT || clock - Math.max(lastHit, settings.graceSeconds * 20) < 45 * 20) return;
+		List<Contestant> in = fighters();
+		if (in.size() < 2 || in.size() > 3) return;
+		for (Contestant c : in) {
+			ServerPlayer p = player(c);
+			ServerPlayer nearest = null;
+			for (Contestant o : in) {
+				ServerPlayer e = player(o);
+				if (e == null || !c.against(o) || e.level() != p.level()) continue;
+				if (nearest == null || e.distanceToSqr(p) < nearest.distanceToSqr(p)) nearest = e;
+			}
+			if (nearest == null) continue;
+			p.sendOverlayMessage(Component.literal("Nobody's met for a while: " + nearest.getPlainTextName() + " is " + Math.round(nearest.distanceTo(p)) + " blocks " + direction(p.position(), nearest.position())).withStyle(ChatFormatting.LIGHT_PURPLE));
+		}
 	}
 
 	/** One line on how a goal works. */

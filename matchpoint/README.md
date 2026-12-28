@@ -181,11 +181,11 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 ## Good to know
 
 - The scoreboard, supply drops and results also show for friends without the mod.
-- Health shows under names and in the list of players (Tab). Below 3 hearts you hear a soft heartbeat, and what someone drops when they die glows for 30 seconds. Both can be turned off in Rules > On screen.
+- Health shows under names and in the list of players (Tab). Below 3 hearts you hear a soft heartbeat, and what someone drops when they die glows for 30 seconds. Both can be turned off in Rules > Hints and help.
 - Whoever is out gets clickable names in chat to watch a player through their eyes, or types `/watch <name>`.
 - Only the owner ever sees the Owner tab, with or without the mod.
 - In the last 10 seconds of a timed fight, a tick and a countdown above the hotbar.
-- After a hit, you see how much it did and how many hearts are left (Rules > On screen > Hit info).
+- After a hit, you see how much it did and how many hearts are left (Rules > Hints and help > Hit info).
 - Watchers see in the dark, follow the next player when the one they watch is out, and are brought back if they fly more than 300 blocks off (Night vision for watchers).
 - With loadouts, your hotbar comes in the order you used last round.
 - `/quiet` turns Matchpoint's sounds off just for you. `/matchpoint help` lists what everyone can do, and new players hear it once when they join.
