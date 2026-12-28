@@ -244,7 +244,7 @@ public final class Sneaky {
 			}
 			case "footsteps" -> {
 				Vec3 behind = player.position().subtract(player.getLookAngle().multiply(3, 0, 3));
-				for (int i = 0; i < 3; i++) hear(player, SoundEvents.STONE_STEP, 0.5f, 0.9f + i * 0.05f, behind);
+				for (int i = 0; i < 3; i++) hear(player, net.minecraft.world.level.block.SoundType.STONE.getStepSound(), 0.5f, 0.9f + i * 0.05f, behind);
 			}
 			case "bee" -> hear(player, SoundEvents.BEE_LOOP, 0.5f, 1, player.getEyePosition().add(0.4, 0, 0.4));
 			case "ouch" -> {
