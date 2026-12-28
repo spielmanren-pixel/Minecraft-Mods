@@ -60,7 +60,7 @@ public final class Trolls {
 		new Troll("yeet", "Yeet", "Flings them in a random direction. They don't get hurt landing.", "Mess with them"),
 		new Troll("cage", "Glass cage", "Traps them in glass for 10 seconds. It goes away by itself.", "Mess with them"),
 		new Troll("web", "Cobweb", "Sticks them in a cobweb for 5 seconds.", "Mess with them"),
-		new Troll("chickens", "Chicken rain", "Chickens fall around them and vanish after 20 seconds.", "Silly"),
+		new Troll("chickens", "Chicken rain", "Chickens fall around them and vanish after 13 seconds.", "Silly"),
 		new Troll("snail", "Snail", "Very slow for 10 seconds.", "Silly"),
 		new Troll("moon", "Moon jump", "Huge jumps and soft landings for 15 seconds.", "Silly"),
 		new Troll("hungry", "Hungry", "Their food bar drops low. Eating fixes it.", "Silly"),
@@ -240,7 +240,7 @@ public final class Trolls {
 					level.addFreshEntity(chicken);
 					chickens.add(chicken);
 				}
-				later(player, 400, null, () -> chickens.forEach(c -> {
+				later(player, 260, null, () -> chickens.forEach(c -> {
 					if (c.isAlive()) c.discard();
 				}));
 			}
