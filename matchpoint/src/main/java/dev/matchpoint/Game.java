@@ -279,6 +279,7 @@ public class Game {
 					}
 				}
 				case "menu" -> menus.open(player);
+				case "me" -> menus.me(player, new String[] {"me"});
 				case "friendsync" -> menus.changeFromPanel(player, Settings.fromJson(data));
 				case "friendstart" -> menus.startFromPanel(player);
 				case "friendcontrol" -> menus.controlFromPanel(player, data);
@@ -305,6 +306,7 @@ public class Game {
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
 				case "menu" -> menus.open(player, data.equals("preview"));
 				case "owner" -> owner.act(player, data);
+				case "me" -> menus.me(player, new String[] {"me"});
 				case "replay" -> replays.open(player, null);
 				default -> {
 				}
@@ -363,6 +365,7 @@ public class Game {
 			state.match = matchRunning ? match.label() : "";
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
+			state.again = owner.lastLabel();
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				Contestant c = contestants.get(p.getUUID());
 				State.PlayerInfo info = new State.PlayerInfo(p.getStringUUID(), p.getPlainTextName());
@@ -586,6 +589,7 @@ public class Game {
 			choices.removeIf(g -> g == Settings.Goal.RANDOM || g == Settings.Goal.SIEGE || g == lastGoal || settings.teams > 0 && g.noTeams());
 			settings.goal = choices.get(random().nextInt(choices.size()));
 			broadcast(Component.literal("This round: " + settings.goal.label + ". ").withStyle(ChatFormatting.AQUA).append(Component.literal(settings.goal.help).withStyle(ChatFormatting.GRAY)));
+			explained.add(settings.goal);
 			settings.teams = settings.teamCount();
 		}
 		lastGoal = settings.goal;
@@ -609,6 +613,7 @@ public class Game {
 	private void setPhase(Phase next) {
 		phase = next;
 		clock = 0;
+		if (next == Phase.GATHER) nudged.clear();
 		server.getPlayerList().getPlayers().forEach(this::sendState);
 	}
 
@@ -928,6 +933,13 @@ public class Game {
 			bar.setColor(limit > 0 && left < 200 ? BossEvent.BossBarColor.RED : BossEvent.BossBarColor.GREEN);
 		}
 		if (limit > 0 && left > 0 && left <= 100 && left % 20 == 0) sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1);
+		// When only one or two are left to get ready, they get a button for it, once.
+		if (!voteOnly && clock % 20 == 0 && online >= 2 && ready > 0 && online - ready <= 2 && ready < online) eachContestant((c, p) -> {
+			if (c.ready || !nudged.add(c.id)) return;
+			p.sendSystemMessage(Component.literal("Everyone else is ready. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[I'm ready]")
+				.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
+			soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.4f);
+		});
 		if (online > 0 && (ready == online || limit > 0 && left <= 0)) endGathering();
 	}
 
@@ -1043,6 +1055,8 @@ public class Game {
 		}
 		contested = sidesAlive().size() > 1;
 		showBoard();
+		// A goal nobody has played here yet gets one line on how it works.
+		if (settings.explainGoal && explained.add(settings.goal)) broadcast(howToPlay(settings.goal));
 		bar.setName(Component.literal(matchRunning ? match.label() : "Get ready"));
 		bar.setColor(BossEvent.BossBarColor.YELLOW);
 		bar.setProgress(1);
@@ -1217,6 +1231,11 @@ public class Game {
 			});
 		}
 		eachContestant((c, p) -> c.health = p.getHealth() + p.getAbsorptionAmount());
+		// After coming back, how long nothing can hurt them.
+		if (settings.safeTimer && clock % 10 == 0) eachFighter((c, p) -> {
+			int left = c.safeUntil - clock;
+			if (left > 0 && p.isAlive()) p.sendOverlayMessage(Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
+		});
 		tickReveal();
 		twists.tick();
 		if (settings.tracker && clock % 20 == 0) tickTrackers();
@@ -1993,6 +2012,7 @@ public class Game {
 			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
 		float counted = Math.min(amount, c.health);
 		countDamage(by, counted);
+		by.dealtTo.merge(c.id, counted, Float::sum);
 		twists.onDamage(attacker, victim, counted);
 		c.health = victim.getHealth() + victim.getAbsorptionAmount();
 	}
@@ -2014,7 +2034,9 @@ public class Game {
 		if (player.getKillCredit() instanceof ServerPlayer killer) {
 			if (killer != player) {
 				ItemStack weapon = killer.getMainHandItem();
-				player.sendSystemMessage(Component.literal(killer.getPlainTextName() + " got you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left.").withStyle(ChatFormatting.GRAY));
+				float gave = c.dealtTo.getOrDefault(killer.getUUID(), 0f);
+				player.sendSystemMessage(Component.literal(killer.getPlainTextName() + " got you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left"
+					+ (gave >= 1 ? ", and you hit them for " + hearts(gave) + "." : ".")).withStyle(ChatFormatting.GRAY));
 			}
 			creditKill(killer, c);
 			Contestant by = contestants.get(killer.getUUID());
@@ -2028,6 +2050,8 @@ public class Game {
 			}
 		}
 		c.streak = 0;
+		// They come back with full health, so what anyone did to them before doesn't count for the recap any more.
+		contestants.values().forEach(o -> o.dealtTo.remove(c.id));
 		if (c.camp == Camp.SURVIVORS) infect(c, clock);
 		if (settings.glowDrops) dropsAt.add(new Drop(player.level(), player.position(), clock));
 		if (settings.lightning) {
@@ -2045,10 +2069,42 @@ public class Game {
 			player.sendSystemMessage(Component.literal("You're out. You can fly around and watch the rest" + (left > 1 ? ", " + left + " are still in." : ".")).withStyle(ChatFormatting.GRAY));
 			offerWatching(player);
 			if (c.king) broadcast(Component.literal("The " + TEAM_NAMES.get(c.team) + " king has fallen! Their team won't come back any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
+			if (settings.bigMoments) bigMoment(c);
 		} else if (settings.usesLives()) {
 			player.sendSystemMessage(Component.literal(c.lives + (c.lives == 1 ? " life left" : " lives left")).withStyle(ChatFormatting.YELLOW));
 		}
 		showBoard();
+	}
+
+	/** The final two get a title, and whoever is the last one left on a team hears it. */
+	private void bigMoment(Contestant out) {
+		List<Contestant> in = contestants.values().stream().filter(o -> o.lives > 0).toList();
+		boolean alone = settings.teams == 0 && contestants.values().stream().allMatch(o -> o.camp == null);
+		if (alone && in.size() == 2 && contestants.size() > 2 && (settings.goal == Settings.Goal.LAST_STANDING || settings.goal == Settings.Goal.HOT_POTATO)) {
+			title(Component.literal("Final two").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(in.get(0).name + " vs " + in.get(1).name), 50);
+			sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1);
+			return;
+		}
+		if (alone) return;
+		List<Contestant> mates = contestants.values().stream().filter(o -> side(o).equals(side(out))).toList();
+		List<Contestant> left = mates.stream().filter(o -> o.lives > 0).toList();
+		if (mates.size() > 1 && left.size() == 1 && sidesAlive().size() > 1) {
+			ServerPlayer last = player(left.getFirst());
+			if (last == null) return;
+			last.sendSystemMessage(Component.literal("You're the last one left on your team. It's all up to you!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+			soundFor(last, SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
+		}
+	}
+
+	/** One line on how a goal works. */
+	static Component howToPlay(Settings.Goal goal) {
+		return Component.literal("How to play " + goal.label + ": ").withStyle(ChatFormatting.AQUA).append(Component.literal(goal.help).withStyle(ChatFormatting.GRAY));
+	}
+
+	/** For /matchpoint how: the goal being played, or the one that's chosen. */
+	public void tellHow(ServerPlayer player) {
+		Settings.Goal goal = phase.running() ? settings.goal : menus.goalFor(player);
+		player.sendSystemMessage(goal == Settings.Goal.RANDOM ? Component.literal("Surprise me: a different goal every round, and everyone hears how it works when it starts.").withStyle(ChatFormatting.GRAY) : howToPlay(goal));
 	}
 
 	/** Where someone died, so what they dropped can glow. */
@@ -2089,7 +2145,7 @@ public class Game {
 			if (p.getCamera() instanceof ServerPlayer seen && seen != p && !ownerWatching && (!seen.isAlive() || seen.isSpectator() || !fighting.contains(seen))) {
 				ServerPlayer next = fighting.stream().filter(f -> f != p).findFirst().orElse(null);
 				p.setCamera(next == null ? p : next);
-				if (next != null) p.sendOverlayMessage(Component.literal("Now watching " + next.getPlainTextName()).withStyle(ChatFormatting.AQUA));
+				if (next != null) p.sendOverlayMessage(Component.literal("Now watching " + next.getPlainTextName() + "  -  /watch next to switch").withStyle(ChatFormatting.AQUA));
 			}
 			if (!settings.watcherNightVision) continue;
 			if (clock % 100 == 0) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false));
@@ -2114,7 +2170,32 @@ public class Game {
 				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("See through their eyes. Sneak to fly free again.")))));
 			line.append(" ");
 		}
+		line.append(Component.literal("[Next]").withStyle(st -> st.withColor(ChatFormatting.YELLOW)
+			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch next"))
+			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Switch to the next player. /watch next does the same.")))));
 		player.sendSystemMessage(line);
+	}
+
+	/** For /watch next: the next player who's still in, after whoever they watch now. */
+	public String watchNext(ServerPlayer player) {
+		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
+		List<ServerPlayer> playing = new ArrayList<>();
+		eachFighter((c, p) -> {
+			if (p != player && c.lives > 0 && p.isAlive() && !p.isSpectator()) playing.add(p);
+		});
+		if (playing.isEmpty()) return "Nobody is playing right now.";
+		int at = player.getCamera() instanceof ServerPlayer seen ? playing.indexOf(seen) : -1;
+		ServerPlayer next = playing.get((at + 1) % playing.size());
+		String problem = watch(player, next.getPlainTextName());
+		if (problem == null) player.sendOverlayMessage(Component.literal("Now watching " + next.getPlainTextName() + " (" + ((at + 1) % playing.size() + 1) + " of " + playing.size() + ")").withStyle(ChatFormatting.AQUA));
+		return problem;
+	}
+
+	/** For /watch free: back to flying around on their own. */
+	public String watchFree(ServerPlayer player) {
+		if (!player.isSpectator()) return "You aren't watching anyone.";
+		player.setCamera(player);
+		return null;
 	}
 
 	/** For /watch: only someone who is watching anyway, and only someone who is playing. */
@@ -2357,11 +2438,15 @@ public class Game {
 
 	/** Who heard what Matchpoint lets them do, so they only hear it once. */
 	private final Set<UUID> greeted = new java.util.HashSet<>();
+	/** Goals someone already heard how to play, so a match doesn't explain the same one every round. */
+	private final Set<Settings.Goal> explained = java.util.EnumSet.noneOf(Settings.Goal.class);
+	/** Who already got the button to get ready this time. */
+	private final Set<UUID> nudged = new HashSet<>();
 
 	/** What everyone can do, for /matchpoint help and once when someone joins. */
 	public void help(ServerPlayer player) {
 		player.sendSystemMessage(Component.literal("Matchpoint: ").withStyle(ChatFormatting.GOLD)
-			.append(Component.literal("/t talks to your team, /watch <name> follows a player once you're out, /bet <name> bets on who wins, /again votes for a rematch, /records shows all-time results, /quiet turns Matchpoint's sounds off for you.").withStyle(ChatFormatting.GRAY)));
+			.append(Component.literal("/mp opens the menu, /matchpoint how explains the goal, /ready when you're set, /t talks to your team, /watch <name> or /watch next follows a player once you're out, /bet <name> bets on who wins, /again votes for a rematch, /records shows all-time results, /quiet turns Matchpoint's sounds off for you.").withStyle(ChatFormatting.GRAY)));
 	}
 
 	public void onJoin(ServerPlayer player) {

@@ -289,6 +289,11 @@ public class Menus {
 			if (game.mayControl(player)) game.ownerMenus.click(player, parts, data);
 			return;
 		}
+		// Everyone's own page: nothing on it changes the game for others.
+		if (parts[0].equals("me")) {
+			me(player, parts);
+			return;
+		}
 		if (parts[0].equals("allow") || parts[0].equals("deny")) {
 			if (game.mayControl(player) && parts.length == 2) answer(player, parts[1], parts[0].equals("allow"));
 			return;
@@ -320,6 +325,7 @@ public class Menus {
 		}
 		switch (parts[0]) {
 			case "close" -> close(player);
+			case "me" -> me(player, parts);
 			case "powers" -> {
 				if (game.mayControl(player)) game.ownerMenus.list(player, null);
 				else main(player, null);
@@ -598,6 +604,63 @@ public class Menus {
 		player.openDialog(Holder.direct(dialog));
 	}
 
+	private static final String YOU_HELP = "Just for you: how to play, your sounds, getting ready, watching someone, your records.";
+
+	/** The goal to explain: the one being played, or the one this player would start. */
+	Settings.Goal goalFor(ServerPlayer player) {
+		return shared == null || !mayOpen(player) ? game.settings.goal : settingsOf(player).goal;
+	}
+
+	/**
+	 * Everything that's only about this player, on one page: how to play, sounds, getting ready, watching, a
+	 * rematch, records. The same for the owner, friends with the mod and friends without it.
+	 */
+	void me(ServerPlayer player, String[] parts) {
+		String message = null;
+		String what = parts.length > 1 ? parts[1] : "";
+		Contestant c = game.contestants.get(player.getUUID());
+		switch (what) {
+			case "quiet" -> game.toggleQuiet(player);
+			case "ready" -> message = game.markReady(player);
+			case "again" -> message = game.rematch(player);
+			case "next", "free" -> {
+				message = what.equals("next") ? game.watchNext(player) : game.watchFree(player);
+				if (message == null) {
+					close(player);
+					return;
+				}
+			}
+			case "records", "commands" -> {
+				if (what.equals("records")) game.tellRecords(player);
+				else game.help(player);
+				close(player);
+				return;
+			}
+			default -> {
+			}
+		}
+		if (message == null && what.equals("quiet")) message = Game.QUIET.contains(player.getUUID()) ? "Sounds are off for you" : "Sounds are on";
+		if (message == null && what.equals("ready") && c != null) message = c.ready ? "You're ready" : "You're not ready any more";
+		if (message == null && what.equals("again")) message = "You asked to play again";
+		List<DialogBody> body = new ArrayList<>();
+		if (message != null) body.add(text(message, ChatFormatting.GREEN));
+		Settings.Goal goal = game.phase().running() ? game.settings.goal : goalFor(player);
+		body.add(text(goal == Settings.Goal.RANDOM ? "Surprise me: a different goal every round. Everyone hears how it works when it starts." : goal.label + ": " + goal.help, ChatFormatting.WHITE));
+		List<ActionButton> actions = new ArrayList<>();
+		boolean quiet = Game.QUIET.contains(player.getUUID());
+		actions.add(action(Component.literal("Sounds: ").append(Component.literal(quiet ? "Off" : "On").withStyle(quiet ? ChatFormatting.GRAY : ChatFormatting.GREEN)), "Matchpoint's own sounds, like the countdown and the heartbeat. Only for you.", BUTTON, "me:quiet"));
+		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
+		if (player.isSpectator() && game.phase() == Phase.FIGHT) {
+			actions.add(action("Watch the next one", "See through the eyes of the next player who's still in.", "me:next"));
+			actions.add(action("Fly free", "Stop watching someone and fly around on your own.", "me:free"));
+		}
+		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));
+		actions.add(action("My records", "All-time results in this world, in chat.", "me:records"));
+		actions.add(action("Commands", "Every Matchpoint command, in chat.", "me:commands"));
+		boolean menu = shared != null && mayOpen(player);
+		show(player, "Matchpoint: You", body, List.of(), actions, action(menu ? "Back" : "Close", null, menu ? "main" : "close"));
+	}
+
 	/** What the bottom of the owner's panel says: the game going on, or what's chosen. */
 	private void status(ServerPlayer player, Settings settings, List<DialogBody> body, String message) {
 		if (message != null) body.add(text(message, message.equals("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
@@ -632,7 +695,7 @@ public class Menus {
 		body.add(text("You can start games, but not change the settings.", ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
 		controls(player, "", actions);
-		if (actions.isEmpty()) actions.add(action("Look again", null, "main"));
+		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), YOU_HELP, BUTTON, "me"));
 		show(player, "Matchpoint", body, List.of(), actions, action("Close", null, "close"));
 	}
 
@@ -688,6 +751,7 @@ public class Menus {
 		}
 		// The owner without the mod gets the panel's Players and Everyone powers here.
 		if (game.mayControl(player) && !previewing.contains(player.getUUID())) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Freeze, boost, watch, stop someone from building, change the weather and more.", BUTTON, save + "powers"));
+		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), YOU_HELP, BUTTON, save + "me"));
 		actions.addAll(extras);
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		controls(player, save, actions);

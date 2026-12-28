@@ -39,6 +39,8 @@ On a dedicated server, put both jars on the server. The first operator who joins
 
 Details only show up once you turn on what they belong to. Hover over any setting for an explanation, and right-click a slider to type an exact number. Your settings are remembered.
 
+**Find** (or Ctrl+F) finds any setting by a word and opens its tab with it picked out. **You** opens a page just for you: how to play the goal, your sounds, getting ready, watching the next player, a rematch and your records. Friends without the mod find the same page behind **You...** in their menu, or with `/mp me`. Ctrl+Z undoes your last change.
+
 A saved setup or copied text holds every single choice in every tab, loadouts included. Your first three setups have a button on the Play tab. All of them, and copying or pasting a setup as text, are behind **Save, copy or paste setups...**.
 
 ## The Owner tab
@@ -135,7 +137,9 @@ These work without the mod.
 
 | Command | What it does |
 | --- | --- |
-| `/matchpoint` | Opens the menu, when the owner turned it on for you. With the mod, K does the same |
+| `/matchpoint` or `/mp` | Opens the menu, when the owner turned it on for you. With the mod, K does the same |
+| `/mp me` | Your own page: how to play, sounds, getting ready, watching, your records |
+| `/matchpoint how` | How the goal being played works |
 | `/ready` | Done gathering |
 | `/loadout` | Choose a loadout, when the host lets everyone pick |
 | `/mapvote` | Vote for a map. Clicking one in chat does the same |
@@ -143,6 +147,8 @@ These work without the mod.
 | `/bet <name>` | Guess who wins, until the fight is 15 seconds in |
 | `/again` | Vote to play the same game again, after a round |
 | `/t <message>` | Talk to just your team |
+| `/watch <name>`, `/watch next`, `/watch free` | Once you're out: watch a player, switch to the next one, or fly on your own again |
+| `/quiet` | Turns Matchpoint's sounds off just for you |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
 
 ## Loadouts

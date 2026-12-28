@@ -223,7 +223,25 @@ class Owner {
 		if (json == null || !json.has("do") || !json.get("do").isJsonPrimitive()) return;
 		String what = json.get("do").getAsString();
 		String text = json.has("text") && json.get("text").isJsonPrimitive() ? json.get("text").getAsString() : "";
-		if (everyone(owner, what, text)) return;
+		// The last power once more, with the same player and text.
+		if (what.equals("again")) {
+			if (lastData != null) act(owner, lastData);
+			return;
+		}
+		String world = switch (what) {
+			case "day" -> "Made it day";
+			case "night" -> "Made it night";
+			case "clear" -> "Cleared the sky";
+			case "rain" -> "Made it rain";
+			case "storm" -> "Started a storm";
+			case "supplies" -> "Dropped supplies";
+			case "wave" -> "Sent a wave";
+			default -> null;
+		};
+		if (everyone(owner, what, text)) {
+			if (world != null) remember(data, world);
+			return;
+		}
 		List<ServerPlayer> players = new ArrayList<>(game.server.getPlayerList().getPlayers());
 		if (json.has("player") && json.get("player").isJsonPrimitive()) {
 			String id = json.get("player").getAsString();
@@ -270,7 +288,25 @@ class Owner {
 			case "givegear", "givehand" -> "Gave " + who + " the items";
 			default -> null;
 		};
-		if (done != null) owner.sendOverlayMessage(Component.literal(Character.toUpperCase(done.charAt(0)) + done.substring(1)).withStyle(ChatFormatting.GREEN));
+		if (done == null) return;
+		done = Character.toUpperCase(done.charAt(0)) + done.substring(1);
+		owner.sendOverlayMessage(Component.literal(done).withStyle(ChatFormatting.GREEN));
+		if (REPEATABLE.contains(what)) remember(data, done);
+	}
+
+	/** Powers that do the same thing again, not turn something off again. */
+	private static final Set<String> REPEATABLE = Set.of("bring", "goto", "heal", "launch", "life", "lightning", "troll", "givegear", "givehand", "swapme", "tell", "size");
+	/** The last power that can be done again, as it came, and what it did. */
+	private String lastData;
+	private String lastLabel = "";
+
+	private void remember(String data, String label) {
+		lastData = data;
+		lastLabel = label;
+	}
+
+	String lastLabel() {
+		return lastLabel;
 	}
 
 	private void one(ServerPlayer owner, ServerPlayer player, String what, String text, Turn turn) {

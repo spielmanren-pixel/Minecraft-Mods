@@ -27,6 +27,8 @@ public class State {
 	/** A match is waiting to start its next round. */
 	public boolean nextRound;
 	public List<PlayerInfo> players = new ArrayList<>();
+	/** Only for the owner: the last power they used that can be done again, such as "Launched Alex", or empty. */
+	public String again = "";
 
 	/** All-time results in this world, one line per player. */
 	public List<String> records = new ArrayList<>();

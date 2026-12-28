@@ -746,6 +746,9 @@ public class Settings {
 	public boolean glowDrops = true;
 	public boolean hitInfo = true;
 	public boolean watcherNightVision = true;
+	public boolean explainGoal = true;
+	public boolean bigMoments = true;
+	public boolean safeTimer = true;
 	public boolean naturalRegen = true;
 	public boolean hunger = true;
 	public boolean fallDamage = true;

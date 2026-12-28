@@ -50,7 +50,7 @@ abstract class PowersScreen extends Screen {
 
 	@Override
 	protected void init() {
-		shown = showing();
+		shown = showing() + "|" + MatchpointClient.state.again;
 		GridLayout content = new GridLayout().spacing(4);
 		build(new Rows(content.createRowHelper(4)));
 		scroll = new ScrollableLayout(minecraft, content, Math.max(40, height - TOP - BOTTOM));
@@ -59,6 +59,12 @@ abstract class PowersScreen extends Screen {
 		scroll.visitWidgets(this::addRenderableWidget);
 		addRenderableWidget(new StringWidget(0, 8, width, 12, title.copy().withStyle(ChatFormatting.YELLOW), font));
 		addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
+		// The last power one click away, whatever page it was on.
+		String again = MatchpointClient.state.again;
+		if (again != null && !again.isEmpty() && width >= 400) {
+			addRenderableWidget(Button.builder(Component.literal("Again: " + again).withStyle(ChatFormatting.GREEN), b -> MatchpointScreen.power("again", null, null))
+				.bounds(width / 2 + 79, height - 26, Math.min(150, width / 2 - 83), 20).tooltip(MatchpointScreen.tooltip("Does your last power once more, the same way: " + again)).build());
+		}
 	}
 
 	@Override
@@ -68,7 +74,7 @@ abstract class PowersScreen extends Screen {
 			return;
 		}
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
-		if (!showing().equals(shown) && !typing() && !MatchpointScreen.armed()) {
+		if (!(showing() + "|" + MatchpointClient.state.again).equals(shown) && !typing() && !MatchpointScreen.armed()) {
 			double at = scroll.getScrollAmount();
 			rebuildWidgets();
 			scroll.setScrollAmount(at);

@@ -202,7 +202,7 @@ public class HostTest implements FabricClientGameTest {
 			bad.putBoolean("askFirst", true);
 			bad.putBoolean("startersStop", false);
 			bad.putFloat("healOnKill", Float.NaN);
-			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0")) one.visit(to);
+			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0", "me", "me:nothing", "me:next", "me:free", "me:ready", "me:again", "save:0:me")) one.visit(to);
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(bad)));
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.empty()));
 		});
@@ -517,6 +517,26 @@ public class HostTest implements FabricClientGameTest {
 			check(dev.matchpoint.Game.QUIET.contains(friend(s, "Friend2").getUUID()), "/quiet turns the sounds off for one player");
 			Matchpoint.game().toggleQuiet(friend(s, "Friend2"));
 			check(!dev.matchpoint.Game.QUIET.contains(friend(s, "Friend2").getUUID()), "And on again");
+		});
+		// 2.6: the last power once more, and a page that's just for you.
+		server.runOnServer(s -> friend(s, "Friend2").setHealth(4));
+		owner(server, "heal", "Friend2", null);
+		server.runOnServer(s -> friend(s, "Friend2").setHealth(4));
+		owner(server, "again", null, null);
+		server.runOnServer(s -> {
+			ServerPlayer b = friend(s, "Friend2");
+			check(b.getHealth() == b.getMaxHealth(), "Again does the last power once more");
+			b.setHealth(4);
+			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", "{\"do\":\"again\"}");
+			check(b.getHealth() == 4, "Friends can't use Again");
+			b.setHealth(b.getMaxHealth());
+			var click = new net.minecraft.nbt.CompoundTag();
+			click.putString("to", "me:quiet");
+			b.connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(click)));
+			check(dev.matchpoint.Game.QUIET.contains(b.getUUID()), "The You page turns sounds off, also for friends without the mod");
+			b.connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(click)));
+			check(!dev.matchpoint.Game.QUIET.contains(b.getUUID()), "And on again");
+			check(Matchpoint.game().watchNext(b) != null, "Only someone who is watching can switch to the next player");
 		});
 		owner(server, "undoall", null, null);
 		server.runOnServer(s -> {

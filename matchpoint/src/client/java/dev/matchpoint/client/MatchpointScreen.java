@@ -53,7 +53,7 @@ public class MatchpointScreen extends Screen {
 	private static final int COLUMN = 148;
 	private static final int ITEMS_TAB = 2;
 	private static final int PLAYERS_TAB = 3;
-	private static final int OWNER_TAB = 6;
+	static final int OWNER_TAB = 6;
 	private static final int PLAYING = -1;
 	private static final int WATCHING = -2;
 	private static final int FULL = COLUMN * 2 + 4;
@@ -136,6 +136,14 @@ public class MatchpointScreen extends Screen {
 		});
 		reset = footerButton("Reset", x + (buttonWidth + 4) * 2, y, buttonWidth, b -> askReset());
 		footerButton("Done", x + (buttonWidth + 4) * 3, y, buttonWidth, b -> onClose()).setTooltip(tooltip("Ctrl+Z undoes your last change, also after closing this."));
+		// Two small corners, when there's room next to the big buttons: find any setting, and what's only for you.
+		if (x >= 60) {
+			footerButton("Find", 4, y, 50, b -> minecraft.gui.setScreen(new FindScreen(this))).setTooltip(tooltip("Find any setting by a word. Ctrl+F does it too."));
+			footerButton("You", width - 54, y, 50, b -> {
+				MatchpointClient.send("me", "");
+				onClose();
+			}).setTooltip(tooltip("Just for you: how to play, your sounds, getting ready, watching someone, your records. /mp me does it too."));
+		}
 
 		tabBar.selectTab(selectedTab, false);
 		repositionElements();
@@ -215,6 +223,19 @@ public class MatchpointScreen extends Screen {
 	private void openTab(int tab) {
 		selectedTab = tab;
 		rebuildWidgets();
+	}
+
+	/** Opens the tab a setting is on and picks it out, for Find. */
+	void jumpTo(int page, String label) {
+		openTab(page);
+		if (!(tabs.getCurrentTab() instanceof Page shown)) return;
+		AbstractWidget[] hit = new AbstractWidget[1];
+		shown.content.visitWidgets(w -> {
+			if (hit[0] == null && w.getMessage().getString().startsWith(label)) hit[0] = w;
+		});
+		if (hit[0] == null) return;
+		shown.scroll.setScrollAmount(Math.max(0, hit[0].getY() - shown.scroll.getY() - 30));
+		setFocused(hit[0]);
 	}
 
 	// Pages
@@ -1047,6 +1068,10 @@ public class MatchpointScreen extends Screen {
 		boolean control = minecraft.hasControlDown();
 		if (!listening && control && event.key() == InputConstants.KEY_Z && !typing()) {
 			undo();
+			return true;
+		}
+		if (!listening && control && event.key() == InputConstants.KEY_F) {
+			minecraft.gui.setScreen(new FindScreen(this));
 			return true;
 		}
 		if (listening) {

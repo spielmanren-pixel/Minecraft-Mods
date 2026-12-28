@@ -46,6 +46,7 @@ class OwnerMenus {
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
 		body.add(Menus.text("Pick someone, or everyone at once.", ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
+		if (!owner.lastLabel().isEmpty()) actions.add(Menus.action(Component.literal("Again: " + owner.lastLabel()).withStyle(ChatFormatting.GREEN), "Does your last power once more, the same way.", Menus.WIDE_BUTTON, "powers:again"));
 		actions.add(Menus.action(Component.literal("Everyone").withStyle(ChatFormatting.GOLD), "Powers for everyone at once.", Menus.BUTTON, "powers:all"));
 		actions.add(Menus.action(Component.literal("The world").withStyle(ChatFormatting.AQUA), "Game speed, day and night, the weather.", Menus.BUTTON, "powers:world"));
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
@@ -274,6 +275,11 @@ class OwnerMenus {
 			title = "Everyone";
 			groups = everyone();
 			i = 2;
+		} else if (parts[1].equals("again")) {
+			String label = owner.lastLabel();
+			do_(me, "again", "", null);
+			list(me, label.isEmpty() ? null : "Again: " + label);
+			return;
 		} else if (parts[1].equals("world")) {
 			where = "powers:world";
 			title = "The world";

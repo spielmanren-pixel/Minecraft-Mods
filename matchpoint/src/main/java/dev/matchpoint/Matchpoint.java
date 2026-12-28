@@ -156,6 +156,12 @@ public class Matchpoint implements ModInitializer {
 		}).then(Commands.literal("help").executes(c -> {
 			if (game != null) game.help(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("how").executes(c -> {
+			if (game != null) game.tellHow(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("me").executes(c -> {
+			if (game != null) game.menus.me(c.getSource().getPlayerOrException(), new String[] {"me"});
+			return Command.SINGLE_SUCCESS;
 		})).then(Commands.literal("owner").executes(c -> {
 			if (game != null) game.tellOwner(c.getSource());
 			return Command.SINGLE_SUCCESS;
@@ -163,6 +169,20 @@ public class Matchpoint implements ModInitializer {
 			if (game != null) game.handOver(c.getSource(), StringArgument.getString(c, "player"));
 			return Command.SINGLE_SUCCESS;
 		})))));
+		// A short name for the menu.
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("mp").executes(c -> {
+			if (game != null) game.menus.open(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		}).then(Commands.literal("how").executes(c -> {
+			if (game != null) game.tellHow(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("me").executes(c -> {
+			if (game != null) game.menus.me(c.getSource().getPlayerOrException(), new String[] {"me"});
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("help").executes(c -> {
+			if (game != null) game.help(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		}))));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("bet")
 			.then(Commands.argument("player", StringArgument.word()).executes(c -> {
 				String problem = game == null ? null : game.bet(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
@@ -182,6 +202,16 @@ public class Matchpoint implements ModInitializer {
 			return Command.SINGLE_SUCCESS;
 		})));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("watch")
+			.then(Commands.literal("next").executes(c -> {
+				String problem = game == null ? "Matchpoint isn't running." : game.watchNext(c.getSource().getPlayerOrException());
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))
+			.then(Commands.literal("free").executes(c -> {
+				String problem = game == null ? "Matchpoint isn't running." : game.watchFree(c.getSource().getPlayerOrException());
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))
 			.then(Commands.argument("player", StringArgument.word()).executes(c -> {
 				String problem = game == null ? "Matchpoint isn't running." : game.watch(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
