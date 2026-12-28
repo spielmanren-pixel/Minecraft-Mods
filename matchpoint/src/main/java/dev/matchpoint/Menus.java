@@ -531,14 +531,14 @@ public class Menus {
 		if (message != null) body.add(text(message, message.equals("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
 		long playing = game.server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).count();
-		body.add(text(busy ? game.isPaused() ? "Paused" : game.phase().label : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
+		body.add(text(game.replaying() ? "A replay is playing. Games can start once the owner stops it." : busy ? game.isPaused() ? "Paused" : game.phase().label : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
 		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These settings are your own." : "Everyone shares these settings.", ChatFormatting.GRAY));
 	}
 
 	/** The same buttons as at the bottom of the owner's panel. */
 	private void controls(ServerPlayer player, String save, List<ActionButton> actions) {
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
-		if (mayStart(player) && !busy) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first." : "Start the game.", BUTTON, save + "start"));
+		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first." : "Start the game.", BUTTON, save + "start"));
 		if (!mayStop(player)) return;
 		if (game.canExtend()) actions.add(action("+1 minute", "Give everyone more time.", save + "control:more"));
 		if (game.phase() == Phase.GATHER) actions.add(action("Fight now", "End gathering early.", save + "control:skip"));
