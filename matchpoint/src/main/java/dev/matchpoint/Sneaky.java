@@ -244,7 +244,9 @@ public final class Sneaky {
 			}
 			case "footsteps" -> {
 				Vec3 behind = player.position().subtract(player.getLookAngle().multiply(3, 0, 3));
-				for (int i = 0; i < 3; i++) hear(player, Blocks.STONE.defaultBlockState().getSoundType().getStepSound(), 0.5f, 0.9f + i * 0.05f, behind);
+				BuiltInRegistries.SOUND_EVENT.get(Identifier.withDefaultNamespace("block.stone.step")).ifPresent(step -> {
+					for (int i = 0; i < 3; i++) hear(player, step, 0.5f, 0.9f + i * 0.05f, behind);
+				});
 			}
 			case "bee" -> hear(player, SoundEvents.BEE_LOOP, 0.5f, 1, player.getEyePosition().add(0.4, 0, 0.4));
 			case "ouch" -> {
