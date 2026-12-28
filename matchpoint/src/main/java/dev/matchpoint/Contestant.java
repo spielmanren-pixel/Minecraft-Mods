@@ -51,6 +51,9 @@ final class Contestant {
 	Vec3 diedAt;
 	/** Damage done to each other player since they last came back, for the recap when one of them gets you. */
 	final java.util.Map<UUID, Float> dealtTo = new java.util.HashMap<>();
+	/** Who hurt them, and when last, for assists. */
+	final java.util.Map<UUID, Integer> hurtBy = new java.util.HashMap<>();
+	int assists;
 
 	Contestant(UUID id, String name) {
 		this.id = id;

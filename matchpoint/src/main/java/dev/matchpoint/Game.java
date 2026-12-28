@@ -687,6 +687,17 @@ public class Game {
 		return server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).toList();
 	}
 
+	/** For /again now: the owner starts the rematch without waiting for everyone. */
+	public String rematchNow(ServerPlayer player) {
+		if (!mayControl(player)) return "Only the owner can start it without waiting.";
+		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || !rematchOpen) return "There's nothing to play again right now.";
+		if (replays.playing()) return "A replay is playing. Stop it first.";
+		rematchVotes.clear();
+		broadcast(Component.literal("Rematch! The owner started it.").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+		start(player, Settings.fromJson(chosenJson), player);
+		return null;
+	}
+
 	public String rematch(ServerPlayer player) {
 		if (phase != Phase.ENDED || nextRoundIn > 0 || chosenJson == null || !settings.rematch || !rematchOpen) return "There's nothing to play again right now.";
 		if (replays.playing()) return "A replay is playing. Vote again once it's over.";
@@ -704,7 +715,11 @@ public class Game {
 		if (yes < voters.size()) {
 			if (by == null) return;
 			List<String> waiting = voters.stream().filter(p -> !rematchVotes.contains(p.getUUID())).map(ServerPlayer::getPlainTextName).toList();
-			broadcast(Component.literal(by.getPlainTextName() + " wants a rematch (" + yes + " of " + voters.size() + "). Waiting for " + String.join(", ", waiting)).withStyle(ChatFormatting.GRAY));
+			broadcast(Component.literal(by.getPlainTextName() + " wants a rematch (" + yes + " of " + voters.size() + "). Waiting for " + String.join(", ", waiting) + " ").withStyle(ChatFormatting.GRAY)
+				.append(Component.literal("[Play again]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/again")))));
+			for (ServerPlayer o : server.getPlayerList().getPlayers()) if (mayControl(o)) o.sendSystemMessage(Component.literal("Owner: ").withStyle(ChatFormatting.GOLD)
+				.append(Component.literal("[Start it now]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/again now"))))
+				.append(Component.literal(" without waiting").withStyle(ChatFormatting.GRAY)));
 			return;
 		}
 		ServerPlayer starter = server.getPlayerList().getPlayer(host);
@@ -1842,6 +1857,7 @@ public class Game {
 			String head = first ? "You won this round!" : places ? "You came " + ordinal(i + 1) + " of " + order.size() : "Your round:";
 			List<String> parts = new ArrayList<>();
 			parts.add(c.kills + (c.kills == 1 ? " kill" : " kills"));
+			if (c.assists > 0) parts.add(c.assists + (c.assists == 1 ? " assist" : " assists"));
 			if (c.deaths > 0) parts.add(c.deaths + (c.deaths == 1 ? " death" : " deaths"));
 			if (c.dealt > 0) parts.add(hearts(c.dealt) + " of damage");
 			if (c.bestStreak >= 2) parts.add("best streak " + c.bestStreak);
@@ -2113,6 +2129,7 @@ public class Game {
 			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
 		float counted = Math.min(amount, c.health);
 		lastHit = clock;
+		c.hurtBy.put(by.id, clock);
 		countDamage(by, counted);
 		by.dealtTo.merge(c.id, counted, Float::sum);
 		twists.onDamage(attacker, victim, counted);
@@ -2154,6 +2171,16 @@ public class Game {
 			}
 		}
 		c.streak = 0;
+		// Everyone who helped in the last 10 seconds, apart from whoever got the kill, gets an assist.
+		UUID gotIt = player.getKillCredit() instanceof ServerPlayer k ? k.getUUID() : null;
+		c.hurtBy.forEach((who, when) -> {
+			Contestant helper = contestants.get(who);
+			if (helper == null || who.equals(gotIt) || clock - when > 200 || !helper.against(c)) return;
+			helper.assists++;
+			ServerPlayer hp = player(helper);
+			if (hp != null) hp.sendOverlayMessage(Component.literal("Assist on " + c.name).withStyle(ChatFormatting.YELLOW));
+		});
+		c.hurtBy.clear();
 		// They come back with full health, so what anyone did to them before doesn't count for the recap any more.
 		contestants.values().forEach(o -> o.dealtTo.remove(c.id));
 		if (c.camp == Camp.SURVIVORS) infect(c, clock);
@@ -2765,6 +2792,9 @@ public class Game {
 					if (phase == Phase.FIGHT) offerWatching(player);
 				}
 			}
+		} else if (phase == Phase.ENDED && rematchOpen && settings.rematch) {
+			player.sendSystemMessage(Component.literal("The others may play again. ").withStyle(ChatFormatting.AQUA).append(Component.literal("[Play again]")
+				.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")))));
 		} else if (mayControl(player)) {
 			player.sendSystemMessage(Component.literal("Your last Matchpoint round can still be reset: press Esc and click the Matchpoint button.").withStyle(ChatFormatting.GRAY));
 		}

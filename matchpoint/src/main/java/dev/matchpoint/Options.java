@@ -579,7 +579,7 @@ public final class Options {
 			toggle("bigMoments", "Big moments", "A title for the final two, and a word to whoever is the last one left on their team."),
 			toggle("safeTimer", "Safe timer", "After coming back, you see how long nothing can hurt you."),
 			toggle("killFeed", "Kill feed", "Who took out whom, as a short grey line in chat."),
-			toggle("warnings", "Friendly warnings", "A word when your weapon or armor is about to break, your arrows run low, you're hungry, or the border is close.")))));
+			toggle("warnings", "Friendly warnings", "A word when your weapon or armor is about to break, your arrows run low, you're hungry, or the border is close."))));
 
 	private static final Page WORLD = new Page("World", List.of(
 		section("Time and weather",
