@@ -1,5 +1,6 @@
 package dev.matchpoint.client;
 
+import dev.matchpoint.Settings;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
@@ -18,10 +19,10 @@ class SetupsScreen extends Screen {
 	private static final int WIDTH = 332;
 
 	private final Screen parent;
-	private final Consumer<Setups.Setup> onUse;
+	private final Consumer<Settings> onUse;
 	private String name = "";
 
-	SetupsScreen(Screen parent, Consumer<Setups.Setup> onUse) {
+	SetupsScreen(Screen parent, Consumer<Settings> onUse) {
 		super(Component.literal("My setups"));
 		this.parent = parent;
 		this.onUse = onUse;
@@ -58,7 +59,7 @@ class SetupsScreen extends Screen {
 			row.addChild(label);
 			row.addChild(Button.builder(Component.literal("Use").withStyle(ChatFormatting.GREEN), b -> {
 				onClose();
-				onUse.accept(setup);
+				onUse.accept(setup.read());
 			}).width(44).tooltip(tip(setup.read().summary())).build());
 			row.addChild(sure("Replace", "Save what you have now in its place.", () -> Setups.update(setup, MatchpointClient.settings()), 64));
 			row.addChild(sure("Delete", null, () -> Setups.delete(setup), 60));
@@ -69,7 +70,24 @@ class SetupsScreen extends Screen {
 		scroll.arrangeElements();
 		FrameLayout.alignInRectangle(scroll, new ScreenRectangle(0, 52, width, height - 52 - 34), 0.5F, 0);
 		scroll.visitWidgets(this::addRenderableWidget);
-		addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
+		// Copy and paste live here, so the Play tab stays short.
+		int x = (width - 3 * 120 - 8) / 2;
+		addRenderableWidget(Button.builder(Component.literal("Copy setup as text"), b -> {
+			minecraft.keyboardHandler.setClipboard(Setups.text(MatchpointClient.settings()));
+			b.setMessage(Component.literal("Copied!"));
+		}).bounds(x, height - 26, 120, 20).tooltip(tip("Puts everything you've chosen on the clipboard, loadouts too, to keep or to send to another host.")).build());
+		addRenderableWidget(Button.builder(Component.literal("Paste setup"), b -> {
+			Settings setup = Setups.read(minecraft.keyboardHandler.getClipboard());
+			if (setup == null) {
+				b.setMessage(Component.literal("Nothing to paste").withStyle(ChatFormatting.RED));
+				return;
+			}
+			// Someone else's text could let your friends in without you noticing.
+			boolean opens = setup.friendsMenu && !MatchpointClient.settings().friendsMenu;
+			MatchpointClient.use(Setups.use(setup));
+			b.setMessage(Component.literal(opens ? "Pasted. Friends' menu is on" : "Pasted!").withStyle(opens ? ChatFormatting.YELLOW : ChatFormatting.GREEN));
+		}).bounds(x + 124, height - 26, 120, 20).tooltip(tip("Use a setup from text that you copied. This replaces everything you've chosen now.")).build());
+		addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(x + 248, height - 26, 120, 20).build());
 	}
 
 	/** Asks once more before something is gone. */

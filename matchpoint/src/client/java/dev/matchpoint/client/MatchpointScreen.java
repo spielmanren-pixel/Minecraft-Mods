@@ -57,8 +57,10 @@ public class MatchpointScreen extends Screen {
 	private static final int PLAYING = -1;
 	private static final int WATCHING = -2;
 	private static final int FULL = COLUMN * 2 + 4;
-	/** The first setups have a button right on the Play tab. */
-	private static final int QUICK_SETUPS = 6;
+	/** The first setups have a button right on the Play tab, in one row. The rest are a click further. */
+	private static final int QUICK_SETUPS = 3;
+	/** The same for the owner's own gear. */
+	private static final int QUICK_GEAR = 4;
 
 	private final Screen parent;
 	private final TabManager tabs = new TabManager(this::addRenderableWidget, this::removeWidget);
@@ -71,7 +73,6 @@ public class MatchpointScreen extends Screen {
 	/** Which settings the page was made for. */
 	private List<Object> visible = List.of();
 	private boolean listening;
-	private String pasted;
 
 	private Button go;
 	private Button middle;
@@ -334,23 +335,9 @@ public class MatchpointScreen extends Screen {
 			Setups.Setup setup = setups.get(i);
 			row.addChild(Button.builder(Component.literal(setup.name), b -> useSetup(setup.read())).width(98).tooltip(tooltip(setup.read().summary() + "\n\nClick to use it. This replaces everything you've chosen now.")).build());
 		}
-		rows.wide(Button.builder(Component.literal(setups.isEmpty() ? "Save this setup..." : "Save or change setups..."), b -> minecraft.gui.setScreen(new SetupsScreen(this, setup -> useSetup(setup.read()))))
-			.width(FULL).tooltip(tooltip("Remember everything you've chosen, in every tab, under a name.")).build());
-		rows.add(Button.builder(Component.literal("Copy setup as text"), b -> {
-			minecraft.keyboardHandler.setClipboard(Setups.text(s()));
-			b.setMessage(Component.literal("Copied!"));
-		}).width(COLUMN).tooltip(tooltip("Puts everything you've chosen on the clipboard, loadouts too, to keep or to send to another host.")).build());
-		rows.add(Button.builder(Component.literal(pasted == null ? "Paste setup" : pasted), b -> {
-			Settings setup = Setups.read(minecraft.keyboardHandler.getClipboard());
-			if (setup == null) {
-				b.setMessage(Component.literal("No setup on the clipboard"));
-				return;
-			}
-			// Someone else's text could let your friends in without you noticing.
-			pasted = setup.friendsMenu && !s().friendsMenu ? "Pasted. Friends' menu is on" : "Pasted!";
-			useSetup(setup);
-			pasted = null;
-		}).width(COLUMN).tooltip(tooltip("Use a setup from text. Copy the text first.")).build());
+		String more = setups.size() > QUICK_SETUPS ? "All " + setups.size() + " setups, copy or paste..." : setups.isEmpty() ? "Save, copy or paste a setup..." : "Save, copy or paste setups...";
+		rows.wide(Button.builder(Component.literal(more), b -> minecraft.gui.setScreen(new SetupsScreen(this, this::useSetup)))
+			.width(FULL).tooltip(tooltip("Remember everything you've chosen, in every tab, under a name. Or copy it as text to send to another host.")).build());
 	}
 
 	private void useSetup(Settings setup) {
@@ -487,7 +474,7 @@ public class MatchpointScreen extends Screen {
 
 	private void addGear(Rows rows) {
 		List<Loadout> all = Loadouts.MINE.all();
-		for (Loadout gear : all.subList(0, Math.min(QUICK_SETUPS, all.size()))) {
+		for (Loadout gear : all.subList(0, Math.min(QUICK_GEAR, all.size()))) {
 			rows.add(Button.builder(Component.literal("Get " + font.plainSubstrByWidth(gear.name, COLUMN - 40)).withStyle(ChatFormatting.LIGHT_PURPLE), b -> give(gear)).width(COLUMN)
 				.tooltip(tooltip("Gives you everything in it, freshly filled up:\n" + GearScreen.contents(gear))).build());
 		}

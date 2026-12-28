@@ -119,6 +119,8 @@ public class Matchpoint implements ModInitializer {
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, Limit.FIGHT));
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS);
 		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT));
+		// /say and /me are chatting too.
+		ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((message, source, params) -> game == null || !(source.getEntity() instanceof ServerPlayer player) || !game.refuses(player, Limit.CHAT));
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("loadout")
 			.then(Commands.argument("number", IntegerArgument.integer(1, 1000)).executes(c -> {

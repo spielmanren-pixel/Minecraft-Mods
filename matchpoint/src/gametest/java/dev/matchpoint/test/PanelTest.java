@@ -104,7 +104,7 @@ public class PanelTest implements FabricClientGameTest {
 		check(shows(context, "Time: 2:17"), "Right-click types an exact number");
 		scroll(context, -20);
 		context.takeScreenshot("tab-play-2");
-		click(context, "Save this setup...");
+		click(context, "Save, copy or paste a setup...");
 		context.waitTicks(3);
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Friday night"));
 		click(context, "Save as new");
@@ -121,12 +121,22 @@ public class PanelTest implements FabricClientGameTest {
 		check(shows(context, "Time: 2:17"), "A saved setup can be loaded again");
 
 		scroll(context, -20);
+		check(!shows(context, "Copy setup as text"), "Copy and paste are one click away, not on the Play tab");
+		click(context, "Save, copy or paste setups...");
+		context.waitTicks(3);
 		click(context, "Copy setup as text");
+		check(shows(context, "Copied!"), "Copying says so");
+		context.runOnClient(c -> c.gui.screen().onClose());
+		context.waitTicks(3);
 		use(context, new Settings());
 		scroll(context, -20);
+		click(context, "Save, copy or paste setups...");
+		context.waitTicks(3);
 		click(context, "Paste setup");
 		context.waitTicks(3);
 		check(shows(context, "Pasted!"), "Pasting says so");
+		context.runOnClient(c -> c.gui.screen().onClose());
+		context.waitTicks(3);
 		scroll(context, 20);
 		check(shows(context, "Time: 2:17"), "A copied setup can be pasted");
 

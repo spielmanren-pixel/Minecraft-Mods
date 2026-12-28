@@ -240,6 +240,7 @@ public class Menus {
 				main(player, null);
 				return;
 			}
+			String was = Settings.GSON.toJson(settingsOf(player));
 			if (mayChange(player)) {
 				String problem = save(player, p, data);
 				if (problem != null) {
@@ -248,7 +249,8 @@ public class Menus {
 				}
 			}
 			to = save.length > 2 ? save[2] : "tab:" + p;
-			if (to.equals("tab:" + p) && mayChange(player)) message = "Saved";
+			// Only say so when something really changed.
+			if (to.equals("tab:" + p) && mayChange(player) && !was.equals(Settings.GSON.toJson(settingsOf(player)))) message = "Saved";
 			parts = to.split(":", -1);
 		}
 		switch (parts[0]) {

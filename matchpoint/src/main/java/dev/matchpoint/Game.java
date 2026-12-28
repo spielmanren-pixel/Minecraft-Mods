@@ -551,6 +551,7 @@ public class Game {
 	}
 
 	public String bet(ServerPlayer player, String name) {
+		if (!phase.running()) return "There's no game to bet on right now.";
 		if (!settings.bets || settings.goal == Settings.Goal.SIEGE) return "There are no bets this round.";
 		if (!betsOpen()) return "Bets are taken until the fight is 15 seconds in.";
 		Contestant on = contestants.values().stream().filter(c -> c.name.equalsIgnoreCase(name)).findFirst().orElse(null);
@@ -622,7 +623,8 @@ public class Game {
 
 	/** Half hearts, in words: "3.5 hearts". */
 	private static String hearts(float health) {
-		int half = Math.round(health);
+		// Someone still standing never has "0 hearts" left.
+		int half = health > 0 ? Math.max(1, Math.round(health)) : 0;
 		return half / 2 + (half % 2 == 1 ? ".5" : "") + (half == 2 ? " heart" : " hearts");
 	}
 

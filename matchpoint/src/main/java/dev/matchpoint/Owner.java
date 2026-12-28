@@ -271,7 +271,9 @@ class Owner {
 					player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false));
 				} else {
 					glowing.remove(player.getUUID());
-					player.removeEffect(MobEffects.GLOWING);
+					// Sudden death and other rules outline people for good. Only take away the owner's glow.
+					MobEffectInstance glow = player.getEffect(MobEffects.GLOWING);
+					if (glow != null && !glow.isInfiniteDuration()) player.removeEffect(MobEffects.GLOWING);
 				}
 			}
 			case "size" -> {
