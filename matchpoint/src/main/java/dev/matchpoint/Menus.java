@@ -515,10 +515,14 @@ public class Menus {
 
 	/** Without pausing, the game goes on behind it, as a replay has to. */
 	static void show(ServerPlayer player, String title, List<DialogBody> body, List<Input> inputs, List<ActionButton> actions, ActionButton exit, boolean pause) {
+		show(player, title, body, inputs, actions, exit, pause, COLUMNS);
+	}
+
+	static void show(ServerPlayer player, String title, List<DialogBody> body, List<Input> inputs, List<ActionButton> actions, ActionButton exit, boolean pause, int columns) {
 		Component name = Component.literal(title);
 		// The screen waits for the server after a click, so the next page appears in its place.
 		CommonDialogData common = new CommonDialogData(name, Optional.empty(), true, pause, DialogAction.WAIT_FOR_RESPONSE, body, inputs);
-		Dialog dialog = new MultiActionDialog(common, actions, Optional.ofNullable(exit), COLUMNS);
+		Dialog dialog = new MultiActionDialog(common, actions, Optional.ofNullable(exit), columns);
 		player.openDialog(Holder.direct(dialog));
 	}
 

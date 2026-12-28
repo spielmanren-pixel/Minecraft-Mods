@@ -680,7 +680,7 @@ public final class Replays {
 		if (playing != null) {
 			Playback p = playing;
 			// Someone in a hurry: show it now.
-			if (!p.started && !what.isEmpty() && !what.equals("close")) {
+			if (!p.started && !Set.of("", "close", "watch", "open", "menu").contains(what)) {
 				p.started = true;
 				p.loading.clear();
 				p.goToRound(0, true);
@@ -735,9 +735,10 @@ public final class Replays {
 		actions.add(Menus.action("Slower", null, "replay:slower"));
 		actions.add(Menus.action("Faster", null, "replay:faster"));
 		actions.add(Menus.action("Back 10 s", null, "replay:back"));
-		actions.add(Menus.action("To the fight", "Skips the gathering and the countdown.", "replay:fight"));
+		actions.add(Menus.action(p.round().fight > p.round().start ? "To the fight" : "From the start", p.round().fight > p.round().start ? "Skips the gathering and the countdown." : null, p.round().fight > p.round().start ? "replay:fight" : "replay:restart"));
 		actions.add(Menus.action("Forward 10 s", null, "replay:forward"));
-		for (int i = 0; i < p.rec.rounds.size(); i++) {
+		// With one round there's nothing to switch to.
+		for (int i = 0; i < p.rec.rounds.size() && p.rec.rounds.size() > 1; i++) {
 			Round r = p.rec.rounds.get(i);
 			actions.add(Menus.action(Component.literal("Round " + r.number).withStyle(i == p.roundIndex ? ChatFormatting.YELLOW : ChatFormatting.WHITE), r.goal, Menus.BUTTON, "replay:round:" + i));
 		}
@@ -757,7 +758,8 @@ public final class Replays {
 			String id = id(file);
 			actions.add(Menus.action(Component.literal(nameOf(file)), null, Menus.WIDE_BUTTON, "replay:file:" + id));
 		}
-		Menus.show(owner, "Saved replays", body, List.of(), actions, Menus.action("Back", null, "replay:menu"), false);
+		// One name to a line, so long names fit.
+		Menus.show(owner, "Saved replays", body, List.of(), actions, Menus.action("Back", null, "replay:menu"), false, 1);
 	}
 
 	private void file(ServerPlayer owner, String id) {

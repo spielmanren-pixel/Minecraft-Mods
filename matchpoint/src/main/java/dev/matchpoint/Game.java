@@ -314,6 +314,11 @@ public class Game {
 
 	/** One of the buttons, already allowed. */
 	void control(ServerPlayer player, String action) {
+		// A reset would change the blocks everyone sees in the replay.
+		if (replays.playing()) {
+			player.sendSystemMessage(Component.literal("A replay is playing. Stop it first, in the replay controls.").withStyle(ChatFormatting.GRAY));
+			return;
+		}
 		switch (action) {
 			case "stop" -> {
 				cancelMatch();
@@ -666,12 +671,15 @@ public class Game {
 				: Component.literal("Good call, " + String.join(" and ", right) + "!").withStyle(ChatFormatting.LIGHT_PURPLE));
 		}
 		if (!settings.shoutOuts || contestants.size() < 2) return;
+		// All the round's best moments in one line, so the chat doesn't scroll away.
+		List<String> moments = new ArrayList<>();
 		contestants.values().stream().filter(c -> c.bestStreak >= 2).max(Comparator.comparingInt((Contestant c) -> c.bestStreak))
-			.ifPresent(c -> broadcast(Component.literal("Best streak: " + c.name + ", " + c.bestStreak + " in a row").withStyle(ChatFormatting.LIGHT_PURPLE)));
+			.ifPresent(c -> moments.add("best streak " + c.name + " (" + c.bestStreak + ")"));
 		contestants.values().stream().filter(c -> c.dealt >= 10).max(Comparator.comparingDouble((Contestant c) -> c.dealt))
-			.ifPresent(c -> broadcast(Component.literal("Most damage: " + c.name + ", " + hearts(c.dealt)).withStyle(ChatFormatting.LIGHT_PURPLE)));
+			.ifPresent(c -> moments.add("most damage " + c.name + " (" + hearts(c.dealt) + ")"));
 		contestants.values().stream().filter(c -> c.deaths >= 2).max(Comparator.comparingInt((Contestant c) -> c.deaths))
-			.ifPresent(c -> broadcast(Component.literal("Never gave up: " + c.name + ", came back " + c.deaths + " times").withStyle(ChatFormatting.LIGHT_PURPLE)));
+			.ifPresent(c -> moments.add("never gave up " + c.name + " (back " + c.deaths + " times)"));
+		if (!moments.isEmpty()) broadcast(Component.literal("Highlights: ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD).append(Component.literal(String.join("  -  ", moments)).withStyle(ChatFormatting.LIGHT_PURPLE)));
 	}
 
 	public String vote(ServerPlayer player, int number) {
