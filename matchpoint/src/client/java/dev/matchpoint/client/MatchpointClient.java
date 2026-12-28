@@ -55,7 +55,9 @@ public class MatchpointClient implements ClientModInitializer {
 			while (OPEN.consumeClick()) {
 				if (client.gui.screen() != null) continue;
 				// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
-				if (state.allowed) client.gui.setScreen(new MatchpointScreen(null));
+				// During a replay the key gives the owner its controls.
+				if (state.allowed && state.replaying) send("replay", "");
+				else if (state.allowed) client.gui.setScreen(new MatchpointScreen(null));
 				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("Matchpoint isn't on this server, so there's no menu here.").withStyle(ChatFormatting.GRAY));
 				else {
 					// Right after joining the server may not have said yet that this is the owner. It answers either way.
@@ -105,12 +107,12 @@ public class MatchpointClient implements ClientModInitializer {
 		List<AbstractWidget> widgets = Screens.getWidgets(screen);
 		AbstractWidget options = widgets.stream().filter(w -> w.getMessage().equals(OPTIONS)).findFirst().orElse(null);
 		SpriteIconButton button = SpriteIconButton.builder(Component.literal("Matchpoint"), b -> {
-			if (state.allowed) {
+			if (state.allowed && !state.replaying) {
 				client.gui.setScreen(new MatchpointScreen(screen));
 				return;
 			}
 			client.gui.setScreen(null);
-			send("menu", "");
+			send(state.allowed && state.replaying ? "replay" : "menu", "");
 		}, true)
 			.width(20).sprite(Matchpoint.id("icon"), 16, 16).build();
 		button.setTooltip(Tooltip.create(Component.literal(state.allowed ? "Matchpoint: set up a round" : "Matchpoint: the menu the owner shares with you")));

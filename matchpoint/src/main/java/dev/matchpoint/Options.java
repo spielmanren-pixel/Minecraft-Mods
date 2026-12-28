@@ -493,7 +493,8 @@ public final class Options {
 	private static final Page PLAYERS = new Page("Players", List.of(
 		section("Who's playing",
 			new Special("players"),
-			toggle("lateJoin", "Join halfway", "Someone who joins or comes back during a round can play right away, with the same gear as someone else.").when(Settings::endless)),
+			toggle("lateJoin", "Join halfway", "Someone who joins or comes back during a round can play right away, with the same gear as someone else.").when(Settings::endless),
+			toggle("showWatchers", "See who's watching", "Players see whoever watches, and whoever is out, as a floating head, so they know where they are. Nobody can touch, hit or bump into them.")),
 		section("Teams",
 			note("This goal makes its own sides.").when(s -> s.goal.noTeams()),
 			new Choice<>("teams", s -> "Teams", TEAMS, n -> n == 0 ? "Off" : n + " teams", n -> TEAMS_HELP).when(s -> !s.goal.noTeams()),
@@ -594,6 +595,7 @@ public final class Options {
 			toggle("startersStop", "Starters can stop", "Whoever can start games can also pause, stop and reset them.").when(s -> s.friendsMenu),
 			new Special("seeMenu").when(s -> s.friendsMenu)),
 		section("My own gear", new Special("gear")),
+		section("Replays", new Special("replays")),
 		new Section("Players", List.of(new Special("powers")))));
 
 	/** The panel shows these its own way, with every single item. */

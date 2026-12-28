@@ -167,6 +167,8 @@ public class Game {
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
 	private final Set<UUID> rematchVotes = new HashSet<>();
+	final Ghosts ghosts = new Ghosts(this);
+	public final Replays replays = new Replays(this);
 	private boolean recheckRematch;
 	private boolean firstBlood;
 
@@ -264,6 +266,7 @@ public class Game {
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
 				case "menu" -> menus.open(player);
 				case "owner" -> owner.act(player, data);
+				case "replay" -> replays.open(player, null);
 				default -> {
 				}
 			}
@@ -277,6 +280,7 @@ public class Game {
 		state.allowed = mayControl(player);
 		state.menu = !state.allowed && menus.mayOpen(player);
 		state.owner = owner.ownerName();
+		state.replaying = replays.playing();
 		if (state.allowed) {
 			state.phase = phase;
 			state.canReset = canReset();
@@ -327,6 +331,15 @@ public class Game {
 		}
 	}
 
+	public boolean replaying() {
+		return replays.playing();
+	}
+
+	/** A round, the reset before one, or the break between two. A replay can't start then. */
+	boolean matchHappening() {
+		return phase.running() || phase == Phase.RESTORING || nextRoundIn > 0;
+	}
+
 	boolean isPaused() {
 		return paused;
 	}
@@ -350,6 +363,10 @@ public class Game {
 	/** Starts at the host. Whoever asked for it hears why it can't. */
 	void start(ServerPlayer host, Settings chosen, ServerPlayer by) {
 		if (phase == Phase.RESTORING || phase.running()) return;
+		if (replays.playing()) {
+			by.sendSystemMessage(Component.literal("Matchpoint: a replay is playing. Stop it first, in the replay controls.").withStyle(ChatFormatting.RED));
+			return;
+		}
 		long playing = server.getPlayerList().getPlayers().stream().filter(p -> !chosen.spectators.contains(p.getStringUUID())).count();
 		if (playing == 0) {
 			by.sendSystemMessage(Component.literal("Matchpoint: nobody is set to play. Check the Players tab.").withStyle(ChatFormatting.RED));
@@ -415,6 +432,7 @@ public class Game {
 		save();
 		arena = host.level().dimension();
 		center = host.blockPosition();
+		replays.roundStarted(match.round == 1, arena, center, settings.goal.label, match.round);
 		contestants.clear();
 		applyRules();
 		trimMobs();
@@ -2050,12 +2068,15 @@ public class Game {
 		} else if (mayControl(player)) {
 			player.sendSystemMessage(Component.literal("Your last Matchpoint round can still be reset: press Esc and click the Matchpoint button.").withStyle(ChatFormatting.GRAY));
 		}
+		replays.onJoin(player);
 		sendState(player);
 	}
 
 	public void onLeave(ServerPlayer player) {
 		owner.forget(player);
 		rematchVotes.remove(player.getUUID());
+		ghosts.forget(player);
+		replays.onLeave(player);
 		// They're still in the list until this returns, so look again next tick.
 		recheckRematch = true;
 		menus.forget(player);
@@ -2110,6 +2131,7 @@ public class Game {
 	// Tick
 
 	public void tick() {
+		replays.tick(phase.running(), phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
 			if (player != null) placeRespawned(player);
@@ -2130,6 +2152,7 @@ public class Game {
 			return;
 		}
 		owner.tick();
+		ghosts.tick();
 		if (recheckRematch) {
 			recheckRematch = false;
 			checkRematch(null);

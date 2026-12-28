@@ -769,6 +769,8 @@ public class Settings {
 	// Fun with friends
 	/** Everyone can guess who wins with /bet. */
 	public boolean bets = true;
+	/** Players see whoever watches as a floating head. */
+	public boolean showWatchers = true;
 	/** First blood, revenge kills and the round's best moments in chat. */
 	public boolean shoutOuts = true;
 	/** After a round, everyone can vote to play again. It starts once all of them want it. */

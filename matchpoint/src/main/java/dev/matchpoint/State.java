@@ -10,6 +10,8 @@ public class State {
 	public boolean allowed;
 	/** Isn't the owner, but the owner lets them use the menu for friends. */
 	public boolean menu;
+	/** A replay is playing, so the owner's key opens its controls. */
+	public boolean replaying;
 	/** Who owns a dedicated server, or empty. */
 	public String owner = "";
 	public Phase phase = Phase.IDLE;

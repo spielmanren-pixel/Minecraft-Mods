@@ -52,10 +52,12 @@ import net.minecraft.sounds.SoundEvents;
  */
 public class Menus {
 	public static final Identifier CLICK = Matchpoint.id("menu");
-	private static final int WIDTH = 300;
+	static final int WIDTH = 300;
 	/** Buttons side by side, like the tabs of the owner's panel. */
 	private static final int COLUMNS = 3;
-	private static final int BUTTON = 98;
+	static final int BUTTON = 98;
+	/** As wide as a whole line of buttons. */
+	static final int WIDE_BUTTON = 300;
 	/** Numbers with a longer range than this are typed instead, because a slider couldn't hit them. */
 	private static final int LONGEST_SLIDER = 150;
 	private static final int LONGEST_LIST = 1000;
@@ -217,7 +219,7 @@ public class Menus {
 		main(player, null);
 	}
 
-	private static void close(ServerPlayer player) {
+	static void close(ServerPlayer player) {
 		player.connection.send(ClientboundClearDialogPacket.INSTANCE);
 	}
 
@@ -229,6 +231,11 @@ public class Menus {
 		CompoundTag data = payload instanceof CompoundTag tag ? tag : new CompoundTag();
 		String to = data.getStringOr("to", "main");
 		String[] parts = to.split(":", -1);
+		// The replay controls are only ever the owner's.
+		if (parts[0].equals("replay")) {
+			if (game.mayControl(player)) game.replays.click(player, parts);
+			return;
+		}
 		if (parts[0].equals("allow") || parts[0].equals("deny")) {
 			if (game.mayControl(player) && parts.length == 2) answer(player, parts[1], parts[0].equals("allow"));
 			return;
@@ -305,7 +312,7 @@ public class Menus {
 		}
 	}
 
-	private static int number(String text) {
+	static int number(String text) {
 		try {
 			return Integer.parseInt(text);
 		} catch (NumberFormatException e) {
@@ -490,22 +497,27 @@ public class Menus {
 			.withClickEvent(new ClickEvent.Custom(CLICK, Optional.of(to(to)))).withHoverEvent(new HoverEvent.ShowText(Component.literal(help))));
 	}
 
-	private static ActionButton action(Component text, String help, int width, String to) {
+	static ActionButton action(Component text, String help, int width, String to) {
 		return new ActionButton(new CommonButtonData(text, Optional.ofNullable(help).filter(h -> !h.isEmpty()).map(Component::literal), width), Optional.of(new CustomAll(CLICK, Optional.of(to(to)))));
 	}
 
-	private static ActionButton action(String text, String help, String to) {
+	static ActionButton action(String text, String help, String to) {
 		return action(Component.literal(text), help, BUTTON, to);
 	}
 
-	private static DialogBody text(String text, ChatFormatting color) {
+	static DialogBody text(String text, ChatFormatting color) {
 		return new PlainMessage(Component.literal(text).withStyle(color), WIDTH);
 	}
 
 	private static void show(ServerPlayer player, String title, List<DialogBody> body, List<Input> inputs, List<ActionButton> actions, ActionButton exit) {
+		show(player, title, body, inputs, actions, exit, false);
+	}
+
+	/** Without pausing, the game goes on behind it, as a replay has to. */
+	static void show(ServerPlayer player, String title, List<DialogBody> body, List<Input> inputs, List<ActionButton> actions, ActionButton exit, boolean pause) {
 		Component name = Component.literal(title);
 		// The screen waits for the server after a click, so the next page appears in its place.
-		CommonDialogData common = new CommonDialogData(name, Optional.empty(), true, false, DialogAction.WAIT_FOR_RESPONSE, body, inputs);
+		CommonDialogData common = new CommonDialogData(name, Optional.empty(), true, pause, DialogAction.WAIT_FOR_RESPONSE, body, inputs);
 		Dialog dialog = new MultiActionDialog(common, actions, Optional.ofNullable(exit), COLUMNS);
 		player.openDialog(Holder.direct(dialog));
 	}

@@ -59,6 +59,10 @@ public class Matchpoint implements ModInitializer {
 		});
 
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> game = new Game(server));
+		// Nobody should stay stuck in spectator mode because the server stopped during a replay.
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (game != null) game.replays.stop();
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			game = null;
 			JOURNAL.close();
@@ -96,6 +100,7 @@ public class Matchpoint implements ModInitializer {
 			return true;
 		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, dealt, taken, blocked) -> {
+			if (game != null && entity instanceof ServerPlayer player && taken > 0) game.replays.onHurt(player);
 			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof ServerPlayer attacker) game.onHurt(player, attacker, taken);
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -161,6 +166,14 @@ public class Matchpoint implements ModInitializer {
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
 			}))));
+		// The replay controls, for an owner without the mod.
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("replay").executes(c -> {
+			ServerPlayer player = c.getSource().getPlayerOrException();
+			if (game == null) return Command.SINGLE_SUCCESS;
+			if (game.mayControl(player)) game.replays.open(player, null);
+			else c.getSource().sendFailure(Component.literal("Only the owner can show replays."));
+			return Command.SINGLE_SUCCESS;
+		})));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("again").executes(c -> {
 			String problem = game == null ? null : game.rematch(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));

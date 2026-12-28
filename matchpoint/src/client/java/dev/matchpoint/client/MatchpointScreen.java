@@ -275,6 +275,10 @@ public class MatchpointScreen extends Screen {
 			case "seeMenu" -> addSeeMenu(rows);
 			case "gear" -> addGear(rows);
 			case "powers" -> addPowers(rows);
+			case "replays" -> rows.wide(Button.builder(Component.literal("Watch the last match, or a saved one..."), b -> {
+				close();
+				MatchpointClient.send("replay", "");
+			}).width(FULL).tooltip(tooltip("Everyone watches the last match again in spectator mode, round by round. You can pause, change the speed, skip to the fight and save it for good. Also with /replay.")).build());
 			default -> {
 			}
 		}
