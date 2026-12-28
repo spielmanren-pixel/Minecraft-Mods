@@ -1039,7 +1039,13 @@ public class Game {
 	}
 
 	private void tickBuilding() {
-		if (!builder.tick()) return;
+		if (!builder.tick()) {
+			if (clock % 5 == 0) {
+				bar.setName(Component.literal("Building " + settings.map.label + "  " + Math.round(builder.progress() * 100) + "%"));
+				bar.setProgress(builder.progress());
+			}
+			return;
+		}
 		center = builder.center;
 		replays.arenaAt(center);
 		starts = builder.starts();
@@ -1298,6 +1304,10 @@ public class Game {
 			if (c.streak >= settings.bountyStreak) p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
 		});
 		if (phase == Phase.FIGHT && pendingWinner.isPresent()) finish(pendingWinner);
+		if (settings.tabInfo && clock % 20 == 0) {
+			int timeLimit = settings.fightMinutes * 1200 + (suddenDeath ? settings.suddenSeconds * 20 : 0);
+			showTabInfo(timeLimit > 0 ? clockText(Math.max(0, timeLimit - clock)) + " left" : clockText(clock) + " played");
+		}
 		if (phase != Phase.FIGHT) return;
 		if (settings.supplyMinutes > 0 && clock % (settings.supplyMinutes * 1200) == 0) dropSupplies();
 		int limit = settings.fightMinutes * 1200 + (suddenDeath ? settings.suddenSeconds * 20 : 0);
@@ -2004,6 +2014,7 @@ public class Game {
 
 	private void endRound() {
 		rememberHotbars();
+		clearTabInfo();
 		glowingDrops.keySet().forEach(item -> item.setGlowingTag(false));
 		// The night vision watchers got goes with the round.
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -2235,6 +2246,29 @@ public class Game {
 		return null;
 	}
 
+	/** Above and below the list of players you see when you hold Tab: what's being played, and how it stands. */
+	private void showTabInfo(String time) {
+		long in = contestants.values().stream().filter(c -> c.lives > 0).count();
+		Component header = Component.literal("Matchpoint").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+			.append(Component.literal("\n" + (matchRunning ? match.label() + "  -  " : "") + settings.goal.label + " on " + settings.map.label).withStyle(ChatFormatting.AQUA));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			Contestant c = contestants.get(p.getUUID());
+			String you = c == null ? "You're watching" : c.lives <= 0 ? "You're out" : c.kills + (c.kills == 1 ? " kill" : " kills") + (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
+			Component footer = Component.literal(time + "  -  " + in + " still in").withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
+				.append(Component.literal("\n/mp me for your page").withStyle(ChatFormatting.DARK_GRAY));
+			p.connection.send(new net.minecraft.network.protocol.game.ClientboundTabListPacket(header, footer));
+			tabShown = true;
+		}
+	}
+
+	private boolean tabShown;
+
+	private void clearTabInfo() {
+		if (!tabShown) return;
+		tabShown = false;
+		server.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundTabListPacket(Component.empty(), Component.empty()));
+	}
+
 	/** One line on how a goal works. */
 	static Component howToPlay(Settings.Goal goal) {
 		return Component.literal("How to play " + goal.label + ": ").withStyle(ChatFormatting.AQUA).append(Component.literal(goal.help).withStyle(ChatFormatting.GRAY));
@@ -2387,7 +2421,8 @@ public class Game {
 		c.streak++;
 		c.bestStreak = Math.max(c.bestStreak, c.streak);
 		// A small sign that it counted. Goals with their own messages write over it.
-		killer.sendOverlayMessage(Component.literal("You took out " + victim.name + (c.streak >= 2 ? "  -  " + c.streak + " in a row" : "")).withStyle(ChatFormatting.GOLD));
+		String toGo = settings.goal == Settings.Goal.MOST_KILLS && settings.killTarget > 0 ? "  -  " + c.kills + " of " + settings.killTarget : "";
+		killer.sendOverlayMessage(Component.literal("You took out " + victim.name + toGo + (c.streak >= 2 ? "  -  " + c.streak + " in a row" : "")).withStyle(ChatFormatting.GOLD));
 		soundFor(killer, SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f + Math.min(c.streak, 5) * 0.08f);
 		if (settings.shoutOuts) {
 			if (!firstBlood) broadcast(Component.literal("First blood! " + c.name + " took out " + victim.name).withStyle(ChatFormatting.RED));

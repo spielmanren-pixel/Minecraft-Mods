@@ -563,6 +563,7 @@ public final class Options {
 			toggle("boardStreaks", "Show streaks", "A lightning sign and the number for whoever has 3 or more kills in a row.").when(s -> s.scoreboard),
 			toggle("boardDeaths", "Show deaths", "How often everyone died, next to their kills.").when(s -> s.scoreboard),
 			toggle("showHealth", "Show health", "Everyone's health under their name, and in the list of players when you hold Tab."),
+			toggle("tabInfo", "Round info in Tab", "Holding Tab shows the goal, the map, the time, how many are still in, and how you're doing."),
 			toggle("heartbeat", "Low health warning", "A soft heartbeat when you're down to 3 hearts, only you hear it."),
 			toggle("glowDrops", "Find dropped items", "What someone drops when they die glows for 30 seconds, so it's easy to find."),
 			toggle("hitInfo", "Hit info", "After a hit, the attacker sees how much it did and how many hearts are left."),

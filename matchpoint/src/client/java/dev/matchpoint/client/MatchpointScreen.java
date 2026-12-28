@@ -119,26 +119,13 @@ public class MatchpointScreen extends Screen {
 		int buttonWidth = 72;
 		int x = width / 2 - (buttonWidth * 4 + 12) / 2;
 		int y = height - 26;
-		go = footerButton("Go!", x, y, buttonWidth, b -> {
-			State state = MatchpointClient.state;
-			if (state.canExtend) {
-				act("more");
-				return;
-			}
-			if (state.phase == Phase.FIGHT) {
-				act("pause");
-				close();
-				return;
-			}
-			act("start");
-			close();
-		});
+		go = footerButton("Go!", x, y, buttonWidth, b -> pressGo());
 		middle = footerButton("Stop", x + buttonWidth + 4, y, buttonWidth, b -> {
 			act(MatchpointClient.state.phase == Phase.GATHER ? "skip" : "stop");
 			close();
 		});
 		reset = footerButton("Reset", x + (buttonWidth + 4) * 2, y, buttonWidth, b -> askReset());
-		footerButton("Done", x + (buttonWidth + 4) * 3, y, buttonWidth, b -> onClose()).setTooltip(tooltip("Ctrl+Z undoes your last change, also after closing this."));
+		footerButton("Done", x + (buttonWidth + 4) * 3, y, buttonWidth, b -> onClose()).setTooltip(tooltip("Shortcuts: Ctrl+Z undoes your last change, Ctrl+F finds a setting, Ctrl+Enter is the green button."));
 		// Two small corners, when there's room next to the big buttons: find any setting, and what's only for you.
 		if (x >= 60) {
 			footerButton("Find", 4, y, 50, b -> minecraft.gui.setScreen(new FindScreen(this))).setTooltip(tooltip("Find any setting by a word. Ctrl+F does it too."));
@@ -187,6 +174,22 @@ public class MatchpointScreen extends Screen {
 	/** The explanation, and how the setting starts. */
 	private static String withStart(String help, String start) {
 		return (help == null || help.isEmpty() ? "" : help + "\n\n") + "Starts as: " + start;
+	}
+
+	/** What Go! does now: start, add a minute, or pause. Ctrl+Enter does the same. */
+	private void pressGo() {
+		State state = MatchpointClient.state;
+		if (state.canExtend) {
+			act("more");
+			return;
+		}
+		if (state.phase == Phase.FIGHT) {
+			act("pause");
+			close();
+			return;
+		}
+		act("start");
+		close();
 	}
 
 	private Button footerButton(String label, int x, int y, int width, Button.OnPress onPress) {
@@ -1117,6 +1120,10 @@ public class MatchpointScreen extends Screen {
 		boolean control = minecraft.hasControlDown();
 		if (!listening && control && event.key() == InputConstants.KEY_Z && !typing()) {
 			undo();
+			return true;
+		}
+		if (!listening && control && event.isConfirmation() && go != null && go.active && go.visible) {
+			pressGo();
 			return true;
 		}
 		if (!listening && control && event.key() == InputConstants.KEY_F) {

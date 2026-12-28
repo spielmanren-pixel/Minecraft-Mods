@@ -539,6 +539,11 @@ public class HostTest implements FabricClientGameTest {
 			check(Matchpoint.game().watchNext(b) != null, "Only someone who is watching can switch to the next player");
 			check(Matchpoint.game().shareSpot(b) != null, "Sharing where you are needs a team");
 			check(Matchpoint.game().watchList(b) != null, "There's nobody to watch outside a fight");
+			Matchpoint.game().help(b);
+			Matchpoint.game().tellHow(b);
+			Matchpoint.game().tellRound(b);
+			Matchpoint.game().tellRecords(b);
+			check(Matchpoint.game().chatToTeam(b, "hello") == false, "Chat goes to everyone outside a team game");
 		});
 		owner(server, "undoall", null, null);
 		server.runOnServer(s -> {

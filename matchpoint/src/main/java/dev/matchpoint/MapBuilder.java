@@ -69,9 +69,17 @@ final class MapBuilder {
 		while (placing.hasNext()) {
 			Long2ObjectMap.Entry<BlockState> entry = placing.next();
 			level.setBlock(BlockPos.of(entry.getLongKey()), entry.getValue(), FLAGS);
+			placed++;
 			if (System.nanoTime() > deadline) return false;
 		}
 		return true;
+	}
+
+	private int placed;
+
+	/** How much is built, from 0 to 1. */
+	float progress() {
+		return plan.isEmpty() ? 1 : Math.min(1f, (float) placed / plan.size());
 	}
 
 	/** Where each player starts: evenly around the map, on ground that was cleared for them. */
