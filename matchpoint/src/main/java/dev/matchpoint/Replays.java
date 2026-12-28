@@ -232,7 +232,16 @@ public final class Replays {
 			open = false;
 			// A match where nothing happened isn't worth keeping.
 			last.rounds.removeIf(r -> r.end - r.start < 20);
-			if (last.rounds.isEmpty()) last = null;
+			if (last.rounds.isEmpty()) {
+				last = null;
+				return;
+			}
+			// Only the owner can show it, so only the owner hears about it.
+			Component offer = Component.literal("The match was recorded. ").withStyle(ChatFormatting.GRAY)
+				.append(Component.literal("[Watch it again]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true)
+					.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/replay"))
+					.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Everyone watches it in spectator mode. Also in the Owner tab.")))));
+			for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (game.mayControl(p)) p.sendSystemMessage(offer);
 		}
 	}
 
