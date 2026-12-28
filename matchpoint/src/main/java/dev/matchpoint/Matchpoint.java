@@ -168,7 +168,7 @@ public class Matchpoint implements ModInitializer {
 		})).then(Commands.literal("owner").executes(c -> {
 			if (game != null) game.tellOwner(c.getSource());
 			return Command.SINGLE_SUCCESS;
-		}).then(Commands.argument("player", StringArgument.word()).suggests((c, b) -> suggest(c.getSource().getServer().getPlayerList().getPlayers().stream().map(p -> p.getPlainTextName()).toList(), b)).executes(c -> {
+		}).then(Commands.argument("player", StringArgument.word()).executes(c -> {
 			if (game != null) game.handOver(c.getSource(), StringArgument.getString(c, "player"));
 			return Command.SINGLE_SUCCESS;
 		})))));
@@ -190,7 +190,7 @@ public class Matchpoint implements ModInitializer {
 			return Command.SINGLE_SUCCESS;
 		}))));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("bet")
-			.then(Commands.argument("player", StringArgument.word()).suggests((c, b) -> suggest(game == null ? java.util.List.<String>of() : game.playingNames(), b)).executes(c -> {
+			.then(Commands.argument("player", StringArgument.word()).executes(c -> {
 				String problem = game == null ? null : game.bet(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
@@ -227,7 +227,7 @@ public class Matchpoint implements ModInitializer {
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
 			}))
-			.then(Commands.argument("player", StringArgument.word()).suggests((c, b) -> suggest(game == null ? java.util.List.<String>of() : game.playingNames(), b)).executes(c -> {
+			.then(Commands.argument("player", StringArgument.word()).executes(c -> {
 				String problem = game == null ? "Matchpoint isn't running." : game.watch(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
@@ -252,13 +252,6 @@ public class Matchpoint implements ModInitializer {
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 			return Command.SINGLE_SUCCESS;
 		})));
-	}
-
-	/** Names to finish what was typed, for player names after a command. */
-	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggest(java.util.List<String> names, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
-		String typed = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
-		for (String name : names) if (name.toLowerCase(java.util.Locale.ROOT).startsWith(typed)) builder.suggest(name);
-		return builder.buildFuture();
 	}
 
 	/** Someone clicked something in the menu for friends. */

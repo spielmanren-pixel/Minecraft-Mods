@@ -944,6 +944,7 @@ public class Game {
 		title(Component.literal("Gather!").withStyle(ChatFormatting.GREEN), Component.literal(rule), 50);
 		Component ready = Component.literal("[I'm ready]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")));
 		eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Open your inventory to grab items. Done early? Click ").append(ready).append(" or type /ready")));
+		bannedNote().ifPresent(note -> eachContestant((c, p) -> p.sendSystemMessage(note)));
 		bar.setVisible(true);
 		offerVote();
 	}
@@ -1436,6 +1437,16 @@ public class Game {
 			double dx = p.getX() - hill.getX() - 0.5, dz = p.getZ() - hill.getZ() - 0.5;
 			if (fighting(c, p) && dx * dx + dz * dz <= reach * reach && Math.abs(p.getY() - hill.getY()) < 10) there.add(side(c));
 		});
+		// Everyone knows where the ring is, and how their side is doing on it.
+		Vec3 ring = Vec3.atBottomCenterOf(hill);
+		eachFighter((c, p) -> {
+			double dx = p.getX() - ring.x, dz = p.getZ() - ring.z;
+			boolean on = dx * dx + dz * dz <= reach * reach && Math.abs(p.getY() - hill.getY()) < 10;
+			int mine = held.getOrDefault(side(c), 0);
+			Component text = on ? Component.literal(there.size() > 1 ? "Contested! Push them off the ring" : "On the ring: " + (mine + 1) + " of " + settings.target() + "s").withStyle(there.size() > 1 ? ChatFormatting.RED : ChatFormatting.GREEN)
+				: Component.literal("The ring is " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " blocks " + direction(p.position(), ring) + "  -  you have " + mine + " of " + settings.target() + "s").withStyle(ChatFormatting.AQUA);
+			p.sendOverlayMessage(text);
+		});
 		if (there.size() != 1) return;
 		if (score(there.iterator().next(), 1)) finish(pendingWinner);
 	}
@@ -1552,6 +1563,11 @@ public class Game {
 		}
 		if (!fighting(c, player(c))) return;
 		player(c).addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
+		ServerPlayer jug = player(c);
+		eachFighter((o, p) -> {
+			if (o == c) p.sendOverlayMessage(Component.literal("You're the juggernaut: " + held.getOrDefault(side(c), 0) + " of " + settings.target() + "s").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+			else if (p.level() == jug.level()) p.sendOverlayMessage(Component.literal("Juggernaut " + c.name + " is " + Math.round(p.distanceTo(jug)) + " blocks " + direction(p.position(), jug.position())).withStyle(ChatFormatting.RED));
+		});
 		if (clock < settings.graceSeconds * 20) return;
 		score(c, 1);
 	}
@@ -2334,6 +2350,20 @@ public class Game {
 			if (nearest == null) continue;
 			p.sendOverlayMessage(Component.literal("Nobody's met for a while: " + nearest.getPlainTextName() + " is " + Math.round(nearest.distanceTo(p)) + " blocks " + direction(p.position(), nearest.position())).withStyle(ChatFormatting.LIGHT_PURPLE));
 		}
+	}
+
+	/** What can't be taken this round, as one line to hover over. Leaves out what nobody could take anyway. */
+	private Optional<Component> bannedNote() {
+		List<String> ids = settings.items.stream().filter(id -> settings.listMode != Settings.ListMode.BAN || !ItemGroups.OPERATOR_ITEMS.contains(id)).sorted().toList();
+		if (ids.isEmpty()) return Optional.empty();
+		boolean ban = settings.listMode == Settings.ListMode.BAN;
+		List<String> names = ids.stream().map(id -> {
+			String path = id.substring(id.indexOf(':') + 1).replace('_', ' ');
+			return Character.toUpperCase(path.charAt(0)) + path.substring(1);
+		}).toList();
+		String shown = String.join(", ", names.subList(0, Math.min(30, names.size()))) + (names.size() > 30 ? " and " + (names.size() - 30) + " more" : "");
+		return Optional.of(Component.literal(ban ? names.size() + (names.size() == 1 ? " item is" : " items are") + " banned this round " : "Only " + names.size() + (names.size() == 1 ? " item is" : " items are") + " allowed this round ").withStyle(ChatFormatting.GRAY)
+			.append(Component.literal("[Which?]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(shown)))))));
 	}
 
 	/** One line on how a goal works. */
