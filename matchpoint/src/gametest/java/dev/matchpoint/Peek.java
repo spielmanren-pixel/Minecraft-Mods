@@ -18,6 +18,26 @@ public final class Peek {
 		return Matchpoint.game().contestants.values().stream().filter(c -> c.name.equals(name)).findFirst().orElseThrow();
 	}
 
+	/** How many floating heads of watchers the players can see. */
+	public static int ghosts() {
+		return Matchpoint.game().ghosts.shown();
+	}
+
+	/** Ticks, block changes and rounds of the last recorded match. */
+	public static int[] recorded() {
+		return Matchpoint.game().replays.size();
+	}
+
+	/** Players shown in the replay that plays now. */
+	public static int puppets() {
+		return Matchpoint.game().replays.puppets();
+	}
+
+	/** A click on the replay controls, as the owner. */
+	public static void replay(net.minecraft.server.level.ServerPlayer owner, String what) {
+		Matchpoint.game().replays.click(owner, ("replay:" + what).split(":"));
+	}
+
 	public static String target(String name) {
 		Contestant target = Matchpoint.game().contestants.get(of(name).target);
 		return target == null ? "" : target.name;

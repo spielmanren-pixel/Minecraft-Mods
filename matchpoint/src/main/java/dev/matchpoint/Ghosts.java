@@ -98,7 +98,7 @@ final class Ghosts {
 	}
 
 	private static void show(ServerPlayer viewer, ArmorStand head) {
-		viewer.connection.send(new ClientboundAddEntityPacket(head.getId(), head.getUUID(), head.getX(), head.getY(), head.getZ(), head.getXRot(), head.getYRot(), EntityType.ARMOR_STAND, 0, Vec3.ZERO, head.getYRot()));
+		viewer.connection.send(new ClientboundAddEntityPacket(head.getId(), head.getUUID(), head.getX(), head.getY(), head.getZ(), head.getXRot(), head.getYRot(), head.getType(), 0, Vec3.ZERO, head.getYRot()));
 		List<SynchedEntityData.DataValue<?>> data = head.getEntityData().getNonDefaultValues();
 		if (data != null) viewer.connection.send(new ClientboundSetEntityDataPacket(head.getId(), data));
 		viewer.connection.send(new ClientboundSetEquipmentPacket(head.getId(), List.of(Pair.of(EquipmentSlot.HEAD, head.getItemBySlot(EquipmentSlot.HEAD)))));

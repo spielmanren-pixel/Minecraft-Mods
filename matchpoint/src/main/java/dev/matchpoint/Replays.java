@@ -103,8 +103,7 @@ public final class Replays {
 		final List<ItemStack> gearItems = new ArrayList<>();
 		// Only while recording.
 		final ItemStack[] last = new ItemStack[SLOTS.length];
-		boolean swinging;
-		int swingTime;
+		float swing;
 
 		int count() {
 			return frames.size() / FRAME;
@@ -262,9 +261,10 @@ public final class Replays {
 		if (player.isVisuallySwimming()) flags |= SWIM;
 		if (player.isFallFlying()) flags |= GLIDE;
 		if (player.isSleeping()) flags |= SLEEP;
-		if (player.swinging && (!track.swinging || player.swingTime < track.swingTime)) flags |= SWING;
-		track.swinging = player.swinging;
-		track.swingTime = player.swingTime;
+		// A new swing starts when the arm's movement begins again.
+		float swing = player.getAttackAnim(1);
+		if (swing > 0 && (track.swing == 0 || swing < track.swing)) flags |= SWING;
+		track.swing = swing;
 		if (hurt.contains(player.getUUID())) flags |= HURT;
 		track.frames.add((int) Math.round(player.getX() * 64));
 		track.frames.add((int) Math.round(player.getY() * 64));
@@ -525,7 +525,7 @@ public final class Replays {
 				int flags = track.frames.getInt(frame + 6);
 				LivingEntity puppet = puppet(id);
 				// At high speed there are too many swings to show.
-				if ((flags & SWING) != 0 && speed <= 3) send(new ClientboundAnimatePacket(puppet, ClientboundAnimatePacket.SWING_MAIN_HAND));
+				if ((flags & SWING) != 0 && speed <= 3) send(new ClientboundAnimatePacket(puppet, 0));
 				if ((flags & HURT) != 0) send(new ClientboundHurtAnimationPacket(puppet));
 				if (t == last) move(id, track, frame, flags);
 			}
@@ -558,7 +558,7 @@ public final class Replays {
 
 		void spawnFor(ServerPlayer p, UUID id) {
 			LivingEntity puppet = puppet(id);
-			p.connection.send(new ClientboundAddEntityPacket(puppet.getId(), puppet.getUUID(), puppet.getX(), puppet.getY(), puppet.getZ(), puppet.getXRot(), puppet.getYRot(), EntityType.MANNEQUIN, 0, Vec3.ZERO, puppet.getYHeadRot()));
+			p.connection.send(new ClientboundAddEntityPacket(puppet.getId(), puppet.getUUID(), puppet.getX(), puppet.getY(), puppet.getZ(), puppet.getXRot(), puppet.getYRot(), puppet.getType(), 0, Vec3.ZERO, puppet.getYHeadRot()));
 			List<SynchedEntityData.DataValue<?>> data = puppet.getEntityData().getNonDefaultValues();
 			if (data != null) p.connection.send(new ClientboundSetEntityDataPacket(puppet.getId(), data));
 			p.connection.send(equipment(puppet));

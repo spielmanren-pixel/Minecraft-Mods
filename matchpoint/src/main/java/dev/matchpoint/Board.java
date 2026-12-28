@@ -37,6 +37,12 @@ class Board {
 			scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, objective);
 		}
 		if (!objective.getDisplayName().equals(title)) objective.setDisplayName(title);
+		// Whoever isn't in the list any more, like someone who now watches, goes.
+		java.util.Set<String> now = new java.util.HashSet<>();
+		for (Row row : rows) now.add(row.player);
+		for (var entry : List.copyOf(scoreboard.listPlayerScores(objective))) {
+			if (!now.contains(entry.owner())) scoreboard.resetSinglePlayerScore(ScoreHolder.forNameOnly(entry.owner()), objective);
+		}
 		for (Row row : rows) {
 			ScoreAccess score = scoreboard.getOrCreatePlayerScore(ScoreHolder.forNameOnly(row.player), objective);
 			score.set(row.order);

@@ -4,6 +4,7 @@ import static dev.matchpoint.test.TestWorld.*;
 
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import java.util.List;
@@ -120,6 +121,15 @@ public class MatchTest implements FabricClientGameTest {
 		context.waitTicks(25);
 		server.runOnServer(s -> check(friend(s, "Friend2").hasEffect(MobEffects.GLOWING), "The last two are outlined"));
 		context.takeScreenshot("scoreboard");
+		server.runOnServer(s -> {
+			var board = s.getScoreboard();
+			var objective = board.getDisplayObjective(DisplaySlot.SIDEBAR);
+			List<String> lines = board.listPlayerScores(objective).stream().map(e -> e.owner()).toList();
+			check(lines.containsAll(List.of("Friend1", "Friend2", "Friend3", "Player0")), "Everyone who plays has a line on the scoreboard");
+			check(board.listPlayerScores(objective).stream().filter(e -> e.owner().equals("Friend2")).findFirst().orElseThrow().value() > board.listPlayerScores(objective).stream().filter(e -> e.owner().equals("Friend1")).findFirst().orElseThrow().value(),
+				"Who has more kills stands higher");
+		});
+		server.runOnServer(s -> check(Peek.ghosts() > 0, "Whoever is out shows up for the others as a floating head"));
 		slay(server, "Player0", "Friend2");
 		waitFor(server, Phase.ENDED, 20);
 		context.waitTicks(20);
@@ -136,6 +146,37 @@ public class MatchTest implements FabricClientGameTest {
 		context.takeScreenshot("match-won");
 		context.waitTicks(230);
 		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.ENDED, "The match stops once someone has won it"));
+		replay(context, server);
+	}
+
+	private static void replay(ClientGameTestContext context, TestServerContext server) {
+		java.util.Map<String, net.minecraft.world.level.GameType> modes = new java.util.HashMap<>();
+		server.runOnServer(s -> {
+			int[] size = Peek.recorded();
+			check(size[2] == 2 && size[0] > 200, "The whole match was recorded, both rounds");
+			s.getPlayerList().getPlayers().forEach(p -> modes.put(p.getPlainTextName(), p.gameMode()));
+			Peek.replay(host(s), "watch");
+		});
+		context.waitTicks(40);
+		server.runOnServer(s -> {
+			check(Matchpoint.game().replaying(), "The owner can watch the last match");
+			check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isSpectator), "Everyone watches in spectator mode");
+			check(Peek.puppets() > 0, "The players show up in the replay");
+			Peek.replay(host(s), "faster");
+			Peek.replay(host(s), "round:1");
+			Peek.replay(host(s), "fight");
+			Peek.replay(host(s), "back");
+			Peek.replay(host(s), "pause");
+			Peek.replay(host(s), "saveround");
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("replay");
+		server.runOnServer(s -> {
+			check(Matchpoint.game().replaying() && Peek.puppets() > 0, "Switching rounds, speed and pausing keep it going");
+			Peek.replay(host(s), "stop");
+			check(!Matchpoint.game().replaying(), "The owner can stop it");
+			check(s.getPlayerList().getPlayers().stream().allMatch(p -> p.gameMode() == modes.get(p.getPlainTextName())), "Afterwards everyone is back the way they were");
+		});
 	}
 
 	private static int chests(net.minecraft.server.level.ServerLevel level, BlockPos middle, int reach) {

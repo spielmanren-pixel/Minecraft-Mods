@@ -1480,24 +1480,73 @@ public class Game {
 		return match.byTeam() && c.team >= 0 ? c.team : c.id;
 	}
 
-	void showBoard() {
-		if (!settings.scoreboard) return;
-		List<Board.Row> rows = new ArrayList<>();
-		for (Contestant c : contestants.values()) {
-			boolean out = phase == Phase.FIGHT && c.lives <= 0;
-			MutableComponent name = Component.literal(c.name);
-			name.withStyle(out ? ChatFormatting.DARK_GRAY : c.camp != null ? c.camp == Camp.INFECTED ? ChatFormatting.RED : ChatFormatting.GREEN : c.id.equals(juggernaut) ? ChatFormatting.GOLD : c.team >= 0 ? TEAM_CHAT.get(c.team) : ChatFormatting.WHITE);
-			MutableComponent value = Component.empty();
-			int score = matchRunning || !match.single() ? match.score(matchKey(c)) : 0;
-			if (!match.single()) value.append(Component.literal(score + "\u2605 ").withStyle(ChatFormatting.YELLOW));
+	/** One line for a player: their name on the left, what counts on the right. */
+	private Board.Row boardRow(Contestant c, int order, String place) {
+		boolean out = phase == Phase.FIGHT && c.lives <= 0;
+		MutableComponent name = Component.literal(place + c.name);
+		name.withStyle(out ? ChatFormatting.DARK_GRAY : c.camp != null ? c.camp == Camp.INFECTED ? ChatFormatting.RED : ChatFormatting.GREEN : c.id.equals(juggernaut) ? ChatFormatting.GOLD : c.team >= 0 ? TEAM_CHAT.get(c.team) : ChatFormatting.WHITE);
+		MutableComponent value = Component.empty();
+		if (phase == Phase.GATHER && c.ready) value.append(Component.literal("ready ").withStyle(ChatFormatting.GREEN));
+		if (!match.single() && !match.byTeam()) value.append(Component.literal(match.score(matchKey(c)) + "\u2605 ").withStyle(ChatFormatting.YELLOW));
+		if (out) {
+			value.append(Component.literal("out ").withStyle(ChatFormatting.DARK_GRAY));
+		} else {
 			if (settings.livesEach() > 1 && phase != Phase.GATHER) value.append(Component.literal(c.lives + "\u2764 ").withStyle(ChatFormatting.RED));
 			if (settings.goal == Settings.Goal.ARMS_RACE && phase == Phase.FIGHT) value.append(Component.literal(Math.min(c.level + 1, ladder.size()) + "/" + ladder.size() + " ").withStyle(ChatFormatting.GREEN));
-			if (c.king && c.lives > 0) value.append(Component.literal("\u265A ").withStyle(ChatFormatting.GOLD));
-			if (settings.goal.counted()) value.append(Component.literal(held.getOrDefault(side(c), 0) + (settings.goal.timed() ? "s " : settings.goal == Settings.Goal.FLAG ? "\u2691 " : settings.goal == Settings.Goal.GEMS ? "\u25C6 " : "\u25CE ")).withStyle(ChatFormatting.GREEN));
-			value.append(Component.literal(c.kills + "\u2694").withStyle(ChatFormatting.GRAY));
-			rows.add(new Board.Row(c.name, score * 1000 + c.kills, name, value));
+			if (c.king) value.append(Component.literal("\u265A ").withStyle(ChatFormatting.GOLD));
+			if (c.streak >= 3 && settings.boardStreaks) value.append(Component.literal(c.streak + "\u26A1 ").withStyle(ChatFormatting.GOLD));
 		}
-		board.show(Component.literal(match.single() ? "Matchpoint" : match.label()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), rows);
+		// On a team, the team's line already counts the goal.
+		if (settings.goal.counted() && c.team < 0 && c.camp == null) value.append(Component.literal(held.getOrDefault(side(c), 0) + goalMark()).withStyle(ChatFormatting.GREEN));
+		value.append(Component.literal(c.kills + "\u2694").withStyle(ChatFormatting.GRAY));
+		if (settings.boardDeaths) value.append(Component.literal(" " + c.deaths + "\u2620").withStyle(ChatFormatting.DARK_GRAY));
+		return new Board.Row(c.name, order, name, value);
+	}
+
+	private String goalMark() {
+		return settings.goal.timed() ? "s " : settings.goal == Settings.Goal.FLAG ? "\u2691 " : settings.goal == Settings.Goal.GEMS ? "\u25C6 " : "\u25CE ";
+	}
+
+	/**
+	 * The list at the side of everyone's screen. Players are in the order they stand, best first. In a round with
+	 * sides each side gets a line with its total, its players under it, and when that's too many lines for the
+	 * screen, only the sides and their best players.
+	 */
+	void showBoard() {
+		if (!settings.scoreboard) return;
+		List<Contestant> all = new ArrayList<>(contestants.values());
+		Comparator<Contestant> best = Comparator.comparingInt((Contestant c) -> match.single() ? 0 : match.score(matchKey(c)))
+			.thenComparingLong(c -> rank(c, Optional.empty())).thenComparingInt(c -> phase == Phase.FIGHT && c.lives <= 0 ? 0 : 1)
+			.thenComparingInt(c -> c.kills).thenComparingInt(c -> -c.deaths).reversed();
+		all.sort(best);
+		List<Board.Row> rows = new ArrayList<>();
+		// The sidebar sorts by number, highest on top, and shows 15 lines.
+		int order = 1000;
+		Map<Object, List<Contestant>> sides = new LinkedHashMap<>();
+		boolean grouped = all.stream().anyMatch(c -> c.team >= 0 || c.camp != null) && all.stream().map(Game::side).distinct().count() > 1;
+		if (grouped && settings.boardTeams) {
+			for (Contestant c : all) sides.computeIfAbsent(side(c), k -> new ArrayList<>()).add(c);
+			int room = 15 - sides.size();
+			int each = Math.max(1, room / Math.max(1, sides.size()));
+			for (Map.Entry<Object, List<Contestant>> e : sides.entrySet()) {
+				List<Contestant> mates = e.getValue();
+				Contestant first = mates.getFirst();
+				ChatFormatting color = first.camp != null ? first.camp == Camp.INFECTED ? ChatFormatting.RED : ChatFormatting.GREEN : first.team >= 0 ? TEAM_CHAT.get(first.team) : ChatFormatting.WHITE;
+				MutableComponent value = Component.empty();
+				if (match.byTeam() && !match.single()) value.append(Component.literal(match.score(matchKey(first)) + "\u2605 ").withStyle(ChatFormatting.YELLOW));
+				long left = mates.stream().filter(c -> c.lives > 0).count();
+				if (phase == Phase.FIGHT) value.append(Component.literal(left + " in ").withStyle(ChatFormatting.WHITE));
+				if (settings.goal.counted()) value.append(Component.literal(held.getOrDefault(e.getKey(), 0) + goalMark()).withStyle(ChatFormatting.GREEN));
+				value.append(Component.literal(mates.stream().mapToInt(c -> c.kills).sum() + "\u2694").withStyle(ChatFormatting.GRAY));
+				rows.add(new Board.Row("#side" + rows.size(), order--, Component.literal(sideName(e.getKey())).withStyle(color, ChatFormatting.BOLD), value));
+				List<Contestant> shown = mates.size() + rows.size() > 15 ? mates.subList(0, Math.min(mates.size(), each)) : mates;
+				for (Contestant c : shown) rows.add(boardRow(c, order--, " "));
+			}
+		} else {
+			for (int i = 0; i < all.size(); i++) rows.add(boardRow(all.get(i), order--, settings.boardPlaces && !grouped && all.size() > 1 && phase != Phase.GATHER ? (i + 1) + ". " : ""));
+		}
+		String title = match.single() ? settings.goal.label : match.label();
+		board.show(Component.literal(title).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), rows);
 	}
 
 	private void sendResults(Optional<Object> winner) {
