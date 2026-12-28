@@ -173,6 +173,9 @@ public class HostTest implements FabricClientGameTest {
 			Matchpoint.game().onAction(friend(s, "Friend1"), "menu", "");
 			one.look();
 			check(one.title().startsWith("Matchpoint") && one.shows("Go!"), "Friends with the mod get the same menu");
+			Matchpoint.game().onAction(friend(s, "Friend1"), "panel", "");
+			one.look();
+			check(one.title().startsWith("Matchpoint") && one.shows("Go!"), "And the same when they press K");
 			for (String form : Peek.forms()) one.visit(form);
 			check(true, "Every tab of the menu can be sent and read");
 
