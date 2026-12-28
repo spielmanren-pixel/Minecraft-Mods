@@ -53,6 +53,7 @@ Only the owner sees or uses this, and the server refuses anyone else who tries, 
   - **Boosts**: speed, strength, jump boost or invisible. Each stays on until you turn it off, also after they die
   - **Just for fun**: launch them into the air, a harmless lightning bolt, make them glow, make them tiny or a giant
   - **Give them**: a copy of what you hold, or one of your own gears
+  - **Troll them...**: harmless pranks. Scares: jumpscare, fake creeper, fake TNT, creeper hiss, cave noise, lights out. Mess with them: spin, dizzy, pumpkin head, shuffle hotbar, butterfingers, yeet, glass cage, cobweb. Silly: chicken rain, snail, moon jump, hungry, teleport nearby, demo screen. Nothing hurts anyone or breaks anything, fake creepers and TNT are only on their screen, and cages, cobwebs, pumpkins and chickens go away by themselves. **Troll everyone...** on the Everyone page does the same for everyone but you
   - **Stop them from**: building, opening chests, using items, fighting, or chatting. It lasts until you allow it again, also after they leave or the server restarts.
   - **Their menu**: whether they can change settings or start games
   - **This round**: take them out or put them in, empty their items, kick
@@ -67,7 +68,9 @@ Every match is recorded while you play: every player's moves, where they look, h
 
 In the **Owner tab > Replays**, or with `/replay` if you don't have the mod, you can watch the last match again once it's over:
 
-- Everyone is put in spectator mode and can fly around freely. The players show up with their own skins and names, and the blocks look exactly as they did.
+- Everyone is put in spectator mode and can fly around freely. The players show up with their own skins and names, and the blocks look exactly as they did. Items and arrows lying around now are hidden until it's over, so nothing floats.
+- Each round starts with its countdown, where the map is built. **Back** goes to the gathering before it.
+- A match that's stopped before anyone fought doesn't replace the last real one.
 - You get the controls: **Pause**, **Slower** and **Faster** (a quarter of the speed up to eight times), **Back 10 s** and **Forward 10 s**, **To the fight** to skip gathering, and a button for every round of the match.
 - **Save this round** or **Save the match** keeps it for good. **Saved replays...** lists them to watch or delete.
 - **Stop replay** puts everyone back where they were, in the game mode they had. That also happens if someone leaves, or the server stops.

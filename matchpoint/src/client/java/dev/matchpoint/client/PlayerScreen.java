@@ -82,6 +82,8 @@ final class PlayerScreen extends PowersScreen {
 		for (int i = 0; i < BOOSTS.size(); i++) rows.half(boost(i, p.boosts.contains(BOOSTS.get(i)), id, me ? "you" : "them"));
 
 		rows.label("Just for fun");
+		if (!me) rows.half(net.minecraft.client.gui.components.Button.builder(Component.literal("Troll them...").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), b -> minecraft.gui.setScreen(new TrollScreen(parent, this, id, name)))
+			.width(HALF).tooltip(MatchpointScreen.tooltip("Jumpscares, fake creepers, glass cages, chicken rain and more. All harmless.")).build());
 		rows.small(power("Launch", "Up into the air, and gently back down.", "launch", id));
 		rows.small(power("Lightning", "A harmless bolt right where they stand.", "lightning", id));
 		rows.small(power(p.glowing ? "Stop glowing" : "Glow", "An outline everyone can see through walls.", "glow", id));

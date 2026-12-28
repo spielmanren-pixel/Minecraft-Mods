@@ -902,6 +902,7 @@ public class Game {
 	private void tickBuilding() {
 		if (!builder.tick()) return;
 		center = builder.center;
+		replays.arenaAt(center);
 		starts = builder.starts();
 		builder = null;
 		startCountdown();

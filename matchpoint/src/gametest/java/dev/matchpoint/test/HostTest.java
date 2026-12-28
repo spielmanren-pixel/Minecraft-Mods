@@ -477,6 +477,24 @@ public class HostTest implements FabricClientGameTest {
 			Peek.click(friend(s, "Friend1"), "powers:all:do:Everyone, you too:heal:");
 			Peek.click(host(s), "close");
 		});
+		// 2.3: harmless pranks.
+		for (String troll : List.of("jumpscare", "creeper", "tnt", "hiss", "cave", "spin", "shuffle", "demo", "chickens", "moon")) owner(server, "troll", "Friend2", troll);
+		owner(server, "troll", "Friend1", "pumpkin");
+		owner(server, "troll", "Friend3", "cage");
+		server.runOnServer(s -> {
+			check(friend(s, "Friend1").getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.CARVED_PUMPKIN), "Pumpkin head puts a pumpkin on");
+			BlockPos feet = friend(s, "Friend3").blockPosition();
+			check(s.overworld().getBlockState(feet.north()).is(net.minecraft.world.level.block.Blocks.GLASS), "A glass cage goes around them");
+			check(friend(s, "Friend2").hasEffect(MobEffects.JUMP_BOOST), "Moon jump");
+		});
+		context.waitTicks(320);
+		server.runOnServer(s -> {
+			check(!friend(s, "Friend1").getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.CARVED_PUMPKIN), "And the pumpkin comes off by itself");
+			check(!s.overworld().getBlockState(friend(s, "Friend3").blockPosition().north()).is(net.minecraft.world.level.block.Blocks.GLASS), "The cage goes away by itself");
+			check(s.overworld().getEntities(net.minecraft.world.entity.EntityTypes.CHICKEN, friend(s, "Friend2").getBoundingBox().inflate(40), e -> true).isEmpty(), "So do the chickens");
+			Peek.click(host(s), "powers:p:" + friend(s, "Friend2").getStringUUID() + ":do:Scares:jumpscare:");
+			Peek.click(host(s), "close");
+		});
 
 		Settings settings = withLoadouts(server);
 		settings.lives = 2;

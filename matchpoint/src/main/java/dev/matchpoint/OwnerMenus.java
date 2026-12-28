@@ -124,6 +124,8 @@ class OwnerMenus {
 			Power.of(owner.isGlowing(player) ? "Stop glowing" : "Glow", "An outline everyone can see through walls.", "glow"),
 			new Power("Size: " + (size < 0 ? "Tiny" : size > 0 ? "Giant" : "Normal"), "Click for the next size: tiny, normal or giant.", "size", size == 0 ? "giant" : size > 0 ? "tiny" : "normal", false))));
 
+		if (!self) groups.addAll(trolls("Harmless pranks, only for them."));
+
 		if (!self) {
 			List<Power> stop = new ArrayList<>();
 			for (Limit limit : Limit.values()) {
@@ -156,6 +158,7 @@ class OwnerMenus {
 				Power.of("Lightning", "A harmless bolt on everyone but you.", "lightning"),
 				Power.of("Give what I hold", "Everyone gets a copy of the item in your hand.", "givehand"))));
 		}
+		if (!others.isEmpty()) groups.addAll(trolls("Harmless pranks on everyone but you."));
 		List<Power> you = new ArrayList<>();
 		you.add(Power.of("Heal all", "Full health and food for everyone.", "heal"));
 		you.add(Power.of(allOf(all, owner::isFlying) ? "Stop flying" : "Let all fly", "Fly by pressing jump twice, like in creative.", "fly"));
@@ -182,6 +185,16 @@ class OwnerMenus {
 				new Power("End round", "Whoever is ahead now wins.", "finish", "", true))));
 		}
 		groups.add(new Group("Message", "A message on everyone's screen and in chat.", List.of(Power.of("Show", "Shows what you typed above.", "say"))));
+		return groups;
+	}
+
+	/** The pranks, one page for each kind. */
+	private static List<Group> trolls(String about) {
+		List<Group> groups = new ArrayList<>();
+		for (String name : Trolls.GROUPS) {
+			List<Power> powers = Trolls.ALL.stream().filter(t -> t.group().equals(name)).map(t -> new Power(t.name(), t.help(), "troll", t.key(), false)).toList();
+			groups.add(new Group(name, about + " " + String.join(", ", powers.stream().map(Power::label).toList()) + ".", powers));
+		}
 		return groups;
 	}
 

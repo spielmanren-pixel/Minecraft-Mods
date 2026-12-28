@@ -34,6 +34,8 @@ final class EveryoneScreen extends PowersScreen {
 			rows.small(power(others.stream().allMatch(p -> p.glowing) ? "Stop all glowing" : "Glow all", "An outline everyone can see through walls.", "glow", null));
 			rows.small(power("Lightning", "A harmless bolt on everyone but you.", "lightning", null));
 			rows.small(power("Give what I hold", "Everyone gets a copy of the item in your hand.", "givehand", null));
+			rows.half(Button.builder(Component.literal("Troll everyone...").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), b -> minecraft.gui.setScreen(new TrollScreen(parent, this, null, "everyone")))
+				.width(HALF).tooltip(MatchpointScreen.tooltip("Jumpscares, fake creepers, glass cages, chicken rain and more, for everyone but you. All harmless.")).build());
 		}
 
 		rows.label("Everyone, you too");

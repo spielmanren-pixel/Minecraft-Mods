@@ -38,7 +38,7 @@ class Owner {
 	private static final Identifier SIZE = Matchpoint.id("owner_size");
 	private static final int LONGEST_MESSAGE = 100;
 	/** Meant for the others when nobody is named, so the owner doesn't freeze or launch themselves. */
-	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand");
+	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll");
 	/** How much bigger or smaller, by size: tiny, normal, giant. */
 	private static final double[] SCALES = {-0.5, 0, 1};
 	/** Effects the owner can turn on for someone until they turn them off. */
@@ -86,8 +86,12 @@ class Owner {
 	private String ownerName = "";
 	private Path file;
 
+	/** Harmless pranks, see {@link Trolls}. */
+	final Trolls trolls;
+
 	Owner(Game game) {
 		this.game = game;
+		this.trolls = new Trolls(game);
 	}
 
 	// Who the owner is
@@ -257,6 +261,7 @@ class Owner {
 			case "boost" -> (turn.boost() ? "Gave " + who + " " : "Took away the ") + BOOST_NAMES.getOrDefault(text, "").toLowerCase() + (turn.boost() ? "" : " of " + who);
 			case "swapme" -> "You swapped places with " + who;
 			case "lightning" -> "Lightning on " + who;
+			case "troll" -> Trolls.named(text) == null ? null : Trolls.named(text).name() + ": " + who;
 			case "givegear", "givehand" -> "Gave " + who + " the items";
 			default -> null;
 		};
@@ -384,6 +389,7 @@ class Owner {
 				player.level().addFreshEntity(bolt);
 			}
 			case "watch" -> watch(owner, player);
+			case "troll" -> trolls.play(player, text);
 			case "givegear" -> {
 				Loadout loadout;
 				try {
@@ -576,6 +582,7 @@ class Owner {
 
 	/** Coming back to life, a new round or changing game mode undoes these, so they are kept up. */
 	void tick() {
+		trolls.tick();
 		if (watched != null) keepWatching();
 		if (frozen.isEmpty() && flying.isEmpty() && glowing.isEmpty() && sizes.isEmpty() && boosts.isEmpty() || game.server.getTickCount() % 10 != 0) return;
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
@@ -592,6 +599,7 @@ class Owner {
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) if (frozen.remove(player.getUUID())) hold(player, false);
 		frozen.clear();
 		geared.clear();
+		trolls.undo(null);
 		if (watched != null) stopWatching();
 		// The game's speed doesn't outlast the round, so nobody is left in slow motion.
 		if (speed != 1) {
@@ -607,6 +615,7 @@ class Owner {
 		if (sizes.remove(player.getUUID()) != null) resize(player, 0);
 		glowing.remove(player.getUUID());
 		boosts.remove(player.getUUID());
+		trolls.undo(player.getUUID());
 		if (player.getUUID().equals(watched)) stopWatching();
 		if (isOwner(player) && watched != null) {
 			watched = null;

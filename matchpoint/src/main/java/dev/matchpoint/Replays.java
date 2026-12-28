@@ -129,6 +129,11 @@ public final class Replays {
 		int fightOrStart() {
 			return fight >= 0 ? fight : start;
 		}
+
+		/** A replay starts a moment before the fight, with the countdown. Gathering is still there to go back to. */
+		int watchFrom() {
+			return fight >= 0 ? Math.max(start, fight - 80) : start;
+		}
 	}
 
 	/** A whole match, or one round of one. */
@@ -153,6 +158,8 @@ public final class Replays {
 	private final Game game;
 	/** The match being played, or the last one. */
 	private Recording last;
+	/** The match before this one, kept until this one has had a fight worth watching. */
+	private Recording previous;
 	private boolean open;
 	private Round round;
 	private boolean tooMany;
@@ -171,6 +178,7 @@ public final class Replays {
 		// A round that began in the same moment the last one ended.
 		if (open && round != null && round.end < 0) round.end = last.length;
 		if (newMatch || last == null || !open) {
+			if (!open && last != null) previous = last;
 			last = new Recording();
 			last.when = System.currentTimeMillis();
 			last.dimension = dimension;
@@ -184,6 +192,11 @@ public final class Replays {
 		round.center = center;
 		round.start = last.length;
 		last.rounds.add(round);
+	}
+
+	/** The map was built somewhere else than where the round began, so the replay starts there. */
+	void arenaAt(BlockPos center) {
+		if (open && round != null && round.end < 0) round.center = center;
 	}
 
 	public boolean recording() {
@@ -237,12 +250,15 @@ public final class Replays {
 		last.length++;
 		if (matchOver && (round == null || round.end >= 0)) {
 			open = false;
-			// A match where nothing happened isn't worth keeping.
-			last.rounds.removeIf(r -> r.end - r.start < 20);
+			// A match that was stopped before anyone fought isn't worth keeping, and it doesn't replace the
+			// last real one either.
+			last.rounds.removeIf(r -> r.fight < 0 || r.end - r.fight < 20);
 			if (last.rounds.isEmpty()) {
-				last = null;
+				last = previous;
+				previous = null;
 				return;
 			}
+			previous = null;
 			// Only the owner can show it, so only the owner hears about it.
 			Component offer = Component.literal("The match was recorded. ").withStyle(ChatFormatting.GRAY)
 				.append(Component.literal("[Watch it again]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true)
@@ -453,7 +469,43 @@ public final class Replays {
 			player.setGameMode(before.mode());
 		}
 
+		/**
+		 * Items, arrows and the like lying around now aren't part of the replay. Next to the blocks of back then
+		 * they would float in the air, so watchers don't see them until it's over.
+		 */
+		final Map<Integer, net.minecraft.world.entity.Entity> loose = new HashMap<>();
+
+		void hideLoose() {
+			for (ServerPlayer p : watchers()) {
+				if (p.level() != level) continue;
+				var near = level.getEntities((net.minecraft.world.entity.Entity) null, p.getBoundingBox().inflate(160), Playback::isLoose);
+				if (near.isEmpty()) continue;
+				int[] ids = new int[near.size()];
+				for (int i = 0; i < ids.length; i++) {
+					ids[i] = near.get(i).getId();
+					loose.put(ids[i], near.get(i));
+				}
+				p.connection.send(new ClientboundRemoveEntitiesPacket(ids));
+			}
+		}
+
+		static boolean isLoose(net.minecraft.world.entity.Entity e) {
+			return e instanceof net.minecraft.world.entity.item.ItemEntity || e instanceof net.minecraft.world.entity.projectile.Projectile
+				|| e instanceof net.minecraft.world.entity.ExperienceOrb || e instanceof net.minecraft.world.entity.item.PrimedTnt;
+		}
+
+		/** What was hidden comes back, where it is now. */
+		void showLoose(ServerPlayer p) {
+			for (net.minecraft.world.entity.Entity e : loose.values()) {
+				if (!e.isAlive() || e.level() != p.level() || e.distanceToSqr(p) > 160 * 160) continue;
+				p.connection.send(new ClientboundAddEntityPacket(e.getId(), e.getUUID(), e.getX(), e.getY(), e.getZ(), e.getXRot(), e.getYRot(), e.getType(), 0, e.getDeltaMovement(), e.getYRot()));
+				List<SynchedEntityData.DataValue<?>> data = e.getEntityData().getNonDefaultValues();
+				if (data != null) p.connection.send(new ClientboundSetEntityDataPacket(e.getId(), data));
+			}
+		}
+
 		void end() {
+			for (ServerPlayer p : watchers()) showLoose(p);
 			for (ServerPlayer p : watchers()) {
 				if (p.level() == level) for (long key : view.keySet()) {
 					BlockPos pos = BlockPos.of(key);
@@ -475,7 +527,7 @@ public final class Replays {
 			for (UUID id : Set.copyOf(shown)) hide(id);
 			roundIndex = Math.clamp(index, 0, rec.rounds.size() - 1);
 			Round r = round();
-			seek(fromStart ? r.start : r.fightOrStart());
+			seek(fromStart ? r.start : r.watchFrom());
 			paused = false;
 			for (ServerPlayer p : watchers()) {
 				if (p.distanceToSqr(Vec3.atCenterOf(r.center)) <= 128 * 128 && p.level() == level) continue;
@@ -580,10 +632,11 @@ public final class Replays {
 				if (ticks < 10 || ticks < SETTLE * 4 && !ready) return;
 				started = true;
 				loading.clear();
-				goToRound(0, true);
+				goToRound(0, false);
 				return;
 			}
 			if (ticks % 2 == 0) watchChunks();
+			if (ticks % 10 == 0) hideLoose();
 			for (Map.Entry<UUID, Integer> e : List.copyOf(loading.entrySet())) {
 				ServerPlayer arriving = game.server.getPlayerList().getPlayer(e.getKey());
 				boolean ready = arriving != null && arriving.level() == level && Game.hasChunk(arriving, arriving.getBlockX() >> 4, arriving.getBlockZ() >> 4);
@@ -788,11 +841,11 @@ public final class Replays {
 			// Someone in a hurry: show it now.
 			if (!p.started && !Set.of("", "close", "watch", "open", "menu").contains(what)) {
 				p.started = true;
-				p.goToRound(0, true);
+				p.goToRound(0, false);
 			}
 			switch (what) {
 				case "pause" -> {
-					if (p.paused && p.cursor >= p.round().end - 1) p.seek(p.round().start);
+					if (p.paused && p.cursor >= p.round().end - 1) p.seek(p.round().watchFrom());
 					p.paused = !p.paused;
 				}
 				case "slower" -> p.speed = Math.max(0, p.speed - 1);
@@ -802,7 +855,7 @@ public final class Replays {
 				case "fight" -> p.seek(p.round().fightOrStart());
 				case "restart" -> p.seek(p.round().start);
 				case "round" -> {
-					if (parts.length > 2) p.goToRound(Menus.number(parts[2]), true);
+					if (parts.length > 2) p.goToRound(Menus.number(parts[2]), false);
 				}
 				case "saveround" -> problem = save(owner, true);
 				case "stop" -> {
