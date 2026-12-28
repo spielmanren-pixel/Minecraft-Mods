@@ -95,7 +95,8 @@ public class MatchpointClient implements ClientModInitializer {
 			}
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu)) addButton(client, pause);
+			// Everyone on a Matchpoint server gets the button: the panel, the menu, or at least their own page.
+			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu || ClientPlayNetworking.canSend(Net.Action.TYPE))) addButton(client, pause);
 		});
 	}
 
@@ -164,10 +165,10 @@ public class MatchpointClient implements ClientModInitializer {
 				return;
 			}
 			client.gui.setScreen(null);
-			send(state.allowed && state.replaying ? "replay" : "menu", "");
+			send(state.allowed && state.replaying ? "replay" : state.allowed || state.menu ? "menu" : "me", "");
 		}, true)
 			.width(20).sprite(Matchpoint.id("icon"), 16, 16).build();
-		button.setTooltip(Tooltip.create(Component.literal(state.allowed ? state.replaying ? "Matchpoint: the replay controls" : "Matchpoint: set up a round" : "Matchpoint: the menu the owner shares with you")));
+		button.setTooltip(Tooltip.create(Component.literal(state.allowed ? state.replaying ? "Matchpoint: the replay controls" : "Matchpoint: set up a round" : state.menu ? "Matchpoint: the menu the owner shares with you" : "Matchpoint: your own page")));
 		if (options != null) button.setPosition(options.getX() - 24, options.getY());
 		else button.setPosition(4, 4);
 		widgets.add(button);

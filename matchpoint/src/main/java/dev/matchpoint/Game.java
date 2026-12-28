@@ -758,9 +758,20 @@ public class Game {
 	 */
 	public boolean chatToTeam(ServerPlayer player, String text) {
 		Contestant c = contestants.get(player.getUUID());
-		if (!settings.teamChatDefault || !phase.running() || settings.teams == 0 || c == null || c.team < 0 || text.startsWith("!")) return false;
+		if (!(settings.teamChatDefault || teamChatOn.contains(player.getUUID())) || !phase.running() || settings.teams == 0 || c == null || c.team < 0 || text.startsWith("!")) return false;
 		teamChat(player, text);
 		return true;
+	}
+
+	/** Who turned team chat on for themselves with /t. */
+	private final Set<UUID> teamChatOn = new HashSet<>();
+
+	/** For /t on its own: chat goes to your team until you type /t again. */
+	public String toggleTeamChat(ServerPlayer player) {
+		boolean on = teamChatOn.add(player.getUUID());
+		if (!on) teamChatOn.remove(player.getUUID());
+		player.sendSystemMessage(Component.literal(on ? "Your chat goes to your team now. Start with ! to talk to everyone, or type /t again to stop." : "Your chat goes to everyone again.").withStyle(ChatFormatting.GRAY));
+		return null;
 	}
 
 	/** Health as hearts, to the half: "3.5". */
@@ -2332,7 +2343,8 @@ public class Game {
 	private void showTabInfo(String time) {
 		long in = contestants.values().stream().filter(c -> c.lives > 0).count();
 		Component header = Component.literal("Matchpoint").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-			.append(Component.literal("\n" + (matchRunning ? match.label() + "  -  " : "") + settings.goal.label + (settings.map == ArenaMap.VOTE ? ", map vote" : " on " + settings.map.label)).withStyle(ChatFormatting.AQUA));
+			.append(Component.literal("\n" + (matchRunning ? match.label() + "  -  " : "") + settings.goal.label + (settings.map == ArenaMap.VOTE ? ", map vote" : " on " + settings.map.label)).withStyle(ChatFormatting.AQUA))
+			.append(Component.literal(phase == Phase.FIGHT && !twists.title().isEmpty() ? "\n" + twists.title() : "").withStyle(ChatFormatting.LIGHT_PURPLE));
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			Contestant c = contestants.get(p.getUUID());
 			String you = c == null ? "You're watching" : phase == Phase.GATHER ? c.ready ? "You're ready" : "Not ready yet: /ready when you are" : phase != Phase.FIGHT ? "Get ready" : c.lives <= 0 ? "You're out"
@@ -2860,7 +2872,7 @@ public class Game {
 		new String[] {"/mp join", "ask the owner to let you play in this round"},
 		new String[] {"/mp go", "owner: start, or stop, pause, more, skip"},
 		new String[] {"/ready", "when you're done gathering, or for the next round"},
-		new String[] {"/t ", "talk to just your team"},
+		new String[] {"/t ", "talk to just your team (/t alone switches your chat to your team)"},
 		new String[] {"/here", "show your team where you are"},
 		new String[] {"/watch", "once you're out: who you can follow (/watch next switches)"},
 		new String[] {"/bet ", "guess who wins"},

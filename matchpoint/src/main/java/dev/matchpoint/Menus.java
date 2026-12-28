@@ -261,8 +261,8 @@ public class Menus {
 		}
 		if (shared == null || !mayOpen(player)) {
 			String owner = game.ownerName();
-			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner tab.").withStyle(ChatFormatting.GRAY));
-			close(player);
+			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner tab. Your own page is open instead.").withStyle(ChatFormatting.GRAY));
+			me(player, new String[] {"me"});
 			return;
 		}
 		main(player, null);
