@@ -115,7 +115,8 @@ public final class TestWorld {
 
 	static AbstractWidget find(ContainerEventHandler parent, String label) {
 		for (GuiEventListener child : parent.children()) {
-			if (child instanceof AbstractWidget widget && widget.getMessage().getString().equals(label)) return widget;
+			// A tab with changed settings carries a dot after its name.
+			if (child instanceof AbstractWidget widget && (widget.getMessage().getString().equals(label) || widget.getMessage().getString().equals(label + " \u2022"))) return widget;
 			if (child instanceof ContainerEventHandler inner && find(inner, label) instanceof AbstractWidget found) return found;
 		}
 		return null;
