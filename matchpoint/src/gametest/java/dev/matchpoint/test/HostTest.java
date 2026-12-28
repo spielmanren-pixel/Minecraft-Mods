@@ -202,7 +202,7 @@ public class HostTest implements FabricClientGameTest {
 			bad.putBoolean("askFirst", true);
 			bad.putBoolean("startersStop", false);
 			bad.putFloat("healOnKill", Float.NaN);
-			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0", "me", "me:nothing", "me:next", "me:free", "me:ready", "me:again", "save:0:me")) one.visit(to);
+			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0", "me", "me:nothing", "me:next", "me:free", "me:ready", "me:again", "save:0:me", "resettab:0", "resettab:x", "sureresettab:99", "me:round", "me:here")) one.visit(to);
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(bad)));
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.empty()));
 		});

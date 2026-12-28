@@ -2363,7 +2363,7 @@ public class Game {
 		}).toList();
 		String shown = String.join(", ", names.subList(0, Math.min(30, names.size()))) + (names.size() > 30 ? " and " + (names.size() - 30) + " more" : "");
 		return Optional.of(Component.literal(ban ? names.size() + (names.size() == 1 ? " item is" : " items are") + " banned this round " : "Only " + names.size() + (names.size() == 1 ? " item is" : " items are") + " allowed this round ").withStyle(ChatFormatting.GRAY)
-			.append(Component.literal("[Which?]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(shown)))))));
+			.append(Component.literal("[Which?]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(shown))))));
 	}
 
 	/** One line on how a goal works. */

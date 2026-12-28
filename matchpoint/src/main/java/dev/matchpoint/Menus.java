@@ -336,6 +336,17 @@ public class Menus {
 				if (parts.length == 2 && Set.of("more", "pause").contains(parts[1])) main(player, null);
 				else close(player);
 			}
+			case "resettab", "sureresettab" -> {
+				int p = parts.length > 1 ? number(parts[1]) : -1;
+				if (!mayChange(player) || p < 0 || p >= Options.SHARED.size()) main(player, null);
+				else if (parts[0].equals("sureresettab")) {
+					resetTab(player, p);
+					tab(player, p, "Everything on this tab is back to how it starts");
+				} else {
+					show(player, "Matchpoint: Reset this tab?", List.of(text("Every setting on the " + Options.SHARED.get(p).title() + " tab goes back to how it starts.", ChatFormatting.WHITE)), List.of(),
+						List.of(action(Component.literal("Yes, reset it").withStyle(ChatFormatting.RED), null, BUTTON, "sureresettab:" + p)), action("Back", null, "tab:" + p));
+				}
+			}
 			case "tab", "help", "twists", "settwists", "pick", "choose" -> {
 				int p = parts.length > 1 ? number(parts[1]) : -1;
 				if (!mayChange(player)) main(player, "You can start games, but not change the settings.");
@@ -394,6 +405,24 @@ public class Menus {
 		}
 		changed(player, before, after);
 		return problem;
+	}
+
+	/** Every simple setting on this tab back to how it starts, the same as Reset this tab in the panel. */
+	private void resetTab(ServerPlayer player, int p) {
+		Settings before = settingsOf(player);
+		Settings after = before.copy();
+		Settings start = new Settings();
+		for (Section section : Options.SHARED.get(p).sections()) {
+			for (Option option : section.options()) {
+				if (!(option instanceof Options.Toggle || option instanceof Options.Number || option instanceof Options.Choice<?>)) continue;
+				try {
+					option.write(after, option.read(start));
+				} catch (RuntimeException | AssertionError e) {
+					Matchpoint.LOGGER.debug("Could not reset {}", option.key, e);
+				}
+			}
+		}
+		changed(player, before, after);
 	}
 
 	private static <T> void choose(Options.Choice<T> choice, Settings settings, int index) {
@@ -763,6 +792,7 @@ public class Menus {
 		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), YOU_HELP, BUTTON, save + "me"));
 		actions.addAll(extras);
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
+		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this tab", "Puts every setting on this tab back to how it starts. Asks first.", save + "resettab:" + p));
 		controls(player, save, actions);
 		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "More settings can appear after this.", BUTTON, save + "tab:" + p));
 		// The title says which tab this is, like the highlighted tab in the owner's panel.
