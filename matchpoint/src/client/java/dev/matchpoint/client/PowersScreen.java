@@ -68,7 +68,7 @@ abstract class PowersScreen extends Screen {
 			return;
 		}
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
-		if (!showing().equals(shown) && !typing()) {
+		if (!showing().equals(shown) && !typing() && !MatchpointScreen.armed()) {
 			double at = scroll.getScrollAmount();
 			rebuildWidgets();
 			scroll.setScrollAmount(at);

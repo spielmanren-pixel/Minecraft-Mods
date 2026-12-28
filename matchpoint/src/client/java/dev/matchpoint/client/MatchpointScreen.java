@@ -838,11 +838,20 @@ public class MatchpointScreen extends Screen {
 		return Button.builder(Component.literal(label), b -> {
 			if (!b.getMessage().getString().equals("Sure?")) {
 				b.setMessage(Component.literal("Sure?").withStyle(ChatFormatting.RED));
+				armedUntil = System.currentTimeMillis() + 4000;
 				return;
 			}
+			armedUntil = 0;
 			action.run();
 			b.setMessage(Component.literal(label));
 		}).width(width).tooltip(tooltip(help)).build();
+	}
+
+	/** Until then a "Sure?" waits for its second click, and redrawing the screen would take it away. */
+	private static long armedUntil;
+
+	static boolean armed() {
+		return System.currentTimeMillis() < armedUntil;
 	}
 
 	static Tooltip tooltip(String text) {
@@ -909,9 +918,11 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** Everything the pages show that can change by itself. */
-	private static String nowShowing() {
+	private String nowShowing() {
 		State state = MatchpointClient.state;
-		return state.players.toString() + state.records + (state.phase == Phase.FIGHT);
+		// The owner tab also shows everyone's health and kills, so keep those fresh there.
+		String about = tabBar != null && selectedTab() == OWNER_TAB ? state.players.stream().map(p -> p.about).toList().toString() : "";
+		return state.players.toString() + about + state.records + (state.phase == Phase.FIGHT);
 	}
 
 	/** Whether keys go into a text box now. */
@@ -934,7 +945,7 @@ public class MatchpointScreen extends Screen {
 	public void tick() {
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
 		if (selectedTab() >= PLAYERS_TAB && !nowShowing().equals(shownFor)) refreshSoon();
-		if (refreshWanted && !mouseDown && !typing()) refresh();
+		if (refreshWanted && !mouseDown && !typing() && !armed()) refresh();
 		updateFooter();
 	}
 
