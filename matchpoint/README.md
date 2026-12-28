@@ -39,7 +39,7 @@ On a dedicated server, put both jars on the server. The first operator who joins
 
 Details only show up once you turn on what they belong to. Hover over any setting for an explanation, and right-click a slider to type an exact number. Your settings are remembered.
 
-A saved setup or copied text holds every single choice in every tab, loadouts included.
+A saved setup or copied text holds every single choice in every tab, loadouts included. Your first three setups have a button on the Play tab. All of them, and copying or pasting a setup as text, are behind **Save, copy or paste setups...**.
 
 ## The Owner tab
 
@@ -54,6 +54,7 @@ Only the owner sees or uses this, and the server refuses anyone else who tries, 
   - **Stop them from**: building, opening chests, using items, fighting, or chatting. It lasts until you allow it again, also after they leave or the server restarts.
   - **Their menu**: whether they can change settings or start games
   - **This round**: take them out or put them in, empty their items, kick
+- Every power you use shows a short green line above your hotbar, like "Froze Alex", so you know it worked.
 - **Everyone at once**: the same for everyone but you, stopping all friends from something, allowing everything again, a message on everyone's screen, and during a fight a supply drop, monsters, swapping places, sudden death, or ending the round.
 
 ## Fun with friends
@@ -61,7 +62,7 @@ Only the owner sees or uses this, and the server refuses anyone else who tries, 
 In **Players > Fun with friends**:
 
 - **Bets**: before the fight, everyone can guess who wins, also who's watching. Click a name in chat or type `/bet <name>`. Whoever guessed right gets a shout-out.
-- **Shout-outs**: first blood, revenge when you take out whoever took you out, and the best streak of the round.
+- **Shout-outs**: first blood, revenge when you take out whoever took you out, the best streak and the most damage of the round.
 - **Rematch vote**: after a round, everyone gets a **[Play again]** button in chat (or `/again`). Once everyone who plays has clicked it, the same game starts again, without anyone opening a menu.
 
 Always on:
@@ -69,7 +70,7 @@ Always on:
 - **Who got you**: when someone takes you out, you see who, with what, and how many hearts they had left.
 - **Team chat**: in a team round, `/t <message>` talks to just your team.
 - **You took out...**: a takedown shows on your screen with a ding that climbs with your streak.
-- **Where you ended up**: when everyone plays for themselves, each player hears their own place, also below the top eight.
+- **Your round**: after every round, each player gets one line with their kills, deaths, damage and best streak, and their place when everyone plays for themselves.
 - **You're out**: whoever is knocked out hears how many are still in and that they can fly around and watch.
 
 In **Players > Teams**, **Fair teams** spreads whoever wins most in this world over the teams, so the best players don't all end up together.
