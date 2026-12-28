@@ -577,6 +577,7 @@ public final class Options {
 			toggle("watcherNightVision", "Night vision for watchers", "Whoever is out or watching can see in the dark, and is brought back if they fly too far off."),
 			toggle("followKiller", "Watch who got you", "Once you're out, you see through the eyes of whoever got you for a moment. Sneak to fly free."),
 			toggle("explainGoal", "Explain the goal", "The first time a goal is played, everyone gets one line on how it works. /matchpoint how shows it again."),
+			toggle("tips", "A tip each round", "One short tip in chat before each round, about something handy that's easy to miss."),
 			toggle("bigMoments", "Big moments", "A title for the final two, and a word to whoever is the last one left on their team."),
 			toggle("safeTimer", "Safe timer", "After coming back, you see how long nothing can hurt you."),
 			toggle("killFeed", "Kill feed", "Who took out whom, as a short grey line in chat."),

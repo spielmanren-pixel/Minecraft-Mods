@@ -25,7 +25,7 @@ class FindScreen extends Screen {
 	private EditBox box;
 	private StringWidget none;
 
-	private record Found(int tab, String label, String where, String help) {
+	private record Found(int tab, String label, String value, String where, String help) {
 	}
 
 	FindScreen(MatchpointScreen parent) {
@@ -65,7 +65,13 @@ class FindScreen extends Screen {
 					if (option instanceof Options.Note) continue;
 					String label = option.label(s);
 					if (label == null || label.isBlank()) continue;
-					found.add(new Found(i, label, page.title() + " > " + section.title(), option.help()));
+					String value;
+					try {
+						value = option instanceof Options.Special ? "" : option.value(s);
+					} catch (RuntimeException e) {
+						value = "";
+					}
+					found.add(new Found(i, label, value == null ? "" : value, page.title() + " > " + section.title(), option.help()));
 				}
 			}
 		}
@@ -89,7 +95,7 @@ class FindScreen extends Screen {
 		int y = 52 + (matches.isEmpty() || matches.size() > room ? 14 : 0);
 		for (Found f : matches.subList(0, Math.min(matches.size(), room))) {
 			if (y + 20 > height - 32) break;
-			Component text = Component.literal(f.label()).append(Component.literal("  " + f.where()).withStyle(ChatFormatting.DARK_GRAY));
+			Component text = Component.literal(f.label() + (f.value().isEmpty() ? "" : ": ")).append(Component.literal(f.value()).withStyle(ChatFormatting.AQUA)).append(Component.literal("  " + f.where()).withStyle(ChatFormatting.DARK_GRAY));
 			Button button = Button.builder(text, b -> {
 				minecraft.gui.setScreen(parent);
 				parent.jumpTo(f.tab(), f.label());

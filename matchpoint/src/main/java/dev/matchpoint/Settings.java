@@ -757,6 +757,7 @@ public class Settings {
 	public boolean headsUp = true;
 	public boolean pointTheWay = true;
 	public boolean autoArmor = true;
+	public boolean tips = true;
 	public boolean naturalRegen = true;
 	public boolean hunger = true;
 	public boolean fallDamage = true;

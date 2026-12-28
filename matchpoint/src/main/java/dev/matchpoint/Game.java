@@ -670,6 +670,8 @@ public class Game {
 		UUID before = bets.put(player.getUUID(), on.id);
 		if (on.id.equals(before)) return null;
 		broadcast(Component.literal(player.getPlainTextName() + (on.id.equals(player.getUUID()) ? " bets on themselves" : " bets on " + on.name)).withStyle(ChatFormatting.GRAY));
+		ServerPlayer backed = player(on);
+		if (backed != null && backed != player) backed.sendOverlayMessage(Component.literal(player.getPlainTextName() + " is counting on you!").withStyle(ChatFormatting.LIGHT_PURPLE));
 		return null;
 	}
 
@@ -985,6 +987,7 @@ public class Game {
 				.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
 			soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.4f);
 		});
+		if (settings.tabInfo && clock % 20 == 0 && !voteOnly) showTabInfo((limit > 0 ? clockText(Math.max(0, left)) + " to " + (settings.gatherMode == Settings.GatherMode.LOADOUT ? "choose" : "gather") : "Gathering") + ", " + ready + "/" + online + " ready");
 		if (online > 0 && (ready == online || limit > 0 && left <= 0)) endGathering();
 	}
 
@@ -1117,6 +1120,11 @@ public class Game {
 		// A goal nobody has played here yet gets one line on how it works.
 		if (settings.explainGoal && explained.add(settings.goal)) broadcast(howToPlay(settings.goal));
 		if (settings.explainGoal) broadcast(Component.literal("This round: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(settings.summary()).withStyle(ChatFormatting.GRAY)));
+		if (settings.tips) {
+			int pick = random().nextInt(TIPS.size());
+			lastTip = pick == lastTip ? (pick + 1) % TIPS.size() : pick;
+			broadcast(Component.literal("Tip: ").withStyle(ChatFormatting.DARK_GREEN).append(Component.literal(TIPS.get(lastTip)).withStyle(ChatFormatting.DARK_GRAY)));
+		}
 		bar.setName(Component.literal((matchRunning ? match.label() : "Get ready") + "  -  " + settings.goal.label + " on " + settings.map.label));
 		bar.setColor(BossEvent.BossBarColor.YELLOW);
 		bar.setProgress(1);
@@ -2324,12 +2332,14 @@ public class Game {
 	private void showTabInfo(String time) {
 		long in = contestants.values().stream().filter(c -> c.lives > 0).count();
 		Component header = Component.literal("Matchpoint").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-			.append(Component.literal("\n" + (matchRunning ? match.label() + "  -  " : "") + settings.goal.label + " on " + settings.map.label).withStyle(ChatFormatting.AQUA));
+			.append(Component.literal("\n" + (matchRunning ? match.label() + "  -  " : "") + settings.goal.label + (settings.map == ArenaMap.VOTE ? ", map vote" : " on " + settings.map.label)).withStyle(ChatFormatting.AQUA));
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			Contestant c = contestants.get(p.getUUID());
-			String you = c == null ? "You're watching" : c.lives <= 0 ? "You're out" : c.kills + (c.kills == 1 ? " kill" : " kills") + (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
+			String you = c == null ? "You're watching" : phase == Phase.GATHER ? c.ready ? "You're ready" : "Not ready yet: /ready when you are" : phase != Phase.FIGHT ? "Get ready" : c.lives <= 0 ? "You're out"
+				: c.kills + (c.kills == 1 ? " kill" : " kills") + (c.assists > 0 ? ", " + c.assists + (c.assists == 1 ? " assist" : " assists") : "") + (c.streak >= 2 ? ", " + c.streak + " in a row" : "")
+				+ (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
 			long watching = server.getPlayerList().getPlayers().stream().filter(o -> o.isSpectator() && !contestants.containsKey(o.getUUID())).count();
-			Component footer = Component.literal(time + "  -  " + in + " still in" + (watching > 0 ? "  -  " + watching + " watching" : "")).withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
+			Component footer = Component.literal(time + (phase == Phase.FIGHT ? "  -  " + in + " still in" : "") + (watching > 0 ? "  -  " + watching + " watching" : "")).withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
 				.append(Component.literal("\n/mp me for your page").withStyle(ChatFormatting.DARK_GRAY));
 			p.connection.send(new net.minecraft.network.protocol.game.ClientboundTabListPacket(header, footer));
 			tabShown = true;
@@ -2822,6 +2832,25 @@ public class Game {
 	private final Map<UUID, String> lastLoadout = new HashMap<>();
 
 	/** What everyone can do, for /matchpoint help and once when someone joins. */
+	/** Small things worth knowing, one before each round. */
+	private static final List<String> TIPS = List.of(
+		"/mp me opens a page just for you: sounds, getting ready, watching, your records.",
+		"Once you're out, /watch next switches between the players who are still in.",
+		"/here shows your team where you are.",
+		"/mp round shows everyone's kills and damage so far.",
+		"In the panel, Ctrl+F finds any setting by a word.",
+		"In the panel, Ctrl+Z undoes your last change.",
+		"/quiet turns Matchpoint's sounds off just for you.",
+		"/bet <name> bets on who wins, until 15 seconds into the fight.",
+		"Between rounds of a match, /ready starts the next one sooner once everyone is.",
+		"/matchpoint how explains the goal being played.",
+		"Armor you pick up goes on by itself when that slot is empty.",
+		"Holding Tab shows the time, how many are still in, and how you're doing.",
+		"In Controls you can give your own page, \"ready\" and \"watch the next player\" a key.",
+		"/mp join asks the owner to let you into a round that's already going.",
+		"After a round, /again votes for a rematch.");
+	private int lastTip = -1;
+
 	/** Every command on a line of its own. A click puts it in the chat box, ready to send. */
 	private static final List<String[]> COMMANDS = List.of(
 		new String[] {"/mp", "opens the menu (K with the mod)"},
