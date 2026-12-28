@@ -508,8 +508,9 @@ public class HostTest implements FabricClientGameTest {
 		context.waitTicks(25);
 		check(shows(context, "Put in") && !shows(context, "Take out"), "A player's page only offers what makes sense now");
 		context.takeScreenshot("owner-powers");
+		// The page is long now, so all the way down to This round.
 		context.getInput().setCursorPos(420, 300);
-		context.getInput().scroll(-20);
+		context.getInput().scroll(-60);
 		context.waitTicks(3);
 		context.takeScreenshot("owner-powers-2");
 		click(context, "Put in");
