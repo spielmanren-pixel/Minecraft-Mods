@@ -315,6 +315,10 @@ public class PanelTest implements FabricClientGameTest {
 		check(shows(context, ItemGroups.OPERATOR_ITEMS.size() + 2 + " marked"), "One click bans totems and enchanted golden apples, and nothing else");
 		context.takeScreenshot("tab-items-banned");
 		click(context, "Clear");
+		check(shows(context, ItemGroups.OPERATOR_ITEMS.size() + 2 + " marked"), "Clear asks once more before the list is gone");
+		click(context, "Sure?");
+		context.waitTicks(2);
+		check(shows(context, ItemGroups.OPERATOR_ITEMS.size() + " marked"), "And then starts over");
 	}
 
 	private static void loadouts(ClientGameTestContext context, TestServerContext server) {

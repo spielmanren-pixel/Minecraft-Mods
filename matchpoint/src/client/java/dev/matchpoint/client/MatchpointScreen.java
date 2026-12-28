@@ -558,12 +558,13 @@ public class MatchpointScreen extends Screen {
 				selectedOnly = !selectedOnly;
 				updateGrid();
 			}).width(72).tooltip(tooltip("Click to show only marked items, or everything.")).build());
-			top.addChild(Button.builder(Component.literal("Clear"), b -> {
+			// A whole list is a lot of clicks to make again, so it asks once more.
+			top.addChild(sure("Clear", "Start over. Only operator items stay banned.", 48, () -> {
 				s().items.clear();
 				if (s().listMode == Settings.ListMode.BAN) s().items.addAll(ItemGroups.OPERATOR_ITEMS);
 				updateGrid();
 				updateFooter();
-			}).width(48).tooltip(tooltip("Start over. Only operator items stay banned.")).build());
+			}));
 			layout.addChild(top);
 
 			LinearLayout lists = LinearLayout.horizontal().spacing(4);
