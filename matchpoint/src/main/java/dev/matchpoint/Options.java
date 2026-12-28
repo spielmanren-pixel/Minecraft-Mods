@@ -500,6 +500,7 @@ public final class Options {
 			new Choice<>("teams", s -> "Teams", TEAMS, n -> n == 0 ? "Off" : n + " teams", n -> TEAMS_HELP).when(s -> !s.goal.noTeams()),
 			note("This goal needs teams, so there will be two.").when(s -> s.goal.needsTeams() && s.teams == 0),
 			toggle("friendlyFire", "Friendly fire", "Whether teammates can hurt each other.").when(s -> s.teamCount() > 0),
+			toggle("teamChatDefault", "Team chat by default", "What you type in chat goes to your team. Start with ! to talk to everyone.").when(s -> s.teamCount() > 0),
 			toggle("fairTeams", "Fair teams", "Whoever wins most in this world is spread over the teams, so no team stacks the best players. Choices above still count.").when(s -> s.teamCount() > 0),
 			toggle("newTeams", "New teams each round", "On: teams are mixed every round and everyone scores for themselves. Off: teams stay together and score together.").when(s -> s.teamCount() > 0 && s.matchMode != MatchMode.SINGLE)),
 		section("Health",

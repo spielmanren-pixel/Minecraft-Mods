@@ -851,6 +851,8 @@ public final class Replays {
 				case "slower" -> p.speed = Math.max(0, p.speed - 1);
 				case "faster" -> p.speed = Math.min(SPEEDS.length - 1, p.speed + 1);
 				case "back" -> p.seek((int) p.cursor - JUMP);
+				case "back30" -> p.seek((int) p.cursor - JUMP * 3);
+				case "forward30" -> p.seek((int) p.cursor + JUMP * 3);
 				case "forward" -> p.seek((int) p.cursor + JUMP);
 				case "fight" -> p.seek(p.round().fightOrStart());
 				case "restart" -> p.seek(p.round().start);
@@ -897,9 +899,11 @@ public final class Replays {
 		actions.add(Menus.action(Component.literal(p.paused ? "Play" : "Pause").withStyle(ChatFormatting.GREEN), null, Menus.BUTTON, "replay:pause"));
 		actions.add(Menus.action("Slower", null, "replay:slower"));
 		actions.add(Menus.action("Faster", null, "replay:faster"));
+		actions.add(Menus.action("Back 30 s", null, "replay:back30"));
 		actions.add(Menus.action("Back 10 s", null, "replay:back"));
 		actions.add(Menus.action(p.round().fight > p.round().start ? "To the fight" : "From the start", p.round().fight > p.round().start ? "Skips the gathering and the countdown." : null, p.round().fight > p.round().start ? "replay:fight" : "replay:restart"));
 		actions.add(Menus.action("Forward 10 s", null, "replay:forward"));
+		actions.add(Menus.action("Forward 30 s", null, "replay:forward30"));
 		// With one round there's nothing to switch to.
 		for (int i = 0; i < p.rec.rounds.size() && p.rec.rounds.size() > 1; i++) {
 			Round r = p.rec.rounds.get(i);

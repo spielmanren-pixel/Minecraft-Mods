@@ -735,6 +735,17 @@ public class Game {
 		return null;
 	}
 
+	/**
+	 * With team chat by default, a normal chat line goes to your team, and one that starts with ! goes to everyone.
+	 * Says whether the line was handled here.
+	 */
+	public boolean chatToTeam(ServerPlayer player, String text) {
+		Contestant c = contestants.get(player.getUUID());
+		if (!settings.teamChatDefault || !phase.running() || settings.teams == 0 || c == null || c.team < 0 || text.startsWith("!")) return false;
+		teamChat(player, text);
+		return true;
+	}
+
 	/** Health as hearts, to the half: "3.5". */
 	private static String halves(float health) {
 		int half = health > 0 ? Math.max(1, Math.round(health)) : 0;
@@ -1083,6 +1094,7 @@ public class Game {
 		showBoard();
 		// A goal nobody has played here yet gets one line on how it works.
 		if (settings.explainGoal && explained.add(settings.goal)) broadcast(howToPlay(settings.goal));
+		if (settings.explainGoal) broadcast(Component.literal("This round: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(settings.summary()).withStyle(ChatFormatting.GRAY)));
 		bar.setName(Component.literal((matchRunning ? match.label() : "Get ready") + "  -  " + settings.goal.label + " on " + settings.map.label));
 		bar.setColor(BossEvent.BossBarColor.YELLOW);
 		bar.setProgress(1);
@@ -1203,6 +1215,7 @@ public class Game {
 		}
 		hill = center;
 		setPhase(Phase.FIGHT);
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!contestants.containsKey(p.getUUID()) && p.isSpectator()) offerWatching(p);
 		if (settings.goal == Settings.Goal.INFECTION && contested) startInfection();
 		goals.start();
 	}
@@ -2231,6 +2244,7 @@ public class Game {
 	public void tellHow(ServerPlayer player) {
 		Settings.Goal goal = phase.running() ? settings.goal : menus.goalFor(player);
 		player.sendSystemMessage(goal == Settings.Goal.RANDOM ? Component.literal("Surprise me: a different goal every round, and everyone hears how it works when it starts.").withStyle(ChatFormatting.GRAY) : howToPlay(goal));
+		if (phase.running()) player.sendSystemMessage(Component.literal("This round: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(settings.summary()).withStyle(ChatFormatting.GRAY)));
 	}
 
 	/** Where someone died, so what they dropped can glow. */
@@ -2268,10 +2282,10 @@ public class Game {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (!p.isSpectator() || replays.playing()) continue;
 			// Right after being knocked out, the view goes to whoever did it for a moment.
-			Follow f = follow.get(p.getUUID());
-			if (f != null && clock >= f.at()) {
+			Follow pending = follow.get(p.getUUID());
+			if (pending != null && clock >= pending.at()) {
 				follow.remove(p.getUUID());
-				ServerPlayer killer = server.getPlayerList().getPlayer(f.who());
+				ServerPlayer killer = server.getPlayerList().getPlayer(pending.who());
 				if (killer != null && fighting.contains(killer) && p.getCamera() == p && watch(p, killer.getPlainTextName()) == null) {
 					p.sendOverlayMessage(Component.literal("Watching " + killer.getPlainTextName() + ", who got you. Sneak to fly free").withStyle(ChatFormatting.AQUA));
 					continue;
@@ -2740,6 +2754,8 @@ public class Game {
 		}
 		if (!phase.running()) return;
 		if (paused) {
+			// The title fades, so everyone keeps seeing why nothing moves.
+			if (server.getTickCount() % 40 == 0) server.getPlayerList().getPlayers().forEach(p -> p.sendOverlayMessage(Component.literal("Paused").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
 			// Nobody drifts off or falls while the game is paused.
 			eachContestant((c, p) -> {
 				Vec3 at = pausedAt.get(c.id);

@@ -17,6 +17,8 @@ class SettingSlider extends AbstractSliderButton {
 	private final Runnable onType;
 	/** A typed number can lie between two stops. */
 	private int now;
+	/** How it starts, for a middle click. */
+	private Integer normal;
 
 	SettingSlider(int width, List<Integer> stops, int now, IntFunction<String> text, IntConsumer onChange, Runnable onType) {
 		super(0, 0, width, 20, Component.empty(), 0);
@@ -60,8 +62,23 @@ class SettingSlider extends AbstractSliderButton {
 		return true;
 	}
 
+	SettingSlider normal(int value) {
+		normal = value;
+		return this;
+	}
+
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		// A middle click puts it back to how it starts.
+		if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE && normal != null && active && visible && isMouseOver(event.x(), event.y())) {
+			if (now != normal) {
+				now = normal;
+				value = at(nearest());
+				updateMessage();
+				onChange.accept(now);
+			}
+			return true;
+		}
 		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && active && visible && isMouseOver(event.x(), event.y())) {
 			onType.run();
 			return true;

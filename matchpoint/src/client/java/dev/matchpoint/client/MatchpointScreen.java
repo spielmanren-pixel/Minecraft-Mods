@@ -964,7 +964,8 @@ public class MatchpointScreen extends Screen {
 				onChange.accept(v);
 				refresh();
 			})));
-		slider.setTooltip(tooltip((help == null ? "" : help + "\n\n") + "Starts at: " + number.text(normal) + ". Right-click to type a number."));
+		slider.normal(normal);
+		slider.setTooltip(tooltip((help == null ? "" : help + "\n\n") + "Starts at: " + number.text(normal) + ". Right-click to type a number, middle-click to put it back."));
 		return slider;
 	}
 

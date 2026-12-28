@@ -36,6 +36,8 @@ public class MatchpointClient implements ClientModInitializer {
 	static final KeyMapping YOU = new KeyMapping("key.matchpoint.you", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
 	/** Once you're out: the next player to watch. */
 	static final KeyMapping NEXT = new KeyMapping("key.matchpoint.next", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
+	/** Done gathering, or ready for the next round. */
+	static final KeyMapping READY = new KeyMapping("key.matchpoint.ready", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
 	private static Settings settings;
 	static State state = new State();
 	/** The key was pressed before the server said who's the owner. */
@@ -63,6 +65,7 @@ public class MatchpointClient implements ClientModInitializer {
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		KeyMappingHelper.registerKeyMapping(YOU);
 		KeyMappingHelper.registerKeyMapping(NEXT);
+		KeyMappingHelper.registerKeyMapping(READY);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {
 				if (client.gui.screen() != null) continue;
@@ -79,6 +82,9 @@ public class MatchpointClient implements ClientModInitializer {
 			}
 			while (YOU.consumeClick()) {
 				if (client.gui.screen() == null && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("me", "");
+			}
+			while (READY.consumeClick()) {
+				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("ready");
 			}
 			while (NEXT.consumeClick()) {
 				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
