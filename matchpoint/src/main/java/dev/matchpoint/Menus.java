@@ -641,7 +641,10 @@ public class Menus {
 			}
 		}
 		if (message == null && what.equals("quiet")) message = Game.QUIET.contains(player.getUUID()) ? "Sounds are off for you" : "Sounds are on";
-		if (message == null && what.equals("ready") && c != null) message = c.ready ? "You're ready" : "You're not ready any more";
+		if (message == null && what.equals("ready") && c != null) {
+			boolean set = game.isBetweenRounds() ? game.readyForNext(c.id) : c.ready;
+			message = set ? "You're ready" : "You're not ready any more";
+		}
 		if (message == null && what.equals("again")) message = "You asked to play again";
 		List<DialogBody> body = new ArrayList<>();
 		if (message != null) body.add(text(message, ChatFormatting.GREEN));
@@ -650,6 +653,7 @@ public class Menus {
 		List<ActionButton> actions = new ArrayList<>();
 		boolean quiet = Game.QUIET.contains(player.getUUID());
 		actions.add(action(Component.literal("Sounds: ").append(Component.literal(quiet ? "Off" : "On").withStyle(quiet ? ChatFormatting.GRAY : ChatFormatting.GREEN)), "Matchpoint's own sounds, like the countdown and the heartbeat. Only for you.", BUTTON, "me:quiet"));
+		if (game.isBetweenRounds() && c != null) actions.add(action(Component.literal(game.readyForNext(c.id) ? "Not ready yet" : "Ready for the next round").withStyle(ChatFormatting.GREEN), "Once everyone is, the next round starts right away.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !player.isSpectator()) actions.add(action("Show my team where I am", "Your team gets your position in chat, and how far that is from each of them. /here does it too.", "me:here"));
 		if (player.isSpectator() && game.phase() == Phase.FIGHT) {

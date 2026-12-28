@@ -225,7 +225,8 @@ class Owner {
 		String text = json.has("text") && json.get("text").isJsonPrimitive() ? json.get("text").getAsString() : "";
 		// The last power once more, with the same player and text.
 		if (what.equals("again")) {
-			if (lastData != null) act(owner, lastData);
+			int i = text.matches("[0-2]") ? Integer.parseInt(text) : 0;
+			if (i < recent.size()) act(owner, recent.get(i)[0]);
 			return;
 		}
 		String world = switch (what) {
@@ -296,17 +297,21 @@ class Owner {
 
 	/** Powers that do the same thing again, not turn something off again. */
 	private static final Set<String> REPEATABLE = Set.of("bring", "goto", "heal", "launch", "life", "lightning", "troll", "givegear", "givehand", "swapme", "tell", "size");
-	/** The last power that can be done again, as it came, and what it did. */
-	private String lastData;
-	private String lastLabel = "";
+	/** The last three powers that can be done again, newest first: as they came, and what they did. */
+	private final List<String[]> recent = new ArrayList<>();
 
 	private void remember(String data, String label) {
-		lastData = data;
-		lastLabel = label;
+		recent.removeIf(r -> r[1].equals(label));
+		recent.addFirst(new String[] {data, label});
+		while (recent.size() > 3) recent.removeLast();
 	}
 
 	String lastLabel() {
-		return lastLabel;
+		return recent.isEmpty() ? "" : recent.getFirst()[1];
+	}
+
+	List<String> recentLabels() {
+		return recent.stream().map(r -> r[1]).toList();
 	}
 
 	private void one(ServerPlayer owner, ServerPlayer player, String what, String text, Turn turn) {

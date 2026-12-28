@@ -366,6 +366,7 @@ public class Game {
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
 			state.again = owner.lastLabel();
+			state.recent = owner.recentLabels();
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				Contestant c = contestants.get(p.getUUID());
 				State.PlayerInfo info = new State.PlayerInfo(p.getStringUUID(), p.getPlainTextName());
@@ -776,7 +777,12 @@ public class Game {
 		if (phase != Phase.GATHER || settings.map != ArenaMap.VOTE || c == null) return "There is nothing to vote on right now.";
 		if (number < 1 || number > ballot.size()) return "Choose a number from 1 to " + ballot.size() + ".";
 		ArenaMap map = ballot.get(number - 1);
-		if (votes.put(c.id, map) != map) broadcast(Component.literal(c.name + " votes for " + map.label).withStyle(ChatFormatting.GRAY));
+		if (votes.put(c.id, map) != map) {
+			// Everyone sees how it stands, most votes first.
+			String tally = String.join(", ", ballot.stream().filter(m -> votes.containsValue(m)).sorted(Comparator.comparingLong((ArenaMap m) -> -votes.values().stream().filter(v -> v == m).count()))
+				.map(m -> m.label + " " + votes.values().stream().filter(v -> v == m).count()).toList());
+			broadcast(Component.literal(c.name + " votes for " + map.label).withStyle(ChatFormatting.GRAY).append(Component.literal("  (" + tally + ")").withStyle(ChatFormatting.DARK_GRAY)));
+		}
 		if (voteOnly) {
 			c.ready = true;
 			showBoard();
@@ -927,7 +933,9 @@ public class Game {
 			if (voteOnly) return;
 			enforce(p, true);
 			if (settings.gatherMode == Settings.GatherMode.ITEM_LIMIT && clock % 40 == 20) {
-				p.sendOverlayMessage(Component.literal(ItemRules.usedSlots(p) + " / " + settings.itemSlots + " items"));
+				int used = ItemRules.usedSlots(p);
+				p.sendOverlayMessage(Component.literal(used + " / " + settings.itemSlots + " items" + (used == settings.itemSlots ? "  -  full" : used > settings.itemSlots ? "  -  too many, put some back" : ""))
+					.withStyle(used > settings.itemSlots ? ChatFormatting.RED : used == settings.itemSlots ? ChatFormatting.GOLD : ChatFormatting.WHITE));
 			}
 		});
 		long online = contestants.values().stream().filter(c -> player(c) != null).count();
@@ -955,6 +963,14 @@ public class Game {
 
 	public String markReady(ServerPlayer player) {
 		Contestant c = contestants.get(player.getUUID());
+		if (isBetweenRounds() && c != null) {
+			boolean now = breakReady.add(c.id);
+			if (!now) breakReady.remove(c.id);
+			long here = contestants.values().stream().filter(o -> player(o) != null).count();
+			long set = contestants.values().stream().filter(o -> player(o) != null && breakReady.contains(o.id)).count();
+			broadcast(Component.literal(c.name + (now ? " is ready for the next round" : " isn't ready yet") + " (" + set + "/" + here + ")").withStyle(now ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+			return null;
+		}
 		if (phase != Phase.GATHER || c == null) return "There is nothing to get ready for right now.";
 		c.ready = !c.ready;
 		broadcast(Component.literal(c.name + (c.ready ? " is ready" : " is no longer ready")).withStyle(c.ready ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
@@ -1067,7 +1083,7 @@ public class Game {
 		showBoard();
 		// A goal nobody has played here yet gets one line on how it works.
 		if (settings.explainGoal && explained.add(settings.goal)) broadcast(howToPlay(settings.goal));
-		bar.setName(Component.literal(matchRunning ? match.label() : "Get ready"));
+		bar.setName(Component.literal((matchRunning ? match.label() : "Get ready") + "  -  " + settings.goal.label + " on " + settings.map.label));
 		bar.setColor(BossEvent.BossBarColor.YELLOW);
 		bar.setProgress(1);
 	}
@@ -1665,9 +1681,23 @@ public class Game {
 			slot = supplies.size() > 6 ? slot + 1 : slot + 4;
 		}
 		level.sendParticles(ParticleTypes.END_ROD, supplyChest.getX() + 0.5, supplyChest.getY() + 8, supplyChest.getZ() + 0.5, 150, 0.1, 5, 0.1, 0);
-		broadcast(Component.literal(settings.supplyAnywhere ? "Supply drop!" : "Supply drop in the middle!").withStyle(ChatFormatting.AQUA)
-			.append(Component.literal("  (" + supplyChest.getX() + ", " + supplyChest.getY() + ", " + supplyChest.getZ() + ")").withStyle(ChatFormatting.GRAY)));
+		BlockPos at = supplyChest;
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			String where = p.level() == level ? "  " + Math.round(Math.sqrt(p.distanceToSqr(Vec3.atCenterOf(at)))) + " blocks " + direction(p.position(), Vec3.atCenterOf(at)) : "";
+			p.sendSystemMessage(Component.literal(settings.supplyAnywhere ? "Supply drop!" : "Supply drop in the middle!").withStyle(ChatFormatting.AQUA)
+				.append(Component.literal(where + "  (" + at.getX() + ", " + at.getY() + ", " + at.getZ() + ")").withStyle(ChatFormatting.GRAY)));
+		}
 		sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f);
+	}
+
+	/** Which way something is, the way a map says it: north, south-east and so on. */
+	static String direction(Vec3 from, Vec3 to) {
+		double dx = to.x - from.x, dz = to.z - from.z;
+		if (dx * dx + dz * dz < 9) return "right here";
+		String[] names = {"south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"};
+		double angle = Math.toDegrees(Math.atan2(-dx, dz));
+		int i = (int) Math.floorMod(Math.round(angle / 45), 8);
+		return names[i];
 	}
 
 	/** Somewhere random with solid ground, inside the border. */
@@ -1882,7 +1912,13 @@ public class Game {
 		sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
 		showBoard();
 		if (!contested) matchRunning = false;
-		if (matchRunning) nextRoundIn = settings.breakSeconds * 20;
+		if (matchRunning) {
+			nextRoundIn = settings.breakSeconds * 20;
+			breakReady.clear();
+			if (settings.breakSeconds > 5) eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Next round in " + Settings.duration(settings.breakSeconds) + ". ").withStyle(ChatFormatting.GRAY)
+				.append(Component.literal("[I'm ready]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready"))))
+				.append(Component.literal(" Once everyone is, it starts right away.").withStyle(ChatFormatting.GRAY))));
+		}
 		else if (contested && settings.rematch) offerRematch();
 		endRound();
 	}
@@ -1913,8 +1949,15 @@ public class Game {
 	}
 
 	private void tickBetweenRounds() {
+		// Once everyone says they're ready, the break is cut short.
+		long here = contestants.values().stream().filter(c -> player(c) != null).count();
+		long set = contestants.values().stream().filter(c -> player(c) != null && breakReady.contains(c.id)).count();
+		if (here > 0 && set == here && nextRoundIn > 60) {
+			nextRoundIn = 60;
+			broadcast(Component.literal("Everyone's ready. Next round in 3 seconds!").withStyle(ChatFormatting.GREEN));
+		}
 		if (nextRoundIn % 20 == 0) {
-			bar.setName(Component.literal("Next round in " + clockText(nextRoundIn)));
+			bar.setName(Component.literal("Next round in " + clockText(nextRoundIn) + (set > 0 ? "  (" + set + "/" + here + " ready)" : "")));
 			bar.setProgress(Math.clamp((float) nextRoundIn / (settings.breakSeconds * 20), 0f, 1f));
 		}
 		if (--nextRoundIn > 0) return;
@@ -2093,6 +2136,7 @@ public class Game {
 			broadcast(Component.literal(c.name + " is out!").withStyle(ChatFormatting.RED).append(settings.killFeed && killerName != null ? Component.literal("  " + killerName + " got them").withStyle(ChatFormatting.GRAY) : Component.empty()));
 			long left = contestants.values().stream().filter(o -> o.lives > 0).count();
 			player.sendSystemMessage(Component.literal("You're out. You can fly around and watch the rest" + (left > 1 ? ", " + left + " are still in." : ".")).withStyle(ChatFormatting.GRAY));
+			if (settings.followKiller && player.getKillCredit() instanceof ServerPlayer killer && killer != player) follow.put(c.id, new Follow(killer.getUUID(), clock + 30));
 			offerWatching(player);
 			if (c.king) broadcast(Component.literal("The " + TEAM_NAMES.get(c.team) + " king has fallen! Their team won't come back any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 			if (settings.bigMoments) bigMoment(c);
@@ -2223,11 +2267,27 @@ public class Game {
 		});
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (!p.isSpectator() || replays.playing()) continue;
+			// Right after being knocked out, the view goes to whoever did it for a moment.
+			Follow f = follow.get(p.getUUID());
+			if (f != null && clock >= f.at()) {
+				follow.remove(p.getUUID());
+				ServerPlayer killer = server.getPlayerList().getPlayer(f.who());
+				if (killer != null && fighting.contains(killer) && p.getCamera() == p && watch(p, killer.getPlainTextName()) == null) {
+					p.sendOverlayMessage(Component.literal("Watching " + killer.getPlainTextName() + ", who got you. Sneak to fly free").withStyle(ChatFormatting.AQUA));
+					continue;
+				}
+			}
 			boolean ownerWatching = p.getUUID().equals(owner.watchedBy());
 			if (p.getCamera() instanceof ServerPlayer seen && seen != p && !ownerWatching && (!seen.isAlive() || seen.isSpectator() || !fighting.contains(seen))) {
 				ServerPlayer next = fighting.stream().filter(f -> f != p).findFirst().orElse(null);
 				p.setCamera(next == null ? p : next);
 				if (next != null) p.sendOverlayMessage(Component.literal("Now watching " + next.getPlainTextName() + "  -  /watch next to switch").withStyle(ChatFormatting.AQUA));
+			} else if (p.getCamera() instanceof ServerPlayer seen && seen != p && clock % 40 == 0) {
+				// How the one you watch is doing, now and then.
+				Contestant sc = contestants.get(seen.getUUID());
+				p.sendOverlayMessage(Component.literal("Watching " + seen.getPlainTextName() + "  ").withStyle(ChatFormatting.AQUA)
+					.append(Component.literal("\u2764 " + halves(seen.getHealth())).withStyle(ChatFormatting.RED))
+					.append(Component.literal(sc == null ? "" : "  " + sc.kills + (sc.kills == 1 ? " kill" : " kills")).withStyle(ChatFormatting.GRAY)));
 			}
 			if (!settings.watcherNightVision) continue;
 			if (clock % 100 == 0) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false));
@@ -2256,6 +2316,15 @@ public class Game {
 			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch next"))
 			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Switch to the next player. /watch next does the same.")))));
 		player.sendSystemMessage(line);
+	}
+
+	boolean readyForNext(UUID id) {
+		return breakReady.contains(id);
+	}
+
+	/** Who's in the round, for typing a name after /watch or /bet. */
+	public List<String> playingNames() {
+		return contestants.values().stream().filter(c -> phase != Phase.FIGHT || c.lives > 0).map(c -> c.name).toList();
 	}
 
 	/** For /watch on its own: everyone still in, to click. */
@@ -2531,6 +2600,13 @@ public class Game {
 	private final Set<Settings.Goal> explained = java.util.EnumSet.noneOf(Settings.Goal.class);
 	/** Who already got the button to get ready this time. */
 	private final Set<UUID> nudged = new HashSet<>();
+	/** Who to watch after being knocked out, and from when. */
+	private record Follow(UUID who, int at) {
+	}
+
+	private final Map<UUID, Follow> follow = new HashMap<>();
+	/** Who is ready for the next round of a match. */
+	private final Set<UUID> breakReady = new HashSet<>();
 	/** The loadout each player picked last, offered first next time and used when they don't pick. */
 	private final Map<UUID, String> lastLoadout = new HashMap<>();
 

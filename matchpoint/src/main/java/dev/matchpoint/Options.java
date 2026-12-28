@@ -566,6 +566,7 @@ public final class Options {
 			toggle("glowDrops", "Find dropped items", "What someone drops when they die glows for 30 seconds, so it's easy to find."),
 			toggle("hitInfo", "Hit info", "After a hit, the attacker sees how much it did and how many hearts are left."),
 			toggle("watcherNightVision", "Night vision for watchers", "Whoever is out or watching can see in the dark, and is brought back if they fly too far off."),
+			toggle("followKiller", "Watch who got you", "Once you're out, you see through the eyes of whoever got you for a moment. Sneak to fly free."),
 			toggle("explainGoal", "Explain the goal", "The first time a goal is played, everyone gets one line on how it works. /matchpoint how shows it again."),
 			toggle("bigMoments", "Big moments", "A title for the final two, and a word to whoever is the last one left on their team."),
 			toggle("safeTimer", "Safe timer", "After coming back, you see how long nothing can hurt you."),

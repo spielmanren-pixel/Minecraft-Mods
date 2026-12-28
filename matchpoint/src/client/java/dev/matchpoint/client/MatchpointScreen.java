@@ -65,7 +65,8 @@ public class MatchpointScreen extends Screen {
 	private final Screen parent;
 	private final TabManager tabs = new TabManager(this::addRenderableWidget, this::removeWidget);
 	private MenuTabBar tabBar;
-	private int selectedTab;
+	/** Kept between openings, so the panel opens where you left it. */
+	private static int selectedTab;
 	private int ticks;
 	private String shownFor = "";
 	private boolean refreshWanted;
@@ -99,6 +100,7 @@ public class MatchpointScreen extends Screen {
 	protected void init() {
 		MatchpointClient.send("state", "");
 		visible = Options.visible(s());
+		dotsShown = dots();
 		MenuTabBar.Builder bar = MenuTabBar.builder(tabs, width);
 		// A friend's panel is the owner's, without the Owner tab. The server checks every change again.
 		boolean friend = MatchpointClient.friendMode();
@@ -106,7 +108,8 @@ public class MatchpointScreen extends Screen {
 			// Only the owner ever gets the Owner tab, whatever the server said before.
 			if (!MatchpointClient.state.allowed && i == OWNER_TAB) continue;
 			Options.Page page = Options.PAGES.get(i);
-			bar.addTab(Component.literal(page.title()), i != ITEMS_TAB ? page(page) : loadoutsShown && !friend ? new LoadoutsTab() : new BannedTab());
+			// A dot on every tab where something isn't how it starts, so it's easy to see what's been changed.
+			bar.addTab(Component.literal(page.title() + (i != OWNER_TAB && changed(page) ? " \u2022" : "")), i != ITEMS_TAB ? page(page) : loadoutsShown && !friend ? new LoadoutsTab() : new BannedTab());
 		}
 		tabBar = bar
 			.build();
@@ -145,9 +148,45 @@ public class MatchpointScreen extends Screen {
 			}).setTooltip(tooltip("Just for you: how to play, your sounds, getting ready, watching someone, your records. /mp me does it too."));
 		}
 
+		selectedTab = Math.clamp(selectedTab, 0, tabBar.getTabs().size() - 1);
 		tabBar.selectTab(selectedTab, false);
 		repositionElements();
 		updateFooter();
+	}
+
+	/** What a setting is now, to compare with how it starts. Lists and specials don't count. */
+	private static Object valueOf(Options.Option option, Settings s) {
+		return switch (option) {
+			case Options.Toggle toggle -> toggle.on(s);
+			case Options.Number number -> number.get(s);
+			case Options.Choice<?> choice -> choice.get(s);
+			default -> null;
+		};
+	}
+
+	/** Which tabs have a dot, to know when the tab bar needs drawing again. */
+	private String dotsShown = "";
+
+	private static String dots() {
+		StringBuilder b = new StringBuilder();
+		for (Options.Page page : Options.PAGES) b.append(changed(page) ? '1' : '0');
+		return b.toString();
+	}
+
+	private static boolean changed(Options.Page page) {
+		Settings now = s(), start = new Settings();
+		for (Options.Section section : page.sections()) {
+			for (Options.Option option : section.shown(now)) {
+				Object value = valueOf(option, now);
+				if (value != null && !value.equals(valueOf(option, start))) return true;
+			}
+		}
+		return false;
+	}
+
+	/** The explanation, and how the setting starts. */
+	private static String withStart(String help, String start) {
+		return (help == null || help.isEmpty() ? "" : help + "\n\n") + "Starts as: " + start;
 	}
 
 	private Button footerButton(String label, int x, int y, int width, Button.OnPress onPress) {
@@ -195,7 +234,7 @@ public class MatchpointScreen extends Screen {
 	/** Called after every change. Other settings may have to appear or go. */
 	private void changed() {
 		s().clamp();
-		if (!Options.visible(s()).equals(visible)) refreshSoon();
+		if (!Options.visible(s()).equals(visible) || !dots().equals(dotsShown)) refreshSoon();
 		updateFooter();
 	}
 
@@ -269,7 +308,7 @@ public class MatchpointScreen extends Screen {
 				addSpecial(rows, special.key);
 				yield null;
 			}
-			case Options.Toggle toggle -> toggle(label, toggle.on(s()), v -> toggle.set(s(), v), toggle.help(), width);
+			case Options.Toggle toggle -> toggle(label, toggle.on(s()), v -> toggle.set(s(), v), withStart(toggle.help(), toggle.on(new Settings()) ? "On" : "Off"), width);
 			case Options.Number number -> slider(label, number, () -> number.get(s()), v -> number.set(s(), v), number.get(new Settings()), number.help(), width);
 			case Options.Choice<?> choice -> choice(label, choice, width);
 			case Options.Items items -> Button.builder(Component.literal(label + ": " + items.value(s()) + "..."), b -> minecraft.gui.setScreen(new ItemsScreen(this, label, items.help(), creativeItems(), items.get(s()), list -> items.set(s(), list))))
@@ -286,7 +325,9 @@ public class MatchpointScreen extends Screen {
 			choice.set(s(), v);
 			if (v == Settings.GatherMode.LOADOUT) loadoutsShown = true;
 		};
-		return choice.list ? pick(label, choice.values, choice.get(s()), choice::name, choice::about, onChange, width) : cycle(label, choice.values, choice.get(s()), choice::name, choice::about, onChange, width);
+		String start = choice.name(choice.get(new Settings()));
+		Function<T, String> about = v -> withStart(choice.about(v), start);
+		return choice.list ? pick(label, choice.values, choice.get(s()), choice::name, choice::about, onChange, width) : cycle(label, choice.values, choice.get(s()), choice::name, about, onChange, width);
 	}
 
 	/** Every setting on this tab as it starts. Specials like who plays stay as they are. */
@@ -574,9 +615,13 @@ public class MatchpointScreen extends Screen {
 
 	/** One line per player. Everything you can do to them is on their own page, so this tab stays short. */
 	private void addPowers(Rows rows) {
-		String again = MatchpointClient.state.again;
-		if (again != null && !again.isEmpty()) rows.wide(Button.builder(Component.literal("Again: " + again).withStyle(ChatFormatting.GREEN), b -> power("again", null, null)).width(FULL)
-			.tooltip(tooltip("Does your last power once more, the same way.")).build());
+		// Recent powers, one click each, newest first.
+		List<String> recent = MatchpointClient.state.recent == null ? List.of() : MatchpointClient.state.recent;
+		for (int i = 0; i < recent.size(); i++) {
+			String index = String.valueOf(i);
+			rows.wide(Button.builder(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), b -> power("again", null, index)).width(FULL)
+				.tooltip(tooltip(i == 0 ? "Does your last power once more, the same way." : "One of your recent powers, once more.")).build());
+		}
 		rows.wide(Button.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new EveryoneScreen(this))).width(FULL)
 			.tooltip(tooltip("Bring, freeze, launch, glow or heal everyone, stop all friends from building, chests, items, fighting or chatting, drop supplies, send monsters, or show a message.")).build());
 		for (State.PlayerInfo player : MatchpointClient.state.players) {
@@ -919,7 +964,7 @@ public class MatchpointScreen extends Screen {
 				onChange.accept(v);
 				refresh();
 			})));
-		slider.setTooltip(tooltip((help == null ? "" : help + "\n\n") + "Right-click to type a number."));
+		slider.setTooltip(tooltip((help == null ? "" : help + "\n\n") + "Starts at: " + number.text(normal) + ". Right-click to type a number."));
 		return slider;
 	}
 
@@ -1028,7 +1073,7 @@ public class MatchpointScreen extends Screen {
 	private String nowShowing() {
 		State state = MatchpointClient.state;
 		// The owner tab also shows everyone's health and kills, so keep those fresh there.
-		String about = tabBar != null && selectedTab() == OWNER_TAB ? state.players.stream().map(p -> p.about).toList().toString() + state.again : "";
+		String about = tabBar != null && selectedTab() == OWNER_TAB ? state.players.stream().map(p -> p.about).toList().toString() + state.recent : "";
 		return state.players.toString() + about + state.records + (state.phase == Phase.FIGHT);
 	}
 

@@ -46,7 +46,8 @@ class OwnerMenus {
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
 		body.add(Menus.text("Pick someone, or everyone at once.", ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
-		if (!owner.lastLabel().isEmpty()) actions.add(Menus.action(Component.literal("Again: " + owner.lastLabel()).withStyle(ChatFormatting.GREEN), "Does your last power once more, the same way.", Menus.WIDE_BUTTON, "powers:again"));
+		List<String> recent = owner.recentLabels();
+		for (int i = 0; i < recent.size(); i++) actions.add(Menus.action(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), i == 0 ? "Does your last power once more, the same way." : "One of your recent powers, once more.", Menus.WIDE_BUTTON, "powers:again:" + i));
 		actions.add(Menus.action(Component.literal("Everyone").withStyle(ChatFormatting.GOLD), "Powers for everyone at once.", Menus.BUTTON, "powers:all"));
 		actions.add(Menus.action(Component.literal("The world").withStyle(ChatFormatting.AQUA), "Game speed, day and night, the weather.", Menus.BUTTON, "powers:world"));
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
@@ -276,8 +277,10 @@ class OwnerMenus {
 			groups = everyone();
 			i = 2;
 		} else if (parts[1].equals("again")) {
-			String label = owner.lastLabel();
-			do_(me, "again", "", null);
+			String which = parts.length > 2 && parts[2].matches("[0-2]") ? parts[2] : "0";
+			List<String> recent = owner.recentLabels();
+			String label = Integer.parseInt(which) < recent.size() ? recent.get(Integer.parseInt(which)) : "";
+			do_(me, "again", which, null);
 			list(me, label.isEmpty() ? null : "Again: " + label);
 			return;
 		} else if (parts[1].equals("world")) {

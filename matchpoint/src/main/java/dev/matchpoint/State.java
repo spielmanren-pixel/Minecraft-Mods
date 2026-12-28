@@ -29,6 +29,8 @@ public class State {
 	public List<PlayerInfo> players = new ArrayList<>();
 	/** Only for the owner: the last power they used that can be done again, such as "Launched Alex", or empty. */
 	public String again = "";
+	/** Only for the owner: up to three recent powers, newest first. */
+	public List<String> recent = new ArrayList<>();
 
 	/** All-time results in this world, one line per player. */
 	public List<String> records = new ArrayList<>();
