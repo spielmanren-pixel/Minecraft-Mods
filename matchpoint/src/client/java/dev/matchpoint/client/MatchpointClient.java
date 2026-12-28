@@ -24,6 +24,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 public class MatchpointClient implements ClientModInitializer {
@@ -33,6 +34,8 @@ public class MatchpointClient implements ClientModInitializer {
 	static final KeyMapping OPEN = new KeyMapping("key.matchpoint.open", InputConstants.KEY_K, KeyMapping.Category.MULTIPLAYER);
 	private static Settings settings;
 	static State state = new State();
+	/** The key was pressed before the server said who's the owner. */
+	private static boolean wantsPanel;
 	/** What the server last heard of the settings, for the menu that friends use. */
 	private static String synced;
 	private static boolean sharing;
@@ -43,6 +46,7 @@ public class MatchpointClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> receive(Settings.GSON.fromJson(message.json(), State.class)));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			state = new State();
+			wantsPanel = false;
 			synced = null;
 			sharing = false;
 		});
@@ -52,7 +56,12 @@ public class MatchpointClient implements ClientModInitializer {
 				if (client.gui.screen() != null) continue;
 				// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
 				if (state.allowed) client.gui.setScreen(new MatchpointScreen(null));
-				else send("menu", "");
+				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("Matchpoint isn't on this server, so there's no menu here.").withStyle(ChatFormatting.GRAY));
+				else {
+					// Right after joining the server may not have said yet that this is the owner. It answers either way.
+					wantsPanel = true;
+					send("panel", "");
+				}
 			}
 			if (++ticks % 20 == 0) sync();
 		});
@@ -63,6 +72,11 @@ public class MatchpointClient implements ClientModInitializer {
 
 	private static void receive(State received) {
 		state = received;
+		if (wantsPanel) {
+			wantsPanel = false;
+			Minecraft client = Minecraft.getInstance();
+			if (state.allowed && client.gui.screen() == null) client.gui.setScreen(new MatchpointScreen(null));
+		}
 		if (state.changes == null) return;
 		// A friend changed something in their menu.
 		use(Menus.merge(settings(), state.changes));

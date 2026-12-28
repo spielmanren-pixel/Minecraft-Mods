@@ -247,7 +247,8 @@ public class Game {
 	public void onAction(ServerPlayer player, String action, String data) {
 		owner.claim(player);
 		// Friends who have the mod get the same menu as friends who don't.
-		if (action.equals("menu") && !mayControl(player)) {
+		// "panel" is the key or button: the owner gets their panel from the state below, everyone else the menu.
+		if ((action.equals("menu") || action.equals("panel")) && !mayControl(player)) {
 			menus.open(player);
 			return;
 		}
