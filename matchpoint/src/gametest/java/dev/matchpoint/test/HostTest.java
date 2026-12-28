@@ -494,6 +494,8 @@ public class HostTest implements FabricClientGameTest {
 			check(s.overworld().getEntities(net.minecraft.world.entity.EntityTypes.CHICKEN, friend(s, "Friend2").getBoundingBox().inflate(40), e -> true).isEmpty(), "So do the chickens");
 			Peek.click(host(s), "powers:p:" + friend(s, "Friend2").getStringUUID() + ":do:Scares:jumpscare:");
 			Peek.click(host(s), "close");
+			// Simulated friends don't move, so their effects never wear off by themselves.
+			friend(s, "Friend2").removeAllEffects();
 		});
 		// Nobody but the owner gets any power, also friends with the mod, by any way in.
 		server.runOnServer(s -> {
