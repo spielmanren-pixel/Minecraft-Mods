@@ -153,6 +153,7 @@ These work without the mod.
 | `/mp round` | Everyone's kills, damage and lives in this round so far |
 | `/mp who` | Everyone here and how they're doing |
 | `/mp stats <name>` | Someone's results in this world |
+| `/mp sameitems` | While gathering: what you took last round, back in your inventory |
 | `/mp join` | Asks the owner to let you play in the round that's going on |
 | `/mp go`, `stop`, `pause`, `more`, `skip` | For the owner: the panel's buttons, typed |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |

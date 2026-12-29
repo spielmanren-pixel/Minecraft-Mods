@@ -3330,6 +3330,7 @@ public class Game {
 		new String[] {"/mp round", "everyone's kills and damage so far"},
 		new String[] {"/mp who", "everyone here and how they're doing"},
 		new String[] {"/mp stats <name>", "someone's results in this world"},
+		new String[] {"/mp sameitems", "while gathering: what you took last round, back in your inventory"},
 		new String[] {"/mp join", "ask the owner to let you play in this round"},
 		new String[] {"/mp go", "owner: start, or stop, pause, more, skip"},
 		new String[] {"/ready", "when you're done gathering, or for the next round"},
