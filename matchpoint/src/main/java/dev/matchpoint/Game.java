@@ -1003,6 +1003,12 @@ public class Game {
 				.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
 			soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.4f);
 		});
+		// Without a time limit, one player who stepped away could hold everyone up, so after 30 seconds the owner can go on without them.
+		if (limit == 0 && ready > 0 && ready < online) {
+			if (almostReadySince < 0) almostReadySince = clock;
+			else if (clock - almostReadySince == 600) for (ServerPlayer o : server.getPlayerList().getPlayers()) if (mayControl(o)) o.sendSystemMessage(Component.literal("Still waiting for " + (online - ready) + " to get ready. ").withStyle(ChatFormatting.GRAY)
+				.append(Component.literal("[Start the fight now]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp skip")))));
+		} else almostReadySince = -1;
 		if (settings.tabInfo && clock % 20 == 0 && !voteOnly) showTabInfo((limit > 0 ? clockText(Math.max(0, left)) + " to " + (settings.gatherMode == Settings.GatherMode.LOADOUT ? "choose" : "gather") : "Gathering") + ", " + ready + "/" + online + " ready");
 		if (online > 0 && (ready == online || limit > 0 && left <= 0)) endGathering();
 	}
@@ -2405,6 +2411,9 @@ public class Game {
 		server.getPlayerList().getPlayers().forEach(p -> flash(p, Component.literal(text).withStyle(ChatFormatting.YELLOW)));
 		sound(SoundEvents.NOTE_BLOCK_BIT.value(), 1.2f);
 	}
+
+	/** Since when some, but not all, have been ready while gathering without a time limit. */
+	private int almostReadySince = -1;
 
 	/** How the round ended for each player, for under the winner's name. */
 	private final Map<UUID, String> roundEnd = new HashMap<>();

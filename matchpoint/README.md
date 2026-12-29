@@ -206,7 +206,7 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - Hover over the kill feed to see what did it and how many hearts the winner of that fight had left. With **Hit sound** (Rules > Hints and help) a soft tick tells you your sword or fist landed.
 - Under the winner's name, everyone sees how it went for them: "You won!", or which place they came.
 - While gathering, the bar says who it's still waiting for once only one or two are left. The map vote says how many votes the map got.
-- The panel opens on the tab and at the spot where you left it, and players with the mod get a small note once per game with the key that opens it.
+- The panel opens on the tab and at the spot where you left it, and players with the mod get one line in chat per game with the key that opens it.
 - Your own page shows how you're doing during a fight.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.

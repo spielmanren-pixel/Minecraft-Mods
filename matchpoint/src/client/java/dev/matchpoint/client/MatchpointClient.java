@@ -47,7 +47,7 @@ public class MatchpointClient implements ClientModInitializer {
 	private static boolean sharing;
 	private static int ticks;
 	/** For a friend with the mod: the settings the owner lets them see and change, from the server. */
-	/** The note on which key opens what shows once each time the game starts. */
+	/** The line on which key opens what shows once each time the game starts. */
 	private static boolean toastShown;
 	private static Settings friendView;
 	/** What the server last had of them, so only real changes are sent. */
@@ -106,11 +106,10 @@ public class MatchpointClient implements ClientModInitializer {
 		state = received;
 		// Once per game, a small note in the corner says which key opens what, so nobody has to look it up.
 		Minecraft mc = Minecraft.getInstance();
-		if (!toastShown && mc.player != null) {
+		if (!toastShown && mc.player != null && (state.allowed || state.menu)) {
 			toastShown = true;
-			String what = state.allowed ? "the Matchpoint panel" : state.menu ? "the Matchpoint menu" : "your Matchpoint page";
-			net.minecraft.client.gui.components.toasts.SystemToast.addOrUpdate(mc.getToastManager(), net.minecraft.client.gui.components.toasts.SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-				Component.literal("Matchpoint is on"), Component.literal("Press ").append(OPEN.getTranslatedKeyMessage()).append(" for " + what));
+			mc.player.sendSystemMessage(Component.literal("Matchpoint: press ").withStyle(ChatFormatting.GRAY).append(OPEN.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW))
+				.append(Component.literal(" for " + (state.allowed ? "the panel" : "the menu") + ", or click the button in the Esc menu.").withStyle(ChatFormatting.GRAY)));
 		}
 		if (!state.menu) friendView = null;
 		if (state.settings != null) {
