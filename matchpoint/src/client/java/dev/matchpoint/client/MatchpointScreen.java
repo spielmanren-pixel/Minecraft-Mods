@@ -1076,7 +1076,7 @@ public class MatchpointScreen extends Screen {
 		boolean fighting = state.phase == Phase.FIGHT;
 		go.active = state.canExtend || fighting || !busy && !nothingAllowed() && !noLoadout;
 		go.setTooltip(tooltip(state.canExtend ? "Give everyone one more minute." : fighting ? "Freeze everything while someone takes a break." : busy ? null
-			: noLoadout ? "Make a loadout in the Items tab first." : nothingAllowed() ? "Mark at least one allowed item in the Items tab first." : null));
+			: noLoadout ? "Make a loadout in the Items tab first." : nothingAllowed() ? "Mark at least one allowed item in the Items tab first." : "Starts a game with " + state.players.size() + (state.players.size() == 1 ? " player here: " : " players here: ") + summary()));
 		String label = state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : state.phase == Phase.ENDED ? "Play again" : "Go!";
 		go.setMessage(Component.literal(label).withStyle(!go.active ? ChatFormatting.GRAY : ChatFormatting.GREEN));
 		boolean gathering = state.phase == Phase.GATHER;

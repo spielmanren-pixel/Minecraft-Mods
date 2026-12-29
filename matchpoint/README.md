@@ -157,6 +157,7 @@ These work without the mod.
 | `/mp sitout` | Watch the next games instead of playing, until you type it again |
 | `/mp join` | Asks the owner to let you play in the round that's going on |
 | `/mp go`, `stop`, `pause`, `more`, `skip` | For the owner: the panel's buttons, typed |
+| `/mp powers <name>` | For the owner: your powers, or straight to one player's page. `/mp who` has a **[Powers]** button beside each name for you |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
 
 ## Loadouts

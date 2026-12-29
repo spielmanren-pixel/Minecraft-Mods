@@ -57,6 +57,12 @@ class OwnerMenus {
 		Menus.show(me, "Matchpoint: Owner powers", body, List.of(), actions, Menus.action("Back", null, "main"), false);
 	}
 
+	/** For /mp powers <name>: straight to one player's page. Only for the owner. */
+	void openFor(ServerPlayer me, ServerPlayer player) {
+		if (!game.mayControl(me)) return;
+		player(me, player, null);
+	}
+
 	/** One player: what's going on with them, and a button for each kind of power. */
 	private void player(ServerPlayer me, ServerPlayer player, String message) {
 		String id = player.getStringUUID();

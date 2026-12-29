@@ -173,7 +173,15 @@ public class Matchpoint implements ModInitializer {
 			String problem = game == null ? null : game.sameItems(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 			return Command.SINGLE_SUCCESS;
-		})).then(Commands.literal("sitout").executes(c -> {
+		})).then(Commands.literal("powers").executes(c -> {
+			String problem = game == null ? null : game.openPowers(c.getSource().getPlayerOrException(), null);
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		}).then(Commands.argument("player", StringArgument.word()).executes(c -> {
+			String problem = game == null ? null : game.openPowers(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		}))).then(Commands.literal("sitout").executes(c -> {
 			if (game != null) game.toggleSitOut(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
 		})).then(Commands.literal("who").executes(c -> {
@@ -209,7 +217,15 @@ public class Matchpoint implements ModInitializer {
 			String problem = game == null ? null : game.sameItems(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 			return Command.SINGLE_SUCCESS;
-		})).then(Commands.literal("sitout").executes(c -> {
+		})).then(Commands.literal("powers").executes(c -> {
+			String problem = game == null ? null : game.openPowers(c.getSource().getPlayerOrException(), null);
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		}).then(Commands.argument("player", StringArgument.word()).executes(c -> {
+			String problem = game == null ? null : game.openPowers(c.getSource().getPlayerOrException(), StringArgument.getString(c, "player"));
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
+		}))).then(Commands.literal("sitout").executes(c -> {
 			if (game != null) game.toggleSitOut(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
 		})).then(Commands.literal("who").executes(c -> {

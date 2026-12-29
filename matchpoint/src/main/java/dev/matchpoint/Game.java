@@ -3338,6 +3338,7 @@ public class Game {
 		new String[] {"/mp stats <name>", "someone's results in this world"},
 		new String[] {"/mp sameitems", "while gathering: what you took last round, back in your inventory"},
 		new String[] {"/mp sitout", "watch the next games instead of playing, until you type it again"},
+		new String[] {"/mp powers <name>", "owner: your powers, or straight to one player's page"},
 		new String[] {"/mp join", "ask the owner to let you play in this round"},
 		new String[] {"/mp go", "owner: start, or stop, pause, more, skip"},
 		new String[] {"/ready", "when you're done gathering, or for the next round"},
@@ -3375,6 +3376,19 @@ public class Game {
 		return null;
 	}
 
+	/** For /mp powers: the owner's powers, or one player's page of them. */
+	public String openPowers(ServerPlayer player, String name) {
+		if (!mayControl(player)) return "Only the owner has powers.";
+		if (name == null) {
+			ownerMenus.list(player, null);
+			return null;
+		}
+		ServerPlayer target = server.getPlayerList().getPlayerByName(name);
+		if (target == null) return "Nobody called " + name + " is here.";
+		ownerMenus.openFor(player, target);
+		return null;
+	}
+
 	/** For /mp who: everyone here, and how each of them is doing. */
 	public void tellWho(ServerPlayer player) {
 		List<ServerPlayer> here = server.getPlayerList().getPlayers();
@@ -3388,7 +3402,9 @@ public class Game {
 			else state = "playing";
 			ChatFormatting color = c != null && c.team >= 0 ? TEAM_CHAT.get(c.team) : p == player ? ChatFormatting.GREEN : ChatFormatting.WHITE;
 			player.sendSystemMessage(Component.literal(p.getPlainTextName()).withStyle(color).append(Component.literal((mayControl(p) ? " (owner)" : "") + "  " + state).withStyle(ChatFormatting.GRAY))
-				.append(Component.literal("  " + p.connection.latency() + " ms").withStyle(p.connection.latency() > 250 ? ChatFormatting.RED : ChatFormatting.DARK_GRAY)));
+				.append(Component.literal("  " + p.connection.latency() + " ms").withStyle(p.connection.latency() > 250 ? ChatFormatting.RED : ChatFormatting.DARK_GRAY))
+				// The owner can go straight to that player's powers.
+				.append(mayControl(player) ? Component.literal("  [Powers]").withStyle(st -> st.withColor(ChatFormatting.GOLD).withClickEvent(new ClickEvent.RunCommand("/mp powers " + p.getPlainTextName()))) : Component.empty()));
 		}
 	}
 
