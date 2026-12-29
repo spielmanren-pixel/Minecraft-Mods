@@ -132,7 +132,7 @@ public class MatchpointScreen extends Screen {
 			close();
 		});
 		reset = footerButton("Reset", x + (buttonWidth + 4) * 2, y, buttonWidth, b -> askReset());
-		footerButton("Done", x + (buttonWidth + 4) * 3, y, buttonWidth, b -> onClose()).setTooltip(tooltip("Shortcuts: Ctrl+Z undoes your last change, Ctrl+F finds a setting, Ctrl+Enter is the green button."));
+		footerButton("Done", x + (buttonWidth + 4) * 3, y, buttonWidth, b -> onClose()).setTooltip(tooltip("Shortcuts: Ctrl+Z undoes your last change, Ctrl+F finds a setting, Ctrl+Enter is the green button, and the panel's key closes it again.\n\nA dot after a tab's name means something on it isn't how it starts."));
 		// Two small corners, when there's room next to the big buttons: find any setting, and what's only for you.
 		if (x >= 60) {
 			footerButton("Find", 4, y, 50, b -> minecraft.gui.setScreen(new FindScreen(this))).setTooltip(tooltip("Find any setting by a word. Ctrl+F does it too."));

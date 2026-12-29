@@ -169,7 +169,16 @@ public class Matchpoint implements ModInitializer {
 		})).then(Commands.literal("round").executes(c -> {
 			if (game != null) game.tellRound(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
-		})).then(Commands.literal("owner").executes(c -> {
+		})).then(Commands.literal("who").executes(c -> {
+			if (game != null) game.tellWho(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("stats").executes(c -> {
+			if (game != null) game.tellRecords(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		}).then(Commands.argument("name", StringArgument.word()).executes(c -> {
+			if (game != null) game.tellStats(c.getSource().getPlayerOrException(), StringArgument.getString(c, "name"));
+			return Command.SINGLE_SUCCESS;
+		}))).then(Commands.literal("owner").executes(c -> {
 			if (game != null) game.tellOwner(c.getSource());
 			return Command.SINGLE_SUCCESS;
 		}).then(Commands.argument("player", StringArgument.word()).executes(c -> {
@@ -189,7 +198,16 @@ public class Matchpoint implements ModInitializer {
 		})).then(Commands.literal("round").executes(c -> {
 			if (game != null) game.tellRound(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
-		})).then(Commands.literal("join").executes(c -> {
+		})).then(Commands.literal("who").executes(c -> {
+			if (game != null) game.tellWho(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("stats").executes(c -> {
+			if (game != null) game.tellRecords(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		}).then(Commands.argument("name", StringArgument.word()).executes(c -> {
+			if (game != null) game.tellStats(c.getSource().getPlayerOrException(), StringArgument.getString(c, "name"));
+			return Command.SINGLE_SUCCESS;
+		}))).then(Commands.literal("join").executes(c -> {
 			String problem = game == null ? null : game.askToJoin(c.getSource().getPlayerOrException());
 			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 			return Command.SINGLE_SUCCESS;

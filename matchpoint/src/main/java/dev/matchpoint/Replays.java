@@ -128,6 +128,12 @@ public final class Replays {
 		/** When someone was knocked out, so the replay can jump straight to it. */
 		final IntArrayList knockOuts = new IntArrayList();
 
+		/** The last knock-out before tick t, or -1. */
+		int knockOutBefore(int t) {
+			for (int i = knockOuts.size() - 1; i >= 0; i--) if (knockOuts.getInt(i) < t) return knockOuts.getInt(i);
+			return -1;
+		}
+
 		/** The next knock-out after tick t, or -1. */
 		int knockOutAfter(int t) {
 			for (int i = 0; i < knockOuts.size(); i++) if (knockOuts.getInt(i) > t) return knockOuts.getInt(i);
@@ -868,6 +874,11 @@ public final class Replays {
 				case "forward30" -> p.seek((int) p.cursor + JUMP * 3);
 				case "forward" -> p.seek((int) p.cursor + JUMP);
 				case "fight" -> p.seek(p.round().fightOrStart());
+				case "lastko" -> {
+					// The one before the one just shown, so pressing it again keeps going back.
+					int ko = p.round().knockOutBefore((int) p.cursor + 50);
+					if (ko >= 0) p.seek(ko - 60);
+				}
 				case "nextko" -> {
 					// A few seconds before it, so you see it coming.
 					int ko = p.round().knockOutAfter((int) p.cursor + 70);
@@ -922,6 +933,7 @@ public final class Replays {
 		actions.add(Menus.action(p.round().fight > p.round().start ? "To the fight" : "From the start", p.round().fight > p.round().start ? "Skips the gathering and the countdown." : null, p.round().fight > p.round().start ? "replay:fight" : "replay:restart"));
 		actions.add(Menus.action("Forward 10 s", null, "replay:forward"));
 		actions.add(Menus.action("Forward 30 s", null, "replay:forward30"));
+		if (p.round().knockOutBefore((int) p.cursor + 50) >= 0) actions.add(Menus.action("Last knock-out", "Jumps back to a few seconds before the last time someone went down.", "replay:lastko"));
 		if (p.round().knockOutAfter((int) p.cursor + 70) >= 0) actions.add(Menus.action("Next knock-out", "Jumps to a few seconds before the next time someone goes down.", "replay:nextko"));
 		// With one round there's nothing to switch to.
 		for (int i = 0; i < p.rec.rounds.size() && p.rec.rounds.size() > 1; i++) {

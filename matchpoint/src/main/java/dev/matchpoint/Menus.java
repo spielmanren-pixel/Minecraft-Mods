@@ -675,10 +675,12 @@ public class Menus {
 			case "vote" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.vote(player, number(parts[2]) + 1) : null;
 			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;
 			case "bet" -> message = parts.length > 2 ? game.bet(player, parts[2]) : null;
+			case "teamchat" -> game.toggleTeamChat(player);
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
-			case "records", "commands", "round" -> {
+			case "records", "commands", "round", "who" -> {
 				if (what.equals("records")) game.tellRecords(player);
 				else if (what.equals("round")) game.tellRound(player);
+				else if (what.equals("who")) game.tellWho(player);
 				else game.help(player);
 				close(player);
 				return;
@@ -711,6 +713,10 @@ public class Menus {
 		if (game.isBetweenRounds() && c != null) actions.add(action(Component.literal(game.readyForNext(c.id) ? "Not ready yet" : "Ready for the next round").withStyle(ChatFormatting.GREEN), "Once everyone is, the next round starts right away.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !player.isSpectator()) actions.add(action("Show my team where I am", "Your team gets your position in chat, and how far that is from each of them. /here does it too.", "me:here"));
+		if (game.phase().running() && c != null && c.team >= 0 && !game.settings.teamChatDefault) {
+			boolean on = game.teamChatFor(c.id);
+			actions.add(action(Component.literal("Chat to: ").append(Component.literal(on ? "My team" : "Everyone").withStyle(on ? ChatFormatting.AQUA : ChatFormatting.WHITE)), "Where what you type in chat goes. /t does the same.", BUTTON, "me:teamchat"));
+		}
 		// The choices that are otherwise only clicks in chat.
 		List<ArenaMap> ballot = game.ballot();
 		if (c != null) for (int i = 0; i < ballot.size(); i++) {
@@ -737,6 +743,7 @@ public class Menus {
 		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));
 		if (game.phase().running()) actions.add(action("This round so far", "Everyone's kills, damage and lives, in chat.", "me:round"));
 		else if (game.phase() == Phase.ENDED || game.isBetweenRounds()) actions.add(action("The last round", "Everyone's kills, assists, deaths and damage, in chat.", "me:round"));
+		actions.add(action("Who's here", "Everyone here and how they're doing, in chat.", "me:who"));
 		actions.add(action("My records", "All-time results in this world, in chat.", "me:records"));
 		actions.add(action("Commands", "Every Matchpoint command, in chat.", "me:commands"));
 		boolean menu = shared != null && mayOpen(player);

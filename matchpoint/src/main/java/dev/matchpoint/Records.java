@@ -71,6 +71,16 @@ class Records {
 		return "You: " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak;
 	}
 
+	/** Someone's line by the name they had in their last round here, or null. */
+	String lineByName(String name) {
+		Entry e = data.players.values().stream().filter(x -> x.name.equalsIgnoreCase(name) && x.rounds > 0).findFirst().orElse(null);
+		if (e == null) return null;
+		int place = 1;
+		for (Entry o : data.players.values()) if (o != e && (o.wins > e.wins || o.wins == e.wins && o.kills > e.kills)) place++;
+		return e.name + ": " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak
+			+ "  (" + place + " of " + data.players.size() + " here)";
+	}
+
 	/** Best first, in words. */
 	List<String> lines() {
 		return data.players.values().stream()

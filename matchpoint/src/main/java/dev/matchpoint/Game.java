@@ -714,8 +714,9 @@ public class Game {
 	private void offerRematch() {
 		rematchVotes.clear();
 		rematchOpen = true;
+		String same = settings.summary();
 		broadcast(Component.literal("Again? ").withStyle(ChatFormatting.AQUA).append(Component.literal("[Play again]")
-			.withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")))).append(Component.literal(" It starts once everyone wants it.").withStyle(ChatFormatting.GRAY)));
+			.withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("The same game again: " + same))))).append(Component.literal(" It starts once everyone wants it.").withStyle(ChatFormatting.GRAY)));
 	}
 
 	/** Who has to agree to a rematch: everyone here who played or would play. */
@@ -2054,6 +2055,18 @@ public class Game {
 		if (contested) {
 			countRound(winner);
 			sendResults(winner);
+			// With teams, how each team did together.
+			if (settings.teams > 0) {
+				Map<Integer, Integer> teamKills = new java.util.TreeMap<>();
+				contestants.values().forEach(c -> {
+					if (c.team >= 0) teamKills.merge(c.team, c.kills, Integer::sum);
+				});
+				if (teamKills.size() > 1) {
+					net.minecraft.network.chat.MutableComponent line = Component.literal("Team kills: ").withStyle(ChatFormatting.GRAY);
+					teamKills.forEach((team, kills) -> line.append(Component.literal(TEAM_NAMES.get(team) + " " + kills + "  ").withStyle(TEAM_CHAT.get(team))));
+					broadcast(line);
+				}
+			}
 			contestants.values().forEach(c -> {
 				String best = records.add(c.id.toString(), c.name, won(c, winner), c.kills, c.deaths, c.bestStreak);
 				ServerPlayer p = player(c);
@@ -2131,6 +2144,12 @@ public class Game {
 		}
 	}
 
+	/** For /mp stats <name>: someone's all-time results in this world. */
+	public void tellStats(ServerPlayer player, String name) {
+		String line = records.lineByName(name);
+		player.sendSystemMessage(line == null ? Component.literal(name + " hasn't finished a round in this world yet.").withStyle(ChatFormatting.GRAY) : Component.literal(line).withStyle(ChatFormatting.AQUA));
+	}
+
 	/** Their own all-time line in this world, or null before their first round. */
 	String recordOf(ServerPlayer player) {
 		return records.lineOf(player.getStringUUID());
@@ -2157,6 +2176,12 @@ public class Game {
 		if (here > 0 && set == here && nextRoundIn > 60) {
 			nextRoundIn = 60;
 			broadcast(Component.literal("Everyone's ready. Next round in 3 seconds!").withStyle(ChatFormatting.GREEN));
+		}
+		// The last three seconds before the next round tick down where everyone looks.
+		if (nextRoundIn % 20 == 0 && nextRoundIn >= 20 && nextRoundIn <= 60) {
+			int n = nextRoundIn / 20;
+			server.getPlayerList().getPlayers().forEach(p -> flash(p, Component.literal("Next round in " + n).withStyle(ChatFormatting.YELLOW)));
+			sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.2f);
 		}
 		if (nextRoundIn % 20 == 0) {
 			bar.setName(Component.literal("Next round in " + clockText(nextRoundIn) + (set > 0 ? "  (" + set + "/" + here + " ready)" : "")));
@@ -2212,6 +2237,8 @@ public class Game {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			clearModifiers(player);
 			player.removeEffect(MobEffects.GLOWING);
+			// Whoever was watching through someone's eyes gets their own view back with the round.
+			if (player.isSpectator() && player.getCamera() != player && !replays.playing()) player.setCamera(player);
 			if (mayControl(player) && nextRoundIn == 0) {
 				player.sendSystemMessage(Component.literal("Press Esc and click the Matchpoint button to reset the world or play again.").withStyle(ChatFormatting.GRAY));
 			}
@@ -2704,7 +2731,8 @@ public class Game {
 				Contestant sc = contestants.get(seen.getUUID());
 				steady(p, Component.literal("Watching " + seen.getPlainTextName() + "  ").withStyle(ChatFormatting.AQUA)
 					.append(Component.literal("\u2764 " + halves(seen.getHealth())).withStyle(ChatFormatting.RED))
-					.append(Component.literal(sc == null ? "" : "  " + sc.kills + (sc.kills == 1 ? " kill" : " kills")).withStyle(ChatFormatting.GRAY)));
+					.append(Component.literal(sc == null ? "" : "  " + sc.kills + (sc.kills == 1 ? " kill" : " kills") + (sc.streak >= 2 ? ", " + sc.streak + " in a row" : "")
+						+ (settings.usesLives() ? ", " + sc.lives + (sc.lives == 1 ? " life" : " lives") : "")).withStyle(ChatFormatting.GRAY)));
 			}
 			if (!settings.watcherNightVision) continue;
 			if (clock % 100 == 0) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false));
@@ -2724,9 +2752,11 @@ public class Game {
 		if (still.isEmpty()) return;
 		net.minecraft.network.chat.MutableComponent line = Component.literal("Watch someone: ").withStyle(ChatFormatting.GRAY);
 		for (ServerPlayer p : still.subList(0, Math.min(8, still.size()))) {
+			Contestant pc = contestants.get(p.getUUID());
+			String how = "\u2764 " + halves(p.getHealth()) + (pc == null ? "" : ", " + pc.kills + (pc.kills == 1 ? " kill" : " kills"));
 			line.append(Component.literal("[" + p.getPlainTextName() + "]").withStyle(st -> st.withColor(ChatFormatting.AQUA)
 				.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch " + p.getPlainTextName()))
-				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("See through their eyes. Sneak to fly free again.")))));
+				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how + "\nSee through their eyes. Sneak to fly free again.")))));
 			line.append(" ");
 		}
 		line.append(Component.literal("[Next]").withStyle(st -> st.withColor(ChatFormatting.YELLOW)
@@ -3163,6 +3193,8 @@ public class Game {
 		new String[] {"/mp me", "your own page: sounds, ready, watching, records"},
 		new String[] {"/matchpoint how", "how this round's goal works"},
 		new String[] {"/mp round", "everyone's kills and damage so far"},
+		new String[] {"/mp who", "everyone here and how they're doing"},
+		new String[] {"/mp stats <name>", "someone's results in this world"},
 		new String[] {"/mp join", "ask the owner to let you play in this round"},
 		new String[] {"/mp go", "owner: start, or stop, pause, more, skip"},
 		new String[] {"/ready", "when you're done gathering, or for the next round"},
@@ -3183,6 +3215,27 @@ public class Game {
 	}
 
 	/** For /mp round: how everyone is doing in this round so far. */
+	/** For /mp who: everyone here, and how each of them is doing. */
+	public void tellWho(ServerPlayer player) {
+		List<ServerPlayer> here = server.getPlayerList().getPlayers();
+		player.sendSystemMessage(Component.literal(here.size() + (here.size() == 1 ? " player here" : " players here")).withStyle(ChatFormatting.AQUA));
+		for (ServerPlayer p : here) {
+			Contestant c = contestants.get(p.getUUID());
+			String state;
+			if (c == null) state = settings.spectators.contains(p.getStringUUID()) ? "watching by choice" : phase.running() ? "watching" : "here";
+			else if (phase == Phase.GATHER) state = c.ready ? "ready" : "still picking";
+			else if (phase == Phase.FIGHT) state = c.lives <= 0 ? "out" : "\u2764 " + halves(p.getHealth()) + ", " + c.kills + (c.kills == 1 ? " kill" : " kills") + (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
+			else state = "playing";
+			ChatFormatting color = c != null && c.team >= 0 ? TEAM_CHAT.get(c.team) : p == player ? ChatFormatting.GREEN : ChatFormatting.WHITE;
+			player.sendSystemMessage(Component.literal(p.getPlainTextName()).withStyle(color).append(Component.literal((mayControl(p) ? " (owner)" : "") + "  " + state).withStyle(ChatFormatting.GRAY)));
+		}
+	}
+
+	/** Whether this player's chat goes to their team. */
+	boolean teamChatFor(UUID id) {
+		return settings.teamChatDefault || teamChatOn.contains(id);
+	}
+
 	public void tellRound(ServerPlayer player) {
 		// After a round, until the next one, it's that round's.
 		boolean over = !phase.running() && !contestants.isEmpty() && (phase == Phase.ENDED || nextRoundIn > 0);

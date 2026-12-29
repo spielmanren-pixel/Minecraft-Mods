@@ -151,6 +151,8 @@ These work without the mod.
 | `/quiet` | Turns Matchpoint's sounds off just for you |
 | `/here` | Shows your team where you are, and how far that is from each of them |
 | `/mp round` | Everyone's kills, damage and lives in this round so far |
+| `/mp who` | Everyone here and how they're doing |
+| `/mp stats <name>` | Someone's results in this world |
 | `/mp join` | Asks the owner to let you play in the round that's going on |
 | `/mp go`, `stop`, `pause`, `more`, `skip` | For the owner: the panel's buttons, typed |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
@@ -221,6 +223,16 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - Your own page shows your record in this world when there's no fight on.
 - Once the border is within 60 blocks of you, holding Tab says how far it is.
 - After a game, an owner without the mod gets **[Play again]** in chat.
+- When gathering ends, everyone gets one line with what they're taking into the fight. With an item limit, filling your last slot gives you an **[I'm ready]** button.
+- During the countdown you see who you're up against, or how many are on your team. Anyone who starts with more or fewer hearts than the rest is told.
+- While nobody can fight yet, a timer above the hotbar says for how long, with a tick in the last 3 seconds.
+- Coming back shows **You're back!** with the lives you have left, and going down to your last life shows **Last life!**. Once you're out of a round where everyone plays for themselves, you see which place you came.
+- Ending someone's streak of 3 or more is a shout-out.
+- Watching someone shows their streak and lives too, and hovering over a name in the list of players to watch shows their health and kills. When the round ends, you get your own view back.
+- With teams, the results add up each team's kills. Hovering over **[Play again]** shows what the game would be. The last 3 seconds before the next round of a match tick down above the hotbar.
+- `/mp who` lists everyone here and how they're doing, and `/mp stats <name>` shows someone's results in this world. Both are on your page too, with **Who's here**.
+- In a team round, your page has a button for where your chat goes: your team or everyone.
+- Replays have **Last knock-out** next to Next knock-out.
 - Getting ready, or not, gives a small sound of its own. `/quiet` is remembered in the world, so it stays off after a restart.
 - Gathering without a time limit: when some are still not ready after 30 seconds, the owner gets a button to start the fight without waiting.
 - Random loot is completely random: every allowed item is just as likely.
