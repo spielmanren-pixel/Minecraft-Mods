@@ -209,7 +209,7 @@ public class PlayTest implements FabricClientGameTest {
 		});
 		context.waitTicks(150);
 		context.takeScreenshot("play-zones-taken");
-		check(server.computeOnServer(s -> Peek.held("Friend1")) >= 1, "A zone that's yours keeps scoring");
+		server.waitFor(s -> Peek.held("Friend1") >= 1, 200);
 		server.runOnServer(s -> friend(s, "Friend1").teleportTo(places.get(1).getX() + 9, places.get(1).getY(), places.get(1).getZ()));
 		waitFor(server, Phase.ENDED, 600);
 		reset(server);

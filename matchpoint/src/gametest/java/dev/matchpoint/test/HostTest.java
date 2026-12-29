@@ -190,6 +190,8 @@ public class HostTest implements FabricClientGameTest {
 			check(one.shows("Lives: 2") && one.shows("Map: Volcano Island") && one.says().contains("Giants"), "A game comes back the way it was left");
 			one.click("Back to how it comes");
 			check(one.shows("Lives: 1") && !one.says().contains("Giants"), "Or fresh, with one click");
+			one.click("Back to all games");
+			one.click("My own mix");
 			one.click("Every setting");
 			check(one.title().equals("Matchpoint: Goal") && one.shows("Go!"), "Every setting is one click further");
 			for (String page : List.of("Goal", "Items", "Extras", "Players", "Rules", "World", "Display")) check(one.shows(page), "Friends have the " + page + " page");

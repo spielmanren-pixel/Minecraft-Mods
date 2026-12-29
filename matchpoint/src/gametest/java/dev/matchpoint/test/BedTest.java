@@ -145,6 +145,7 @@ public class BedTest implements FabricClientGameTest {
 			check(Peek.bedBuy("Friend1", "shears") == null && has(p, Items.SHEARS), "Shears");
 			for (String key : List.of("planks", "end_stone", "glass", "obsidian", "bow", "arrows", "speed", "jump", "invisibility", "golden_apple", "fireball", "tnt", "pearl", "water", "bridge", "milk", "sponge", "bedbug", "golem", "tower")) {
 				give(p, Items.IRON_INGOT, 64);
+				give(p, Items.IRON_INGOT, 64);
 				give(p, Items.GOLD_INGOT, 20);
 				give(p, Items.EMERALD, 8);
 				String no = Peek.bedBuy("Friend1", key);

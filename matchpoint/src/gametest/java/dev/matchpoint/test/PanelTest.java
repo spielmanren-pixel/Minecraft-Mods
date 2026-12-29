@@ -98,7 +98,9 @@ public class PanelTest implements FabricClientGameTest {
 
 	/** Pick a game, change it, go back and forth. */
 	private static void games(ClientGameTestContext context) {
-		use(context, new Settings());
+		Settings mine = new Settings();
+		mine.lives = 4;
+		use(context, mine);
 		nav(context, "Home");
 		context.takeScreenshot("home");
 		check(shows(context, "Bed Wars") && shows(context, "Game Night...") && shows(context, "Hero brawl"), "The first page has games to pick from");
@@ -130,7 +132,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		click(context, "My own mix");
 		context.waitTicks(3);
-		check(Saving.settings().goal == Settings.Goal.LAST_STANDING, "What you put together yourself is still there");
+		check(Saving.settings().goal == Settings.Goal.LAST_STANDING && Saving.settings().lives == 4, "What you put together yourself is still there");
 		use(context, new Settings());
 	}
 
