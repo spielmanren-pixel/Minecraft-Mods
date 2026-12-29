@@ -436,7 +436,12 @@ public class Game {
 			}
 			case "skip" -> skip();
 			case "more" -> moreTime();
-			case "pause" -> setPaused(!paused);
+			case "pause" -> {
+				// Resuming counts down 3, 2, 1, so nobody is caught with their hands off the keys.
+				if (paused && resumeIn == 0) resumeIn = 60;
+				else if (paused) resumeIn = 0;
+				else setPaused(true);
+			}
 			case "reset" -> {
 				cancelMatch();
 				reset(null);
@@ -2285,7 +2290,11 @@ public class Game {
 	}
 
 	/** Everything holds still: players, mobs, arrows and clocks. */
+	/** Ticks until a paused fight goes on again, or 0. */
+	private int resumeIn;
+
 	private void setPaused(boolean pause) {
+		resumeIn = 0;
 		if (pause == paused || pause && phase != Phase.FIGHT) return;
 		paused = pause;
 		server.tickRateManager().setFrozen(pause);
@@ -3515,8 +3524,19 @@ public class Game {
 		}
 		if (!phase.running()) return;
 		if (paused) {
+			if (resumeIn > 0) {
+				if (resumeIn % 20 == 0) {
+					int n = resumeIn / 20;
+					title(Component.literal(String.valueOf(n)).withStyle(n == 1 ? ChatFormatting.RED : ChatFormatting.YELLOW, ChatFormatting.BOLD), Component.literal("Back to the fight"), 20);
+					sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1);
+				}
+				if (--resumeIn == 0) {
+					setPaused(false);
+					return;
+				}
+			}
 			// The title fades, so everyone keeps seeing why nothing moves.
-			if (server.getTickCount() % 40 == 0) server.getPlayerList().getPlayers().forEach(p -> steady(p, Component.literal("Paused").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+			else if (server.getTickCount() % 40 == 0) server.getPlayerList().getPlayers().forEach(p -> steady(p, Component.literal("Paused").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
 			// Nobody drifts off or falls while the game is paused.
 			eachContestant((c, p) -> {
 				Vec3 at = pausedAt.get(c.id);

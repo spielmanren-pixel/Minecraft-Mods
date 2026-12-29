@@ -23,7 +23,7 @@ On a dedicated server, put both jars on the server. The first operator who joins
 3. Win the round: be the last one standing, get the most kills, survive the infected, or one of the other goals.
 4. **Reset** puts back blocks, chests, mobs, rules, positions and inventories. **Play again** resets and starts over with the same settings.
 
-**+1 minute** gives everyone more time while gathering. **Pause** freezes the whole fight.
+**+1 minute** gives everyone more time while gathering. **Pause** freezes the whole fight, and **Resume** counts down 3, 2, 1 before it goes on, so nobody is caught off guard.
 
 ## The panel
 

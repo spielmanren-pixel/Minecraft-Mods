@@ -202,6 +202,8 @@ public class ModesTest implements FabricClientGameTest {
 		});
 		action(server, "pause", null);
 		context.waitTicks(20);
+		server.runOnServer(s -> check(s.tickRateManager().isFrozen(), "Resuming counts down 3, 2, 1 first"));
+		context.waitTicks(60);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1");
 			check(s.overworld().getEntities(EntityTypes.PIG, e -> true).getFirst().getY() < pig, "Resume carries on");
