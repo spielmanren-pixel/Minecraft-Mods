@@ -72,9 +72,7 @@ public final class Icons {
 			"spyglass", "bundle", "iron_ingot", "redstone_lamp"};
 		for (Twist t : Twist.values()) TWISTS.put(t, t.ordinal() < twists.length ? twists[t.ordinal()] : "firework_star");
 
-		for (Ready r : Ready.ALL) GOALS.putIfAbsent(r.goal(), r.icon());
-		GOALS.put(Settings.Goal.LAST_STANDING, "iron_sword");
-		GOALS.put(Settings.Goal.MOST_KILLS, "diamond_sword");
+		for (Mode m : Mode.ALL) GOALS.put(m.goal(), m.icon());
 	}
 
 	public static String option(Options.Option option) {

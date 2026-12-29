@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists", partygames, floorgames, "paintbuild,hidebluff", bossfight, bedwars, bedteams, combat, surprises, cards, heroes, night, highlight, replays, stats, summary, speed, cup, hunt, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano", "desert,harbor,castle", "swamp,crystal_cavern,sunken_city", "rooftops,moon,giants_room"]
+        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists", partygames, floorgames, "paintbuild,hidebluff", bossfight, bedwars, bedteams, combat, surprises, cards, heroes, night, highlight, replays, stats, summary, speed, cup, hunt, tour, fun, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano", "desert,harbor,castle", "swamp,crystal_cavern,sunken_city", "rooftops,moon,giants_room"]
     defaults:
       run:
         working-directory: matchpoint

@@ -200,6 +200,12 @@ public class Game {
 	/** Everyone's lifetime, over all worlds, and the board that adds up everyone else's games too. */
 	final Stats stats;
 	final Online online;
+	/** The games people put together themselves. */
+	final Presets presets;
+	/** Showing someone around the first time. */
+	final Tours tours;
+	/** What everyone said they'd like to play. */
+	final Map<UUID, Settings.Goal> wishes = new LinkedHashMap<>();
 	/** Who bet on whom this round, by player id. */
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
@@ -227,6 +233,8 @@ public class Game {
 		records = new Records(file().resolveSibling("matchpoint-records.json"));
 		stats = Stats.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
 		stats.bring(file().toAbsolutePath().normalize().toString(), records);
+		presets = new Presets(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		tours = new Tours(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
 		online = new Online(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
 		menus = new Menus(this, file().resolveSibling("matchpoint-menus.json"));
 		recaps = new Recaps(this, file().resolveSibling("matchpoint-summaries.json"));
@@ -343,6 +351,14 @@ public class Game {
 			recaps.onAction(player, data);
 			return;
 		}
+		if (action.equals("preset")) {
+			menus.onPreset(player, data);
+			return;
+		}
+		if (action.equals("toured")) {
+			tours.done(player);
+			return;
+		}
 		if (action.equals("vote")) {
 			String problem = vote(player, Menus.number(data) + 1);
 			if (problem != null) player.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
@@ -414,6 +430,7 @@ public class Game {
 	public void sendState(ServerPlayer player) {
 		if (!ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE)) return;
 		State state = new State();
+		state.toured = !tours.needs(player);
 		state.allowed = mayControl(player);
 		state.menu = !state.allowed && menus.mayOpen(player);
 		state.owner = owner.ownerName();
@@ -422,6 +439,11 @@ public class Game {
 		state.leaderboard = online.address();
 		state.vote = mapVote(player);
 		if (state.allowed || state.menu) {
+			menus.presetState(player, state);
+			for (Map.Entry<UUID, Settings.Goal> e : wishes.entrySet()) {
+				ServerPlayer who = server.getPlayerList().getPlayer(e.getKey());
+				if (who != null) state.wishes.computeIfAbsent(e.getValue().name(), k -> new ArrayList<>()).add(who.getPlainTextName());
+			}
 			// What the panel's footer and status line need, the same for the owner and friends.
 			state.phase = phase;
 			state.canReset = canReset();
@@ -604,6 +626,8 @@ public class Game {
 			if (knockout) match.bracket = bracket(chosen);
 		}
 		nextRoundIn = 0;
+		presets.played(chosen);
+		wishes.values().removeIf(goal -> goal == chosen.goal);
 		UUID hostId = host.getUUID();
 		// The kit is what the host holds right now, so take it before anything is put back.
 		// On a replay that would only be what survived the last fight, so use the same kit again.
@@ -4122,7 +4146,7 @@ public class Game {
 		cheered.put(from.getUUID(), server.getTickCount());
 		ServerLevel level = to.level();
 		if (tomato) {
-			level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.RED_WOOL.defaultBlockState()), to.getX(), to.getY() + 1.5, to.getZ(), 30, 0.25, 0.25, 0.25, 0.1);
+			level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, MapBuilder.state("red_wool")), to.getX(), to.getY() + 1.5, to.getZ(), 30, 0.25, 0.25, 0.25, 0.1);
 			level.playSound(null, to.getX(), to.getY(), to.getZ(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 0.7f, 1.3f);
 			flash(to, Component.literal(from.getPlainTextName() + " threw a tomato at you!").withStyle(ChatFormatting.RED));
 		} else {
@@ -4683,6 +4707,12 @@ public class Game {
 			case "go" -> {
 				if (phase.running() || phase == Phase.RESTORING || nextRoundIn > 0) return "A game is already going.";
 				if (replays.playing()) return "A replay is playing. Stop it first.";
+				if (!name.isBlank()) {
+					Presets.Preset preset = presets.named(name);
+					if (preset == null) return presets.all().isEmpty() ? "You have no presets yet. Set a game up in the menu and save it there." : "There's no preset called " + name + ". Yours are: " + String.join(", ", presets.all().stream().map(p -> p.name).toList()) + ".";
+					String problem = menus.usePreset(player, preset.id);
+					if (problem != null) return problem;
+				}
 				start(player, menus.startSettings());
 			}
 			case "putin" -> {
@@ -4967,6 +4997,7 @@ public class Game {
 			.append(" ").append(Component.literal("[Commands]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/matchpoint help")))));
 		owner.claim(player);
 		menus.invite(player);
+		tours.onJoin(player);
 		online.greet(player);
 		if (!journal.isActive()) {
 			CompoundTag backup = backups.remove(player.getUUID());
@@ -5118,7 +5149,32 @@ public class Game {
 		showBoard();
 	}
 
+	/** Someone would like to play this. Whoever sets up the games hears it, and sees it on that game. */
+	void wish(ServerPlayer p, Settings.Goal goal) {
+		if (goal == null) {
+			wishes.remove(p.getUUID());
+			return;
+		}
+		if (wishes.put(p.getUUID(), goal) == goal) return;
+		for (ServerPlayer o : server.getPlayerList().getPlayers()) {
+			if (o == p || !mayControl(o) && !menus.mayChange(o)) continue;
+			o.sendSystemMessage(Component.literal(p.getPlainTextName() + " would like to play ").withStyle(ChatFormatting.GRAY).append(Component.literal(goal.label).withStyle(ChatFormatting.LIGHT_PURPLE))
+				.append(phase.running() ? Component.empty() : Component.literal("  [Pick it]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp mode " + goal.label)))));
+			soundFor(o, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.4f);
+		}
+	}
+
+	/** Such as "Alex and Sam want this", or nothing. */
+	String whoWants(Settings.Goal goal) {
+		List<String> who = wishes.entrySet().stream().filter(e -> e.getValue() == goal).map(e -> server.getPlayerList().getPlayer(e.getKey())).filter(java.util.Objects::nonNull).map(ServerPlayer::getPlainTextName).toList();
+		if (who.isEmpty()) return "";
+		String names = who.size() == 1 ? who.getFirst() : who.size() > 3 ? who.size() + " players" : String.join(", ", who.subList(0, who.size() - 1)) + " and " + who.getLast();
+		return names + (who.size() == 1 ? " wants this" : " want this");
+	}
+
 	public void onLeave(ServerPlayer player) {
+		wishes.remove(player.getUUID());
+		tours.forget(player);
 		recaps.leave(player);
 		sentSettings.remove(player.getUUID());
 		hud.forget(player);
@@ -5234,6 +5290,7 @@ public class Game {
 		tickUnseen();
 		heads.tick();
 		numbers.tick();
+		tours.tick();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);

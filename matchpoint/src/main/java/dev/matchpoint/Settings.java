@@ -1249,12 +1249,8 @@ public class Settings {
 	public boolean awardForAll = true;
 	/** How everyone did, in chat too. */
 	public boolean resultsInChat = true;
-	/** The ready-made game these settings came from, or nothing. */
-	public String game = "";
-	/** What was changed about every ready-made game, so each comes back the way it was left. */
-	public Map<String, JsonObject> tuned = new TreeMap<>();
-	/** The ready-made games on the first page. */
-	public Set<String> starred = new LinkedHashSet<>(Ready.FAVORITES);
+	/** Which of someone's own presets these settings came from, or nothing. */
+	public String preset = "";
 	public Knockback knockback = Knockback.NORMAL;
 	/** How hard swords and fists hit, in percent. */
 	public int meleePercent = 100;
@@ -1429,10 +1425,6 @@ public class Settings {
 		loadoutPicks.values().removeIf(Objects::isNull);
 		mayChange.values().removeIf(Objects::isNull);
 		mayStart.values().removeIf(Objects::isNull);
-		tuned.values().removeIf(Objects::isNull);
-		tuned.keySet().removeIf(k -> !k.isEmpty() && Ready.find(k) == null);
-		starred.removeIf(k -> k == null || Ready.find(k) == null);
-		if (Ready.find(game) == null) game = "";
 		if (teams == 1) teams = 0;
 		roundParts = once(roundParts, Recap.ROUND);
 		matchParts = once(matchParts, Recap.MATCH);

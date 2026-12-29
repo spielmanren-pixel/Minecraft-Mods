@@ -82,6 +82,17 @@ final class Typed {
 		word(Kind.PLAY, "bet", "player", true, "Guess who wins, until 15 seconds into the fight.", (g, p, t) -> g.bet(p, t));
 		word(Kind.PLAY, "cheer", "?player", true, "While you watch: cheer for someone, or for whoever you're looking at.", (g, p, t) -> g.cheer(p, t, false));
 		word(Kind.PLAY, "tomato", "?player", true, "While you watch: throw a tomato. It doesn't hurt.", (g, p, t) -> g.cheer(p, t, true));
+		word(Kind.PLAY, "mode", "name...", false, "Pick what to play, such as Bed Wars. Everything else stays the way it is.", (g, p, t) -> g.menus.pickMode(p, t));
+		word(Kind.PLAY, "preset", "?name...", false, "Go on with one of your own presets. On its own it lists them.", (g, p, t) -> g.menus.presetCommand(p, t));
+		word(Kind.PLAY, "savepreset", "?name...", false, "Keep the game you've set up as a preset of your own.", (g, p, t) -> g.menus.saveCommand(p, t));
+		word(Kind.PLAY, "wish", null, false, "Say what you'd like to play.", (g, p, t) -> {
+			g.tours.wish(p, false);
+			return null;
+		});
+		word(Kind.YOU, "tour", null, false, "Be shown around once more. It's quick.", (g, p, t) -> {
+			g.menus.tour(p);
+			return null;
+		});
 		word(Kind.PLAY, "again", "?now", true, "Vote to play the same again.", (g, p, t) -> t.equalsIgnoreCase("now") ? g.rematchNow(p) : g.rematch(p));
 		word(Kind.PLAY, "hero", "?name", false, "Pick your hero, when the round is played with heroes.", (g, p, t) -> g.heroes.pick(p, t));
 		word(Kind.PLAY, "card", "number", false, "Pick one of your three cards between rounds.", (g, p, t) -> g.pickCard(p, number(t)));
@@ -150,7 +161,7 @@ final class Typed {
 			return null;
 		});
 
-		word(Kind.OWNER, "go", null, false, "Start a game with your settings.", (g, p, t) -> g.ownerCommand(p, "go", t));
+		word(Kind.OWNER, "go", "?preset...", false, "Start a game with your settings, or with one of your presets.", (g, p, t) -> g.ownerCommand(p, "go", t));
 		word(Kind.OWNER, "night", "?games", false, "Start a game night: 5 games in a row, or as many as you say, with stars and a crown at the end.", (g, p, t) -> g.ownerCommand(p, "night", t));
 		word(Kind.OWNER, "stop", null, false, "End the round, or the match during a break.", (g, p, t) -> g.ownerCommand(p, "stop", t));
 		word(Kind.OWNER, "pause", null, false, "Freeze everything, or carry on.", (g, p, t) -> g.ownerCommand(p, "pause", t));
@@ -236,6 +247,8 @@ final class Typed {
 		List<ServerPlayer> here = game.server.getPlayerList().getPlayers();
 		switch (word) {
 			case "bet" -> game.contestants.values().forEach(c -> fits.put(c.name, c.id.equals(player.getUUID()) ? "That's you" : ""));
+			case "go", "preset" -> game.presets.all().forEach(p -> fits.put(p.name, p.look().summary().replace("  -  ", ", ")));
+			case "mode" -> Mode.ALL.forEach(m -> fits.put(m.label(), m.line()));
 			case "cheer", "tomato" -> game.fighters().forEach(c -> fits.put(c.name, ""));
 			case "watch" -> {
 				for (ServerPlayer p : here) if (p != player && !p.isSpectator()) fits.put(p.getPlainTextName(), Game.hearts(p.getHealth()));

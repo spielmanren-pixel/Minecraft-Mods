@@ -193,6 +193,7 @@ public class Menus {
 	void forget(ServerPlayer player) {
 		previewing.remove(player.getUUID());
 		invited.remove(player.getUUID());
+		sentPresets.remove(player.getUUID());
 		requests.remove(player.getUUID());
 		hub.forget(player);
 		stats.forget(player);
@@ -247,7 +248,9 @@ public class Menus {
 		changes.entrySet().forEach(e -> pending.add(e.getKey(), e.getValue()));
 		ServerPlayer owner = owner();
 		if (owner == null) return;
-		if (owner != player) {
+		if (owner != player && news != null) {
+			owner.sendSystemMessage(Component.literal(player.getPlainTextName() + " " + news).withStyle(ChatFormatting.GRAY));
+		} else if (owner != player) {
 			List<String> what = new ArrayList<>(Options.all().stream().filter(o -> !(o instanceof Options.Special) && changes.has(o.key) && o.shown(after)).map(o -> o.label(after) + ": " + o.value(after)).distinct().limit(4).toList());
 			if (changes.has("twists")) what.add("Twists: " + (after.twists.isEmpty() ? "None" : String.join(" + ", after.twists.stream().map(t -> t.label).toList())));
 			if (changes.has("items")) what.add("Item list");
@@ -311,6 +314,216 @@ public class Menus {
 		Settings before = settingsOf(player);
 		after.loadouts = before.loadouts;
 		if (after != before) changed(player, before, after);
+	}
+
+	// Presets
+
+	/** Which version of the list everyone's panel has. */
+	private final Map<UUID, Integer> sentPresets = new HashMap<>();
+	/** Loadouts that came with a preset, which the owner's panel doesn't have yet. */
+	private List<Loadout> brought;
+	private String copied;
+	private UUID copiedFor;
+
+	void presetState(ServerPlayer player, State state) {
+		Presets presets = game.presets;
+		if (sentPresets.getOrDefault(player.getUUID(), 0) != presets.version()) {
+			sentPresets.put(player.getUUID(), presets.version());
+			state.presets = presets.shown(player, game.mayControl(player));
+		}
+		state.tour = tourAsked.contains(player.getUUID());
+		if (shared == null) return;
+		Settings now = settingsOf(player);
+		state.presetChanged = presets.changed(now);
+		state.presetGone = game.mayControl(player) ? presets.gone() : "";
+		if (copied != null && player.getUUID().equals(copiedFor)) {
+			state.copied = copied;
+			copied = null;
+		}
+		if (brought != null && player.getUUID().equals(syncedBy)) {
+			state.loadouts = Settings.GSON.toJson(brought);
+			brought = null;
+		}
+	}
+
+	private static final String ONLY_START = "You can start games, but not change the settings.";
+
+	/** Goes on with one of the presets. Gives back what went wrong, or null. */
+	String usePreset(ServerPlayer player, String id) {
+		if (shared == null || !mayChange(player)) return ONLY_START;
+		Presets.Preset preset = game.presets.find(id);
+		if (preset == null) return "That preset isn't there any more.";
+		Settings before = settingsOf(player), after = Presets.use(preset, before);
+		if (!hasOwn(player)) brought = new ArrayList<>(preset.read().loadouts);
+		if (brought != null && brought.isEmpty()) brought = null;
+		news = "chose the preset " + preset.name;
+		changed(player, before, after);
+		news = null;
+		game.sendState(player);
+		return null;
+	}
+
+	/** Keeps what someone has now, under a name. */
+	Presets.Preset savePreset(ServerPlayer player, String name, String icon) {
+		if (shared == null || !mayChange(player)) return null;
+		Settings now = settingsOf(player).copy();
+		now.loadouts = shared.loadouts;
+		return remember(player, game.presets.add(player, name, icon, now));
+	}
+
+	/** From here on their settings are that preset. */
+	private Presets.Preset remember(ServerPlayer player, Presets.Preset made) {
+		if (made == null) return null;
+		Settings before = settingsOf(player), after = before.copy();
+		after.loadouts = before.loadouts;
+		after.preset = made.id;
+		news = "saved the preset " + made.name;
+		changed(player, before, after);
+		news = null;
+		return made;
+	}
+
+	/** Said to the owner instead of a list of everything that changed. */
+	private String news;
+
+	/** Everything the panel and the pages without the mod do with presets. The words come from someone's computer. */
+	void onPreset(ServerPlayer player, String data) {
+		JsonObject json;
+		try {
+			json = Settings.GSON.fromJson(data, JsonObject.class);
+		} catch (JsonParseException e) {
+			return;
+		}
+		if (json == null) return;
+		String problem = preset(player, word(json, "do"), word(json, "id"), word(json, "name"), word(json, "icon"), word(json, "settings"));
+		if (problem != null) player.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+		game.sendState(player);
+	}
+
+	private static String word(JsonObject json, String key) {
+		JsonElement word = json.get(key);
+		return word == null || !word.isJsonPrimitive() ? "" : word.getAsString();
+	}
+
+	String preset(ServerPlayer player, String what, String id, String name, String icon, String settings) {
+		if (!mayOpen(player)) return "The owner hasn't turned on the menu for you.";
+		boolean owner = game.mayControl(player);
+		if (what.equals("bring")) {
+			if (owner) game.presets.bring(settings);
+			return null;
+		}
+		if (!mayChange(player)) return ONLY_START;
+		Presets presets = game.presets;
+		switch (what) {
+			case "save" -> {
+				if (savePreset(player, name, icon) == null) return "There's no room for more presets. Throw one away first.";
+				return null;
+			}
+			case "add" -> {
+				Settings s = Settings.fromJson(settings);
+				Presets.Preset made = presets.add(player, name, icon, s);
+				return made == null ? "There's no room for more presets. Throw one away first." : usePreset(player, made.id);
+			}
+			case "back" -> {
+				if (owner) presets.bringBack();
+				return null;
+			}
+			default -> {
+			}
+		}
+		Presets.Preset preset = presets.find(id);
+		if (preset == null) return "That preset isn't there any more.";
+		if (what.equals("use")) return usePreset(player, id);
+		if (what.equals("text")) {
+			copied = preset.settings.toString();
+			copiedFor = player.getUUID();
+			return null;
+		}
+		if (!presets.mine(player, preset, owner)) return "Only the owner and whoever made it can change that preset.";
+		switch (what) {
+			case "update" -> {
+				Settings now = settingsOf(player).copy();
+				now.loadouts = shared.loadouts;
+				now.preset = preset.id;
+				presets.update(preset, now);
+				remember(player, preset);
+			}
+			case "rename" -> presets.rename(preset, name);
+			case "icon" -> presets.icon(preset, icon);
+			case "first" -> presets.move(preset, -presets.all().size());
+			case "earlier" -> presets.move(preset, -1);
+			case "later" -> presets.move(preset, 1);
+			case "remove" -> presets.remove(preset);
+			default -> {
+			}
+		}
+		return null;
+	}
+
+	/** For /mp mode. */
+	String pickMode(ServerPlayer player, String name) {
+		if (shared == null || !mayChange(player)) return ONLY_START;
+		String wanted = name.strip().toLowerCase(java.util.Locale.ROOT);
+		Mode mode = Mode.ALL.stream().filter(m -> m.label().toLowerCase(java.util.Locale.ROOT).equals(wanted)).findFirst().orElse(null);
+		if (mode == null) mode = Mode.ALL.stream().filter(m -> m.label().toLowerCase(java.util.Locale.ROOT).startsWith(wanted)).findFirst().orElse(null);
+		if (mode == null) return "There's no game called " + name + ". They are: " + String.join(", ", Mode.ALL.stream().map(Mode::label).toList()) + ".";
+		replace(player, Mode.pick(settingsOf(player), mode.goal()));
+		player.sendSystemMessage(Component.literal(mode.label() + " it is. ").withStyle(ChatFormatting.GREEN).append(mayStart(player) ? game.mayControl(player) ? run("[Go!]", "/mp go") : button("[Go!]", "start", "Start it") : Component.empty()));
+		return null;
+	}
+
+	private static Component run(String label, String command) {
+		return Component.literal(label).withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand(command)));
+	}
+
+	/** For /mp preset. */
+	String presetCommand(ServerPlayer player, String name) {
+		if (shared == null || !mayOpen(player)) return "The owner hasn't turned on the menu for you.";
+		List<Presets.Preset> all = game.presets.all();
+		if (all.isEmpty()) return "There are no presets yet. Set a game up in the menu, and save it there or with /mp savepreset.";
+		if (name.isBlank()) {
+			player.sendSystemMessage(Component.literal(all.size() == 1 ? "One preset" : all.size() + " presets").withStyle(ChatFormatting.AQUA));
+			for (Presets.Preset p : all) player.sendSystemMessage(Component.literal(p.name).withStyle(p.id.equals(settingsOf(player).preset) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal("  " + p.look().summary().replace("  -  ", ", ")).withStyle(ChatFormatting.DARK_GRAY)).append("  ")
+				.append(run("[Use]", "/mp preset " + p.name)).append(game.mayControl(player) ? Component.literal(" ").append(run("[Play]", "/mp go " + p.name)) : Component.empty()));
+			return null;
+		}
+		Presets.Preset preset = game.presets.named(name);
+		if (preset == null) return "There's no preset called " + name + ".";
+		String problem = usePreset(player, preset.id);
+		if (problem != null) return problem;
+		player.sendSystemMessage(Component.literal(preset.name + " is ready. ").withStyle(ChatFormatting.GREEN).append(game.mayControl(player) ? run("[Go!]", "/mp go") : Component.empty()));
+		return null;
+	}
+
+	/** For /mp savepreset. */
+	String saveCommand(ServerPlayer player, String name) {
+		Presets.Preset made = savePreset(player, name, "");
+		if (made == null) return shared == null || !mayChange(player) ? ONLY_START : "There's no room for more presets. Throw one away first.";
+		player.sendSystemMessage(Component.literal("Saved as " + made.name + ". ").withStyle(ChatFormatting.GREEN).append(Component.literal("/mp preset " + made.name + " brings it back.").withStyle(ChatFormatting.GRAY)));
+		game.sendState(player);
+		return null;
+	}
+
+	/** Shows someone around again: in their panel when they have one, otherwise here. */
+	void tour(ServerPlayer player) {
+		boolean panel = net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE) && mayChange(player) && mayStart(player);
+		if (!panel) {
+			game.tours.again(player);
+			return;
+		}
+		tourAsked.add(player.getUUID());
+		game.sendState(player);
+		tourAsked.remove(player.getUUID());
+	}
+
+	private final Set<UUID> tourAsked = new HashSet<>();
+
+	/** Without the mod: a small page to type a name on. */
+	void namePreset(ServerPlayer player, Presets.Preset preset) {
+		String now = preset != null ? preset.name : game.presets.suggest(settingsOf(player));
+		show(player, preset == null ? "Save as a preset" : "A new name for " + preset.name, List.of(text(preset == null ? "Everything you've chosen, on every page, one click away from now on. What's it called?" : "What should it be called?", ChatFormatting.WHITE)),
+			List.of(new Input("name", new TextInput(WIDTH, Component.literal("Name"), true, now, Presets.LONGEST_NAME, Optional.empty()))),
+			List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, "preset:" + (preset == null ? "save" : "rename:" + preset.id))), action("Back", null, "main"));
 	}
 
 	/** The same as a click on a button that goes there. */
@@ -462,6 +675,11 @@ public class Menus {
 				if (parts.length == 2 && mayStop(player) && Set.of("stop", "skip", "more", "pause", "reset").contains(parts[1])) game.control(player, parts[1]);
 				if (parts.length == 2 && Set.of("more", "pause").contains(parts[1])) main(player, null);
 				else close(player);
+			}
+			case "preset" -> {
+				String problem = parts.length < 2 ? null : preset(player, parts[1], parts.length > 2 ? parts[2] : "", data.getStringOr("name", ""), "", "");
+				if (problem == null && parts.length > 1 && parts[1].equals("save")) hub.saved(player);
+				else main(player, problem);
 			}
 			case "resettab", "sureresettab" -> {
 				int p = parts.length > 1 ? number(parts[1]) : -1;
@@ -847,6 +1065,10 @@ public class Menus {
 				}
 			}
 			case "cheer", "tomato" -> message = game.cheer(player, "", what.equals("tomato"));
+			case "wish" -> {
+				game.tours.wish(player, false);
+				return;
+			}
 			case "join" -> message = game.askToJoin(player);
 			case "vote" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.vote(player, number(parts[2]) + 1) : null;
 			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;

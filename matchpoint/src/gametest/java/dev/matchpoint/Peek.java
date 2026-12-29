@@ -466,9 +466,75 @@ public final class Peek {
 		Matchpoint.game().menus.onClick(player, tag);
 	}
 
-	/** The settings of one of the ready-made games, the way it comes. */
-	public static Settings ready(String key) {
-		return Ready.pick(new Settings(), key);
+	/** The names of the presets there are, in their order. */
+	public static List<String> presets() {
+		return Matchpoint.game().presets.all().stream().map(p -> p.name).toList();
+	}
+
+	/** One of them, the way it was saved. */
+	public static Settings preset(String name) {
+		return Matchpoint.game().presets.named(name).read();
+	}
+
+	/** Which preset the settings in the menu are, and whether they were changed since. */
+	public static String presetNow(ServerPlayer p) {
+		Settings now = Matchpoint.game().menus.settingsOf(p);
+		Presets.Preset preset = Matchpoint.game().presets.of(now);
+		return preset == null ? "" : preset.name + (Matchpoint.game().presets.changed(now) ? ", changed" : "");
+	}
+
+	public static Settings menuSettings(ServerPlayer p) {
+		return Matchpoint.game().menus.settingsOf(p);
+	}
+
+	/** Throws away every preset, for a test that starts with none. */
+	public static void noPresets() {
+		for (Presets.Preset p : List.copyOf(Matchpoint.game().presets.all())) Matchpoint.game().presets.remove(p);
+	}
+
+	/** Who said they'd like to play this. */
+	public static String wanted(Settings.Goal goal) {
+		return Matchpoint.game().whoWants(goal);
+	}
+
+	public static int graves() {
+		return Matchpoint.game().graves.count();
+	}
+
+	public static int numbers() {
+		return Matchpoint.game().numbers.count();
+	}
+
+	public static String cheer(ServerPlayer from, String to, boolean tomato) {
+		return Matchpoint.game().cheer(from, to, tomato);
+	}
+
+	/** Whether someone still has to be shown around. */
+	public static boolean newcomer(ServerPlayer p) {
+		return Matchpoint.game().tours.needs(p);
+	}
+
+	/** Makes it a day with a challenge that starts like this. */
+	public static void dayWith(String start) {
+		for (long day = 1; ; day++) {
+			Daily.pretend = day;
+			if (Daily.shown().stream().anyMatch(c -> c.text.startsWith(start))) return;
+		}
+	}
+
+	/** Still in the round. */
+	public static boolean playing(String name) {
+		return of(name).lives > 0;
+	}
+
+	/** How far someone is with each of today's challenges. */
+	public static List<String> daily(String name) {
+		Stats.Line line = Matchpoint.game().stats.named(name);
+		int[] now = Daily.progress(line);
+		List<Daily.Shown> all = Daily.shown();
+		List<String> said = new ArrayList<>();
+		for (int i = 0; i < all.size(); i++) said.add(all.get(i).text + ": " + now[i] + "/" + all.get(i).amount);
+		return said;
 	}
 
 	public static List<net.minecraft.core.BlockPos> treasure() {
@@ -636,33 +702,33 @@ public final class Peek {
 		return all;
 	}
 
-	/** Goes through every ready-made game and says what's wrong with any of them. */
-	public static List<String> readyProblems() {
+	/** Goes through every way to play and says what's wrong with any of them. */
+	public static List<String> modeProblems() {
 		List<String> wrong = new ArrayList<>();
 		Settings s = new Settings();
-		s.lives = 7;
-		for (Ready ready : Ready.ALL) {
-			s = Ready.pick(s, ready.key());
-			if (Ready.current(s) != ready) wrong.add(ready.key() + " isn't what it says");
-			if (Ready.changed(s)) wrong.add(ready.key() + " starts changed: " + Ready.changes(s));
-			if (ready.options(s).size() < 3) wrong.add(ready.key() + " has hardly anything to change");
-			for (String key : ready.tune()) if (Options.all().stream().noneMatch(o -> o.key.equals(key))) wrong.add(ready.key() + " wants " + key);
-			s.hearts = 13;
+		s.hearts = 13;
+		s.preset = "something";
+		for (Settings.Goal goal : Settings.Goal.values()) {
+			if (Mode.ALL.stream().filter(m -> m.goal() == goal).count() != 1) wrong.add(goal + " isn't there exactly once");
+			Mode mode = Mode.of(goal);
+			if (goal != Settings.Goal.RANDOM && !Mode.in(goal.kind).contains(mode)) wrong.add(goal + " is in no group");
+			if (goal != Settings.Goal.RANDOM && !Mode.GROUPS.contains(goal.kind)) wrong.add(goal.kind + " has no heading");
+			Settings before = s;
+			s = Mode.pick(s, goal);
+			if (s.goal != goal) wrong.add(goal + " can't be picked");
+			if (s.hearts != 13) wrong.add(goal + " changes more than what you play for");
+			if (before.goal != goal && !s.preset.isEmpty()) wrong.add(goal + " still counts as the preset from before");
+			if (mode.options(s).size() < 3) wrong.add(goal + " has hardly anything to change");
+			for (String key : mode.tune()) if (Options.all().stream().noneMatch(o -> o.key.equals(key))) wrong.add(goal + " wants " + key);
 		}
-		for (Ready ready : Ready.ALL) {
-			s = Ready.pick(s, ready.key());
-			if (s.hearts != 13) wrong.add(ready.key() + " forgot what was changed");
-		}
-		s = Ready.fresh(s);
-		if (s.hearts != 10 || Ready.changed(s)) wrong.add("Back to how it comes doesn't work");
-		s = Ready.pick(s, "");
-		if (s.lives != 7) wrong.add("The game someone put together is gone");
+		s = Mode.fresh(s);
+		if (s.hearts != 10 || s.goal != Settings.Goal.LAST_STANDING) wrong.add("Starting over doesn't work");
+		for (String icon : Presets.ICONS) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(icon)).isEmpty()) wrong.add("No picture called " + icon);
 		for (Object o : new Object[] {ArenaMap.values(), Twist.values(), Settings.Goal.values()}) for (Object value : (Object[]) o) {
 			String icon = Icons.value(value);
 			if (icon == null || net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(icon)).isEmpty()) wrong.add("No picture for " + value + ": " + icon);
 		}
 		for (Options.Option option : Options.all()) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(Icons.option(option))).isEmpty()) wrong.add("No picture for " + option.key + ": " + Icons.option(option));
-		for (Ready ready : Ready.ALL) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(ready.icon())).isEmpty()) wrong.add("No picture for " + ready.key() + ": " + ready.icon());
 		for (Options.Page page : Options.PAGES) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(page.icon())).isEmpty()) wrong.add("No picture for " + page.title() + ": " + page.icon());
 		return wrong;
 	}
@@ -681,7 +747,7 @@ public final class Peek {
 	public static Set<String> unreachable() {
 		Set<String> missing = new HashSet<>(fields().stream().map(Field::getName).toList());
 		Options.all().forEach(o -> missing.remove(o.key));
-		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "game", "tuned", "starred",
+		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "preset",
 			// These three have a page of their own.
 			"roundParts", "matchParts", "summaryColumns", "mapsOut"));
 		return missing;
@@ -696,14 +762,6 @@ public final class Peek {
 				Object value = field.get(s);
 				String name = field.getName();
 				if (name.equals("version")) continue;
-				if (name.equals("game") || name.equals("tuned") || name.equals("starred")) {
-					s.game = "bedwars";
-					s.starred = new java.util.LinkedHashSet<>(List.of("moon"));
-					com.google.gson.JsonObject lives = new com.google.gson.JsonObject();
-					lives.addProperty("lives", 4);
-					s.tuned.put("quick", lives);
-					continue;
-				}
 				if (value instanceof Boolean on) field.set(s, !on);
 				else if (value instanceof Integer number) {
 					Options.Number option = (Options.Number) Options.all().stream().filter(o -> o.key.equals(name) && o instanceof Options.Number).findFirst().orElse(null);

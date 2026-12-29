@@ -22,6 +22,27 @@ public class State {
 	/** Gathering is on a timer, so there is time to add. */
 	public boolean canExtend;
 	public boolean paused;
+	/** Everyone's own presets, only when something about them changed since the last message. */
+	public List<Presets.Shown> presets;
+	/** Something about the game was changed since the preset was picked. */
+	public boolean presetChanged;
+	/** The last preset that was thrown away, to bring back. */
+	public String presetGone = "";
+	/** All settings of a preset, when they asked for it to copy as text. */
+	public String copied;
+	/** Loadouts a preset brought along, for the owner's own collection. */
+	public String loadouts;
+	/** Who would like to play what, by the name of the goal. */
+	public java.util.Map<String, List<String>> wishes = new java.util.LinkedHashMap<>();
+	/** Whether they can set up a game from beginning to end, so it makes sense to show them how. */
+	public boolean mayTour() {
+		return allowed || menu && mayChange && mayStart;
+	}
+
+	/** They asked to be shown around once more. */
+	public boolean tour;
+	/** They've been shown around before. */
+	public boolean toured = true;
 	/** Everyone chooses the next map, or null. */
 	public MapVote vote;
 

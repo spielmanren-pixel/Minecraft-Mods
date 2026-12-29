@@ -43,7 +43,12 @@ public class HuntTest implements FabricClientGameTest {
 	}
 
 	private static void hunt(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = Peek.ready("hunt");
+		Settings settings = new Settings();
+		settings.gatherMode = Settings.GatherMode.NOTHING;
+		settings.starterGear = Settings.StarterGear.NONE;
+		settings.lootChests = 18;
+		settings.borderMinutes = 4;
+		settings.borderDelay = 3;
 		settings.map = ArenaMap.TOWN;
 		settings.countdown = 1;
 		settings.graceSeconds = 0;

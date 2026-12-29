@@ -47,9 +47,9 @@ public class PanelTest implements FabricClientGameTest {
 			context.waitForScreen(MatchpointScreen.class);
 			context.waitTicks(25);
 			Saving.checkAll();
-			server.runOnServer(s -> check(Peek.readyProblems().isEmpty(), "Every ready-made game is right: " + Peek.readyProblems()));
+			server.runOnServer(s -> check(Peek.modeProblems().isEmpty(), "Every way to play is right: " + Peek.modeProblems()));
 			games(context);
-			setups(context);
+			presets(context, server);
 			tabs(context);
 			lists(context);
 			bans(context);
@@ -59,6 +59,13 @@ public class PanelTest implements FabricClientGameTest {
 
 	/** Settings from before 1.2, with things banned that the player never chose. */
 	private static void oldSettings() {
+		// What 3.5 left behind: a name and the settings, and nothing else.
+		try {
+			java.nio.file.Files.createDirectories(CONFIG.resolve("matchpoint"));
+			java.nio.file.Files.writeString(CONFIG.resolve("matchpoint/setups.json"), "[{\"name\":\"From 3.5\",\"settings\":{\"version\":6,\"lives\":3,\"hearts\":15}}]");
+		} catch (java.io.IOException e) {
+			throw new AssertionError(e);
+		}
 		Settings s = Settings.fromJson("{\"winsNeeded\":3,\"keepInventory\":true,\"starterFood\":false,\"glowingArrows\":false,\"items\":[\"minecraft:potion\",\"minecraft:splash_potion\",\"minecraft:lingering_potion\",\"minecraft:tipped_arrow\"]}");
 		check(!s.items.contains("minecraft:tipped_arrow") && s.items.contains("minecraft:potion"), "Tipped arrows that came along with potions are allowed again");
 		check(s.matchMode == Settings.MatchMode.FIRST_TO && s.matchTarget == 3 && s.afterDying == Settings.AfterDying.KEEP && s.starterGear == Settings.StarterGear.NONE, "Old settings carry over");
@@ -102,17 +109,16 @@ public class PanelTest implements FabricClientGameTest {
 		mine.lives = 4;
 		use(context, mine);
 		nav(context, "Home");
-		context.takeScreenshot("home-welcome");
-		check(shows(context, "PvP: What fits") && shows(context, "Friends can use the menu: OFF"), "The first time there are a few words about how it works");
-		click(context, "Got it");
-		context.waitTicks(3);
 		context.takeScreenshot("home");
-		check(!shows(context, "Got it"), "One click and they're gone for good");
-		check(shows(context, "Bed Wars") && shows(context, "Game Night...") && shows(context, "Hero brawl"), "The first page has games to pick from");
+		check(shows(context, "Chosen: Last one standing") && shows(context, "Game Night...") && shows(context, "Assassins"), "The first page has every kind of game to pick from");
+		check(!shows(context, "Quick fight") && !shows(context, "Hero brawl"), "And no presets that nobody made");
+		click(context, "Take and hold");
+		context.waitTicks(3);
 		click(context, "Bed Wars");
 		context.waitTicks(3);
 		context.takeScreenshot("game-bedwars");
 		check(Saving.settings().goal == Settings.Goal.BEDWARS && shows(context, "Line-up: Fits who's here"), "One click picks a game and shows what matters most about it");
+		check(Saving.settings().lives == 4, "Everything else stays the way it was");
 		click(context, "Line-up: Fits who's here");
 		context.waitTicks(2);
 		check(Saving.settings().bedLineup == Settings.BedLineup.S2, "A click goes to the next choice");
@@ -124,20 +130,10 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		check(Saving.settings().goal == Settings.Goal.SPLEEF && shows(context, "Floors: 3"), "Another game has its own settings");
 		nav(context, "Home");
-		click(context, "Big games");
+		click(context, "Start over");
+		click(context, "Sure?");
 		context.waitTicks(3);
-		click(context, "Bed Wars");
-		context.waitTicks(3);
-		check(shows(context, "Line-up: 1v1"), "Bed Wars comes back the way it was left");
-		click(context, "Back to how it comes");
-		context.waitTicks(3);
-		check(shows(context, "Line-up: Fits who's here"), "Or the way it comes");
-		nav(context, "Home");
-		click(context, "Favorites");
-		context.waitTicks(3);
-		click(context, "My own mix");
-		context.waitTicks(3);
-		check(Saving.settings().goal == Settings.Goal.LAST_STANDING && Saving.settings().lives == 4, "What you put together yourself is still there");
+		check(Saving.settings().goal == Settings.Goal.LAST_STANDING && Saving.settings().lives == 1, "Start over puts the whole game back to how it starts");
 		use(context, new Settings());
 	}
 
@@ -161,48 +157,71 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(2);
 	}
 
-	private static void setups(ClientGameTestContext context) {
+	private static void presets(ClientGameTestContext context, TestServerContext server) {
 		use(context, new Settings());
 		nav(context, "Items");
 		drag(context, "Time: 3 min", 1);
 		check(shows(context, "Time: 60 min") && Saving.settings().gatherSeconds == 3600, "Sliders reach far");
 		type(context, "Time: 60 min", "137");
 		check(shows(context, "Time: 2:17"), "Right-click types an exact number");
+		// Presets are only ever the ones people make.
 		nav(context, "Home");
-		click(context, "Save, copy or paste a setup...");
+		check(shows(context, "From 3.5"), "What was saved before 4.0 is still there");
+		click(context, "Save as a preset...");
 		context.waitTicks(3);
+		context.takeScreenshot("preset-new");
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Friday night"));
-		click(context, "Save as new");
-		context.waitTicks(3);
-		context.takeScreenshot("setups");
-		context.runOnClient(c -> c.gui.screen().onClose());
-		context.waitTicks(3);
-		check(shows(context, "Friday night"), "A new setup gets its own button right away");
+		click(context, "Picture: cake");
+		click(context, "Save");
+		context.waitTicks(25);
+		context.takeScreenshot("home-preset");
+		check(shows(context, "Friday night") && shows(context, "Chosen: Friday night"), "A new preset is there right away, and chosen");
+		check(server.computeOnServer(s -> Peek.presets()).equals(List.of("From 3.5", "Friday night")), "And kept: " + server.computeOnServer(s -> Peek.presets()));
+		Saving.checkPreset(server.computeOnServer(s -> Peek.preset("Friday night")));
 		use(context, new Settings());
 		click(context, "Friday night");
-		context.waitTicks(3);
-		context.takeScreenshot("home-setup");
+		context.waitTicks(25);
 		nav(context, "Items");
-		check(shows(context, "Time: 2:17"), "A saved setup can be loaded again");
+		check(shows(context, "Time: 2:17"), "One click brings all of it back");
+		type(context, "Time: 2:17", "90");
+		context.waitTicks(45);
+		nav(context, "This game");
+		context.takeScreenshot("preset-changed");
+		check(shows(context, "Save changes") && shows(context, "Undo changes"), "A changed preset says so");
+		click(context, "Undo changes");
+		context.waitTicks(45);
+		check(Saving.settings().gatherSeconds == 137 && !shows(context, "Undo changes"), "And goes back to how it was saved");
 
 		nav(context, "Home");
-		check(!shows(context, "Copy setup as text"), "Copy and paste are one click away, not on the first page");
-		click(context, "Save, copy or paste setups...");
+		rightClick(context, "Friday night");
 		context.waitTicks(3);
-		click(context, "Copy setup as text");
+		context.takeScreenshot("preset");
+		click(context, "Copy as text");
 		check(shows(context, "Copied!"), "Copying says so");
-		context.runOnClient(c -> c.gui.screen().onClose());
-		context.waitTicks(3);
+		context.waitTicks(10);
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Saturday"));
+		click(context, "Done");
+		context.waitTicks(25);
+		check(shows(context, "Saturday") && !shows(context, "Friday night"), "It can have another name");
 		use(context, new Settings());
-		click(context, "Save, copy or paste setups...");
+		click(context, "Paste one...");
 		context.waitTicks(3);
-		click(context, "Paste setup");
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("saturday"));
+		click(context, "Save");
+		context.waitTicks(25);
+		check(shows(context, "saturday 2") && Saving.settings().gatherSeconds == 137, "A copied one can be pasted, and no two have the same name");
+		rightClick(context, "saturday 2");
 		context.waitTicks(3);
-		check(shows(context, "Pasted!"), "Pasting says so");
-		context.runOnClient(c -> c.gui.screen().onClose());
-		context.waitTicks(3);
-		nav(context, "Items");
-		check(shows(context, "Time: 2:17"), "A copied setup can be pasted");
+		click(context, "Throw away");
+		click(context, "Sure?");
+		context.waitTicks(25);
+		check(!shows(context, "saturday 2") && shows(context, "Bring back saturday 2"), "One can be thrown away");
+		click(context, "Bring back saturday 2");
+		context.waitTicks(25);
+		check(shows(context, "saturday 2"), "And brought back");
+		server.runOnServer(s -> Peek.noPresets());
+		context.waitTicks(25);
+		use(context, new Settings());
 
 		nav(context, "Display");
 		click(context, "Open this menu with: K");
@@ -254,6 +273,13 @@ public class PanelTest implements FabricClientGameTest {
 		context.takeScreenshot("type-number");
 		context.runOnClient(c -> c.gui.screen().children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow().setValue(number));
 		click(context, "OK");
+		context.waitTicks(3);
+	}
+
+	private static void rightClick(ClientGameTestContext context, String label) {
+		double[] at = place(context, label, 0.5);
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
 		context.waitTicks(3);
 	}
 

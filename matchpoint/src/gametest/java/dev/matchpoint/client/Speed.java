@@ -57,8 +57,7 @@ public final class Speed {
 			all.put("Find", open(new FindScreen(panel)));
 			all.put("Banned items", open(new BannedScreen(panel)));
 			all.put("Loadouts", open(new LoadoutsScreen(panel)));
-			all.put("Setups", open(new SetupsScreen(panel, s -> {
-			})));
+			all.put("A new preset", open(PresetScreen.make(panel, null)));
 			all.put("Powers", open(new PowersScreen(panel, PowersScreen.ALL)));
 			all.put("Summary editor", open(new SummaryEditor(panel, true, null, null)));
 			RecapInfo info = new RecapInfo();

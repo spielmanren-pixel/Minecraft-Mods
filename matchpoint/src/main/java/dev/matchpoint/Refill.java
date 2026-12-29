@@ -24,6 +24,7 @@ final class Refill {
 			return;
 		}
 		last.remove(p.getUUID());
+		if (p.containerMenu != p.inventoryMenu || !p.containerMenu.getCarried().isEmpty()) return;
 		// It has to be the very last one, used up just now: not thrown away as a pile, put somewhere else or swapped to the other hand.
 		if (before == null || before.slot != slot || before.stack.getCount() != 1 || count(bag, before.stack) != before.all - 1) return;
 		int from = -1;

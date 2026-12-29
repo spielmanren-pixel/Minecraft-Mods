@@ -1,44 +1,61 @@
 package dev.matchpoint.client;
 
-import dev.matchpoint.Ready;
+import dev.matchpoint.Mode;
+import dev.matchpoint.Presets;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-/** A ready-made game to click. */
+/** A game or a preset to click. */
 final class Tile extends Piece {
 	static final int HEIGHT = 36;
 
 	private final ItemStack icon;
 	private final String line;
-	private final boolean now, star;
+	private final boolean now;
 	private final int tone;
-	private final Runnable onPress, onStar;
+	private final Runnable onPress, onMore;
+	/** A small word in the corner, or null. */
+	private String corner;
+	private int cornerColor;
 
-	Tile(int width, String label, String line, String icon, int tone, boolean now, boolean star, Runnable onPress, Runnable onStar) {
+	/** @param onMore what a right-click does, or null */
+	Tile(int width, String label, String line, String icon, int tone, boolean now, Runnable onPress, Runnable onMore) {
 		super(width, HEIGHT, Component.literal(label));
 		this.icon = Look.picture(icon);
 		this.line = line;
 		this.tone = tone;
 		this.now = now;
-		this.star = star;
 		this.onPress = onPress;
-		this.onStar = onStar;
+		this.onMore = onMore;
 	}
 
-	static Tile of(Ready ready, int width, boolean now, boolean star, Runnable onPress, Runnable onStar) {
-		Tile tile = new Tile(width, ready.label(), ready.line(), ready.icon(), 0, now, star, onPress, onStar);
-		return tile.tip(ready.line() + ".\n\n" + ready.goal().help + "\n\n" + ready.players() + ".\nRight-click: " + (star ? "not a favorite any more" : "keep it with your favorites"));
+	static Tile of(Mode mode, int width, boolean now, List<String> wanted, Runnable onPress) {
+		Tile tile = new Tile(width, mode.label(), mode.line(), mode.icon(), 0, now, onPress, null);
+		if (wanted != null && !wanted.isEmpty()) tile.corner("\u2665 " + wanted.size(), Look.PINK);
+		return tile.tip(mode.line() + ".\n\n" + mode.goal().help + "\n\n" + mode.players() + "." + (wanted == null || wanted.isEmpty() ? "" : "\n\n" + String.join(", ", wanted) + (wanted.size() == 1 ? " wants" : " want") + " to play this."));
+	}
+
+	static Tile of(Presets.Shown preset, int width, boolean now, boolean changed, Runnable onPress, Runnable onMore) {
+		Tile tile = new Tile(width, preset.name, preset.line, preset.icon, Look.GOLD, now, onPress, onMore);
+		if (now && changed) tile.corner("changed", Look.GOLD);
+		return tile.tip(preset.name + "\n" + preset.line + "\n\n" + (preset.by.isEmpty() ? "" : "By " + preset.by + ". ") + (preset.played == 0 ? "Not played yet." : preset.played == 1 ? "Played once." : "Played " + preset.played + " times.") + "\nRight-click: its name, picture, place and more");
+	}
+
+	private void corner(String word, int color) {
+		corner = word;
+		cornerColor = color;
 	}
 
 	@Override
 	boolean takes(int button) {
-		return button == LEFT || button == RIGHT && onStar != null;
+		return button == LEFT || button == RIGHT && onMore != null;
 	}
 
 	@Override
 	void press(int button) {
-		if (button == RIGHT) onStar.run();
+		if (button == RIGHT) onMore.run();
 		else onPress.run();
 	}
 
@@ -51,8 +68,8 @@ final class Tile extends Piece {
 		float size = 1.5f + over * 0.18f;
 		Look.item(g, icon, getX() + 6 - Math.round(over * 1.4f), getY() + 6 - Math.round(over * 1.4f), size);
 		int x = getX() + 36, room = getRight() - x - 6;
-		Look.text(g, getMessage(), x, getY() + 9, room - (star ? 9 : 0), own != 0 ? Look.mix(own, 0xFFFFFFFF, 0.35f) : Look.TEXT);
+		Look.text(g, getMessage(), x, getY() + 9, room - (corner == null ? 0 : Look.font().width(corner) + 4), own != 0 ? Look.mix(own, 0xFFFFFFFF, 0.35f) : Look.TEXT);
 		Look.text(g, line, x, getY() + 20, room, Look.QUIET);
-		if (star) g.text(Look.font(), "\u2605", getRight() - 11, getY() + 4, Look.GOLD, false);
+		if (corner != null) g.text(Look.font(), corner, getRight() - 5 - Look.font().width(corner), getY() + 4, cornerColor, false);
 	}
 }

@@ -112,6 +112,11 @@ final class YouPage {
 			boolean out = game.sitsOut(id);
 			now.add(out ? "iron_sword" : "oak_stairs", Chest.text(out ? "Play in the next game" : "Sit out the next games", out ? ChatFormatting.GREEN : ChatFormatting.WHITE), Chest.wrap(out ? "You're watching for now. Click to play again." : "Watch instead of playing, until you click again. /mp sitout does it too.", ChatFormatting.GRAY), does(p, "sitout"));
 		}
+		if (!phase.running()) {
+			Settings.Goal wish = game.wishes.get(id);
+			now.add(wish == null ? "bell" : Icons.value(wish), Component.literal("What do you want to play" + (wish == null ? "?" : ": ")).withStyle(ChatFormatting.LIGHT_PURPLE).append(wish == null ? Component.empty() : Component.literal(wish.label).withStyle(ChatFormatting.GREEN)),
+				Chest.wrap("Whoever sets up the games sees it on that game. /mp wish does it too.", ChatFormatting.GRAY), does(p, "wish"));
+		}
 		now.line();
 		// The choices that are otherwise only clicks in chat.
 		List<ArenaMap> ballot = game.ballot();
@@ -138,11 +143,31 @@ final class YouPage {
 		}
 		page.line(4, "cyan");
 		page.put(45, back(menus.mayOpen(p) ? "Back" : "Close"), () -> menus.click(p, menus.mayOpen(p) ? "main" : "close"));
+		page.put(46, Chest.picture("sunflower", Chest.text("Today's challenges", ChatFormatting.YELLOW), challenges(id)), (Chest.Click) null);
+		page.put(52, Chest.picture("spyglass", Chest.text("Show me around", ChatFormatting.AQUA), Chest.wrap("What you saw the first time. It's quick. /mp tour does it too.", ChatFormatting.GRAY)), () -> menus.tour(p));
 		page.put(47, Chest.picture("golden_helmet", Chest.text("My stats...", ChatFormatting.GOLD), Chest.wrap("Your level, badges and everything you ever did. /mp stats does it too.", ChatFormatting.GRAY)), does(p, "stats"));
 		page.put(48, Chest.picture("ender_eye", Chest.text("Leaderboards...", ChatFormatting.GOLD), Chest.wrap("The best here, and the best in the world. /mp top does it too.", ChatFormatting.GRAY)), does(p, "top"));
 		if (game.recaps.any()) page.put(49, Chest.picture("paper", Chest.text("The last round...", ChatFormatting.AQUA), Chest.wrap("Everyone's scores, awards and how it went, and the rounds before it. /mp summary does it too.", ChatFormatting.GRAY)), does(p, "summary"));
 		page.put(50, Chest.picture("knowledge_book", Chest.text("Look something up...", ChatFormatting.AQUA), Chest.wrap("This round, who's here, the twists, records and every command.", ChatFormatting.GRAY)), does(p, "info"));
 		page.put(51, Chest.picture("comparator", Chest.text("My settings...", ChatFormatting.AQUA), Chest.wrap("Sounds, hints and your own kill effect. Only for you.", ChatFormatting.GRAY)), does(p, "prefs"));
+	}
+
+	/** The same three for everyone, and how far this one is. */
+	private List<Component> challenges(UUID id) {
+		Stats.Line line = game.stats.of(id.toString());
+		int[] now = line == null ? new int[3] : Daily.progress(line);
+		List<Component> all = new ArrayList<>();
+		List<Daily.Shown> today = Daily.shown();
+		for (int i = 0; i < today.size(); i++) {
+			boolean done = now[i] >= today.get(i).amount;
+			all.add(Chest.text((done ? "\u2714 " : "  ") + today.get(i).text, done ? ChatFormatting.GREEN : ChatFormatting.WHITE));
+			all.add(Component.literal("    ").append(StatsPage.progress(Math.min(1, (float) now[i] / today.get(i).amount))).append(Chest.text("  " + now[i] + " of " + today.get(i).amount, ChatFormatting.GRAY)));
+		}
+		all.add(Component.empty());
+		int left = Daily.minutesLeft();
+		all.add(Chest.text("+" + Daily.EACH + " points each, +" + Daily.ALL + " for all three", ChatFormatting.GOLD));
+		all.add(Chest.text("New ones in " + (left >= 60 ? left / 60 + " hours" : left + " minutes"), ChatFormatting.DARK_GRAY));
+		return all;
 	}
 
 	private static ItemStack back(String word) {

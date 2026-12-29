@@ -12,8 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The first pages of the menu for everyone without the mod: pick a game, change what matters most about it, go. The
- * same games in the same places as in the panel. Everything else is one click further, in {@link Menus}.
+ * The first pages of the menu for everyone without the mod: your own presets, or a game to start from, change what
+ * matters most about it, go. The same as in the panel. Everything else is one click further, in {@link Menus}.
  */
 final class Hub {
 	/** Where the games go: three rows of seven, with room around them. */
@@ -21,8 +21,14 @@ final class Hub {
 
 	private final Game game;
 	private final Menus menus;
-	/** Which row of tabs someone had open: -1 is their favorites. */
+	/** Which tab someone had open: -1 is the presets, the rest are the groups of games. */
 	private final Map<UUID, Integer> tabs = new HashMap<>();
+	/** How far down the list of presets they are, when there are many. */
+	private final Map<UUID, Integer> turned = new HashMap<>();
+	/** Which of the four steps someone is at who's being shown around. */
+	private final Map<UUID, Integer> steps = new HashMap<>();
+	private static final List<String> STEPS = List.of("1/4  Pick what to play", "2/4  Change anything you like", "3/4  Keep it. Click the book", "4/4  Friends here? Press Go!");
+	private static final String[] GROUP_ICONS = {"iron_sword", "red_bed", "slime_ball", "spyglass", "wither_skeleton_skull"};
 
 	Hub(Game game, Menus menus) {
 		this.game = game;
@@ -31,6 +37,51 @@ final class Hub {
 
 	void forget(ServerPlayer p) {
 		tabs.remove(p.getUUID());
+		turned.remove(p.getUUID());
+		steps.remove(p.getUUID());
+	}
+
+	/** Which step they're at, or 0. */
+	private int step(ServerPlayer p) {
+		return steps.getOrDefault(p.getUUID(), 0);
+	}
+
+	private String title(ServerPlayer p, String otherwise) {
+		int step = step(p);
+		return step == 0 ? otherwise : STEPS.get(step - 1);
+	}
+
+	/** Shows someone around: four clicks, and their first game is set up. */
+	void around(ServerPlayer p) {
+		steps.put(p.getUUID(), 1);
+		tabs.put(p.getUUID(), 0);
+		game.tours.done(p);
+		open(p);
+	}
+
+	private void next(ServerPlayer p, int from) {
+		if (step(p) != from) return;
+		steps.put(p.getUUID(), from + 1);
+		Game.soundFor(p, net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f + from * 0.15f);
+	}
+
+	/** They saved a preset, on the page for its name. */
+	void saved(ServerPlayer p) {
+		next(p, 3);
+		tabs.put(p.getUUID(), -1);
+		turned.remove(p.getUUID());
+		open(p);
+	}
+
+	/** What the settings are called: the preset they came from, or just the game. */
+	private String name(Settings s) {
+		Presets.Preset preset = game.presets.of(s);
+		return preset == null ? s.goal.label : preset.name;
+	}
+
+	private String icon(Settings s) {
+		Presets.Preset preset = game.presets.of(s);
+		return preset == null ? Icons.value(s.goal) : preset.picture();
 	}
 
 	private Settings settings(ServerPlayer p) {
@@ -53,43 +104,124 @@ final class Hub {
 	// The first page
 
 	void open(ServerPlayer p) {
-		Chest.open(p, "Matchpoint", page -> {
-			int tab = tabs.getOrDefault(p.getUUID(), -1);
-			Ready.Group[] groups = Ready.Group.values();
-			page.put(0, tabbed(Chest.picture("nether_star", Chest.text("Favorites", ChatFormatting.GOLD), Chest.wrap("The games you play most. Shift-click a game to add it, or to take it off.", ChatFormatting.GRAY)), tab == -1), () -> tabs.put(p.getUUID(), -1));
-			String[] icons = {"red_bed", "iron_sword", "slime_ball", "spyglass", "wither_skeleton_skull"};
-			for (int i = 0; i < groups.length; i++) {
+		if (step(p) == 0 && game.tours.needs(p) && menus.mayChange(p) && menus.mayStart(p)) {
+			around(p);
+			return;
+		}
+		if (step(p) == 2 || step(p) == 3) {
+			game(p);
+			return;
+		}
+		Chest.open(p, title(p, "Matchpoint"), page -> {
+			UUID id = p.getUUID();
+			List<Presets.Preset> presets = game.presets.all();
+			int tab = tabs.getOrDefault(id, presets.isEmpty() ? 0 : -1);
+			page.put(0, tabbed(Chest.picture("bookshelf", Chest.text("My presets", ChatFormatting.GOLD), Chest.wrap(presets.isEmpty() ? "Games you've set up yourself, to play again with one click. There are none yet." : "Games that were set up here, to play again with one click.", ChatFormatting.GRAY)), tab == -1), () -> tabs.put(id, -1));
+			for (int i = 0; i < Mode.GROUPS.size(); i++) {
 				int at = i;
-				page.put(i + 1, tabbed(Chest.picture(icons[i], Chest.text(groups[i].label, ChatFormatting.AQUA), Chest.wrap(groups[i].about, ChatFormatting.GRAY)), tab == i), () -> tabs.put(p.getUUID(), at));
+				page.put(i + 1, tabbed(Chest.picture(GROUP_ICONS[i], Chest.text(Mode.GROUPS.get(i).label, ChatFormatting.AQUA), Chest.wrap(Mode.about(Mode.GROUPS.get(i)), ChatFormatting.GRAY)), tab == i), () -> tabs.put(id, at));
 			}
-			Ready surprise = Ready.find("surprise");
-			page.put(6, Chest.picture(surprise.icon(), Chest.text(surprise.label(), ChatFormatting.LIGHT_PURPLE), Chest.wrap(surprise.line() + ".", ChatFormatting.GRAY)), () -> choose(p, "surprise"));
-			boolean mix = Ready.current(settings(p)) == null || settings(p).tuned.containsKey("");
-			page.put(7, Chest.picture("crafting_table", Chest.text(mix ? "My own mix" : "Build my own", ChatFormatting.WHITE), Chest.wrap(mix ? "The game put together by hand, the way it was left." : "Start with nothing chosen, and put a game together page by page.", ChatFormatting.GRAY)), () -> choose(p, ""));
+			Mode surprise = Mode.of(Settings.Goal.RANDOM);
+			page.put(6, Chest.picture(surprise.icon(), Chest.text(surprise.label(), ChatFormatting.LIGHT_PURPLE), Chest.wrap(surprise.line() + ".", ChatFormatting.GRAY)), () -> choose(p, surprise));
+			page.put(7, Chest.picture("water_bucket", Chest.text("Start over", ChatFormatting.WHITE), lines(Chest.wrap("Puts everything about the game back to how it starts, on every page. Your presets stay.", ChatFormatting.GRAY), Component.empty(), hint("Shift-click to do it"))), (right, shift) -> {
+				if (shift && may(p)) menus.replace(p, Mode.fresh(settings(p)));
+			});
 			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), lines(Chest.wrap("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.", ChatFormatting.GRAY), Component.empty(), hint("Click to choose how many games")))), () -> menus.click(p, "night"));
-			List<Ready> shown = tab < 0 ? Ready.favorites(settings(p)) : Ready.ALL.stream().filter(r -> r.group() == groups[tab]).toList();
-			for (int i = 0; i < Math.min(shown.size(), PLACES.length); i++) {
-				Ready ready = shown.get(i);
-				page.put(PLACES[i], card(p, ready), (right, shift) -> {
-					if (shift) {
-						if (may(p)) menus.change(p, s -> Ready.star(s, ready.key()));
-						return;
-					}
-					if (menus.mayChange(p)) menus.replace(p, Ready.pick(settings(p), ready.key()));
-					else if (Ready.current(settings(p)) != ready) {
-						may(p);
-						return;
-					}
-					game(p);
-				});
+			if (tab < 0) presets(p, page, presets);
+			else {
+				List<Mode> shown = Mode.in(Mode.GROUPS.get(tab));
+				for (int i = 0; i < Math.min(shown.size(), PLACES.length); i++) {
+					Mode mode = shown.get(i);
+					page.put(PLACES[i], card(p, mode), () -> choose(p, mode));
+				}
 			}
 			page.put(35, Chest.picture("knowledge_book", Chest.text("How this works", ChatFormatting.AQUA), lines(Chest.wrap("Pick a game and press Go! Your friends just join your world, they don't need the mod.", ChatFormatting.GRAY), Component.empty(),
-				Chest.wrap("After the game, the world and everyone's items go back to how they were.", ChatFormatting.GRAY), Component.empty(), hint("Click for everything you can type"))), () -> {
+				Chest.wrap("After the game, the world and everyone's items go back to how they were.", ChatFormatting.GRAY), Component.empty(), hint("Click to be shown around"), Chest.text("Shift-click: everything you can type", ChatFormatting.DARK_GRAY))), (right, shift) -> {
+				if (!shift && menus.mayChange(p) && menus.mayStart(p)) {
+					around(p);
+					return;
+				}
 				p.closeContainer();
 				game.help(p);
 			});
-			if (shown.isEmpty()) page.put(22, Chest.picture("barrier", Chest.text("Nothing here yet", ChatFormatting.WHITE), Chest.wrap("Shift-click a game under another heading to keep it here.", ChatFormatting.GRAY)), (Chest.Click) null);
 			bottom(p, page, false);
+		});
+	}
+
+	/** Everyone's own, with room for the one that's still to be made. */
+	private void presets(ServerPlayer p, Chest page, List<Presets.Preset> presets) {
+		int each = PLACES.length - 1, pages = Math.max(1, (presets.size() + each - 1) / each), at = Math.clamp(turned.getOrDefault(p.getUUID(), 0), 0, pages - 1);
+		for (int i = 0; i < each && at * each + i < presets.size(); i++) {
+			Presets.Preset preset = presets.get(at * each + i);
+			Settings now = settings(p);
+			boolean chosen = preset.id.equals(now.preset);
+			List<Component> about = lines(Chest.wrap(preset.look().summary().replace("  -  ", ", "), ChatFormatting.GRAY), Component.empty(),
+				Chest.text((preset.byName.isEmpty() ? "" : "By " + preset.byName + ". ") + (preset.played == 0 ? "Not played yet" : preset.played == 1 ? "Played once" : "Played " + preset.played + " times"), ChatFormatting.DARK_GRAY),
+				chosen && game.presets.changed(now) ? Chest.text("Chosen, and changed since", ChatFormatting.YELLOW) : List.of(), hint(chosen ? "Chosen. Click to see its settings" : "Click to choose it"), Chest.text("Shift-click: its name, picture, place and more", ChatFormatting.DARK_GRAY));
+			page.put(PLACES[i], tabbed(Chest.picture(preset.picture(), Component.literal(preset.name).withStyle(chosen ? ChatFormatting.GREEN : ChatFormatting.GOLD, ChatFormatting.BOLD), about), chosen), (right, shift) -> {
+				if (!may(p)) return;
+				if (shift || right) {
+					one(p, preset.id, false);
+					return;
+				}
+				if (!chosen) menus.usePreset(p, preset.id);
+				game(p);
+			});
+		}
+		if (at > 0) page.put(18, Chest.picture("arrow", Chest.text("Earlier ones", ChatFormatting.WHITE), List.of()), () -> turned.put(p.getUUID(), at - 1));
+		if (at < pages - 1) page.put(26, Chest.picture("arrow", Chest.text("More", ChatFormatting.WHITE), List.of()), () -> turned.put(p.getUUID(), at + 1));
+		if (menus.mayChange(p)) page.put(presets.isEmpty() ? 22 : PLACES[each], saving(p, false), () -> menus.namePreset(p, null));
+		String gone = game.mayControl(p) ? game.presets.gone() : "";
+		if (!gone.isEmpty()) page.put(27, Chest.picture("lead", Chest.text("Bring back " + gone, ChatFormatting.WHITE), Chest.wrap("The last one you threw away.", ChatFormatting.GRAY)), () -> menus.preset(p, "back", "", "", "", ""));
+	}
+
+	private ItemStack saving(ServerPlayer p, boolean shining) {
+		ItemStack book = Chest.picture("writable_book", Chest.text("Save this as a preset", ChatFormatting.GREEN), lines(Chest.wrap("Keeps everything you've chosen, on every page, to play again with one click.", ChatFormatting.GRAY), Component.empty(), Chest.wrap("Now: " + settings(p).summary().replace("  -  ", ", "), ChatFormatting.DARK_GRAY)));
+		return shining ? Chest.shining(book) : book;
+	}
+
+	/** What there is to do with one preset. */
+	private void one(ServerPlayer p, String id, boolean sure) {
+		Presets.Preset preset = game.presets.find(id);
+		if (preset == null) {
+			open(p);
+			return;
+		}
+		boolean mine = game.presets.mine(p, preset, game.mayControl(p));
+		Chest.open(p, preset.name, page -> {
+			page.put(4, Chest.shining(Chest.picture(preset.picture(), Component.literal(preset.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Chest.wrap(preset.look().summary().replace("  -  ", ", "), ChatFormatting.GRAY))), (Chest.Click) null);
+			page.put(19, Chest.picture("lime_dye", Chest.text("Choose it", ChatFormatting.GREEN), List.of()), () -> {
+				menus.usePreset(p, id);
+				game(p);
+			});
+			if (mine) {
+				page.put(20, Chest.picture("writable_book", Chest.text("Save over it", ChatFormatting.AQUA), lines(Chest.wrap("What you've chosen now takes its place.", ChatFormatting.GRAY), Component.empty(), Chest.wrap("Now: " + settings(p).summary().replace("  -  ", ", "), ChatFormatting.DARK_GRAY))), () -> menus.preset(p, "update", id, "", "", ""));
+				page.put(21, Chest.picture("name_tag", Chest.text("Another name", ChatFormatting.AQUA), List.of()), () -> menus.namePreset(p, preset));
+				page.put(22, Chest.picture("painting", Chest.text("Another picture", ChatFormatting.AQUA), List.of()), () -> pictures(p, id));
+				page.put(23, Chest.picture("arrow", Chest.text("Further to the front", ChatFormatting.AQUA), List.of(hint("Shift-click: all the way"))), (right, shift) -> menus.preset(p, shift ? "first" : "earlier", id, "", "", ""));
+				page.put(24, Chest.picture("spectral_arrow", Chest.text("Further to the back", ChatFormatting.AQUA), List.of()), () -> menus.preset(p, "later", id, "", "", ""));
+				page.put(25, Chest.picture("lava_bucket", Chest.text(sure ? "Really throw it away?" : "Throw it away", ChatFormatting.RED), sure ? List.of(hint("Click once more")) : List.of()), () -> {
+					if (sure) menus.preset(p, "remove", id, "", "", "");
+					if (sure) open(p);
+					else one(p, id, true);
+				});
+			} else page.put(22, Chest.picture("paper", Chest.text("By " + preset.byName, ChatFormatting.WHITE), Chest.wrap("Only the owner and whoever made it can change it.", ChatFormatting.GRAY)), (Chest.Click) null);
+			page.put(31, Chest.picture("clock", Chest.text("Number " + (game.presets.all().indexOf(preset) + 1) + " of " + game.presets.all().size(), ChatFormatting.WHITE), List.of(Chest.text(preset.played == 1 ? "Played once" : "Played " + preset.played + " times", ChatFormatting.GRAY))), (Chest.Click) null);
+			page.line(4, "light_blue");
+			page.put(49, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> open(p));
+		});
+	}
+
+	private void pictures(ServerPlayer p, String id) {
+		Chest.open(p, "Pick a picture", page -> {
+			for (int i = 0; i < Presets.ICONS.size(); i++) {
+				String icon = Presets.ICONS.get(i);
+				page.put(i, Chest.picture(icon, hint("This one"), List.of()), () -> {
+					menus.preset(p, "icon", id, "", icon, "");
+					one(p, id, false);
+				});
+			}
+			page.put(49, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> one(p, id, false));
 		});
 	}
 
@@ -97,9 +229,12 @@ final class Hub {
 		return open ? Chest.shining(picture) : picture;
 	}
 
-	private void choose(ServerPlayer p, String key) {
-		if (!may(p)) return;
-		menus.replace(p, Ready.pick(settings(p), key));
+	private void choose(ServerPlayer p, Mode mode) {
+		if (settings(p).goal != mode.goal()) {
+			if (!may(p)) return;
+			menus.replace(p, Mode.pick(settings(p), mode.goal()));
+		}
+		next(p, 1);
 		game(p);
 	}
 
@@ -110,13 +245,14 @@ final class Hub {
 		return false;
 	}
 
-	private ItemStack card(ServerPlayer p, Ready ready) {
+	private ItemStack card(ServerPlayer p, Mode mode) {
 		Settings s = settings(p);
-		boolean now = Ready.current(s) == ready, star = s.starred.contains(ready.key());
+		boolean now = s.goal == mode.goal();
 		int here = playing(s);
-		List<Component> about = lines(Chest.text(ready.line(), ChatFormatting.WHITE), Component.empty(), Chest.wrap(ready.goal().help, ChatFormatting.GRAY), Component.empty(),
-			Chest.text(ready.players(), here < ready.least() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY), hint(now ? "Chosen. Click to see its settings" : "Click to choose it"), Chest.text(star ? "Shift-click: not a favorite any more" : "Shift-click: keep it with your favorites", ChatFormatting.DARK_GRAY));
-		return tabbed(Chest.picture(ready.icon(), Component.literal(ready.label() + (star ? " \u2605" : "")).withStyle(now ? ChatFormatting.GREEN : ChatFormatting.AQUA, ChatFormatting.BOLD), about), now);
+		String who = game.whoWants(mode.goal());
+		List<Component> about = lines(Chest.text(mode.line(), ChatFormatting.WHITE), Component.empty(), Chest.wrap(mode.goal().help, ChatFormatting.GRAY), Component.empty(),
+			Chest.text(mode.players(), here < mode.least() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY), who.isEmpty() ? List.of() : Chest.text("\u2665 " + who, ChatFormatting.LIGHT_PURPLE), hint(now ? "Chosen. Click to see its settings" : "Click to choose it"));
+		return tabbed(Chest.picture(mode.icon(), Component.literal(mode.label() + (who.isEmpty() ? "" : " \u2665")).withStyle(now ? ChatFormatting.GREEN : ChatFormatting.AQUA, ChatFormatting.BOLD), about), now);
 	}
 
 	private int playing(Settings s) {
@@ -126,12 +262,15 @@ final class Hub {
 	/** The last two rows, the same on every page: what's chosen, and everything you can do with it. */
 	private void bottom(ServerPlayer p, Chest page, boolean onGame) {
 		Settings s = settings(p);
-		Ready now = Ready.current(s);
+		Mode now = Mode.of(s.goal);
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds();
 		String live = game.liveLine();
 		page.line(4, busy ? "lime" : "light_blue");
-		if (!onGame) page.put(45, Chest.picture(now == null ? Icons.value(s.goal) : now.icon(), Component.literal("This game: " + Ready.name(s)).withStyle(ChatFormatting.GREEN), lines(Chest.wrap(s.summary().replace("  -  ", ", "), ChatFormatting.GRAY), Component.empty(), hint("Click for its settings"))), () -> game(p));
-		else page.put(45, Chest.picture("arrow", Chest.text("Back to all games", ChatFormatting.WHITE), List.of()), () -> open(p));
+		if (!onGame) page.put(45, Chest.picture(icon(s), Component.literal("This game: " + name(s)).withStyle(ChatFormatting.GREEN), lines(Chest.wrap(s.summary().replace("  -  ", ", "), ChatFormatting.GRAY), Component.empty(), hint("Click for its settings"))), () -> game(p));
+		else page.put(45, Chest.picture("arrow", Chest.text("Back to all games", ChatFormatting.WHITE), List.of()), () -> {
+			if (step(p) > 0) steps.put(p.getUUID(), 1);
+			open(p);
+		});
 		int at = 46;
 		if (menus.mayChange(p)) page.put(at++, Chest.picture("comparator", Chest.text("Every setting", ChatFormatting.AQUA), Chest.wrap("Maps, items, twists, teams, rules, the world and more, page by page.", ChatFormatting.GRAY)), () -> menus.click(p, "tab:0"));
 		page.put(at++, Chest.picture("golden_helmet", Chest.text("Stats and leaderboards", ChatFormatting.GOLD), Chest.wrap("Everyone's lifetime stats, levels and badges, who's the best here, and the best in the world.", ChatFormatting.GRAY)), () -> game.menus.stats.open(p, "you", p.getStringUUID()));
@@ -142,9 +281,11 @@ final class Hub {
 		at = 53;
 		if (start) {
 			int here = playing(s);
-			boolean few = now != null && here < now.least();
-			page.put(at--, Chest.picture("lime_concrete", Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), lines(Chest.text(Ready.name(s) + " with " + here + (here == 1 ? " player" : " players"), ChatFormatting.WHITE),
-				few ? Chest.wrap("It's better with " + now.least() + " or more.", ChatFormatting.YELLOW) : List.of(), menus.asksFirst(p) ? Chest.wrap("The owner has to agree first.", ChatFormatting.GRAY) : List.of())), () -> {
+			boolean few = here < now.least();
+			page.put(at--, tabbed(Chest.picture("lime_concrete", Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), lines(Chest.text(name(s) + " with " + here + (here == 1 ? " player" : " players"), ChatFormatting.WHITE),
+				few ? Chest.wrap("It's better with " + now.least() + " or more.", ChatFormatting.YELLOW) : List.of(), menus.asksFirst(p) ? Chest.wrap("The owner has to agree first.", ChatFormatting.GRAY) : List.of())), step(p) == 4), () -> {
+					if (step(p) == 4) p.sendSystemMessage(Component.literal("That's all there is to it! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("/mp opens this again.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY))));
+					steps.remove(p.getUUID());
 					p.closeContainer();
 					menus.click(p, "start");
 				});
@@ -157,6 +298,10 @@ final class Hub {
 			if (game.canExtend()) page.put(at--, control("clock", game.phase() == Phase.LOBBY ? "More time" : "+1 minute", "Give everyone more time."), () -> game.control(p, "more"));
 			if (game.canReset()) page.put(at--, control("tnt", "Reset", "Puts everything back to how it was before the game."), () -> act(p, "reset"));
 		}
+		if (step(p) > 0) page.put(44, Chest.picture("feather", Chest.text("I'll find my way", ChatFormatting.GRAY), List.of(Chest.text("Stops showing you around", ChatFormatting.DARK_GRAY))), () -> {
+			steps.remove(p.getUUID());
+			open(p);
+		});
 		if (busy || game.replaying()) page.put(40, Chest.picture("lime_stained_glass_pane", Component.literal(game.replaying() ? "A replay is playing" : game.isBetweenRounds() ? "Between rounds" : game.isPaused() ? "Paused" : game.phase().label).withStyle(ChatFormatting.GREEN), live.isEmpty() ? List.of() : Chest.wrap(live.replace("  -  ", ", "), ChatFormatting.GRAY)), (Chest.Click) null);
 	}
 
@@ -173,17 +318,29 @@ final class Hub {
 
 	/** What matters most about the chosen game, each with one click to change it. */
 	void game(ServerPlayer p) {
-		Chest.open(p, Ready.name(settings(p)), page -> {
+		Chest.open(p, title(p, name(settings(p))), page -> {
 			Settings s = settings(p);
-			Ready now = Ready.current(s);
-			List<Component> about = lines(now == null ? List.of() : List.of(Chest.text(now.line(), ChatFormatting.WHITE)), Component.empty(), Chest.wrap(s.goal.help, ChatFormatting.GRAY), Component.empty(), Chest.text(now == null ? "Put together by you" : now.players(), ChatFormatting.DARK_GRAY));
-			page.put(4, Chest.shining(Chest.picture(now == null ? Icons.value(s.goal) : now.icon(), Component.literal(Ready.name(s)).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), about)), (Chest.Click) null);
-			if (menus.mayChange(p) && Ready.changed(s) && now != null) page.put(8, Chest.picture("water_bucket", Chest.text("Back to how it comes", ChatFormatting.WHITE), Chest.wrap("Forgets everything you changed about " + now.label() + ".", ChatFormatting.GRAY)), () -> menus.replace(p, Ready.fresh(settings(p))));
-			List<Option> options = now == null ? Ready.find("classic").options(s) : now.options(s);
+			Mode now = Mode.of(s.goal);
+			Presets.Preset preset = game.presets.of(s);
+			boolean changed = game.presets.changed(s);
+			List<Component> about = lines(preset == null ? List.of() : Chest.text(now.label() + (changed ? ", changed since" : ""), changed ? ChatFormatting.YELLOW : ChatFormatting.WHITE), Chest.text(now.line(), ChatFormatting.WHITE), Component.empty(), Chest.wrap(s.goal.help, ChatFormatting.GRAY), Component.empty(), Chest.text(now.players(), ChatFormatting.DARK_GRAY));
+			page.put(4, Chest.shining(Chest.picture(icon(s), Component.literal(name(s)).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), about)), (Chest.Click) null);
+			if (menus.mayChange(p)) {
+				if (preset != null && changed && game.presets.mine(p, preset, game.mayControl(p))) page.put(6, Chest.picture("lime_dye", Chest.text("Save the changes to " + preset.name, ChatFormatting.GREEN), List.of()), () -> menus.preset(p, "update", preset.id, "", "", ""));
+				if (preset != null && changed) page.put(7, Chest.picture("water_bucket", Chest.text("Back to how it was saved", ChatFormatting.WHITE), List.of()), () -> menus.usePreset(p, preset.id));
+				page.put(8, saving(p, step(p) == 3), () -> menus.namePreset(p, null));
+			}
+			List<Option> options = now.options(s);
 			for (int i = 0; i < Math.min(options.size(), PLACES.length); i++) {
 				Option option = options.get(i);
 				page.put(PLACES[i], picture(option, s), (right, shift) -> {
-					if (may(p)) press(p, option, right, shift);
+					if (!may(p)) return;
+					Settings before = settings(p);
+					press(p, option, right, shift);
+					if (step(p) == 2 && settings(p) != before) {
+						next(p, 2);
+						game(p);
+					}
 				});
 			}
 			bottom(p, page, true);
@@ -269,7 +426,9 @@ final class Hub {
 						});
 						return;
 					}
+					Settings before = settings(p);
 					menus.change(p, c -> choice.set(c, value));
+					if (settings(p) != before) next(p, 2);
 					game(p);
 				});
 			}

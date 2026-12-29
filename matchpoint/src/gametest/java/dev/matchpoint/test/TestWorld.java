@@ -33,6 +33,11 @@ public final class TestWorld {
 	/** What the server sends to the simulated friends. */
 	static final Map<String, EmbeddedChannel> CHANNELS = new java.util.HashMap<>();
 
+	static {
+		// Nobody is shown around in the tests, except in the one about that.
+		dev.matchpoint.Tours.off = true;
+	}
+
 	private TestWorld() {
 	}
 

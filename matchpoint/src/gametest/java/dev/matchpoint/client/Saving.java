@@ -52,6 +52,18 @@ public final class Saving {
 		return Setups.read(Setups.text(settings())).toJson();
 	}
 
+	/** Which step of the tour the panel is at, or -1. */
+	public static int tour() {
+		return Tour.step();
+	}
+
+	/** What the server kept is what was on the screen. */
+	public static void checkPreset(Settings kept) {
+		java.util.List<String> lost = Peek.lost(settings(), kept);
+		lost.removeIf(l -> l.startsWith("loadouts:") || l.startsWith("preset:"));
+		check(lost.isEmpty(), "A preset holds every single setting " + lost);
+	}
+
 	public static void checkAll() {
 		Settings all = Peek.allDifferent();
 		check(Peek.unchanged(all).isEmpty(), "Every setting can be changed " + Peek.unchanged(all));
@@ -60,10 +72,6 @@ public final class Saving {
 		String text = Setups.text(all);
 		Settings copy = Setups.read(text.substring(0, 60) + "\n" + text.substring(60) + "  ");
 		check(copy != null && Peek.lost(all, copy).isEmpty(), "Copied text holds every single setting, in " + text.length() + " letters " + (copy == null ? "" : Peek.lost(all, copy)));
-		Setups.add("Everything", all);
-		Settings saved = Setups.all().getLast().read();
-		check(Peek.lost(all, saved).isEmpty(), "A setup holds every single setting " + Peek.lost(all, saved));
-
 		// The same loadout isn't added twice, a changed one doesn't replace yours, and a deleted one comes back.
 		int before = Loadouts.GAME.all().size();
 		Setups.use(Setups.read(text));
@@ -76,7 +84,6 @@ public final class Saving {
 		check(used.loadout.equals("kit") && Loadouts.GAME.find("kit").slots.size() == 1, "A setup brings back loadouts that are gone");
 		Loadouts.GAME.all().clear();
 		Loadouts.GAME.save();
-		Setups.delete(Setups.all().getLast());
 		check(Setups.read("hello") == null && Setups.read("MATCHPOINT:nonsense!") == null && Setups.read("{\"gatherMode\":") == null, "Other text is no setup");
 		check(Setups.read("{\"version\":2,\"gatherMode\":\"KIT\",\"twist\":\"SWAP\"}").twists.size() == 1, "Text copied from an older version still works");
 	}

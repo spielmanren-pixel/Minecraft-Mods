@@ -65,6 +65,9 @@ public class MatchpointClient implements ClientModInitializer {
 			StatsTab.forget();
 			SummaryScreen.forget();
 			state = new State();
+			presets = List.of();
+			brought = false;
+			Tour.stop();
 			wantsPanel = false;
 			synced = null;
 			friendView = null;
@@ -128,8 +131,46 @@ public class MatchpointClient implements ClientModInitializer {
 		} else if (fresh) MatchpointScreen.statsCame();
 	}
 
+	/** Everyone's own presets, as the server last told them. */
+	static List<dev.matchpoint.Presets.Shown> presets = List.of();
+	private static boolean brought;
+
+	/** Does something with a preset. The server knows what's chosen now before it hears this. */
+	static void preset(String what, String id, String name, String icon, String settings) {
+		saveSettings();
+		sync();
+		com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+		json.addProperty("do", what);
+		json.addProperty("id", id);
+		json.addProperty("name", name);
+		json.addProperty("icon", icon);
+		json.addProperty("settings", settings);
+		send("preset", json.toString());
+	}
+
+	/** The one these settings came from, or null. */
+	static dev.matchpoint.Presets.Shown presetNow() {
+		String id = settings().preset;
+		return id.isEmpty() ? null : presets.stream().filter(p -> p.id.equals(id)).findFirst().orElse(null);
+	}
+
 	private static void receive(State received) {
+		boolean changedBefore = state.presetChanged;
 		state = received;
+		if (changedBefore != state.presetChanged && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+		if (state.presets != null) {
+			boolean same = Settings.GSON.toJson(presets).equals(Settings.GSON.toJson(state.presets));
+			presets = state.presets;
+			// The owner's own ones come along to a server somewhere else that has none.
+			if (state.allowed && presets.isEmpty() && !brought && !Minecraft.getInstance().hasSingleplayerServer()) {
+				brought = true;
+				String mine = Setups.mine();
+				if (mine != null) preset("bring", "", "", "", mine);
+			}
+			if (!same && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+		}
+		if (state.copied != null) Minecraft.getInstance().keyboardHandler.setClipboard(Setups.text(Settings.GSON.fromJson(state.copied, com.google.gson.JsonObject.class)));
+		if (state.tour && state.mayTour()) Minecraft.getInstance().gui.setScreen(MatchpointScreen.around());
 		// Someone else's world has a worldwide leaderboard: from now on the rounds hosted here count on it as well.
 		if (!state.allowed && state.leaderboard != null && !state.leaderboard.isEmpty() && !state.leaderboard.equals(learned)) {
 			learned = state.leaderboard;
@@ -161,7 +202,12 @@ public class MatchpointClient implements ClientModInitializer {
 		}
 		if (state.changes == null) return;
 		// A friend changed something in their menu.
-		use(Menus.merge(settings(), state.changes));
+		Settings next = Menus.merge(settings(), state.changes);
+		if (state.loadouts != null) {
+			next.loadouts = new java.util.ArrayList<>(List.of(Settings.GSON.fromJson(state.loadouts, dev.matchpoint.Loadout[].class)));
+			next = Setups.use(next);
+		}
+		use(next);
 		saveSettings();
 		if (Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
 	}
