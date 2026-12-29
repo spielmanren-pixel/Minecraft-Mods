@@ -2195,6 +2195,7 @@ public class Game {
 		float counted = Math.min(amount, c.health);
 		lastHit = clock;
 		c.hurtBy.put(by.id, clock);
+		c.takenFrom.merge(by.id, counted, Float::sum);
 		countDamage(by, counted);
 		by.dealtTo.merge(c.id, counted, Float::sum);
 		twists.onDamage(attacker, victim, counted);
@@ -2228,6 +2229,12 @@ public class Game {
 				player.sendSystemMessage(Component.literal(killer.getPlainTextName() + " got you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left"
 					+ (gave >= 1 ? ", and you hit them for " + hearts(gave) + "." : ".")).withStyle(ChatFormatting.GRAY));
 			}
+			// When more than one had a go at them, they see who did how much.
+			if (c.takenFrom.size() > 1) {
+				String who = String.join(", ", c.takenFrom.entrySet().stream().sorted(Map.Entry.<UUID, Float>comparingByValue().reversed()).limit(4)
+					.map(e -> (contestants.containsKey(e.getKey()) ? contestants.get(e.getKey()).name : "?") + " " + hearts(e.getValue())).toList());
+				player.sendSystemMessage(Component.literal("Damage you took: " + who).withStyle(ChatFormatting.DARK_GRAY));
+			}
 			creditKill(killer, c);
 			Contestant by = contestants.get(killer.getUUID());
 			if (by != null && !side(by).equals(side(c))) {
@@ -2250,6 +2257,7 @@ public class Game {
 			if (hp != null) flash(hp, Component.literal("Assist on " + c.name).withStyle(ChatFormatting.YELLOW));
 		});
 		c.hurtBy.clear();
+		c.takenFrom.clear();
 		// They come back with full health, so what anyone did to them before doesn't count for the recap any more.
 		contestants.values().forEach(o -> o.dealtTo.remove(c.id));
 		if (c.camp == Camp.SURVIVORS) infect(c, clock);
@@ -2574,6 +2582,9 @@ public class Game {
 		line.append(Component.literal("[Next]").withStyle(st -> st.withColor(ChatFormatting.YELLOW)
 			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch next"))
 			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Switch to the next player. /watch next does the same.")))));
+		if (still.size() > 2) line.append(" ").append(Component.literal("[Leader]").withStyle(st -> st.withColor(ChatFormatting.GOLD)
+			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch best"))
+			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Watch whoever has the most kills. /watch best does the same.")))));
 		player.sendSystemMessage(line);
 	}
 
@@ -2625,6 +2636,21 @@ public class Game {
 		return problem;
 	}
 
+	/** For /watch best: whoever is doing best, most kills first and then most damage. */
+	public String watchBest(ServerPlayer player) {
+		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
+		Contestant best = null;
+		for (Contestant c : fighters()) {
+			ServerPlayer p = player(c);
+			if (p == null || p == player || p.isSpectator() || !p.isAlive()) continue;
+			if (best == null || c.kills > best.kills || c.kills == best.kills && c.dealt > best.dealt) best = c;
+		}
+		if (best == null) return "Nobody is playing right now.";
+		String problem = watch(player, best.name);
+		if (problem == null) flash(player, Component.literal("Watching " + best.name + ", who's doing best: " + standing(best)).withStyle(ChatFormatting.AQUA));
+		return problem;
+	}
+
 	/** For /watch free: back to flying around on their own. */
 	public String watchFree(ServerPlayer player) {
 		if (!player.isSpectator()) return "You aren't watching anyone.";
@@ -2650,8 +2676,23 @@ public class Game {
 		c.bestStreak = Math.max(c.bestStreak, c.streak);
 		// A small sign that it counted. Goals with their own messages write over it.
 		String toGo = settings.goal == Settings.Goal.MOST_KILLS && settings.killTarget > 0 ? "  -  " + c.kills + " of " + settings.killTarget : "";
-		flash(killer, Component.literal("You took out " + victim.name + toGo + (c.streak >= 2 ? "  -  " + c.streak + " in a row" : "")).withStyle(ChatFormatting.GOLD));
+		flash(killer, Component.literal("You took out " + victim.name + toGo + (c.streak >= 2 ? "  -  " + c.streak + " in a row" : "") + (killer.getHealth() <= 2 && killer.isAlive() ? "  -  close one!" : "")).withStyle(ChatFormatting.GOLD));
 		soundFor(killer, SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f + Math.min(c.streak, 5) * 0.08f);
+		// Kills within 5 seconds of each other count up: double, triple, and so on.
+		c.quickKills = clock - c.lastKillAt <= 100 ? c.quickKills + 1 : 1;
+		c.lastKillAt = clock;
+		if (settings.shoutOuts && c.quickKills >= 2) {
+			String what = switch (c.quickKills) {
+				case 2 -> "Double kill";
+				case 3 -> "Triple kill";
+				case 4 -> "Quadruple kill";
+				default -> c.quickKills + " in a flash";
+			};
+			broadcast(Component.literal(what + "! ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(c.name).withStyle(ChatFormatting.YELLOW)));
+			killer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 30, 10));
+			killer.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(what + "!").withStyle(ChatFormatting.GOLD)));
+			killer.connection.send(new ClientboundSetTitleTextPacket(Component.empty()));
+		}
 		if (settings.shoutOuts) {
 			if (!firstBlood) broadcast(Component.literal("First blood! " + c.name + " took out " + victim.name).withStyle(ChatFormatting.RED));
 			else if (victim.id.equals(c.nemesis)) broadcast(Component.literal(c.name + " got revenge on " + victim.name + "!").withStyle(ChatFormatting.GOLD));
@@ -2972,7 +3013,7 @@ public class Game {
 		new String[] {"/ready", "when you're done gathering, or for the next round"},
 		new String[] {"/t ", "talk to just your team (/t alone switches your chat to your team)"},
 		new String[] {"/here", "show your team where you are"},
-		new String[] {"/watch", "once you're out: who you can follow (/watch next switches)"},
+		new String[] {"/watch", "once you're out: who you can follow (/watch next switches, /watch best follows the leader)"},
 		new String[] {"/bet ", "guess who wins"},
 		new String[] {"/again", "vote for a rematch"},
 		new String[] {"/records", "all-time results in this world"},
@@ -3062,7 +3103,21 @@ public class Game {
 			goals.beforeDeath(c, player);
 			c.lives = 0;
 			c.outAt = phase == Phase.FIGHT ? clock : 0;
-			broadcast(Component.literal(c.name + " left and is out!").withStyle(ChatFormatting.RED));
+			// Leaving in the middle of a fight doesn't take the kill away from whoever was winning it.
+			ServerPlayer chaser = null;
+			int when = -1;
+			for (Map.Entry<UUID, Integer> e : c.hurtBy.entrySet()) {
+				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+				Contestant o = contestants.get(e.getKey());
+				if (p != null && p != player && o != null && o.against(c) && clock - e.getValue() <= 200 && e.getValue() > when) {
+					chaser = p;
+					when = e.getValue();
+				}
+			}
+			if (phase == Phase.FIGHT && chaser != null) {
+				creditKill(chaser, c);
+				broadcast(Component.literal(c.name + " left in the middle of a fight, so " + chaser.getPlainTextName() + " gets the kill").withStyle(ChatFormatting.RED));
+			} else broadcast(Component.literal(c.name + " left and is out!").withStyle(ChatFormatting.RED));
 			showBoard();
 		}
 	}

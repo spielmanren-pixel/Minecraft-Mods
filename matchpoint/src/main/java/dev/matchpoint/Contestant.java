@@ -54,6 +54,11 @@ final class Contestant {
 	/** Who hurt them, and when last, for assists. */
 	final java.util.Map<UUID, Integer> hurtBy = new java.util.HashMap<>();
 	int assists;
+	/** How much each player has hurt them since they last came back, for the recap when they go down. */
+	final java.util.Map<UUID, Float> takenFrom = new java.util.HashMap<>();
+	/** When they last got a kill, and how many came close together, for double and triple kills. */
+	int lastKillAt = -10000;
+	int quickKills;
 
 	Contestant(UUID id, String name) {
 		this.id = id;

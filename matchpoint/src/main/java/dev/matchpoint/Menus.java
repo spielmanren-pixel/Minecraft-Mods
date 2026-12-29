@@ -664,8 +664,8 @@ public class Menus {
 			case "quiet" -> game.toggleQuiet(player);
 			case "ready" -> message = game.markReady(player);
 			case "again" -> message = game.rematch(player);
-			case "next", "free" -> {
-				message = what.equals("next") ? game.watchNext(player) : game.watchFree(player);
+			case "next", "free", "best" -> {
+				message = what.equals("next") ? game.watchNext(player) : what.equals("best") ? game.watchBest(player) : game.watchFree(player);
 				if (message == null) {
 					close(player);
 					return;
@@ -724,6 +724,7 @@ public class Menus {
 		if (game.canPutIn(player) && !game.settings.spectators.contains(player.getStringUUID())) actions.add(action(Component.literal("Ask to join").withStyle(ChatFormatting.GREEN), "Asks the owner to let you play in this round. /mp join does it too.", BUTTON, "me:join"));
 		if (player.isSpectator() && game.phase() == Phase.FIGHT) {
 			actions.add(action("Watch the next one", "See through the eyes of the next player who's still in.", "me:next"));
+			actions.add(action("Watch the leader", "See through the eyes of whoever has the most kills. /watch best does it too.", "me:best"));
 			actions.add(action("Fly free", "Stop watching someone and fly around on your own.", "me:free"));
 		}
 		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));

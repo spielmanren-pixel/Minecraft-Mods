@@ -234,6 +234,11 @@ public class Matchpoint implements ModInitializer {
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 				return Command.SINGLE_SUCCESS;
 			}))
+			.then(Commands.literal("best").executes(c -> {
+				String problem = game == null ? "Matchpoint isn't running." : game.watchBest(c.getSource().getPlayerOrException());
+				if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+				return Command.SINGLE_SUCCESS;
+			}))
 			.then(Commands.literal("free").executes(c -> {
 				String problem = game == null ? "Matchpoint isn't running." : game.watchFree(c.getSource().getPlayerOrException());
 				if (problem != null) c.getSource().sendFailure(Component.literal(problem));

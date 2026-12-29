@@ -147,7 +147,7 @@ These work without the mod.
 | `/bet <name>` | Guess who wins, until the fight is 15 seconds in |
 | `/again` | Vote to play the same game again, after a round |
 | `/t <message>` | Talk to just your team |
-| `/watch <name>`, `/watch next`, `/watch free` | Once you're out: watch a player, switch to the next one, or fly on your own again |
+| `/watch <name>`, `/watch next`, `/watch best`, `/watch free` | Once you're out: watch a player, switch to the next one, follow the leader, or fly on your own again |
 | `/quiet` | Turns Matchpoint's sounds off just for you |
 | `/here` | Shows your team where you are, and how far that is from each of them |
 | `/mp round` | Everyone's kills, damage and lives in this round so far |
@@ -209,6 +209,10 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - The panel opens on the tab and at the spot where you left it, and players with the mod get one line in chat per game with the key that opens it.
 - Your own page shows how you're doing during a fight.
 - With teams, everyone hears above the hotbar when a teammate goes down or is out.
+- Kills within 5 seconds of each other count up: **Double kill!**, **Triple kill!** and so on (Players > Shout-outs).
+- When more than one player hurt you, you see who did how much when you go down.
+- Leaving in the middle of a fight gives the kill to whoever hurt you last, in the 10 seconds before.
+- `/watch best`, or **[Leader]** in chat and **Watch the leader** on your page, follows whoever has the most kills.
 - Gathering without a time limit: when some are still not ready after 30 seconds, the owner gets a button to start the fight without waiting.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.
