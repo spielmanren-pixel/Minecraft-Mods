@@ -230,6 +230,7 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - The first number of the countdown shows the goal and the map under it.
 - At the end of a round, winners hear a bright sound and everyone else who played a soft low note.
 - The bar between rounds shows who leads the match so far.
+- Stepped away? Someone who hasn't moved for a minute while everyone gathers gets a "Still there?" title and a bell, and the owner gets a **[Sit them out]** button (`/mp sitout <name>`), so one missing player doesn't hold the game up.
 - The **Go!** button's hover says how many players it starts with, and the settings it uses.
 - Leaving in the middle of a fight gives the kill to whoever hurt you last, in the 10 seconds before.
 - `/watch best`, or **[Leader]** in chat and **Watch the leader** on your page, follows whoever has the most kills.

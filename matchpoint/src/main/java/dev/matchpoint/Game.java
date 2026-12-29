@@ -1071,6 +1071,27 @@ public class Game {
 					.withStyle(used > settings.itemSlots ? ChatFormatting.RED : used == settings.itemSlots ? ChatFormatting.GOLD : ChatFormatting.WHITE));
 			}
 		});
+		if (clock <= 1) {
+			stillAt.clear();
+			awayNoted.clear();
+		}
+		// Someone who hasn't moved for a minute while everyone gathers has probably stepped away: a nudge for them, a button for the owner.
+		if (!voteOnly && clock % 20 == 0) eachContestant((c, p) -> {
+			long here = p.blockPosition().asLong();
+			long[] seen = stillAt.get(c.id);
+			if (seen == null || seen[0] != here) {
+				stillAt.put(c.id, new long[] {here, clock});
+				return;
+			}
+			if (c.ready || clock - seen[1] < 1200 || !awayNoted.add(c.id)) return;
+			p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
+			p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Everyone's gathering").withStyle(ChatFormatting.GRAY)));
+			p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Still there?").withStyle(ChatFormatting.YELLOW)));
+			soundFor(p, SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
+			for (ServerPlayer o : server.getPlayerList().getPlayers()) if (mayControl(o) && o != p) o.sendSystemMessage(Component.literal(c.name + " hasn't moved for a minute. ").withStyle(ChatFormatting.GRAY)
+				.append(Component.literal("[Sit them out]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mp sitout " + c.name))
+					.withHoverEvent(new HoverEvent.ShowText(Component.literal("They watch the next games until they or you change it."))))));
+		});
 		long online = contestants.values().stream().filter(c -> player(c) != null).count();
 		long ready = contestants.values().stream().filter(c -> player(c) != null && c.ready).count();
 		int limit = gatherLimit() == 0 ? 0 : gatherLimit() * 20 + extraTicks;
@@ -3361,6 +3382,24 @@ public class Game {
 	}
 
 	/** For /mp round: how everyone is doing in this round so far. */
+	/** Where each gatherer stood and since when, to notice someone who stepped away. */
+	private final Map<UUID, long[]> stillAt = new HashMap<>();
+	private final Set<UUID> awayNoted = new HashSet<>();
+
+	/** For /mp sitout <name>: the owner sits someone out, or puts them back in. A player sat out mid-gathering leaves the round. */
+	public String sitOutOther(ServerPlayer owner, String name) {
+		if (!mayControl(owner)) return "Only the owner can sit someone else out.";
+		ServerPlayer target = server.getPlayerList().getPlayerByName(name);
+		if (target == null) return "Nobody called " + name + " is here.";
+		toggleSitOut(target);
+		boolean out = sittingOut.contains(target.getUUID());
+		// They're already in this round, so it doesn't wait for them any more.
+		Contestant c = contestants.get(target.getUUID());
+		if (out && phase == Phase.GATHER && c != null) c.ready = true;
+		owner.sendSystemMessage(Component.literal(target.getPlainTextName() + (out ? " sits out from the next game, and this round no longer waits for them." : " plays again from the next game.")).withStyle(ChatFormatting.GRAY));
+		return null;
+	}
+
 	/** Players who chose to sit out the next games, until they say otherwise. Not saved: a restart puts everyone back in. */
 	private final Set<UUID> sittingOut = new HashSet<>();
 
