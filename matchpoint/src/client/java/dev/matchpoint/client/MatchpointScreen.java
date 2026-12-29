@@ -97,7 +97,7 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** Every page there is for whoever is looking. Only the owner ever gets the Owner page, whatever the server said before. */
-	private static int pages() {
+	static int pages() {
 		return FIRST + (MatchpointClient.state.allowed ? Options.PAGES.size() : OWNER_TAB);
 	}
 
@@ -313,6 +313,11 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** Opens the page with stats, wherever this is now. */
+	/** The page it opens on next. */
+	static void go(int page) {
+		at = page;
+	}
+
 	static MatchpointScreen onStats(Screen parent) {
 		at = STATS;
 		return new MatchpointScreen(parent);

@@ -6,6 +6,6 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-client-gametest": ["dev.matchpoint.test.RoundTest", "dev.matchpoint.test.MatchTest", "dev.matchpoint.test.PanelTest", "dev.matchpoint.test.ModesTest", "dev.matchpoint.test.ExtrasTest", "dev.matchpoint.test.MapTest", "dev.matchpoint.test.HostTest", "dev.matchpoint.test.FreshTest",
-			"dev.matchpoint.test.PlayTest", "dev.matchpoint.test.PartyTest", "dev.matchpoint.test.BedTest", "dev.matchpoint.test.ReplayTest", "dev.matchpoint.test.StatsTest", "dev.matchpoint.test.HuntTest", "dev.matchpoint.test.SummaryTest"]
+			"dev.matchpoint.test.PlayTest", "dev.matchpoint.test.PartyTest", "dev.matchpoint.test.BedTest", "dev.matchpoint.test.ReplayTest", "dev.matchpoint.test.StatsTest", "dev.matchpoint.test.HuntTest", "dev.matchpoint.test.SummaryTest", "dev.matchpoint.test.SpeedTest"]
 	}
 }

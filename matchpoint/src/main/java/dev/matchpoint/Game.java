@@ -121,6 +121,7 @@ public class Game {
 	Night night;
 	/** The summaries of the last rounds, and who's looking at one. */
 	final Recaps recaps;
+	final Pace pace = new Pace();
 	/** The countdown is longer, so everyone can pick a hero. */
 	private boolean choosingHeroes;
 	private final WorldJournal journal = Matchpoint.JOURNAL;
@@ -1874,6 +1875,7 @@ public class Game {
 			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
 		});
 		tickReveal();
+		pace.part("twists");
 		combat.tick();
 		twists.tick();
 		perks.tick();
@@ -1925,12 +1927,14 @@ public class Game {
 			boolean hunting = c.camp == Camp.INFECTED;
 			steady(p, Component.literal((hunting ? "Nearest survivor: " : "Nearest infected: ") + Math.round(nearest.distanceTo(p)) + " blocks " + direction(p.position(), nearest.position())).withStyle(hunting ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
 		});
+		pace.part("goal");
 		if (settings.goal == Settings.Goal.HILL) tickHill();
 		if (settings.goal == Settings.Goal.JUGGERNAUT) tickJuggernaut();
 		if (settings.goal == Settings.Goal.ARMS_RACE) tickArmsRace();
 		goals.tick();
 		if (phase == Phase.FIGHT) recaps.tickFight();
 		if (play != null && phase == Phase.FIGHT) play.tick();
+		pace.part("round");
 		if (settings.bounty && settings.bountyOutline && clock % 20 == 0) eachFighter((c, p) -> {
 			if (c.streak >= settings.bountyStreak) p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
 		});
@@ -4886,10 +4890,17 @@ public class Game {
 	// Tick
 
 	public void tick() {
+		pace.begin();
+		pace.part("online");
 		online.tick();
+		pace.part("replays");
 		play();
 		// Last, so everything that happened this tick is in it.
+		pace.part("hud");
 		hud.tick();
+		if (pace.end()) for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (mayControl(p)) p.sendSystemMessage(Component.literal("This world is having a hard time keeping up. ").withStyle(ChatFormatting.YELLOW).append(Component.literal(Pace.advice() + " /mp speed shows how it's doing.").withStyle(ChatFormatting.GRAY)));
+		}
 	}
 
 	private void play() {
@@ -4900,6 +4911,7 @@ public class Game {
 			if (player != null) placeRespawned(player);
 		}
 		respawned.clear();
+		pace.part("rest");
 		if (!tidied) {
 			tidied = true;
 			// Left over when the game was closed in the middle of a round.
@@ -4970,6 +4982,7 @@ public class Game {
 			return;
 		}
 		clock++;
+		pace.part("round");
 		if (clock % 20 == 0) trimMobs();
 		if (!settings.hunger) eachContestant((c, p) -> p.getFoodData().setFoodLevel(20));
 		switch (phase) {

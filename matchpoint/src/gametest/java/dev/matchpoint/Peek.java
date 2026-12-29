@@ -471,6 +471,31 @@ public final class Peek {
 		((Chest) p.containerMenu).clicked(slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
 	}
 
+	public static boolean replaying() {
+		return Matchpoint.game().replays.playing();
+	}
+
+	/** From here on only what comes now counts. */
+	public static void clearPace() {
+		Matchpoint.game().pace.clear();
+	}
+
+	/** Milliseconds for each step: the world on average and at most, then this mod on average and at most. */
+	public static double[] pace() {
+		Pace pace = Matchpoint.game().pace;
+		return new double[] {pace.worldAverage(), pace.worldMost(), pace.ownAverage(), pace.ownMost()};
+	}
+
+	public static String paceParts() {
+		StringBuilder text = new StringBuilder();
+		Matchpoint.game().pace.parts().forEach((name, ms) -> text.append(text.isEmpty() ? "" : ", ").append(name).append(String.format(java.util.Locale.ROOT, " %.3f (%.1f)", ms[0], ms[1])));
+		return text.toString();
+	}
+
+	public static net.minecraft.network.chat.Component paceWords() {
+		return Matchpoint.game().pace.words();
+	}
+
 	/** Whether the summary opens by itself after a round, for everyone who's here. */
 	public static void summaries(net.minecraft.server.MinecraftServer server, boolean on) {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) summaries(p, on);

@@ -119,6 +119,10 @@ final class Typed {
 			g.tellRecords(p);
 			return null;
 		});
+		word(Kind.KNOW, "speed", null, false, "How smoothly the world runs, and what would help if it doesn't.", (g, p, t) -> {
+			p.sendSystemMessage(g.pace.words());
+			return null;
+		});
 		word(Kind.KNOW, "help", "?word", false, "This list, or more about one of them.", (g, p, t) -> {
 			help(g, p, t);
 			return null;

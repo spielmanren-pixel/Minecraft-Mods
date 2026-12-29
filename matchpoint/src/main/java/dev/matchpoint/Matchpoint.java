@@ -67,6 +67,9 @@ public class Matchpoint implements ModInitializer {
 		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> {
 			if (game != null) game.save();
 		});
+		ServerTickEvents.START_SERVER_TICK.register(server -> {
+			if (game != null) game.pace.worldBegins();
+		});
 		ServerTickEvents.END_SERVER_TICK.register(Chest::tick);
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (game != null) game.tick();
