@@ -208,6 +208,8 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - While gathering, the bar says who it's still waiting for once only one or two are left. The map vote says how many votes the map got.
 - The panel opens on the tab and at the spot where you left it, and players with the mod get one line in chat per game with the key that opens it.
 - Your own page shows how you're doing during a fight.
+- With teams, everyone hears above the hotbar when a teammate goes down or is out.
+- Gathering without a time limit: when some are still not ready after 30 seconds, the owner gets a button to start the fight without waiting.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.
 - Reset undoes changes made since Go. It still works after quitting and coming back.

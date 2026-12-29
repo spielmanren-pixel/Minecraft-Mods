@@ -728,6 +728,7 @@ public class Menus {
 		}
 		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));
 		if (game.phase().running()) actions.add(action("This round so far", "Everyone's kills, damage and lives, in chat.", "me:round"));
+		else if (game.phase() == Phase.ENDED || game.isBetweenRounds()) actions.add(action("The last round", "Everyone's kills, assists, deaths and damage, in chat.", "me:round"));
 		actions.add(action("My records", "All-time results in this world, in chat.", "me:records"));
 		actions.add(action("Commands", "Every Matchpoint command, in chat.", "me:commands"));
 		boolean menu = shared != null && mayOpen(player);

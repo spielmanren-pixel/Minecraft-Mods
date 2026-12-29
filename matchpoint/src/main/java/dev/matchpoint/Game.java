@@ -1896,7 +1896,8 @@ public class Game {
 				.append(Component.literal("  " + roundScore(c) + c.kills + (c.kills == 1 ? " kill" : " kills")
 					+ (matchRunning ? "  -  " + match.scoreText(match.score(matchKey(c))) + " so far" : "")).withStyle(ChatFormatting.GRAY)));
 		}
-		if (phase == Phase.FIGHT && clock > 0) broadcast(Component.literal("Round time " + clockText(clock)).withStyle(ChatFormatting.DARK_GRAY));
+		if (phase == Phase.FIGHT && clock > 0) broadcast(Component.literal("Round time " + clockText(clock) + "  ").withStyle(ChatFormatting.DARK_GRAY)
+			.append(Component.literal("[Everyone's stats]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp round")))));
 		if (order.size() < 2) return;
 		// Everyone hears how their own round went, and where they ended up, also below the top eight.
 		// Sides make places meaningless, so places only when everyone plays for themselves.
@@ -2276,6 +2277,13 @@ public class Game {
 			player.sendSystemMessage(Component.literal(c.lives + (c.lives == 1 ? " life left" : " lives left")).withStyle(ChatFormatting.YELLOW));
 		}
 		String how = killHow;
+		// Teammates hear it right away, above the hotbar, so they know they're a player down.
+		if (settings.teams > 0 && c.team >= 0) {
+			boolean gone = c.lives <= 0;
+			eachFighter((o, p) -> {
+				if (o != c && o.team == c.team && p.isAlive()) flash(p, Component.literal(gone ? "Your teammate " + c.name + " is out" : "Your teammate " + c.name + " went down").withStyle(TEAM_CHAT.get(c.team)));
+			});
+		}
 		if (c.lives > 0 && settings.killFeed && killerName != null) broadcast(Component.literal("\u2620 " + killerName + " took out " + c.name).withStyle(st -> st.withColor(ChatFormatting.DARK_GRAY)
 			.withHoverEvent(how == null ? null : new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how)))));
 		showBoard();
@@ -2973,15 +2981,18 @@ public class Game {
 
 	/** For /mp round: how everyone is doing in this round so far. */
 	public void tellRound(ServerPlayer player) {
-		if (!phase.running() || contestants.isEmpty()) {
+		// After a round, until the next one, it's that round's.
+		boolean over = !phase.running() && !contestants.isEmpty() && (phase == Phase.ENDED || nextRoundIn > 0);
+		if (!phase.running() && !over || contestants.isEmpty()) {
 			player.sendSystemMessage(Component.literal("No round is being played right now.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
-		player.sendSystemMessage(Component.literal("This round so far" + (phase == Phase.FIGHT ? "  (" + clockText(clock) + " in)" : "")).withStyle(ChatFormatting.AQUA));
+		player.sendSystemMessage(Component.literal(over ? "The last round" : "This round so far" + (phase == Phase.FIGHT ? "  (" + clockText(clock) + " in)" : "")).withStyle(ChatFormatting.AQUA));
 		contestants.values().stream().sorted(Comparator.comparingInt((Contestant c) -> -c.kills).thenComparingDouble(c -> -c.dealt)).limit(10).forEach(c -> {
 			String state = phase == Phase.FIGHT ? c.lives <= 0 ? "out" : settings.usesLives() ? c.lives + (c.lives == 1 ? " life" : " lives") : "in" : "";
 			player.sendSystemMessage(Component.literal(c.name).withStyle(c.id.equals(player.getUUID()) ? ChatFormatting.GREEN : ChatFormatting.WHITE)
-				.append(Component.literal("  " + c.kills + (c.kills == 1 ? " kill" : " kills") + ", " + hearts(c.dealt) + " damage" + (state.isEmpty() ? "" : ", " + state)).withStyle(ChatFormatting.GRAY)));
+				.append(Component.literal("  " + c.kills + (c.kills == 1 ? " kill" : " kills") + (c.assists > 0 ? ", " + c.assists + (c.assists == 1 ? " assist" : " assists") : "")
+					+ (c.deaths > 0 ? ", " + c.deaths + (c.deaths == 1 ? " death" : " deaths") : "") + ", " + hearts(c.dealt) + " damage" + (state.isEmpty() ? "" : ", " + state)).withStyle(ChatFormatting.GRAY)));
 		});
 	}
 
