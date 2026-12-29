@@ -381,6 +381,7 @@ public class Game {
 				State.PlayerInfo info = new State.PlayerInfo(p.getStringUUID(), p.getPlainTextName());
 				info.in = c != null && c.lives > 0;
 				info.owner = mayControl(p);
+				info.about = aboutFor(p, c);
 				state.players.add(info);
 			}
 		} else {
@@ -413,11 +414,17 @@ public class Game {
 				info.limits = owner.limitsOf(p);
 				info.owner = mayControl(p);
 				info.canJoin = canPutIn(p);
-				info.about = halves(p.getHealth()) + " of " + halves(p.getMaxHealth()) + " hearts" + (c == null || !phase.running() ? "" : c.lives <= 0 ? ", out" : ", " + c.kills + (c.kills == 1 ? " kill" : " kills"));
+				info.about = aboutFor(p, c);
 				state.players.add(info);
 			}
 		}
 		ServerPlayNetworking.send(player, new Net.StateMessage(Settings.GSON.toJson(state)));
+	}
+
+	/** A line on one player for the panel: health, how the round goes for them, and whether they sit out. */
+	private String aboutFor(ServerPlayer p, Contestant c) {
+		return halves(p.getHealth()) + " of " + halves(p.getMaxHealth()) + " hearts" + (c == null || !phase.running() ? "" : c.lives <= 0 ? ", out" : ", " + c.kills + (c.kills == 1 ? " kill" : " kills"))
+			+ (sittingOut.contains(p.getUUID()) ? ", sitting out" : "");
 	}
 
 	// Starting
@@ -2116,6 +2123,7 @@ public class Game {
 			.append(Component.literal("  "))
 			.append(Component.literal("[Say gg]").withStyle(st -> st.withColor(ChatFormatting.GOLD).withClickEvent(new ClickEvent.RunCommand("/mp gg")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Tells everyone: good game."))))));
 		saidGg.clear();
+		finishedOne = true;
 		if (order.size() < 2) return;
 		// Everyone hears how their own round went, and where they ended up, also below the top eight.
 		// Sides make places meaningless, so places only when everyone plays for themselves.
@@ -2227,6 +2235,7 @@ public class Game {
 			broadcast(Component.literal("Final score").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
 			match.standings().stream().limit(8).forEach(e -> broadcast(Component.literal(e.getValue().name).append(Component.literal("  " + match.scoreText(match.score(e.getKey()))).withStyle(ChatFormatting.GRAY))));
 			match.awards().forEach(award -> broadcast(Component.literal(award).withStyle(ChatFormatting.LIGHT_PURPLE)));
+			broadcast(Component.literal("[Say gg]").withStyle(st -> st.withColor(ChatFormatting.GOLD).withClickEvent(new ClickEvent.RunCommand("/mp gg"))));
 			title(Component.literal(champions.size() > 2 ? "It's a tie!" : names).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(champions.size() > 2 ? "Shared between " + champions.size() : won).withStyle(ChatFormatting.YELLOW), 100);
 			broadcast(Component.literal(names + " " + won).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
 		} else if (contested) {
@@ -3400,8 +3409,19 @@ public class Game {
 		twists.tell(player);
 	}
 
+	/** This round's twists by name, for the menu, or empty. */
+	String twistsThisRound() {
+		return twists.names();
+	}
+
+	/** At least one round finished since the server started. */
+	boolean playedOnce() {
+		return finishedOne;
+	}
+
 	/** Who said gg since the last round ended, so the button can't be spammed. */
 	private final Set<UUID> saidGg = new HashSet<>();
+	private boolean finishedOne;
 
 	/** For /mp gg: a good game to everyone, once a round. */
 	public String sayGg(ServerPlayer player) {

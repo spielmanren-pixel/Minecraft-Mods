@@ -679,10 +679,12 @@ public class Menus {
 			case "sitout" -> game.toggleSitOut(player);
 			case "sameitems" -> message = game.sameItems(player) == null ? "Your items from last round are back" : "You can do this while gathering items";
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
-			case "records", "commands", "round", "who" -> {
+			case "gg" -> message = game.sayGg(player) == null ? "You said gg" : "You already said gg this round";
+			case "records", "commands", "round", "who", "twists" -> {
 				if (what.equals("records")) game.tellRecords(player);
 				else if (what.equals("round")) game.tellRound(player);
 				else if (what.equals("who")) game.tellWho(player);
+				else if (what.equals("twists")) game.tellTwists(player);
 				else game.help(player);
 				close(player);
 				return;
@@ -751,6 +753,8 @@ public class Menus {
 			actions.add(action(Component.literal(out ? "Play in the next game" : "Sit out the next games").withStyle(out ? ChatFormatting.GREEN : ChatFormatting.WHITE), out ? "You're watching for now. Click to play again." : "Watch instead of playing, until you click again. /mp sitout does it too.", BUTTON, "me:sitout"));
 		}
 		actions.add(action("Who's here", "Everyone here and how they're doing, in chat.", "me:who"));
+		if (game.phase().running() && !game.twistsThisRound().isEmpty()) actions.add(action("This round's twists", "What's odd about this round, in chat: " + game.twistsThisRound() + ".", "me:twists"));
+		if (game.isBetweenRounds() || game.phase() == Phase.IDLE && game.playedOnce()) actions.add(action("Say gg", "Tells everyone: good game. Once a round.", "me:gg"));
 		actions.add(action("My records", "All-time results in this world, in chat.", "me:records"));
 		actions.add(action("Commands", "Every Matchpoint command, in chat.", "me:commands"));
 		boolean menu = shared != null && mayOpen(player);

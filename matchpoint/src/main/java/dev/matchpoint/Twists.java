@@ -69,6 +69,10 @@ class Twists {
 		last = surprises;
 	}
 
+	String names() {
+		return String.join(", ", active.stream().map(t -> t.label).toList());
+	}
+
 	/** For /mp twists: what's on this round, and what each one does. */
 	void tell(ServerPlayer player) {
 		if (active.isEmpty()) {
@@ -240,6 +244,9 @@ class Twists {
 			p.addEffect(new MobEffectInstance(MobEffects.SPEED, ticks, 1));
 			p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, ticks, 0));
 			game.flash(p, Component.literal("Last stand!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+			game.eachFighter((o, other) -> {
+				if (other != p && other.distanceTo(p) < 40) game.flash(other, Component.literal(p.getPlainTextName() + " makes a last stand!").withStyle(ChatFormatting.GOLD));
+			});
 			Game.soundFor(p, SoundEvents.TOTEM_USE, 1.3f);
 			p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 30, 0.4, 0.6, 0.4, 0.3);
 		});

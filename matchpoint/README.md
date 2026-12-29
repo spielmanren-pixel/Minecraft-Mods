@@ -246,6 +246,9 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - Winners get a shower of sparks and a firework bang at the end of a round, and a puff of soul flames marks where someone falls.
 - **[Say gg]** after each round (or `/mp gg`) tells everyone good game, once a round.
 - `/mp twists` lists this round's twists and what they do.
+- Players nearby see "X makes a last stand!" when someone's last stand kicks in.
+- The final score of a match has a **[Say gg]** button too.
+- The panel's player list says who is sitting out, for friends with the mod as well as the owner.
 - Leaving in the middle of a fight gives the kill to whoever hurt you last, in the 10 seconds before.
 - `/watch best`, or **[Leader]** in chat and **Watch the leader** on your page, follows whoever has the most kills.
 - The panel's status line, the menu without the mod and your own page show how the round stands: time left, how many are ready or still in, or when the next round starts.
