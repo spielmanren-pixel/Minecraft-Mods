@@ -204,6 +204,7 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - Assassins: your target line says which way they are, and warns you when your own hunter is close.
 - Infection: the infected see the nearest survivor, and survivors see the nearest infected.
 - Hot potato: everyone sees who has it and how close they are.
+- Most kills and arms race: your kills or weapon, next to whoever leads. Siege: how many monsters of the wave are left.
 - Holding Tab shows the goal, the map, the time, how many are still in and how you're doing (Rules > On screen > Round info in Tab).
 - Between rounds of a match, `/ready` cuts the break short once everyone is. After a match the owner can start the rematch without waiting.
 - `/t` on its own sends your chat to your team until you type it again. With **Team chat by default** (Players), that's how it starts, and a line starting with ! goes to everyone.

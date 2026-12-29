@@ -1481,6 +1481,23 @@ public class Game {
 			if (timeLimit >= 2400 && !suddenDeath && (clock == timeLimit - 1200 || clock == timeLimit - 600)) headsUp(clock == timeLimit - 1200 ? "1 minute left" : "30 seconds left");
 		}
 		if (settings.pointTheWay && clock % 100 == 0) pointTheWay();
+		// Most kills and arms race: where you stand next to whoever leads.
+		if ((settings.goal == Settings.Goal.MOST_KILLS || settings.goal == Settings.Goal.ARMS_RACE) && clock % 40 == 25 && settings.teams == 0) {
+			boolean race = settings.goal == Settings.Goal.ARMS_RACE;
+			Contestant lead = contestants.values().stream().max(Comparator.comparingInt((Contestant o) -> race ? o.level : o.kills)).orElse(null);
+			eachFighter((c, p) -> {
+				if (lead == null) return;
+				int mine = race ? c.level + 1 : c.kills, top = race ? lead.level + 1 : lead.kills;
+				String what = race ? "Weapon " + mine + " of " + ladder.size() : mine + (mine == 1 ? " kill" : " kills");
+				String rest = lead == c || mine >= top ? "  -  you lead" : "  -  " + lead.name + " leads with " + (race ? "weapon " + top : top + (top == 1 ? " kill" : " kills"));
+				steady(p, Component.literal(what).withStyle(ChatFormatting.GOLD).append(Component.literal(rest).withStyle(ChatFormatting.GRAY)));
+			});
+		}
+		// Siege: how many monsters are still around.
+		if (settings.goal == Settings.Goal.SIEGE && clock % 40 == 25) {
+			int left = goals.monstersLeft();
+			if (left > 0) eachFighter((c, p) -> steady(p, Component.literal("Wave " + goals.wave + ": " + left + (left == 1 ? " monster left" : " monsters left")).withStyle(ChatFormatting.RED)));
+		}
 		// Infection: the infected see the nearest survivor, and survivors the nearest infected.
 		if (settings.goal == Settings.Goal.INFECTION && clock % 20 == 15) eachFighter((c, p) -> {
 			ServerPlayer nearest = null;
