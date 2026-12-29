@@ -234,6 +234,7 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - Your own page shows your record in this world when there's no fight on.
 - Once the border is within 60 blocks of you, holding Tab says how far it is.
 - After a game, an owner without the mod gets **[Play again]** in chat.
+- When gathering starts, **[Same items as last round]** in chat, or on your page, puts back what you took into the last fight (`/mp sameitems`). Anything banned now stays out.
 - When gathering ends, everyone gets one line with what they're taking into the fight. With an item limit, filling your last slot gives you an **[I'm ready]** button.
 - During the countdown you see who you're up against, or how many are on your team. Anyone who starts with more or fewer hearts than the rest is told.
 - While nobody can fight yet, a timer above the hotbar says for how long, with a tick in the last 3 seconds.

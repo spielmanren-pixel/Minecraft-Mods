@@ -1037,7 +1037,12 @@ public class Game {
 		eachContestant((c, p) -> p.setGameMode(GameType.CREATIVE));
 		title(Component.literal("Gather!").withStyle(ChatFormatting.GREEN), Component.literal(rule), 50);
 		Component ready = Component.literal("[I'm ready]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")));
-		eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Open your inventory to grab items. Done early? Click ").append(ready).append(" or type /ready")));
+		eachContestant((c, p) -> {
+			p.sendSystemMessage(Component.literal("Open your inventory to grab items. Done early? Click ").append(ready).append(" or type /ready"));
+			// What they took last round is one click away.
+			if (lastTaken.containsKey(c.id) && !voteOnly) p.sendSystemMessage(Component.literal("[Same items as last round]").withStyle(st -> st.withColor(ChatFormatting.AQUA)
+				.withClickEvent(new ClickEvent.RunCommand("/mp sameitems")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Puts back what you took into the last fight. Anything banned now stays out.")))));
+		});
 		ownerButtons(button("[+1 minute]", "/mp more", "Give everyone one more minute.", true), button("[Fight now]", "/mp skip", "End gathering early and start the countdown.", true));
 		bannedNote().ifPresent(note -> eachContestant((c, p) -> p.sendSystemMessage(note)));
 		bar.setVisible(true);
@@ -1128,7 +1133,10 @@ public class Game {
 			p.closeContainer();
 			p.containerMenu.setCarried(ItemStack.EMPTY);
 			if (!voteOnly) enforce(p, true);
-			if (!voteOnly && settings.gatherMode != Settings.GatherMode.LOADOUT) tellTaking(p);
+			if (!voteOnly && settings.gatherMode != Settings.GatherMode.LOADOUT) {
+				tellTaking(p);
+				lastTaken.put(c.id, copyItems(p));
+			}
 			// Stops anyone placing blocks or dropping items while the map is being prepared.
 			p.setGameMode(GameType.ADVENTURE);
 			freeze(p, true);
@@ -1163,6 +1171,26 @@ public class Game {
 		List<String> lines = new ArrayList<>(counts.entrySet().stream().limit(12).map(e -> (e.getValue() > 1 ? e.getValue() + " " : "") + e.getKey()).toList());
 		if (counts.size() > 12) lines.add("and " + (counts.size() - 12) + " more");
 		return String.join("\n", lines);
+	}
+
+	/** What each player took into their last fight, for "Same items as last round". */
+	private final Map<UUID, List<ItemStack>> lastTaken = new HashMap<>();
+
+	/** Whether "Same items as last round" can be offered to this player now. */
+	boolean canTakeSame(UUID id) {
+		return phase == Phase.GATHER && !voteOnly && settings.gatherMode != Settings.GatherMode.LOADOUT && lastTaken.containsKey(id) && contestants.containsKey(id);
+	}
+
+	/** For /mp sameitems: what they took last round, back in their inventory while gathering. */
+	public String sameItems(ServerPlayer player) {
+		Contestant c = contestants.get(player.getUUID());
+		List<ItemStack> items = lastTaken.get(player.getUUID());
+		if (phase != Phase.GATHER || c == null || voteOnly || settings.gatherMode == Settings.GatherMode.LOADOUT) return "You can do this while gathering items.";
+		if (items == null) return "There's no last round to copy yet.";
+		setItems(player, items.stream().map(ItemStack::copy).toList());
+		enforce(player, true);
+		flash(player, Component.literal("Your items from last round are back").withStyle(ChatFormatting.AQUA));
+		return null;
 	}
 
 	/** One line with what someone takes into the fight, so nobody finds out at the start that they forgot the arrows. */

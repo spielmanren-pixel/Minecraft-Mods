@@ -169,6 +169,10 @@ public class Matchpoint implements ModInitializer {
 		})).then(Commands.literal("round").executes(c -> {
 			if (game != null) game.tellRound(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("sameitems").executes(c -> {
+			String problem = game == null ? null : game.sameItems(c.getSource().getPlayerOrException());
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
+			return Command.SINGLE_SUCCESS;
 		})).then(Commands.literal("who").executes(c -> {
 			if (game != null) game.tellWho(c.getSource().getPlayerOrException());
 			return Command.SINGLE_SUCCESS;
@@ -197,6 +201,10 @@ public class Matchpoint implements ModInitializer {
 			return Command.SINGLE_SUCCESS;
 		})).then(Commands.literal("round").executes(c -> {
 			if (game != null) game.tellRound(c.getSource().getPlayerOrException());
+			return Command.SINGLE_SUCCESS;
+		})).then(Commands.literal("sameitems").executes(c -> {
+			String problem = game == null ? null : game.sameItems(c.getSource().getPlayerOrException());
+			if (problem != null) c.getSource().sendFailure(Component.literal(problem));
 			return Command.SINGLE_SUCCESS;
 		})).then(Commands.literal("who").executes(c -> {
 			if (game != null) game.tellWho(c.getSource().getPlayerOrException());

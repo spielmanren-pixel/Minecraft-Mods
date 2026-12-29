@@ -676,6 +676,7 @@ public class Menus {
 			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;
 			case "bet" -> message = parts.length > 2 ? game.bet(player, parts[2]) : null;
 			case "teamchat" -> game.toggleTeamChat(player);
+			case "sameitems" -> message = game.sameItems(player) == null ? "Your items from last round are back" : "You can do this while gathering items";
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
 			case "records", "commands", "round", "who" -> {
 				if (what.equals("records")) game.tellRecords(player);
@@ -712,6 +713,7 @@ public class Menus {
 		actions.add(action(Component.literal("Sounds: ").append(Component.literal(quiet ? "Off" : "On").withStyle(quiet ? ChatFormatting.GRAY : ChatFormatting.GREEN)), "Matchpoint's own sounds, like the countdown and the heartbeat. Only for you.", BUTTON, "me:quiet"));
 		if (game.isBetweenRounds() && c != null) actions.add(action(Component.literal(game.readyForNext(c.id) ? "Not ready yet" : "Ready for the next round").withStyle(ChatFormatting.GREEN), "Once everyone is, the next round starts right away.", BUTTON, "me:ready"));
 		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
+		if (c != null && game.canTakeSame(c.id)) actions.add(action("Same items as last round", "Puts back what you took into the last fight. Anything banned now stays out.", "me:sameitems"));
 		if (game.phase() == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !player.isSpectator()) actions.add(action("Show my team where I am", "Your team gets your position in chat, and how far that is from each of them. /here does it too.", "me:here"));
 		if (game.phase().running() && c != null && c.team >= 0 && !game.settings.teamChatDefault) {
 			boolean on = game.teamChatFor(c.id);
