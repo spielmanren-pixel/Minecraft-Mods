@@ -217,6 +217,9 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - An owner without the mod gets **[+1 minute] [Fight now]** in chat when gathering starts, and **[Pause] [End the round]** when the fight does. End the round only puts the command in the chat box, so it takes an Enter to go through.
 - `/matchpoint how` between games also says what the next game will be.
 - In **Find**, Enter opens the first setting found.
+- When someone writes your name in chat, you hear a soft ding (not with `/quiet`).
+- Your own page shows your record in this world when there's no fight on.
+- Getting ready, or not, gives a small sound of its own. `/quiet` is remembered in the world, so it stays off after a restart.
 - Gathering without a time limit: when some are still not ready after 30 seconds, the owner gets a button to start the fight without waiting.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.

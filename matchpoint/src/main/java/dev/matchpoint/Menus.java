@@ -700,6 +700,11 @@ public class Menus {
 		String live = game.liveLine();
 		if (!live.isEmpty()) body.add(text(live, ChatFormatting.GRAY));
 		if (game.phase() == Phase.FIGHT && c != null) body.add(text("You: " + game.standing(c), ChatFormatting.AQUA));
+		else {
+			// Outside a fight, how they've done in this world so far.
+			String record = game.recordOf(player);
+			if (record != null) body.add(text(record.replaceFirst("^You: ", "In this world: "), ChatFormatting.GRAY));
+		}
 		List<ActionButton> actions = new ArrayList<>();
 		boolean quiet = Game.QUIET.contains(player.getUUID());
 		actions.add(action(Component.literal("Sounds: ").append(Component.literal(quiet ? "Off" : "On").withStyle(quiet ? ChatFormatting.GRAY : ChatFormatting.GREEN)), "Matchpoint's own sounds, like the countdown and the heartbeat. Only for you.", BUTTON, "me:quiet"));

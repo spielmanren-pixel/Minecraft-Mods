@@ -196,6 +196,36 @@ public class Game {
 		menus = new Menus(this, file().resolveSibling("matchpoint-menus.json"));
 		owner.load(file().resolveSibling("matchpoint-owner.json"));
 		load();
+		loadQuiet();
+	}
+
+	/** /quiet is remembered in the world, so it doesn't need typing again every time. */
+	private java.nio.file.Path quietFile() {
+		return file().resolveSibling("matchpoint-quiet.txt");
+	}
+
+	private void loadQuiet() {
+		QUIET.clear();
+		try {
+			if (!java.nio.file.Files.exists(quietFile())) return;
+			for (String line : java.nio.file.Files.readAllLines(quietFile())) {
+				try {
+					if (!line.isBlank()) QUIET.add(UUID.fromString(line.strip()));
+				} catch (IllegalArgumentException ignored) {
+					// A line someone edited by hand.
+				}
+			}
+		} catch (java.io.IOException e) {
+			Matchpoint.LOGGER.warn("Couldn't read who turned sounds off", e);
+		}
+	}
+
+	private void saveQuiet() {
+		try {
+			java.nio.file.Files.write(quietFile(), QUIET.stream().map(UUID::toString).toList());
+		} catch (java.io.IOException e) {
+			Matchpoint.LOGGER.warn("Couldn't save who turned sounds off", e);
+		}
 	}
 
 	RandomSource random() {
@@ -1023,11 +1053,14 @@ public class Game {
 			long here = contestants.values().stream().filter(o -> player(o) != null).count();
 			long set = contestants.values().stream().filter(o -> player(o) != null && breakReady.contains(o.id)).count();
 			broadcast(Component.literal(c.name + (now ? " is ready for the next round" : " isn't ready yet") + " (" + set + "/" + here + ")").withStyle(now ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+			soundFor(player, now ? SoundEvents.NOTE_BLOCK_CHIME.value() : SoundEvents.NOTE_BLOCK_BASS.value(), now ? 1.8f : 0.9f);
 			return null;
 		}
 		if (phase != Phase.GATHER || c == null) return "There is nothing to get ready for right now.";
 		c.ready = !c.ready;
 		broadcast(Component.literal(c.name + (c.ready ? " is ready" : " is no longer ready")).withStyle(c.ready ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		// A small sound so they know it took, also with the chat closed.
+		soundFor(player, c.ready ? SoundEvents.NOTE_BLOCK_CHIME.value() : SoundEvents.NOTE_BLOCK_BASS.value(), c.ready ? 1.8f : 0.9f);
 		showBoard();
 		return null;
 	}
@@ -2047,6 +2080,20 @@ public class Game {
 			if (!won(c, winner)) return;
 			for (int i = -1; i <= 1; i++) p.level().addFreshEntity(new FireworkRocketEntity(p.level(), p.getX() + i * 2, p.getY() + 2, p.getZ(), rocket.copy()));
 		});
+	}
+
+	/** A soft ding for everyone named in a chat line, apart from whoever wrote it. */
+	public void mentions(ServerPlayer sender, String text) {
+		String lower = " " + text.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]+", " ") + " ";
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			String name = p.getPlainTextName().toLowerCase(java.util.Locale.ROOT);
+			if (p != sender && name.length() >= 3 && lower.contains(" " + name + " ")) soundFor(p, SoundEvents.NOTE_BLOCK_BELL.value(), 1.6f);
+		}
+	}
+
+	/** Their own all-time line in this world, or null before their first round. */
+	String recordOf(ServerPlayer player) {
+		return records.lineOf(player.getStringUUID());
 	}
 
 	public void tellRecords(ServerPlayer player) {
@@ -3526,6 +3573,7 @@ public class Game {
 	public String toggleQuiet(ServerPlayer player) {
 		boolean now = !QUIET.remove(player.getUUID());
 		if (now) QUIET.add(player.getUUID());
+		saveQuiet();
 		player.sendSystemMessage(Component.literal(now ? "Matchpoint's sounds are off for you. /quiet turns them back on." : "Matchpoint's sounds are on again.").withStyle(ChatFormatting.GRAY));
 		return null;
 	}
