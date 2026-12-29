@@ -318,7 +318,8 @@ public final class Sneaky {
 				player.setTicksFrozen(Math.max(player.getTicksFrozen(), 100));
 			}
 			case "levelup" -> hear(player, SoundEvents.PLAYER_LEVELUP, 0.6f, 1, player.position());
-			case "twitch" -> player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+			case "twitch" -> game.server.getPlayerList().getPlayers().stream().filter(o -> o.level() == player.level() && o.distanceToSqr(player) < 64 * 64)
+				.forEach(o -> o.connection.send(new net.minecraft.network.protocol.game.ClientboundAnimatePacket(player, 0)));
 			case "squelch" -> {
 				Vec3 was = walked.put(player.getUUID(), player.position());
 				if (player.onGround() && was != null && was.distanceToSqr(player.position()) > 2) hear(player, "entity.slime.squish_small", 0.35f, 1.1f + random.nextFloat() * 0.3f, player.position());
