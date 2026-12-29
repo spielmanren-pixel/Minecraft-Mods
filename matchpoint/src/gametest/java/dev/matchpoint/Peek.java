@@ -461,6 +461,11 @@ public final class Peek {
 		Matchpoint.game().clock = at;
 	}
 
+	/** Blocks a map asked for that don't exist. */
+	public static java.util.Set<String> wrongBlocks() {
+		return MapBuilder.WRONG;
+	}
+
 	/** Clicks a picture on the page someone has open. */
 	public static void press(ServerPlayer p, int slot) {
 		((Chest) p.containerMenu).clicked(slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);

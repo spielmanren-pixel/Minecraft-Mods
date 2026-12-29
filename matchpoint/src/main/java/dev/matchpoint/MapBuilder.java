@@ -193,13 +193,18 @@ final class MapBuilder {
 
 	// From words to blocks
 
+	/** Blocks a map asked for that don't exist, for the tests. */
+	static final java.util.Set<String> WRONG = ConcurrentHashMap.newKeySet();
 	private static final Map<String, BlockState> STATES = new ConcurrentHashMap<>();
 
 	/** The block a drawing means, such as "spruce_stairs[facing=east]". */
 	static BlockState state(String words) {
 		return STATES.computeIfAbsent(words, w -> {
 			String wrong = problem(w);
-			if (wrong != null) Matchpoint.LOGGER.warn("A map wants {}: {}", w, wrong);
+			if (wrong != null) {
+				Matchpoint.LOGGER.warn("A map wants {}: {}", w, wrong);
+				WRONG.add(w + ": " + wrong);
+			}
 			Block block = Play.block(Sketch.name(w));
 			BlockState state = block.defaultBlockState();
 			for (String[] part : parts(w)) {
@@ -292,5 +297,14 @@ final class MapBuilder {
 
 	void set(BlockPos pos, Block block) {
 		plan.put(pos.asLong(), block.defaultBlockState());
+	}
+
+	/** The same with words, such as "spruce_stairs[facing=east]". */
+	void put(int dx, int dy, int dz, String block) {
+		plan.put(center.offset(dx, dy, dz).asLong(), state(block));
+	}
+
+	boolean free(int dx, int dy, int dz) {
+		return !plan.containsKey(center.offset(dx, dy, dz).asLong());
 	}
 }

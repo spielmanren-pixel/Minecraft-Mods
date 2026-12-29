@@ -28,6 +28,25 @@ final class Setups {
 	private static final String PREFIX = "MATCHPOINT:";
 	private static final Path FOLDER = FabricLoader.getInstance().getConfigDir().resolve("matchpoint");
 	private static final Path FILE = FOLDER.resolve("setups.json");
+	private static final Path WELCOMED = FOLDER.resolve("welcomed.txt");
+	private static Boolean welcomed;
+
+	/** Whether they've seen the first few words about how this works. */
+	static boolean welcomed() {
+		if (welcomed == null) welcomed = Files.exists(WELCOMED);
+		return welcomed;
+	}
+
+	static void welcome() {
+		welcomed = true;
+		try {
+			Files.createDirectories(FOLDER);
+			Files.writeString(WELCOMED, "The first words in the panel were read. Delete this file to see them again.");
+		} catch (IOException e) {
+			Matchpoint.LOGGER.warn("Could not save {}", WELCOMED, e);
+		}
+	}
+
 	private static List<Setup> all;
 
 	static final class Setup {

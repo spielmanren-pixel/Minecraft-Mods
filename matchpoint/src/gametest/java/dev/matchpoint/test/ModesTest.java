@@ -5,6 +5,7 @@ import static dev.matchpoint.test.TestWorld.*;
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Loadout;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import dev.matchpoint.Twist;
@@ -73,6 +74,7 @@ public class ModesTest implements FabricClientGameTest {
 	static void reset(TestServerContext server) {
 		action(server, "reset", null);
 		waitFor(server, Phase.IDLE, 1200);
+		if (!Peek.wrongBlocks().isEmpty()) throw new AssertionError("A map asks for blocks that don't exist: " + Peek.wrongBlocks());
 	}
 
 	private static Loadout loadout(MinecraftServer s, String name, ItemStack... items) {

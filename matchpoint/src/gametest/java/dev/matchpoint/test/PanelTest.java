@@ -102,7 +102,12 @@ public class PanelTest implements FabricClientGameTest {
 		mine.lives = 4;
 		use(context, mine);
 		nav(context, "Home");
+		context.takeScreenshot("home-welcome");
+		check(shows(context, "PvP: What fits") && shows(context, "Friends can use the menu: OFF"), "The first time there are a few words about how it works");
+		click(context, "Got it");
+		context.waitTicks(3);
 		context.takeScreenshot("home");
+		check(!shows(context, "Got it"), "One click and they're gone for good");
 		check(shows(context, "Bed Wars") && shows(context, "Game Night...") && shows(context, "Hero brawl"), "The first page has games to pick from");
 		click(context, "Bed Wars");
 		context.waitTicks(3);

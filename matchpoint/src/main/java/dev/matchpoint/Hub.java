@@ -87,6 +87,11 @@ final class Hub {
 					game(p);
 				});
 			}
+			page.put(35, Chest.picture("knowledge_book", Chest.text("How this works", ChatFormatting.AQUA), lines(Chest.wrap("Pick a game and press Go! Your friends just join your world, they don't need the mod.", ChatFormatting.GRAY), Component.empty(),
+				Chest.wrap("After the game, the world and everyone's items go back to how they were.", ChatFormatting.GRAY), Component.empty(), hint("Click for everything you can type"))), () -> {
+				p.closeContainer();
+				game.help(p);
+			});
 			if (shown.isEmpty()) page.put(22, Chest.picture("barrier", Chest.text("Nothing here yet", ChatFormatting.WHITE), Chest.wrap("Shift-click a game under another heading to keep it here.", ChatFormatting.GRAY)), (Chest.Click) null);
 			bottom(p, page, false);
 		});

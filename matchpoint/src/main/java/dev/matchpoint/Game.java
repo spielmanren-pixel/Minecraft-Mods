@@ -4375,16 +4375,24 @@ public class Game {
 	/** What everyone can do, for /matchpoint help and once when someone joins. */
 	/** Small things worth knowing, one before each round. */
 	private static final List<String> TIPS = List.of(
-		"/mp me opens a page just for you: sounds, getting ready, watching, your records.",
+		"/mp me opens a page just for you: sounds, getting ready, watching, your own win effect.",
+		"/mp stats shows your level, your badges and everything you ever did.",
+		"/mp top shows who's best of everyone who ever played here.",
+		"Every badge has a bronze, a silver and a gold step. /mp stats shows how far you are.",
+		"Once you're out, /watch auto always shows where the most is going on.",
 		"Once you're out, /watch next switches between the players who are still in.",
+		"Once you're out, type a number to vote on what happens next in the fight, when there's a vote.",
 		"/here shows your team where you are.",
+		"/mp team and a color asks for that team.",
 		"/mp round shows everyone's kills and damage so far.",
 		"In the panel, Ctrl+F finds any setting by a word.",
 		"In the panel, Ctrl+Z undoes your last change.",
+		"In the panel, right-click a slider to type an exact number.",
+		"In the panel, a middle click on a setting puts it back to how it starts.",
 		"/quiet turns Matchpoint's sounds off just for you.",
-		"/bet <name> bets on who wins, until 15 seconds into the fight.",
+		"/bet <name> bets on who wins, until 15 seconds into the fight. Right guesses in a row count up.",
 		"Between rounds of a match, /ready starts the next one sooner once everyone is.",
-		"/matchpoint how explains the goal being played.",
+		"/mp how explains the goal being played.",
 		"Armor you pick up goes on by itself when that slot is empty.",
 		"Holding Tab shows the time, how many are still in, and how you're doing.",
 		"In Controls you can give your own page, \"ready\" and \"watch the next player\" a key.",
@@ -4392,10 +4400,11 @@ public class Game {
 		"After a round, /again votes for a rematch.",
 		"/t on its own sends your chat to your team until you type /t again.",
 		"Hover over a line in the kill feed to see what did it.",
-		"Your own page (/mp me) shows how you're doing during the fight.",
 		"While gathering, the search in your inventory finds any item by name.",
 		"/mp who shows everyone here and how they're doing.",
-		"Once you're out, /watch best follows whoever has the most kills.");
+		"On your own page you can pick what everyone sees when you win, and when you take someone out.",
+		"In a replay, everyone can fly around, follow someone or see through their eyes.",
+		"Start typing /mp and it fills in the rest: names, heroes, maps and more.");
 	private int lastTip = -1;
 
 	public void help(ServerPlayer player) {

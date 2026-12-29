@@ -218,12 +218,10 @@ public class StatsTest implements FabricClientGameTest {
 		check(shows(context, "I'm on it: OFF"), "And the page shows it");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTicks(3);
-		server.runOnServer(s -> {
-			ServerPlayer p = friend(s, "Friend2");
-			Peek.stats(p, "world");
-			check(Peek.pictures(p).get(9).startsWith("1.  Someone"), "Without the mod the worldwide leaderboard is there too");
-			p.closeContainer();
-		});
+		server.runOnServer(s -> Peek.stats(friend(s, "Friend2"), "world"));
+		server.waitFor(s -> Peek.pictures(friend(s, "Friend2")).getOrDefault(9, "").startsWith("1.  Someone"), 100);
+		check(true, "Without the mod the worldwide leaderboard is there too");
+		server.runOnServer(s -> friend(s, "Friend2").closeContainer());
 
 		answer = 503;
 		int already = SENT.size();

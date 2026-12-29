@@ -343,6 +343,7 @@ public class MatchpointScreen extends Screen {
 		Rows rows = page.rows;
 		Settings s = s();
 		Ready now = Ready.current(s);
+		if (!friend() && !Setups.welcomed()) welcome(rows);
 		rows.wide(new Banner(full(), now == null ? "My own mix" : now.label(), s.summary().replace("  -  ", ", "), now == null ? Icons.value(s.goal) : now.icon(), () -> openPage(GAME)).tip("What's chosen now. Click for its settings."));
 
 		LinearLayout top = LinearLayout.horizontal().spacing(GAP);
@@ -395,6 +396,64 @@ public class MatchpointScreen extends Screen {
 			addSetups(rows);
 		}
 		return page;
+	}
+
+	/** Only the first time: how it all works, and the two things worth choosing before anything else. */
+	private void welcome(Rows rows) {
+		rows.wide(new Steps(full()));
+		Settings s = s();
+		LinearLayout line = LinearLayout.horizontal().spacing(GAP);
+		int third = (full() - GAP * 2) / 3;
+		line.addChild(toggle("Friends can use the menu", "player_head", s.friendsMenu, false, v -> s.friendsMenu = v, "Friends get this menu too, with or without the mod, but never your powers. What they may do in it is on the Owner page.", third));
+		line.addChild(cycle("PvP", "diamond_sword", List.of(Settings.Pvp.values()), s.combat, Settings.Pvp.FITS, v -> v.label, v -> v.help, v -> s.combat = v, third));
+		line.addChild(new Tall(full() - (third + GAP) * 2, "Got it", () -> {
+			Setups.welcome();
+			refresh();
+		}));
+		rows.wide(line);
+	}
+
+	/** As high as the settings next to it. */
+	private static final class Tall extends Piece {
+		private final Runnable onPress;
+
+		Tall(int width, String label, Runnable onPress) {
+			super(width, Cell.HEIGHT, Component.literal(label));
+			this.onPress = onPress;
+		}
+
+		@Override
+		void press(int button) {
+			onPress.run();
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.GOOD, 0.28f + over * 0.2f), Look.mix(Look.CARD, Look.GOOD, 0.6f + over * 0.4f));
+			Look.centered(g, getMessage(), getX() + width / 2, getY() + 10, width - 8, Look.TEXT);
+		}
+	}
+
+	private static final class Steps extends Still {
+		private static final List<String> TITLES = List.of("Pick a game", "Press Go!", "Play. Nothing breaks");
+		private static final List<String> LINES = List.of("Every game below is ready to play. Change as much or as little as you like.", "Friends just join your world. They don't need the mod.", "After the game your world and everyone's items go back to how they were.");
+
+		Steps(int width) {
+			super(width, 66, Component.literal("Welcome to Matchpoint. " + String.join(". ", TITLES)));
+		}
+
+		@Override
+		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+			Look.box(g, getX(), getY(), width, height, 0xFF17303A, 0xFF2C6E7E);
+			int each = width / 3;
+			for (int i = 0; i < 3; i++) {
+				int x = getX() + each * i + 8;
+				Look.big(g, String.valueOf(i + 1), x, getY() + 8, 2, Look.ACCENT);
+				Look.text(g, TITLES.get(i), x + 17, getY() + 12, each - 28, Look.TEXT);
+				List<net.minecraft.util.FormattedCharSequence> lines = Look.font().split(Component.literal(LINES.get(i)), each - 16);
+				for (int j = 0; j < Math.min(3, lines.size()); j++) g.text(Look.font(), lines.get(j), x, getY() + 30 + j * 11, 0xFF9FC3CF, false);
+			}
+		}
 	}
 
 	/** Greyed out for a friend who may start games, but not change anything. */
