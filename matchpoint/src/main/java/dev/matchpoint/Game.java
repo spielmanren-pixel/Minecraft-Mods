@@ -2068,6 +2068,8 @@ public class Game {
 				.append(Component.literal(" Once everyone is, it starts right away.").withStyle(ChatFormatting.GRAY))));
 		}
 		else if (contested && settings.rematch) offerRematch();
+		// The owner without the mod has no Play again button of a panel, so it's in chat.
+		if (!matchRunning && !(contested && settings.rematch)) ownerButtons(button("[Play again]", "/mp go", "Start a new game with the same settings.", true));
 		endRound();
 	}
 
@@ -2451,7 +2453,15 @@ public class Game {
 			Contestant c = contestants.get(p.getUUID());
 			String you = standing(c);
 			long watching = server.getPlayerList().getPlayers().stream().filter(o -> o.isSpectator() && !contestants.containsKey(o.getUUID())).count();
+			// How far the border is, once it's closing in.
+			String edge = "";
+			if (phase == Phase.FIGHT && settings.borderMinutes > 0 && c != null && c.lives > 0 && p.level() == arenaLevel()) {
+				WorldBorder border = arenaLevel().getWorldBorder();
+				double inside = border.getSize() / 2 - Math.max(Math.abs(p.getX() - border.getCenterX()), Math.abs(p.getZ() - border.getCenterZ()));
+				if (inside < 60) edge = "\nThe border is " + Math.max(0, Math.round(inside)) + " blocks away";
+			}
 			Component footer = Component.literal(time + (phase == Phase.FIGHT ? "  -  " + in + " still in" : "") + (watching > 0 ? "  -  " + watching + " watching" : "")).withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
+				.append(Component.literal(edge).withStyle(ChatFormatting.RED))
 				.append(Component.literal("\n/mp me for your page").withStyle(ChatFormatting.DARK_GRAY));
 			p.connection.send(new net.minecraft.network.protocol.game.ClientboundTabListPacket(header, footer));
 			tabShown = true;

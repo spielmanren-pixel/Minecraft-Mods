@@ -219,6 +219,8 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - In **Find**, Enter opens the first setting found.
 - When someone writes your name in chat, you hear a soft ding (not with `/quiet`).
 - Your own page shows your record in this world when there's no fight on.
+- Once the border is within 60 blocks of you, holding Tab says how far it is.
+- After a game, an owner without the mod gets **[Play again]** in chat.
 - Getting ready, or not, gives a small sound of its own. `/quiet` is remembered in the world, so it stays off after a restart.
 - Gathering without a time limit: when some are still not ready after 30 seconds, the owner gets a button to start the fight without waiting.
 - Random loot is completely random: every allowed item is just as likely.
