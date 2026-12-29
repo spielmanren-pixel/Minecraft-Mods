@@ -166,7 +166,7 @@ final class Recaps {
 			p.id = c.id.toString();
 			p.name = c.name;
 			ChatFormatting tone = c.camp != null ? c.camp.color() : s.teams > 0 && c.team >= 0 ? Game.TEAM_CHAT.get(c.team) : null;
-			p.color = tone == null || tone.getColor() == null ? 0 : tone.getColor();
+			p.color = tone == null ? 0 : Hue.rgb(tone);
 			p.side = c.camp != null ? c.camp.label : s.teams > 0 && c.team >= 0 ? Game.TEAM_NAMES.get(c.team) : "";
 			p.place = r.sides ? 0 : i + 1;
 			p.won = siege ? winner.isPresent() : game.hasWon(c, winner);

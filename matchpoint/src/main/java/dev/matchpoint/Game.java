@@ -2770,7 +2770,7 @@ public class Game {
 	/** The color of whoever won. */
 	private int colorOf(Object side) {
 		ChatFormatting color = side instanceof Camp camp ? camp.color() : side instanceof Integer team ? TEAM_CHAT.get(team) : ChatFormatting.GOLD;
-		return color.getColor() == null ? 0xFFC94D : color.getColor();
+		return Hue.rgb(color);
 	}
 
 	// For the summaries
