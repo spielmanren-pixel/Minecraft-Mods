@@ -236,6 +236,14 @@ public class WorldJournal {
 		boolean keepRecording;
 		boolean wasFrozen;
 		Runnable whenDone;
+		/** How many blocks there were to put back when it began. */
+		int total;
+	}
+
+	/** How far putting things back has come, from 0 to 1. */
+	public float restoreProgress() {
+		if (restore == null || restore.total <= 0) return 1;
+		return Math.clamp(1 - (float) changedBlocks() / restore.total, 0f, 1f);
 	}
 
 	private record Work(ServerLevel level, long[] positions, int[] next) {
@@ -258,6 +266,7 @@ public class WorldJournal {
 			player.closeContainer();
 		}
 		removeEntities(server);
+		restore.total = changedBlocks();
 		queueBlocks(server);
 	}
 

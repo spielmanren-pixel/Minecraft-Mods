@@ -1112,6 +1112,7 @@ public class Game {
 			buildMap();
 		} else if (settings.cleanBeforeFight) {
 			bar.setName(Component.literal("Tidying up"));
+			restoringWhat = "Tidying up";
 			setPhase(Phase.RESTORING);
 			journal.startRestore(server, true, () -> {
 				trimMobs();
@@ -2627,6 +2628,9 @@ public class Game {
 		sound(SoundEvents.NOTE_BLOCK_BIT.value(), 1.2f);
 	}
 
+	/** What the bar calls the reset that's running. */
+	private String restoringWhat = "Putting the world back";
+
 	/** Who already heard that their items are all picked. */
 	private final Set<UUID> fullNoted = new HashSet<>();
 
@@ -3429,6 +3433,14 @@ public class Game {
 		}
 		if (phase == Phase.RESTORING) {
 			journal.tickRestore(server);
+			// A big reset can take a while, so everyone sees it moving.
+			if (phase == Phase.RESTORING && server.getTickCount() % 10 == 0) {
+				float done = journal.restoreProgress();
+				bar.setVisible(true);
+				bar.setName(Component.literal(restoringWhat + "  " + Math.round(done * 100) + "%"));
+				bar.setProgress(done);
+				bar.setColor(BossEvent.BossBarColor.BLUE);
+			}
 			return;
 		}
 		owner.tick();
@@ -3467,6 +3479,7 @@ public class Game {
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
 		if (phase.running()) endRound();
 		broadcast(Component.literal("Putting the world back...").withStyle(ChatFormatting.GRAY));
+		restoringWhat = "Putting the world back";
 		setPhase(Phase.RESTORING);
 		journal.startRestore(server, false, () -> {
 			putPlayersAndRulesBack();
