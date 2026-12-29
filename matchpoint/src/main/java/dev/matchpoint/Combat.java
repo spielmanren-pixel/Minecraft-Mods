@@ -165,7 +165,7 @@ final class Combat {
 		if (!between(victim, attacker) || victim.onGround()) return;
 		Vec3 speed = victim.getDeltaMovement();
 		victim.setDeltaMovement(speed.x, Math.min(0.4, speed.y / 2 + 0.4), speed.z);
-		victim.hurtMarked = true;
+		victim.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(victim));
 	}
 
 	/** Falling, and nothing else about it: running didn't matter. */

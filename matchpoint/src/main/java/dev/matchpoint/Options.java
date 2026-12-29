@@ -698,7 +698,7 @@ public final class Options {
 		for (Option option : all()) {
 			if (option instanceof Number n && !(n instanceof TwistPower)) n.write(s, Math.clamp(n.get(s), n.min(), n.max()));
 		}
-		if (!TEAMS.contains(s.teams)) s.teams = Math.clamp(s.teams, 0, 8);
+		if (!TEAMS.contains(s.teams)) s.teams = Math.clamp(s.teams, 0, 10);
 	}
 
 	/** Which options show, to notice when a choice makes others appear. Labels and ranges can change too. */
