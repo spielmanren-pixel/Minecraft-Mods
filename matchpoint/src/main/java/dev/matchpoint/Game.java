@@ -3666,7 +3666,7 @@ public class Game {
 	/** Players who chose to sit out the next games, until they say otherwise. Not saved: a restart puts everyone back in. */
 	private final Set<UUID> sittingOut = new HashSet<>();
 
-	boolean sitsOut(UUID id) {
+	public boolean sitsOut(UUID id) {
 		return sittingOut.contains(id);
 	}
 
