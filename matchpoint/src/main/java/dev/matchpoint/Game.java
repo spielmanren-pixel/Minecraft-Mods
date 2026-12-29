@@ -645,7 +645,10 @@ public class Game {
 	private void setPhase(Phase next) {
 		phase = next;
 		clock = 0;
-		if (next == Phase.GATHER) nudged.clear();
+		if (next == Phase.GATHER) {
+			nudged.clear();
+			fullNoted.clear();
+		}
 		server.getPlayerList().getPlayers().forEach(this::sendState);
 	}
 
@@ -1006,6 +1009,11 @@ public class Game {
 		eachContestant((c, p) -> {
 			if (voteOnly) return;
 			enforce(p, true);
+			if (settings.gatherMode == Settings.GatherMode.ITEM_LIMIT && clock % 20 == 0 && !c.ready && ItemRules.usedSlots(p) == settings.itemSlots && fullNoted.add(c.id)) {
+				// Their picks are done, so getting ready is one click away.
+				p.sendSystemMessage(Component.literal("That's all " + settings.itemSlots + " of your items. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[I'm ready]")
+					.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
+			}
 			if (settings.gatherMode == Settings.GatherMode.ITEM_LIMIT && clock % 40 == 20) {
 				int used = ItemRules.usedSlots(p);
 				steady(p, Component.literal(used + " / " + settings.itemSlots + " items" + (used == settings.itemSlots ? "  -  full" : used > settings.itemSlots ? "  -  too many, put some back" : ""))
@@ -1075,6 +1083,7 @@ public class Game {
 			p.closeContainer();
 			p.containerMenu.setCarried(ItemStack.EMPTY);
 			if (!voteOnly) enforce(p, true);
+			if (!voteOnly && settings.gatherMode != Settings.GatherMode.LOADOUT) tellTaking(p);
 			// Stops anyone placing blocks or dropping items while the map is being prepared.
 			p.setGameMode(GameType.ADVENTURE);
 			freeze(p, true);
@@ -1094,6 +1103,23 @@ public class Game {
 		} else {
 			buildMap();
 		}
+	}
+
+	/** One line with what someone takes into the fight, so nobody finds out at the start that they forgot the arrows. */
+	private void tellTaking(ServerPlayer p) {
+		Map<String, Integer> counts = new LinkedHashMap<>();
+		net.minecraft.world.entity.player.Inventory inventory = p.getInventory();
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			ItemStack stack = inventory.getItem(i);
+			if (!stack.isEmpty()) counts.merge(stack.getHoverName().getString(), stack.getCount(), Integer::sum);
+		}
+		if (counts.isEmpty()) {
+			p.sendSystemMessage(Component.literal("You're going in with empty hands.").withStyle(ChatFormatting.YELLOW));
+			return;
+		}
+		List<String> parts = counts.entrySet().stream().limit(10).map(e -> (e.getValue() > 1 ? e.getValue() + " " : "") + e.getKey()).toList();
+		p.sendSystemMessage(Component.literal("You're taking: ").withStyle(ChatFormatting.DARK_AQUA)
+			.append(Component.literal(String.join(", ", parts) + (counts.size() > 10 ? " and " + (counts.size() - 10) + " more" : "")).withStyle(ChatFormatting.GRAY)));
 	}
 
 	private void buildMap() {
@@ -1163,6 +1189,9 @@ public class Game {
 			ServerPlayer player = revive(player(c));
 			moveTo(player, c.spot, c.yaw);
 			prepareFighter(c, player);
+			// Anyone who starts with more or fewer hearts than the rest hears it, so it's no surprise mid-fight.
+			int hearts = startingHearts(c);
+			if (hearts != settings.hearts && c.help == 0) player.sendSystemMessage(Component.literal("You start with " + hearts + (hearts == 1 ? " heart" : " hearts") + " this round, the others with " + settings.hearts + ".").withStyle(ChatFormatting.LIGHT_PURPLE));
 			if (c.help > 0) player.sendSystemMessage(Component.literal("You're behind, so you get " + switch (settings.underdogHelp) {
 				case HEARTS -> c.help + (c.help == 1 ? " extra heart" : " extra hearts");
 				case SPEED -> c.help + "% more speed";
@@ -1252,8 +1281,13 @@ public class Game {
 		if (number > 0) {
 			// Which side you're on, right under the numbers.
 			if (settings.teams > 0) eachContestant((c, p) -> {
-				if (c.team >= 0) flash(p, Component.literal("You're on the " + TEAM_NAMES.get(c.team) + " team").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
+				if (c.team >= 0) {
+					long mates = contestants.values().stream().filter(o -> o != c && o.team == c.team).count();
+					flash(p, Component.literal("You're on the " + TEAM_NAMES.get(c.team) + " team" + (mates > 0 ? " with " + mates + (mates == 1 ? " other" : " others") : "")).withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
+				}
 			});
+			else if (contestants.size() > 1 && settings.goal != Settings.Goal.SIEGE && settings.goal != Settings.Goal.INFECTION) eachContestant((c, p) -> flash(p, Component.literal("You against " + (contestants.size() - 1) + (contestants.size() == 2 ? " other" : " others")
+				+ (settings.usesLives() && c.lives > 1 ? ", " + c.lives + " lives each" : "")).withStyle(ChatFormatting.AQUA)));
 			ChatFormatting color = number >= 3 ? ChatFormatting.GREEN : number == 2 ? ChatFormatting.YELLOW : ChatFormatting.RED;
 			title(Component.literal(String.valueOf(number)).withStyle(color, ChatFormatting.BOLD), Component.empty(), 20);
 			sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1);
@@ -1412,6 +1446,9 @@ public class Game {
 			title(Component.literal("Fight!").withStyle(ChatFormatting.RED), Component.literal("The grace period is over"), 30);
 			sound(SoundEvents.NOTE_BLOCK_PLING.value(), 2);
 		}
+		// While nobody can be hurt yet, everyone sees how long that lasts.
+		if (grace > 0 && clock % 20 == 0) eachFighter((c, p) -> steady(p, Component.literal("No fighting yet: " + (grace + 19) / 20 + "s").withStyle(grace <= 100 ? ChatFormatting.YELLOW : ChatFormatting.GREEN)));
+		if (grace > 0 && grace <= 60 && grace % 20 == 0) sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.4f);
 		if (clock % 10 == 0) {
 			long alive = contestants.values().stream().filter(c -> c.lives > 0).count();
 			String text = switch (settings.goal) {
@@ -2521,6 +2558,9 @@ public class Game {
 		server.getPlayerList().getPlayers().forEach(p -> flash(p, Component.literal(text).withStyle(ChatFormatting.YELLOW)));
 		sound(SoundEvents.NOTE_BLOCK_BIT.value(), 1.2f);
 	}
+
+	/** Who already heard that their items are all picked. */
+	private final Set<UUID> fullNoted = new HashSet<>();
 
 	/** Since when some, but not all, have been ready while gathering without a time limit. */
 	private int almostReadySince = -1;
