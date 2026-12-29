@@ -28,6 +28,9 @@ public final class Icons {
 		options("golden_apple", "goldenHearts", "appleSeconds", "killItem", "killItems", "bountyItems");
 		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagOutline", "boardTeams");
 		options("bookshelf", "matchMode", "winBy");
+		options("bundle", "passItOn");
+		options("mossy_stone_brick_wall", "gravestones");
+		options("beetroot", "cheers");
 		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("nether_star", "heroes", "highlights", "summaryAwards");
 		options("paper", "roundSummary", "resultsInChat");
@@ -38,7 +41,7 @@ public final class Icons {
 		options("diamond_sword", "combat", "meleePercent", "noCooldown", "pvp", "useDamageHandicaps", "juggernautDamage", "weapons", "killsPerWeapon", "hitInfo", "hitSound");
 		options("bow", "arrowPercent", "headshots");
 		options("shield", "shields", "safeSeconds", "graceSeconds", "safeTimer");
-		options("totem_of_undying", "totems", "suddenDeath");
+		options("totem_of_undying", "totems", "suddenDeath", "secondChance");
 		options("ender_pearl", "pearlSeconds", "reachMore", "zoneRadius", "hillRadius");
 		options("slime_ball", "knockback", "juggernautSize");
 		options("firework_rocket", "twists", "randomTwists", "chaos", "fireworks");
@@ -52,7 +55,7 @@ public final class Icons {
 		options("dragon_head", "bedDragons");
 		options("compass", "tracker", "pointTheWay", "locatorBar", "goal");
 		options("spectral_arrow", "reveal", "kingOutline", "bountyOutline");
-		options("ender_eye", "followKiller", "watcherNightVision", "hunters");
+		options("ender_eye", "showWatchers", "followKiller", "watcherNightVision", "hunters");
 		options("zombie_head", "firstInfected", "infectedSpeed", "maxMobs", "hostileMobs", "waveMonsters", "waveSize", "waveGrowth", "siegeWaves", "boss");
 		options("porkchop", "passiveMobs", "hunger");
 		options("barrier", "borderSize");

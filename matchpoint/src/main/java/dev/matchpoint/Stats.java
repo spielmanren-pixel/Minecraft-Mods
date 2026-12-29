@@ -36,6 +36,10 @@ public final class Stats {
 		public int streak, shot, row, bestRow, perfect;
 		/** Bets on who wins: how many, how many were right, and right in a row now. */
 		public int bets, called, calledRow;
+		/** Which day the three numbers are about, how far they are with each of that day's challenges, and how many they ever did. */
+		public long day;
+		public int[] daily = new int[3];
+		public int dailies;
 		public long seconds;
 		public double damage, taken;
 		/** The last ten rounds, newest last: W for a win, L for anything else. */
@@ -211,6 +215,7 @@ public final class Stats {
 		new Badge("finals", "Final word", "netherite_sword", "Get % final kills in Bed Wars", l -> l.finals, 5, 50, 300),
 		new Badge("bedwars", "Sleeps well", "white_bed", "Win % games of Bed Wars", l -> won(l, "BEDWARS"), 1, 15, 75),
 		new Badge("party", "Life of the party", "slime_ball", "Win % party games", l -> won(l, "SMASH", "SPLEEF", "SUMO", "CRUMBLE", "COLORS", "LAVA", "PAINT", "BUILD"), 5, 40, 200),
+		new Badge("daily", "Every day", "sunflower", "Finish % daily challenges", l -> l.dailies, 3, 30, 200),
 		new Badge("bluff", "Good liar", "spyglass", "Win % rounds of hide and bluff", l -> won(l, "MYSTERY", "DISGUISE", "FREEZE", "INFECTION", "TAG"), 3, 25, 100),
 		new Badge("boss", "Monster hunter", "wither_skeleton_skull", "Beat the boss or a siege % times", l -> won(l, "BOSS", "SIEGE"), 1, 10, 50),
 		new Badge("night", "Night owl", "nether_star", "Win % game nights", l -> l.nights, 1, 5, 25),
@@ -373,8 +378,18 @@ public final class Stats {
 				g.kills += c.kills;
 				if (yes) g.wins++;
 			}
+			int points = l.xp;
+			List<String> done = Daily.add(l, new Daily.Round(c, yes, game.settings, all.size()));
+			worth += l.xp - points;
+			earned.put(l.id, new int[] {l.xp - worth, worth});
 			played.add(new Online.Played(l.id, l.name, yes, worth, c, seconds));
 			ServerPlayer p = game.server.getPlayerList().getPlayer(c.id);
+			for (String what : done) news.add(l.name + " did a daily challenge: " + what);
+			if (p != null && !done.isEmpty()) {
+				for (String what : done) p.sendSystemMessage(Component.literal("\u2714 Daily challenge: ").withStyle(ChatFormatting.GREEN).append(Component.literal(what).withStyle(ChatFormatting.WHITE)).append(Component.literal("  +" + Daily.EACH + " points").withStyle(ChatFormatting.GOLD)));
+				if (Daily.finished(l)) p.sendSystemMessage(Component.literal("That's all three of today's challenges! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("+" + Daily.ALL + " points. New ones come at midnight.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GOLD))));
+				Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1.6f);
+			}
 			if (l.level() > level) news.add(l.name + " is level " + l.level() + " now" + (titleAt(l.level()).equals(titleAt(level)) ? "" : ", and a " + l.title().toLowerCase(java.util.Locale.ROOT)));
 			if (l.level() > level && p != null) {
 				p.sendSystemMessage(Component.literal("Level " + l.level() + "!  ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal(titleAt(l.level()).equals(titleAt(level)) ? "" : "You're a " + l.title().toLowerCase(java.util.Locale.ROOT) + " now. ").withStyle(st -> st.withBold(false)))

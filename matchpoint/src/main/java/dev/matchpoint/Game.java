@@ -204,7 +204,13 @@ public class Game {
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
 	private final Set<UUID> rematchVotes = new HashSet<>();
-	/** Whoever is watching this game. Nobody sees them, not even each other. */
+	final Graves graves = new Graves(this);
+	final Numbers numbers = new Numbers();
+	private final Refill refill = new Refill();
+	/** Where whoever is out can win their way back. */
+	final Pit pit = new Pit(this);
+	final Heads heads = new Heads(this);
+	/** Whoever is watching this game. The game's own see-through picture of them is hidden, so only their head is there. */
 	private Set<UUID> unseen = Set.of();
 	public final Replays replays = new Replays(this);
 	private boolean recheckRematch;
@@ -1149,7 +1155,7 @@ public class Game {
 	}
 
 	/** Health as hearts, to the half: "3.5". */
-	private static String halves(float health) {
+	static String halves(float health) {
 		int half = health > 0 ? Math.max(1, Math.round(health)) : 0;
 		return half / 2 + (half % 2 == 1 ? ".5" : "");
 	}
@@ -1498,6 +1504,22 @@ public class Game {
 		if (phase == Phase.GATHER) endGathering();
 	}
 
+	/** Everyone's bag goes to somebody else. */
+	private void passItOn() {
+		List<Contestant> order = new ArrayList<>(contestants.values().stream().filter(c -> player(c) != null).toList());
+		if (order.size() < 2) return;
+		Collections.shuffle(order);
+		List<List<ItemStack>> bags = order.stream().map(c -> copyItems(player(c))).toList();
+		for (int i = 0; i < order.size(); i++) {
+			Contestant from = order.get((i + 1) % order.size());
+			ServerPlayer p = player(order.get(i));
+			setItems(p, bags.get((i + 1) % order.size()));
+			p.sendSystemMessage(Component.literal("Surprise! ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD).append(Component.literal("You fight with what " + from.name + " picked.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY))));
+			titleFor(p, Component.literal("Swapped!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal("You got " + from.name + "'s bag").withStyle(ChatFormatting.GRAY), 50);
+			soundFor(p, SoundEvents.BUNDLE_DROP_CONTENTS, 1);
+		}
+	}
+
 	private void endGathering() {
 		eachContestant((c, p) -> {
 			p.closeContainer();
@@ -1511,6 +1533,7 @@ public class Game {
 			p.setGameMode(GameType.ADVENTURE);
 			freeze(p, true);
 		});
+		if (!voteOnly && settings.passItOn && settings.gatherMode != Settings.GatherMode.LOADOUT) passItOn();
 		if (voteOnly) {
 			buildMap();
 		} else if (settings.gatherMode == Settings.GatherMode.LOADOUT) {
@@ -2038,10 +2061,15 @@ public class Game {
 		});
 		if (clock % 5 == 0) {
 			eachContestant((c, p) -> {
-				if (c.camp != Camp.INFECTED && (play == null || !settings.goal.ownGear())) enforce(p, false);
+				if (c.camp != Camp.INFECTED && (play == null || !settings.goal.ownGear()) && !pit.has(c.id)) enforce(p, false);
 			});
 		}
 		bringBack();
+		pit.tick();
+		graves.tick();
+		eachFighter((c, p) -> {
+			if (prefs.on(c.id, Prefs.Pref.REFILL)) refill.tick(p);
+		});
 		if (starts != null) {
 			eachContestant((c, p) -> {
 				if (fighting(c, p) && p.getY() < center.getY() - deathDepth) {
@@ -2518,6 +2546,7 @@ public class Game {
 		}
 		if (play != null && play.decides()) return;
 		Set<Object> alive = sidesAlive();
+		if (alive.size() <= 1 && pit.undecided(alive)) return;
 		if (alive.isEmpty()) finish(Optional.empty());
 		// Playing alone is practice, so it only ends when that player dies.
 		else if (contested && alive.size() == 1) finish(Optional.of(alive.iterator().next()));
@@ -2603,7 +2632,7 @@ public class Game {
 		return names[i];
 	}
 
-	/** Watchers are gone from everyone's view while they watch, and back the moment they play. */
+	/** What the game itself shows of watchers is gone while they watch, and back the moment they play. */
 	private void tickUnseen() {
 		if (server.getTickCount() % 4 != 0) return;
 		Set<UUID> now = new HashSet<>();
@@ -2616,7 +2645,7 @@ public class Game {
 		for (ServerPlayer p : players) if (before.contains(p.getUUID()) != now.contains(p.getUUID())) p.level().getChunkSource().move(p);
 	}
 
-	/** Whether this player is watching and shouldn't be seen by anyone. */
+	/** Whether this player is watching, so the game shouldn't show them by itself. */
 	boolean unseen(ServerPlayer p) {
 		return p.isSpectator() && unseen.contains(p.getUUID());
 	}
@@ -3144,6 +3173,8 @@ public class Game {
 		info.hidden = online.hides(info.me);
 		info.waiting = online.waiting();
 		info.open = open;
+		info.today = Daily.shown();
+		info.minutes = Daily.minutesLeft();
 		if (now.world && info.online) info.world = online.board(player, now.by, now.goal);
 		ServerPlayNetworking.send(player, new Net.StatsMessage(Settings.GSON.toJson(info)));
 	}
@@ -3349,6 +3380,9 @@ public class Game {
 		dropsAt.clear();
 		setPaused(false, true);
 		hud.clear();
+		pit.end();
+		graves.end();
+		refill.clear();
 		if (play != null) play.end();
 		heroes.end();
 		events.end();
@@ -3397,6 +3431,7 @@ public class Game {
 		if (phase == Phase.COUNTDOWN || phase == Phase.BUILDING || phase == Phase.RESTORING || paused) return !contestants.containsKey(victim.getUUID());
 		boolean byPlayer = source.getEntity() instanceof ServerPlayer attacker && attacker != victim;
 		if (phase == Phase.ENDED) return !byPlayer && !source.is(DamageTypes.FIREWORKS);
+		if (pit.has(victim.getUUID())) return pit.mayHurt(victim, byPlayer ? (ServerPlayer) source.getEntity() : null);
 		// Fireworks that are only for show don't hurt. A crossbow full of them does.
 		if (source.is(DamageTypes.FIREWORKS) && source.getEntity() == null) return false;
 		Contestant c = contestants.get(victim.getUUID());
@@ -3434,6 +3469,7 @@ public class Game {
 
 	/** Says whether they go down after all. */
 	public boolean allowDeath(ServerPlayer player) {
+		if (pit.falls(player)) return false;
 		Contestant c = contestants.get(player.getUUID());
 		if (phase == Phase.FIGHT && c != null && c.lives > 0 && !settings.goal.ownGear() && perks.saves(c, player)) return false;
 		beforeDeath(player);
@@ -3486,6 +3522,7 @@ public class Game {
 		if (settings.hitInfo && victim.isAlive() && amount >= 0.25f && prefs.on(by.id, Prefs.Pref.HITS)) flash(attacker, Component.literal(victim.getPlainTextName() + "  ").withStyle(ChatFormatting.WHITE)
 			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
 		// Close up it's a sword or a fist. Arrows already ding by themselves.
+		if (settings.hitInfo && amount >= 0.25f && prefs.on(by.id, Prefs.Pref.NUMBERS)) numbers.show(attacker, victim, amount, !victim.isAlive());
 		if (settings.hitSound && amount > 0 && prefs.on(by.id, Prefs.Pref.TICK) && attacker.distanceToSqr(victim) < 36) soundFor(attacker, SoundEvents.NOTE_BLOCK_HAT.value(), victim.isAlive() ? 1.6f : 2f);
 		float counted = Math.min(amount, c.health);
 		lastHit = clock;
@@ -3618,19 +3655,22 @@ public class Game {
 		contestants.values().forEach(o -> o.dealtTo.remove(c.id));
 		if (c.camp == Camp.SURVIVORS) infect(c, clock);
 		if (play != null) play.onDown(c, player);
+		if (!secret()) graves.dig(c, player);
 		if (settings.glowDrops) dropsAt.add(new Drop(player.level(), player.position(), clock));
 		if (settings.lightning) flash(player.level(), player.position());
 		if (c.lives == 0) {
 			c.outAt = clock;
 			long left = contestants.values().stream().filter(o -> o.lives > 0).count();
-			player.sendSystemMessage(Component.literal("You're out. You can fly around and watch the rest" + (left > 1 ? ", " + left + " are still in." : ".")).withStyle(ChatFormatting.GRAY));
+			boolean again = pit.takes(c, sidesAlive().size());
+			if (again) player.sendSystemMessage(Component.literal("You're out, but you get a second chance: ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal("win against the next one who's out, and you're back in.").withStyle(ChatFormatting.GRAY)));
+			else player.sendSystemMessage(Component.literal("You're out. You can fly around and watch the rest" + (left > 1 ? ", " + left + " are still in." : ".")).withStyle(ChatFormatting.GRAY));
 			// Everyone for themselves: where they ended up, right away.
-			if (settings.teams == 0 && c.camp == null && contestants.size() >= 3 && left >= 1 && lastOneWins())
+			if (!again && settings.teams == 0 && c.camp == null && contestants.size() >= 3 && left >= 1 && lastOneWins())
 				flash(player, Component.literal("You came " + ordinal((int) left + 1) + " of " + contestants.size()).withStyle(ChatFormatting.GOLD));
 			if (settings.followKiller && player.getKillCredit() instanceof ServerPlayer killer && killer != player) follow.put(c.id, new Follow(killer.getUUID(), clock + 30));
 			offerWatching(player);
 			if (c.king) broadcast(Component.literal("The " + TEAM_NAMES.get(c.team) + " king has fallen! Their team won't come back any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
-			if (settings.bigMoments) bigMoment(c);
+			if (settings.bigMoments && !again && !pit.running()) bigMoment(c);
 		}
 		// Teammates hear it right away, above the hotbar, so they know they're a player down.
 		if (settings.teams > 0 && c.team >= 0) {
@@ -4064,6 +4104,36 @@ public class Game {
 	}
 
 	/** Whoever is out can click a name to watch through that player's eyes. */
+	/** When each watcher last cheered or threw something. */
+	private final Map<UUID, Integer> cheered = new HashMap<>();
+
+	/** Whoever watches has something to do: cheer for someone, or throw a tomato that does nothing at all. */
+	String cheer(ServerPlayer from, String name, boolean tomato) {
+		Contestant me = contestants.get(from.getUUID());
+		if (!settings.cheers || secret() || settings.goal.kind == Settings.Goal.Kind.SECRETS) return "There's no cheering in this game.";
+		if (phase != Phase.FIGHT || me != null && fighting(me, from) || pit.has(from.getUUID())) return "You can do that while you're watching a fight.";
+		if (server.getTickCount() - cheered.getOrDefault(from.getUUID(), -1000) < 50) return "One at a time!";
+		ServerPlayer to = null;
+		if (!name.isEmpty()) to = server.getPlayerList().getPlayerByName(name);
+		else if (from.getCamera() instanceof ServerPlayer seen && seen != from) to = seen;
+		if (to == null && name.isEmpty()) to = fighters().stream().map(this::player).filter(java.util.Objects::nonNull).min(Comparator.comparingDouble(p -> p.distanceToSqr(from))).orElse(null);
+		Contestant c = to == null ? null : contestants.get(to.getUUID());
+		if (c == null || !fighting(c, to)) return name.isEmpty() ? "Nobody is fighting right now." : name + " isn't in the fight.";
+		cheered.put(from.getUUID(), server.getTickCount());
+		ServerLevel level = to.level();
+		if (tomato) {
+			level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.RED_WOOL.defaultBlockState()), to.getX(), to.getY() + 1.5, to.getZ(), 30, 0.25, 0.25, 0.25, 0.1);
+			level.playSound(null, to.getX(), to.getY(), to.getZ(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 0.7f, 1.3f);
+			flash(to, Component.literal(from.getPlainTextName() + " threw a tomato at you!").withStyle(ChatFormatting.RED));
+		} else {
+			level.sendParticles(net.minecraft.core.particles.ParticleTypes.NOTE, to.getX(), to.getY() + 2.2, to.getZ(), 8, 0.4, 0.3, 0.4, 1);
+			level.playSound(null, to.getX(), to.getY(), to.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.6f, 1.5f);
+			flash(to, Component.literal(from.getPlainTextName() + " cheers for you!").withStyle(ChatFormatting.LIGHT_PURPLE));
+		}
+		from.sendOverlayMessage(Component.literal(tomato ? "Splat! Right on " + to.getPlainTextName() : "You cheer for " + to.getPlainTextName()).withStyle(tomato ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE));
+		return null;
+	}
+
 	private void offerWatching(ServerPlayer player) {
 		List<ServerPlayer> still = new ArrayList<>();
 		eachFighter((c, p) -> {
@@ -4432,9 +4502,46 @@ public class Game {
 		if (play != null) play.joined(c, player);
 	}
 
+	/** Up to the platform, with nothing but what's handed out there. */
+	ServerPlayer enterPit(Contestant c, Vec3 at, float yaw) {
+		ServerPlayer p = revive(player(c));
+		follow.remove(c.id);
+		resetPlayer(p);
+		p.setGameMode(GameType.ADVENTURE);
+		moveTo(p, at, yaw);
+		combat.prepare(p);
+		PlayerBackup.heal(p);
+		return p;
+	}
+
+	/** Not this time. */
+	void leavePit(Contestant c) {
+		ServerPlayer p = player(c);
+		if (p == null) return;
+		p = revive(p);
+		resetPlayer(p);
+		c.diedAt = Vec3.atBottomCenterOf(center);
+		watch(c, p);
+	}
+
+	/** Back into the round, with what they had at the start of it. */
+	void backFromPit(Contestant c) {
+		ServerPlayer p = player(c);
+		if (p == null) return;
+		c.lives = 1;
+		c.outAt = -1;
+		c.streak = 0;
+		p = revive(p);
+		resetPlayer(p);
+		comeBack(c, p);
+		if (settings.usesItems()) setItems(p, c.gear);
+		giveTracker(p);
+		showBoard();
+	}
+
 	boolean canPutIn(ServerPlayer player) {
 		Contestant c = contestants.get(player.getUUID());
-		return bracket() == null && phase == Phase.FIGHT && (c == null || c.lives <= 0) && contestants.values().stream().anyMatch(o -> o.spot != null);
+		return bracket() == null && phase == Phase.FIGHT && !pit.has(player.getUUID()) && (c == null || c.lives <= 0) && contestants.values().stream().anyMatch(o -> o.spot != null);
 	}
 
 	// For the owner
@@ -5029,6 +5136,7 @@ public class Game {
 		recheckRematch = true;
 		menus.forget(player);
 		online.forget(player);
+		heads.forget(player);
 		asked.remove(player.getUUID());
 		bar.removePlayer(player);
 		twists.grounded(player);
@@ -5124,6 +5232,8 @@ public class Game {
 
 	private void play() {
 		tickUnseen();
+		heads.tick();
+		numbers.tick();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);

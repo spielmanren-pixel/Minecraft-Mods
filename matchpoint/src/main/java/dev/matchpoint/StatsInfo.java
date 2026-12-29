@@ -7,6 +7,10 @@ import java.util.List;
 public final class StatsInfo {
 	/** Everyone who ever finished a round here. */
 	public List<Stats.Line> players = new ArrayList<>();
+	/** Today's three challenges, the number of the day, and how many minutes there are left for them. */
+	public List<Daily.Shown> today = new ArrayList<>();
+	public long day;
+	public int minutes;
 	/** Who's looking. */
 	public String me = "";
 	/** The best in the world, or null when that wasn't asked for. */

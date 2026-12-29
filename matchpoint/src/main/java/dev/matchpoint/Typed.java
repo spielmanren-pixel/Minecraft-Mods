@@ -80,6 +80,8 @@ final class Typed {
 		word(Kind.PLAY, "team", "?color", false, "Ask to be on a team. It counts from the next round, or this one while you're gathering.", (g, p, t) -> g.wishTeam(p, t));
 		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
 		word(Kind.PLAY, "bet", "player", true, "Guess who wins, until 15 seconds into the fight.", (g, p, t) -> g.bet(p, t));
+		word(Kind.PLAY, "cheer", "?player", true, "While you watch: cheer for someone, or for whoever you're looking at.", (g, p, t) -> g.cheer(p, t, false));
+		word(Kind.PLAY, "tomato", "?player", true, "While you watch: throw a tomato. It doesn't hurt.", (g, p, t) -> g.cheer(p, t, true));
 		word(Kind.PLAY, "again", "?now", true, "Vote to play the same again.", (g, p, t) -> t.equalsIgnoreCase("now") ? g.rematchNow(p) : g.rematch(p));
 		word(Kind.PLAY, "hero", "?name", false, "Pick your hero, when the round is played with heroes.", (g, p, t) -> g.heroes.pick(p, t));
 		word(Kind.PLAY, "card", "number", false, "Pick one of your three cards between rounds.", (g, p, t) -> g.pickCard(p, number(t)));
@@ -234,6 +236,7 @@ final class Typed {
 		List<ServerPlayer> here = game.server.getPlayerList().getPlayers();
 		switch (word) {
 			case "bet" -> game.contestants.values().forEach(c -> fits.put(c.name, c.id.equals(player.getUUID()) ? "That's you" : ""));
+			case "cheer", "tomato" -> game.fighters().forEach(c -> fits.put(c.name, ""));
 			case "watch" -> {
 				for (ServerPlayer p : here) if (p != player && !p.isSpectator()) fits.put(p.getPlainTextName(), Game.hearts(p.getHealth()));
 				fits.put("next", "Whoever comes after the one you're watching");

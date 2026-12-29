@@ -846,6 +846,7 @@ public class Menus {
 					return;
 				}
 			}
+			case "cheer", "tomato" -> message = game.cheer(player, "", what.equals("tomato"));
 			case "join" -> message = game.askToJoin(player);
 			case "vote" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.vote(player, number(parts[2]) + 1) : null;
 			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;

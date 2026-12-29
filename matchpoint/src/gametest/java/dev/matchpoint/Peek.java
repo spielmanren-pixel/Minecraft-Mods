@@ -319,6 +319,16 @@ public final class Peek {
 		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());
 	}
 
+	/** Who fights for a second chance right now. */
+	public static List<String> pit() {
+		return Matchpoint.game().pit.names();
+	}
+
+	/** How many floating heads everyone together can see now. */
+	public static int heads() {
+		return Matchpoint.game().heads.shown();
+	}
+
 	/** Whether one player is told where another one is, the way the game itself decides it. */
 	public static boolean sees(ServerPlayer viewer, ServerPlayer other) {
 		return other.broadcastToPlayer(viewer);

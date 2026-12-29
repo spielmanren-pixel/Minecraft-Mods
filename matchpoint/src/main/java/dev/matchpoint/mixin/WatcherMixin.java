@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Watchers would see each other as see-through heads. During a game nobody sees them at all. */
+/** The game shows watchers to each other as see-through heads. Here everyone sees a solid one instead, so that goes. */
 @Mixin(ServerPlayer.class)
 abstract class WatcherMixin {
 	@Inject(method = "broadcastToPlayer", at = @At("HEAD"), cancellable = true)

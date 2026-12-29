@@ -1090,6 +1090,16 @@ public class Settings {
 	public boolean building = true;
 	public AfterDying afterDying = AfterDying.REFILL;
 	/** Whether players who are out for good leave their items behind. */
+	/** Watchers float around as their own head, for everyone. */
+	public boolean showWatchers = true;
+	/** A small stone with last words where someone went down. */
+	public boolean gravestones = true;
+	/** Whoever watches can cheer, or throw tomatoes that do nothing. */
+	public boolean cheers = true;
+	/** What someone picks while gathering goes to someone else. */
+	public boolean passItOn;
+	/** Whoever is out fights one more time, above the map, to get back in. */
+	public boolean secondChance;
 	public boolean dropLoot = true;
 	public StarterGear starterGear = StarterGear.FOOD;
 	public List<JsonElement> starterItems = new ArrayList<>();
@@ -1494,6 +1504,11 @@ public class Settings {
 
 	public boolean usesLives() {
 		return goal.is(Goal.Rule.LIVES);
+	}
+
+	/** Whether being out can be undone with a fight above the map. */
+	public boolean hasSecondChance() {
+		return goal == Goal.LAST_STANDING && matchMode != MatchMode.KNOCKOUT;
 	}
 
 	/** Whether anyone ever comes back after dying. */

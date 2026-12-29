@@ -142,12 +142,13 @@ public class MatchTest implements FabricClientGameTest {
 		});
 		context.waitTicks(6);
 		server.runOnServer(s -> {
-			check(!Peek.sees(host(s), friend(s, "Friend3")) && !Peek.sees(friend(s, "Friend1"), friend(s, "Friend3")), "Nobody sees whoever watches, not even other watchers");
+			check(Peek.heads() == 2 * (s.getPlayerList().getPlayerCount() - 1), "Everyone sees the head of whoever watches, other watchers too: " + Peek.heads());
+			check(!Peek.sees(host(s), friend(s, "Friend3")) && !Peek.sees(friend(s, "Friend1"), friend(s, "Friend3")), "And nobody sees the game's own see-through version");
 			friend(s, "Friend3").setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 			friend(s, "Friend1").setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 		});
 		context.waitTicks(6);
-		server.runOnServer(s -> check(Peek.sees(host(s), friend(s, "Friend3")), "And everyone sees them again once they play"));
+		server.runOnServer(s -> check(Peek.heads() == 0 && Peek.sees(host(s), friend(s, "Friend3")), "Once they play, everyone sees them again as they are"));
 		context.waitTicks(64);
 		for (String name : List.of("Friend1", "Friend3", "Player0")) slay(server, name, "Friend2");
 		waitFor(server, Phase.ENDED, 20);

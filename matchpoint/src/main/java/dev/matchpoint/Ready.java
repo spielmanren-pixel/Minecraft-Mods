@@ -118,6 +118,17 @@ public record Ready(String key, String label, String line, String icon, Group gr
 			s.naturalRegen = false;
 			s.borderMinutes = 10;
 		}, List.of("gatherMode", "gatherSeconds", "map", "teams", "borderMinutes", "borderSize", "hearts", "naturalRegen", "headshots", "tracker", "combat", "twists")),
+		of("pit", "Second chances", "Out? Win a duel in the sky and you're back in", "totem_of_undying", Group.FIGHTS, Goal.LAST_STANDING, 4, s -> {
+			straight(s);
+			s.secondChance = true;
+			firstTo(s, 3);
+		}, List.of("secondChance", "map", "lives", "gatherMode", "gatherSeconds", "starterGear", "matchMode", "matchTarget", "heroes", "combat", "twists")),
+		of("swapped", "Swapped bags", "You pick it, somebody else gets it", "bundle", Group.FIGHTS, Goal.LAST_STANDING, 2, s -> {
+			s.passItOn = true;
+			s.gatherSeconds = 90;
+			s.map = ArenaMap.VOTE;
+			firstTo(s, 3);
+		}, List.of("passItOn", "gatherSeconds", "map", "lives", "teams", "matchMode", "matchTarget", "combat", "twists")),
 		of("loot", "Random loot", "Nobody knows what they'll get", "bundle", Group.FIGHTS, Goal.LAST_STANDING, 2, s -> {
 			straight(s);
 			s.gatherMode = Settings.GatherMode.RANDOM;

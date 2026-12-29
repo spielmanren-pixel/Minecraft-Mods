@@ -18,9 +18,11 @@ final class Prefs {
 	enum Pref {
 		SOUNDS("Sounds", "Matchpoint's own sounds, like the countdown and the heartbeat.", "On", "Quiet", "Off"),
 		HITS("Hit info", "What your hits did and how much health is left, above your hotbar.", "On", "Off"),
+		NUMBERS("Damage numbers", "A number floats up from whoever you hit, with what it did. Only you see it.", "On", "Off"),
 		TICK("Hit sound", "A soft tick when your sword or fist lands a hit.", "On", "Off"),
 		HEARTBEAT("Low health heartbeat", "A heartbeat when you're down to 3 hearts.", "On", "Off"),
 		TIPS("Tips and hints", "A tip each round, and warnings about hunger, arrows and things about to break.", "On", "Off"),
+		REFILL("Refill my hand", "When you use up what you're holding, more of the same from your bag takes its place.", "On", "Off"),
 		SUMMARY("Summary after a round", "The page with everyone's scores and awards. When it's off, it's one click in chat.", "On", "Off"),
 		TITLES("Big titles", "Numbers and words in the middle of your screen. The countdown always shows.", "On", "Off"),
 		KILL("My kill effect", "What everyone sees when you take someone out.", "Souls", "Sparks", "Hearts", "Confetti", "Notes", "Petals", "Embers", "Magic", "Snow", "Off"),

@@ -21,6 +21,11 @@ final class Displays {
 
 	/** Words in the air that always face whoever looks. Null when the game won't make them. */
 	static Entity text(ServerLevel level, Vec3 at, Component text, float size) {
+		return add(level, words(at, text, size));
+	}
+
+	/** The same, not in the world yet. */
+	static CompoundTag words(Vec3 at, Component text, float size) {
 		CompoundTag tag = tag("text_display", at);
 		tag.store("text", ComponentSerialization.CODEC, text);
 		tag.putString("billboard", "center");
@@ -28,7 +33,7 @@ final class Displays {
 		tag.putInt("line_width", 260);
 		tag.putFloat("view_range", 2);
 		tag.put("transformation", shape(0, 0, 0, size, size, size));
-		return add(level, tag);
+		return tag;
 	}
 
 	/** Other words on something that already hangs there. A new one would blink every time. */

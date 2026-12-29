@@ -87,7 +87,7 @@ In **Players > Fun with friends**:
 - **Shout-outs**: first blood, revenge when you take out whoever took you out, and after the round one Highlights line with the best streak, the most damage and who never gave up.
 - **Rematch vote**: after a round, everyone gets a **[Play again]** button in chat (or `/again`). Once everyone who plays has clicked it, the same game starts again, without anyone opening a menu.
 
-Whoever watches, or is out, is completely invisible: to the players, and to everyone else who's watching.
+Whoever watches, or is out, floats around as their own head, solid and with their own face. Everyone sees them, also whoever else is watching. Nobody can hit, push or bump into them. **Players > Who's playing > Heads of whoever watches** turns it off.
 
 Always on:
 

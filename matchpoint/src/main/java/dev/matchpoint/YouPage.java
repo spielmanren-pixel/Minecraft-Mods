@@ -100,6 +100,10 @@ final class YouPage {
 			now.add("spyglass", Chest.text("Watch the next one", ChatFormatting.AQUA), Chest.wrap("See through the eyes of the next player who's still in.", ChatFormatting.GRAY), does(p, "next"));
 			now.add("golden_helmet", Chest.text("Watch the leader", ChatFormatting.AQUA), Chest.wrap("See through the eyes of whoever has the most kills. /watch best does it too.", ChatFormatting.GRAY), does(p, "best"));
 			now.add("blaze_powder", Chest.text("Watch the action", ChatFormatting.AQUA), Chest.wrap("Always wherever the most is going on, by itself. /watch auto does it too.", ChatFormatting.GRAY), does(p, "auto"));
+			if (game.settings.cheers) {
+				now.add("note_block", Chest.text("Cheer", ChatFormatting.LIGHT_PURPLE), Chest.wrap("For whoever you're watching, or whoever is closest. /cheer does it too.", ChatFormatting.GRAY), does(p, "cheer"));
+				now.add("beetroot", Chest.text("Throw a tomato", ChatFormatting.RED), Chest.wrap("At whoever you're watching, or whoever is closest. It doesn't hurt. /tomato does it too.", ChatFormatting.GRAY), does(p, "tomato"));
+			}
 			now.add("feather", Chest.text("Fly free", ChatFormatting.AQUA), Chest.wrap("Stop watching someone and fly around on your own.", ChatFormatting.GRAY), does(p, "free"));
 		}
 		if (phase == Phase.ENDED && game.settings.rematch) now.add("respawn_anchor", Chest.text("Play again", ChatFormatting.GREEN), Chest.wrap("It starts once everyone wants it.", ChatFormatting.GRAY), does(p, "again"));
@@ -207,6 +211,8 @@ final class YouPage {
 			case SOUNDS -> "note_block";
 			case HITS -> "iron_sword";
 			case TICK -> "bell";
+			case NUMBERS -> "redstone";
+			case REFILL -> "bundle";
 			case HEARTBEAT -> "red_dye";
 			case TIPS -> "book";
 			case SUMMARY -> "paper";
