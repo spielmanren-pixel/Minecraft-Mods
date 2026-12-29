@@ -78,6 +78,11 @@ final class Typed {
 		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
 		word(Kind.PLAY, "bet", "player", true, "Guess who wins, until 15 seconds into the fight.", (g, p, t) -> g.bet(p, t));
 		word(Kind.PLAY, "again", "?now", true, "Vote to play the same again.", (g, p, t) -> t.equalsIgnoreCase("now") ? g.rematchNow(p) : g.rematch(p));
+		word(Kind.PLAY, "card", "number", false, "Pick one of your three cards between rounds.", (g, p, t) -> g.pickCard(p, number(t)));
+		word(Kind.PLAY, "cards", null, false, "The cards you have this match, and what they do.", (g, p, t) -> {
+			g.perks.tell(p);
+			return null;
+		});
 		word(Kind.PLAY, "gg", null, false, "Say good game to everyone, once a round.", (g, p, t) -> g.sayGg(p));
 
 		word(Kind.KNOW, "how", null, false, "How this round's goal works.", (g, p, t) -> {
@@ -109,6 +114,7 @@ final class Typed {
 			return null;
 		});
 
+		word(Kind.WATCH, "crowd", "number", false, "Once you're out: vote on what happens next in the fight. Typing just the number works too.", (g, p, t) -> g.events.vote(p, number(t)));
 		word(Kind.WATCH, "watch", "?player", true, "Once you're out: who you can follow, or straight to one player. Also next, best and free.", (g, p, t) -> switch (t.toLowerCase(java.util.Locale.ROOT)) {
 			case "" -> g.watchList(p);
 			case "next" -> g.watchNext(p);
@@ -134,6 +140,7 @@ final class Typed {
 		word(Kind.OWNER, "reset", null, false, "Put the world back to how it was before the game.", (g, p, t) -> g.ownerCommand(p, "reset", t));
 		word(Kind.OWNER, "keep", null, false, "Keep the world as it is now. Everyone still gets their items back.", (g, p, t) -> g.ownerCommand(p, "keep", t));
 		word(Kind.OWNER, "wait", null, false, "Don't put the world back by itself this time.", (g, p, t) -> g.ownerCommand(p, "wait", t));
+		word(Kind.OWNER, "event", "?name", false, "Make something happen in the fight. On its own it lists what can.", (g, p, t) -> g.ownerCommand(p, "event", t));
 		word(Kind.OWNER, "putin", "player", false, "Put someone in the round that's going.", (g, p, t) -> g.ownerCommand(p, "putin", t));
 		word(Kind.OWNER, "powers", "?player", false, "Your powers, or straight to one player's page.", (g, p, t) -> g.openPowers(p, t.isEmpty() ? null : t));
 		word(Kind.OWNER, "replay", null, true, "Watch the last match again.", (g, p, t) -> {

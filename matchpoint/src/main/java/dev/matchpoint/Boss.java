@@ -271,7 +271,7 @@ final class Boss extends Play {
 	}
 
 	private void strike(ServerLevel level, List<ServerPlayer> targets) {
-		for (ServerPlayer p : targets) p.connection.send(new net.minecraft.network.protocol.game.ClientboundAnimatePacket(boss, 0));
+		Flair.swing(boss);
 		switch (doing) {
 			case SLAM -> hit(boss.position(), 7, 9, true);
 			case LEAP -> {

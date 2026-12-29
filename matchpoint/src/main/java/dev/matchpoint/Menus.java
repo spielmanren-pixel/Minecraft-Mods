@@ -329,6 +329,14 @@ public class Menus {
 			if (game.mayControl(player)) game.ownerMenus.click(player, parts, data);
 			return;
 		}
+		if (parts[0].equals("card")) {
+			String problem = parts.length == 2 ? game.pickCard(player, number(parts[1])) : null;
+			if (problem != null) {
+				close(player);
+				player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
+			}
+			return;
+		}
 		// Everyone's own page: nothing on it changes the game for others.
 		if (parts[0].equals("me")) {
 			me(player, parts);

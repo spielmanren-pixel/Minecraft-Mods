@@ -31,6 +31,8 @@ public class State {
 	public String again = "";
 	/** How the round stands: time left, who's ready or still in. */
 	public String live = "";
+	/** Only for the owner: what they can make happen in this fight right now, by its key. */
+	public List<String> events = new ArrayList<>();
 	/** Only for the owner: up to three recent powers, newest first. */
 	public List<String> recent = new ArrayList<>();
 

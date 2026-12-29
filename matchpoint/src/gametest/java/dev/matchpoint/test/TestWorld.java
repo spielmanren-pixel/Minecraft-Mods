@@ -141,7 +141,14 @@ public final class TestWorld {
 		return null;
 	}
 
+	/** Off for tests about something else, so nothing sudden gets in their way. */
+	static boolean surprises;
+
 	static void action(TestServerContext server, String action, Settings settings) {
+		if (settings != null && !surprises) {
+			settings.chaos = Settings.Chaos.OFF;
+			settings.cards = Settings.Cards.OFF;
+		}
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), action, settings == null ? "" : settings.toJson()));
 	}
 

@@ -105,6 +105,43 @@ public final class Peek {
 		Matchpoint.game().finishNow();
 	}
 
+	public static List<ArenaMap> maps() {
+		return ArenaMap.BUILT;
+	}
+
+	public static int happened() {
+		return Matchpoint.game().events.happened();
+	}
+
+	public static List<String> ballot() {
+		return Matchpoint.game().events.ballot().stream().map(Events.Event::label).toList();
+	}
+
+	public static boolean typed(ServerPlayer player, String text) {
+		return Matchpoint.game().events.typed(player, text);
+	}
+
+	/** Everything that can happen in this fight. */
+	public static List<String> events() {
+		return Events.ALL.stream().filter(Matchpoint.game().events::can).map(Events.Event::key).toList();
+	}
+
+	public static String event(String key) {
+		return Matchpoint.game().events.now(key);
+	}
+
+	public static List<String> cards(String name) {
+		return Matchpoint.game().perks.cards(of(name).id);
+	}
+
+	public static int cardsHeld(String name) {
+		return Matchpoint.game().perks.total(of(name).id);
+	}
+
+	public static void giveCard(String name, String card) {
+		Matchpoint.game().perks.give(of(name).id, card);
+	}
+
 	public static java.util.Set<String> sneaky(String name) {
 		var p = Matchpoint.game().server.getPlayerList().getPlayerByName(name);
 		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());

@@ -10,6 +10,16 @@ final class Flair {
 	private Flair() {
 	}
 
+	/** An arm swing that everyone near sees. */
+	static void swing(net.minecraft.world.entity.LivingEntity who) {
+		who.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+	}
+
+	/** One that everyone sees except whoever does it. */
+	static void swingUnseen(net.minecraft.world.entity.LivingEntity who) {
+		who.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+	}
+
 	/** By the names in {@link Prefs}. */
 	static void burst(ServerLevel level, Vec3 at, String name, int count) {
 		switch (name) {

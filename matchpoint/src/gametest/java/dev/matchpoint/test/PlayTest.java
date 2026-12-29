@@ -128,7 +128,12 @@ public class PlayTest implements FabricClientGameTest {
 		start(context, server, goal(Settings.Goal.SMASH), "play-smash");
 		server.runOnServer(s -> {
 			check(Matchpoint.game().phase() == Phase.FIGHT && has(friend(s, "Friend1"), Items.WOODEN_SWORD) && Peek.lives("Friend1") == 3, "Everyone gets a bat and three lives");
-			for (int i = 0; i < 4; i++) hit(s, "Friend2", "Friend1", 4);
+		});
+		for (int i = 0; i < 4; i++) {
+			server.runOnServer(s -> hit(s, "Friend2", "Friend1", 4));
+			context.waitTicks(2);
+		}
+		server.runOnServer(s -> {
 			check(friend(s, "Friend2").getHealth() == 20 && Peek.percent("Friend2") > 40, "Hits don't hurt, but add up: " + Peek.percent("Friend2") + "%");
 		});
 		drop(server, "Friend2");

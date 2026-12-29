@@ -76,6 +76,12 @@ final class EveryoneScreen extends PowersScreen {
 			rows.small(power("Supply drop", "A chest with loot, right now.", "supplies", null));
 			rows.small(power("Monsters", "A wave of monsters, right now.", "wave", null));
 			rows.small(power("Swap places", "Everyone who's playing swaps places.", "swap", null));
+			rows.small(Button.builder(Component.literal("Surprise..."), b -> {
+				List<dev.matchpoint.Events.Event> choices = new java.util.ArrayList<>(dev.matchpoint.Events.ALL);
+				choices.add(0, new dev.matchpoint.Events.Event("random", "Surprise me", "Any of these, by chance.", true, null));
+				choices.removeIf(e -> !e.key().equals("random") && !MatchpointClient.state.events.contains(e.key()));
+				minecraft.gui.setScreen(new ChoiceScreen<>(this, "Make something happen", choices, null, dev.matchpoint.Events.Event::label, dev.matchpoint.Events.Event::about, e -> MatchpointScreen.power("event", null, e.key())));
+			}).width(SMALL).tooltip(MatchpointScreen.tooltip("Meteors, a swap, moon gravity: pick something, and a moment later it happens.")).build());
 			rows.small(MatchpointScreen.sure("Sudden death", "Outlines everyone, stops healing and closes the border.", SMALL, () -> MatchpointScreen.power("sudden", null, null)));
 			rows.small(MatchpointScreen.sure("End round", "Whoever is ahead now wins.", SMALL, () -> MatchpointScreen.power("finish", null, null)));
 		} else {

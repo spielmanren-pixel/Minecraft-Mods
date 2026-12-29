@@ -66,6 +66,8 @@ class Goals {
 	private final List<Mob> monsters = new ArrayList<>();
 	private int nextWave;
 	boolean summoning;
+	/** Mobs that came with a surprise. The mob settings leave them alone, and they are nobody's points. */
+	final java.util.Set<Mob> guests = new java.util.HashSet<>();
 
 	Goals(Game game) {
 		this.game = game;
@@ -580,6 +582,7 @@ class Goals {
 		gems.clear();
 		flags.clear();
 		monsters.clear();
+		guests.clear();
 		potato = null;
 	}
 

@@ -90,8 +90,7 @@ public class Matchpoint implements ModInitializer {
 			return !(entity instanceof ServerPlayer player) || game.allowDamage(player, source);
 		});
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
-			if (game != null && entity instanceof ServerPlayer player) game.beforeDeath(player);
-			return true;
+			return game == null || !(entity instanceof ServerPlayer player) || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) && game.goesDown(player) || game.allowDeath(player);
 		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, dealt, taken, blocked) -> {
 			if (game != null && entity instanceof ServerPlayer player && taken > 0) game.replays.onHurt(player);
@@ -130,7 +129,7 @@ public class Matchpoint implements ModInitializer {
 		});
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, Limit.FIGHT));
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS && (game == null || !(player instanceof ServerPlayer p) || game.onBreak(p, pos, state)));
-		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent()));
+		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT) && !game.events.typed(sender, message.signedContent()) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent()));
 		// Someone who's named in chat hears a soft ding, so a call for them isn't lost in a busy fight.
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
 			if (game != null) game.mentions(sender, message.signedContent());

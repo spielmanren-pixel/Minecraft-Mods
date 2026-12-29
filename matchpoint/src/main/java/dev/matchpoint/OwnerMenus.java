@@ -214,6 +214,10 @@ class OwnerMenus {
 				new Power("One minute less", "Off the time that's left.", "minute", "less", false),
 				new Power("Sudden death", "Outlines everyone, stops healing and closes the border.", "sudden", "", true),
 				new Power("End round", "Whoever is ahead now wins.", "finish", "", true))));
+			List<Power> sudden = new ArrayList<>();
+			sudden.add(new Power("Surprise me", "Any of these, by chance.", "event", "random", false));
+			for (Events.Event e : Events.ALL) if (game.events.can(e)) sudden.add(new Power(e.label(), e.about(), "event", e.key(), false));
+			if (sudden.size() > 1) groups.add(new Group("Make something happen", "Meteors, a swap, moon gravity, whatever this map has up its sleeve.", sudden));
 		}
 		groups.add(new Group("On the big screen", "A countdown, a coin flip, a random name, fireworks.", List.of(
 			new Power("Count down from 3", "Big numbers on everyone's screen, then GO!", "countdown", "3", false),

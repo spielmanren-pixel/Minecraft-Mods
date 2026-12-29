@@ -241,6 +241,7 @@ class Owner {
 			case "supplies" -> "Dropped supplies";
 			case "wave" -> "Sent a wave";
 			case "twist" -> "Added a twist";
+			case "event" -> Events.named(text) == null ? "Something happens" : Events.named(text).label();
 			case "flip" -> "Flipped a coin";
 			case "pick" -> "Picked someone";
 			case "dice" -> "Rolled a die";
@@ -626,6 +627,11 @@ class Owner {
 			}
 			case "twist" -> {
 				if (inFight() && game.twists.surprise() == null) result = "Every twist is on already";
+			}
+			case "event" -> {
+				if (!inFight()) break;
+				String problem = game.events.now(text);
+				if (problem != null) result = problem;
 			}
 			case "minute" -> {
 				if (inFight()) result = game.changeTime(text.equals("less") ? -1 : 1);

@@ -128,6 +128,28 @@ class Twists {
 		return twist;
 	}
 
+	/** Twists that are only here for a moment, and when they go. */
+	private final java.util.Map<Twist, Integer> borrowed = new java.util.HashMap<>();
+
+	/** Switches one on for a while. */
+	void borrow(Twist twist, int ticks) {
+		if (active.contains(twist) && !borrowed.containsKey(twist)) return;
+		borrowed.put(twist, game.clock + ticks);
+		if (active.add(twist)) game.eachFighter((c, p) -> apply(twist, p));
+	}
+
+	private void giveBack(Twist twist) {
+		borrowed.remove(twist);
+		if (twist == Twist.DOUBLE_JUMP) game.eachFighter((c, p) -> grounded(p));
+		active.remove(twist);
+		game.eachContestant((c, p) -> {
+			for (Twist.Change change : twist.changes) Game.setModifier(p, change.attribute(), id(twist), 0, change.operation());
+			if (p.getHealth() > p.getMaxHealth()) p.setHealth(p.getMaxHealth());
+			if (twist == Twist.BLACKOUT) p.removeEffect(MobEffects.DARKNESS);
+		});
+		game.eachFighter((c, p) -> game.flash(p, Component.literal(twist.label + " is over").withStyle(ChatFormatting.GRAY)));
+	}
+
 	/** What a twist gives or changes on someone who starts, or comes back. */
 	private void apply(Twist twist, ServerPlayer player) {
 		for (Twist.Change change : twist.changes) Game.setModifier(player, change.attribute(), id(twist), change.amount(power(twist)), change.operation());
@@ -155,6 +177,8 @@ class Twists {
 	private final Set<java.util.UUID> stood = new java.util.HashSet<>();
 	/** The round is over. */
 	void end() {
+		active.removeAll(borrowed.keySet());
+		borrowed.clear();
 		stood.clear();
 		moves.clear();
 		bangs.clear();
@@ -213,7 +237,7 @@ class Twists {
 
 	/** Whoever could jump twice can't any more. Not for anyone who may fly for another reason. */
 	void grounded(ServerPlayer p) {
-		if (!on(Twist.DOUBLE_JUMP) || p.isCreative() || p.isSpectator() || game.owner().isFlying(p) || !p.getAbilities().mayfly) return;
+		if (!on(Twist.DOUBLE_JUMP) && !game.perks.has(p.getUUID(), Perks.Card.AIR) || p.isCreative() || p.isSpectator() || game.owner().isFlying(p) || !p.getAbilities().mayfly) return;
 		p.getAbilities().mayfly = false;
 		p.getAbilities().flying = false;
 		p.onUpdateAbilities();
@@ -287,9 +311,10 @@ class Twists {
 
 	void tick() {
 		if (game.settings.twistMinutes > 0 && game.clock > 0 && game.clock % (game.settings.twistMinutes * 1200) == 0) surprise();
+		for (var b : List.copyOf(borrowed.entrySet())) if (game.clock >= b.getValue()) giveBack(b.getKey());
+		tickMoves();
 		if (active.isEmpty()) return;
 		RandomSource random = game.random();
-		tickMoves();
 		tickClockwork(random);
 		if (due(Twist.SWAP)) swapPlaces();
 		if (on(Twist.GHOSTS) && game.clock % 5 == 0) game.eachFighter((c, p) -> {
@@ -368,7 +393,8 @@ class Twists {
 
 	/** Dashing, jumping twice, and standing still. */
 	private void tickMoves() {
-		if (on(Twist.DASH)) game.eachFighter((c, p) -> {
+		if (on(Twist.DASH) || game.perks.anyone(Perks.Card.DASH)) game.eachFighter((c, p) -> {
+			if (!on(Twist.DASH) && !game.perks.has(c.id, Perks.Card.DASH)) return;
 			Moves m = moves.computeIfAbsent(p.getUUID(), id -> new Moves());
 			boolean down = p.isShiftKeyDown();
 			if (down && !m.down) {
@@ -385,7 +411,8 @@ class Twists {
 			m.down = down;
 			if (game.clock == m.ready && m.ready > 0) Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 2);
 		});
-		if (on(Twist.DOUBLE_JUMP)) game.eachFighter((c, p) -> {
+		if (on(Twist.DOUBLE_JUMP) || game.perks.anyone(Perks.Card.AIR)) game.eachFighter((c, p) -> {
+			if (!on(Twist.DOUBLE_JUMP) && !game.perks.has(c.id, Perks.Card.AIR)) return;
 			if (p.isCreative() || game.owner().isFlying(p)) return;
 			Moves m = moves.computeIfAbsent(p.getUUID(), id -> new Moves());
 			if (p.onGround()) m.jumped = false;

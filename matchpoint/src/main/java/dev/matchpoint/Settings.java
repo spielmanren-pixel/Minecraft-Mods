@@ -667,6 +667,59 @@ public class Settings {
 	/** 0 for settings saved before version 1.2. See {@link #update}. */
 	public int version = 0;
 	public MatchMode matchMode = MatchMode.SINGLE;
+	public enum Chaos implements Named {
+		OFF("Off", "Only what you set up yourself."),
+		CROWD("The crowd decides", "Whoever is out or watching votes on what happens next: meteors, moon gravity, a swap, a chicken rain. With nobody watching, nothing happens."),
+		RANDOM("By chance", "Every so often something happens, and nobody knows what.");
+
+		public final String label;
+		public final String help;
+
+		Chaos(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum Cards implements Named {
+		OFF("No cards", "Everyone stays the same all match."),
+		LOSERS("Everyone but the winner", "After each round, everyone who didn't win picks one of three cards that make them stronger for the rest of the match."),
+		EVERYONE("Everyone", "After each round, everyone picks one of three cards that make them stronger for the rest of the match.");
+
+		public final String label;
+		public final String help;
+
+		Cards(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** Sudden things in the middle of a fight, and who decides about them. */
+	public Chaos chaos = Chaos.CROWD;
+	public int chaosSeconds = 45;
+	/** Who picks a card between the rounds of a match. */
+	public Cards cards = Cards.LOSERS;
 	/** The number of rounds, or the score to reach. */
 	public int matchTarget = 3;
 	public WinBy winBy = WinBy.WINS;
