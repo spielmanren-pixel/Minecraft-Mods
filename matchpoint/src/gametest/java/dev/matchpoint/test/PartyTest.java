@@ -1,5 +1,6 @@
 package dev.matchpoint.test;
 
+import static dev.matchpoint.test.ModesTest.reset;
 import static dev.matchpoint.test.TestWorld.*;
 
 import dev.matchpoint.ArenaMap;
