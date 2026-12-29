@@ -3814,6 +3814,8 @@ public class Game {
 	/** Back from a lost connection, with everything they had, where they were. */
 	private void welcomeBack(Contestant c, ServerPlayer player) {
 		c.goneAt = -1;
+		if (player.getInventory().isEmpty()) for (int i = 0; i < c.carried.size(); i++) player.getInventory().setItem(i, c.carried.get(i));
+		c.carried = List.of();
 		if (phase != Phase.FIGHT) {
 			// The round hasn't started yet, so they stand where they'll begin.
 			player.setGameMode(GameType.ADVENTURE);
@@ -3928,6 +3930,7 @@ public class Game {
 		} else if (settings.rejoinSeconds > 0) {
 			// A lost connection happens to everyone, so their place is kept for a while.
 			c.goneAt = phase == Phase.FIGHT ? clock : 0;
+			c.carried = copyItems(player);
 			broadcast(Component.literal(c.name + " lost their connection. Their place is kept for " + Settings.duration(settings.rejoinSeconds)).withStyle(ChatFormatting.YELLOW));
 		} else {
 			out(c);

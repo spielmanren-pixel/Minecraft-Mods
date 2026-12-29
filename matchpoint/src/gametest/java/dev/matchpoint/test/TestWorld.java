@@ -12,6 +12,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -106,11 +107,29 @@ public final class TestWorld {
 		double[] at = context.computeOnClient(c -> {
 			AbstractWidget widget = find(c.gui.screen(), label);
 			check(widget != null, "There is a button called " + label);
+			scrollTo(c.gui.screen(), widget);
 			double scale = c.getWindow().getGuiScale();
 			return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+	}
+
+	/** Scrolls until a button can really be clicked, the way a person would. */
+	private static void scrollTo(ContainerEventHandler parent, AbstractWidget widget) {
+		for (GuiEventListener child : parent.children()) {
+			if (!(child instanceof ContainerEventHandler inner)) continue;
+			if (child instanceof AbstractScrollArea area && holds(inner, widget)) {
+				if (widget.getY() >= area.getY() && widget.getBottom() <= area.getBottom()) return;
+				area.setScrollAmount(0);
+				area.setScrollAmount(widget.getY() - area.getY() - 40);
+			} else scrollTo(inner, widget);
+		}
+	}
+
+	private static boolean holds(ContainerEventHandler parent, AbstractWidget widget) {
+		for (GuiEventListener child : parent.children()) if (child == widget || child instanceof ContainerEventHandler inner && holds(inner, widget)) return true;
+		return false;
 	}
 
 	static AbstractWidget find(ContainerEventHandler parent, String label) {

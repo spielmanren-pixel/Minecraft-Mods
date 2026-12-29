@@ -65,6 +65,8 @@ final class Contestant {
 	int quickKills;
 	/** Tick they lost their connection, or -1 while they're here. Their place is kept for a while. */
 	int goneAt = -1;
+	/** What they carried when they left, in case the world didn't remember it. */
+	List<ItemStack> carried = List.of();
 	/** Got their gear when the fight started. Someone who was gone just then gets it when they're back. */
 	boolean started;
 	/** How the game itself describes what just killed them, like "Friend fell from a high place". */
