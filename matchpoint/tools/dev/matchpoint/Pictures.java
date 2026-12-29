@@ -16,7 +16,7 @@ import javax.imageio.ImageIO;
  * <pre>
  * cd matchpoint
  * mkdir -p build/pictures
- * javac -d build/pictures tools/dev/matchpoint/Pictures.java -sourcepath src/main/java:tools
+ * javac -d build/pictures -sourcepath tools:src/main/java tools/dev/matchpoint/Pictures.java
  * java -cp build/pictures dev.matchpoint.Pictures src/client/resources/assets/matchpoint/textures/maps
  * </pre>
  *
@@ -73,7 +73,7 @@ public final class Pictures {
 		color(0x741010, "nether_wart_block");
 		color(0x167B7D, "warped_wart_block", "warped_fungus", "warped_roots", "nether_sprouts");
 		color(0x832020, "crimson_nylium");
-		color(0x65314A, "crimson", "crimson_stem");
+		color(0x65314A, "crimson", "crimson_stem", "crimson_planks");
 		color(0x986043, "terracotta");
 		color(0xDBCFA3, "sand", "sandstone", "suspicious_sand");
 		color(0xE0D6AA, "smooth_sandstone", "cut_sandstone", "chiseled_sandstone");
@@ -106,7 +106,7 @@ public final class Pictures {
 		color(0x6D5532, "oak_log", "oak_wood");
 		color(0xA2834F, "oak_planks", "oak", "stripped_oak_log", "ladder", "chest", "barrel", "composter", "crafting_table", "loom", "lectern", "cartography_table", "bookshelf", "chiseled_bookshelf", "daylight_detector", "rail");
 		color(0x3B2612, "spruce_log", "spruce_wood");
-		color(0x735531, "spruce_planks", "spruce", "stripped_spruce_log", "campfire", "smithing_table");
+		color(0x735531, "spruce_planks", "spruce", "stripped_spruce_log", "stripped_spruce_wood", "campfire", "smithing_table");
 		color(0xD8D7D2, "birch_log", "birch_wood");
 		color(0xC0AF79, "birch_planks", "birch", "stripped_birch_log");
 		color(0x3C2F1A, "dark_oak_log", "dark_oak_wood");
@@ -154,6 +154,14 @@ public final class Pictures {
 		color(0x6C996E, "waxed_weathered_cut_copper");
 		color(0x3A3A3A, "coal_ore", "wither_skeleton_skull");
 		color(0xC4DDE0, "glass", "glass_pane");
+		color(0x62EDE4, "diamond_block");
+		color(0x14202A, "ender_chest");
+		color(0xE2B3AC, "cherry_planks", "cherry", "stripped_cherry_wood");
+		color(0xA85A32, "acacia");
+		color(0xDCDE9E, "end_stone", "end_stone_bricks");
+		color(0xA97DA9, "purpur_block", "purpur_pillar", "purpur", "chorus_flower", "chorus_plant");
+		color(0xE8E4DC, "end_rod");
+		color(0xF08A24, "fire");
 		// These shine.
 		color(0xFFC873, "glowstone", "shroomlight", "lantern", "wall_torch", "ochre_froglight");
 		color(0xF5EFF0, "pearlescent_froglight");
@@ -164,7 +172,7 @@ public final class Pictures {
 		color(0x3A66D8, "water");
 	}
 
-	private static final Set<String> SHINES = Set.of("glowstone", "shroomlight", "lantern", "wall_torch", "ochre_froglight", "pearlescent_froglight", "verdant_froglight", "soul_lantern", "lava", "sea_lantern", "magma_block");
+	private static final Set<String> SHINES = Set.of("glowstone", "shroomlight", "lantern", "wall_torch", "ochre_froglight", "pearlescent_froglight", "verdant_froglight", "soul_lantern", "lava", "sea_lantern", "magma_block", "end_rod", "fire");
 
 	/** One kind of block: its color, how much light it lets through, and the boxes it's made of. */
 	private record Kind(int color, double solid, boolean shines, boolean rough, double[][] boxes) {
@@ -208,7 +216,7 @@ public final class Pictures {
 			boxes = parts.toArray(double[][]::new);
 		} else if (name.endsWith("_wall")) boxes = new double[][] {{0.2, 0, 0.2, 0.8, 1, 0.8}};
 		else if (name.endsWith("_bed")) boxes = new double[][] {{0, 0, 0, 1, 0.56, 1}};
-		else if (name.endsWith("chain") || name.endsWith("torch") || name.equals("lightning_rod") || name.equals("bamboo") || name.equals("sugar_cane") || name.endsWith("_candle")) boxes = new double[][] {{0.38, 0, 0.38, 0.62, 1, 0.62}};
+		else if (name.endsWith("chain") || name.endsWith("torch") || name.equals("lightning_rod") || name.equals("end_rod") || name.equals("bamboo") || name.equals("sugar_cane") || name.endsWith("_candle")) boxes = new double[][] {{0.38, 0, 0.38, 0.62, 1, 0.62}};
 		else if (name.endsWith("lantern") && !name.startsWith("sea")) boxes = new double[][] {{0.28, 0, 0.28, 0.72, 0.6, 0.72}};
 		else if (name.contains("grass") && !name.equals("grass_block") || name.contains("fern") || name.contains("tulip") || name.contains("roots") && !name.contains("mangrove") || name.contains("sprouts") || name.contains("pot") || name.endsWith("_fan") || name.endsWith("bud")
 			|| name.endsWith("cluster") || name.equals("poppy") || name.equals("dandelion") || name.equals("allium") || name.equals("cornflower") || name.equals("blue_orchid") || name.equals("oxeye_daisy") || name.endsWith("_mushroom") || name.equals("dead_bush") || name.endsWith("bush")
@@ -226,8 +234,16 @@ public final class Pictures {
 		folder.mkdirs();
 		String[] maps = args.length > 1 ? java.util.Arrays.copyOfRange(args, 1, args.length) : ArenaNames.ALL;
 		for (String map : maps) {
-			Sketch sketch = new Sketch(RADIUS, PLAYERS, RADIUS * 0.75, 7);
-			Maps.draw(map, sketch);
+			Sketch sketch;
+			if (map.startsWith("BED_")) {
+				// Bed Wars islands, with four teams.
+				BedPlan plan = new BedPlan(Integer.getInteger("teams", 4), BedPlan.Theme.valueOf(map.substring(4)), 1, true);
+				sketch = new Sketch((int) plan.ring + 14, plan.teams, plan.ring, 7);
+				BedMaps.draw(sketch, plan);
+			} else {
+				sketch = new Sketch(RADIUS, PLAYERS, RADIUS * 0.75, 7);
+				Maps.draw(map, sketch);
+			}
 			ImageIO.write(new Pictures(sketch.finish(), map).picture(), "png", new File(folder, map.toLowerCase(java.util.Locale.ROOT) + ".png"));
 			System.out.println(map);
 		}
@@ -256,13 +272,13 @@ public final class Pictures {
 		Map<String, Kind> kinds = new HashMap<>();
 		plan.forEach((key, block) -> world[Sketch.x(key) + size / 2][Sketch.y(key) - this.low][Sketch.z(key) + size / 2] = kinds.computeIfAbsent(block, Pictures::kind));
 		// Places inside a hole are looked at from higher up.
-		double pitch = Math.toRadians(map.equals("CRYSTAL_CAVERN") ? 62 : map.equals("MAZE") || map.equals("GIANTS_ROOM") ? 48 : 38), yaw = Math.toRadians(35);
+		double pitch = Math.toRadians(map.equals("CRYSTAL_CAVERN") ? 62 : map.equals("MAZE") || map.equals("GIANTS_ROOM") || map.startsWith("BED_") ? 48 : 38), yaw = Math.toRadians(35);
 		view = unit(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 		right = unit(Math.cos(yaw), 0, -Math.sin(yaw));
 		up = new double[] {right[1] * view[2] - right[2] * view[1], right[2] * view[0] - right[0] * view[2], right[0] * view[1] - right[1] * view[0]};
 		if (up[1] < 0) for (int i = 0; i < 3; i++) up[i] = -up[i];
 		// As close as it gets with everything in view.
-		zoom = (RADIUS * 2 + 18) / (double) WIDTH;
+		zoom = (map.startsWith("BED_") ? 124 : RADIUS * 2 + 18) / (double) WIDTH;
 	}
 
 	private BufferedImage picture() {
@@ -451,6 +467,7 @@ public final class Pictures {
 
 	/** The maps that can be chosen, by name. */
 	private static final class ArenaNames {
-		static final String[] ALL = {"COLOSSEUM", "FROZEN_LAKE", "SKY_ISLANDS", "LAVA_BRIDGES", "JUNGLE", "MAZE", "CANYON", "TOWN", "MUSHROOMS", "VOLCANO", "CHERRY_GROVE", "DESERT", "HARBOR", "CASTLE", "SWAMP", "CRYSTAL_CAVERN", "SUNKEN_CITY", "ROOFTOPS", "MOON", "GIANTS_ROOM"};
+		static final String[] ALL = {"COLOSSEUM", "FROZEN_LAKE", "SKY_ISLANDS", "LAVA_BRIDGES", "JUNGLE", "MAZE", "CANYON", "TOWN", "MUSHROOMS", "VOLCANO", "CHERRY_GROVE", "DESERT", "HARBOR", "CASTLE", "SWAMP", "CRYSTAL_CAVERN", "SUNKEN_CITY", "ROOFTOPS", "MOON", "GIANTS_ROOM",
+			"BED_BLOSSOM", "BED_OASIS", "BED_FROST", "BED_RUINS", "BED_EMBER", "BED_ENDLESS", "BED_CANDY"};
 	}
 }

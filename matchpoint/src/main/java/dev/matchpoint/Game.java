@@ -204,7 +204,8 @@ public class Game {
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
 	private final Set<UUID> rematchVotes = new HashSet<>();
-	final Ghosts ghosts = new Ghosts(this);
+	/** Whoever is watching this game. Nobody sees them, not even each other. */
+	private Set<UUID> unseen = Set.of();
 	public final Replays replays = new Replays(this);
 	private boolean recheckRematch;
 	/** Only after a round that offered it. */
@@ -2600,6 +2601,24 @@ public class Game {
 		double angle = Math.toDegrees(Math.atan2(-dx, dz));
 		int i = (int) Math.floorMod(Math.round(angle / 45), 8);
 		return names[i];
+	}
+
+	/** Watchers are gone from everyone's view while they watch, and back the moment they play. */
+	private void tickUnseen() {
+		if (server.getTickCount() % 4 != 0) return;
+		Set<UUID> now = new HashSet<>();
+		List<ServerPlayer> players = server.getPlayerList().getPlayers();
+		if (phase != Phase.IDLE || replaying()) for (ServerPlayer p : players) if (p.isSpectator()) now.add(p.getUUID());
+		if (now.equals(unseen)) return;
+		Set<UUID> before = unseen;
+		unseen = now;
+		// The game only looks at who sees whom when somebody moves.
+		for (ServerPlayer p : players) if (before.contains(p.getUUID()) != now.contains(p.getUUID())) p.level().getChunkSource().move(p);
+	}
+
+	/** Whether this player is watching and shouldn't be seen by anyone. */
+	boolean unseen(ServerPlayer p) {
+		return p.isSpectator() && unseen.contains(p.getUUID());
 	}
 
 	/** Somewhere random with solid ground, inside the border. */
@@ -4998,7 +5017,6 @@ public class Game {
 		hud.forget(player);
 		owner.forget(player);
 		rematchVotes.remove(player.getUUID());
-		ghosts.forget(player);
 		replays.onLeave(player);
 		// Only the owner can stop a replay, so it can't outlast them.
 		if (replays.playing() && mayControl(player) && server.getPlayerList().getPlayers().stream().noneMatch(p -> p != player && mayControl(p))) replays.stop();
@@ -5105,7 +5123,7 @@ public class Game {
 	}
 
 	private void play() {
-		ghosts.tick();
+		tickUnseen();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);

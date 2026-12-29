@@ -138,14 +138,16 @@ public class MatchTest implements FabricClientGameTest {
 			check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isAlive), "The next round starts by itself with everyone alive");
 			check(friend(s, "Friend1").getInventory().getItem(0).is(Items.BOW), "Everyone has the kit again");
 			friend(s, "Friend3").setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+			friend(s, "Friend1").setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
 		});
 		context.waitTicks(6);
 		server.runOnServer(s -> {
-			check(Peek.ghosts() > 0, "Whoever watches shows up for the players as a floating head");
+			check(!Peek.sees(host(s), friend(s, "Friend3")) && !Peek.sees(friend(s, "Friend1"), friend(s, "Friend3")), "Nobody sees whoever watches, not even other watchers");
 			friend(s, "Friend3").setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			friend(s, "Friend1").setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 		});
 		context.waitTicks(6);
-		server.runOnServer(s -> check(Peek.ghosts() == 0, "And goes when they play again"));
+		server.runOnServer(s -> check(Peek.sees(host(s), friend(s, "Friend3")), "And everyone sees them again once they play"));
 		context.waitTicks(64);
 		for (String name : List.of("Friend1", "Friend3", "Player0")) slay(server, name, "Friend2");
 		waitFor(server, Phase.ENDED, 20);

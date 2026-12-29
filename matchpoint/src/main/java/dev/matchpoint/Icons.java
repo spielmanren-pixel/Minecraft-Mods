@@ -52,7 +52,7 @@ public final class Icons {
 		options("dragon_head", "bedDragons");
 		options("compass", "tracker", "pointTheWay", "locatorBar", "goal");
 		options("spectral_arrow", "reveal", "kingOutline", "bountyOutline");
-		options("ender_eye", "showWatchers", "followKiller", "watcherNightVision", "hunters");
+		options("ender_eye", "followKiller", "watcherNightVision", "hunters");
 		options("zombie_head", "firstInfected", "infectedSpeed", "maxMobs", "hostileMobs", "waveMonsters", "waveSize", "waveGrowth", "siegeWaves", "boss");
 		options("porkchop", "passiveMobs", "hunger");
 		options("barrier", "borderSize");
@@ -129,6 +129,16 @@ public final class Icons {
 			case ArenaMap map -> map(map);
 			case Settings.Goal goal -> GOALS.getOrDefault(goal, "compass");
 			case Twist twist -> twist(twist);
+			case BedPlan.Theme theme -> switch (theme) {
+				case BLOSSOM -> "cherry_sapling";
+				case OASIS -> "chiseled_sandstone";
+				case FROST -> "packed_ice";
+				case RUINS -> "mossy_cobblestone";
+				case EMBER -> "magma_block";
+				case ENDLESS -> "end_stone";
+				case CANDY -> "cake";
+				default -> "ender_eye";
+			};
 			default -> "paper";
 		};
 	}

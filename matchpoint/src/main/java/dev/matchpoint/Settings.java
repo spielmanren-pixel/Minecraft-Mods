@@ -1212,7 +1212,6 @@ public class Settings {
 	/** Everyone can guess who wins with /bet. */
 	public boolean bets = true;
 	/** Players see whoever watches as a floating head. */
-	public boolean showWatchers = true;
 	/** What the list at the side shows. */
 	public boolean boardTeams = true;
 	public boolean boardPlaces = true;

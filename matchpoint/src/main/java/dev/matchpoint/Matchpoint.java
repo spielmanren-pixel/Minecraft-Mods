@@ -164,6 +164,11 @@ public class Matchpoint implements ModInitializer {
 		return player.containerMenu instanceof Chest;
 	}
 
+	/** Whether someone is watching a game, and so hidden from everyone. */
+	public static boolean unseen(ServerPlayer player) {
+		return game != null && game.unseen(player);
+	}
+
 	/** Someone clicked something in the menu for friends. */
 	public static void onMenuClick(ServerPlayer player, Identifier id, net.minecraft.nbt.Tag data) {
 		if (game != null && id.equals(Menus.CLICK)) game.menus.onClick(player, data);

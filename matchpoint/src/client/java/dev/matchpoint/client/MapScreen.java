@@ -1,6 +1,7 @@
 package dev.matchpoint.client;
 
 import dev.matchpoint.ArenaMap;
+import dev.matchpoint.BedPlan;
 import dev.matchpoint.Settings;
 import dev.matchpoint.State;
 import java.util.List;
@@ -9,11 +10,11 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -90,14 +91,24 @@ final class MapScreen extends Screen {
 
 	// Pictures
 
-	/** A map's picture, with a bit of sky behind it. */
-	static void picture(GuiGraphicsExtractor g, ArenaMap map, int x, int y, int w, int h) {
+	/** Whether there's a picture of it: of a map, or a kind of Bed Wars islands. */
+	static boolean has(Object what) {
+		return what instanceof ArenaMap map ? ArenaMap.BUILT.contains(map) : what instanceof BedPlan.Theme theme && theme != BedPlan.Theme.RANDOM;
+	}
+
+	static boolean hasAny(List<?> values) {
+		return values.stream().anyMatch(MapScreen::has);
+	}
+
+	/** Its picture, with a bit of sky behind it. */
+	static void picture(GuiGraphicsExtractor g, Object what, int x, int y, int w, int h) {
 		g.fillGradient(x, y, x + w, y + h, 0xFF31486B, 0xFF151C2B);
-		if (!ArenaMap.BUILT.contains(map)) {
-			Look.item(g, Look.picture(dev.matchpoint.Icons.map(map)), x + w / 2 - 16, y + h / 2 - 16, 2);
+		if (!has(what)) {
+			Look.item(g, Look.picture(dev.matchpoint.Icons.value(what)), x + w / 2 - 16, y + h / 2 - 16, 2);
 			return;
 		}
-		g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/" + map.name().toLowerCase(Locale.ROOT) + ".png"), x, y, 0, 0, w, h, WIDE, TALL, WIDE, TALL);
+		String file = (what instanceof BedPlan.Theme ? "bed_" : "") + ((Enum<?>) what).name().toLowerCase(Locale.ROOT);
+		g.blit(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/" + file + ".png"), x, y, 0, 0, w, h, WIDE, TALL, WIDE, TALL);
 	}
 
 	// The page

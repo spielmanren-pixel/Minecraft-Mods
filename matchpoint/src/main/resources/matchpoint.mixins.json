@@ -12,7 +12,8 @@
 		"OldCombatMixin",
 		"PageMixin",
 		"ProjectileMixin",
-		"SwingMixin"
+		"SwingMixin",
+		"WatcherMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -103,7 +103,7 @@ class ChoiceScreen<T> extends Screen {
 				tops.add(total);
 				total += ROW;
 			}
-			lines = values.stream().map(v -> font.split(Component.literal(help.apply(v)), width - 44)).toList();
+			lines = values.stream().map(v -> font.split(Component.literal(help.apply(v)), width - (MapScreen.hasAny(values) ? 68 : 44))).toList();
 		}
 
 		void showCurrent() {
@@ -139,8 +139,10 @@ class ChoiceScreen<T> extends Screen {
 				if (chosen) graphics.fill(getX(), y, getX() + 2, y + ROW - 1, Look.GOOD);
 				String icon = dev.matchpoint.Icons.value(values.get(i));
 				boolean pictured = !icon.equals("paper");
-				if (pictured) graphics.fakeItem(Look.picture(icon), getX() + 7, y + 7);
-				int x = getX() + (pictured ? 30 : 8);
+				boolean shot = MapScreen.has(values.get(i));
+				if (shot) MapScreen.picture(graphics, values.get(i), getX() + 4, y + 1, 45, 28);
+				else if (pictured) graphics.fakeItem(Look.picture(icon), getX() + (MapScreen.hasAny(values) ? 19 : 7), y + 7);
+				int x = getX() + (MapScreen.hasAny(values) ? 54 : pictured ? 30 : 8);
 				graphics.text(font, name.apply(values.get(i)), x, y + 3, chosen ? 0xFF7BE89B : Look.TEXT, false);
 				for (int line = 0; line < Math.min(2, lines.get(i).size()); line++) graphics.text(font, lines.get(i).get(line), x, y + 13 + line * 9, Look.QUIET, false);
 			}

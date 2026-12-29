@@ -319,9 +319,9 @@ public final class Peek {
 		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());
 	}
 
-	/** How many floating heads of watchers the players can see. */
-	public static int ghosts() {
-		return Matchpoint.game().ghosts.shown();
+	/** Whether one player is told where another one is, the way the game itself decides it. */
+	public static boolean sees(ServerPlayer viewer, ServerPlayer other) {
+		return other.broadcastToPlayer(viewer);
 	}
 
 	/** Ticks, block changes and rounds of the last recorded match. */

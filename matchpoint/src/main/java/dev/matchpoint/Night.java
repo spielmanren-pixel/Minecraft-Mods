@@ -159,7 +159,6 @@ final class Night {
 	static Settings quiet() {
 		Settings s = new Settings();
 		s.map = ArenaMap.LOBBY;
-		s.showWatchers = false;
 		s.mapSize = Settings.MapSize.CUSTOM;
 		s.mapRadius = RADIUS;
 		s.hunger = false;
