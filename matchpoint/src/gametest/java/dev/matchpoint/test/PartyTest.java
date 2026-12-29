@@ -23,7 +23,7 @@ import net.minecraft.world.level.GameType;
 public class PartyTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("surprises", "cards", "heroes", "night").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("surprises", "cards", "heroes", "night", "highlight").stream().noneMatch(TestWorld::wanted)) return;
 		surprises = true;
 		Probe.print();
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -43,6 +43,7 @@ public class PartyTest implements FabricClientGameTest {
 			if (wanted("cards")) cards(context, server);
 			if (wanted("heroes")) heroes(context, server);
 			if (wanted("night")) night(context, server);
+			if (wanted("highlight")) highlight(context, server);
 			reset(server);
 			server.runOnServer(s -> {
 				same(before, snapshot(s.overworld(), middle, 40), "Everything is put back after all of that");
@@ -66,6 +67,7 @@ public class PartyTest implements FabricClientGameTest {
 		settings.graceSeconds = 0;
 		settings.lives = 20;
 		settings.chaos = Settings.Chaos.OFF;
+		settings.highlights = false;
 		return settings;
 	}
 
@@ -169,6 +171,58 @@ public class PartyTest implements FabricClientGameTest {
 		reset(server);
 	}
 
+	/** The best moment of a round, for everyone, and then back to where they were. */
+	private static void highlight(ClientGameTestContext context, TestServerContext server) {
+		for (int turn = 0; turn < 2; turn++) {
+			boolean skip = turn == 1;
+			Settings settings = fight();
+			settings.highlights = true;
+			settings.lives = 1;
+			settings.map = ArenaMap.COLOSSEUM;
+			settings.mapSize = Settings.MapSize.SMALL;
+			start(context, server, settings);
+			context.waitTicks(110);
+			slay(server, "Friend2", "Friend1");
+			context.waitTicks(30);
+			slay(server, "Friend3", "Friend1");
+			context.waitTicks(20);
+			server.runOnServer(s -> {
+				ServerPlayer p = host(s);
+				p.setInvulnerableTime(0);
+				p.damageCooldownTime = 0;
+				p.hurtServer(p.level(), p.damageSources().playerAttack(friend(s, "Friend1")), 500);
+			});
+			waitFor(server, Phase.ENDED, 60);
+			Map<String, BlockPos> was = server.computeOnServer(s -> s.getPlayerList().getPlayers().stream().collect(java.util.stream.Collectors.toMap(ServerPlayer::getPlainTextName, ServerPlayer::blockPosition)));
+			server.waitFor(s -> Peek.highlighting(), 100);
+			context.waitTicks(60);
+			context.takeScreenshot("highlight-" + turn);
+			server.runOnServer(s -> {
+				check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isSpectator), "Everyone watches the play of the game");
+				check(Matchpoint.game().replays.recording() == false, "Nothing is recorded meanwhile");
+			});
+			if (skip) server.runOnServer(s -> s.getPlayerList().getPlayers().stream().limit(2).forEach(p -> p.setShiftKeyDown(true)));
+			else {
+				context.waitTicks(70);
+				context.takeScreenshot("highlight-hit");
+			}
+			server.waitFor(s -> !Peek.highlighting(), skip ? 30 : 500);
+			context.waitTicks(3);
+			server.runOnServer(s -> {
+				ServerPlayer winner = friend(s, "Friend1");
+				check(!winner.isSpectator() && winner.blockPosition().closerThan(was.get("Friend1"), 3), "The winner is back where they stood");
+				for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setShiftKeyDown(false);
+				if (skip) check(Peek.saveLast(host(s)).startsWith("Saved"), "The round can be kept");
+			});
+			action(server, "reset", null);
+			waitFor(server, Phase.IDLE, 1200);
+		}
+	}
+
+	private static long iceNear(net.minecraft.server.MinecraftServer s) {
+		return BlockPos.betweenClosedStream(Peek.center().offset(-8, -4, -8), Peek.center().offset(8, 8, 8)).filter(at -> s.overworld().getBlockState(at).is(net.minecraft.world.level.block.Blocks.PACKED_ICE)).count();
+	}
+
 	/** The key that swaps hands, the way a real game sends it. */
 	private static void swapHands(ServerPlayer p, boolean sneak) {
 		p.setShiftKeyDown(sneak);
@@ -234,7 +288,7 @@ public class PartyTest implements FabricClientGameTest {
 						case "MEDIC small" -> check(p.getHealth() == 16, "A bandage is three hearts: " + p.getHealth());
 						case "TRICKSTER small" -> check(p.position().distanceTo(was) > 4, "They trade places");
 						case "ANGEL big" -> check(p.getAbilities().flying, "Wings are for flying");
-						case "FROST small" -> check(!s.overworld().getBlockState(Peek.center().south(3)).isAir(), "There's a wall of ice");
+						case "FROST small" -> check(iceNear(s) >= 9, "There's a wall of ice: " + iceNear(s));
 						default -> {
 						}
 					}
@@ -254,7 +308,7 @@ public class PartyTest implements FabricClientGameTest {
 			context.waitTicks(20);
 		}
 		server.runOnServer(s -> {
-			check(s.overworld().getBlockState(Peek.center().south(3)).isAir(), "Ice walls melt");
+			check(iceNear(s) == 0, "Ice walls melt: " + iceNear(s) + " left");
 			int left = 0;
 			for (var e : s.overworld().getAllEntities()) if (List.of("minecraft:wolf", "minecraft:iron_golem", "minecraft:block_display", "minecraft:mannequin").contains(e.typeHolder().getRegisteredName())) left++;
 			check(left == 0, "Wolves, golems, turrets and copies are gone: " + left);

@@ -1,6 +1,7 @@
 package dev.matchpoint;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -140,6 +142,7 @@ final class Typed {
 		word(Kind.OWNER, "more", null, false, "One more minute to gather.", (g, p, t) -> g.ownerCommand(p, "more", t));
 		word(Kind.OWNER, "skip", null, false, "Stop gathering and start the fight.", (g, p, t) -> g.ownerCommand(p, "skip", t));
 		word(Kind.OWNER, "reset", null, false, "Put the world back to how it was before the game.", (g, p, t) -> g.ownerCommand(p, "reset", t));
+		word(Kind.OWNER, "savelast", null, false, "Keep the replay of the round everyone just saw the best of.", (g, p, t) -> g.ownerCommand(p, "savelast", t));
 		word(Kind.OWNER, "keep", null, false, "Keep the world as it is now. Everyone still gets their items back.", (g, p, t) -> g.ownerCommand(p, "keep", t));
 		word(Kind.OWNER, "wait", null, false, "Don't put the world back by itself this time.", (g, p, t) -> g.ownerCommand(p, "wait", t));
 		word(Kind.OWNER, "event", "?name", false, "Make something happen in the fight. On its own it lists what can.", (g, p, t) -> g.ownerCommand(p, "event", t));
@@ -171,7 +174,7 @@ final class Typed {
 				for (Word w : WORDS) {
 					var one = Commands.literal(w.name);
 					if (w.bare()) one.executes(c -> run(c.getSource(), w.does, ""));
-					if (w.with != null) one.then(Commands.argument(w.takes(), w.with.endsWith("...") ? StringArgument.greedyString() : StringArgument.word()).executes(c -> run(c.getSource(), w.does, StringArgument.getString(c, w.takes()))));
+					if (w.with != null) one.then(Commands.argument(w.takes(), w.with.endsWith("...") ? StringArgument.greedyString() : StringArgument.word()).suggests(fills(w.name, w.kind)).executes(c -> run(c.getSource(), w.does, StringArgument.getString(c, w.takes()))));
 					all.then(one);
 				}
 				// Handing over the owner's seat also works from the server's own console.
@@ -179,7 +182,7 @@ final class Typed {
 					Game game = Matchpoint.game();
 					if (game != null) game.tellOwner(c.getSource());
 					return Command.SINGLE_SUCCESS;
-				}).then(Commands.argument("player", StringArgument.word()).executes(c -> {
+				}).then(Commands.argument("player", StringArgument.word()).suggests(fills("owner", Kind.OWNER)).executes(c -> {
 					Game game = Matchpoint.game();
 					if (game != null) game.handOver(c.getSource(), StringArgument.getString(c, "player"));
 					return Command.SINGLE_SUCCESS;
@@ -192,10 +195,75 @@ final class Typed {
 				if (!w.alone) continue;
 				var one = Commands.literal(w.name);
 				if (w.bare()) one.executes(c -> run(c.getSource(), w.does, ""));
-				if (w.with != null) one.then(Commands.argument(w.takes(), w.with.endsWith("...") ? StringArgument.greedyString() : StringArgument.word()).executes(c -> run(c.getSource(), w.does, StringArgument.getString(c, w.takes()))));
+				if (w.with != null) one.then(Commands.argument(w.takes(), w.with.endsWith("...") ? StringArgument.greedyString() : StringArgument.word()).suggests(fills(w.name, w.kind)).executes(c -> run(c.getSource(), w.does, StringArgument.getString(c, w.takes()))));
 				dispatcher.register(one);
 			}
 		});
+	}
+
+	/** Fills in what fits while someone types: names, heroes, maps and what can happen, each with what it means. */
+	private static SuggestionProvider<CommandSourceStack> fills(String word, Kind kind) {
+		ServerOnlyCustomSuggestion fits = (server, context, builder) -> {
+			Game game = Matchpoint.game();
+			Object source = context.getSource();
+			if (game != null && source instanceof CommandSourceStack s && s.getEntity() instanceof ServerPlayer player && (kind != Kind.OWNER || game.mayControl(player))) {
+				String begun = builder.getRemainingLowerCase();
+				fits(game, player, word).forEach((text, about) -> {
+					if (!text.toLowerCase(java.util.Locale.ROOT).startsWith(begun)) return;
+					if (about.isEmpty()) builder.suggest(text);
+					else builder.suggest(text, Component.literal(about));
+				});
+			}
+			return builder.buildFuture();
+		};
+		return fits.toBrigadier();
+	}
+
+	/** What can follow a word right now, each with what it means. */
+	static Map<String, String> fits(Game game, ServerPlayer player, String word) {
+		Map<String, String> fits = new LinkedHashMap<>();
+		List<ServerPlayer> here = game.server.getPlayerList().getPlayers();
+		switch (word) {
+			case "bet" -> game.contestants.values().forEach(c -> fits.put(c.name, c.id.equals(player.getUUID()) ? "That's you" : ""));
+			case "watch" -> {
+				for (ServerPlayer p : here) if (p != player && !p.isSpectator()) fits.put(p.getPlainTextName(), Game.hearts(p.getHealth()));
+				fits.put("next", "Whoever comes after the one you're watching");
+				fits.put("best", "Whoever is in front");
+				fits.put("free", "Fly around by yourself");
+			}
+			case "stats" -> here.forEach(p -> fits.put(p.getPlainTextName(), p == player ? "Your own" : ""));
+			case "sitout", "powers", "owner" -> {
+				for (ServerPlayer p : here) if (p != player || word.equals("powers")) fits.put(p.getPlainTextName(), "");
+			}
+			case "putin" -> {
+				for (ServerPlayer p : here) if (game.canPutIn(p)) fits.put(p.getPlainTextName(), "");
+			}
+			case "hero" -> {
+				for (Heroes.Hero h : Heroes.Hero.values()) fits.put(h.name().toLowerCase(java.util.Locale.ROOT), h.about());
+			}
+			case "event" -> {
+				fits.put("random", "Whatever comes up");
+				for (Events.Event e : Events.ALL) if (game.events.can(e)) fits.put(e.key(), e.label() + ": " + e.about());
+			}
+			case "card" -> count(fits, game.perks.names(player));
+			case "mapvote" -> count(fits, game.mapNames());
+			case "loadout" -> count(fits, game.settings.loadouts.stream().map(l -> l.name).toList());
+			case "crowd" -> count(fits, game.events.ballot().stream().map(Events.Event::label).toList());
+			case "night" -> {
+				for (int games : new int[] {3, 5, 7, 10}) fits.put(String.valueOf(games), games + " games in a row");
+			}
+			case "again" -> fits.put("now", "Don't wait for the others. Only the owner can.");
+			case "help" -> {
+				for (Word w : WORDS) if (w.kind != Kind.OWNER || game.mayControl(player)) fits.put(w.name, w.help);
+			}
+			default -> {
+			}
+		}
+		return fits;
+	}
+
+	private static void count(Map<String, String> fits, List<String> names) {
+		for (int i = 0; i < names.size(); i++) fits.put(String.valueOf(i + 1), names.get(i));
 	}
 
 	private static final Does MENU = (game, player, text) -> {

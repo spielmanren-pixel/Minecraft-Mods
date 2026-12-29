@@ -34,6 +34,7 @@ final class MapBuilder {
 	private static final int SCENERY = 14;
 
 	private final ServerLevel level;
+	private final ArenaMap map;
 	final RandomSource random = RandomSource.create();
 	final int radius;
 	final int players;
@@ -62,6 +63,7 @@ final class MapBuilder {
 	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors) {
 		if (map == ArenaMap.MY_WORLD || map == ArenaMap.RANDOM || map == ArenaMap.VOTE) throw new IllegalArgumentException(map + " has nothing to build");
 		this.level = level;
+		this.map = map;
 		this.radius = radius;
 		this.players = players;
 		this.startRadius = startRadius(map, radius);
@@ -134,7 +136,7 @@ final class MapBuilder {
 
 	/** Where people can stand on this map, or null where a goal looks after that itself. */
 	Ground ground() {
-		return drawn == null ? null : new Ground(center, drawn.map);
+		return drawn == null ? null : new Ground(center, drawn.map, map == ArenaMap.SUNKEN_CITY);
 	}
 
 	/** Where each player starts: evenly around the map, on ground that was cleared for them. */

@@ -240,6 +240,11 @@ final class Perks {
 		Game.soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
 	}
 
+	/** The three cards someone can pick from, by name. */
+	List<String> names(ServerPlayer p) {
+		return offered.getOrDefault(p.getUUID(), List.of()).stream().map(c -> c.label).toList();
+	}
+
 	/** For a click or /mp card: gives back what went wrong, or null. */
 	String pick(ServerPlayer p, int number) {
 		List<Card> three = offered.get(p.getUUID());

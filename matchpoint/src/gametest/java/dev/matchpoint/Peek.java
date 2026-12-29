@@ -131,6 +131,15 @@ public final class Peek {
 		return Matchpoint.game().night.pad(i);
 	}
 
+	/** Whether everyone is looking at the play of the game now. */
+	public static boolean highlighting() {
+		return Matchpoint.game().replays.highlighting();
+	}
+
+	public static String saveLast(ServerPlayer p) {
+		return Matchpoint.game().replays.saveShown(p);
+	}
+
 	/** A free spot in the middle of the map. */
 	public static net.minecraft.core.BlockPos middle() {
 		return Matchpoint.game().middle(Matchpoint.game().arenaLevel());

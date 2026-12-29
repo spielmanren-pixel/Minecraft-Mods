@@ -97,6 +97,10 @@ public final class Replays {
 	record Actor(UUID id, String name, Tag profile) {
 	}
 
+	/** Someone took someone else out. The points say how much of a show it was. */
+	record Moment(int tick, UUID by, UUID victim, int points, String how) {
+	}
+
 	/** What one player did in one round, from the moment they were first there. */
 	static final class Track {
 		int first;
@@ -126,6 +130,8 @@ public final class Replays {
 		final Map<UUID, Track> tracks = new LinkedHashMap<>();
 		/** When someone was knocked out, so the replay can jump straight to it. */
 		final IntArrayList knockOuts = new IntArrayList();
+		/** Who took out whom, and how well, for the play of the game. Not kept in a saved replay. */
+		final List<Moment> moments = new ArrayList<>();
 
 		/** The last knock-out before tick t, or -1. */
 		int knockOutBefore(int t) {
@@ -212,6 +218,10 @@ public final class Replays {
 		if (open && round != null && round.end < 0 && round.fight >= 0) round.knockOuts.add(last.length);
 	}
 
+	void moment(UUID by, UUID victim, int points, String how) {
+		if (open && round != null && round.end < 0 && round.fight >= 0) round.moments.add(new Moment(last.length, by, victim, points, how));
+	}
+
 	/** The map was built somewhere else than where the round began, so the replay starts there. */
 	void arenaAt(BlockPos center) {
 		if (open && round != null && round.end < 0) round.center = center;
@@ -223,7 +233,7 @@ public final class Replays {
 
 	/** Every block change, from the world itself. */
 	public void onBlock(ServerLevel level, BlockPos pos, BlockState old, BlockState now) {
-		if (!recording() || tooMany || level.dimension() != last.dimension) return;
+		if (!open || tooMany || level.dimension() != last.dimension) return;
 		if (last.changeStates.size() >= MOST_CHANGES) {
 			tooMany = true;
 			Matchpoint.LOGGER.warn("Matchpoint replay: too many block changes, the rest of this match is kept without them");
@@ -245,12 +255,18 @@ public final class Replays {
 	}
 
 	/** Called every tick, before anything else in the game. */
-	void tick(boolean running, boolean fighting, boolean matchOver, Set<UUID> playing) {
+	void tick(boolean running, boolean fighting, boolean matchOver, boolean paused, Set<UUID> playing) {
 		if (this.playing != null) {
 			this.playing.tick();
 			return;
 		}
 		if (!open) return;
+		// Nobody wants to watch a pause.
+		if (running && paused) {
+			hurt.clear();
+			swung.clear();
+			return;
+		}
 		if (round != null && round.end < 0) {
 			if (!running) {
 				round.end = last.length;
@@ -345,7 +361,12 @@ public final class Replays {
 	// Asking
 
 	public boolean playing() {
-		return playing != null;
+		return playing != null && !highlighting();
+	}
+
+	/** Whether everyone is looking at the play of the game. */
+	boolean highlighting() {
+		return playing instanceof Highlight;
 	}
 
 	boolean hasLast() {
@@ -375,6 +396,7 @@ public final class Replays {
 
 	private String watch(Recording recording) {
 		if (game.matchHappening()) return "You can watch once the match is over.";
+		skipHighlight();
 		if (playing != null) return "A replay is playing already.";
 		ServerLevel level = game.server.getLevel(recording.dimension);
 		if (level == null) return "The world this was played in isn't here any more.";
@@ -408,7 +430,7 @@ public final class Replays {
 	private record Before(GameType mode, ResourceKey<Level> level, Vec3 pos, float yaw, float pitch) {
 	}
 
-	private final class Playback {
+	private class Playback {
 		final Recording rec;
 		final ServerLevel level;
 		int roundIndex;
@@ -427,6 +449,10 @@ public final class Replays {
 		final Map<UUID, LivingEntity> puppets = new HashMap<>();
 		final Set<UUID> shown = new HashSet<>();
 		final Map<UUID, int[]> gearAt = new HashMap<>();
+		/** The next thing everyone puts on or takes off, so nobody has to look for it every tick. */
+		final Map<UUID, Integer> gearNext = new HashMap<>();
+		/** Whoever just went down, and when they're gone. */
+		final Map<UUID, Integer> falling = new HashMap<>();
 		final Map<UUID, Before> viewers = new LinkedHashMap<>();
 		int ticks;
 		/** Whoever was just moved, with when their screen has the chunks there to show blocks in. */
@@ -523,6 +549,14 @@ public final class Replays {
 		}
 
 		void end() {
+			close();
+			game.broadcast(Component.literal("The replay is over.").withStyle(ChatFormatting.GRAY));
+			game.title(Component.empty(), Component.literal("Back to the game").withStyle(ChatFormatting.GRAY), 30);
+			game.sound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 0.8f);
+		}
+
+		/** The world and everyone in it the way they are now. */
+		void close() {
 			for (ServerPlayer p : watchers()) showLoose(p);
 			for (ServerPlayer p : watchers()) {
 				if (p.level() == level) for (long key : view.keySet()) {
@@ -536,9 +570,6 @@ public final class Replays {
 				if (player != null) putBack(player, e.getValue());
 			}
 			viewers.clear();
-			game.broadcast(Component.literal("The replay is over.").withStyle(ChatFormatting.GRAY));
-			game.title(Component.empty(), Component.literal("Back to the game").withStyle(ChatFormatting.GRAY), 30);
-			game.sound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 0.8f);
 		}
 
 		void goToRound(int index, boolean fromStart) {
@@ -615,6 +646,7 @@ public final class Replays {
 			for (Long2ObjectMap.Entry<BlockState> e : then.long2ObjectEntrySet()) showBlock(e.getLongKey(), e.getValue());
 			cursor = t;
 			gearAt.clear();
+			for (UUID id : List.copyOf(falling.keySet())) hide(id);
 			for (Map.Entry<UUID, Track> e : r.tracks.entrySet()) {
 				UUID id = e.getKey();
 				Track track = e.getValue();
@@ -626,6 +658,7 @@ public final class Replays {
 					g++;
 				}
 				gearAt.put(id, at);
+				gearNext.put(id, g);
 				int frame = track.at(t);
 				boolean there = frame >= 0 && (track.frames.getInt(frame + 6) & PRESENT) != 0;
 				if (!there) {
@@ -653,16 +686,10 @@ public final class Replays {
 				goToRound(0, false);
 				return;
 			}
+			tickFalling();
 			if (ticks % 2 == 0) watchChunks();
 			if (ticks % 10 == 0) hideLoose();
-			for (Map.Entry<UUID, Integer> e : List.copyOf(loading.entrySet())) {
-				ServerPlayer arriving = game.server.getPlayerList().getPlayer(e.getKey());
-				boolean ready = arriving != null && arriving.level() == level && Game.hasChunk(arriving, arriving.getBlockX() >> 4, arriving.getBlockZ() >> 4);
-				if (ticks < e.getValue() && !(ready && ticks >= e.getValue() - SETTLE + 5)) continue;
-				loading.remove(e.getKey());
-				ServerPlayer p = game.server.getPlayerList().getPlayer(e.getKey());
-				if (p != null) catchUp(p);
-			}
+			arrive();
 			if (ticks % 10 == 0) {
 				Component bar = status();
 				for (ServerPlayer p : watchers()) p.sendOverlayMessage(bar);
@@ -672,7 +699,10 @@ public final class Replays {
 			double next = Math.min(cursor + SPEEDS[speed], r.end - 1);
 			int from = (int) cursor, to = (int) next;
 			cursor = next;
-			for (int t = from + 1; t <= to; t++) step(t, to);
+			// Slower than life, everyone glides from one moment to the next instead of standing still in between.
+			boolean slow = SPEEDS[speed] < 1;
+			for (int t = from + 1; t <= to; t++) step(t, slow ? -1 : to);
+			if (slow) glide();
 			if (cursor >= r.end - 1) {
 				paused = true;
 				boolean more = roundIndex + 1 < rec.rounds.size();
@@ -680,6 +710,42 @@ public final class Replays {
 					if (game.mayControl(p)) p.sendSystemMessage(Component.literal("End of round " + r.number + "." + (more ? " Open the replay controls to go on with round " + rec.rounds.get(roundIndex + 1).number + "." : "")).withStyle(ChatFormatting.GRAY));
 				}
 			}
+		}
+
+		/** Whoever was moved gets everything that's shown, once their screen is ready for it. */
+		void arrive() {
+			for (Map.Entry<UUID, Integer> e : List.copyOf(loading.entrySet())) {
+				ServerPlayer arriving = game.server.getPlayerList().getPlayer(e.getKey());
+				boolean ready = arriving != null && arriving.level() == level && Game.hasChunk(arriving, arriving.getBlockX() >> 4, arriving.getBlockZ() >> 4);
+				if (ticks < e.getValue() && !(ready && ticks >= e.getValue() - SETTLE + 5)) continue;
+				loading.remove(e.getKey());
+				ServerPlayer p = game.server.getPlayerList().getPlayer(e.getKey());
+				if (p != null) catchUp(p);
+			}
+		}
+
+		/** Everyone where they were between two ticks of the recording. */
+		void glide() {
+			for (Map.Entry<UUID, Track> e : round().tracks.entrySet()) {
+				if (!shown.contains(e.getKey()) || falling.containsKey(e.getKey())) continue;
+				int now = e.getValue().at((int) cursor);
+				if (now >= 0 && (e.getValue().frames.getInt(now + 6) & PRESENT) != 0) between(e.getKey(), e.getValue(), now, cursor - Math.floor(cursor));
+			}
+		}
+
+		void between(UUID id, Track track, int frame, double part) {
+			IntArrayList f = track.frames;
+			int next = frame + FRAME;
+			boolean goes = next < f.size() && (f.getInt(next + 6) & PRESENT) != 0;
+			Vec3 a = new Vec3(f.getInt(frame) / 64.0, f.getInt(frame + 1) / 64.0, f.getInt(frame + 2) / 64.0), b = goes ? new Vec3(f.getInt(next) / 64.0, f.getInt(next + 1) / 64.0, f.getInt(next + 2) / 64.0) : a;
+			boolean jumped = a.distanceToSqr(b) > 8 * 8;
+			Vec3 at = jumped ? a : a.lerp(b, part);
+			int k = goes && !jumped ? next : frame;
+			move(id, at, turn(f.getInt(frame + 3) / 100f, f.getInt(k + 3) / 100f, part), turn(f.getInt(frame + 4) / 100f, f.getInt(k + 4) / 100f, part), turn(f.getInt(frame + 5) / 100f, f.getInt(k + 5) / 100f, part), f.getInt(frame + 6));
+		}
+
+		private float turn(float a, float b, double part) {
+			return a + (float) (net.minecraft.util.Mth.wrapDegrees(b - a) * part);
 		}
 
 		/** One tick of the recording. Only the last one of a step moves everyone, the others only add what happened. */
@@ -694,20 +760,27 @@ public final class Replays {
 				int frame = track.at(t);
 				boolean there = frame >= 0 && (track.frames.getInt(frame + 6) & PRESENT) != 0;
 				if (!there) {
-					if (shown.contains(id)) hide(id);
+					if (shown.contains(id) && !falling.containsKey(id)) fall(id);
 					continue;
 				}
+				if (falling.containsKey(id)) hide(id);
 				if (!shown.contains(id)) {
 					move(id, track, frame, 0);
 					show(id);
 				}
-				int[] at = gearAt.computeIfAbsent(id, k -> new int[SLOTS.length]);
+				int[] at = gearAt.computeIfAbsent(id, k -> {
+					int[] none = new int[SLOTS.length];
+					java.util.Arrays.fill(none, -1);
+					return none;
+				});
 				boolean changed = false;
-				for (int g = 0; g < track.gearTicks.size(); g++) {
-					if (track.gearTicks.getInt(g) != t) continue;
+				int g = gearNext.getOrDefault(id, 0);
+				while (g < track.gearTicks.size() && track.gearTicks.getInt(g) <= t) {
 					at[track.gearSlots.getInt(g)] = g;
+					g++;
 					changed = true;
 				}
+				gearNext.put(id, g);
 				if (changed) dress(id);
 				int flags = track.frames.getInt(frame + 6);
 				LivingEntity puppet = puppet(id);
@@ -760,7 +833,18 @@ public final class Replays {
 			p.connection.send(equipment(puppet));
 		}
 
+		/** Falls over the way anyone does who's knocked out, and is gone a second later. */
+		void fall(UUID id) {
+			falling.put(id, ticks + 20);
+			send(new net.minecraft.network.protocol.game.ClientboundEntityEventPacket(puppet(id), (byte) 3));
+		}
+
+		void tickFalling() {
+			for (Map.Entry<UUID, Integer> e : List.copyOf(falling.entrySet())) if (ticks >= e.getValue()) hide(e.getKey());
+		}
+
 		void hide(UUID id) {
+			falling.remove(id);
 			shown.remove(id);
 			send(new ClientboundRemoveEntitiesPacket(puppet(id).getId()));
 		}
@@ -783,14 +867,16 @@ public final class Replays {
 
 		/** Returns how far they went, squared. */
 		double move(UUID id, Track track, int frame, int flags) {
-			LivingEntity puppet = puppet(id);
 			IntArrayList f = track.frames;
+			return move(id, new Vec3(f.getInt(frame) / 64.0, f.getInt(frame + 1) / 64.0, f.getInt(frame + 2) / 64.0), f.getInt(frame + 3) / 100f, f.getInt(frame + 4) / 100f, f.getInt(frame + 5) / 100f, f.getInt(frame + 6));
+		}
+
+		private double move(UUID id, Vec3 at, float yaw, float pitch, float head, int all) {
+			LivingEntity puppet = puppet(id);
 			Vec3 from = puppet.position();
-			float yaw = f.getInt(frame + 3) / 100f, pitch = f.getInt(frame + 4) / 100f, head = f.getInt(frame + 5) / 100f;
-			puppet.snapTo(f.getInt(frame) / 64.0, f.getInt(frame + 1) / 64.0, f.getInt(frame + 2) / 64.0, yaw, pitch);
+			puppet.snapTo(at.x, at.y, at.z, yaw, pitch);
 			puppet.setYHeadRot(head);
 			puppet.setYBodyRot(yaw);
-			int all = f.getInt(frame + 6);
 			puppet.setShiftKeyDown((all & CROUCH) != 0);
 			puppet.setPose((all & SLEEP) != 0 ? Pose.SLEEPING : (all & GLIDE) != 0 ? Pose.FALL_FLYING : (all & SWIM) != 0 ? Pose.SWIMMING : (all & CROUCH) != 0 ? Pose.CROUCHING : Pose.STANDING);
 			double moved = from.distanceToSqr(puppet.position());
@@ -815,6 +901,274 @@ public final class Replays {
 			String speedText = SPEEDS[speed] == 1 ? "normal speed" : (SPEEDS[speed] < 1 ? SPEEDS[speed] + "x" : (int) SPEEDS[speed] + "x") + " speed";
 			return Component.literal("Replay  -  Round " + r.number + " of " + rec.rounds.size() + "  -  " + clock(now) + " / " + clock(all) + "  -  " + (paused ? "Paused" : speedText)).withStyle(paused ? ChatFormatting.YELLOW : ChatFormatting.AQUA);
 		}
+	}
+
+	// The play of the game
+
+	/** The best moment of the round that just ended, or null. */
+	private Highlight best() {
+		if (last == null || round == null || round.end < 0 || last.rounds.isEmpty() || last.rounds.getLast() != round) return null;
+		List<Moment> all = round.moments;
+		int bestPoints = 0;
+		List<Moment> best = List.of();
+		for (int i = 0; i < all.size(); i++) {
+			// Everything the same player did within a few seconds is one show.
+			List<Moment> run = new ArrayList<>();
+			Moment first = all.get(i);
+			int points = 0;
+			for (int k = i; k < all.size(); k++) {
+				Moment m = all.get(k);
+				if (!m.by.equals(first.by) || m.tick - (run.isEmpty() ? first.tick : run.getLast().tick) > 120 || m.tick - first.tick > 260) continue;
+				run.add(m);
+				points += m.points + (run.size() > 1 ? 12 : 0);
+			}
+			// The one that ended it all.
+			if (run.getLast().tick >= round.end - 40) points += 9;
+			if (points < bestPoints) continue;
+			bestPoints = points;
+			best = run;
+		}
+		if (best.isEmpty() || !round.tracks.containsKey(best.getFirst().by)) return null;
+		ServerLevel level = game.server.getLevel(last.dimension);
+		if (level == null) return null;
+		int kills = best.size();
+		String what = kills == 2 ? "Double kill" : kills == 3 ? "Triple kill" : kills > 3 ? kills + " in a row" : best.getFirst().how;
+		if (kills == 1 && what.isEmpty()) what = best.getLast().tick >= round.end - 40 ? "The one that ended it" : "A clean hit";
+		return new Highlight(last, level, best, what);
+	}
+
+	/** Whether there's anything to show once the round is over. */
+	boolean worthShowing() {
+		return round != null && !round.moments.isEmpty() && last != null && last.length - round.fight >= 100;
+	}
+
+	/** Shows everyone the best moment of the round, in slow motion. Gives back whether there is one. */
+	boolean showHighlight() {
+		if (playing != null) return false;
+		Highlight h = best();
+		if (h == null) return false;
+		playing = h;
+		h.begin();
+		return true;
+	}
+
+	/** Something more important comes up. */
+	void skipHighlight() {
+		if (!highlighting()) return;
+		Playback h = playing;
+		playing = null;
+		h.end();
+	}
+
+	private final class Highlight extends Playback {
+		/** How long the name stands there before anything moves, and how long the last picture stays. */
+		private static final int CARD = 26, LAST = 18;
+		final UUID star;
+		final List<Moment> moments;
+		final String what;
+		final int from, to;
+		/** A thing nobody can see, that everyone looks through. */
+		Entity camera;
+		Vec3 eye, focus;
+		double behind;
+		int shownFor, over;
+		final Set<UUID> enough = new HashSet<>();
+
+		Highlight(Recording rec, ServerLevel level, List<Moment> moments, String what) {
+			super(rec, level);
+			this.moments = moments;
+			this.what = what;
+			star = moments.getFirst().by;
+			roundIndex = rec.rounds.size() - 1;
+			Track track = round().tracks.get(star);
+			from = Math.max(Math.max(round().fightOrStart(), track.first), Math.max(moments.getFirst().tick - 55, moments.getLast().tick - 200));
+			to = Math.min(round().end - 1, moments.getLast().tick + 26);
+		}
+
+		private Vec3 place(UUID id, double at) {
+			Track track = round().tracks.get(id);
+			if (track == null) return null;
+			for (int t = (int) at; t >= Math.max(track.first, (int) at - 60); t--) {
+				int f = track.at(t);
+				if (f >= 0 && (track.frames.getInt(f + 6) & PRESENT) != 0) return new Vec3(track.frames.getInt(f) / 64.0, track.frames.getInt(f + 1) / 64.0, track.frames.getInt(f + 2) / 64.0);
+			}
+			return null;
+		}
+
+		@Override
+		void begin() {
+			Vec3 scene = place(star, moments.getLast().tick);
+			focus = (scene == null ? Vec3.atCenterOf(round().center) : scene).add(0, 1.3, 0);
+			Vec3 victim = place(moments.getLast().victim, moments.getLast().tick);
+			Vec3 way = victim == null || scene == null || victim.distanceToSqr(scene) < 0.2 ? new Vec3(1, 0, 0) : scene.subtract(victim);
+			behind = Math.atan2(way.z, way.x) + 0.55;
+			eye = focus.add(Math.cos(behind) * 5, 2.2, Math.sin(behind) * 5);
+			CompoundTag tag = new CompoundTag();
+			tag.putString("id", "minecraft:item_display");
+			tag.putInt("teleport_duration", 3);
+			camera = EntityType.loadEntityRecursive(tag, level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), e -> e);
+			for (ServerPlayer player : List.copyOf(game.server.getPlayerList().getPlayers())) join(player);
+		}
+
+		@Override
+		void join(ServerPlayer player) {
+			if (viewers.containsKey(player.getUUID())) return;
+			viewers.put(player.getUUID(), new Before(player.gameMode(), player.level().dimension(), player.position(), player.getYRot(), player.getXRot()));
+			Menus.close(player);
+			player.setGameMode(GameType.SPECTATOR);
+			// Out of the picture, but close enough to have everything around it on screen.
+			player.teleportTo(level, focus.x, focus.y + 18, focus.z, Set.of(), player.getYRot(), 60, true);
+			loading.put(player.getUUID(), ticks + 12);
+			near.remove(player.getUUID());
+		}
+
+		@Override
+		void catchUp(ServerPlayer player) {
+			super.catchUp(player);
+			if (started) look(player);
+		}
+
+		private void look(ServerPlayer p) {
+			if (camera == null) return;
+			p.connection.send(new ClientboundRemoveEntitiesPacket(camera.getId()));
+			p.connection.send(new ClientboundAddEntityPacket(camera.getId(), camera.getUUID(), camera.getX(), camera.getY(), camera.getZ(), camera.getXRot(), camera.getYRot(), camera.getType(), 0, Vec3.ZERO, camera.getYRot()));
+			List<SynchedEntityData.DataValue<?>> data = camera.getEntityData().getNonDefaultValues();
+			if (data != null) p.connection.send(new ClientboundSetEntityDataPacket(camera.getId(), data));
+			p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCameraPacket(camera));
+		}
+
+		private String name() {
+			Actor actor = rec.actors.get(star);
+			return actor == null ? "?" : actor.name();
+		}
+
+		@Override
+		void tick() {
+			ticks++;
+			if (!started) {
+				boolean ready = watchers().stream().allMatch(p -> p.level() != level || Game.hasChunksAround(p, BlockPos.containing(focus), 1));
+				if (ticks < 8 || ticks < 60 && !ready) return;
+				started = true;
+				loading.clear();
+				seek(from);
+				aim(1);
+				for (ServerPlayer p : watchers()) look(p);
+				game.title(Component.literal("Play of the game").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(name()).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD).append(Component.literal("  " + what).withStyle(s -> s.withColor(ChatFormatting.YELLOW).withBold(false))), 45);
+				game.sound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1.4f);
+				return;
+			}
+			shownFor++;
+			tickFalling();
+			if (ticks % 2 == 0) watchChunks();
+			if (ticks % 10 == 0) hideLoose();
+			arrive();
+			if (ticks % 10 == 0) skipping();
+			if (playing != this) return;
+			if (shownFor > CARD && over == 0) {
+				double next = Math.min(cursor + pace(cursor), to);
+				int had = (int) cursor, now = (int) next;
+				cursor = next;
+				for (int t = had + 1; t <= now; t++) {
+					step(t, -1);
+					for (int i = 0; i < moments.size(); i++) if (moments.get(i).tick == t) hit(moments.get(i), i + 1);
+				}
+				glide();
+				if (cursor >= to) over = 1;
+			}
+			aim(0.16);
+			if (over > 0 && ++over > LAST) skipHighlight();
+		}
+
+		/** Slower and slower towards a hit, almost still when it lands. */
+		private double pace(double at) {
+			for (int i = 0; i < moments.size(); i++) {
+				double off = at - moments.get(i).tick;
+				boolean last = i == moments.size() - 1;
+				if (off < -16 || off > 14) continue;
+				if (!last) {
+					if (off > -8 && off < 5) return 0.45;
+					continue;
+				}
+				return off < -6 ? 0.45 : off < -2 ? 0.25 : off < 3 ? 0.14 : off < 9 ? 0.35 : 0.7;
+			}
+			return 1.15;
+		}
+
+		private void hit(Moment m, int count) {
+			Vec3 at = place(m.victim, m.tick);
+			boolean last = count == moments.size();
+			for (ServerPlayer p : watchers()) {
+				if (at != null) {
+					level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.CRIT, true, true, at.x, at.y + 1.1, at.z, 40, 0.25, 0.35, 0.25, 0.5);
+					level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK, true, true, at.x, at.y + 1.1, at.z, 1, 0, 0, 0, 0);
+				}
+				Game.soundFor(p, net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_CRIT, last ? 0.5f : 0.9f);
+				if (last) Game.soundFor(p, net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT, 0.8f);
+			}
+			if (moments.size() > 1) game.title(Component.empty(), Component.literal(String.valueOf(count)).withStyle(last ? ChatFormatting.GOLD : ChatFormatting.YELLOW, ChatFormatting.BOLD), 14);
+		}
+
+		/** Behind whoever it's about, a little to the side, slowly going around. Walls push it closer. */
+		private void aim(double quick) {
+			Vec3 at = place(star, cursor);
+			if (at == null) return;
+			Vec3 want = at.add(0, 1.3, 0);
+			for (Moment m : moments) {
+				double off = Math.abs(cursor - m.tick);
+				Vec3 other = off < 24 ? place(m.victim, Math.min(cursor, m.tick)) : null;
+				if (other != null && other.distanceToSqr(at) < 26 * 26) want = want.lerp(other.add(0, 1.1, 0), 0.4 * (1 - off / 24));
+			}
+			focus = focus.lerp(want, quick);
+			double done = (cursor - from) / Math.max(1, to - from), around = behind + (done - 0.5) * 1.0;
+			double far = 5.2;
+			Vec3 there = focus.add(Math.cos(around) * far, 2.0, Math.sin(around) * far);
+			var wall = level.clip(new net.minecraft.world.level.ClipContext(focus, there, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, puppet(star)));
+			if (wall.getType() != net.minecraft.world.phys.HitResult.Type.MISS) there = focus.lerp(there, Math.max(0.25, (wall.getLocation().distanceTo(focus) - 0.5) / there.distanceTo(focus)));
+			eye = eye.lerp(there, quick);
+			Vec3 look = focus.subtract(eye);
+			float yaw = (float) Math.toDegrees(Math.atan2(look.z, look.x)) - 90, pitch = (float) -Math.toDegrees(Math.atan2(look.y, Math.sqrt(look.x * look.x + look.z * look.z)));
+			if (camera == null) return;
+			camera.snapTo(eye.x, eye.y, eye.z, yaw, pitch);
+			if (started) send(ClientboundEntityPositionSyncPacket.of(camera));
+		}
+
+		/** Sneak to skip it. Half of everyone is enough. */
+		private void skipping() {
+			List<ServerPlayer> all = watchers();
+			for (ServerPlayer p : all) if (p.isShiftKeyDown() && shownFor > 10) enough.add(p.getUUID());
+			enough.removeIf(id -> all.stream().noneMatch(p -> p.getUUID().equals(id)));
+			if (!all.isEmpty() && enough.size() * 2 >= all.size() && !enough.isEmpty()) {
+				skipHighlight();
+				return;
+			}
+			for (ServerPlayer p : all) p.sendOverlayMessage(Component.literal("Play of the game: " + name() + ", " + what.toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GOLD)
+				.append(Component.literal(enough.contains(p.getUUID()) ? "   Skipping once half of you want to (" + enough.size() + " of " + all.size() + ")" : "   Sneak to skip").withStyle(ChatFormatting.GRAY)));
+		}
+
+		@Override
+		void end() {
+			for (ServerPlayer p : watchers()) {
+				p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCameraPacket(p));
+				if (camera != null) p.connection.send(new ClientboundRemoveEntitiesPacket(camera.getId()));
+				p.sendOverlayMessage(Component.empty());
+			}
+			close();
+			shownRound = rec.rounds.size() - 1;
+			for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (game.mayControl(p) && started) p.sendSystemMessage(Component.literal("Want to keep that round? ").withStyle(ChatFormatting.GRAY)
+				.append(Component.literal("[Save it]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp savelast"))
+					.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Find it under Saved replays, any time."))))));
+			game.highlightOver();
+		}
+	}
+
+	private int shownRound = -1;
+
+	/** Keeps the round everyone just saw the best of. */
+	String saveShown(ServerPlayer owner) {
+		if (last == null || shownRound < 0 || shownRound >= last.rounds.size() || last.rounds.get(shownRound).end < 0) return "There's no round to save.";
+		Recording kept = only(last, shownRound);
+		kept.name = "Round " + last.rounds.get(shownRound).number + " (" + last.rounds.get(shownRound).goal + "), " + WHEN.format(Instant.ofEpochMilli(last.when).atZone(ZoneId.systemDefault()));
+		return store(kept, owner, "round");
 	}
 
 	private static String clock(int seconds) {
@@ -854,7 +1208,7 @@ public final class Replays {
 			default -> {
 			}
 		}
-		if (playing != null) {
+		if (playing != null && !highlighting()) {
 			Playback p = playing;
 			// Someone in a hurry: show it now.
 			if (!p.started && !Set.of("", "close", "watch", "open", "menu").contains(what)) {
@@ -910,7 +1264,7 @@ public final class Replays {
 		List<net.minecraft.server.dialog.body.DialogBody> body = new ArrayList<>();
 		if (message != null) body.add(Menus.text(message, message.startsWith("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 		List<net.minecraft.server.dialog.ActionButton> actions = new ArrayList<>();
-		if (playing == null) {
+		if (playing == null || highlighting()) {
 			body.add(Menus.text(about(), ChatFormatting.WHITE));
 			boolean ready = hasLast() && !game.matchHappening();
 			if (ready) {
@@ -997,6 +1351,8 @@ public final class Replays {
 	private String nameOf(Path file) {
 		return names.computeIfAbsent(id(file), id -> {
 			try {
+				Path name = folder().resolve(id + ".name");
+				if (Files.exists(name)) return Files.readString(name);
 				return NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getStringOr("name", id);
 			} catch (IOException e) {
 				return id;
@@ -1008,6 +1364,7 @@ public final class Replays {
 		if (!id.matches("[a-z0-9-]+")) return;
 		try {
 			Files.deleteIfExists(folder().resolve(id + ".dat"));
+			Files.deleteIfExists(folder().resolve(id + ".name"));
 			names.remove(id);
 		} catch (IOException e) {
 			Matchpoint.LOGGER.warn("Could not delete replay {}", id, e);
@@ -1016,8 +1373,8 @@ public final class Replays {
 
 	/** Keeps the last match, or the round that plays now, for good. */
 	private String save(ServerPlayer owner, boolean oneRound) {
-		Recording from = playing != null ? playing.rec : last;
-		if (from == null || open && playing == null) return "There's nothing to save yet.";
+		Recording from = playing() ? playing.rec : last;
+		if (from == null || open && !playing()) return "There's nothing to save yet.";
 		Recording kept = from;
 		String when = WHEN.format(Instant.ofEpochMilli(from.when).atZone(ZoneId.systemDefault()));
 		if (oneRound) {
@@ -1027,11 +1384,17 @@ public final class Replays {
 		} else if (kept.name.isEmpty()) {
 			kept = copyNamed(from, "Match of " + (from.rounds.size() == 1 ? "1 round" : from.rounds.size() + " rounds") + ", " + when);
 		}
+		return store(kept, owner, oneRound ? "round" : "match");
+	}
+
+	private String store(Recording kept, ServerPlayer owner, String kind) {
 		try {
 			Files.createDirectories(folder());
-			String id = Long.toString(System.currentTimeMillis(), 36) + "-" + (oneRound ? "round" : "match");
+			String id = Long.toString(System.currentTimeMillis(), 36) + "-" + kind;
 			Path file = folder().resolve(id + ".dat");
 			NbtIo.writeCompressed(write(kept, owner), file);
+			// The name on its own, so the list doesn't have to open every replay there is.
+			Files.writeString(folder().resolve(id + ".name"), kept.name);
 			names.put(id, kept.name);
 			return "Saved as \"" + kept.name + "\". Find it under Saved replays.";
 		} catch (IOException e) {

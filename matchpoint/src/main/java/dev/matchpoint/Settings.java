@@ -995,6 +995,8 @@ public class Settings {
 	public boolean shoutOuts = true;
 	/** After a round, everyone can vote to play again. It starts once all of them want it. */
 	public boolean rematch = true;
+	/** After a round, everyone sees its best moment again, in slow motion. */
+	public boolean highlights = true;
 	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
 	public boolean fairTeams = false;
 

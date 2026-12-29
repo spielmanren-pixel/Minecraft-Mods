@@ -509,6 +509,7 @@ public class Game {
 
 	/** Starts at the host. Whoever asked for it hears why it can't. */
 	void start(ServerPlayer host, Settings chosen, ServerPlayer by) {
+		forgetHighlight();
 		if (phase == Phase.RESTORING || phase.running()) return;
 		if (night != null) {
 			by.sendSystemMessage(Component.literal("Matchpoint: a game night is on. /mp stop ends it.").withStyle(ChatFormatting.RED));
@@ -788,6 +789,9 @@ public class Game {
 		if (!settings.bets || settings.goal.together()) return "There are no bets this round.";
 		if (!betsOpen()) return "Bets are taken until the fight is 15 seconds in.";
 		Contestant on = contestants.values().stream().filter(c -> c.name.equalsIgnoreCase(name)).findFirst().orElse(null);
+		// The start of a name is enough.
+		ServerPlayer near = on == null ? find(name) : null;
+		if (near != null) on = contestants.get(near.getUUID());
 		if (on == null) return "Nobody called " + name + " is playing.";
 		UUID before = bets.put(player.getUUID(), on.id);
 		if (on.id.equals(before)) return null;
@@ -956,6 +960,11 @@ public class Game {
 		contestants.values().stream().filter(c -> c.deaths >= 2).max(Comparator.comparingInt((Contestant c) -> c.deaths))
 			.ifPresent(c -> moments.add("never gave up " + c.name + " (back " + c.deaths + " times)"));
 		if (!moments.isEmpty()) broadcast(Component.literal("Highlights: ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD).append(Component.literal(String.join("  -  ", moments)).withStyle(ChatFormatting.LIGHT_PURPLE)));
+	}
+
+	/** The maps there's a vote on, in order. */
+	List<String> mapNames() {
+		return phase == Phase.GATHER && settings.map == ArenaMap.VOTE ? ballot.stream().map(m -> m.label).toList() : List.of();
 	}
 
 	public String vote(ServerPlayer player, int number) {
@@ -2637,18 +2646,26 @@ public class Game {
 			broadcast(Component.literal("Round over. ").withStyle(ChatFormatting.GOLD).append(Component.literal(how).withStyle(ChatFormatting.GRAY)));
 		}
 		if (contested || siege) offerAfterwards();
+		// The winner first, then the best moment again, then everything else.
+		boolean show = contested && settings.highlights && replays.worthShowing();
 		sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
 		showBoard();
 		if (!contested) matchRunning = false;
 		if (matchRunning) {
 			nextRoundIn = settings.breakSeconds * 20;
 			breakReady.clear();
-			if (settings.cards != Settings.Cards.OFF) {
-				perks.deal(contestants.values().stream().filter(c -> settings.cards == Settings.Cards.EVERYONE || !won(c, winner)).toList());
-				// Reading three cards takes a moment.
-				if (perks.waiting()) nextRoundIn = Math.max(nextRoundIn, 400);
-			}
 			breakLength = nextRoundIn;
+			if (settings.cards != Settings.Cards.OFF) {
+				List<Contestant> to = contestants.values().stream().filter(c -> settings.cards == Settings.Cards.EVERYONE || !won(c, winner)).toList();
+				Runnable deal = () -> {
+					perks.deal(to);
+					// Reading three cards takes a moment.
+					if (perks.waiting()) nextRoundIn = Math.max(nextRoundIn, 400);
+					breakLength = nextRoundIn;
+				};
+				if (show) afterShow = deal;
+				else deal.run();
+			}
 			if (settings.breakSeconds > 5) eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Next round in " + Settings.duration(nextRoundIn / 20) + ". ").withStyle(ChatFormatting.GRAY)
 				.append(Component.literal("[I'm ready]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready"))))
 				.append(Component.literal(" Once everyone is, it starts right away.").withStyle(ChatFormatting.GRAY))));
@@ -2657,6 +2674,52 @@ public class Game {
 		if (night != null && (contested || siege)) nightResult(winner);
 		// The owner without the mod has no Play again button of a panel, so it's in chat.
 		endRound();
+		showIn = show ? 65 : 0;
+	}
+
+	/** Ticks until the play of the game is shown, or 0. */
+	private int showIn;
+	/** What had to wait for it. */
+	private Runnable afterShow;
+
+	/** Everyone has seen the play of the game, or skipped it. */
+	void highlightOver() {
+		Runnable next = afterShow;
+		afterShow = null;
+		if (next != null && phase == Phase.ENDED) next.run();
+		recheckRematch = true;
+	}
+
+	/** Something new starts, so nobody has to look at the last round any more. */
+	private void forgetHighlight() {
+		showIn = 0;
+		afterShow = null;
+		replays.skipHighlight();
+	}
+
+	/** Two for a kill nobody would forget: how it looked, in points and words. */
+	private void moment(ServerPlayer killer, ServerPlayer victim, Contestant c, int run) {
+		double far = killer.level() == victim.level() ? killer.distanceTo(victim) : 0;
+		int points = 10;
+		String how = "";
+		if (victim.getY() < center.getY() - deathDepth + 2 && starts != null) {
+			points += 7;
+			how = "Over the edge";
+		}
+		if (run >= 3) {
+			points += 5;
+			how = "Ended a streak of " + run;
+		}
+		if (killer.getHealth() <= 5) {
+			points += 7;
+			how = "With " + hearts(killer.getHealth()) + " left";
+		}
+		if (far >= 18) {
+			points += 8 + (int) Math.min(10, (far - 18) / 4);
+			how = "From " + Math.round(far) + " blocks away";
+		}
+		if (!killer.onGround() && far < 6) points += 2;
+		replays.moment(killer.getUUID(), victim.getUUID(), points, how);
 	}
 
 	/** Fireworks over whoever won. They can't hurt anyone. */
@@ -2744,6 +2807,7 @@ public class Game {
 	/** Stop during the break between two rounds: the match is over, and everyone hears it. */
 	private void endMatchEarly(ServerPlayer by) {
 		List<Match.Stats> best = match.standings().stream().map(Map.Entry::getValue).toList();
+		forgetHighlight();
 		cancelMatch();
 		hud.clear();
 		title(Component.literal("Match over").withStyle(ChatFormatting.YELLOW), Component.literal(best.isEmpty() ? "" : best.getFirst().name + " was ahead").withStyle(ChatFormatting.GRAY), 50);
@@ -3070,6 +3134,7 @@ public class Game {
 				recap(c, player, killer, weapon);
 			}
 			shouts = creditKill(killer, c);
+			if (killer != player) moment(killer, player, c, run);
 			Contestant by = contestants.get(killer.getUUID());
 			if (by != null && !side(by).equals(side(c))) {
 				if (wasJuggernaut && fighting(by, killer)) crown(by);
@@ -3599,7 +3664,7 @@ public class Game {
 	/** For /watch: only someone who is watching anyway, and only someone who is playing. */
 	public String watch(ServerPlayer player, String name) {
 		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
-		ServerPlayer target = server.getPlayerList().getPlayerByName(name);
+		ServerPlayer target = find(name);
 		if (target == null || target == player || target.isSpectator()) return "Nobody called " + name + " is playing right now.";
 		if (target.level() != player.level() || target.distanceToSqr(player) > 64 * 64) player.teleportTo(target.level(), target.getX(), target.getY(), target.getZ(), java.util.Set.of(), player.getYRot(), player.getXRot(), true);
 		player.setCamera(target);
@@ -3951,6 +4016,10 @@ public class Game {
 				if (phase != Phase.FIGHT) return "That only works during a fight.";
 				if (!name.isEmpty()) return events.now(name);
 				events.list(player);
+			}
+			case "savelast" -> {
+				String said = replays.saveShown(player);
+				player.sendSystemMessage(Component.literal(said).withStyle(said.startsWith("Saved") ? ChatFormatting.GREEN : ChatFormatting.GRAY));
 			}
 			case "reset", "keep" -> {
 				if (!canReset()) return "There's nothing to put back.";
@@ -4441,7 +4510,7 @@ public class Game {
 
 	private void play() {
 		ghosts.tick();
-		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), contestants.keySet());
+		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
 			if (player != null) placeRespawned(player);
@@ -4466,6 +4535,13 @@ public class Game {
 			return;
 		}
 		owner.tick();
+		// Everything else waits while everyone looks at the best moment of the round.
+		if (replays.highlighting()) return;
+		if (showIn > 0) {
+			if (phase != Phase.ENDED) showIn = 0;
+			else if (--showIn == 0 && !replays.showHighlight()) highlightOver();
+			if (phase == Phase.ENDED) return;
+		}
 		if (recheckRematch) {
 			recheckRematch = false;
 			checkRematch(null);
@@ -4525,6 +4601,7 @@ public class Game {
 
 	private void reset(Runnable then) {
 		rematchOpen = false;
+		forgetHighlight();
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
 		night = null;
 		if (phase.running() && phase != Phase.LOBBY) endRound();

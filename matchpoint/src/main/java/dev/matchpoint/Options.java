@@ -558,6 +558,7 @@ public final class Options {
 		section("Fun with friends",
 			toggle("bets", "Bets", "Before the fight, everyone can guess who wins, by clicking a name in chat or with /bet. Who guessed right gets a shout-out."),
 			toggle("shoutOuts", "Shout-outs", "First blood, revenge kills, double and triple kills, and the best streak of the round in chat."),
+			toggle("highlights", "Play of the game", "After a round, everyone sees its best moment again, in slow motion and from the best side. Sneak to skip it."),
 			toggle("rematch", "Rematch vote", "After a round, everyone gets a Play again button in chat. Once everyone who plays has clicked it, the same game starts again.")),
 		new Section("Records in this world", List.of(new Special("records")))));
 
