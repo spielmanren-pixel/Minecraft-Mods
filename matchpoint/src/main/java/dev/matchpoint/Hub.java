@@ -63,6 +63,10 @@ final class Hub {
 				int at = i;
 				page.put(i + 1, tabbed(Chest.picture(icons[i], Chest.text(groups[i].label, ChatFormatting.AQUA), Chest.wrap(groups[i].about, ChatFormatting.GRAY)), tab == i), () -> tabs.put(p.getUUID(), at));
 			}
+			Ready surprise = Ready.find("surprise");
+			page.put(6, Chest.picture(surprise.icon(), Chest.text(surprise.label(), ChatFormatting.LIGHT_PURPLE), Chest.wrap(surprise.line() + ".", ChatFormatting.GRAY)), () -> choose(p, "surprise"));
+			boolean mix = Ready.current(settings(p)) == null || settings(p).tuned.containsKey("");
+			page.put(7, Chest.picture("crafting_table", Chest.text(mix ? "My own mix" : "Build my own", ChatFormatting.WHITE), Chest.wrap(mix ? "The game put together by hand, the way it was left." : "Start with nothing chosen, and put a game together page by page.", ChatFormatting.GRAY)), () -> choose(p, ""));
 			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), lines(Chest.wrap("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.", ChatFormatting.GRAY), Component.empty(), hint("Click to choose how many games")))), () -> {
 				p.closeContainer();
 				menus.click(p, "night");
@@ -90,6 +94,12 @@ final class Hub {
 
 	private static ItemStack tabbed(ItemStack picture, boolean open) {
 		return open ? Chest.shining(picture) : picture;
+	}
+
+	private void choose(ServerPlayer p, String key) {
+		if (!may(p)) return;
+		menus.replace(p, Ready.pick(settings(p), key));
+		game(p);
 	}
 
 	/** Says so when someone may only start games. */
