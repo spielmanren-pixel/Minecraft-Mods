@@ -83,7 +83,10 @@ final class Contestant {
 	int longest;
 	/** When they last hit someone, or were hit. */
 	int busyAt = -1000;
-	int firsts, doubles, triples, close;
+	int firsts, doubles, triples, close, hits;
+	/** Blocks they ran, and where they were when that was last added up. */
+	double walked;
+	Vec3 walkedFrom;
 	final java.util.Map<String, Integer> weapons = new java.util.HashMap<>();
 	/** How much each player has hurt them since they last came back, for the recap when they go down. */
 	final java.util.Map<UUID, Float> takenFrom = new java.util.HashMap<>();

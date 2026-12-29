@@ -31,6 +31,17 @@ final class Displays {
 		return add(level, tag);
 	}
 
+	/** Other words on something that already hangs there. A new one would blink every time. */
+	static void say(Entity words, Component text) {
+		var values = words.getEntityData().getNonDefaultValues();
+		if (values != null) for (var value : values) if (value.value() instanceof Component) put(words, value, text);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> void put(Entity on, net.minecraft.network.syncher.SynchedEntityData.DataValue<T> value, Object now) {
+		on.getEntityData().set(new net.minecraft.network.syncher.EntityDataAccessor<T>(value.id(), value.serializer()), (T) now);
+	}
+
 	/** A block that isn't really there. The middle of its bottom is at this spot. */
 	static Entity block(ServerLevel level, Vec3 at, BlockState state, float size) {
 		CompoundTag tag = tag("block_display", at);

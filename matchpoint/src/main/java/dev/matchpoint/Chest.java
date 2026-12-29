@@ -69,6 +69,11 @@ final class Chest extends ChestMenu {
 		sendAllDataToRemote();
 	}
 
+	/** Whether they still have this very page open. */
+	static boolean shows(ServerPlayer p, Consumer<Chest> page) {
+		return page != null && p.containerMenu instanceof Chest open && open.page == page;
+	}
+
 	void draw() {
 		clicks.clear();
 		box.clearContent();

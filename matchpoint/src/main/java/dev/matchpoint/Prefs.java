@@ -21,6 +21,7 @@ final class Prefs {
 		TICK("Hit sound", "A soft tick when your sword or fist lands a hit.", "On", "Off"),
 		HEARTBEAT("Low health heartbeat", "A heartbeat when you're down to 3 hearts.", "On", "Off"),
 		TIPS("Tips and hints", "A tip each round, and warnings about hunger, arrows and things about to break.", "On", "Off"),
+		SUMMARY("Summary after a round", "The page with everyone's scores and awards. When it's off, it's one click in chat.", "On", "Off"),
 		TITLES("Big titles", "Numbers and words in the middle of your screen. The countdown always shows.", "On", "Off"),
 		KILL("My kill effect", "What everyone sees when you take someone out.", "Souls", "Sparks", "Hearts", "Confetti", "Notes", "Petals", "Embers", "Magic", "Snow", "Off"),
 		WIN("My win effect", "What everyone sees around you when you win.", "Fireworks", "Confetti", "Hearts", "Notes", "Petals", "Lightning", "Off");

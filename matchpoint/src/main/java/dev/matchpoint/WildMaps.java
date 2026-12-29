@@ -508,8 +508,8 @@ final class WildMaps extends Drawn {
 					int y = s.floor(p, q);
 					if (Math.hypot(p, q) < crater + 0.5) return;
 					String now = String.valueOf(s.get(p, y - 1, q));
+					if (s.toStart(p, q) < 5) return;
 					if (off <= wide) {
-						if (s.toStart(p, q) < 5) return;
 						s.set(p, y - 1, q, "lava");
 						s.set(p, y - 2, q, "magma_block");
 					} else if (!now.startsWith("lava")) s.set(p, y - 1, q, s.mostly("magma_block", 1, "obsidian", "basalt", "blackstone", "crying_obsidian"));

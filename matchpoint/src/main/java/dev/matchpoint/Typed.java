@@ -101,6 +101,7 @@ final class Typed {
 			g.tellRound(p);
 			return null;
 		});
+		word(Kind.KNOW, "summary", "?which", false, "How the last round went. Also match, all, copy, or a number for an earlier one.", (g, p, t) -> g.recaps.command(p, t));
 		word(Kind.KNOW, "who", null, false, "Everyone here and how they're doing.", (g, p, t) -> {
 			g.tellWho(p);
 			return null;
@@ -238,6 +239,12 @@ final class Typed {
 			case "stats" -> {
 				here.forEach(p -> fits.put(p.getPlainTextName(), p == player ? "Your own" : ""));
 				game.stats.board(Stats.Sort.LEVEL).stream().limit(40).forEach(l -> fits.putIfAbsent(l.name, "Level " + l.level()));
+			}
+			case "summary" -> {
+				fits.put("match", "The last match or game night, round by round");
+				fits.put("all", "Every round of this evening together");
+				fits.put("copy", "As text, to paste to your friends");
+				fits.put("2", "The round before the last one");
 			}
 			case "leaderboard" -> {
 				boolean hidden = game.online.hides(player.getStringUUID());

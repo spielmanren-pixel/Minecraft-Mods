@@ -202,8 +202,13 @@ final class BedWars extends Play {
 			if (wait == 0) wait = every() * 20;
 			wait = Math.min(wait, every() * 20);
 			if (--wait <= 0) {
-				wait = every() * 20;
-				int more = (int) Math.max(1, Math.round(1 / wait));
+				// What's left over counts for the next one, so it never falls behind.
+				double each = every() * 20;
+				int more = 0;
+				while (wait <= 0 && more < 64) {
+					wait += each;
+					more++;
+				}
 				if (have < most()) {
 					have = Math.min(most(), have + more);
 					show();
@@ -271,13 +276,11 @@ final class BedWars extends Play {
 		}
 
 		private void label() {
-			if (count != null) {
-				made.remove(count);
-				count.discard();
-			}
 			String tier = "I".repeat(tier());
-			count = keep(Displays.text(game.arenaLevel(), at.add(0, 3.2, 0), have >= most() ? Component.literal("Tier " + tier + "  full").withStyle(ChatFormatting.YELLOW)
-				: Component.literal("Tier " + tier + "  ").withStyle(ChatFormatting.YELLOW).append(Component.literal((int) Math.ceil(wait / 20) + "s").withStyle(ChatFormatting.RED)), 0.8f));
+			Component words = have >= most() ? Component.literal("Tier " + tier + "  full").withStyle(ChatFormatting.YELLOW)
+				: Component.literal("Tier " + tier + "  ").withStyle(ChatFormatting.YELLOW).append(Component.literal((int) Math.ceil(wait / 20) + "s").withStyle(ChatFormatting.RED));
+			if (count == null || count.isRemoved()) count = keep(Displays.text(game.arenaLevel(), at.add(0, 3.2, 0), words, 0.8f));
+			else Displays.say(count, words);
 		}
 	}
 
@@ -789,11 +792,10 @@ final class BedWars extends Play {
 			int n = count(p, s -> s.is(coin.item()));
 			if (n == 0) continue;
 			if (killer != null && killer.isAlive() && !killer.isSpectator()) {
-				give(killer, new ItemStack(coin.item(), Math.min(n, 64)));
-				if (n > 64) give(killer, new ItemStack(coin.item(), n - 64));
+				for (int left = n; left > 0; left -= 64) give(killer, new ItemStack(coin.item(), Math.min(left, 64)));
 				loot.append(Component.literal((any ? "  " : "") + "+" + coin.many(n)).withStyle(coin.color));
 				any = true;
-			} else if (!fell) p.spawnAtLocation(p.level(), new ItemStack(coin.item(), Math.min(n, 64)));
+			} else if (!fell) for (int left = n; left > 0; left -= 64) p.spawnAtLocation(p.level(), new ItemStack(coin.item(), Math.min(left, 64)));
 		}
 		if (any) killer.sendSystemMessage(loot);
 		p.closeContainer();
@@ -1086,12 +1088,15 @@ final class BedWars extends Play {
 				p.containerMenu.sendAllDataToRemote();
 				return true;
 			}
+			boolean box = Goals.marked(held, "tower");
+			// There's something in the way.
+			if ((held.is(Items.TNT) || box) && !at.canPlace()) return true;
 			if (held.is(Items.TNT)) {
 				light(c, p, spot);
 				held.shrink(1);
 				return true;
 			}
-			if (Goals.marked(held, "tower")) {
+			if (box) {
 				tower(c, p, spot);
 				held.shrink(1);
 				return true;
@@ -1214,7 +1219,8 @@ final class BedWars extends Play {
 				}
 				case "bug" -> {
 					if (met[0] != null && by != null) met[0].hurtServer(level, level.damageSources().thrown(by, by), 1);
-					helper(f.by, EntityTypes.SILVERFISH, to, 15, "Bedbug");
+					// That one hit may have ended it.
+					if (game.phase() == Phase.FIGHT) helper(f.by, EntityTypes.SILVERFISH, to, 15, "Bedbug");
 				}
 				default -> {
 				}
@@ -1297,7 +1303,7 @@ final class BedWars extends Play {
 		for (BlockPos pos : gone) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 		ServerPlayer from = by == null ? null : game.player(by);
 		game.eachFighter((c, p) -> {
-			if (!p.isAlive()) return;
+			if (!p.isAlive() || game.phase() != Phase.FIGHT) return;
 			Vec3 body = p.position().add(0, 0.9, 0), way = body.subtract(at);
 			double far = way.length();
 			if (far > reach) return;

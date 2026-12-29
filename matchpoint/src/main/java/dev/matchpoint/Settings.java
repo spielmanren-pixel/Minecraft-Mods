@@ -32,6 +32,29 @@ public class Settings {
 		}
 	}
 
+	public enum Summary implements Named {
+		OPEN("Opens by itself", "Everyone sees it once the round is over and the best moment has been shown. It closes by itself too."),
+		CHAT("A button in chat", "It's one click away, and never in the way."),
+		OFF("Off", "There is none.");
+
+		public final String label, help;
+
+		Summary(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
 	public enum GatherMode implements Named {
 		TIMER("Timer", "Everyone grabs as much as they can before time runs out."),
 		ITEM_LIMIT("Item limit", "Everyone picks a set number of items. Starts once everyone is ready."),
@@ -1185,6 +1208,22 @@ public class Settings {
 	public boolean rematch = true;
 	/** After a round, everyone sees its best moment again, in slow motion. */
 	public boolean highlights = true;
+	/** What happens with the summary after a round, and after a match. */
+	public Summary roundSummary = Summary.OPEN;
+	public Summary matchSummary = Summary.OPEN;
+	/** Seconds until one that opened by itself closes again. 0 to stay. */
+	public int summarySeconds = 25;
+	/** What's on them, in this order. */
+	public List<Recap.Part> roundParts = new ArrayList<>(Recap.ROUND);
+	public List<Recap.Part> matchParts = new ArrayList<>(Recap.MATCH);
+	/** The numbers in everyone's line, in this order. */
+	public List<Recap.Column> summaryColumns = new ArrayList<>(Recap.COLUMNS);
+	/** The most awards there are, whether some of them are jokes, and whether everyone gets one. */
+	public int summaryAwards = 6;
+	public boolean sillyAwards = true;
+	public boolean awardForAll = true;
+	/** How everyone did, in chat too. */
+	public boolean resultsInChat = true;
 	/** The ready-made game these settings came from, or nothing. */
 	public String game = "";
 	/** What was changed about every ready-made game, so each comes back the way it was left. */
@@ -1363,9 +1402,38 @@ public class Settings {
 		starred.removeIf(k -> k == null || Ready.find(k) == null);
 		if (Ready.find(game) == null) game = "";
 		if (teams == 1) teams = 0;
+		roundParts = once(roundParts, Recap.ROUND);
+		matchParts = once(matchParts, Recap.MATCH);
+		summaryColumns = once(summaryColumns, Recap.COLUMNS);
+		roundParts.removeIf(p -> !p.fits(false));
 		Options.clamp(this);
 		if (needsTimeLimit() && fightMinutes == 0) fightMinutes = goal.minutes > 0 ? goal.minutes : 5;
 		return this;
+	}
+
+	/** Each thing once, without what this version doesn't know. */
+	private static <T> List<T> once(List<T> list, List<T> start) {
+		return new ArrayList<>(new LinkedHashSet<>(list == null ? start : list.stream().filter(Objects::nonNull).toList()));
+	}
+
+	/** Whether the summaries come and look the same with these. */
+	public boolean sameSummaries(Settings s) {
+		return roundSummary == s.roundSummary && matchSummary == s.matchSummary && summarySeconds == s.summarySeconds && roundParts.equals(s.roundParts) && matchParts.equals(s.matchParts) && summaryColumns.equals(s.summaryColumns)
+			&& summaryAwards == s.summaryAwards && sillyAwards == s.sillyAwards && awardForAll == s.awardForAll;
+	}
+
+	/** Takes over how the summaries look. */
+	void summariesFrom(Settings s) {
+		roundSummary = s.roundSummary;
+		matchSummary = s.matchSummary;
+		summarySeconds = s.summarySeconds;
+		roundParts = s.roundParts;
+		matchParts = s.matchParts;
+		summaryColumns = s.summaryColumns;
+		summaryAwards = s.summaryAwards;
+		sillyAwards = s.sillyAwards;
+		awardForAll = s.awardForAll;
+		resultsInChat = s.resultsInChat;
 	}
 
 	/** Would never end without a time limit. */

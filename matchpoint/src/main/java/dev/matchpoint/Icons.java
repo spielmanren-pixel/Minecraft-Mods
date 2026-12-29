@@ -20,7 +20,7 @@ public final class Icons {
 	static {
 		options("filled_map", "map", "voteMaps", "bedTheme");
 		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance", "flashCount");
-		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
+		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
 			"siegeBreak", "hideSeconds", "colorSeconds", "lavaSeconds", "fuseSeconds", "gemSeconds", "killEffectSeconds", "flashSeconds", "supplyMinutes", "waveMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
 		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout", "lootChests", "lootRefill");
 		options("iron_chestplate", "starterGear", "starterItems", "armsArmor", "autoArmor", "afterDying");
@@ -29,7 +29,10 @@ public final class Icons {
 		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagOutline", "boardTeams");
 		options("bookshelf", "matchMode", "winBy");
 		options("gold_ingot", "matchTarget", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
-		options("nether_star", "heroes", "highlights");
+		options("nether_star", "heroes", "highlights", "summaryAwards");
+		options("paper", "roundSummary", "resultsInChat");
+		options("golden_helmet", "matchSummary");
+		options("cookie", "awardForAll", "sillyAwards");
 		options("diamond_sword", "combat", "meleePercent", "noCooldown", "pvp", "useDamageHandicaps", "juggernautDamage", "weapons", "killsPerWeapon", "hitInfo", "hitSound");
 		options("bow", "arrowPercent", "headshots");
 		options("shield", "shields", "safeSeconds", "graceSeconds", "safeTimer");

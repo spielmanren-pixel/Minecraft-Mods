@@ -471,6 +471,25 @@ public final class Peek {
 		((Chest) p.containerMenu).clicked(slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
 	}
 
+	/** Whether the summary opens by itself after a round, for everyone who's here. */
+	public static void summaries(net.minecraft.server.MinecraftServer server, boolean on) {
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) summaries(p, on);
+	}
+
+	public static void summaries(ServerPlayer p, boolean on) {
+		Matchpoint.game().prefs.set(p.getUUID(), Prefs.Pref.SUMMARY, on ? "On" : "Off");
+	}
+
+	public static void arrange(ServerPlayer p, boolean whole) {
+		Matchpoint.game().recaps.arrange(p, whole);
+	}
+
+	/** Who's on a team without anyone else. */
+	public static String alone() {
+		var all = Matchpoint.game().contestants.values();
+		return all.stream().filter(c -> all.stream().filter(o -> o.team == c.team).count() == 1).findFirst().orElseThrow().name;
+	}
+
 	public static Stats.Line stats(String name) {
 		return Matchpoint.game().stats.named(name);
 	}

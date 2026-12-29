@@ -51,6 +51,18 @@ public final class Net {
 		}
 	}
 
+	/** How a round or a match went. See {@link RecapInfo}. Empty to close it. */
+	public record RecapMessage(String json) implements CustomPacketPayload {
+		public static final Type<RecapMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("matchpoint", "recap"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, RecapMessage> CODEC = StreamCodec.composite(
+			ByteBufCodecs.stringUtf8(MAX_TEXT), RecapMessage::json, RecapMessage::new);
+
+		@Override
+		public Type<RecapMessage> type() {
+			return TYPE;
+		}
+	}
+
 	/** Game to panel. See {@link State}. */
 	public record StateMessage(String json) implements CustomPacketPayload {
 		public static final Type<StateMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("matchpoint", "state"));

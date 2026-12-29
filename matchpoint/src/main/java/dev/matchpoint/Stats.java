@@ -324,8 +324,15 @@ public final class Stats {
 
 	// Counting
 
+	/** What the last round added to everyone's level, and what they had before. */
+	final Map<String, int[]> earned = new HashMap<>();
+	/** The badges and levels that came with it, in words. */
+	final List<String> news = new ArrayList<>();
+
 	/** A round is over: adds everything that happened to everyone's lifetime, and saves it. */
 	void round(Game game, Collection<Contestant> all, Predicate<Contestant> won) {
+		earned.clear();
+		news.clear();
 		if (all.isEmpty()) return;
 		String goal = game.settings.goal.name(), map = game.settings.map == ArenaMap.MY_WORLD || game.settings.goal.arena != null ? null : game.settings.map.name();
 		int seconds = game.clock / 20;
@@ -336,6 +343,7 @@ public final class Stats {
 			int level = l.level();
 			int[] tiers = tiers(l);
 			int lasted = c.outAt >= 0 ? c.outAt / 20 : seconds, worth = worth(c, yes, seconds);
+			earned.put(l.id, new int[] {l.xp, worth});
 			l.xp += worth;
 			l.rounds++;
 			l.seconds += seconds;
@@ -367,6 +375,7 @@ public final class Stats {
 			}
 			played.add(new Online.Played(l.id, l.name, yes, worth, c, seconds));
 			ServerPlayer p = game.server.getPlayerList().getPlayer(c.id);
+			if (l.level() > level) news.add(l.name + " is level " + l.level() + " now" + (titleAt(l.level()).equals(titleAt(level)) ? "" : ", and a " + l.title().toLowerCase(java.util.Locale.ROOT)));
 			if (l.level() > level && p != null) {
 				p.sendSystemMessage(Component.literal("Level " + l.level() + "!  ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal(titleAt(l.level()).equals(titleAt(level)) ? "" : "You're a " + l.title().toLowerCase(java.util.Locale.ROOT) + " now. ").withStyle(st -> st.withBold(false)))
 					.append(Component.literal("[Your stats]").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp stats")))));
@@ -388,13 +397,14 @@ public final class Stats {
 	}
 
 	/** Tells everyone about each badge that wasn't there before. */
-	private static void badges(Game game, Line l, int[] before) {
+	private void badges(Game game, Line l, int[] before) {
 		for (int i = 0; i < before.length; i++) {
 			Badge badge = BADGES.get(i);
 			int tier = badge.tier(l);
 			if (tier <= before[i]) continue;
 			ChatFormatting color = tier == 3 ? ChatFormatting.GOLD : tier == 2 ? ChatFormatting.WHITE : ChatFormatting.RED;
 			String how = badge.text(tier == 3 ? badge.gold : tier == 2 ? badge.silver : badge.bronze);
+			news.add(l.name + " earned a badge: " + badge.name + " (" + tierName(tier) + ")");
 			game.broadcast(Component.literal("\u2605 ").withStyle(color).append(Component.literal(l.name).withStyle(ChatFormatting.WHITE)).append(Component.literal(" earned a badge: ").withStyle(ChatFormatting.GRAY))
 				.append(Component.literal(badge.name + " (" + tierName(tier) + ")").withStyle(st -> st.withColor(color).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how))))));
 		}

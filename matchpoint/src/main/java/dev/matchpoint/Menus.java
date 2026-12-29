@@ -165,6 +165,7 @@ public class Menus {
 
 	/** The owner's panel sent its settings. */
 	void sync(ServerPlayer owner, Settings settings) {
+		game.recaps.arranged(shared, settings);
 		shared = settings;
 		sharedChanged = true;
 		syncedBy = owner.getUUID();
@@ -239,6 +240,7 @@ public class Menus {
 			save();
 			return;
 		}
+		game.recaps.arranged(shared, after);
 		shared = after;
 		sharedChanged = true;
 		if (Settings.OWNER_ONLY.stream().anyMatch(changes::has)) tellFriends();
@@ -425,6 +427,10 @@ public class Menus {
 		switch (parts[0]) {
 			case "close" -> close(player);
 			case "preview" -> open(player, true);
+			case "arrange" -> {
+				if (mayChange(player)) game.recaps.arrange(player, false);
+				else main(player, "You can start games, but not change the settings.");
+			}
 			case "back" -> open(player, false);
 			case "replay" -> {
 				if (game.mayControl(player)) game.replays.open(player, null);
@@ -854,6 +860,10 @@ public class Menus {
 				game.openStats(player, what.equals("top") ? "" : player.getStringUUID(), what.equals("top") ? "" : "you");
 				return;
 			}
+			case "summary" -> {
+				message = game.recaps.open(player, Recaps.ROUND, 0, false);
+				if (message == null) return;
+			}
 			case "records", "commands", "round", "who", "twists", "how" -> {
 				switch (what) {
 					case "records" -> game.tellRecords(player);
@@ -922,7 +932,7 @@ public class Menus {
 
 	/** What friends can see of a section. Some things only make sense in the owner's panel. */
 	private static List<Option> options(Section section, Settings settings) {
-		return section.shown(settings).stream().filter(o -> !(o instanceof Options.Special) || Set.of("loadout", "players", "handicaps", "items", "twists", "access", "powers", "replays", "seeMenu").contains(o.key)).toList();
+		return section.shown(settings).stream().filter(o -> !(o instanceof Options.Special) || Set.of("loadout", "players", "handicaps", "items", "twists", "access", "powers", "replays", "seeMenu", "summary").contains(o.key)).toList();
 	}
 
 	private static String contents(Page page, Settings settings) {
@@ -1023,6 +1033,7 @@ public class Menus {
 			}
 			case "powers" -> actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Everyone here, and what you can do to them, for them and with the world.", BUTTON, "save:" + p + ":powers"));
 			case "replays" -> actions.add(action("Replays...", "Watch the last match again, or one you saved.", "save:" + p + ":replay"));
+			case "summary" -> actions.add(action("What the summaries show...", "Which parts and numbers are on them, and in which order.", "save:" + p + ":arrange"));
 			case "seeMenu" -> actions.add(action("See their menu", "What friends get when they open the menu.", "save:" + p + ":preview"));
 			case "loadout" -> {
 				List<String> choices = loadoutChoices(settings);

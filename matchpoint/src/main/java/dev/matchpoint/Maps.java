@@ -39,6 +39,10 @@ final class Maps {
 			s.around(at[0], at[1], -1, 1.5, (x, z, d) -> {
 				for (int y = 0; y < 3; y++) if (!s.solid(x, y, z) || d == 0) s.clear(x, y, z);
 			});
+			// And nothing hot under their feet.
+			s.around(at[0], at[1], -1, 2.5, (x, z, d) -> {
+				for (int y = -1; y < 2; y++) if (String.valueOf(s.get(x, y, z)).matches("(magma_block|.*campfire|fire|cactus|sweet_berry).*")) s.set(x, y, z, "blackstone");
+			});
 		}
 		s.fence(s.bottom);
 		s.base();

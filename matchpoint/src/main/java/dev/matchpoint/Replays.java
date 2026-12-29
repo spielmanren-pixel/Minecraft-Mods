@@ -519,6 +519,15 @@ public final class Replays {
 		return round != null && !round.moments.isEmpty() && last != null && last.length - round.fight >= 100;
 	}
 
+	/** Whose moment that was and what they did, once the round is over. Null when nothing stood out. */
+	String[] bestMoment() {
+		if (last == null || last.rounds.isEmpty() || last.rounds.getLast().end < 0 || last.rounds.getLast().moments.isEmpty()) return null;
+		Highlight.Clip clip = Highlight.best(last, last.rounds.size() - 1);
+		if (clip == null) return null;
+		Contestant star = game.contestants.get(clip.star());
+		return star == null ? null : new String[] {star.name, clip.what()};
+	}
+
 	/** Shows everyone the best moment of the round, in slow motion. Gives back whether there is one. */
 	boolean showHighlight() {
 		if (playing != null || last == null || round == null || round.end < 0 || last.rounds.isEmpty() || last.rounds.getLast() != round) return false;

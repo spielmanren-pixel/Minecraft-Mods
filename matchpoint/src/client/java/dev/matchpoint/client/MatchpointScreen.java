@@ -612,6 +612,10 @@ public class MatchpointScreen extends Screen {
 			case "seeMenu" -> addSeeMenu(rows);
 			case "gear" -> addGear(rows);
 			case "powers" -> addPowers(rows);
+			case "summary" -> {
+				rows.add(new Cell.Pick("What the summaries show", "comparator", column, s().roundParts.size() + " after a round, " + s().matchParts.size() + " after a match", !s().sameSummaries(new Settings()), () -> minecraft.gui.setScreen(new SummaryEditor(this, false, null, null)), null).tip("Choose every part of both summaries and the order they're in, and which numbers everyone gets."));
+				rows.add(new Cell.Pick("The last summary", "paper", column, "Look at it again", false, () -> MatchpointClient.send("recap", "round"), null).tip("How the last round went, and the ones before it. Also with /mp summary."));
+			}
 			case "replays" -> rows.wide(Flat.builder(Component.literal("Watch the last match, or a saved one..."), b -> {
 				close();
 				MatchpointClient.send("replay", "");

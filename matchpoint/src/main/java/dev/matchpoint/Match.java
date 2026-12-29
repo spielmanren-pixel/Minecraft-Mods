@@ -67,6 +67,17 @@ class Match {
 		};
 	}
 
+	/** What the score is counted in. */
+	String unit() {
+		return switch (rules.winBy) {
+			case WINS -> "wins";
+			case KILLS -> "kills";
+			case POINTS -> "points";
+			case SURVIVAL -> "seconds";
+			case DAMAGE -> "hearts";
+		};
+	}
+
 	String scoreText(int score) {
 		return switch (rules.winBy) {
 			case WINS -> score + (score == 1 ? " win" : " wins");

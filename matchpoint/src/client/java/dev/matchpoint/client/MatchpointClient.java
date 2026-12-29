@@ -56,6 +56,11 @@ public class MatchpointClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> receive(Settings.GSON.fromJson(message.json(), State.class)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> receiveStats(message.json()));
+		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> {
+			// Nothing on it means that the next round begins.
+			if (message.json().isEmpty()) SummaryScreen.over();
+			else SummaryScreen.show(Settings.GSON.fromJson(message.json(), dev.matchpoint.RecapInfo.class));
+		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			StatsTab.forget();
 			state = new State();

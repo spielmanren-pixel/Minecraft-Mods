@@ -70,6 +70,8 @@ public final class TestWorld {
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
 		CHANNELS.put(name, new EmbeddedChannel(connection));
 		server.getPlayerList().placeNewPlayer(connection, player, cookie);
+		// A summary that opens after a round would lie over what the other tests look at.
+		dev.matchpoint.Peek.summaries(server, false);
 		return player;
 	}
 

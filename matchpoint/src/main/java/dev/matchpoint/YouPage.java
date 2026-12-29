@@ -136,6 +136,7 @@ final class YouPage {
 		page.put(45, back(menus.mayOpen(p) ? "Back" : "Close"), () -> menus.click(p, menus.mayOpen(p) ? "main" : "close"));
 		page.put(47, Chest.picture("golden_helmet", Chest.text("My stats...", ChatFormatting.GOLD), Chest.wrap("Your level, badges and everything you ever did. /mp stats does it too.", ChatFormatting.GRAY)), does(p, "stats"));
 		page.put(48, Chest.picture("ender_eye", Chest.text("Leaderboards...", ChatFormatting.GOLD), Chest.wrap("The best here, and the best in the world. /mp top does it too.", ChatFormatting.GRAY)), does(p, "top"));
+		if (game.recaps.any()) page.put(49, Chest.picture("paper", Chest.text("The last round...", ChatFormatting.AQUA), Chest.wrap("Everyone's scores, awards and how it went, and the rounds before it. /mp summary does it too.", ChatFormatting.GRAY)), does(p, "summary"));
 		page.put(50, Chest.picture("knowledge_book", Chest.text("Look something up...", ChatFormatting.AQUA), Chest.wrap("This round, who's here, the twists, records and every command.", ChatFormatting.GRAY)), does(p, "info"));
 		page.put(51, Chest.picture("comparator", Chest.text("My settings...", ChatFormatting.AQUA), Chest.wrap("Sounds, hints and your own kill effect. Only for you.", ChatFormatting.GRAY)), does(p, "prefs"));
 	}
@@ -178,7 +179,7 @@ final class YouPage {
 			if (running || game.phase() == Phase.ENDED || game.isBetweenRounds()) {
 				List<Component> scores = new ArrayList<>();
 				game.byScore().limit(10).forEach(c -> scores.add(Component.literal(c.name + "  ").withStyle(c.id.equals(p.getUUID()) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal(c.kills + (c.kills == 1 ? " kill" : " kills") + (c.lives <= 0 && running ? ", out" : "")).withStyle(ChatFormatting.GRAY))));
-				all.add("iron_sword", Chest.text(running ? "This round so far" : "The last round", ChatFormatting.AQUA), more(scores), does(p, "round"));
+				all.add("iron_sword", Chest.text(running ? "This round so far" : "The last round", ChatFormatting.AQUA), more(scores), does(p, running ? "round" : "summary"));
 			}
 			if (running && !game.twistsThisRound().isEmpty()) all.add("nether_star", Chest.text("This round's twists", ChatFormatting.AQUA), more(Chest.wrap(game.twistsThisRound(), ChatFormatting.LIGHT_PURPLE)), does(p, "twists"));
 			List<Component> here = new ArrayList<>();
@@ -208,6 +209,7 @@ final class YouPage {
 			case TICK -> "bell";
 			case HEARTBEAT -> "red_dye";
 			case TIPS -> "book";
+			case SUMMARY -> "paper";
 			case TITLES -> "name_tag";
 			case KILL -> "soul_lantern";
 			case WIN -> "firework_rocket";

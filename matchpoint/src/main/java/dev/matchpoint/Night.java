@@ -310,14 +310,19 @@ final class Night {
 		}
 		ServerLevel level = game.arenaLevel();
 		if (!java.util.Arrays.equals(seen, counts)) {
-			for (Entity e : labels) Displays.remove(e);
-			labels.clear();
+			boolean there = labels.size() == offered.size() && labels.stream().allMatch(e -> e != null && !e.isRemoved());
+			if (!there) {
+				for (Entity e : labels) Displays.remove(e);
+				labels.clear();
+			}
 			for (int i = 0; i < offered.size(); i++) {
 				Idea idea = offered.get(i);
 				int on = seen[i];
-				labels.add(Displays.text(level, at(PADS[i], 3), Component.literal(idea.name).withStyle(COLORS.get(i), ChatFormatting.BOLD)
+				Component words = Component.literal(idea.name).withStyle(COLORS.get(i), ChatFormatting.BOLD)
 					.append(Component.literal("\n" + idea.about).withStyle(s -> s.withColor(ChatFormatting.WHITE).withBold(false)))
-					.append(Component.literal("\n" + (on == 0 ? "Nobody yet" : on == 1 ? "1 player" : on + " players")).withStyle(s -> s.withColor(on == 0 ? ChatFormatting.DARK_GRAY : ChatFormatting.GOLD).withBold(false))), 1));
+					.append(Component.literal("\n" + (on == 0 ? "Nobody yet" : on == 1 ? "1 player" : on + " players")).withStyle(s -> s.withColor(on == 0 ? ChatFormatting.DARK_GRAY : ChatFormatting.GOLD).withBold(false)));
+				if (there) Displays.say(labels.get(i), words);
+				else labels.add(Displays.text(level, at(PADS[i], 3), words, 1));
 			}
 			if (counts[0] >= 0 && java.util.Arrays.stream(seen).sum() > java.util.Arrays.stream(counts).sum()) game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f);
 			counts = seen;
@@ -383,6 +388,7 @@ final class Night {
 		s.handicaps.putAll(chosen.handicaps);
 		s.useDamageHandicaps = chosen.useDamageHandicaps;
 		s.damageHandicaps.putAll(chosen.damageHandicaps);
+		s.summariesFrom(chosen);
 		idea.how.accept(s);
 		s.teams = s.teamCount();
 		return s;
@@ -435,6 +441,7 @@ final class Night {
 	private void crown(ServerLevel level) {
 		List<UUID> best = best();
 		String champion = best.isEmpty() ? null : names.getOrDefault(best.getFirst(), "?");
+		game.recaps.night(champion);
 		shown.add(Displays.text(level, Vec3.atBottomCenterOf(island).add(0, 6.5, 0), Component.literal(champion == null ? "Good night!" : champion).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
 			.append(Component.literal(champion == null ? "" : "\nwins the night").withStyle(s -> s.withColor(ChatFormatting.WHITE).withBold(false))), 2.4f));
 		for (int i = 0; i < Math.min(3, best.size()); i++) {
@@ -492,6 +499,16 @@ final class Night {
 	String line() {
 		List<UUID> best = best();
 		return "Game Night, " + (finale ? "the end" : "game " + Math.min(games, Math.max(1, game.phase() == Phase.LOBBY ? number + 1 : number)) + " of " + games) + (best.isEmpty() ? "" : ", " + names.getOrDefault(best.getFirst(), "?") + " leads with " + stars.get(best.getFirst()) + (stars.get(best.getFirst()) == 1 ? " star" : " stars"));
+	}
+
+	/** What the owner had set before the night began. */
+	Settings chosen() {
+		return chosen;
+	}
+
+	/** Such as "Game 2 of 5". */
+	String label() {
+		return "Game " + Math.max(1, number) + " of " + games;
 	}
 
 	int stars(UUID id) {
