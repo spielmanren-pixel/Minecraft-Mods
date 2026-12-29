@@ -1191,7 +1191,8 @@ public class Game {
 			prepareFighter(c, player);
 			// Anyone who starts with more or fewer hearts than the rest hears it, so it's no surprise mid-fight.
 			int hearts = startingHearts(c);
-			if (hearts != settings.hearts && c.help == 0) player.sendSystemMessage(Component.literal("You start with " + hearts + (hearts == 1 ? " heart" : " hearts") + " this round, the others with " + settings.hearts + ".").withStyle(ChatFormatting.LIGHT_PURPLE));
+			int usual = Math.max(1, twists.startingHearts(settings.hearts));
+			if (hearts != usual && c.help == 0) player.sendSystemMessage(Component.literal("You start with " + hearts + (hearts == 1 ? " heart" : " hearts") + " this round, the others with " + usual + ".").withStyle(ChatFormatting.LIGHT_PURPLE));
 			if (c.help > 0) player.sendSystemMessage(Component.literal("You're behind, so you get " + switch (settings.underdogHelp) {
 				case HEARTS -> c.help + (c.help == 1 ? " extra heart" : " extra hearts");
 				case SPEED -> c.help + "% more speed";
@@ -2335,7 +2336,14 @@ public class Game {
 				}
 			}
 		}
+		// Someone on a run of kills going down is worth a line.
+		if (c.streak >= 3 && settings.shoutOuts && player.getKillCredit() instanceof ServerPlayer ender && ender != player) broadcast(Component.literal(ender.getPlainTextName() + " ended " + c.name + "'s streak of " + c.streak + "!").withStyle(ChatFormatting.GOLD));
 		c.streak = 0;
+		if (settings.usesLives() && c.lives == 1) {
+			player.connection.send(new ClientboundSetTitlesAnimationPacket(0, 40, 10));
+			player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("One more and you're out").withStyle(ChatFormatting.GRAY)));
+			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Last life!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+		}
 		// Everyone who helped in the last 10 seconds, apart from whoever got the kill, gets an assist.
 		UUID gotIt = player.getKillCredit() instanceof ServerPlayer k ? k.getUUID() : null;
 		c.hurtBy.forEach((who, when) -> {
@@ -2366,6 +2374,9 @@ public class Game {
 				.withHoverEvent(how == null ? null : new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how)))) : Component.empty()));
 			long left = contestants.values().stream().filter(o -> o.lives > 0).count();
 			player.sendSystemMessage(Component.literal("You're out. You can fly around and watch the rest" + (left > 1 ? ", " + left + " are still in." : ".")).withStyle(ChatFormatting.GRAY));
+			// Everyone for themselves: where they ended up, right away.
+			if (settings.teams == 0 && c.camp == null && contestants.size() >= 3 && left >= 1 && (settings.goal == Settings.Goal.LAST_STANDING || settings.goal == Settings.Goal.RANDOM))
+				flash(player, Component.literal("You came " + ordinal((int) left + 1) + " of " + contestants.size()).withStyle(ChatFormatting.GOLD));
 			if (settings.followKiller && player.getKillCredit() instanceof ServerPlayer killer && killer != player) follow.put(c.id, new Follow(killer.getUUID(), clock + 30));
 			offerWatching(player);
 			if (c.king) broadcast(Component.literal("The " + TEAM_NAMES.get(c.team) + " king has fallen! Their team won't come back any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
@@ -2968,6 +2979,11 @@ public class Game {
 		else if (settings.afterDying == Settings.AfterDying.DROP) itemRules.giveStarterGear(player);
 		giveTracker(player);
 		c.safeUntil = clock + settings.safeSeconds * 20;
+		// A clear sign they're back in, and how many tries are left.
+		player.connection.send(new ClientboundSetTitlesAnimationPacket(0, 25, 10));
+		player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(settings.usesLives() ? c.lives + (c.lives == 1 ? " life left" : " lives left") : "Go get them").withStyle(c.lives == 1 && settings.usesLives() ? ChatFormatting.RED : ChatFormatting.GRAY)));
+		player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("You're back!").withStyle(ChatFormatting.GREEN)));
+		soundFor(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
 		if (paused) pausedAt.put(c.id, at.spot);
 		if (suddenDeath) reveal(player);
 	}
