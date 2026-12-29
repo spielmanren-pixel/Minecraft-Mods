@@ -334,6 +334,66 @@ public final class Peek {
 		return Matchpoint.game().replays.puppets();
 	}
 
+	/** Whether the replay is on everyone's screen, with everyone on it. */
+	public static boolean replayStarted() {
+		Playback now = Matchpoint.game().replays.now();
+		return now != null && now.started && (now instanceof Highlight || now.cast.count() > 0);
+	}
+
+	public static boolean replayPaused() {
+		return Matchpoint.game().replays.now().paused;
+	}
+
+	/** Chunks that are copies, how many of them go as a whole, and blocks that are different. */
+	public static int[] stage() {
+		return Matchpoint.game().replays.now().stage.size();
+	}
+
+	private static List<net.minecraft.core.BlockPos> lastStage = List.of();
+
+	/** Some places that were ever different in the replay, with what should be there now. */
+	public static Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> replayBlocks(int count) {
+		Stage stage = Matchpoint.game().replays.now().stage;
+		Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> all = new java.util.HashMap<>();
+		for (net.minecraft.core.BlockPos at : stage.some(count)) all.put(at, stage.at(at));
+		lastStage = List.copyOf(all.keySet());
+		return all;
+	}
+
+	public static List<net.minecraft.core.BlockPos> lastStage() {
+		return lastStage;
+	}
+
+	/** Everyone who can be seen in the replay, by their id in the game, and where they are. */
+	public static Map<Integer, net.minecraft.world.phys.Vec3> dolls() {
+		Playback now = Matchpoint.game().replays.now();
+		Map<Integer, net.minecraft.world.phys.Vec3> all = new java.util.HashMap<>();
+		for (java.util.UUID id : now.cast.here()) all.put(now.cast.doll(id).getId(), now.cast.doll(id).position());
+		return all;
+	}
+
+	public static int doll(String name) {
+		Playback now = Matchpoint.game().replays.now();
+		for (java.util.UUID id : now.round().tracks.keySet()) if (now.rec.nameOf(id).equals(name)) return now.cast.doll(id).getId();
+		throw new AssertionError("No " + name);
+	}
+
+	public static String look(ServerPlayer p, String how) {
+		return Matchpoint.game().replays.look(p, how);
+	}
+
+	public static String camera(String name) {
+		return Matchpoint.game().replays.now().viewOf(Matchpoint.game().server.getPlayerList().getPlayer(name)).kind().name();
+	}
+
+	public static void openReplay(ServerPlayer p) {
+		Matchpoint.game().replays.open(p, null);
+	}
+
+	public static List<String> savedReplays() {
+		return Matchpoint.game().replays.saved();
+	}
+
 	/** A click on the replay controls, as the owner. */
 	public static void replay(net.minecraft.server.level.ServerPlayer owner, String what) {
 		Matchpoint.game().replays.click(owner, ("replay:" + what).split(":"));

@@ -148,11 +148,7 @@ final class Typed {
 		word(Kind.OWNER, "event", "?name", false, "Make something happen in the fight. On its own it lists what can.", (g, p, t) -> g.ownerCommand(p, "event", t));
 		word(Kind.OWNER, "putin", "player", false, "Put someone in the round that's going.", (g, p, t) -> g.ownerCommand(p, "putin", t));
 		word(Kind.OWNER, "powers", "?player", false, "Your powers, or straight to one player's page.", (g, p, t) -> g.openPowers(p, t.isEmpty() ? null : t));
-		word(Kind.OWNER, "replay", null, true, "Watch the last match again.", (g, p, t) -> {
-			if (!g.mayControl(p)) return "Only the owner can show replays.";
-			g.replays.open(p, null);
-			return null;
-		});
+		word(Kind.OWNER, "replay", "?what", true, "Watch the last match again, or a saved one. Also /replay best, pause, slower, faster, back, forward and stop.", (g, p, t) -> g.mayControl(p) ? g.replays.command(p, t) : "Only the owner can show replays.");
 	}
 
 	private static int number(String text) {

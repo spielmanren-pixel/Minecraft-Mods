@@ -61,17 +61,20 @@ public class MatchpointClient implements ClientModInitializer {
 			synced = null;
 			friendView = null;
 			friendSent = null;
+			ReplayHud.info = null;
 		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		KeyMappingHelper.registerKeyMapping(YOU);
 		KeyMappingHelper.registerKeyMapping(NEXT);
 		KeyMappingHelper.registerKeyMapping(READY);
+		ReplayHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {
 				if (client.gui.screen() != null) continue;
 				// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
-				// During a replay the key gives the owner its controls.
-				if (state.allowed && state.replaying) send("replay", "");
+				// During a replay the key opens its controls, or for friends their own camera.
+				if (ReplayHud.info != null) client.gui.setScreen(new ReplayScreen());
+				else if (state.allowed && state.replaying) send("replay", "");
 				else if (state.allowed || friendMode()) client.gui.setScreen(new MatchpointScreen(null));
 				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("Matchpoint isn't on this server, so there's no menu here.").withStyle(ChatFormatting.GRAY));
 				else {
@@ -89,6 +92,7 @@ public class MatchpointClient implements ClientModInitializer {
 			while (NEXT.consumeClick()) {
 				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
 			}
+			ReplayHud.tick(client);
 			Sure.tick();
 			if (++ticks % 20 == 0) {
 				sync();

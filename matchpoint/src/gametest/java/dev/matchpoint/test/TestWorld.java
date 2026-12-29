@@ -103,6 +103,10 @@ public final class TestWorld {
 		});
 	}
 
+	static boolean shows(ClientGameTestContext context, String label) {
+		return context.computeOnClient(c -> find(c.gui.screen(), label) != null);
+	}
+
 	/** Clicks a button inside the scrolling page. */
 	static void click(ClientGameTestContext context, String label) {
 		double[] at = context.computeOnClient(c -> {

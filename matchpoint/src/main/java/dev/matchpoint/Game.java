@@ -305,6 +305,16 @@ public class Game {
 
 	public void onAction(ServerPlayer player, String action, String data) {
 		owner.claim(player);
+		// Everyone who watches a replay has their own camera.
+		if (action.equals("look")) {
+			String problem = replays.look(player, data);
+			if (problem != null) player.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+			return;
+		}
+		if (action.equals("looknext")) {
+			replays.lookNext(player);
+			return;
+		}
 		// Friends who have the mod get the same menu as friends who don't.
 		// "panel" is the key or button: the owner gets their panel from the state below, everyone else the menu.
 		if (!mayControl(player)) {
@@ -353,7 +363,10 @@ public class Game {
 				case "menu" -> menus.open(player, data.equals("preview"));
 				case "owner" -> owner.act(player, data);
 				case "me" -> menus.me(player, new String[] {"me"});
-				case "replay" -> replays.open(player, null);
+				case "replay" -> {
+					if (data.isEmpty()) replays.open(player, null);
+					else replays.click(player, ("replay:" + data).split(":"));
+				}
 				default -> {
 				}
 			}
@@ -3674,6 +3687,10 @@ public class Game {
 
 	/** For /watch on its own: everyone still in, to click. */
 	public String watchList(ServerPlayer player) {
+		if (replays.playing()) {
+			replays.controls(player, false);
+			return null;
+		}
 		if (phase != Phase.FIGHT) return "There's nobody to watch right now.";
 		offerWatching(player);
 		return null;
@@ -3681,6 +3698,7 @@ public class Game {
 
 	/** For /watch next: the next player who's still in, after whoever they watch now. */
 	public String watchNext(ServerPlayer player) {
+		if (replays.playing()) return replays.lookNext(player);
 		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
 		List<ServerPlayer> playing = new ArrayList<>();
 		eachFighter((c, p) -> {
@@ -3696,6 +3714,7 @@ public class Game {
 
 	/** For /watch best: whoever is doing best, most kills first and then most damage. */
 	public String watchBest(ServerPlayer player) {
+		if (replays.playing()) return replays.look(player, "director");
 		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
 		Contestant best = null;
 		for (Contestant c : fighters()) {
@@ -3711,6 +3730,7 @@ public class Game {
 
 	/** For /watch free: back to flying around on their own. */
 	public String watchFree(ServerPlayer player) {
+		if (replays.playing()) return replays.look(player, "free");
 		if (!player.isSpectator()) return "You aren't watching anyone.";
 		player.setCamera(player);
 		return null;
@@ -3718,6 +3738,7 @@ public class Game {
 
 	/** For /watch: only someone who is watching anyway, and only someone who is playing. */
 	public String watch(ServerPlayer player, String name) {
+		if (replays.playing()) return replays.look(player, name);
 		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
 		ServerPlayer target = find(name);
 		if (target == null || target == player || target.isSpectator()) return "Nobody called " + name + " is playing right now.";

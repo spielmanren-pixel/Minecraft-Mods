@@ -6,7 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** The two messages between the panel and the game. Both carry JSON. */
+/** The messages between the panel and the game. All of them carry JSON. */
 public final class Net {
 	public static final int MAX_BYTES = 4 * 1024 * 1024;
 	/** The longest text one message can carry. */
@@ -23,6 +23,18 @@ public final class Net {
 
 		@Override
 		public Type<Action> type() {
+			return TYPE;
+		}
+	}
+
+	/** Where a replay is, for whoever watches it with the mod. See {@link ReplayInfo}. Empty once it's over. */
+	public record ReplayMessage(String json) implements CustomPacketPayload {
+		public static final Type<ReplayMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("matchpoint", "replay"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, ReplayMessage> CODEC = StreamCodec.composite(
+			ByteBufCodecs.stringUtf8(262144), ReplayMessage::json, ReplayMessage::new);
+
+		@Override
+		public Type<ReplayMessage> type() {
 			return TYPE;
 		}
 	}

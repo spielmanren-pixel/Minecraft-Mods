@@ -2,5 +2,11 @@
 	"key.matchpoint.open": "Open Matchpoint",
 	"key.matchpoint.you": "Matchpoint: your own page",
 	"key.matchpoint.next": "Matchpoint: watch the next player",
-	"key.matchpoint.ready": "Matchpoint: I'm ready"
+	"key.matchpoint.ready": "Matchpoint: I'm ready",
+	"key.matchpoint.replay_pause": "Replay: pause or play",
+	"key.matchpoint.replay_back": "Replay: back 5 seconds",
+	"key.matchpoint.replay_forward": "Replay: forward 5 seconds",
+	"key.matchpoint.replay_slower": "Replay: slower",
+	"key.matchpoint.replay_faster": "Replay: faster",
+	"key.matchpoint.replay_camera": "Replay: next camera"
 }

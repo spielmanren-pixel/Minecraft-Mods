@@ -195,11 +195,12 @@ public class PartyTest implements FabricClientGameTest {
 			waitFor(server, Phase.ENDED, 60);
 			Map<String, BlockPos> was = server.computeOnServer(s -> s.getPlayerList().getPlayers().stream().collect(java.util.stream.Collectors.toMap(ServerPlayer::getPlainTextName, ServerPlayer::blockPosition)));
 			server.waitFor(s -> Peek.highlighting(), 100);
+			int kept = server.computeOnServer(s -> Peek.recorded()[0]);
 			context.waitTicks(60);
 			context.takeScreenshot("highlight-" + turn);
 			server.runOnServer(s -> {
 				check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isSpectator), "Everyone watches the play of the game");
-				check(Matchpoint.game().replays.recording() == false, "Nothing is recorded meanwhile");
+				check(Peek.recorded()[0] == kept, "Nothing is recorded meanwhile");
 			});
 			if (skip) server.runOnServer(s -> s.getPlayerList().getPlayers().stream().limit(2).forEach(p -> p.setShiftKeyDown(true)));
 			else {

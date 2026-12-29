@@ -48,6 +48,7 @@ public class Matchpoint implements ModInitializer {
 	public void onInitialize() {
 		PayloadTypeRegistry.serverboundPlay().registerLarge(Net.Action.TYPE, Net.Action.CODEC, Net.MAX_BYTES);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Net.StateMessage.TYPE, Net.StateMessage.CODEC, Net.MAX_BYTES);
+		PayloadTypeRegistry.clientboundPlay().register(Net.ReplayMessage.TYPE, Net.ReplayMessage.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(Net.Action.TYPE, (message, context) -> {
 			if (game != null) game.onAction(context.player(), message.action(), message.data());
 		});
@@ -151,6 +152,11 @@ public class Matchpoint implements ModInitializer {
 		ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((message, source, params) -> game == null || !(source.getEntity() instanceof ServerPlayer player) || !game.refuses(player, Limit.CHAT));
 
 		Typed.register();
+	}
+
+	/** Whether someone has one of the menu's own pages open, rather than a real chest. */
+	public static boolean onPage(ServerPlayer player) {
+		return player.containerMenu instanceof Chest;
 	}
 
 	/** Someone clicked something in the menu for friends. */

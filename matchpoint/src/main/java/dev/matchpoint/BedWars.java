@@ -1269,6 +1269,7 @@ final class BedWars extends Play {
 	void blast(Vec3 at, Contestant by, float power, double reach, float hurt, double push) {
 		ServerLevel level = game.arenaLevel();
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		game.replays.onFlash(level, at.x, at.y, at.z, power);
 		noise(at, "entity.generic.explode", 2, 0.9f + game.random().nextFloat() * 0.2f);
 		Set<BlockPos> gone = new HashSet<>();
 		for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
@@ -1290,14 +1291,14 @@ final class BedWars extends Play {
 			}
 		}
 		for (BlockPos pos : gone) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-		ServerPlayer from = game.player(by);
+		ServerPlayer from = by == null ? null : game.player(by);
 		game.eachFighter((c, p) -> {
 			if (!p.isAlive()) return;
 			Vec3 body = p.position().add(0, 0.9, 0), way = body.subtract(at);
 			double far = way.length();
 			if (far > reach) return;
 			double near = 1 - far / reach;
-			boolean friend = c.team == by.team;
+			boolean friend = by != null && c.team == by.team;
 			Vec3 flat = new Vec3(way.x, 0, way.z);
 			flat = flat.length() < 0.05 ? p.getLookAngle().multiply(1, 0, 1).normalize().scale(0.3) : flat.normalize();
 			exposed(p);

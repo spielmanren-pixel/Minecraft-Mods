@@ -164,7 +164,8 @@ public class MatchTest implements FabricClientGameTest {
 			s.getPlayerList().getPlayers().forEach(p -> modes.put(p.getPlainTextName(), p.gameMode()));
 			Peek.replay(host(s), "watch");
 		});
-		context.waitTicks(60);
+		server.waitFor(s -> Peek.replayStarted(), 400);
+		context.waitTicks(20);
 		server.runOnServer(s -> {
 			check(Matchpoint.game().replaying(), "The owner can watch the last match");
 			check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isSpectator), "Everyone watches in spectator mode");

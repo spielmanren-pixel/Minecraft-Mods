@@ -1,0 +1,279 @@
+package dev.matchpoint.test;
+
+import static dev.matchpoint.test.ModesTest.reset;
+import static dev.matchpoint.test.TestWorld.*;
+
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
+import dev.matchpoint.Phase;
+import dev.matchpoint.Settings;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** Records a match and plays it back, and compares every step with what is really on the screen of someone who watches. */
+public class ReplayTest implements FabricClientGameTest {
+	private static final Map<String, Vec3> STOOD = new HashMap<>();
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!wanted("replays")) return;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			BlockPos middle = server.computeOnServer(s -> {
+				for (int i = 1; i <= 3; i++) join(s, "Friend" + i);
+				return host(s).blockPosition();
+			});
+			context.waitTicks(20);
+			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 40));
+			match(context, server);
+			watch(context, server);
+			cameras(context, server);
+			keep(context, server);
+			server.runOnServer(s -> same(before, snapshot(s.overworld(), middle, 40), "A replay changes nothing in the world"));
+		}
+	}
+
+	/** A round on a map of its own, with a walk, a hole, an arrow, a dropped sword and a few knock-outs. */
+	private static void match(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = new Settings();
+		settings.gatherMode = Settings.GatherMode.NOTHING;
+		settings.starterGear = Settings.StarterGear.IRON;
+		settings.map = ArenaMap.COLOSSEUM;
+		settings.mapSize = Settings.MapSize.SMALL;
+		settings.countdown = 1;
+		settings.graceSeconds = 0;
+		settings.lives = 1;
+		settings.highlights = false;
+		settings.chaos = Settings.Chaos.OFF;
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 2400);
+		context.waitTicks(20);
+		for (int i = 0; i < 40; i++) {
+			int step = i;
+			server.runOnServer(s -> {
+				ServerPlayer p = friend(s, "Friend1");
+				p.teleportTo(p.getX() + 0.2, p.getY(), p.getZ());
+				if (step == 5) p.level().setBlockAndUpdate(Peek.middle().above(6), Blocks.GOLD_BLOCK.defaultBlockState());
+				if (step == 10) {
+					AbstractArrow arrow = EntityTypes.ARROW.create(p.level(), EntitySpawnReason.TRIGGERED);
+					arrow.setPos(p.getX(), p.getY() + 4, p.getZ());
+					arrow.setDeltaMovement(0.4, 0.2, 0);
+					p.level().addFreshEntity(arrow);
+				}
+				if (step == 20) p.spawnAtLocation(p.level(), new ItemStack(Items.DIAMOND_SWORD));
+				if (step == 30) p.level().explode(null, p.getX() + 6, p.getY() + 1, p.getZ(), 1.5f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+			});
+			context.waitTicks(1);
+		}
+		slay(server, "Friend2", "Friend1");
+		context.waitTicks(40);
+		slay(server, "Friend3", "Friend1");
+		context.waitTicks(30);
+		server.runOnServer(s -> {
+			ServerPlayer p = host(s);
+			p.setInvulnerableTime(0);
+			p.damageCooldownTime = 0;
+			p.hurtServer(p.level(), p.damageSources().playerAttack(friend(s, "Friend1")), 500);
+		});
+		waitFor(server, Phase.ENDED, 60);
+		reset(server);
+		context.waitTicks(20);
+		server.runOnServer(s -> {
+			int[] kept = Peek.recorded();
+			check(kept[2] == 1 && kept[0] > 150 && kept[1] > 5000, "The round was recorded, with the whole map being built: " + java.util.Arrays.toString(kept));
+			check(kept[3] >= 2, "Arrows and dropped items are in it: " + kept[3]);
+			check(kept[4] > 0, "And its sounds: " + kept[4]);
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) STOOD.put(p.getPlainTextName(), p.position());
+		});
+	}
+
+	/** What a real player sees has to be exactly what was recorded. */
+	private static void sees(ClientGameTestContext context, TestServerContext server, String when) {
+		Map<BlockPos, BlockState> should = server.computeOnServer(s -> Peek.replayBlocks(400));
+		String wrong = context.computeOnClient(c -> {
+			int looked = 0;
+			List<String> bad = new ArrayList<>();
+			for (Map.Entry<BlockPos, BlockState> e : should.entrySet()) {
+				if (!c.level.hasChunkAt(e.getKey())) continue;
+				looked++;
+				BlockState is = c.level.getBlockState(e.getKey());
+				if (is != e.getValue()) bad.add(e.getKey().toShortString() + " is " + is + " and not " + e.getValue());
+			}
+			return looked < 50 ? "only " + looked + " of " + should.size() + " blocks are there" : bad.isEmpty() ? null : bad.size() + " of " + looked + ": " + bad.subList(0, Math.min(3, bad.size()));
+		});
+		check(wrong == null, when + ", every block is there" + (wrong == null ? "" : ", but " + wrong));
+		Map<Integer, Vec3> dolls = server.computeOnServer(s -> Peek.dolls());
+		context.waitTicks(4);
+		String lost = context.computeOnClient(c -> {
+			for (Map.Entry<Integer, Vec3> e : dolls.entrySet()) {
+				Entity entity = c.level.getEntity(e.getKey());
+				if (entity == null) return "someone is missing";
+				if (entity.position().distanceTo(e.getValue()) > 0.3) return "someone is at " + entity.position() + " and not at " + e.getValue();
+			}
+			return null;
+		});
+		check(lost == null, when + ", everyone is where they were" + (lost == null ? "" : ", but " + lost));
+	}
+
+	private static void watch(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> Peek.replay(host(s), "watch"));
+		server.waitFor(s -> Peek.replayStarted(), 400);
+		context.waitTicks(50);
+		context.takeScreenshot("replay-begins");
+		server.runOnServer(s -> {
+			check(Matchpoint.game().replaying() && Peek.puppets() == 4, "The owner can watch the last match, with everyone in it");
+			check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isSpectator), "Everyone watches in spectator mode");
+			int[] stage = Peek.stage();
+			check(stage[1] > 0 && stage[2] > 5000, "The map is shown in whole pieces: " + java.util.Arrays.toString(stage));
+			Peek.replay(host(s), "pause");
+		});
+		context.waitTicks(40);
+		sees(context, server, "At the start");
+		// Forward and back, close by and far.
+		for (String to : List.of("to:40", "to:140", "back", "to:0", "fight", "forward", "nextko")) {
+			server.runOnServer(s -> Peek.replay(host(s), to));
+			context.waitTicks(12);
+			sees(context, server, "After " + to);
+		}
+		context.takeScreenshot("replay-middle");
+		// The walk, tick by tick, on a real screen.
+		server.runOnServer(s -> {
+			Peek.replay(host(s), "fight");
+			Peek.replay(host(s), "pause");
+		});
+		context.waitTicks(30);
+		int id = server.computeOnServer(s -> Peek.doll("Friend1"));
+		List<Vec3> path = new ArrayList<>();
+		for (int i = 0; i < 24; i++) {
+			path.add(context.computeOnClient(c -> c.level.getEntity(id).position()));
+			context.waitTicks(1);
+		}
+		double most = 0, least = 9;
+		for (int i = 1; i < path.size(); i++) {
+			double step = path.get(i).x - path.get(i - 1).x;
+			most = Math.max(most, step);
+			least = Math.min(least, step);
+		}
+		check(most < 0.45 && least > -0.01 && path.getLast().x - path.getFirst().x > 2, "Someone who walked still walks, without a jump: " + least + " to " + most + " blocks a tick, " + (path.getLast().x - path.getFirst().x) + " in all");
+		// Slow motion has everything in between.
+		server.runOnServer(s -> {
+			Peek.replay(host(s), "fight");
+			Peek.replay(host(s), "forward5");
+			Peek.replay(host(s), "back5");
+			for (int i = 0; i < 2; i++) Peek.replay(host(s), "slower");
+		});
+		context.waitTicks(20);
+		for (String what : List.of("faster", "faster", "faster", "faster", "faster")) {
+			server.runOnServer(s -> Peek.replay(host(s), what));
+			context.waitTicks(8);
+		}
+		context.takeScreenshot("replay-fast");
+		server.waitFor(s -> Peek.replayPaused(), 600);
+		server.runOnServer(s -> {
+			check(true, "It stops at the end by itself");
+			Peek.replay(host(s), "normal");
+			Peek.replay(host(s), "to:60");
+		});
+		context.waitTicks(20);
+		sees(context, server, "Going back from the end");
+	}
+
+	private static void cameras(ClientGameTestContext context, TestServerContext server) {
+		for (String how : List.of("director", "follow:Friend1", "eyes:Friend1")) {
+			server.runOnServer(s -> {
+				String problem = Peek.look(host(s), how);
+				check(problem == null, "The camera goes to " + how + (problem == null ? "" : ", but: " + problem));
+			});
+			context.waitTicks(12);
+			check(context.computeOnClient(c -> c.getCameraEntity() != c.player), "The screen looks through it");
+			context.takeScreenshot("replay-camera-" + how.replace(':', '-').toLowerCase());
+		}
+		server.runOnServer(s -> check(Peek.look(host(s), "follow:Nobody") != null, "Someone who isn't there can't be followed"));
+		server.runOnServer(s -> host(s).setShiftKeyDown(true));
+		context.waitTicks(1);
+		server.runOnServer(s -> Peek.look(host(s), "free"));
+		context.waitTicks(6);
+		check(context.computeOnClient(c -> c.getCameraEntity() == c.player), "And back to flying around");
+		// The controls, with the mod and without.
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_K);
+		context.waitTicks(5);
+		context.takeScreenshot("replay-controls");
+		check(shows(context, "Next knock-out") && shows(context, "Director") && shows(context, "Friend1"), "K opens the controls");
+		context.runOnClient(c -> c.gui.setScreen(null));
+		server.runOnServer(s -> {
+			Friend one = new Friend(s, "Friend1");
+			one.look();
+			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "watch");
+			one.look();
+			check(one.title().equals("Choose your camera") && one.shows("Director") && !one.shows("Pause") && !one.shows("Stop"), "Friends without the mod choose their own camera, and nothing else");
+			one.click("Director");
+			check(Peek.camera("Friend1").equals("DIRECTOR") && Peek.camera("Friend2").equals("FREE"), "Everyone has their own");
+			Peek.replay(friend(s, "Friend1"), "x");
+			Peek.openReplay(host(s));
+			check(Peek.pictures(host(s)).values().stream().anyMatch(p -> p.startsWith("Pause") || p.startsWith("Play")) && Peek.pictures(host(s)).values().stream().anyMatch(p -> p.contains("knock-out")), "The owner has the time line, also without the mod");
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("replay-page");
+		server.runOnServer(s -> host(s).closeContainer());
+	}
+
+	private static void keep(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			Peek.replay(host(s), "saveround");
+			check(Peek.savedReplays().size() == 1, "The round can be kept");
+			Peek.replay(host(s), "stop");
+			check(!Matchpoint.game().replaying(), "The owner can stop it");
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(!p.isSpectator() && p.position().distanceTo(STOOD.get(p.getPlainTextName())) < 1.5, p.getPlainTextName() + " is back where they were");
+		});
+		context.waitTicks(20);
+		Map<BlockPos, BlockState> real = server.computeOnServer(s -> {
+			Map<BlockPos, BlockState> all = new HashMap<>();
+			for (BlockPos at : Peek.lastStage()) all.put(at, s.overworld().getBlockState(at));
+			return all;
+		});
+		check(context.computeOnClient(c -> real.entrySet().stream().allMatch(e -> !c.level.hasChunkAt(e.getKey()) || c.level.getBlockState(e.getKey()) == e.getValue())), "The world looks the way it is again");
+		check(context.computeOnClient(c -> c.getCameraEntity() == c.player), "And everyone looks through their own eyes");
+
+		// The same from the disk.
+		server.runOnServer(s -> Peek.replay(host(s), "open:" + Peek.savedReplays().getFirst()));
+		server.waitFor(s -> Peek.replayStarted(), 400);
+		context.waitTicks(50);
+		server.runOnServer(s -> {
+			check(Peek.puppets() == 4, "A saved replay has everyone in it");
+			Peek.replay(host(s), "pause");
+			Peek.replay(host(s), "to:70");
+		});
+		context.waitTicks(30);
+		sees(context, server, "From the disk");
+		server.runOnServer(s -> Peek.replay(host(s), "best"));
+		server.waitFor(s -> Peek.replayStarted(), 400);
+		context.waitTicks(90);
+		context.takeScreenshot("replay-best");
+		server.waitFor(s -> !Matchpoint.game().replaying(), 900);
+		server.runOnServer(s -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.gameMode() != GameType.SPECTATOR, p.getPlainTextName() + " is back after the best moment");
+			Peek.replay(host(s), "delete:" + Peek.savedReplays().getFirst());
+			check(Peek.savedReplays().isEmpty(), "A saved replay can be deleted");
+		});
+	}
+}
