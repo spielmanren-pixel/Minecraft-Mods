@@ -22,6 +22,25 @@ public class State {
 	/** Gathering is on a timer, so there is time to add. */
 	public boolean canExtend;
 	public boolean paused;
+	/** Everyone chooses the next map, or null. */
+	public MapVote vote;
+
+	/** Which maps there are to vote on, and how it stands. */
+	public static class MapVote {
+		public List<String> maps = new ArrayList<>();
+		/** Who voted for each of them. */
+		public List<List<String>> voters = new ArrayList<>();
+		/** The one this player voted for, or -1. */
+		public int mine = -1;
+		/** Isn't only watching. */
+		public boolean canVote;
+		/** There's nothing else to do right now, so the page can open by itself. */
+		public boolean alone;
+		public int seconds;
+		/** They asked to see it, so it opens in any case. */
+		public boolean asked;
+	}
+
 	/** Such as "Round 2 of 5", or empty outside a match. */
 	public String match = "";
 	/** A match is waiting to start its next round. */

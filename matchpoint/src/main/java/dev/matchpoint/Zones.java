@@ -64,10 +64,17 @@ final class Zones extends Play {
 		// As far from each other as the map allows, and one of them near the middle.
 		List<BlockPos> choices = new ArrayList<>();
 		for (int i = 0; i < 40; i++) choices.add(game.supplySpot(level));
+		// Not where somebody starts: they'd have it before anyone else has moved.
+		List<Vec3> starts = new ArrayList<>();
+		game.eachFighter((c, p) -> starts.add(p.position()));
+		double away = settings().zoneRadius + 3;
+		List<BlockPos> fair = choices.stream().filter(p -> starts.stream().noneMatch(s -> s.distanceToSqr(Vec3.atBottomCenterOf(p)) < away * away)).toList();
+		if (fair.stream().distinct().count() >= 3) choices = fair;
 		List<BlockPos> chosen = new ArrayList<>();
 		choices.stream().min(Comparator.comparingDouble(p -> p.distSqr(game.center))).ifPresent(chosen::add);
+		List<BlockPos> from = choices;
 		while (chosen.size() < 3) {
-			choices.stream().max(Comparator.comparingDouble(p -> chosen.stream().mapToDouble(o -> o.distSqr(p)).min().orElse(0))).ifPresent(chosen::add);
+			from.stream().max(Comparator.comparingDouble(p -> chosen.stream().mapToDouble(o -> o.distSqr(p)).min().orElse(0))).ifPresent(chosen::add);
 		}
 		for (int i = 0; i < 3; i++) {
 			Zone zone = new Zone(List.of("A", "B", "C").get(i), chosen.get(i));

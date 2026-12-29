@@ -31,6 +31,12 @@ public final class Speed {
 		return all.toString();
 	}
 
+	/** A page with nothing on it, to see what the game itself needs for one. */
+	public static void nothing() {
+		Minecraft.getInstance().gui.setScreen(new Screen(net.minecraft.network.chat.Component.empty()) {
+		});
+	}
+
 	private static double open(Screen screen) {
 		long from = System.nanoTime();
 		Minecraft.getInstance().gui.setScreen(screen);

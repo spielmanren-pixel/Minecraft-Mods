@@ -52,7 +52,7 @@ final class MapBuilder {
 	private int placed;
 
 	/** A finished map, in the order it's placed: one piece of the world after the other, from the bottom up. */
-	private record Drawing(Sketch map, long[] keys, String[] blocks) {
+	private record Drawing(Sketch map, long[] keys, BlockState[] blocks) {
 	}
 
 	/** How far below the middle someone has left the map. Towers have floors under each other, so there it's further. */
@@ -122,9 +122,9 @@ final class MapBuilder {
 	private static Drawing inOrder(Sketch sketch) {
 		Map<Long, String> blocks = sketch.finish();
 		long[] keys = blocks.keySet().stream().sorted(java.util.Comparator.<Long>comparingInt(k -> (Sketch.x(k) + 512 >> 4) * 4096 + (Sketch.z(k) + 512 >> 4)).thenComparingInt(Sketch::y)).mapToLong(Long::longValue).toArray();
-		String[] names = new String[keys.length];
-		for (int i = 0; i < keys.length; i++) names[i] = blocks.get(keys[i]);
-		return new Drawing(sketch, keys, names);
+		BlockState[] states = new BlockState[keys.length];
+		for (int i = 0; i < keys.length; i++) states[i] = state(blocks.get(keys[i]));
+		return new Drawing(sketch, keys, states);
 	}
 
 	/** Places as much as fits in one tick. Returns true once the map is finished. */
@@ -133,11 +133,10 @@ final class MapBuilder {
 			if (!drawing.isDone()) return false;
 			drawn = drawing.join();
 			where = new long[drawn.keys.length];
-			what = new BlockState[drawn.keys.length];
+			what = drawn.blocks;
 			for (int i = 0; i < where.length; i++) {
 				long key = drawn.keys[i];
 				where[i] = BlockPos.asLong(center.getX() + Sketch.x(key), center.getY() + Sketch.y(key), center.getZ() + Sketch.z(key));
-				what[i] = state(drawn.blocks[i]);
 			}
 			return false;
 		}

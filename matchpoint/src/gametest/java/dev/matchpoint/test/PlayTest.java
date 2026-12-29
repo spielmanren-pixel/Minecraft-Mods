@@ -204,8 +204,10 @@ public class PlayTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			BlockPos at = places.get(1);
 			friend(s, "Friend1").teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+			// High enough to be over the seats and columns.
 			BlockPos eye = places.get(1).offset(8, 5, 8);
-			host(s).teleportTo(eye.getX(), eye.getY(), eye.getZ());
+			while (!host(s).level().getBlockState(eye).isAir() || !host(s).level().getBlockState(eye.above()).isAir()) eye = eye.above();
+			host(s).teleportTo(eye.getX() + 0.5, eye.getY(), eye.getZ() + 0.5);
 		});
 		context.waitTicks(150);
 		context.takeScreenshot("play-zones-taken");

@@ -3,8 +3,10 @@ package dev.matchpoint.test;
 import static dev.matchpoint.test.ModesTest.*;
 import static dev.matchpoint.test.TestWorld.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import dev.matchpoint.Twist;
@@ -185,10 +187,32 @@ public class ExtrasTest implements FabricClientGameTest {
 		action(server, "start", settings);
 		waitFor(server, Phase.GATHER, 100);
 		context.waitTicks(10);
+		check(open(context, "MapScreen"), "The vote opens by itself, with pictures");
 		context.takeScreenshot("map-vote");
+		context.getInput().pressKey(InputConstants.KEY_1);
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			var pictures = Peek.pictures(p);
+			check(Peek.voters(0).equals(List.of("Player0")), "A number key votes " + Peek.voters(0));
+			int second = pictures.entrySet().stream().filter(o -> o.getValue().startsWith(Peek.mapBallot().get(1))).map(java.util.Map.Entry::getKey).findFirst().orElse(-1);
+			Peek.press(p, second);
+			check(Peek.voters(0).size() + Peek.voters(1).size() == 2, "Without the mod it's a page of pictures: " + pictures);
+		});
+		context.waitTicks(25);
+		context.takeScreenshot("map-vote-two");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitTicks(30);
+		check(!open(context, "MapScreen"), "It doesn't come back when it was closed");
+		server.runOnServer(s -> s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "mapvote"));
+		context.waitTicks(5);
+		check(open(context, "MapScreen"), "/mapvote opens it again");
 		server.runOnServer(s -> {
 			for (ServerPlayer p : List.copyOf(s.getPlayerList().getPlayers())) s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), p.getPlainTextName().equals("Friend3") ? "mapvote 1" : "mapvote 2");
 		});
+		waitFor(server, Phase.BUILDING, 1200);
+		context.waitTicks(10);
+		check(!open(context, "MapScreen") && server.computeOnServer(s -> Peek.pictures(friend(s, "Friend1")).isEmpty()), "The vote closes for everyone once it's decided");
 		waitFor(server, Phase.FIGHT, 1200);
 		context.waitTicks(25);
 		server.runOnServer(s -> {

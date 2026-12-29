@@ -135,6 +135,15 @@ public class SpeedTest implements FabricClientGameTest {
 		say("Opening every page, in ms: " + text);
 		for (var e : all.entrySet()) if (e.getValue() > 150) throw new AssertionError(e.getKey() + " takes " + e.getValue() + " ms to open");
 		check(true, "Every page opens quickly");
+		context.runOnClient(c -> Speed.nothing());
+		context.waitTicks(20);
+		double empty = 0;
+		for (int i = 0; i < 20; i++) {
+			context.waitTicks(2);
+			empty += context.computeOnClient(c -> Speed.picture());
+		}
+		context.runOnClient(c -> c.gui.setScreen(null));
+		context.waitTicks(5);
 		context.getInput().pressKey(InputConstants.KEY_K);
 		context.waitTicks(20);
 		double panel = 0;
@@ -142,7 +151,7 @@ public class SpeedTest implements FabricClientGameTest {
 			context.waitTicks(2);
 			panel += context.computeOnClient(c -> Speed.picture());
 		}
-		say(String.format(Locale.ROOT, "A picture with the panel open takes %.1f ms", panel / 20));
+		say(String.format(Locale.ROOT, "A picture with the panel open takes %.1f ms, and with an empty page %.1f", panel / 20, empty / 20));
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTicks(5);
 	}

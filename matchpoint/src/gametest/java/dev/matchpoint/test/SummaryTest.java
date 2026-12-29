@@ -97,10 +97,6 @@ public class SummaryTest implements FabricClientGameTest {
 	/** Everyone clicks Respawn right after the round. */
 	private static boolean respawns;
 
-	private static boolean open(ClientGameTestContext context, String screen) {
-		return context.computeOnClient(c -> c.gui.screen() != null && c.gui.screen().getClass().getSimpleName().equals(screen));
-	}
-
 	private static void look(ClientGameTestContext context, String name) {
 		context.getInput().setCursorPos(5, 200);
 		context.waitTicks(40);
@@ -206,9 +202,9 @@ public class SummaryTest implements FabricClientGameTest {
 			ServerPlayer owner = host(s);
 			String first = Peek.pictures(owner).get(9);
 			Peek.press(owner, 9);
-			check(first.startsWith("Podium") && !Peek.pictures(owner).get(9).startsWith("Podium"), "The page of pictures for choosing works the same");
+			check(first.startsWith("Tournament tree") && Peek.pictures(owner).get(9).startsWith("Podium"), "The page of pictures for choosing works the same");
 			Peek.press(owner, 8);
-			check(Peek.pictures(owner).get(9).startsWith("Podium"), "And it can all go back to how it was");
+			check(Peek.pictures(owner).get(9).startsWith("Tournament tree"), "And it can all go back to how it was");
 			owner.closeContainer();
 			p.closeContainer();
 		});

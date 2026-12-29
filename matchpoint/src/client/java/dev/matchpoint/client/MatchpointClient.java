@@ -143,6 +143,7 @@ public class MatchpointClient implements ClientModInitializer {
 				.append(Component.literal(" for " + (state.allowed ? "the panel" : "the menu") + ", or click the button in the Esc menu.").withStyle(ChatFormatting.GRAY)));
 		}
 		if (!state.menu) friendView = null;
+		MapScreen.voting(state.vote);
 		if (state.settings != null) {
 			boolean changed = !state.settings.equals(friendSent);
 			friendView = Settings.fromJson(state.settings);

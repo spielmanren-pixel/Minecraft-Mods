@@ -156,7 +156,8 @@ public class Game {
 	private int nextRoundIn;
 	/** How long the break is this time. */
 	private int breakLength = 200;
-	private ArenaMap lastMap;
+	/** The maps that were played, latest first, so the next surprise is one that hasn't been seen for a while. */
+	private final java.util.ArrayDeque<ArenaMap> played = new java.util.ArrayDeque<>();
 	private BlockPos supplyChest;
 	/** Chests with loot all over the map. */
 	final Treasure treasure = new Treasure(this);
@@ -335,6 +336,11 @@ public class Game {
 			recaps.onAction(player, data);
 			return;
 		}
+		if (action.equals("vote")) {
+			String problem = vote(player, Menus.number(data) + 1);
+			if (problem != null) player.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+			return;
+		}
 		// Friends who have the mod get the same menu as friends who don't.
 		// "panel" is the key or button: the owner gets their panel from the state below, everyone else the menu.
 		if (!mayControl(player)) {
@@ -407,6 +413,7 @@ public class Game {
 		state.replaying = replays.playing();
 		state.speed = owner.speed();
 		state.leaderboard = online.address();
+		state.vote = mapVote(player);
 		if (state.allowed || state.menu) {
 			// What the panel's footer and status line need, the same for the owner and friends.
 			state.phase = phase;
@@ -759,15 +766,15 @@ public class Game {
 			bar.addPlayer(player);
 		}
 		if (settings.map == ArenaMap.RANDOM) {
-			List<ArenaMap> choices = ArenaMap.BUILT.stream().filter(m -> m != lastMap).toList();
+			List<ArenaMap> choices = freshMaps(1);
 			settings.map = choices.get(server.overworld().getRandom().nextInt(choices.size()));
 		}
 		if (settings.map == ArenaMap.VOTE) {
-			List<ArenaMap> choices = new ArrayList<>(ArenaMap.BUILT.stream().filter(m -> m != lastMap).toList());
+			List<ArenaMap> choices = new ArrayList<>(freshMaps(settings.voteMaps));
 			Collections.shuffle(choices);
 			ballot = choices.subList(0, Math.min(settings.voteMaps, choices.size()));
 		} else {
-			lastMap = settings.map;
+			played(settings.map);
 		}
 		if (settings.mapSize == Settings.MapSize.AUTO) settings.mapSize = Settings.MapSize.fitting(contestants.size());
 		heroes.hand();
@@ -879,6 +886,21 @@ public class Game {
 
 	// Voting
 
+	private void played(ArenaMap map) {
+		played.remove(map);
+		played.addFirst(map);
+	}
+
+	/** Maps that can come up now. The ones that were played last stay out, as long as there's enough left to choose from. */
+	private List<ArenaMap> freshMaps(int atLeast) {
+		List<ArenaMap> in = settings.mapsIn(), fresh = new ArrayList<>(in);
+		for (ArenaMap map : played) {
+			if (fresh.size() <= Math.max(Math.max(atLeast, 1), in.size() / 3)) break;
+			fresh.remove(map);
+		}
+		return fresh;
+	}
+
 	/** Votes are cast while gathering when there is gathering. Otherwise this makes time for it. */
 	private void voteOrBuild() {
 		if (settings.map != ArenaMap.VOTE) {
@@ -889,9 +911,60 @@ public class Game {
 		extraTicks = 0;
 		setPhase(Phase.GATHER);
 		eachContestant((c, p) -> p.setGameMode(GameType.ADVENTURE));
-		title(Component.literal("Vote for a map").withStyle(ChatFormatting.AQUA), Component.literal("Open chat and click one"), 60);
+		title(Component.literal("Vote for a map").withStyle(ChatFormatting.AQUA), Component.literal("Click the one you want"), 40);
 		bar.setVisible(true);
 		offerVote();
+		// With the mod there's a page with pictures. Everyone else gets it as a chest.
+		tellVote();
+		eachContestant((c, p) -> {
+			if (!ServerPlayNetworking.canSend(p, Net.StateMessage.TYPE) && p.containerMenu == p.inventoryMenu) VotePage.open(this, p);
+		});
+	}
+
+	/** Everyone with the mod sees how the vote stands. */
+	private void tellVote() {
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) sendState(p);
+	}
+
+	/** How the vote stands for one player, or null when there's none. */
+	private State.MapVote mapVote(ServerPlayer p) {
+		if (ballot().isEmpty()) return null;
+		State.MapVote vote = new State.MapVote();
+		for (ArenaMap map : ballot) {
+			vote.maps.add(map.name());
+			vote.voters.add(voters(map));
+		}
+		Contestant c = contestants.get(p.getUUID());
+		vote.canVote = c != null;
+		vote.mine = c == null ? -1 : ballot.indexOf(votes.get(c.id));
+		vote.alone = voteOnly;
+		vote.asked = p.getUUID().equals(askedForVote);
+		vote.seconds = gatherLimit() == 0 ? 0 : Math.max(0, (gatherLimit() * 20 + extraTicks - clock) / 20);
+		return vote;
+	}
+
+	/** Opens the page with pictures for whoever asks, also while they're still gathering. */
+	String openVote(ServerPlayer p) {
+		if (ballot().isEmpty()) return "There is nothing to vote on right now.";
+		if (!ServerPlayNetworking.canSend(p, Net.StateMessage.TYPE)) VotePage.open(this, p);
+		else {
+			askedForVote = p.getUUID();
+			sendState(p);
+			askedForVote = null;
+		}
+		return null;
+	}
+
+	private UUID askedForVote;
+
+	/** Who voted for a map, by name. */
+	List<String> voters(ArenaMap map) {
+		return contestants.values().stream().filter(c -> votes.get(c.id) == map).map(c -> c.name).toList();
+	}
+
+	/** Seconds left to vote, when there's nothing else to do meanwhile. */
+	int voteSeconds() {
+		return Math.max(0, (gatherLimit() * 20 + extraTicks - clock + 19) / 20);
 	}
 
 	private void offerVote() {
@@ -913,6 +986,7 @@ public class Game {
 			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number))
 				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(about))))).append(" ");
 		}
+		if (!voteOnly) message.append(Component.literal("[See them]").withStyle(s -> s.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mapvote")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("A page with every map you can vote for.")))));
 		return message;
 	}
 
@@ -1132,6 +1206,7 @@ public class Game {
 			String tally = String.join(", ", ballot.stream().filter(m -> votes.containsValue(m)).sorted(Comparator.comparingLong((ArenaMap m) -> -votes.values().stream().filter(v -> v == m).count()))
 				.map(m -> m.label + " " + votes.values().stream().filter(v -> v == m).count()).toList());
 			broadcast(Component.literal(c.name + " votes for " + map.label).withStyle(ChatFormatting.GRAY).append(Component.literal("  (" + tally + ")").withStyle(ChatFormatting.DARK_GRAY)));
+			tellVote();
 		}
 		if (voteOnly) {
 			c.ready = true;
@@ -1146,7 +1221,7 @@ public class Game {
 		// Ties are settled by luck.
 		Collections.shuffle(order);
 		settings.map = order.stream().max(Comparator.comparingLong(m -> votes.values().stream().filter(v -> v == m).count())).orElse(ArenaMap.COLOSSEUM);
-		lastMap = settings.map;
+		played(settings.map);
 		long got = votes.values().stream().filter(v -> v == settings.map).count();
 		String why = votes.isEmpty() ? "  (nobody voted, so it's a surprise)" : "  (" + got + (got == 1 ? " vote" : " votes") + ")";
 		String about = settings.map.description;
@@ -1506,6 +1581,7 @@ public class Game {
 
 	private void buildMap() {
 		countVotes();
+		eachContestant((c, p) -> VotePage.close(p));
 		contestants.values().removeIf(c -> player(c) == null);
 		starts = null;
 		ground = null;
@@ -1519,9 +1595,12 @@ public class Game {
 			startCountdown();
 			return;
 		}
+		// It may have been voted for only just now.
+		if (settings.time == Settings.Time.FITS) setTime(settings.map.time());
 		bar.setName(Component.literal("Building the map"));
 		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null);
 		setPhase(Phase.BUILDING);
+		tellVote();
 	}
 
 	private void tickBuilding() {
@@ -5187,7 +5266,7 @@ public class Game {
 		server.setDifficulty(Difficulty.byName(settings.difficulty.name().toLowerCase(java.util.Locale.ROOT)), true);
 		if (settings.time != Settings.Time.KEEP) {
 			rule(GameRules.ADVANCE_TIME, settings.time == Settings.Time.CYCLE);
-			setTime(settings.time == Settings.Time.NIGHT ? 18000 : 6000);
+			setTime(settings.time == Settings.Time.NIGHT ? 18000 : settings.time == Settings.Time.FITS ? settings.map.time() : 6000);
 		}
 		if (settings.weather != Settings.Weather.KEEP) {
 			rule(GameRules.ADVANCE_WEATHER, false);

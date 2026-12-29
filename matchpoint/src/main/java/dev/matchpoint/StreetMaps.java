@@ -980,7 +980,8 @@ final class StreetMaps extends Drawn {
 				}
 				for (int y = -21; y < high; y++) {
 					boolean window = Math.floorMod(y, 3) != 0 && Math.floorMod(x + z, 2) == 0;
-					s.add(p[0] + x, y, p[1] + z, window ? s.random.nextInt(3) == 0 ? "sea_lantern" : light : wall);
+					// So far down nobody sees that it isn't glass, and glass takes a lot longer to draw.
+					s.add(p[0] + x, y, p[1] + z, window ? s.random.nextInt(3) == 0 ? "sea_lantern" : y < -8 ? light.replace("_stained_glass", "_concrete") : light : wall);
 				}
 			}
 			if (high > 15) {
@@ -1041,7 +1042,7 @@ final class StreetMaps extends Drawn {
 			if (edge) for (int y = -21; y < roof; y++) {
 				boolean corner = (x == t[0] || x == t[2]) && (z == t[1] || z == t[3]);
 				int up = Math.floorMod(roof - 1 - y, 4), along = x == t[0] || x == t[2] ? z : x;
-				String block = up == 0 ? trim : corner ? wall : (up == 1 || up == 2) && Math.floorMod(along, 3) != 0 ? Math.floorMod(along / 3 * 7 + y / 4 * 5 + t[0], 4) == 0 ? "ochre_froglight" : "light_blue_stained_glass" : wall;
+				String block = up == 0 ? trim : corner ? wall : (up == 1 || up == 2) && Math.floorMod(along, 3) != 0 ? Math.floorMod(along / 3 * 7 + y / 4 * 5 + t[0], 4) == 0 ? "ochre_froglight" : y < -8 ? "light_blue_concrete" : "light_blue_stained_glass" : wall;
 				s.set(x, y, z, block);
 			} else {
 				s.set(x, roof - 1, z, s.noise(x, z, 5, 9) > 0.4 ? "smooth_stone" : s.mostly("light_gray_concrete", 5, "andesite", "smooth_stone"));

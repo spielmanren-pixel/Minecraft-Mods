@@ -120,8 +120,17 @@ public final class TestWorld {
 		return context.computeOnClient(c -> find(c.gui.screen(), label) != null);
 	}
 
+	/** Whether a page of the mod is open, by the name of its class. */
+	static boolean open(ClientGameTestContext context, String screen) {
+		return context.computeOnClient(c -> c.gui.screen() != null && c.gui.screen().getClass().getSimpleName().equals(screen));
+	}
+
 	/** Clicks a button inside the scrolling page. */
 	static void click(ClientGameTestContext context, String label) {
+		click(context, label, com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+	}
+
+	static void click(ClientGameTestContext context, String label, int button) {
 		double[] at = context.computeOnClient(c -> {
 			AbstractWidget widget = find(c.gui.screen(), label);
 			check(widget != null, "There is a button called " + label);
@@ -130,7 +139,7 @@ public final class TestWorld {
 			return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(button);
 	}
 
 	/** Scrolls until a button can really be clicked, the way a person would. */

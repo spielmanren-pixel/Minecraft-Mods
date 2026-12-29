@@ -560,6 +560,15 @@ public class MatchpointScreen extends Screen {
 		String start = choice.name(normal);
 		Function<T, String> about = v -> withStart(choice.about(v), start);
 		String icon = now instanceof dev.matchpoint.ArenaMap || now instanceof Settings.Goal ? Icons.value(now) : Icons.option(choice);
+		if (now instanceof dev.matchpoint.ArenaMap map) return new Cell.Pick(label, icon, width, map.label, now != normal, () -> minecraft.gui.setScreen(new MapScreen(this, MatchpointScreen::s, v -> {
+			s().map = v;
+			changed();
+			refresh();
+		}, this::changed)), () -> {
+			choice.set(s(), normal);
+			changed();
+			refresh();
+		}).tip(map.description + (map.style().isEmpty() ? "" : "\n\n" + map.style() + "."));
 		return choice.list ? pick(label, icon, choice.values, now, normal, choice::name, choice::about, onChange, width, choice.group) : cycle(label, icon, choice.values, now, normal, choice::name, about, onChange, width);
 	}
 

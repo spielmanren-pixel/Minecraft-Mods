@@ -437,6 +437,15 @@ public final class Peek {
 		return Matchpoint.game().settings;
 	}
 
+	public static List<String> mapBallot() {
+		return Matchpoint.game().ballot().stream().map(m -> m.label).toList();
+	}
+
+	/** Who voted for the first, second or later map of a vote. */
+	public static List<String> voters(int index) {
+		return Matchpoint.game().voters(Matchpoint.game().ballot().get(index));
+	}
+
 	public static int held(String name) {
 		return Matchpoint.game().held.getOrDefault(of(name).side(), 0);
 	}
@@ -511,7 +520,7 @@ public final class Peek {
 			if (tie.a == tie.b || tie.a == null || tie.b == null) return "a fight with nobody in it";
 			if (tie != bracket.third && (out.contains(tie.a) || out.contains(tie.b))) return "someone who was out came back";
 			if (tie == bracket.decider() && bracket.third != null && bracket.third.winner == null) return "the final came before the fight for third place";
-			if (tie != bracket.decider() && sides.size() > 2 && tie.a == sides.get(0) && tie.b == sides.get(1)) return "the best two met too early";
+			if (tie != bracket.decider() && tie != bracket.third && sides.size() > 2 && tie.a == sides.get(0) && tie.b == sides.get(1)) return "the best two met too early";
 			if (bracket.label().isBlank() || bracket.upNext().size() != tie.a.who.size() + tie.b.who.size()) return "it doesn't know who's up";
 			for (int n = 0; !bracket.won(random.nextBoolean() ? tie.a : tie.b); n++) if (n > needed * 2) return "a fight never ended";
 			if (Math.max(tie.winsA, tie.winsB) != needed) return "a fight ended too early";
@@ -662,7 +671,9 @@ public final class Peek {
 	public static Set<String> unreachable() {
 		Set<String> missing = new HashSet<>(fields().stream().map(Field::getName).toList());
 		Options.all().forEach(o -> missing.remove(o.key));
-		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "game", "tuned", "starred"));
+		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "game", "tuned", "starred",
+			// These three have a page of their own.
+			"roundParts", "matchParts", "summaryColumns", "mapsOut"));
 		return missing;
 	}
 
@@ -698,6 +709,7 @@ public final class Peek {
 					((List<?>) value).removeFirst();
 					java.util.Collections.reverse((List<?>) value);
 				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.FIRE));
+				else if (name.equals("mapsOut")) s.mapsOut.add(ArenaMap.MOON);
 				else if (value instanceof Set set) set.add("minecraft:mace");
 				else if (name.equals("loadouts")) {
 					Loadout loadout = new Loadout();

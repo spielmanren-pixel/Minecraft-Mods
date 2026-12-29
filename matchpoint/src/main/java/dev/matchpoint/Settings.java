@@ -488,6 +488,7 @@ public class Settings {
 
 	public enum Time implements Named {
 		KEEP("Don't change", null),
+		FITS("Fits the map", "Noon in most places, sunset over the volcano, evening on the rooftops. Never so dark that it's hard to see."),
 		DAY("Always day", null),
 		NIGHT("Always night", null),
 		CYCLE("Day and night", null);
@@ -1077,6 +1078,8 @@ public class Settings {
 	public int suddenSeconds = 90;
 	/** All of these at the same time. */
 	public Set<Twist> twists = new LinkedHashSet<>();
+	/** Built maps that never come up by themselves, in a vote or as a surprise. */
+	public Set<ArenaMap> mapsOut = new LinkedHashSet<>();
 	/** A new random twist this often, in the middle of the fight. 0 means never. */
 	public int twistMinutes = 0;
 	/** How many more to pick at random every round. */
@@ -1190,7 +1193,7 @@ public class Settings {
 	public boolean locatorBar = true;
 	public boolean scoreboard = true;
 	public Difficulty difficulty = Difficulty.NORMAL;
-	public Time time = Time.DAY;
+	public Time time = Time.FITS;
 	public Weather weather = Weather.CLEAR;
 
 	// Mobs
@@ -1388,6 +1391,12 @@ public class Settings {
 		return java.util.Arrays.stream(Settings.class.getFields()).filter(f -> !Modifier.isStatic(f.getModifiers())).toList();
 	}
 
+	/** The maps that can come up by themselves. When every single one was left out, they're all back. */
+	public List<ArenaMap> mapsIn() {
+		List<ArenaMap> in = ArenaMap.BUILT.stream().filter(m -> !mapsOut.contains(m)).toList();
+		return in.isEmpty() ? ArenaMap.BUILT : in;
+	}
+
 	/** Forces every value into a range the game can handle. */
 	public Settings clamp() {
 		Settings d = new Settings();
@@ -1397,6 +1406,7 @@ public class Settings {
 			throw new AssertionError(e);
 		}
 		twists.removeIf(Objects::isNull);
+		mapsOut.removeIf(m -> !ArenaMap.BUILT.contains(m));
 		twistPower.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getKey().power == null);
 		twistPower.replaceAll((twist, power) -> Math.clamp(power, twist.power.min(), twist.power.max()));
 		items.removeIf(Objects::isNull);

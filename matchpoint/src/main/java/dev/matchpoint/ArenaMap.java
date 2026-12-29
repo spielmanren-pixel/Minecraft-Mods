@@ -38,11 +38,49 @@ public enum ArenaMap implements Settings.Named {
 	LOBBY("The lobby", "The island you come back to between games.", 0.5);
 
 	/** The maps that get built in the sky. */
-	static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE, DESERT, HARBOR, CASTLE, SWAMP, CRYSTAL_CAVERN, SUNKEN_CITY, ROOFTOPS, MOON, GIANTS_ROOM);
+	public static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE, DESERT, HARBOR, CASTLE, SWAMP, CRYSTAL_CAVERN, SUNKEN_CITY, ROOFTOPS, MOON, GIANTS_ROOM);
 
 	/** What you can choose: everything but the places that belong to a goal. */
 	static ArenaMap[] choices() {
 		return java.util.Arrays.stream(values()).filter(m -> !m.special()).toArray(ArenaMap[]::new);
+	}
+
+	/** What a fight there is like, in two or three words. */
+	public String style() {
+		return switch (this) {
+			case COLOSSEUM -> "Straight-up fights";
+			case FROZEN_LAKE -> "Fast and slippery";
+			case SKY_ISLANDS -> "Knock them off";
+			case LAVA_BRIDGES -> "Narrow roads";
+			case JUNGLE -> "Sneak and ambush";
+			case MAZE -> "Blind corners";
+			case CANYON -> "Bows and high ground";
+			case TOWN -> "House to house";
+			case MUSHROOMS -> "Jump from cap to cap";
+			case VOLCANO -> "Fight for the top";
+			case CHERRY_GROVE -> "Hide in the blossom";
+			case DESERT -> "Wide open";
+			case HARBOR -> "Decks and deep water";
+			case CASTLE -> "Storm it, then hold it";
+			case SWAMP -> "Dark and close";
+			case CRYSTAL_CAVERN -> "Ramps and depths";
+			case SUNKEN_CITY -> "Under water";
+			case ROOFTOPS -> "Leaps and trampolines";
+			case MOON -> "Huge jumps";
+			case GIANTS_ROOM -> "Climb everything";
+			default -> "";
+		};
+	}
+
+	/** The time of day it looks best in. Never so late that it's hard to see. */
+	int time() {
+		return switch (this) {
+			case ROOFTOPS, MOON, LAVA_BRIDGES -> 13000;
+			case SWAMP, VOLCANO -> 12500;
+			case HARBOR, DESERT, CASTLE -> 11000;
+			case CHERRY_GROVE, SKY_ISLANDS -> 1500;
+			default -> 6000;
+		};
 	}
 
 	/** Belongs to a goal, so it can't be chosen by itself. */

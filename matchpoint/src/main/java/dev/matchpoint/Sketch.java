@@ -532,7 +532,32 @@ final class Sketch {
 			joined.put(entry.getKey(), result);
 		}
 		plan.putAll(joined);
+		fillLeaves();
 		return plan;
+	}
+
+	/**
+	 * Leaves that nobody can see, deep inside a treetop, become wood. The game draws all six sides of every leaf block,
+	 * also between two of them, and thick forests were by far the slowest thing on any map.
+	 */
+	private void fillLeaves() {
+		Map<Long, String> wood = new HashMap<>();
+		for (Map.Entry<Long, String> entry : plan.entrySet()) {
+			String name = name(entry.getValue());
+			if (!name.endsWith("_leaves")) continue;
+			int x = x(entry.getKey()), y = y(entry.getKey()), z = z(entry.getKey());
+			boolean hidden = hides(x, y + 1, z) && hides(x, y - 1, z);
+			for (int i = 0; hidden && i < 4; i++) hidden = hides(x + SIDES[i][0], y, z + SIDES[i][1]);
+			if (!hidden) continue;
+			String kind = name.substring(0, name.length() - "_leaves".length());
+			wood.put(entry.getKey(), kind.endsWith("azalea") ? "oak_wood" : kind + "_wood");
+		}
+		plan.putAll(wood);
+	}
+
+	private boolean hides(int x, int y, int z) {
+		String block = get(x, y, z);
+		return block != null && (name(block).endsWith("_leaves") || full(block)) && !name(block).equals("barrier") && !name(block).equals("light");
 	}
 
 	static String with(String block, String property, String value) {

@@ -310,6 +310,29 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	/** Settings with many choices open a list instead of making you click through them all. */
+	/** The page with a picture of every map. */
+	private static void maps(ClientGameTestContext context) {
+		click(context, "Map: My world...");
+		context.waitTicks(3);
+		check(open(context, "MapScreen"), "Maps have a page of their own");
+		context.getInput().setCursorPos(200, 150);
+		context.waitTicks(10);
+		context.takeScreenshot("maps");
+		String moon = dev.matchpoint.ArenaMap.MOON.label + ". " + dev.matchpoint.ArenaMap.MOON.description;
+		click(context, moon, InputConstants.MOUSE_BUTTON_RIGHT);
+		context.waitTicks(3);
+		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.MOON)) && Saving.settings().mapsIn().size() == 19 && shows(context, "19 of 20 can come up. All back in"), "A right-click keeps a map out of votes and surprises");
+		context.waitTicks(10);
+		context.takeScreenshot("maps-out");
+		click(context, "19 of 20 can come up. All back in");
+		context.waitTicks(3);
+		check(Saving.settings().mapsOut.isEmpty() && open(context, "MapScreen"), "And they can all come back at once");
+		click(context, moon);
+		context.waitTicks(3);
+		check(Saving.settings().map == dev.matchpoint.ArenaMap.MOON && shows(context, "Map: The Moon..."), "A click picks the map");
+		for (dev.matchpoint.ArenaMap map : dev.matchpoint.ArenaMap.BUILT) check(PanelTest.class.getResource("/assets/matchpoint/textures/maps/" + map.name().toLowerCase(java.util.Locale.ROOT) + ".png") != null, map + " has a picture");
+	}
+
 	private static void lists(ClientGameTestContext context) {
 		use(context, new Settings());
 		tab(context, "Goal", "goal-again");
@@ -321,6 +344,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(3);
 		check(shows(context, "Goal: Most kills...") && shows(context, "First to: Off"), "Picking from a list works and shows what belongs to it");
+		maps(context);
 
 		tab(context, "Extras", "extras-again");
 		click(context, "Twists: None...");

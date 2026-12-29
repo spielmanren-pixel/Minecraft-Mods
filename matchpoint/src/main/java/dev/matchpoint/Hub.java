@@ -261,13 +261,27 @@ final class Hub {
 			for (int i = 0; i < Math.min(choice.values.size(), 45); i++) {
 				T value = choice.values.get(i);
 				boolean on = value.equals(now);
-				page.put(i, tabbed(Chest.picture(Icons.value(value), Component.literal(choice.name(value)).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.wrap(choice.about(value), ChatFormatting.GRAY), Component.empty(), hint(on ? "This is it now" : "Click to choose it"))), on), () -> {
+				page.put(i, tabbed(Chest.picture(Icons.value(value), Component.literal(choice.name(value)).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(value instanceof ArenaMap map && !map.style().isEmpty() ? Chest.text(map.style(), ChatFormatting.GOLD) : List.of(), Chest.wrap(choice.about(value), ChatFormatting.GRAY), Component.empty(), hint(on ? "This is it now" : "Click to choose it"), mix(p, value))), on), (right, shift) -> {
+					// A right-click on a map only says whether it can come up by itself.
+					if (right && value instanceof ArenaMap map && ArenaMap.BUILT.contains(map)) {
+						menus.change(p, c -> {
+							if (!c.mapsOut.remove(map)) c.mapsOut.add(map);
+						});
+						return;
+					}
 					menus.change(p, c -> choice.set(c, value));
 					game(p);
 				});
 			}
 			page.put(49, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> game(p));
 		});
+	}
+
+	/** Whether a map can come up in votes and surprises. */
+	private List<Component> mix(ServerPlayer p, Object value) {
+		if (!(value instanceof ArenaMap map) || !ArenaMap.BUILT.contains(map)) return List.of();
+		boolean out = settings(p).mapsOut.contains(map);
+		return List.of(Chest.text(out ? "Left out of votes and surprises" : "Can come up in votes and surprises", out ? ChatFormatting.RED : ChatFormatting.DARK_GREEN), hint(out ? "Right-click to put it back in" : "Right-click to leave it out"));
 	}
 
 	/** All twists at once: a click turns one on or off. */
