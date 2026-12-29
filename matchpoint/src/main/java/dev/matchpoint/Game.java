@@ -684,7 +684,9 @@ public class Game {
 		MutableComponent message = Component.literal("Vote for the map: ").withStyle(ChatFormatting.AQUA);
 		for (int i = 0; i < ballot.size(); i++) {
 			int number = i + 1;
-			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number)))).append(" ");
+			String about = ballot.get(i).description;
+			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number))
+				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(about))))).append(" ");
 		}
 		return message;
 	}
@@ -905,7 +907,9 @@ public class Game {
 		lastMap = settings.map;
 		long got = votes.values().stream().filter(v -> v == settings.map).count();
 		String why = votes.isEmpty() ? "  (nobody voted, so it's a surprise)" : "  (" + got + (got == 1 ? " vote" : " votes") + ")";
-		broadcast(Component.literal("The map is " + settings.map.label + "!").withStyle(ChatFormatting.GREEN).append(Component.literal(why).withStyle(ChatFormatting.GRAY)));
+		String about = settings.map.description;
+		broadcast(Component.literal("The map is " + settings.map.label + "!").withStyle(st -> st.withColor(ChatFormatting.GREEN).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(about))))
+			.append(Component.literal(why).withStyle(ChatFormatting.GRAY)));
 	}
 
 	// Gathering
@@ -3343,7 +3347,8 @@ public class Game {
 				if (settings.lateJoin && settings.endless() && !settings.spectators.contains(player.getStringUUID()) && canPutIn(player)) putIn(player);
 				else {
 					boolean mayAsk = canPutIn(player) && !settings.spectators.contains(player.getStringUUID()) && !mayControl(player);
-					player.sendSystemMessage(Component.literal("A round is being played. You're watching this one." + (mayAsk ? " " : "")).withStyle(ChatFormatting.GRAY)
+					String live = liveLine();
+					player.sendSystemMessage(Component.literal("A round is being played" + (live.isEmpty() ? "" : " (" + live + ")") + ". You're watching this one." + (mayAsk ? " " : "")).withStyle(ChatFormatting.GRAY)
 						.append(mayAsk ? Component.literal("[Ask to join]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp join"))) : Component.empty()));
 					if (phase == Phase.FIGHT) offerWatching(player);
 				}

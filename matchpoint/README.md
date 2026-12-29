@@ -234,7 +234,8 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - In a team round, your page has a button for where your chat goes: your team or everyone.
 - Replays have **Last knock-out** next to Next knock-out.
 - Someone who joins while everyone is still picking items is in that round, with a ready button (not with loadouts, which are chosen at the start).
-- Hovering over a loadout in chat, or on your page, shows what's in it.
+- Hovering over a loadout or a map to vote for, in chat or on your page, shows what's in it or how the map plays. So does hovering over the map that won the vote.
+- Joining during a fight says how the round stands: the time left and how many are still in.
 - Team chat gives teammates a soft blip, so a call in the middle of a fight isn't missed.
 - While Reset puts the world back, the bar at the top shows how far along it is.
 - **Watchers talk among themselves** (Players): during a fight, what players who are out type only reaches others who are out or watching, and the owner, so nobody gives away where someone hides. Off unless you turn it on.

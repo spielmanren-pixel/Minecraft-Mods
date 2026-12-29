@@ -721,7 +721,7 @@ public class Menus {
 		List<ArenaMap> ballot = game.ballot();
 		if (c != null) for (int i = 0; i < ballot.size(); i++) {
 			boolean mine = ballot.get(i) == game.votedFor(c.id);
-			actions.add(action(Component.literal((mine ? "\u2714 " : "Vote: ") + ballot.get(i).label).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Vote for this map.", BUTTON, "me:vote:" + i));
+			actions.add(action(Component.literal((mine ? "\u2714 " : "Vote: ") + ballot.get(i).label).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Vote for this map. " + ballot.get(i).description, BUTTON, "me:vote:" + i));
 		}
 		if (c != null && game.phase() == Phase.GATHER && game.settings.gatherMode == Settings.GatherMode.LOADOUT) {
 			for (int i = 0; i < game.settings.loadouts.size(); i++) {
