@@ -727,7 +727,7 @@ public class Menus {
 			for (int i = 0; i < game.settings.loadouts.size(); i++) {
 				Loadout l = game.settings.loadouts.get(i);
 				boolean mine = l.id.equals(c.loadout);
-				actions.add(action(Component.literal((mine ? "\u2714 " : "") + l.name).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Play with this loadout.", BUTTON, "me:loadout:" + i));
+				actions.add(action(Component.literal((mine ? "\u2714 " : "") + l.name).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Play with this loadout:\n" + game.loadoutContents(l), BUTTON, "me:loadout:" + i));
 			}
 		}
 		if (game.takingBets()) {

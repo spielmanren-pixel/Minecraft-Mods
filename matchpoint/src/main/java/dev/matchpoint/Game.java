@@ -671,12 +671,22 @@ public class Game {
 
 	private void offerVote() {
 		if (settings.map != ArenaMap.VOTE) return;
+		Component message = voteLine();
+		eachContestant((c, p) -> p.sendSystemMessage(message));
+	}
+
+	/** The same, for one player who came in later. */
+	private void offerVoteTo(ServerPlayer player) {
+		if (settings.map == ArenaMap.VOTE && !ballot.isEmpty()) player.sendSystemMessage(voteLine());
+	}
+
+	private Component voteLine() {
 		MutableComponent message = Component.literal("Vote for the map: ").withStyle(ChatFormatting.AQUA);
 		for (int i = 0; i < ballot.size(); i++) {
 			int number = i + 1;
 			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number)))).append(" ");
 		}
-		eachContestant((c, p) -> p.sendSystemMessage(message));
+		return message;
 	}
 
 	// Bets
@@ -782,7 +792,10 @@ public class Game {
 		if (message.length() > 200) message = message.substring(0, 200);
 		Component line = Component.literal("[" + TEAM_NAMES.get(c.team) + " team] " + c.name + ": ").withStyle(TEAM_CHAT.get(c.team)).append(Component.literal(message).withStyle(ChatFormatting.WHITE));
 		eachContestant((o, p) -> {
-			if (o.team == c.team) p.sendSystemMessage(line);
+			if (o.team != c.team) return;
+			p.sendSystemMessage(line);
+			// A soft blip for teammates, so a call in the middle of a fight gets noticed.
+			if (p != player) soundFor(p, SoundEvents.NOTE_BLOCK_BIT.value(), 1.8f);
 		});
 		return null;
 	}
@@ -901,7 +914,10 @@ public class Game {
 			}
 			for (int i = 0; i < settings.loadouts.size(); i++) {
 				int number = i + 1;
-				message.append(Component.literal("[" + settings.loadouts.get(i).name + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/loadout " + number)))).append(" ");
+				// Hovering shows what's in it, so nobody has to guess from the name.
+				String inside = loadoutContents(settings.loadouts.get(i));
+				message.append(Component.literal("[" + settings.loadouts.get(i).name + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/loadout " + number))
+					.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(inside))))).append(" ");
 			}
 			p.sendSystemMessage(message);
 		});
@@ -1104,6 +1120,20 @@ public class Game {
 		} else {
 			buildMap();
 		}
+	}
+
+	/** What's in a loadout, one item to a line. */
+	String loadoutContents(Loadout loadout) {
+		Map<String, Integer> counts = new LinkedHashMap<>();
+		try {
+			for (ItemStack stack : loadout.read(server.registryAccess())) if (!stack.isEmpty()) counts.merge(stack.getHoverName().getString(), stack.getCount(), Integer::sum);
+		} catch (RuntimeException e) {
+			return loadout.name;
+		}
+		if (counts.isEmpty()) return "Nothing in it";
+		List<String> lines = new ArrayList<>(counts.entrySet().stream().limit(12).map(e -> (e.getValue() > 1 ? e.getValue() + " " : "") + e.getKey()).toList());
+		if (counts.size() > 12) lines.add("and " + (counts.size() - 12) + " more");
+		return String.join("\n", lines);
 	}
 
 	/** One line with what someone takes into the fight, so nobody finds out at the start that they forgot the arrows. */
@@ -3269,8 +3299,18 @@ public class Game {
 			backUp(player);
 			bar.addPlayer(player);
 			Contestant c = contestants.get(player.getUUID());
+			// Someone who comes in while everyone is still picking items can still play this round.
+			if (phase == Phase.GATHER && c == null && !returning && !settings.spectators.contains(player.getStringUUID()) && settings.gatherMode != Settings.GatherMode.LOADOUT) {
+				resetPlayer(player);
+				c = new Contestant(player.getUUID(), player.getPlainTextName());
+				contestants.put(player.getUUID(), c);
+				player.sendSystemMessage(Component.literal("You made it in time: everyone is still " + (voteOnly ? "voting for a map" : "picking items") + ", so you're in this round. ").withStyle(ChatFormatting.GREEN)
+					.append(voteOnly ? Component.empty() : Component.literal("[I'm ready]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
+				broadcast(Component.literal(player.getPlainTextName() + " joined in time for this round").withStyle(ChatFormatting.GRAY));
+			}
 			if (phase == Phase.GATHER && c != null) {
 				player.setGameMode(settings.gathering() && !voteOnly ? GameType.CREATIVE : GameType.ADVENTURE);
+				offerVoteTo(player);
 			} else {
 				if (!returning) resetPlayer(player);
 				player.setGameMode(GameType.SPECTATOR);
