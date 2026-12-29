@@ -3198,6 +3198,7 @@ public class Game {
 		info.waiting = online.waiting();
 		info.open = open;
 		info.today = Daily.shown();
+		info.day = Daily.today();
 		info.minutes = Daily.minutesLeft();
 		if (now.world && info.online) info.world = online.board(player, now.by, now.goal);
 		ServerPlayNetworking.send(player, new Net.StatsMessage(Settings.GSON.toJson(info)));

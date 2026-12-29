@@ -74,7 +74,8 @@ final class Tour {
 	}
 
 	private static void sound(float pitch) {
-		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, pitch));
+		var player = Minecraft.getInstance().player;
+		if (player != null) player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6f, pitch);
 	}
 
 	private static void burst(float x, float y) {
@@ -112,7 +113,7 @@ final class Tour {
 		boolean takes(double x, double y) {
 			if (step < 0) return false;
 			if (onSkip(x, y)) {
-				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1));
+				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 				skip.run();
 				return true;
 			}

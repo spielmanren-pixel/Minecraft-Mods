@@ -100,12 +100,15 @@ final class StatsTab {
 
 	private static void player(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int columns, MatchpointScreen screen) {
 		Stats.Line l = line(who.isEmpty() ? info.me : who);
+		boolean mine = who.isEmpty() || who.equals(info.me);
 		if (l == null || l.rounds == 0) {
 			wide.accept(new Words(full, "Finish a round, and everything you do is kept here for good: wins, kills, streaks, badges and your level."));
+			if (mine) challenges(wide, l, full);
 			return;
 		}
 		int place = place(l.id);
 		wide.accept(new Person(full, l, place));
+		if (mine) challenges(wide, l, full);
 		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "In " + number(l.rounds) + " rounds.\nMatches won: " + l.matches + "\nGame nights won: " + l.nights + "\nMost in a row: " + l.bestRow, columnOf(full, columns)));
 		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", "Won " + number(l.wins) + " of " + number(l.rounds) + " rounds.", columnOf(full, columns)));
 		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Helped with: " + number(l.assists) + "\nDouble kills: " + l.doubles + "\nTriple kills: " + l.triples + "\nFirst kill of a round: " + l.firsts, columnOf(full, columns)));
@@ -136,6 +139,54 @@ final class StatsTab {
 			.sorted(Comparator.comparingInt(o -> -(l.took.getOrDefault(o.id, 0) + o.took.getOrDefault(l.id, 0)))).limit(12).toList();
 		if (!rivals.isEmpty()) wide.accept(new Still.Heading(full, "Rivals"));
 		for (Stats.Line o : rivals) add.accept(new Rival(o, l.took.getOrDefault(o.id, 0), o.took.getOrDefault(l.id, 0), columnOf(full, columns), () -> show(o.id, screen)));
+	}
+
+	/** Today's three, the same for everyone. */
+	private static void challenges(Consumer<LayoutElement> wide, Stats.Line l, int full) {
+		if (info.today.isEmpty()) return;
+		int left = info.minutes;
+		wide.accept(new Still.Heading(full, "Today's challenges   " + (left >= 60 ? left / 60 + "h" : left + " min") + " left"));
+		LinearLayout line = LinearLayout.horizontal().spacing(GAP);
+		int[] now = l != null && l.day == info.day && l.daily != null && l.daily.length == 3 ? l.daily : new int[3];
+		for (int i = 0; i < Math.min(3, info.today.size()); i++) line.addChild(new Challenge(info.today.get(i), now[i], i < 2 ? third(full) : full - (third(full) + GAP) * 2));
+		wide.accept(line);
+		wide.accept(new Still.Gap(full, 2));
+	}
+
+	/** One small thing to go for today, with a bar that fills up. */
+	private static final class Challenge extends Piece {
+		private final dev.matchpoint.Daily.Shown what;
+		private final int now;
+
+		Challenge(dev.matchpoint.Daily.Shown what, int now, int width) {
+			super(width, 44, Component.literal(what.text + ", " + now + " of " + what.amount));
+			this.what = what;
+			this.now = now;
+			tip(what.text + "\n" + now + " of " + what.amount + "\n\n+" + dev.matchpoint.Daily.EACH + " points, and +" + dev.matchpoint.Daily.ALL + " more for all three. The same three for everyone.");
+		}
+
+		@Override
+		boolean takes(int button) {
+			return false;
+		}
+
+		@Override
+		void press(int button) {
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			boolean done = now >= what.amount;
+			Look.box(g, getX(), getY(), width, height, done ? Look.mix(Look.CARD, Look.GOOD, 0.18f) : Look.mix(Look.CARD, Look.CARD_OVER, over), done ? Look.mix(Look.CARD, Look.GOOD, 0.7f) : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
+			g.fakeItem(Look.picture(done ? "lime_dye" : what.icon), getX() + 5, getY() + 6);
+			var lines = Look.font().split(Component.literal(what.text), width - 32);
+			for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(Look.font(), lines.get(i), getX() + 26, getY() + (lines.size() == 1 ? 11 : 6) + i * 10, Look.TEXT, false);
+			String count = done ? "Done" : now + "/" + what.amount;
+			int wide = Look.font().width(count), x = getX() + 6, room = width - 18 - wide;
+			g.fill(x, getY() + 34, x + room, getY() + 37, 0xFF20262E);
+			g.fill(x, getY() + 34, x + Math.round(room * Math.min(1f, now / (float) what.amount)), getY() + 37, done ? Look.GOOD : Look.GOLD);
+			g.text(Look.font(), count, getRight() - 6 - wide, getY() + 32, done ? Look.GOOD : Look.QUIET, false);
+		}
 	}
 
 	private static int third(int full) {
