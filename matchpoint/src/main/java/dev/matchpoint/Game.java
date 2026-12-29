@@ -2872,6 +2872,7 @@ public class Game {
 	/** Opens the page with stats: someone's own, someone else's, or one of the two leaderboards ("" and "world"). */
 	void openStats(ServerPlayer player, String who, String tab) {
 		boolean panel = ServerPlayNetworking.canSend(player, Net.StatsMessage.TYPE) && (mayControl(player) || menus.mayOpen(player));
+		if (panel) Menus.close(player);
 		if (panel) sendStats(player, tab.equals("world") ? new StatsInfo.Ask("xp", "") : new StatsInfo.Ask(), tab.equals("you") ? who : tab);
 		else menus.stats.open(player, tab, who);
 	}
@@ -4490,17 +4491,33 @@ public class Game {
 		return null;
 	}
 
+	/** What someone is up to, in a few words. */
+	String doing(ServerPlayer p) {
+		Contestant c = contestants.get(p.getUUID());
+		if (c == null) return settings.spectators.contains(p.getStringUUID()) ? "watching by choice" : sittingOut.contains(p.getUUID()) ? "sitting out" : phase.running() ? "watching" : "here";
+		if (phase == Phase.GATHER) return c.ready ? "ready" : "still picking";
+		if (phase != Phase.FIGHT) return "playing";
+		return c.lives <= 0 ? "out" : "\u2764 " + halves(p.getHealth()) + ", " + c.kills + (c.kills == 1 ? " kill" : " kills") + (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
+	}
+
+	/** Everyone in the round, the best first. */
+	java.util.stream.Stream<Contestant> byScore() {
+		return contestants.values().stream().sorted(Comparator.comparingInt((Contestant c) -> -c.kills).thenComparingDouble(c -> -c.dealt));
+	}
+
+	/** Shows someone what the effect they chose looks like. Not during a round, where it would show others where they are. */
+	void showEffect(ServerPlayer p, Prefs.Pref pref) {
+		if (phase.running()) return;
+		Flair.burst(p.level(), p.getEyePosition().add(p.getLookAngle().scale(3)), prefs.shown(p.getUUID(), pref), 20);
+	}
+
 	/** For /mp who: everyone here, and how each of them is doing. */
 	public void tellWho(ServerPlayer player) {
 		List<ServerPlayer> here = server.getPlayerList().getPlayers();
 		player.sendSystemMessage(Component.literal(here.size() + (here.size() == 1 ? " player here" : " players here")).withStyle(ChatFormatting.AQUA));
 		for (ServerPlayer p : here) {
 			Contestant c = contestants.get(p.getUUID());
-			String state;
-			if (c == null) state = settings.spectators.contains(p.getStringUUID()) ? "watching by choice" : sittingOut.contains(p.getUUID()) ? "sitting out" : phase.running() ? "watching" : "here";
-			else if (phase == Phase.GATHER) state = c.ready ? "ready" : "still picking";
-			else if (phase == Phase.FIGHT) state = c.lives <= 0 ? "out" : "\u2764 " + halves(p.getHealth()) + ", " + c.kills + (c.kills == 1 ? " kill" : " kills") + (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
-			else state = "playing";
+			String state = doing(p);
 			ChatFormatting color = c != null && c.team >= 0 ? TEAM_CHAT.get(c.team) : p == player ? ChatFormatting.GREEN : ChatFormatting.WHITE;
 			player.sendSystemMessage(Component.literal(p.getPlainTextName()).withStyle(color).append(Component.literal((mayControl(p) ? " (owner)" : "") + "  " + state).withStyle(ChatFormatting.GRAY))
 				.append(Component.literal("  " + p.connection.latency() + " ms").withStyle(p.connection.latency() > 250 ? ChatFormatting.RED : ChatFormatting.DARK_GRAY))
@@ -4522,7 +4539,7 @@ public class Game {
 			return;
 		}
 		player.sendSystemMessage(Component.literal(over ? "The last round" : "This round so far" + (phase == Phase.FIGHT ? "  (" + clockText(clock) + " in)" : "")).withStyle(ChatFormatting.AQUA));
-		contestants.values().stream().sorted(Comparator.comparingInt((Contestant c) -> -c.kills).thenComparingDouble(c -> -c.dealt)).limit(10).forEach(c -> {
+		byScore().limit(10).forEach(c -> {
 			String state = phase == Phase.FIGHT ? c.lives <= 0 ? "out" : settings.usesLives() ? c.lives + (c.lives == 1 ? " life" : " lives") : "in" : "";
 			player.sendSystemMessage(Component.literal(c.name).withStyle(c.id.equals(player.getUUID()) ? ChatFormatting.GREEN : ChatFormatting.WHITE)
 				.append(Component.literal("  " + c.kills + (c.kills == 1 ? " kill" : " kills") + (c.assists > 0 ? ", " + c.assists + (c.assists == 1 ? " assist" : " assists") : "")

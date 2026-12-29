@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.SimpleContainer;
@@ -35,11 +36,13 @@ final class Chest extends ChestMenu {
 
 	private final SimpleContainer box;
 	private final Map<Integer, Click> clicks = new HashMap<>();
-	private final Consumer<Chest> page;
+	private Consumer<Chest> page;
+	private String title;
 	private final ServerPlayer who;
 
-	private Chest(int id, Inventory bag, SimpleContainer box, ServerPlayer who, Consumer<Chest> page) {
+	private Chest(int id, Inventory bag, SimpleContainer box, ServerPlayer who, String title, Consumer<Chest> page) {
 		super(MenuType.GENERIC_9x6, id, bag, box, 6);
+		this.title = title;
 		this.box = box;
 		this.who = who;
 		this.page = page;
@@ -48,7 +51,22 @@ final class Chest extends ChestMenu {
 
 	/** Shows a page. It's drawn again after every click, and every half second for whatever changes by itself. */
 	static void open(ServerPlayer p, String title, Consumer<Chest> page) {
-		p.openMenu(new SimpleMenuProvider((id, bag, player) -> new Chest(id, bag, new SimpleContainer(SLOTS), p, page), Component.literal(title)));
+		if (p.containerMenu instanceof Chest open) open.turn(title, page);
+		else p.openMenu(new SimpleMenuProvider((id, bag, player) -> new Chest(id, bag, new SimpleContainer(SLOTS), p, title, page), Component.literal(title)));
+	}
+
+	/**
+	 * From one page to the next. It stays the same chest: closing it and opening another would put the mouse back in
+	 * the middle of the screen every time.
+	 */
+	private void turn(String title, Consumer<Chest> page) {
+		this.page = page;
+		if (!title.equals(this.title)) {
+			this.title = title;
+			who.connection.send(new ClientboundOpenScreenPacket(containerId, MenuType.GENERIC_9x6, Component.literal(title)));
+		}
+		draw();
+		sendAllDataToRemote();
 	}
 
 	void draw() {

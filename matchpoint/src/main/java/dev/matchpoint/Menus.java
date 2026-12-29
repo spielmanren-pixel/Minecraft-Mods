@@ -84,6 +84,7 @@ public class Menus {
 		this.file = file;
 		hub = new Hub(game, this);
 		stats = new StatsPage(game, this);
+		you = new YouPage(game, this);
 		sharedFile = file.resolveSibling("matchpoint-settings.json");
 		try {
 			if (Files.exists(sharedFile)) shared = Settings.fromJson(Files.readString(sharedFile));
@@ -280,6 +281,7 @@ public class Menus {
 	/** The first pages, made of pictures to click. */
 	final Hub hub;
 	final StatsPage stats;
+	final YouPage you;
 
 	boolean powers(ServerPlayer player) {
 		return game.mayControl(player) && !previewing.contains(player.getUUID());
@@ -345,7 +347,9 @@ public class Menus {
 		main(player, null);
 	}
 
+	/** Closes whichever kind of page someone has open. */
 	static void close(ServerPlayer player) {
+		if (player.containerMenu instanceof Chest) player.closeContainer();
 		player.connection.send(ClientboundClearDialogPacket.INSTANCE);
 	}
 
@@ -825,7 +829,6 @@ public class Menus {
 	void me(ServerPlayer player, String[] parts) {
 		String message = null;
 		String what = parts.length > 1 ? parts[1] : "";
-		Contestant c = game.contestants.get(player.getUUID());
 		switch (what) {
 			case "quiet" -> game.toggleQuiet(player);
 			case "ready" -> message = game.markReady(player);
@@ -848,7 +851,6 @@ public class Menus {
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
 			case "gg" -> message = game.sayGg(player) == null ? "You said gg" : "You already said gg this round";
 			case "stats", "top" -> {
-				close(player);
 				game.openStats(player, what.equals("top") ? "" : player.getStringUUID(), what.equals("top") ? "" : "you");
 				return;
 			}
@@ -865,112 +867,24 @@ public class Menus {
 				return;
 			}
 			case "pref" -> {
-				if (parts.length > 2) game.prefs.click(player, parts[2]);
-				mySettings(player);
+				if (parts.length > 2) game.prefs.click(player, parts[2], 1);
+				you.settings(player);
 				return;
 			}
 			case "prefs" -> {
-				mySettings(player);
+				you.settings(player);
 				return;
 			}
 			case "info" -> {
-				info(player);
+				you.info(player);
 				return;
 			}
 			default -> {
 			}
 		}
-		if (message == null && what.equals("quiet")) message = Game.QUIET.contains(player.getUUID()) ? "Sounds are off for you" : "Sounds are on";
-		if (message == null && what.equals("ready") && c != null) {
-			boolean set = game.isBetweenRounds() ? game.readyForNext(c.id) : c.ready;
-			message = set ? "You're ready" : "You're not ready any more";
-		}
-		if (message == null && what.equals("again")) message = "You asked to play again";
-		List<DialogBody> body = new ArrayList<>();
-		if (message != null) body.add(text(message, ChatFormatting.GREEN));
-		Settings.Goal goal = game.phase().running() ? game.settings.goal : goalFor(player);
-		body.add(text(goal == Settings.Goal.RANDOM ? "Surprise me: a different goal every round. Everyone hears how it works when it starts." : goal.label + ": " + goal.help, ChatFormatting.WHITE));
-		if (game.phase().running()) body.add(text("This round: " + game.settings.summary(), ChatFormatting.GRAY));
-		String live = game.liveLine();
-		if (!live.isEmpty()) body.add(text(live, ChatFormatting.GRAY));
-		if (game.phase() == Phase.FIGHT && c != null) body.add(text("You: " + game.standing(c), ChatFormatting.AQUA));
-		else {
-			// Outside a fight, how they've done so far.
-			Stats.Line line = game.stats.of(player.getStringUUID());
-			if (line != null && line.rounds > 0) body.add(text("Level " + line.level() + " " + line.title() + ": " + line.wins + (line.wins == 1 ? " win" : " wins") + " in " + line.rounds + (line.rounds == 1 ? " round" : " rounds") + ", " + line.kills + (line.kills == 1 ? " kill" : " kills"), ChatFormatting.GRAY));
-		}
-		List<ActionButton> actions = new ArrayList<>();
-		if (game.isBetweenRounds() && c != null) actions.add(action(Component.literal(game.readyForNext(c.id) ? "Not ready yet" : "Ready for the next round").withStyle(ChatFormatting.GREEN), "Once everyone is, the next round starts right away.", BUTTON, "me:ready"));
-		if (game.phase() == Phase.GATHER && c != null) actions.add(action(Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), "The fight starts early once everyone is ready.", BUTTON, "me:ready"));
-		if (c != null && game.canTakeSame(c.id)) actions.add(action("Same items as last round", "Puts back what you took into the last fight. Anything banned now stays out.", "me:sameitems"));
-		if (game.phase() == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !player.isSpectator()) actions.add(action("Show my team where I am", "Your team gets your position in chat, and how far that is from each of them. /here does it too.", "me:here"));
-		if (game.phase().running() && c != null && c.team >= 0 && !game.settings.teamChatDefault) {
-			boolean on = game.teamChatFor(c.id);
-			actions.add(action(Component.literal("Chat to: ").append(Component.literal(on ? "My team" : "Everyone").withStyle(on ? ChatFormatting.AQUA : ChatFormatting.WHITE)), "Where what you type in chat goes. /t does the same.", BUTTON, "me:teamchat"));
-		}
-		if (game.canWish()) {
-			int wish = game.teamWish(player.getUUID());
-			actions.add(action(Component.literal("Team: ").append(Component.literal(wish < 0 ? "Any" : Game.TEAM_NAMES.get(wish)).withStyle(wish < 0 ? ChatFormatting.WHITE : Game.TEAM_CHAT.get(wish))), "The team you'd like to be on. Teams stay the same size, so first come, first served.", BUTTON, "me:team"));
-		}
-		// The choices that are otherwise only clicks in chat.
-		List<ArenaMap> ballot = game.ballot();
-		if (c != null) for (int i = 0; i < ballot.size(); i++) {
-			boolean mine = ballot.get(i) == game.votedFor(c.id);
-			actions.add(action(Component.literal((mine ? "\u2714 " : "Vote: ") + ballot.get(i).label).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Vote for this map. " + ballot.get(i).description, BUTTON, "me:vote:" + i));
-		}
-		if (c != null && game.phase() == Phase.GATHER && game.settings.gatherMode == Settings.GatherMode.LOADOUT) {
-			for (int i = 0; i < game.settings.loadouts.size(); i++) {
-				Loadout l = game.settings.loadouts.get(i);
-				boolean mine = l.id.equals(c.loadout);
-				actions.add(action(Component.literal((mine ? "\u2714 " : "") + l.name).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.WHITE), "Play with this loadout:\n" + game.loadoutContents(l), BUTTON, "me:loadout:" + i));
-			}
-		}
-		if (game.takingBets()) {
-			UUID on = game.betOf(player.getUUID());
-			for (Contestant o : game.contestants.values()) actions.add(action(Component.literal((o.id.equals(on) ? "\u2714 Bet: " : "Bet: ") + o.name).withStyle(o.id.equals(on) ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY), "Guess who wins.", BUTTON, "me:bet:" + o.name));
-		}
-		if (game.canPutIn(player) && !game.settings.spectators.contains(player.getStringUUID())) actions.add(action(Component.literal("Ask to join").withStyle(ChatFormatting.GREEN), "Asks the owner to let you play in this round. /mp join does it too.", BUTTON, "me:join"));
-		if (player.isSpectator() && game.phase() == Phase.FIGHT) {
-			actions.add(action("Watch the next one", "See through the eyes of the next player who's still in.", "me:next"));
-			actions.add(action("Watch the leader", "See through the eyes of whoever has the most kills. /watch best does it too.", "me:best"));
-			actions.add(action("Watch the action", "Always wherever the most is going on, by itself. /watch auto does it too.", "me:auto"));
-			actions.add(action("Fly free", "Stop watching someone and fly around on your own.", "me:free"));
-		}
-		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));
-		if (game.isBetweenRounds() || game.phase() == Phase.IDLE && game.playedOnce()) actions.add(action("Say gg", "Tells everyone: good game. Once a round.", "me:gg"));
-		if (!game.settings.spectators.contains(player.getStringUUID())) {
-			boolean out = game.sitsOut(player.getUUID());
-			actions.add(action(Component.literal(out ? "Play in the next game" : "Sit out the next games").withStyle(out ? ChatFormatting.GREEN : ChatFormatting.WHITE), out ? "You're watching for now. Click to play again." : "Watch instead of playing, until you click again. /mp sitout does it too.", BUTTON, "me:sitout"));
-		}
-		actions.add(action(Component.literal("My stats...").withStyle(ChatFormatting.GOLD), "Your level, badges and everything you ever did, and the leaderboards. /mp stats does it too.", BUTTON, "me:stats"));
-		actions.add(action(Component.literal("Look something up...").withStyle(ChatFormatting.AQUA), "This round, who's here, the twists, records and every command.", BUTTON, "me:info"));
-		actions.add(action(Component.literal("My settings...").withStyle(ChatFormatting.AQUA), "Sounds, hints and your own kill effect. Only for you.", BUTTON, "me:prefs"));
-		boolean menu = shared != null && mayOpen(player);
-		show(player, "Matchpoint: You", body, List.of(), actions, action(menu ? "Back" : "Close", null, menu ? "main" : "close"));
-	}
-
-	/** Everything there is to know, in chat, so it stays there to read. */
-	private void info(ServerPlayer player) {
-		List<ActionButton> actions = new ArrayList<>();
-		if (game.phase().running()) actions.add(action("This round so far", "Everyone's kills, damage and lives.", "me:round"));
-		else if (game.phase() == Phase.ENDED || game.isBetweenRounds()) actions.add(action("The last round", "Everyone's kills, assists, deaths and damage.", "me:round"));
-		actions.add(action("How to play", "How this goal works.", "me:how"));
-		if (game.phase().running() && !game.twistsThisRound().isEmpty()) actions.add(action("This round's twists", game.twistsThisRound(), "me:twists"));
-		actions.add(action("Who's here", "Everyone here and how they're doing.", "me:who"));
-		actions.add(action("Records", "The best in this world, and where you stand.", "me:records"));
-		actions.add(action("Commands", "Everything you can type.", "me:commands"));
-		show(player, "Matchpoint: Look something up", List.of(text("The answer comes in chat, so you can keep it on screen.", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "me"));
-	}
-
-	/** What everyone can set just for themselves, with or without the mod. */
-	private void mySettings(ServerPlayer player) {
-		List<ActionButton> actions = new ArrayList<>();
-		for (Prefs.Pref pref : Prefs.Pref.values()) {
-			String now = game.prefs.shown(player.getUUID(), pref);
-			boolean off = now.equals("Off");
-			actions.add(action(Component.literal(pref.label + ": ").append(Component.literal(now).withStyle(off ? ChatFormatting.GRAY : ChatFormatting.GREEN)), pref.help, WIDE_BUTTON, "me:pref:" + pref.name()));
-		}
-		show(player, "Matchpoint: My settings", List.of(text("Only for you, in this world. Click one to change it.", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "me"), false, 1);
+		// What worked shows on the page itself. Only what didn't needs words.
+		if (message != null) player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GRAY));
+		you.open(player);
 	}
 
 	/** What the bottom of the owner's panel says: the game going on, or what's chosen. */

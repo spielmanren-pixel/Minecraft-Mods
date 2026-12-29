@@ -158,6 +158,44 @@ public class HostTest implements FabricClientGameTest {
 			check(Matchpoint.game().phase() == Phase.IDLE && friend(s, "Friend2") != null, "Pretending to have the mod gives nobody any power");
 		});
 
+		server.runOnServer(s -> {
+			// Their own page needs nobody's permission.
+			ServerPlayer p = friend(s, "Friend1");
+			one.visit("me");
+			var page = p.containerMenu;
+			check(one.title().equals("Matchpoint: You") && one.shows("My stats") && one.shows("Sit out"), "Everyone has a page of their own");
+			one.click("My settings");
+			boolean on = one.shows("Hit info: On");
+			check(one.title().equals("Matchpoint: My settings") && one.shows("My win effect"), "With their own settings");
+			one.click("Hit info");
+			check(one.shows(on ? "Hit info: Off" : "Hit info: On"), "One click changes one");
+			one.click("Hit info");
+			one.click("Back");
+			one.click("Look something up");
+			check(one.title().equals("Matchpoint: Look something up") && one.says().contains("Friend2"), "The answers are right on the page");
+			check(p.containerMenu == page, "The mouse stays where it is from page to page");
+			one.click("Who's here");
+			check(one.chat.stream().anyMatch(m -> m.contains("players here")) && p.containerMenu == p.inventoryMenu, "A click puts one in chat");
+		});
+		// The same on a real screen, also coming from the other kind of menu.
+		server.runOnServer(s -> Peek.click(host(s), "me"));
+		context.waitTicks(5);
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint: You"), "It shows as a page of pictures"));
+		context.takeScreenshot("page-you");
+		server.runOnServer(s -> Peek.click(host(s), "me:prefs"));
+		context.waitTicks(5);
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint: My settings"), "And turns to the next one"));
+		context.takeScreenshot("page-settings");
+		server.runOnServer(s -> Peek.click(host(s), "powers"));
+		context.waitTicks(5);
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.dialog.DialogScreen, "From there to a page with buttons"));
+		server.runOnServer(s -> Peek.click(host(s), "me"));
+		context.waitTicks(5);
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen, "And back"));
+		server.runOnServer(s -> Peek.click(host(s), "close"));
+		context.waitTicks(5);
+		context.runOnClient(c -> check(c.gui.screen() == null, "Close closes it"));
+
 		Settings settings = withLoadouts(server);
 		settings.friendsMenu = true;
 		use(context, settings);

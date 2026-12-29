@@ -131,8 +131,8 @@ final class Prefs {
 	}
 
 	/** On to the next choice. The name comes from their computer, so it may be anything. */
-	void click(ServerPlayer player, String name) {
-		for (Pref pref : Pref.values()) if (pref.name().equals(name)) set(player.getUUID(), pref, pref.choices.get((at(player.getUUID(), pref) + 1) % pref.choices.size()));
+	void click(ServerPlayer player, String name, int by) {
+		for (Pref pref : Pref.values()) if (pref.name().equals(name)) set(player.getUUID(), pref, pref.choices.get(Math.floorMod(at(player.getUUID(), pref) + by, pref.choices.size())));
 	}
 
 	/** Who turned the sounds off, for when the world opens. */

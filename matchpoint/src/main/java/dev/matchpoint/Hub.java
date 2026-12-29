@@ -53,7 +53,6 @@ final class Hub {
 	// The first page
 
 	void open(ServerPlayer p) {
-		Menus.close(p);
 		Chest.open(p, "Matchpoint", page -> {
 			int tab = tabs.getOrDefault(p.getUUID(), -1);
 			Ready.Group[] groups = Ready.Group.values();
@@ -67,10 +66,7 @@ final class Hub {
 			page.put(6, Chest.picture(surprise.icon(), Chest.text(surprise.label(), ChatFormatting.LIGHT_PURPLE), Chest.wrap(surprise.line() + ".", ChatFormatting.GRAY)), () -> choose(p, "surprise"));
 			boolean mix = Ready.current(settings(p)) == null || settings(p).tuned.containsKey("");
 			page.put(7, Chest.picture("crafting_table", Chest.text(mix ? "My own mix" : "Build my own", ChatFormatting.WHITE), Chest.wrap(mix ? "The game put together by hand, the way it was left." : "Start with nothing chosen, and put a game together page by page.", ChatFormatting.GRAY)), () -> choose(p, ""));
-			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), lines(Chest.wrap("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.", ChatFormatting.GRAY), Component.empty(), hint("Click to choose how many games")))), () -> {
-				p.closeContainer();
-				menus.click(p, "night");
-			});
+			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), lines(Chest.wrap("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.", ChatFormatting.GRAY), Component.empty(), hint("Click to choose how many games")))), () -> menus.click(p, "night"));
 			List<Ready> shown = tab < 0 ? Ready.favorites(settings(p)) : Ready.ALL.stream().filter(r -> r.group() == groups[tab]).toList();
 			for (int i = 0; i < Math.min(shown.size(), PLACES.length); i++) {
 				Ready ready = shown.get(i);
@@ -137,19 +133,10 @@ final class Hub {
 		if (!onGame) page.put(45, Chest.picture(now == null ? Icons.value(s.goal) : now.icon(), Component.literal("This game: " + Ready.name(s)).withStyle(ChatFormatting.GREEN), lines(Chest.wrap(s.summary().replace("  -  ", ", "), ChatFormatting.GRAY), Component.empty(), hint("Click for its settings"))), () -> game(p));
 		else page.put(45, Chest.picture("arrow", Chest.text("Back to all games", ChatFormatting.WHITE), List.of()), () -> open(p));
 		int at = 46;
-		if (menus.mayChange(p)) page.put(at++, Chest.picture("comparator", Chest.text("Every setting", ChatFormatting.AQUA), Chest.wrap("Maps, items, twists, teams, rules, the world and more, page by page.", ChatFormatting.GRAY)), () -> {
-			p.closeContainer();
-			menus.click(p, "tab:0");
-		});
+		if (menus.mayChange(p)) page.put(at++, Chest.picture("comparator", Chest.text("Every setting", ChatFormatting.AQUA), Chest.wrap("Maps, items, twists, teams, rules, the world and more, page by page.", ChatFormatting.GRAY)), () -> menus.click(p, "tab:0"));
 		page.put(at++, Chest.picture("golden_helmet", Chest.text("Stats and leaderboards", ChatFormatting.GOLD), Chest.wrap("Everyone's lifetime stats, levels and badges, who's the best here, and the best in the world.", ChatFormatting.GRAY)), () -> game.menus.stats.open(p, "you", p.getStringUUID()));
-		page.put(at++, Chest.picture("player_head", Chest.text("You", ChatFormatting.AQUA), Chest.wrap("Just for you: how to play, your sounds, getting ready, watching someone, your records.", ChatFormatting.GRAY)), () -> {
-			p.closeContainer();
-			menus.click(p, "me");
-		});
-		if (menus.powers(p)) page.put(at++, Chest.picture("command_block", Chest.text("Owner powers", ChatFormatting.GOLD), Chest.wrap("Freeze, boost, watch, stop someone from building, change the weather and more. Only you have this.", ChatFormatting.GRAY)), () -> {
-			p.closeContainer();
-			menus.click(p, "powers");
-		});
+		page.put(at++, Chest.picture("player_head", Chest.text("You", ChatFormatting.AQUA), Chest.wrap("Just for you: how to play, your sounds, getting ready, watching someone, your records.", ChatFormatting.GRAY)), () -> menus.click(p, "me"));
+		if (menus.powers(p)) page.put(at++, Chest.picture("command_block", Chest.text("Owner powers", ChatFormatting.GOLD), Chest.wrap("Freeze, boost, watch, stop someone from building, change the weather and more. Only you have this.", ChatFormatting.GRAY)), () -> menus.click(p, "powers"));
 		if (menus.previews(p)) page.put(at++, Chest.picture("spectral_arrow", Chest.text("Back to my own", ChatFormatting.GOLD), Chest.wrap("This is what friends see. Your own menu has the Owner page and your powers.", ChatFormatting.GRAY)), () -> menus.click(p, "back"));
 		boolean start = menus.mayStart(p) && !busy && !game.replaying(), stop = menus.mayStop(p);
 		at = 53;
@@ -259,10 +246,7 @@ final class Hub {
 				List<String> all = Menus.loadoutChoices(c);
 				if (!all.isEmpty()) c.loadout = all.get(Math.floorMod(all.indexOf(c.loadout) + (right ? -1 : 1), all.size()));
 			});
-			default -> {
-				p.closeContainer();
-				menus.click(p, "tab:" + Options.page("Items"));
-			}
+			default -> menus.click(p, "tab:" + Options.page("Items"));
 		}
 	}
 

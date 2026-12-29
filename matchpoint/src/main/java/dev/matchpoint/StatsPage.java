@@ -39,7 +39,6 @@ final class StatsPage {
 		View view = views.computeIfAbsent(p.getUUID(), id -> new View());
 		view.tab = tab;
 		view.who = who.isEmpty() ? p.getStringUUID() : who;
-		Menus.close(p);
 		Chest.open(p, "Stats and leaderboards", page -> draw(p, view, page));
 	}
 
@@ -51,10 +50,7 @@ final class StatsPage {
 		});
 		page.put(1, tab(new ItemStack(Items.GOLDEN_HELMET), "Leaderboard", "Everyone who ever played here, in any world.", view.tab.isEmpty()), () -> view.tab = "");
 		page.put(2, tab(new ItemStack(Items.ENDER_EYE), "Worldwide", "Everyone who plays Matchpoint anywhere.", view.tab.equals("world")), () -> view.tab = "world");
-		page.put(8, Chest.picture("arrow", Chest.text(menus.mayOpen(p) || game.mayControl(p) ? "Back to the menu" : "Close", ChatFormatting.WHITE), List.of()), () -> {
-			p.closeContainer();
-			if (menus.mayOpen(p) || game.mayControl(p)) menus.open(p);
-		});
+		page.put(8, Chest.picture("arrow", Chest.text(menus.mayOpen(p) || game.mayControl(p) ? "Back to the menu" : "Back to your page", ChatFormatting.WHITE), List.of()), () -> menus.click(p, menus.mayOpen(p) || game.mayControl(p) ? "main" : "me"));
 		if (view.tab.equals("you")) player(p, view, page);
 		else board(p, view, page);
 	}
