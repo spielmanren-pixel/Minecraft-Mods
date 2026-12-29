@@ -44,6 +44,17 @@ abstract class Still extends AbstractWidget {
 		}
 	}
 
+	/** Nothing, where nothing goes. */
+	static final class Gap extends Still {
+		Gap(int width, int height) {
+			super(width, height, Component.empty());
+		}
+
+		@Override
+		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+		}
+	}
+
 	/** The name of a part of a page, with a line after it. */
 	static final class Heading extends Still {
 		Heading(int width, String text) {

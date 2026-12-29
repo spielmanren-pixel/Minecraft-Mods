@@ -83,7 +83,7 @@ class FindScreen extends Screen {
 		results.clear();
 		String words = typed.strip().toLowerCase(Locale.ROOT);
 		if (words.isEmpty()) {
-			none.setMessage(Component.literal("Type a word to find it on any tab.").withStyle(ChatFormatting.GRAY));
+			none.setMessage(Component.literal("Type a word to find it on any page.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		int w = Math.min(320, width - 16);

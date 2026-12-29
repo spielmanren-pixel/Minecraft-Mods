@@ -35,7 +35,7 @@ public class Settings {
 	public enum GatherMode implements Named {
 		TIMER("Timer", "Everyone grabs as much as they can before time runs out."),
 		ITEM_LIMIT("Item limit", "Everyone picks a set number of items. Starts once everyone is ready."),
-		LOADOUT("Loadouts", "No gathering. Everyone gets a loadout you made in the Items tab."),
+		LOADOUT("Loadouts", "No gathering. Everyone gets a loadout you made on the Items page."),
 		KIT("Copy my kit", "No gathering. Everyone gets a copy of what you're carrying right now. Playing again uses the same kit, so reset first to change it."),
 		RANDOM("Random loot", "No gathering. Completely random: every allowed item is just as likely."),
 		NOTHING("Only starter gear", "No gathering. Everyone fights with the starter gear, so you're in the fight right away.");
@@ -1093,6 +1093,10 @@ public class Settings {
 	public int killEffectLevel = 1;
 	/** Minutes between chests in the middle. 0 means none. */
 	public int supplyMinutes = 0;
+	/** Chests with loot all over the map from the start. 0 means none. */
+	public int lootChests = 0;
+	/** Minutes until they're filled again. 0 means never. */
+	public int lootRefill = 3;
 	public boolean supplyAnywhere = false;
 	public SupplyLoot supplyLoot = SupplyLoot.USEFUL;
 	public int supplyCount = 6;
@@ -1229,6 +1233,8 @@ public class Settings {
 	public boolean bedDragons = true;
 	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
 	public boolean fairTeams = false;
+	/** Everyone can say which team they want to be on. */
+	public boolean pickTeams = true;
 
 	/** Player ids that watch instead of playing. */
 	public Set<String> spectators = new LinkedHashSet<>();

@@ -38,6 +38,35 @@ class OwnerMenus {
 	private record Group(String name, String help, List<Power> powers) {
 	}
 
+	/** The same powers for the panel, so both menus always offer the same. Null when they aren't here any more. */
+	List<State.PowerGroup> forPanel(ServerPlayer me, String target) {
+		List<Group> groups;
+		if (target.equals("all")) groups = everyone();
+		else if (target.equals("world")) groups = List.of(world());
+		else {
+			ServerPlayer player = game.server.getPlayerList().getPlayers().stream().filter(p -> p.getStringUUID().equals(target)).findFirst().orElse(null);
+			if (player == null) return List.of();
+			groups = groups(me, player);
+		}
+		List<State.PowerGroup> all = new ArrayList<>();
+		for (Group group : groups) {
+			State.PowerGroup to = new State.PowerGroup();
+			to.name = group.name();
+			to.help = group.help();
+			for (Power power : group.powers()) {
+				State.Power p = new State.Power();
+				p.label = power.label();
+				p.help = power.help();
+				p.what = power.what();
+				p.text = power.text();
+				p.sure = power.sure();
+				to.powers.add(p);
+			}
+			all.add(to);
+		}
+		return all;
+	}
+
 	// Pages
 
 	/** Everyone who's here, and the pages for everyone at once and the whole world. */

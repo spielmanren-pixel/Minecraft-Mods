@@ -34,6 +34,8 @@ public final class Stats {
 		public int xp, rounds, wins, matches, nights, kills, deaths, assists, finals, beds, firsts, doubles, triples, close;
 		/** Most kills in a row, furthest kill in blocks, wins in a row now and the most ever, wins without going down. */
 		public int streak, shot, row, bestRow, perfect;
+		/** Bets on who wins: how many, how many were right, and right in a row now. */
+		public int bets, called, calledRow;
 		public long seconds;
 		public double damage, taken;
 		/** The last ten rounds, newest last: W for a win, L for anything else. */
@@ -213,6 +215,7 @@ public final class Stats {
 		new Badge("boss", "Monster hunter", "wither_skeleton_skull", "Beat the boss or a siege % times", l -> won(l, "BOSS", "SIEGE"), 1, 10, 50),
 		new Badge("night", "Night owl", "nether_star", "Win % game nights", l -> l.nights, 1, 5, 25),
 		new Badge("match", "Match winner", "gold_ingot", "Win % matches", l -> l.matches, 3, 25, 100),
+		new Badge("bets", "Crystal ball", "amethyst_shard", "Bet on % winners", l -> l.called, 3, 25, 150),
 		new Badge("goals", "Tries everything", "compass", "Play % different kinds of games", l -> l.goals.size(), 5, 15, 25),
 		new Badge("maps", "Traveler", "filled_map", "Play on % different maps", l -> l.maps.size(), 5, 12, 20),
 		new Badge("weapons", "Whatever works", "wooden_axe", "Take people out with % different things", l -> l.weapons.size(), 5, 15, 40),
@@ -331,7 +334,7 @@ public final class Stats {
 			Line l = line(c.id.toString(), c.name);
 			boolean yes = won.test(c);
 			int level = l.level();
-			int[] tiers = BADGES.stream().mapToInt(b -> b.tier(l)).toArray();
+			int[] tiers = tiers(l);
 			int lasted = c.outAt >= 0 ? c.outAt / 20 : seconds, worth = worth(c, yes, seconds);
 			l.xp += worth;
 			l.rounds++;
@@ -369,15 +372,7 @@ public final class Stats {
 					.append(Component.literal("[Your stats]").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp stats")))));
 				Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1);
 			}
-			for (int i = 0; i < tiers.length; i++) {
-				Badge badge = BADGES.get(i);
-				int tier = badge.tier(l);
-				if (tier <= tiers[i]) continue;
-				ChatFormatting color = tier == 3 ? ChatFormatting.GOLD : tier == 2 ? ChatFormatting.WHITE : ChatFormatting.DARK_RED;
-				String how = badge.text(tier == 3 ? badge.gold : tier == 2 ? badge.silver : badge.bronze);
-				game.broadcast(Component.literal("\u2605 ").withStyle(color).append(Component.literal(l.name).withStyle(ChatFormatting.WHITE)).append(Component.literal(" earned a badge: ").withStyle(ChatFormatting.GRAY))
-					.append(Component.literal(badge.name + " (" + tierName(tier) + ")").withStyle(st -> st.withColor(color).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how))))));
-			}
+			badges(game, l, tiers);
 		}
 		save();
 		game.online.round(goal, played);
@@ -386,6 +381,40 @@ public final class Stats {
 	/** Someone took out someone else. Saved with the round. */
 	void took(String killer, String name, String victim) {
 		line(killer, name).took.merge(victim, 1, Integer::sum);
+	}
+
+	private static int[] tiers(Line l) {
+		return BADGES.stream().mapToInt(b -> b.tier(l)).toArray();
+	}
+
+	/** Tells everyone about each badge that wasn't there before. */
+	private static void badges(Game game, Line l, int[] before) {
+		for (int i = 0; i < before.length; i++) {
+			Badge badge = BADGES.get(i);
+			int tier = badge.tier(l);
+			if (tier <= before[i]) continue;
+			ChatFormatting color = tier == 3 ? ChatFormatting.GOLD : tier == 2 ? ChatFormatting.WHITE : ChatFormatting.RED;
+			String how = badge.text(tier == 3 ? badge.gold : tier == 2 ? badge.silver : badge.bronze);
+			game.broadcast(Component.literal("\u2605 ").withStyle(color).append(Component.literal(l.name).withStyle(ChatFormatting.WHITE)).append(Component.literal(" earned a badge: ").withStyle(ChatFormatting.GRAY))
+				.append(Component.literal(badge.name + " (" + tierName(tier) + ")").withStyle(st -> st.withColor(color).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how))))));
+		}
+	}
+
+	/** Someone bet on who wins. Gives back how many they had right in a row. Saved with the round. */
+	int guess(Game game, String id, String name, boolean right) {
+		Line l = line(id, name);
+		int[] tiers = tiers(l);
+		l.bets++;
+		if (right) l.called++;
+		badges(game, l, tiers);
+		return l.calledRow = right ? l.calledRow + 1 : 0;
+	}
+
+	/** How likely someone is to win, from 0 to about 1.25. Someone new counts as average. */
+	double skill(String id) {
+		Line l = data.players.get(id);
+		if (l == null || l.rounds == 0) return 0.6;
+		return (l.wins + 1.0) / (l.rounds + 2.0) + Math.min(1, l.kills / (double) l.rounds) * 0.25;
 	}
 
 	void match(Game game, Collection<Contestant> all, List<String> champions) {

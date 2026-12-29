@@ -7,22 +7,16 @@ import dev.matchpoint.Stats;
 import dev.matchpoint.StatsInfo;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ResolvableProfile;
 
 /** The page with lifetime stats: one player's, everyone's who ever played here, and everyone's in the world. */
 final class StatsTab {
@@ -273,23 +267,6 @@ final class StatsTab {
 		return "filled_map";
 	}
 
-	private static final Map<String, ItemStack> HEADS = new HashMap<>();
-
-	/** Someone's own head. Whoever isn't here gets theirs a moment later, once the game looked it up. */
-	private static ItemStack head(String id) {
-		return HEADS.computeIfAbsent(id, i -> {
-			ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-			try {
-				UUID uuid = UUID.fromString(i);
-				PlayerInfo here = Minecraft.getInstance().getConnection() == null ? null : Minecraft.getInstance().getConnection().getPlayerInfo(uuid);
-				head.set(DataComponents.PROFILE, here != null ? ResolvableProfile.createResolved(here.getProfile()) : ResolvableProfile.createUnresolved(uuid));
-			} catch (IllegalArgumentException ignored) {
-				// A plain head will do.
-			}
-			return head;
-		});
-	}
-
 	private static int medal(int place) {
 		return place == 1 ? Look.GOLD : place == 2 ? 0xFFC9D3E3 : place == 3 ? 0xFFD98E5B : Look.QUIET;
 	}
@@ -329,7 +306,7 @@ final class StatsTab {
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
 			Look.box(g, getX(), getY(), width, height, 0xFF17303A, 0xFF2C6E7E);
 			g.fill(getX() + 1, getY() + 1, getX() + 55, getBottom() - 1, 0x30000000);
-			Look.item(g, head(l.id), getX() + 4, getY() + 4, 3);
+			Look.item(g, Look.head(l.id), getX() + 4, getY() + 4, 3);
 			int x = getX() + 62, end = getRight() - 10;
 			Look.big(g, l.name, x, getY() + 8, 1.5f, Look.TEXT);
 			int level = l.level();
@@ -469,7 +446,7 @@ final class StatsTab {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(head(other.id), getX() + 5, getY() + 4);
+			g.fakeItem(Look.head(other.id), getX() + 5, getY() + 4);
 			String score = got + " - " + lost;
 			int room = Look.font().width(score);
 			g.text(Look.font(), score, getRight() - room - 8, getY() + 6, got > lost ? Look.GOOD : got < lost ? Look.BAD : Look.QUIET, false);
@@ -506,7 +483,7 @@ final class StatsTab {
 			g.fill(x, floor - step, x + width, floor, Look.mix(0xFF151D2B, color, 0.28f + over * 0.2f));
 			g.fill(x, floor - step, x + width, floor - step + 1, color);
 			Look.centered(g, Component.literal(String.valueOf(place)), x + width / 2, floor - Math.min(step - 1, 10), width, color);
-			Look.item(g, head(l.id), x + width / 2 - 16, top + 2 - Math.round(over * 2), 2);
+			Look.item(g, Look.head(l.id), x + width / 2 - 16, top + 2 - Math.round(over * 2), 2);
 			Look.centered(g, Component.literal(l.name), x + width / 2, top + 36, width - 6, l.id.equals(info.me) ? Look.GOOD : Look.TEXT);
 			Look.centered(g, Component.literal(value), x + width / 2, top + 47, width - 6, color);
 		}
@@ -538,7 +515,7 @@ final class StatsTab {
 			Look.box(g, getX(), getY(), width, height, Look.mix(own ? 0xFF1B3A2C : Look.CARD, Look.CARD_OVER, over), own ? 0xFF2F7F55 : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
 			String number = String.valueOf(place);
 			g.text(Look.font(), number, getX() + 22 - Look.font().width(number), getY() + 6, Look.QUIET, false);
-			g.fakeItem(head(l.id), getX() + 27, getY() + 1);
+			g.fakeItem(Look.head(l.id), getX() + 27, getY() + 1);
 			int end = getRight() - 8 - Look.font().width(value);
 			g.text(Look.font(), value, end, getY() + 6, Look.ACCENT, false);
 			int x = getX() + 48;

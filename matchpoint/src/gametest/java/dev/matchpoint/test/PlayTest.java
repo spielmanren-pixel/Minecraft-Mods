@@ -367,6 +367,8 @@ public class PlayTest implements FabricClientGameTest {
 			check(p.hasEffect(MobEffects.INVISIBILITY) && !Peek.disguise(hider).isEmpty(), "A hider looks like " + Peek.disguise(hider));
 			p.level().setBlockAndUpdate(p.blockPosition().offset(2, 0, 0), Blocks.BARREL.defaultBlockState());
 			check(Matchpoint.game().onClick(p, p.blockPosition().offset(2, 0, 0)) && Peek.disguise(hider).contains("barrel"), "And turns into what they click: " + Peek.disguise(hider));
+			// That's where the seeker is going to stand.
+			for (int up = 0; up < 3; up++) p.level().setBlockAndUpdate(p.blockPosition().offset(2, up, 0), Blocks.AIR.defaultBlockState());
 		});
 		context.waitTicks(30);
 		context.takeScreenshot("play-disguise-hidden");

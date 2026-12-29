@@ -199,7 +199,8 @@ public class BedTest implements FabricClientGameTest {
 				check(p.level().getBlockState(bed).isAir(), "It's gone, both halves");
 			}
 		});
-		context.waitTicks(5);
+		// Whoever just came back is safe for a moment.
+		context.waitTicks(100);
 		context.takeScreenshot("bed-broken");
 		slay(server, "Friend2", "Friend1");
 		server.runOnServer(s -> respawn(friend(s, "Friend2")));

@@ -39,6 +39,22 @@ public class State {
 	/** Where the worldwide leaderboard is, so the rounds friends host themselves count on it too. */
 	public String leaderboard = "";
 
+	/** Only for the owner, while they have their powers open: everything they can do now, and to whom. */
+	public String target = "";
+	public List<PowerGroup> powers = new ArrayList<>();
+
+	/** A few powers that belong together. */
+	public static class PowerGroup {
+		public String name, help;
+		public List<Power> powers = new ArrayList<>();
+	}
+
+	/** One button: what it says, what it does, and whether it asks first. */
+	public static class Power {
+		public String label, help, what, text;
+		public boolean sure;
+	}
+
 	/** All-time results in this world, one line per player. */
 	public List<String> records = new ArrayList<>();
 

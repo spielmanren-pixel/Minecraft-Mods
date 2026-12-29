@@ -26,11 +26,16 @@ public final class Saving {
 	/** The owner's page for one player. */
 	public static void openPlayer(String name) {
 		dev.matchpoint.State.PlayerInfo player = MatchpointClient.state.players.stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow(() -> new AssertionError("The panel doesn't know " + name));
-		net.minecraft.client.Minecraft.getInstance().gui.setScreen(new PlayerScreen(new MatchpointScreen(null), player));
+		net.minecraft.client.Minecraft.getInstance().gui.setScreen(new PowersScreen(new MatchpointScreen(null), player.id()));
 	}
 
 	public static void openEveryone() {
-		net.minecraft.client.Minecraft.getInstance().gui.setScreen(new EveryoneScreen(new MatchpointScreen(null)));
+		net.minecraft.client.Minecraft.getInstance().gui.setScreen(new PowersScreen(new MatchpointScreen(null), PowersScreen.ALL));
+	}
+
+	/** The owner's powers that have no place or no picture in the panel, for whoever it's open for. */
+	public static java.util.List<String> forgottenPowers() {
+		return MatchpointClient.state.powers.isEmpty() ? java.util.List.of("All of them") : PowersScreen.forgotten(MatchpointClient.state.powers);
 	}
 
 	/** What's on disk of the owner's gear. */

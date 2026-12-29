@@ -786,15 +786,13 @@ public class MatchpointScreen extends Screen {
 			rows.wide(Flat.builder(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), b -> power("again", null, index)).width(full())
 				.tooltip(tooltip(i == 0 ? "Does your last power once more, the same way." : "One of your recent powers, once more.")).build());
 		}
-		rows.wide(Flat.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new EveryoneScreen(this))).width(full())
-			.tooltip(tooltip("Bring, freeze, launch, glow or heal everyone, stop all friends from building, chests, items, fighting or chatting, drop supplies, send monsters, or show a message.")).build());
-		for (State.PlayerInfo player : MatchpointClient.state.players) {
-			String line = PlayerScreen.line(player);
-			// Cut long lines where they still read well, and keep the dots that say it opens something.
-			String shown = font.width(line + "...") <= full() - 12 ? line : font.plainSubstrByWidth(line, full() - 12 - font.width("...")).stripTrailing();
-			rows.wide(Flat.builder(Component.literal(shown + "..."), b -> minecraft.gui.setScreen(new PlayerScreen(this, player))).width(full())
-				.tooltip(tooltip(line + "\n\nMove, heal, freeze or launch them, stop them from building, chests, items, fighting or chatting, and more.")).build());
-		}
+		LinearLayout all = LinearLayout.horizontal().spacing(GAP);
+		int half = (full() - GAP) / 2;
+		all.addChild(Flat.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.ALL))).width(half).icon("nether_star")
+			.tooltip(tooltip("Bring, freeze, launch, glow or heal everyone, stop all friends from building, chests, items, fighting or chatting, drop supplies, send monsters, flip a coin, or show a message.")).build());
+		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(half).icon("grass_block").tooltip(tooltip("Day and night, the weather, and how fast everything goes.")).build());
+		rows.wide(all);
+		for (State.PlayerInfo player : MatchpointClient.state.players) rows.add(new Person(column, player, () -> minecraft.gui.setScreen(new PowersScreen(this, player.id()))));
 		if (friends().isEmpty()) rows.note("When friends join, each gets a line here. Click it for everything you can do to them.");
 	}
 
@@ -855,6 +853,33 @@ public class MatchpointScreen extends Screen {
 
 		void label(String text) {
 			wide(new Still.Heading(full(), text));
+		}
+	}
+
+	/** Someone who's here, with how they're doing. Everything the owner can do to them is behind it. */
+	private static final class Person extends Piece {
+		private final State.PlayerInfo player;
+		private final Runnable onPress;
+
+		Person(int width, State.PlayerInfo player, Runnable onPress) {
+			super(width, 28, Component.literal(player.name() + "..."));
+			this.player = player;
+			this.onPress = onPress;
+			tip(PowersScreen.line(player) + "\n\nMove, heal, freeze or prank them, stop them from building, chests, items, fighting or chatting, and more.");
+		}
+
+		@Override
+		void press(int button) {
+			onPress.run();
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
+			Look.item(g, Look.head(player.id()), getX() + 3, getY() + 3, 1.35f);
+			Look.text(g, player.name() + (player.owner ? " (you)" : ""), getX() + 30, getY() + 5, width - 44, Look.TEXT);
+			Look.text(g, PowersScreen.about(player), getX() + 30, getY() + 16, width - 44, Look.QUIET);
+			g.text(Look.font(), ">", getRight() - 11 + Math.round(over * 2), getY() + 10, Look.mix(Look.FAINT, Look.TEXT, over), false);
 		}
 	}
 

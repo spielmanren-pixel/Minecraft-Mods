@@ -338,7 +338,7 @@ public class Menus {
 		}
 		if (shared == null || !mayOpen(player)) {
 			String owner = game.ownerName();
-			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner tab. Your own page is open instead.").withStyle(ChatFormatting.GRAY));
+			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner page. Your own page is open instead.").withStyle(ChatFormatting.GRAY));
 			me(player, new String[] {"me"});
 			return;
 		}
@@ -458,9 +458,9 @@ public class Menus {
 				if (!mayChange(player) || p < 0 || p >= pages(player).size()) main(player, null);
 				else if (parts[0].equals("sureresettab")) {
 					resetTab(player, p);
-					tab(player, p, "Everything on this tab is back to how it starts");
+					tab(player, p, "Everything on this page is back to how it starts");
 				} else {
-					show(player, "Matchpoint: Reset this tab?", List.of(text("Every setting on the " + pages(player).get(p).title() + " tab goes back to how it starts.", ChatFormatting.WHITE)), List.of(),
+					show(player, "Matchpoint: Reset this page?", List.of(text("Every setting on the " + pages(player).get(p).title() + " page goes back to how it starts.", ChatFormatting.WHITE)), List.of(),
 						List.of(action(Component.literal("Yes, reset it").withStyle(ChatFormatting.RED), null, BUTTON, "sureresettab:" + p)), action("Back", null, "tab:" + p));
 				}
 			}
@@ -830,8 +830,8 @@ public class Menus {
 			case "quiet" -> game.toggleQuiet(player);
 			case "ready" -> message = game.markReady(player);
 			case "again" -> message = game.rematch(player);
-			case "next", "free", "best" -> {
-				message = what.equals("next") ? game.watchNext(player) : what.equals("best") ? game.watchBest(player) : game.watchFree(player);
+			case "next", "free", "best", "auto" -> {
+				message = what.equals("next") ? game.watchNext(player) : what.equals("best") ? game.watchBest(player) : what.equals("auto") ? game.watchAuto(player) : game.watchFree(player);
 				if (message == null) {
 					close(player);
 					return;
@@ -842,6 +842,7 @@ public class Menus {
 			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;
 			case "bet" -> message = parts.length > 2 ? game.bet(player, parts[2]) : null;
 			case "teamchat" -> game.toggleTeamChat(player);
+			case "team" -> message = game.nextWish(player);
 			case "sitout" -> game.toggleSitOut(player);
 			case "sameitems" -> message = game.sameItems(player) == null ? "Your items from last round are back" : "You can do this while gathering items";
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
@@ -907,6 +908,10 @@ public class Menus {
 			boolean on = game.teamChatFor(c.id);
 			actions.add(action(Component.literal("Chat to: ").append(Component.literal(on ? "My team" : "Everyone").withStyle(on ? ChatFormatting.AQUA : ChatFormatting.WHITE)), "Where what you type in chat goes. /t does the same.", BUTTON, "me:teamchat"));
 		}
+		if (game.canWish()) {
+			int wish = game.teamWish(player.getUUID());
+			actions.add(action(Component.literal("Team: ").append(Component.literal(wish < 0 ? "Any" : Game.TEAM_NAMES.get(wish)).withStyle(wish < 0 ? ChatFormatting.WHITE : Game.TEAM_CHAT.get(wish))), "The team you'd like to be on. Teams stay the same size, so first come, first served.", BUTTON, "me:team"));
+		}
 		// The choices that are otherwise only clicks in chat.
 		List<ArenaMap> ballot = game.ballot();
 		if (c != null) for (int i = 0; i < ballot.size(); i++) {
@@ -928,6 +933,7 @@ public class Menus {
 		if (player.isSpectator() && game.phase() == Phase.FIGHT) {
 			actions.add(action("Watch the next one", "See through the eyes of the next player who's still in.", "me:next"));
 			actions.add(action("Watch the leader", "See through the eyes of whoever has the most kills. /watch best does it too.", "me:best"));
+			actions.add(action("Watch the action", "Always wherever the most is going on, by itself. /watch auto does it too.", "me:auto"));
 			actions.add(action("Fly free", "Stop watching someone and fly around on your own.", "me:free"));
 		}
 		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));
@@ -1052,13 +1058,13 @@ public class Menus {
 			actions.add(action(name, i == p ? "You're here: " + contents(other, settings) : contents(other, settings), BUTTON, save + "tab:" + i));
 		}
 		// The owner without the mod gets the panel's Players and Everyone powers here.
-		if (previewing.contains(player.getUUID())) actions.add(action(Component.literal("Back to my own").withStyle(ChatFormatting.GOLD), "Your menu again, with the Owner tab.", BUTTON, save + "back"));
+		if (previewing.contains(player.getUUID())) actions.add(action(Component.literal("Back to my own").withStyle(ChatFormatting.GOLD), "Your menu again, with the Owner page.", BUTTON, save + "back"));
 		if (game.mayControl(player) && !previewing.contains(player.getUUID()) && p < Options.SHARED.size()) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Freeze, boost, watch, stop someone from building, change the weather and more.", BUTTON, save + "powers"));
 		actions.add(action(Component.literal("All games").withStyle(ChatFormatting.GREEN), "Back to the games to pick from.", BUTTON, save + "main"));
 		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), YOU_HELP, BUTTON, save + "me"));
 		actions.addAll(extras);
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
-		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this tab", "Puts every setting on this tab back to how it starts. Asks first.", save + "resettab:" + p));
+		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this page", "Puts every setting on this page back to how it starts. Asks first.", save + "resettab:" + p));
 		controls(player, save, actions);
 		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "More settings can appear after this.", BUTTON, save + "tab:" + p));
 		body.add(text(page.about(), ChatFormatting.GRAY));
@@ -1171,7 +1177,7 @@ public class Menus {
 		}
 		if (!settings.twists.isEmpty()) actions.add(action("All off", "No twists at all.", "settwists:" + p + ":none"));
 		actions.add(action(Component.literal("Surprise me").withStyle(ChatFormatting.LIGHT_PURPLE), "Three random ones that go together.", BUTTON, "settwists:" + p + ":random"));
-		actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "Back to the tab, with these on.", BUTTON, here + "done"));
+		actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "Back to the page, with these on.", BUTTON, here + "done"));
 		String on = settings.twists.isEmpty() ? "None on yet. Pick as many as you like." : "On: " + String.join(", ", settings.twists.stream().map(t -> t.label).toList());
 		show(player, "Twists: " + group.label, List.of(text(on, settings.twists.isEmpty() ? ChatFormatting.GRAY : ChatFormatting.GREEN)), inputs, actions, action("Back without saving", null, "tab:" + p));
 	}

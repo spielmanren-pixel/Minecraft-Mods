@@ -77,6 +77,7 @@ final class Typed {
 			g.toggleTeamChat(p);
 			return null;
 		});
+		word(Kind.PLAY, "team", "?color", false, "Ask to be on a team. It counts from the next round, or this one while you're gathering.", (g, p, t) -> g.wishTeam(p, t));
 		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
 		word(Kind.PLAY, "bet", "player", true, "Guess who wins, until 15 seconds into the fight.", (g, p, t) -> g.bet(p, t));
 		word(Kind.PLAY, "again", "?now", true, "Vote to play the same again.", (g, p, t) -> t.equalsIgnoreCase("now") ? g.rematchNow(p) : g.rematch(p));
@@ -123,10 +124,11 @@ final class Typed {
 		});
 
 		word(Kind.WATCH, "crowd", "number", false, "Once you're out: vote on what happens next in the fight. Typing just the number works too.", (g, p, t) -> g.events.vote(p, number(t)));
-		word(Kind.WATCH, "watch", "?player", true, "Once you're out: who you can follow, or straight to one player. Also next, best and free.", (g, p, t) -> switch (t.toLowerCase(java.util.Locale.ROOT)) {
+		word(Kind.WATCH, "watch", "?player", true, "Once you're out: who you can follow, or straight to one player. Also next, best, auto and free.", (g, p, t) -> switch (t.toLowerCase(java.util.Locale.ROOT)) {
 			case "" -> g.watchList(p);
 			case "next" -> g.watchNext(p);
 			case "best" -> g.watchBest(p);
+			case "auto" -> g.watchAuto(p);
 			case "free" -> g.watchFree(p);
 			default -> g.watch(p, t);
 		});
@@ -230,6 +232,7 @@ final class Typed {
 				for (ServerPlayer p : here) if (p != player && !p.isSpectator()) fits.put(p.getPlainTextName(), Game.hearts(p.getHealth()));
 				fits.put("next", "Whoever comes after the one you're watching");
 				fits.put("best", "Whoever is in front");
+				fits.put("auto", "Always where the most is going on");
 				fits.put("free", "Fly around by yourself");
 			}
 			case "stats" -> {
@@ -240,6 +243,10 @@ final class Typed {
 				boolean hidden = game.online.hides(player.getStringUUID());
 				fits.put(hidden ? "show" : "hide", hidden ? "Put yourself back on it" : "Take yourself off it");
 				if (game.mayControl(player)) fits.put(game.online.shares() ? "off" : "on", game.online.shares() ? "What's played here doesn't count on it" : "What's played here counts on it");
+			}
+			case "team" -> {
+				for (int i = 0; i < Math.max(2, game.settings.teams); i++) fits.put(Game.TEAM_NAMES.get(i).toLowerCase(java.util.Locale.ROOT), "");
+				fits.put("any", "Whichever fits best");
 			}
 			case "sitout", "powers", "owner" -> {
 				for (ServerPlayer p : here) if (p != player || word.equals("powers")) fits.put(p.getPlainTextName(), "");

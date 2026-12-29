@@ -156,7 +156,9 @@ public class StatsTest implements FabricClientGameTest {
 		check(shows(context, "Number 1: Player0"), "The leaderboard shows who's first");
 		click(context, "Best by: Level...");
 		context.waitTicks(3);
-		click(context, "Kills");
+		// The fourth in the list.
+		context.getInput().setCursorPos(300, 48 + 3 * 64 + 20);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(10);
 		check(shows(context, "Best by: Kills..."), "It can be sorted by something else");
 		tab(context, "Worldwide", "nowhere");

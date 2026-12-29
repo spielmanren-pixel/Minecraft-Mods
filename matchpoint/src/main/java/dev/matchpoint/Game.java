@@ -155,6 +155,8 @@ public class Game {
 	private int breakLength = 200;
 	private ArenaMap lastMap;
 	private BlockPos supplyChest;
+	/** Chests with loot all over the map. */
+	final Treasure treasure = new Treasure(this);
 	final Twists twists = new Twists(this);
 	final Goals goals = new Goals(this);
 	final Combat combat = new Combat(this);
@@ -372,6 +374,7 @@ public class Game {
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
 				case "menu" -> menus.open(player, data.equals("preview"));
 				case "owner" -> owner.act(player, data);
+				case "target" -> powersFor = data;
 				case "me" -> menus.me(player, new String[] {"me"});
 				case "replay" -> {
 					if (data.isEmpty()) replays.open(player, null);
@@ -383,6 +386,9 @@ public class Game {
 		}
 		sendState(player);
 	}
+
+	/** Whom the owner has their powers open for: a player's id, "all", "world", or nobody. */
+	private String powersFor = "";
 
 	public void sendState(ServerPlayer player) {
 		if (!ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE)) return;
@@ -439,6 +445,10 @@ public class Game {
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
 			state.again = owner.lastLabel();
+			if (!powersFor.isEmpty()) {
+				state.target = powersFor;
+				state.powers = ownerMenus.forPanel(player, powersFor);
+			}
 			state.recent = owner.recentLabels();
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				Contestant c = contestants.get(p.getUUID());
@@ -547,12 +557,12 @@ public class Game {
 		long playing = server.getPlayerList().getPlayers().stream().filter(p -> !chosen.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).count();
 		if (playing == 0) {
 			boolean out = server.getPlayerList().getPlayers().stream().anyMatch(p -> sittingOut.contains(p.getUUID()));
-			by.sendSystemMessage(Component.literal(out ? "Matchpoint: everyone is sitting out. " : "Matchpoint: nobody is set to play. Check the Players tab.").withStyle(ChatFormatting.RED)
+			by.sendSystemMessage(Component.literal(out ? "Matchpoint: everyone is sitting out. " : "Matchpoint: nobody is set to play. Look at the Players page.").withStyle(ChatFormatting.RED)
 				.append(!out || !sittingOut.contains(by.getUUID()) ? Component.empty() : Component.literal("[I'll play]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp sitout")))));
 			return;
 		}
 		if (chosen.usesItems() && chosen.gatherMode == Settings.GatherMode.LOADOUT && chosen.loadouts.isEmpty()) {
-			by.sendSystemMessage(Component.literal("Matchpoint: make a loadout first, in the Items tab.").withStyle(ChatFormatting.RED));
+			by.sendSystemMessage(Component.literal("Matchpoint: make a loadout first, on the Items page.").withStyle(ChatFormatting.RED));
 			return;
 		}
 		chosen.teams = chosen.teamCount();
@@ -597,6 +607,7 @@ public class Game {
 		settings = chosen;
 		match.round++;
 		supplyChest = null;
+		treasure.clear();
 		held.clear();
 		suddenDeath = false;
 		voteOnly = false;
@@ -969,11 +980,18 @@ public class Game {
 			List<String> right = new ArrayList<>();
 			bets.forEach((by, on) -> {
 				Contestant c = contestants.get(on);
+				if (c == null) return;
 				ServerPlayer p = server.getPlayerList().getPlayer(by);
-				if (c != null && won(c, winner)) right.add(p != null ? p.getPlainTextName() : contestants.containsKey(by) ? contestants.get(by).name : "someone");
+				String name = p != null ? p.getPlainTextName() : contestants.containsKey(by) ? contestants.get(by).name : "someone";
+				boolean yes = won(c, winner);
+				int row = stats.guess(this, by.toString(), name, yes);
+				if (yes) right.add(name + (row >= 2 ? " (" + row + " in a row)" : ""));
+				if (p == null) return;
+				flash(p, yes ? Component.literal("You called it: " + c.name + (row >= 2 ? "  -  " + row + " right in a row" : "")).withStyle(ChatFormatting.LIGHT_PURPLE) : Component.literal("Your bet was on " + c.name).withStyle(ChatFormatting.GRAY));
+				if (yes) soundFor(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
 			});
 			broadcast(right.isEmpty() ? Component.literal("Nobody bet on the winner this time.").withStyle(ChatFormatting.GRAY)
-				: Component.literal("Good call, " + String.join(" and ", right) + "!").withStyle(ChatFormatting.LIGHT_PURPLE));
+				: Component.literal(right.size() == 1 && bets.size() >= 3 ? "Only " + right.getFirst() + " saw that coming!" : "Good call, " + String.join(" and ", right) + "!").withStyle(ChatFormatting.LIGHT_PURPLE));
 		}
 		if (!settings.shoutOuts || contestants.size() < 2) return;
 		// All the round's best moments in one line, so the chat doesn't scroll away.
@@ -1174,6 +1192,7 @@ public class Game {
 	}
 
 	private void tickGathering() {
+		if (clock == 5 && settings.pickTeams && settings.teams > 0 && !(matchRunning && match.byTeam() && !match.teams.isEmpty())) eachContestant((c, p) -> offerTeams(p));
 		eachContestant((c, p) -> {
 			if (voteOnly) return;
 			enforce(p, true);
@@ -1602,6 +1621,7 @@ public class Game {
 			if (!contestants.containsKey(player.getUUID())) moveTo(player, middle.add(0, 12, 0), 0);
 		}
 		contested = sidesAlive().size() > 1;
+		treasure.place();
 		showBoard();
 		heroes.ask();
 		// A goal nobody has played here yet gets one line on how it works.
@@ -1906,6 +1926,8 @@ public class Game {
 		}
 		if (phase != Phase.FIGHT) return;
 		if (settings.supplyMinutes > 0 && clock % (settings.supplyMinutes * 1200) == 0) dropSupplies();
+		treasure.tick(clock);
+		tickAutoWatch();
 		int limit = settings.fightMinutes * 1200 + (suddenDeath ? settings.suddenSeconds * 20 : 0);
 		int left = limit - clock;
 		int grace = settings.graceSeconds * 20 - clock;
@@ -2633,8 +2655,8 @@ public class Game {
 				if (best != null && p != null) p.sendSystemMessage(Component.literal(best).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
 			});
 			records.save();
-			stats.round(this, contestants.values(), c -> won(c, winner));
 			shoutOuts(winner);
+			stats.round(this, contestants.values(), c -> won(c, winner));
 			if (settings.fireworks) celebrate(winner);
 		}
 		List<String> champions = matchRunning && contested ? match.champions() : List.of();
@@ -3157,6 +3179,7 @@ public class Game {
 		Contestant c = contestants.get(victim.getUUID());
 		Contestant by = contestants.get(attacker.getUUID());
 		if (phase != Phase.FIGHT || c == null || by == null || side(c).equals(side(by))) return;
+		c.busyAt = by.busyAt = clock;
 		// How much the hit did, and what's left, right where the attacker looks.
 		if (settings.hitInfo && victim.isAlive() && amount >= 0.25f && prefs.on(by.id, Prefs.Pref.HITS)) flash(attacker, Component.literal(victim.getPlainTextName() + "  ").withStyle(ChatFormatting.WHITE)
 			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
@@ -3758,6 +3781,9 @@ public class Game {
 		if (still.size() > 2) line.append(" ").append(Component.literal("[Leader]").withStyle(st -> st.withColor(ChatFormatting.GOLD)
 			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch best"))
 			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Watch whoever has the most kills. /watch best does the same.")))));
+		if (still.size() > 2) line.append(" ").append(Component.literal("[Auto]").withStyle(st -> st.withColor(ChatFormatting.LIGHT_PURPLE)
+			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch auto"))
+			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Always wherever the most is going on. /watch auto does the same.")))));
 		player.sendSystemMessage(line);
 	}
 
@@ -3830,9 +3856,66 @@ public class Game {
 		return problem;
 	}
 
+	/** Who lets the game choose whom they watch. */
+	private final Set<UUID> autoWatch = new HashSet<>();
+	private final Map<UUID, Integer> switchedAt = new HashMap<>();
+
+	/** For /watch auto: always wherever the most is going on, like the picture on television. Again to stop. */
+	public String watchAuto(ServerPlayer player) {
+		if (replays.playing()) return replays.look(player, "director");
+		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
+		if (!autoWatch.add(player.getUUID())) {
+			watchFree(player);
+			flash(player, Component.literal("You choose who to watch again").withStyle(ChatFormatting.GRAY));
+			return null;
+		}
+		switchedAt.remove(player.getUUID());
+		if (mostExciting(player) == null) return "Nobody is playing right now. It starts once they are.";
+		player.sendSystemMessage(Component.literal("You're always where the most is going on now. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[Stop]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/watch free")))));
+		return null;
+	}
+
+	/** Whoever hit someone or got hit last, and of those the one who's closest to losing. */
+	private Contestant mostExciting(ServerPlayer watcher) {
+		Contestant best = null;
+		double most = -1;
+		for (Contestant c : fighters()) {
+			ServerPlayer p = player(c);
+			if (p == null || p == watcher || p.isSpectator() || !p.isAlive() || secret() && c.camp != null) continue;
+			double now = Math.max(0, 200 - (clock - c.busyAt)) + (1 - p.getHealth() / p.getMaxHealth()) * 60 + c.kills * 4;
+			if (now > most) {
+				most = now;
+				best = c;
+			}
+		}
+		return best;
+	}
+
+	private void tickAutoWatch() {
+		if (autoWatch.isEmpty() || clock % 10 != 0) return;
+		for (UUID id : List.copyOf(autoWatch)) {
+			ServerPlayer watcher = server.getPlayerList().getPlayer(id);
+			if (watcher == null || !watcher.isSpectator()) {
+				autoWatch.remove(id);
+				continue;
+			}
+			boolean gone = !(watcher.getCamera() instanceof ServerPlayer seen) || seen == watcher || seen.isSpectator() || !seen.isAlive();
+			// Long enough to follow what happens, unless there's nobody left to follow.
+			if (!gone && clock - switchedAt.getOrDefault(id, -1000) < 120) continue;
+			Contestant next = mostExciting(watcher);
+			ServerPlayer to = next == null ? null : player(next);
+			if (to == null || to == watcher.getCamera()) continue;
+			switchedAt.put(id, clock);
+			watch(watcher, next.name);
+			autoWatch.add(id);
+			flash(watcher, Component.literal(next.name).withStyle(ChatFormatting.AQUA).append(Component.literal("  " + standing(next)).withStyle(ChatFormatting.GRAY)));
+		}
+	}
+
 	/** For /watch free: back to flying around on their own. */
 	public String watchFree(ServerPlayer player) {
 		if (replays.playing()) return replays.look(player, "free");
+		autoWatch.remove(player.getUUID());
 		if (!player.isSpectator()) return "You aren't watching anyone.";
 		player.setCamera(player);
 		return null;
@@ -3841,6 +3924,7 @@ public class Game {
 	/** For /watch: only someone who is watching anyway, and only someone who is playing. */
 	public String watch(ServerPlayer player, String name) {
 		if (replays.playing()) return replays.look(player, name);
+		autoWatch.remove(player.getUUID());
 		if (!player.isSpectator()) return "You can watch someone once you're out or watching the round.";
 		ServerPlayer target = find(name);
 		if (target == null || target == player || target.isSpectator()) return "Nobody called " + name + " is playing right now.";
@@ -4309,7 +4393,7 @@ public class Game {
 		"/t on its own sends your chat to your team until you type /t again.",
 		"Hover over a line in the kill feed to see what did it.",
 		"Your own page (/mp me) shows how you're doing during the fight.",
-		"While gathering, the search tab in your inventory finds any item by name.",
+		"While gathering, the search in your inventory finds any item by name.",
 		"/mp who shows everyone here and how they're doing.",
 		"Once you're out, /watch best follows whoever has the most kills.");
 	private int lastTip = -1;
@@ -4932,6 +5016,56 @@ public class Game {
 		return TEAM_PREFIX + TEAM_NAMES.get(team).toLowerCase(java.util.Locale.ROOT);
 	}
 
+	/** Which team everyone would like to be on, for as long as this world is open. */
+	private final Map<UUID, Integer> teamWishes = new HashMap<>();
+
+	/** For /mp team: the team someone wants to be on from the next round, or any of them. */
+	String wishTeam(ServerPlayer player, String name) {
+		if (!settings.pickTeams) return "The teams are made for you in this game.";
+		if (matchRunning && match.byTeam() && !match.teams.isEmpty()) return "The teams stay the same until this match is over.";
+		if (name.isEmpty()) {
+			offerTeams(player);
+			return null;
+		}
+		int team = -1;
+		for (int i = 0; i < TEAM_NAMES.size(); i++) if (TEAM_NAMES.get(i).equalsIgnoreCase(name)) team = i;
+		if (team < 0 && !name.equalsIgnoreCase("any")) return "There's no team called " + name + ".";
+		if (team >= 0 && settings.teams > 0 && team >= settings.teams) return "There's no " + TEAM_NAMES.get(team) + " team this time.";
+		if (team < 0) teamWishes.remove(player.getUUID());
+		else teamWishes.put(player.getUUID(), team);
+		boolean now = phase == Phase.GATHER;
+		Component said = team < 0 ? Component.literal(player.getPlainTextName() + " doesn't mind which team") : Component.literal(player.getPlainTextName() + " wants to be on the ").append(Component.literal(TEAM_NAMES.get(team)).withStyle(TEAM_CHAT.get(team))).append(" team" + (now ? "" : " next round"));
+		broadcast(said.copy().withStyle(ChatFormatting.GRAY));
+		return null;
+	}
+
+	/** On to the next team in the row, for the button on someone's own page. */
+	String nextWish(ServerPlayer player) {
+		int next = teamWish(player.getUUID()) + 1;
+		return wishTeam(player, next >= Math.max(2, settings.teams) ? "any" : TEAM_NAMES.get(next));
+	}
+
+	/** Asking for a team does something now. */
+	boolean canWish() {
+		return settings.pickTeams && settings.teams > 0 && (phase == Phase.GATHER || isBetweenRounds() || phase == Phase.ENDED) && !(matchRunning && match.byTeam() && !match.teams.isEmpty());
+	}
+
+	/** The team they asked for, or -1. */
+	int teamWish(UUID id) {
+		return teamWishes.getOrDefault(id, -1);
+	}
+
+	private void offerTeams(ServerPlayer player) {
+		MutableComponent line = Component.literal("Which team? ").withStyle(ChatFormatting.GRAY);
+		for (int i = 0; i < Math.max(2, settings.teams); i++) {
+			String name = TEAM_NAMES.get(i);
+			ChatFormatting color = TEAM_CHAT.get(i);
+			long others = teamWishes.values().stream().filter(Integer.valueOf(i)::equals).count();
+			line.append(Component.literal("[" + name + (others > 0 ? " " + others : "") + "]").withStyle(st -> st.withColor(color).withClickEvent(new ClickEvent.RunCommand("/mp team " + name.toLowerCase(java.util.Locale.ROOT))))).append(" ");
+		}
+		player.sendSystemMessage(line.append(Component.literal("[Any]").withStyle(st -> st.withColor(ChatFormatting.WHITE).withClickEvent(new ClickEvent.RunCommand("/mp team any")))));
+	}
+
 	private void assignTeams() {
 		removeTeams();
 		if (settings.teams == 0) return;
@@ -4952,23 +5086,25 @@ public class Game {
 			Contestant c = shuffled.get(i);
 			Integer pick = settings.teamPicks.get(c.id.toString());
 			if (pick == null && match.byTeam()) pick = match.teams.get(c.id);
+			// What they asked for, as long as there's room, so nobody ends up alone against everyone.
+			if (pick == null && settings.pickTeams && teamWish(c.id) >= 0 && teamWish(c.id) < settings.teams && sizes[teamWish(c.id)] < Math.ceilDiv(shuffled.size(), settings.teams)) pick = teamWish(c.id);
 			c.team = pick != null && pick >= 0 && pick < settings.teams ? pick : -1;
 			if (c.team >= 0) {
 				sizes[c.team]++;
-				strength[c.team] += records.skill(c.id.toString());
+				strength[c.team] += stats.skill(c.id.toString());
 			}
 		}
 		// The best go first, each to the weakest of the smallest teams.
 		List<Contestant> open = new ArrayList<>(shuffled.stream().filter(c -> c.team < 0).toList());
-		if (settings.fairTeams) open.sort(Comparator.comparingDouble((Contestant c) -> -records.skill(c.id.toString())));
+		if (settings.fairTeams) open.sort(Comparator.comparingDouble((Contestant c) -> -stats.skill(c.id.toString())));
 		for (Contestant c : open) {
 			int best = 0;
 			for (int t = 1; t < sizes.length; t++) if (sizes[t] < sizes[best] || sizes[t] == sizes[best] && settings.fairTeams && strength[t] < strength[best]) best = t;
 			c.team = best;
 			sizes[best]++;
-			strength[best] += records.skill(c.id.toString());
+			strength[best] += stats.skill(c.id.toString());
 		}
-		if (settings.fairTeams && !open.isEmpty()) broadcast(Component.literal("Teams are made fair from everyone's wins in this world.").withStyle(ChatFormatting.GRAY));
+		if (settings.fairTeams && !open.isEmpty()) broadcast(Component.literal("Teams are made fair from everyone's lifetime wins.").withStyle(ChatFormatting.GRAY));
 		for (Contestant c : shuffled) {
 			match.teams.put(c.id, c.team);
 			scoreboard.addPlayerToTeam(c.name, teams.get(c.team));

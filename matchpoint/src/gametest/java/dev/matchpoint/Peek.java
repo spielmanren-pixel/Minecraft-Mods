@@ -447,6 +447,20 @@ public final class Peek {
 		Matchpoint.game().menus.onClick(player, tag);
 	}
 
+	/** The settings of one of the ready-made games, the way it comes. */
+	public static Settings ready(String key) {
+		return Ready.pick(new Settings(), key);
+	}
+
+	public static List<net.minecraft.core.BlockPos> treasure() {
+		return List.copyOf(Matchpoint.game().treasure.chests());
+	}
+
+	/** Later in the round, all at once. */
+	public static void clock(int at) {
+		Matchpoint.game().clock = at;
+	}
+
 	/** Clicks a picture on the page someone has open. */
 	public static void press(ServerPlayer p, int slot) {
 		((Chest) p.containerMenu).clicked(slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);

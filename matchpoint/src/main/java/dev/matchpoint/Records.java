@@ -61,13 +61,6 @@ class Records {
 		return null;
 	}
 
-	/** How likely someone is to win, from 0 to about 1.25. Someone new counts as average. */
-	double skill(String id) {
-		Entry e = data.players.get(id);
-		if (e == null || e.rounds == 0) return 0.6;
-		return (e.wins + 1.0) / (e.rounds + 2.0) + Math.min(1, e.kills / (double) e.rounds) * 0.25;
-	}
-
 	/** This player's own line, or null if they never finished a round here. */
 	String lineOf(String id) {
 		Entry e = data.players.get(id);

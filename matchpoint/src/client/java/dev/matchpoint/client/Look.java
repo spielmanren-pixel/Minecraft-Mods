@@ -75,6 +75,23 @@ final class Look {
 		return PICTURES.computeIfAbsent(item, id -> new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id))));
 	}
 
+	private static final Map<String, ItemStack> HEADS = new HashMap<>();
+
+	/** Someone's own head. Whoever isn't here gets theirs a moment later, once the game looked it up. */
+	static ItemStack head(String id) {
+		return HEADS.computeIfAbsent(id, i -> {
+			ItemStack head = new ItemStack(net.minecraft.world.item.Items.PLAYER_HEAD);
+			try {
+				java.util.UUID uuid = java.util.UUID.fromString(i);
+				net.minecraft.client.multiplayer.PlayerInfo here = Minecraft.getInstance().getConnection() == null ? null : Minecraft.getInstance().getConnection().getPlayerInfo(uuid);
+				head.set(net.minecraft.core.component.DataComponents.PROFILE, here != null ? net.minecraft.world.item.component.ResolvableProfile.createResolved(here.getProfile()) : net.minecraft.world.item.component.ResolvableProfile.createUnresolved(uuid));
+			} catch (IllegalArgumentException ignored) {
+				// A plain head will do.
+			}
+			return head;
+		});
+	}
+
 	static void item(GuiGraphicsExtractor g, ItemStack stack, int x, int y, float size) {
 		if (size == 1) {
 			g.fakeItem(stack, x, y);

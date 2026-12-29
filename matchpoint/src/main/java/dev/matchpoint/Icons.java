@@ -22,11 +22,11 @@ public final class Icons {
 		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance", "flashCount");
 		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
 			"siegeBreak", "hideSeconds", "colorSeconds", "lavaSeconds", "fuseSeconds", "gemSeconds", "killEffectSeconds", "flashSeconds", "supplyMinutes", "waveMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
-		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout");
+		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout", "lootChests", "lootRefill");
 		options("iron_chestplate", "starterGear", "starterItems", "armsArmor", "autoArmor", "afterDying");
 		options("red_dye", "lives", "hearts", "healing", "healOnKill", "useHandicaps", "kingHearts", "juggernautHearts", "bossHealth", "showHealth", "heartbeat", "underdogHearts", "underdogMaxHearts", "naturalRegen");
 		options("golden_apple", "goldenHearts", "appleSeconds", "killItem", "killItems", "bountyItems");
-		options("white_banner", "teams", "friendlyFire", "fairTeams", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagOutline", "boardTeams");
+		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagOutline", "boardTeams");
 		options("bookshelf", "matchMode", "winBy");
 		options("gold_ingot", "matchTarget", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("nether_star", "heroes", "highlights");
@@ -81,6 +81,41 @@ public final class Icons {
 
 	public static String twist(Twist twist) {
 		return TWISTS.get(twist);
+	}
+
+	private static final Map<String, String> POWERS = new HashMap<>();
+
+	private static void powers(String... keysAndIcons) {
+		for (int i = 0; i < keysAndIcons.length; i += 2) POWERS.put(keysAndIcons[i], keysAndIcons[i + 1]);
+	}
+
+	static {
+		powers("bring", "ender_pearl", "goto", "compass", "swapme", "ender_eye", "start", "respawn_anchor", "freeze", "ice", "watch", "spyglass", "fly", "elytra", "heal", "golden_apple", "protect", "shield", "life", "totem_of_undying", "lesslife", "wither_rose", "repair", "anvil",
+			"hearts:more", "red_dye", "hearts:less", "gray_dye", "hearts:normal", "pink_dye", "boost:speed", "sugar", "boost:strength", "blaze_powder", "boost:jump", "rabbit_foot", "boost:invisible", "glass", "launch", "firework_rocket", "lightning", "lightning_rod", "fireworks", "firework_star",
+			"glow", "glowstone_dust", "size", "cake", "givehand", "bundle", "surprise", "chest", "tell", "oak_sign", "say", "oak_hanging_sign", "out", "barrier", "in", "lime_dye", "empty", "lava_bucket", "kick", "iron_door", "undoall", "milk_bucket", "unlimit", "lime_concrete",
+			"supplies", "barrel", "wave", "zombie_head", "swap", "chorus_fruit", "swaptwo", "popped_chorus_fruit", "twist", "nether_star", "loot", "chest_minecart", "reveal", "spectral_arrow", "minute:more", "clock", "minute:less", "clock", "sudden", "wither_skeleton_skull", "finish", "golden_helmet",
+			"event", "tnt", "event:random", "ghast_tear", "event:meteors", "fire_charge", "event:supplies", "barrel", "event:monsters", "zombie_head", "event:creepers", "creeper_head", "event:chickens", "egg", "event:swap", "chorus_fruit", "event:apples", "golden_apple", "event:heal", "glistering_melon_slice",
+			"event:half", "paper", "event:wanted", "gold_ingot", "event:stop", "ice", "event:liftoff", "firework_rocket", "event:lights", "glowstone", "event:unseen", "glass", "event:butter", "honey_bottle", "event:gifts", "chest", "event:tornado", "wind_charge", "countdown", "repeater", "flip", "gold_nugget", "dice", "quartz_block", "pick", "name_tag", "show", "firework_rocket", "speed", "minecart", "day", "sunflower", "night", "black_bed", "clear", "feather", "rain", "water_bucket", "storm", "trident",
+			"limit:BUILD", "bricks", "limit:OPEN", "chest", "limit:ITEMS", "bow", "limit:FIGHT", "iron_sword", "limit:CHAT", "writable_book", "machine", "dispenser", "troll:random", "ghast_tear");
+		// Pranks
+		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:tnt", "tnt", "troll:hiss", "gunpowder", "troll:cave", "jukebox", "troll:dark", "black_concrete", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:thunder", "lightning_rod", "troll:spin", "music_disc_cat",
+			"troll:dizzy", "pufferfish", "troll:pumpkin", "carved_pumpkin", "troll:shuffle", "hopper", "troll:butter", "honey_bottle", "troll:yeet", "piston", "troll:cage", "glass", "troll:web", "cobweb", "troll:turn", "compass", "troll:hands", "shield", "troll:banana", "yellow_dye", "troll:fish", "cod",
+			"troll:balloon", "red_wool", "troll:chickens", "chicken", "troll:snail", "nautilus_shell", "troll:moon", "end_stone", "troll:hungry", "rotten_flesh", "troll:nearby", "chorus_fruit", "troll:demo", "painting", "troll:gold", "diamond_ore", "troll:win", "golden_helmet", "troll:shutdown", "redstone_torch",
+			"troll:party", "cake", "troll:disco", "note_block", "troll:villagers", "emerald", "troll:bats", "black_dye");
+		powers("sneaky:swap", "ender_pearl", "sneaky:drift", "hopper", "sneaky:roulette", "crossbow", "sneaky:shrink", "red_mushroom", "sneaky:grow", "brown_mushroom", "sneaky:sticky", "slime_ball", "sneaky:arms", "stick", "sneaky:heavy", "iron_ingot", "sneaky:peckish", "bread", "sneaky:hiccups", "honey_bottle",
+			"sneaky:sneeze", "dandelion", "sneaky:footsteps", "leather_boots", "sneaky:bee", "honeycomb", "sneaky:ouch", "red_dye", "sneaky:cloud", "water_bucket", "sneaky:phantom", "phantom_membrane", "sneaky:wobble", "spyglass", "sneaky:lag", "clock", "sneaky:chilly", "snowball", "sneaky:levelup", "experience_bottle",
+			"sneaky:slowhands", "wooden_sword", "sneaky:twitch", "bone", "sneaky:squelch", "kelp", "sneaky:knock", "oak_door", "sneaky:moo", "leather", "sneaky:ding", "bell", "sneaky:hum", "music_disc_cat", "sneaky:blink", "black_wool", "sneaky:shadow", "coal", "sneaky:petals", "pink_petals");
+	}
+
+	/** For one of the owner's powers. */
+	public static String power(String what, String text) {
+		String icon = POWERS.get(what + ":" + text);
+		if (icon == null && what.equals("event") && Events.named(text) != null) {
+			// The ones that are a twist for a while look like that twist, and the ones of a map like that map.
+			for (Twist twist : Twist.values()) if (twist.name().equalsIgnoreCase(text)) return twist(twist);
+			if (Events.named(text).map() != null) return map(Events.named(text).map());
+		}
+		return icon != null ? icon : POWERS.getOrDefault(what, "command_block");
 	}
 
 	/** For one of the things a list can be set to. */

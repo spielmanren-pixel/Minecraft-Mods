@@ -119,6 +119,14 @@ public record Ready(String key, String label, String line, String icon, Group gr
 			s.sameLoot = false;
 			firstTo(s, 3);
 		}, List.of("randomItems", "sameLoot", "map", "lives", "teams", "matchMode", "matchTarget", "combat", "twists")),
+		of("hunt", "Chest hunt", "Start with nothing. Everything's in the chests", "chest", Group.FIGHTS, Goal.LAST_STANDING, 2, s -> {
+			straight(s);
+			s.starterGear = Settings.StarterGear.NONE;
+			s.lootChests = 18;
+			s.borderMinutes = 4;
+			s.borderDelay = 3;
+			s.graceSeconds = 15;
+		}, List.of("lootChests", "lootRefill", "map", "mapSize", "teams", "graceSeconds", "borderDelay", "borderMinutes", "heroes", "combat", "matchMode", "matchTarget", "twists")),
 		of("chaos", "Chaos", "Three surprise twists, supply drops and worse", "firework_rocket", Group.FIGHTS, Goal.MOST_KILLS, 2, s -> {
 			straight(s);
 			s.randomTwists = 3;
