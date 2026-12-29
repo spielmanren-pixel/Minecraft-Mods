@@ -1481,6 +1481,18 @@ public class Game {
 			if (timeLimit >= 2400 && !suddenDeath && (clock == timeLimit - 1200 || clock == timeLimit - 600)) headsUp(clock == timeLimit - 1200 ? "1 minute left" : "30 seconds left");
 		}
 		if (settings.pointTheWay && clock % 100 == 0) pointTheWay();
+		// Infection: the infected see the nearest survivor, and survivors the nearest infected.
+		if (settings.goal == Settings.Goal.INFECTION && clock % 20 == 15) eachFighter((c, p) -> {
+			ServerPlayer nearest = null;
+			for (Contestant o : fighters()) {
+				ServerPlayer op = player(o);
+				if (op == null || o.camp == c.camp || op.level() != p.level()) continue;
+				if (nearest == null || op.distanceToSqr(p) < nearest.distanceToSqr(p)) nearest = op;
+			}
+			if (nearest == null) return;
+			boolean hunting = c.camp == Camp.INFECTED;
+			steady(p, Component.literal((hunting ? "Nearest survivor: " : "Nearest infected: ") + Math.round(nearest.distanceTo(p)) + " blocks " + direction(p.position(), nearest.position())).withStyle(hunting ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
+		});
 		if (settings.goal == Settings.Goal.HILL) tickHill();
 		if (settings.goal == Settings.Goal.JUGGERNAUT) tickJuggernaut();
 		if (settings.goal == Settings.Goal.ARMS_RACE) tickArmsRace();

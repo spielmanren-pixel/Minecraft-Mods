@@ -352,8 +352,11 @@ class Goals {
 			}
 			ServerPlayer player = game.player(c);
 			boolean near = target.in() && game.player(target).level() == player.level();
+			// Whoever hunts you, close by, is worth knowing about too.
+			boolean hunted = game.fighters().stream().anyMatch(h -> c.id.equals(h.target) && game.player(h) != null && game.player(h).level() == player.level() && game.player(h).distanceTo(player) < 20);
 			game.steady(player, Component.literal("Your target: ").withStyle(ChatFormatting.GRAY).append(Component.literal(target.name).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
-				.append(Component.literal(near ? "  " + Math.round(player.distanceTo(game.player(target))) + " blocks away" : "").withStyle(ChatFormatting.GRAY)));
+				.append(Component.literal(near ? "  " + Math.round(player.distanceTo(game.player(target))) + " blocks " + Game.direction(player.position(), game.player(target).position()) : "").withStyle(ChatFormatting.GRAY))
+				.append(Component.literal(hunted ? "  -  your hunter is close!" : "").withStyle(ChatFormatting.GOLD)));
 		}
 	}
 
@@ -419,6 +422,11 @@ class Goals {
 		}
 		ServerPlayer player = game.player(holder);
 		if (game.clock % 20 == 0) outline(player);
+		// Everyone else knows who has it and how close it is.
+		if (game.clock % 20 == 0) game.eachFighter((c, p) -> {
+			if (c == holder || p.level() != player.level()) return;
+			game.steady(p, Component.literal(holder.name + " has the potato: " + Math.round(p.distanceTo(player)) + " blocks " + Game.direction(p.position(), player.position())).withStyle(ChatFormatting.GOLD));
+		});
 		fuse--;
 		// The one holding it always knows how long they have.
 		if (fuse > 0 && fuse % 10 == 0) player.sendOverlayMessage(Component.literal("You have the potato! Hit someone  -  " + (fuse + 19) / 20 + "s").withStyle(fuse <= 100 ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD));
