@@ -2305,7 +2305,9 @@ public class Game {
 			sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.2f);
 		}
 		if (nextRoundIn % 20 == 0) {
-			bar.setName(Component.literal("Next round in " + clockText(nextRoundIn) + (set > 0 ? "  (" + set + "/" + here + " ready)" : "")));
+			// Who leads the match so far, so the break says what's at stake.
+			String lead = match.standings().stream().findFirst().map(e -> "  -  " + e.getValue().name + " leads with " + match.scoreText(match.score(e.getKey()))).orElse("");
+			bar.setName(Component.literal("Next round in " + clockText(nextRoundIn) + (set > 0 ? "  (" + set + "/" + here + " ready)" : "") + lead));
 			bar.setProgress(Math.clamp((float) nextRoundIn / (settings.breakSeconds * 20), 0f, 1f));
 		}
 		if (--nextRoundIn > 0) return;

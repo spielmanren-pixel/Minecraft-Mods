@@ -229,6 +229,8 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - The kill feed's hover says how far away a long shot came from.
 - The first number of the countdown shows the goal and the map under it.
 - At the end of a round, winners hear a bright sound and everyone else who played a soft low note.
+- The bar between rounds shows who leads the match so far.
+- The **Go!** button's hover says how many players it starts with, and the settings it uses.
 - Leaving in the middle of a fight gives the kill to whoever hurt you last, in the 10 seconds before.
 - `/watch best`, or **[Leader]** in chat and **Watch the leader** on your page, follows whoever has the most kills.
 - The panel's status line, the menu without the mod and your own page show how the round stands: time left, how many are ready or still in, or when the next round starts.
