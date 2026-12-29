@@ -405,7 +405,6 @@ public final class Replays {
 		if (e.onGround()) flags |= Recording.GROUND;
 		if (e instanceof LivingEntity living) {
 			if (living.hurtTime > 0 && living.hurtTime == living.hurtDuration) flags |= Recording.HURT;
-			if (living.swinging && living.swingTime <= 0) flags |= Recording.SWING;
 		}
 		int[] now = {last.length, fine(e.getX()), fine(e.getY()), fine(e.getZ()), Math.round(e.getYRot() * 100), Math.round(e.getXRot() * 100), flags};
 		int was = thing.moves.size() - Thing.MOVE;
