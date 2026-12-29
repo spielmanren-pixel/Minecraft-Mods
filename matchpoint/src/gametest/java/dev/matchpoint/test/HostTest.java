@@ -274,6 +274,9 @@ public class HostTest implements FabricClientGameTest {
 			check(!one.shows("Stop"), "Only who may start may stop");
 			two.visit("main");
 			two.click("Stop");
+			check(Matchpoint.game().phase() == Phase.FIGHT && two.shows("Yes, end it"), "Stopping a fight asks once more");
+			two.click("Yes, end it");
+			check(Matchpoint.game().phase() != Phase.FIGHT, "And then it stops");
 		});
 		reset(server);
 

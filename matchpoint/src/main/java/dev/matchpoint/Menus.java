@@ -332,6 +332,13 @@ public class Menus {
 			}
 			case "start" -> askToStart(player);
 			case "control" -> {
+				// Ending a fight halfway can't be taken back, so that one asks once more, like the panel does.
+				if (parts.length == 2 && parts[1].equals("stop") && mayStop(player) && game.phase() == Phase.FIGHT) {
+					show(player, "Matchpoint: End this round?", List.of(text("The fight stops right away, without a winner. Reset puts everything back after.", ChatFormatting.WHITE)), List.of(),
+						List.of(action(Component.literal("Yes, end it").withStyle(ChatFormatting.RED), null, BUTTON, "control:surestop")), action("Back", null, "main"));
+					return;
+				}
+				if (parts.length == 2 && parts[1].equals("surestop") && mayStop(player)) game.control(player, "stop");
 				if (parts.length == 2 && mayStop(player) && Set.of("stop", "skip", "more", "pause", "reset").contains(parts[1])) game.control(player, parts[1]);
 				if (parts.length == 2 && Set.of("more", "pause").contains(parts[1])) main(player, null);
 				else close(player);

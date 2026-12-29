@@ -324,7 +324,7 @@ class Goals {
 			}
 			ServerPlayer player = game.player(c);
 			boolean near = target.in() && game.player(target).level() == player.level();
-			player.sendOverlayMessage(Component.literal("Your target: ").withStyle(ChatFormatting.GRAY).append(Component.literal(target.name).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
+			game.steady(player, Component.literal("Your target: ").withStyle(ChatFormatting.GRAY).append(Component.literal(target.name).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
 				.append(Component.literal(near ? "  " + Math.round(player.distanceTo(game.player(target))) + " blocks away" : "").withStyle(ChatFormatting.GRAY)));
 		}
 	}

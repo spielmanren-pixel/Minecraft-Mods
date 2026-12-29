@@ -188,7 +188,7 @@ class Twists {
 		if (due(Twist.LUCKY)) game.eachFighter((c, p) -> {
 			ItemStack item = game.itemRules.randomItem(random, p.registryAccess());
 			if (item.isEmpty()) return;
-			p.sendOverlayMessage(Component.literal("Lucky dip: ").append(item.getHoverName()).withStyle(ChatFormatting.LIGHT_PURPLE));
+			game.flash(p, Component.literal("Lucky dip: ").append(item.getHoverName()).withStyle(ChatFormatting.LIGHT_PURPLE));
 			Game.hand(p, item);
 		});
 		if (due(Twist.ROULETTE)) game.eachFighter((c, p) -> {
@@ -196,7 +196,7 @@ class Twists {
 			// Floating for the whole time would be the end of anyone without a roof.
 			boolean floating = effect == MobEffects.LEVITATION;
 			p.addEffect(new MobEffectInstance(effect, floating ? 50 : ROULETTE_TICKS, floating ? 1 : random.nextInt(2)));
-			p.sendOverlayMessage(Component.literal("Potion roulette: ").append(effect.value().getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE));
+			game.flash(p, Component.literal("Potion roulette: ").append(effect.value().getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE));
 		});
 		if (due(Twist.FLOATY)) {
 			game.eachFighter((c, p) -> {

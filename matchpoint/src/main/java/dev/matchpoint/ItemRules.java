@@ -68,8 +68,8 @@ class ItemRules {
 		return n;
 	}
 
-	/** Removes anything the player isn't allowed to have, and tells them why. */
-	void enforce(ServerPlayer player, boolean gathering) {
+	/** Removes anything the player isn't allowed to have, and says why, or gives null when nothing was taken. */
+	String enforce(ServerPlayer player, boolean gathering) {
 		// While fighting, "only allow these" would eat every block and drop people pick up.
 		boolean checkList = listApplies() && (gathering || settings.listMode == Settings.ListMode.BAN);
 		Inventory inventory = player.getInventory();
@@ -87,12 +87,16 @@ class ItemRules {
 			}
 		}
 		ItemStack carried = player.containerMenu.getCarried();
-		if (checkList && !carried.isEmpty() && notAllowed(carried) != null) player.containerMenu.setCarried(ItemStack.EMPTY);
+		ItemStack carriedProblem = checkList && !carried.isEmpty() ? notAllowed(carried) : null;
+		if (carriedProblem != null) {
+			message = carriedProblem.getHoverName().getString() + " is banned this round";
+			player.containerMenu.setCarried(ItemStack.EMPTY);
+		}
 		if (gathering && listApplies()) {
 			String limit = enforceLimits(player, inventory);
 			if (limit != null) message = limit;
 		}
-		if (message != null) player.sendOverlayMessage(Component.literal(message).withStyle(ChatFormatting.RED));
+		return message;
 	}
 
 	private String enforceLimits(ServerPlayer player, Inventory inventory) {

@@ -121,6 +121,13 @@ public class MatchpointScreen extends Screen {
 		int y = height - 26;
 		go = footerButton("Go!", x, y, buttonWidth, b -> pressGo());
 		middle = footerButton("Stop", x + buttonWidth + 4, y, buttonWidth, b -> {
+			// Ending a fight halfway can't be taken back, so that one asks once more.
+			if (MatchpointClient.state.phase == Phase.FIGHT && !stopArmed()) {
+				stopArmedUntil = System.currentTimeMillis() + 4000;
+				updateFooter();
+				return;
+			}
+			stopArmedUntil = 0;
 			act(MatchpointClient.state.phase == Phase.GATHER ? "skip" : "stop");
 			close();
 		});
@@ -1003,6 +1010,13 @@ public class MatchpointScreen extends Screen {
 	/** Until then a "Sure?" waits for its second click, and redrawing the screen would take it away. */
 	private static long armedUntil;
 
+	/** The same for Stop during a fight. */
+	private static long stopArmedUntil;
+
+	private static boolean stopArmed() {
+		return System.currentTimeMillis() < stopArmedUntil;
+	}
+
 	static boolean armed() {
 		return System.currentTimeMillis() < armedUntil;
 	}
@@ -1061,8 +1075,9 @@ public class MatchpointScreen extends Screen {
 		go.setMessage(Component.literal(label).withStyle(!go.active ? ChatFormatting.GRAY : ChatFormatting.GREEN));
 		boolean gathering = state.phase == Phase.GATHER;
 		middle.active = state.phase.running() || state.nextRound;
-		middle.setMessage(Component.literal(gathering ? "Fight now" : state.nextRound ? "End match" : "Stop"));
-		middle.setTooltip(tooltip(gathering ? "End gathering early and start the countdown." : state.nextRound ? "Don't start another round." : "End the round without a winner."));
+		boolean asking = fighting && stopArmed();
+		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : state.nextRound ? "End match" : "Stop"));
+		middle.setTooltip(tooltip(gathering ? "End gathering early and start the countdown." : state.nextRound ? "Don't start another round." : asking ? "Click again to end the round without a winner." : "End the round without a winner. Asks once more first."));
 		reset.active = state.canReset;
 		if (MatchpointClient.friendMode()) {
 			// Only what the owner lets them do.
