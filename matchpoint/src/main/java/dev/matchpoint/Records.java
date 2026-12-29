@@ -19,6 +19,8 @@ class Records {
 		int kills;
 		int deaths;
 		int bestStreak;
+		/** How often they took out each other player, by that player's id. */
+		Map<String, Integer> took;
 	}
 
 	private static class Data {
@@ -79,6 +81,21 @@ class Records {
 		for (Entry o : data.players.values()) if (o != e && (o.wins > e.wins || o.wins == e.wins && o.kills > e.kills)) place++;
 		return e.name + ": " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak
 			+ "  (" + place + " of " + data.players.size() + " here)";
+	}
+
+	/** One player took out another. Saved with the round. */
+	void addTakedown(String killer, String victim) {
+		Entry e = data.players.computeIfAbsent(killer, i -> new Entry());
+		if (e.took == null) e.took = new LinkedHashMap<>();
+		e.took.merge(victim, 1, Integer::sum);
+	}
+
+	/** How often a took out b, and b took out a, in this world. */
+	int[] between(String a, String b) {
+		Entry ea = data.players.get(a), eb = data.players.get(b);
+		int ab = ea == null || ea.took == null ? 0 : ea.took.getOrDefault(b, 0);
+		int ba = eb == null || eb.took == null ? 0 : eb.took.getOrDefault(a, 0);
+		return new int[] {ab, ba};
 	}
 
 	/** Best first, in words. */

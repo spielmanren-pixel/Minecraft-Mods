@@ -2429,6 +2429,12 @@ public class Game {
 				player.sendSystemMessage(Component.literal(killer.getPlainTextName() + " got you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left"
 					+ (gave >= 1 ? ", and you hit them for " + hearts(gave) + "." : ".")).withStyle(ChatFormatting.GRAY));
 			}
+			// Old rivals: how it stands between these two in this world, counting this one.
+			if (killer != player) {
+				records.addTakedown(killer.getStringUUID(), player.getStringUUID());
+				int[] between = records.between(killer.getStringUUID(), player.getStringUUID());
+				if (between[0] + between[1] >= 3) player.sendSystemMessage(Component.literal("You and " + killer.getPlainTextName() + " in this world: they got you " + between[0] + (between[0] == 1 ? " time" : " times") + ", you got them " + between[1]).withStyle(ChatFormatting.DARK_GRAY));
+			}
 			// When more than one had a go at them, they see who did how much.
 			if (c.takenFrom.size() > 1) {
 				String who = String.join(", ", c.takenFrom.entrySet().stream().sorted(Map.Entry.<UUID, Float>comparingByValue().reversed()).limit(4)
