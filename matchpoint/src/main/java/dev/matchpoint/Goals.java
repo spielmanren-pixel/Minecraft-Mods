@@ -429,7 +429,7 @@ class Goals {
 		});
 		fuse--;
 		// The one holding it always knows how long they have.
-		if (fuse > 0 && fuse % 10 == 0) player.sendOverlayMessage(Component.literal("You have the potato! Hit someone  -  " + (fuse + 19) / 20 + "s").withStyle(fuse <= 100 ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD));
+		if (fuse > 0 && fuse % 10 == 0) game.steady(player, Component.literal("You have the potato! Hit someone  -  " + (fuse + 19) / 20 + "s").withStyle(fuse <= 100 ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD));
 		if (fuse > 0) {
 			if (fuse % 20 == 0 && fuse <= 100) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1 + (100 - fuse) / 100f);
 			if (game.clock % 4 == 0) player.level().sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 2.5, player.getZ(), 3, 0.1, 0.1, 0.1, 0.01);

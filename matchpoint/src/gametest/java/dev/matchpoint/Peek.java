@@ -18,12 +18,33 @@ public final class Peek {
 		return Matchpoint.game().contestants.values().stream().filter(c -> c.name.equals(name)).findFirst().orElseThrow();
 	}
 
-	/** How many floating heads of watchers the players can see. */
+	/** Whether someone is in this round at all, also while everyone is still gathering. */
+	public static boolean listed(String name) {
+		return Matchpoint.game().contestants.values().stream().anyMatch(c -> c.name.equals(name));
+	}
+
+	public static net.minecraft.world.phys.Vec3 spot(String name) {
+		return of(name).spot;
+	}
+
+	public static boolean redLight() {
+		return Matchpoint.game().twists.redLight();
+	}
+
+	public static List<String> prefs() {
+		return java.util.Arrays.stream(Prefs.Pref.values()).map(Enum::name).toList();
+	}
+
+	public static String pref(ServerPlayer player, String name) {
+		return Matchpoint.game().prefs.shown(player.getUUID(), Prefs.Pref.valueOf(name));
+	}
+
 	public static java.util.Set<String> sneaky(String name) {
 		var p = Matchpoint.game().server.getPlayerList().getPlayerByName(name);
 		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());
 	}
 
+	/** How many floating heads of watchers the players can see. */
 	public static int ghosts() {
 		return Matchpoint.game().ghosts.shown();
 	}

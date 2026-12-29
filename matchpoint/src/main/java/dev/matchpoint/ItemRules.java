@@ -82,11 +82,12 @@ class ItemRules {
 				String name = problem.getHoverName().getString();
 				message = problem == stack ? name + " is banned this round" : stack.getHoverName().getString() + " has something banned inside: " + name;
 				inventory.setItem(i, ItemStack.EMPTY);
-			} else if (settings.noEnchantments && listApplies() && stack.isEnchanted()) {
-				stack.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+			} else if (settings.noEnchantments && listApplies()) {
+				plain(stack);
 			}
 		}
 		ItemStack carried = player.containerMenu.getCarried();
+		if (settings.noEnchantments && listApplies() && !carried.isEmpty()) plain(carried);
 		ItemStack carriedProblem = checkList && !carried.isEmpty() ? notAllowed(carried) : null;
 		if (carriedProblem != null) {
 			message = carriedProblem.getHoverName().getString() + " is banned this round";
@@ -97,6 +98,17 @@ class ItemRules {
 			if (limit != null) message = limit;
 		}
 		return message;
+	}
+
+	/** Takes the enchantments off, also off what's inside a shulker box or a bundle. */
+	private static void plain(ItemStack stack) {
+		if (stack.isEnchanted()) stack.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+		ItemContainerContents box = stack.get(DataComponents.CONTAINER);
+		if (box != null && box.nonEmptyItemCopyStream().anyMatch(ItemStack::isEnchanted)) {
+			List<ItemStack> inside = new ArrayList<>(box.nonEmptyItemCopyStream().toList());
+			inside.forEach(ItemRules::plain);
+			stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(inside));
+		}
 	}
 
 	private String enforceLimits(ServerPlayer player, Inventory inventory) {
@@ -214,7 +226,9 @@ class ItemRules {
 	}
 
 	private void give(Inventory inventory, ItemStack stack) {
-		if (!banned(stack.getItem())) inventory.add(stack);
+		if (banned(stack.getItem()) || inventory.add(stack)) return;
+		// With a full bag it lands at their feet instead of being lost.
+		Game.hand((ServerPlayer) inventory.player, stack);
 	}
 
 	/** Loadouts are exactly what the host picked, and an arms race brings its own, so the list has no say in them. */

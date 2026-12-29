@@ -91,9 +91,47 @@ class Twists {
 	}
 
 	void announce() {
-		for (Twist twist : active) {
-			game.broadcast(Component.literal((active.size() == 1 ? "This round's twist: " : "Twist: ") + twist.label + ". ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(twist.description).withStyle(ChatFormatting.GRAY)));
+		if (active.isEmpty()) return;
+		if (active.size() <= 2) {
+			for (Twist twist : active) game.broadcast(line(active.size() == 1 ? "This round's twist: " : "Twist: ", twist));
+			return;
 		}
+		// With more, they fit in one line. Hovering over one says what it does.
+		net.minecraft.network.chat.MutableComponent all = Component.literal(active.size() + " twists: ").withStyle(ChatFormatting.LIGHT_PURPLE);
+		int i = 0;
+		for (Twist twist : active) {
+			if (i++ > 0) all.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
+			all.append(Component.literal(twist.label).withStyle(st -> st.withColor(ChatFormatting.WHITE).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(twist.description)))));
+		}
+		all.append(Component.literal("  [What they do]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp twists"))));
+		game.broadcast(all);
+	}
+
+	private static Component line(String before, Twist twist) {
+		return Component.literal(before + twist.label + ". ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(twist.description).withStyle(ChatFormatting.GRAY));
+	}
+
+	/** Ones that only make sense from the start. */
+	private static final Set<Twist> FROM_THE_START = Set.of(Twist.GLASS);
+
+	/** Adds a random one in the middle of the fight. Null when there's nothing left to add. */
+	Twist surprise() {
+		List<Twist> choices = new ArrayList<>(List.of(Twist.values()));
+		choices.removeIf(t -> active.contains(t) || FROM_THE_START.contains(t) || t.opposite() != null && active.contains(t.opposite()) || t == Twist.TNT_RAIN && !game.settings.tntExplodes);
+		if (choices.isEmpty()) return null;
+		Twist twist = choices.get(game.random().nextInt(choices.size()));
+		active.add(twist);
+		game.eachFighter((c, p) -> apply(twist, p));
+		game.broadcast(line("New twist: ", twist));
+		game.title(Component.literal(twist.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE), Component.literal(twist.description).withStyle(ChatFormatting.GRAY), 50);
+		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.4f);
+		return twist;
+	}
+
+	/** What a twist gives or changes on someone who starts, or comes back. */
+	private void apply(Twist twist, ServerPlayer player) {
+		for (Twist.Change change : twist.changes) Game.setModifier(player, change.attribute(), id(twist), change.amount(power(twist)), change.operation());
+		if (twist == Twist.BLACKOUT) player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, MobEffectInstance.INFINITE_DURATION, 0, false, false));
 	}
 
 	/** For the big title, or empty without twists. */
@@ -118,17 +156,46 @@ class Twists {
 	/** The round is over. */
 	void end() {
 		stood.clear();
+		moves.clear();
+		bangs.clear();
+		stoodAt.clear();
+		spotlight = null;
+		redAt = -1;
 	}
+
+	/** How someone's sneak key and dash are doing. */
+	private static final class Moves {
+		boolean down;
+		int pressed = -100;
+		int ready;
+		boolean jumped;
+	}
+
+	private final java.util.Map<java.util.UUID, Moves> moves = new java.util.HashMap<>();
+	/** Where someone has been standing, and since when. */
+	private record Stood(Vec3 at, int since) {
+	}
+
+	private final java.util.Map<java.util.UUID, Stood> stoodAt = new java.util.HashMap<>();
+
+	/** Whoever went down here blows up at this tick. */
+	private record Bang(ServerPlayer who, ServerLevel level, Vec3 at, int when) {
+	}
+
+	private final List<Bang> bangs = new ArrayList<>();
+	private java.util.UUID spotlight;
+	/** When the light turned red, or -1. */
+	private int redAt = -1;
 
 	void prepare(Contestant c, ServerPlayer player) {
 		c.grown = 0;
 		c.stolenHearts = 0;
 		Game.setModifier(player, Attributes.MAX_HEALTH, id(Twist.HEART_STEAL), 0, AttributeModifier.Operation.ADD_VALUE);
 		stood.remove(player.getUUID());
-		for (Twist twist : active) {
-			for (Twist.Change change : twist.changes) Game.setModifier(player, change.attribute(), id(twist), change.amount(power(twist)), change.operation());
-		}
-		if (on(Twist.BLACKOUT)) player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+		Game.setModifier(player, Attributes.MOVEMENT_SPEED, id(Twist.BERSERK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		Game.setModifier(player, Attributes.ATTACK_SPEED, id(Twist.BERSERK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		stoodAt.remove(player.getUUID());
+		for (Twist twist : active) apply(twist, player);
 	}
 
 	static void clear(ServerPlayer player) {
@@ -138,7 +205,18 @@ class Twists {
 		for (var attribute : List.of(Attributes.SCALE, Attributes.ATTACK_DAMAGE)) Game.setModifier(player, attribute, id(Twist.SNOWBALL), 0, AttributeModifier.Operation.ADD_VALUE);
 		Game.setModifier(player, Attributes.ATTACK_DAMAGE, id(Twist.RAGE), 0, AttributeModifier.Operation.ADD_VALUE);
 		Game.setModifier(player, Attributes.MAX_HEALTH, id(Twist.HEART_STEAL), 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(player, Attributes.SCALE, id(Twist.SHAPESHIFT), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		Game.setModifier(player, Attributes.MOVEMENT_SPEED, id(Twist.BERSERK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		Game.setModifier(player, Attributes.ATTACK_SPEED, id(Twist.BERSERK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		player.removeEffect(MobEffects.DARKNESS);
+	}
+
+	/** Whoever could jump twice can't any more. Not for anyone who may fly for another reason. */
+	void grounded(ServerPlayer p) {
+		if (!on(Twist.DOUBLE_JUMP) || p.isCreative() || p.isSpectator() || game.owner().isFlying(p) || !p.getAbilities().mayfly) return;
+		p.getAbilities().mayfly = false;
+		p.getAbilities().flying = false;
+		p.onUpdateAbilities();
 	}
 
 	// When something happens
@@ -151,11 +229,23 @@ class Twists {
 			killer.heal(more * 2);
 			game.flash(killer, Component.literal("+" + more + (more == 1 ? " heart" : " hearts") + " (" + c.stolenHearts + " stolen)").withStyle(ChatFormatting.RED));
 		}
-		if (!on(Twist.SNOWBALL)) return;
 		c.grown++;
+		if (on(Twist.BERSERK)) {
+			double faster = Math.min(3, c.grown * power(Twist.BERSERK) / 100.0);
+			Game.setModifier(killer, Attributes.MOVEMENT_SPEED, id(Twist.BERSERK), Math.min(1.5, faster), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			Game.setModifier(killer, Attributes.ATTACK_SPEED, id(Twist.BERSERK), faster, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		}
+		if (!on(Twist.SNOWBALL)) return;
 		double more = Math.min(4, c.grown * power(Twist.SNOWBALL) / 100.0);
 		Game.setModifier(killer, Attributes.SCALE, id(Twist.SNOWBALL), more, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		Game.setModifier(killer, Attributes.ATTACK_DAMAGE, id(Twist.SNOWBALL), more, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+	}
+
+	/** Someone who plays went down. */
+	void onDeath(ServerPlayer player) {
+		if (!on(Twist.EXPLOSIVE)) return;
+		bangs.add(new Bang(player, player.level(), player.position(), game.clock + 20));
+		player.level().playSound(null, player.blockPosition(), SoundEvents.TNT_PRIMED, net.minecraft.sounds.SoundSource.PLAYERS, 1, 1);
 	}
 
 	/** Someone hurt an enemy. The victim is null when it was the last blow. */
@@ -164,6 +254,21 @@ class Twists {
 		if (on(Twist.VAMPIRE)) attacker.heal(amount * power(Twist.VAMPIRE) / 100);
 		if (victim != null && on(Twist.FIRE)) victim.igniteForSeconds(power(Twist.FIRE));
 		if (victim != null && on(Twist.FROST)) victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, power(Twist.FROST) * 20, 1));
+		if (victim != null && on(Twist.UPPERCUT)) {
+			victim.setDeltaMovement(victim.getDeltaMovement().x, 0.25 + power(Twist.UPPERCUT) * 0.12, victim.getDeltaMovement().z);
+			victim.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(victim));
+		}
+		double far = victim == null || victim.level() != attacker.level() ? 0 : victim.distanceTo(attacker);
+		if (victim != null && on(Twist.LONG_SHOTS) && amount > 0 && far > 8 && victim.isAlive()) {
+			mirroring = true;
+			try {
+				victim.setInvulnerableTime(0);
+				victim.hurtServer(victim.level(), victim.damageSources().playerAttack(attacker), (float) (amount * power(Twist.LONG_SHOTS) / 100 * far / 10));
+			} finally {
+				mirroring = false;
+			}
+			game.flash(attacker, Component.literal("Long shot! " + Math.round(far) + " blocks").withStyle(ChatFormatting.GOLD));
+		}
 		if (on(Twist.MIRROR) && amount > 0) {
 			mirroring = true;
 			try {
@@ -181,8 +286,11 @@ class Twists {
 	}
 
 	void tick() {
+		if (game.settings.twistMinutes > 0 && game.clock > 0 && game.clock % (game.settings.twistMinutes * 1200) == 0) surprise();
 		if (active.isEmpty()) return;
 		RandomSource random = game.random();
+		tickMoves();
+		tickClockwork(random);
 		if (due(Twist.SWAP)) swapPlaces();
 		if (on(Twist.GHOSTS) && game.clock % 5 == 0) game.eachFighter((c, p) -> {
 			if (p.isShiftKeyDown()) p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 10, 0, false, false));
@@ -238,7 +346,8 @@ class Twists {
 		}
 		if (due(Twist.REGEN)) game.eachFighter((c, p) -> p.heal(2));
 		if (on(Twist.LAST_STAND) && game.clock % 2 == 0) game.eachFighter((c, p) -> {
-			if (p.getHealth() > 2 || p.getHealth() <= 0 || !stood.add(p.getUUID())) return;
+			// Someone who only has one heart to begin with hasn't dropped to it.
+			if (p.getHealth() > 2 || p.getHealth() <= 0 || p.getHealth() >= p.getMaxHealth() || !stood.add(p.getUUID())) return;
 			int ticks = power(Twist.LAST_STAND) * 20;
 			p.addEffect(new MobEffectInstance(MobEffects.STRENGTH, ticks, 1));
 			p.addEffect(new MobEffectInstance(MobEffects.SPEED, ticks, 1));
@@ -257,6 +366,173 @@ class Twists {
 		}
 	}
 
+	/** Dashing, jumping twice, and standing still. */
+	private void tickMoves() {
+		if (on(Twist.DASH)) game.eachFighter((c, p) -> {
+			Moves m = moves.computeIfAbsent(p.getUUID(), id -> new Moves());
+			boolean down = p.isShiftKeyDown();
+			if (down && !m.down) {
+				if (game.clock - m.pressed <= 8 && game.clock >= m.ready) {
+					Vec3 look = p.getLookAngle();
+					push(p, look.x * 1.6, Math.clamp(look.y * 1.1 + 0.2, 0.15, 0.9), look.z * 1.6);
+					p.resetFallDistance();
+					m.ready = game.clock + power(Twist.DASH) * 20;
+					m.pressed = -100;
+					p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX(), p.getY() + 0.4, p.getZ(), 12, 0.3, 0.2, 0.3, 0.03);
+					Game.soundFor(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.6f);
+				} else m.pressed = game.clock;
+			}
+			m.down = down;
+			if (game.clock == m.ready && m.ready > 0) Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 2);
+		});
+		if (on(Twist.DOUBLE_JUMP)) game.eachFighter((c, p) -> {
+			if (p.isCreative() || game.owner().isFlying(p)) return;
+			Moves m = moves.computeIfAbsent(p.getUUID(), id -> new Moves());
+			if (p.onGround()) m.jumped = false;
+			if (p.getAbilities().flying) {
+				// The game thinks they want to fly. They get one jump instead.
+				m.jumped = true;
+				p.getAbilities().flying = false;
+				p.getAbilities().mayfly = false;
+				p.onUpdateAbilities();
+				Vec3 look = p.getLookAngle();
+				push(p, p.getDeltaMovement().x + look.x * 0.3, 0.62, p.getDeltaMovement().z + look.z * 0.3);
+				p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 8, 0.25, 0.05, 0.25, 0.02);
+				Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 1.4f);
+			} else if (!m.jumped && !p.getAbilities().mayfly) {
+				p.getAbilities().mayfly = true;
+				p.onUpdateAbilities();
+			}
+			if (m.jumped) p.resetFallDistance();
+		});
+		if (on(Twist.HOT_FEET) && game.clock % 10 == 0 && game.clock >= game.settings.graceSeconds * 20) game.eachFighter((c, p) -> {
+			Stood s = stoodAt.get(p.getUUID());
+			Vec3 now = p.position();
+			if (s == null || s.at().distanceToSqr(now) > 2.2) {
+				stoodAt.put(p.getUUID(), new Stood(now, game.clock));
+				return;
+			}
+			int left = s.since() + power(Twist.HOT_FEET) * 20 - game.clock;
+			if (left > 0 && left <= 30) game.flash(p, Component.literal("Your feet are getting hot. Move!").withStyle(ChatFormatting.GOLD));
+			else if (left <= 0) p.igniteForSeconds(2);
+		});
+	}
+
+	/** The newer ones that happen every so often. */
+	private void tickClockwork(RandomSource random) {
+		for (Bang bang : List.copyOf(bangs)) {
+			if (game.clock < bang.when()) continue;
+			bangs.remove(bang);
+			bang.level().explode(bang.who(), bang.at().x, bang.at().y + 0.5, bang.at().z, power(Twist.EXPLOSIVE), net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+		}
+		if (due(Twist.SHAPESHIFT)) {
+			game.eachFighter((c, p) -> {
+				double size = random.nextBoolean() ? 0.4 + random.nextDouble() * 0.4 : 1.3 + random.nextDouble() * 1.2;
+				Game.setModifier(p, Attributes.SCALE, id(Twist.SHAPESHIFT), size - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			});
+			game.sound(SoundEvents.NOTE_BLOCK_BIT.value(), 1.5f);
+		}
+		if (due(Twist.SHUFFLE)) {
+			game.eachFighter((c, p) -> {
+				List<ItemStack> bar = new ArrayList<>();
+				for (int i = 0; i < 9; i++) bar.add(p.getInventory().getItem(i));
+				Collections.shuffle(bar);
+				for (int i = 0; i < 9; i++) p.getInventory().setItem(i, bar.get(i));
+				game.flash(p, Component.literal("Hotbar shuffle!").withStyle(ChatFormatting.LIGHT_PURPLE));
+			});
+			game.sound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.8f);
+		}
+		if (due(Twist.MAGNET)) {
+			Vec3 middle = Vec3.atCenterOf(game.center);
+			game.eachFighter((c, p) -> {
+				Vec3 way = middle.subtract(p.position()).multiply(1, 0, 1);
+				double far = Math.sqrt(way.x * way.x + way.z * way.z);
+				if (far < 3) return;
+				double pull = Math.min(2.2, far * 0.12);
+				push(p, way.x / far * pull, 0.45, way.z / far * pull);
+				p.resetFallDistance();
+			});
+			game.title(Component.empty(), Component.literal("Magnet!").withStyle(ChatFormatting.LIGHT_PURPLE), 20);
+			game.sound(SoundEvents.PLAYER_TELEPORT, 0.6f);
+		}
+		if (due(Twist.PRESENTS)) game.eachFighter((c, p) -> {
+			ItemStack item = game.itemRules.randomItem(random, p.registryAccess());
+			if (item.isEmpty()) return;
+			Vec3 at = above(p, random, 6, 12);
+			net.minecraft.world.entity.item.ItemEntity present = new net.minecraft.world.entity.item.ItemEntity(p.level(), at.x, at.y, at.z, item);
+			present.setGlowingTag(true);
+			p.level().addFreshEntity(present);
+		});
+		if (on(Twist.GOLDEN) && game.clock % 20 == 0) game.eachFighter((c, p) -> {
+			int hurt = Math.max(c.hurtBy.values().stream().mapToInt(i -> i).max().orElse(0), c.lastGold);
+			if (game.clock - hurt < power(Twist.GOLDEN) * 20 || p.getAbsorptionAmount() >= 4) return;
+			c.lastGold = game.clock;
+			p.removeEffect(MobEffects.ABSORPTION);
+			p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+			Game.soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.9f);
+		});
+		if (on(Twist.ENDLESS_ARROWS) && game.clock % 40 == 1) game.eachFighter((c, p) -> {
+			boolean bow = false;
+			int arrows = 0;
+			for (int i = 0; i < 41; i++) {
+				ItemStack stack = p.getInventory().getItem(i);
+				bow |= stack.is(Items.BOW) || stack.is(Items.CROSSBOW);
+				if (stack.is(Items.ARROW)) arrows += stack.getCount();
+			}
+			if (!bow) Game.hand(p, new ItemStack(Items.BOW));
+			if (arrows < 16) Game.hand(p, new ItemStack(Items.ARROW, 16));
+		});
+		if (on(Twist.SPOTLIGHT) && game.clock % 20 == 0) {
+			ServerPlayer lit = spotlight == null ? null : game.server.getPlayerList().getPlayer(spotlight);
+			boolean next = game.clock % (power(Twist.SPOTLIGHT) * 20) == 0 || lit == null || game.fighters().stream().noneMatch(c -> c.id.equals(spotlight));
+			if (next && game.clock > 60) {
+				List<Contestant> choices = new ArrayList<>(game.fighters());
+				if (choices.size() > 1) choices.removeIf(c -> c.id.equals(spotlight));
+				if (!choices.isEmpty()) {
+					Contestant chosen = choices.get(random.nextInt(choices.size()));
+					spotlight = chosen.id;
+					lit = game.player(chosen);
+					game.broadcast(Component.literal("The spotlight is on " + chosen.name + "!").withStyle(ChatFormatting.YELLOW));
+				}
+			}
+			if (lit != null && spotlight != null) lit.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
+		}
+		if (due(Twist.RED_LIGHT)) {
+			redAt = game.clock;
+			stoodAt.clear();
+			game.title(Component.literal("Red light!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("Don't move").withStyle(ChatFormatting.GRAY), 30);
+			game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f);
+		}
+		if (redAt >= 0) {
+			int since = game.clock - redAt;
+			// A moment to come to a stop, then moving hurts.
+			if (since == 20) game.eachFighter((c, p) -> stoodAt.put(p.getUUID(), new Stood(p.position(), game.clock)));
+			else if (since > 20 && since < 80 && since % 5 == 0) game.eachFighter((c, p) -> {
+				Stood s = stoodAt.get(p.getUUID());
+				Vec3 now = p.position();
+				if (s == null || Math.hypot(s.at().x - now.x, s.at().z - now.z) < 0.6) return;
+				stoodAt.put(p.getUUID(), new Stood(now, game.clock));
+				p.hurtServer(p.level(), p.damageSources().magic(), 2);
+				game.flash(p, Component.literal("You moved!").withStyle(ChatFormatting.RED));
+			});
+			else if (since >= 80) {
+				redAt = -1;
+				stoodAt.clear();
+				game.title(Component.literal("Green light!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), Component.empty(), 15);
+				game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 2);
+			}
+		}
+	}
+
+	boolean redLight() {
+		return redAt >= 0;
+	}
+
+	private static void push(ServerPlayer p, double x, double y, double z) {
+		p.setDeltaMovement(x, y, z);
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
+	}
+
 	private static Vec3 above(ServerPlayer player, RandomSource random, int spread, int height) {
 		return new Vec3(player.getX() + random.nextInt(spread * 2 + 1) - spread, player.getY() + height, player.getZ() + random.nextInt(spread * 2 + 1) - spread);
 	}
@@ -267,6 +543,26 @@ class Twists {
 		FallingBlockEntity anvil = FallingBlockEntity.fall(level, from, Blocks.ANVIL.defaultBlockState());
 		anvil.setHurtsEntities(1, 20);
 		anvil.disableDrop();
+	}
+
+	/** Two of them, picked at random, trade places. */
+	boolean swapTwo() {
+		List<ServerPlayer> players = new ArrayList<>();
+		game.eachFighter((c, p) -> players.add(p));
+		if (players.size() < 2) return false;
+		Collections.shuffle(players);
+		ServerPlayer a = players.get(0), b = players.get(1);
+		Vec3 there = b.position();
+		a.stopRiding();
+		b.stopRiding();
+		game.moveTo(b, a.position(), b.getYRot());
+		game.moveTo(a, there, a.getYRot());
+		for (ServerPlayer p : List.of(a, b)) {
+			p.resetFallDistance();
+			game.flash(p, Component.literal("You swapped places with " + (p == a ? b : a).getPlainTextName()).withStyle(ChatFormatting.LIGHT_PURPLE));
+			Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1);
+		}
+		return true;
 	}
 
 	void swapPlaces() {

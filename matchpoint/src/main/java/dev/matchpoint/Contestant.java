@@ -38,6 +38,8 @@ final class Contestant {
 	int levelKills;
 	/** Kills since coming back, for the twist that makes you grow. */
 	int grown;
+	/** When they last got golden hearts from the twist. */
+	int lastGold;
 	boolean king;
 	/** Who this assassin is after. */
 	UUID target;
@@ -61,6 +63,12 @@ final class Contestant {
 	/** When they last got a kill, and how many came close together, for double and triple kills. */
 	int lastKillAt = -10000;
 	int quickKills;
+	/** Tick they lost their connection, or -1 while they're here. Their place is kept for a while. */
+	int goneAt = -1;
+	/** Got their gear when the fight started. Someone who was gone just then gets it when they're back. */
+	boolean started;
+	/** How the game itself describes what just killed them, like "Friend fell from a high place". */
+	net.minecraft.network.chat.Component deathNote;
 
 	Contestant(UUID id, String name) {
 		this.id = id;

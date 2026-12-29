@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano"]
+        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists", "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano"]
     defaults:
       run:
         working-directory: matchpoint

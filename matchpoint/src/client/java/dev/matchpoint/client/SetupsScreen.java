@@ -92,14 +92,10 @@ class SetupsScreen extends Screen {
 
 	/** Asks once more before something is gone. */
 	private Button sure(String label, String help, Runnable action, int width) {
-		return Button.builder(Component.literal(label), b -> {
-			if (!b.getMessage().getString().equals("Sure?")) {
-				b.setMessage(Component.literal("Sure?").withStyle(ChatFormatting.RED));
-				return;
-			}
+		return Sure.button(label, help, width, () -> {
 			action.run();
 			rebuildWidgets();
-		}).width(width).tooltip(help == null ? null : tip(help)).build();
+		});
 	}
 
 	private static Tooltip tip(String text) {

@@ -91,14 +91,11 @@ class GearScreen extends Screen {
 			for (int i = 0; i < Loadout.SLOTS; i++) mine.add(minecraft.player.getInventory().getItem(i));
 			fill(current, mine);
 		});
-		Button delete = addRenderableWidget(Button.builder(Component.literal("Delete"), b -> {
-			if (!b.getMessage().getString().equals("Sure?")) {
-				b.setMessage(Component.literal("Sure?").withStyle(ChatFormatting.RED));
-				return;
-			}
+		Button delete = addRenderableWidget(Sure.button("Delete", null, third, () -> {
 			Loadouts.MINE.delete(current);
 			rebuildWidgets();
-		}).bounds(x + 2 * third + 8, 8, third, 20).build());
+		}));
+		delete.setPosition(x + 2 * third + 8, 8);
 		delete.active = current != null;
 
 		int y = 32 + LoadoutView.HEIGHT + 4;

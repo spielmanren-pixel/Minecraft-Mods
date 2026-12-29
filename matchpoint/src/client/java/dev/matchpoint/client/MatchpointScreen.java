@@ -998,20 +998,8 @@ public class MatchpointScreen extends Screen {
 
 	/** Asks once more before something that can't be undone. */
 	static Button sure(String label, String help, int width, Runnable action) {
-		return Button.builder(Component.literal(label), b -> {
-			if (!b.getMessage().getString().equals("Sure?")) {
-				b.setMessage(Component.literal("Sure?").withStyle(ChatFormatting.RED));
-				armedUntil = System.currentTimeMillis() + 4000;
-				return;
-			}
-			armedUntil = 0;
-			action.run();
-			b.setMessage(Component.literal(label));
-		}).width(width).tooltip(tooltip(help)).build();
+		return Sure.button(label, help, width, action);
 	}
-
-	/** Until then a "Sure?" waits for its second click, and redrawing the screen would take it away. */
-	private static long armedUntil;
 
 	/** The same for Stop during a fight. */
 	private static long stopArmedUntil;
@@ -1021,7 +1009,7 @@ public class MatchpointScreen extends Screen {
 	}
 
 	static boolean armed() {
-		return System.currentTimeMillis() < armedUntil;
+		return Sure.asking();
 	}
 
 	static Tooltip tooltip(String text) {

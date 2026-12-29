@@ -611,6 +611,8 @@ public class Settings {
 	public List<Loadout> loadouts = new ArrayList<>();
 	public boolean cleanBeforeFight = true;
 	public boolean autoReset = true;
+	/** After the game, the world goes back by itself after this long. 0 leaves it to the owner. */
+	public int tidySeconds = 0;
 	public boolean returnItems = true;
 
 	// Items
@@ -658,11 +660,15 @@ public class Settings {
 	public int safeSeconds = 3;
 	/** Someone who joins during a round can play right away, in goals where you keep coming back. */
 	public boolean lateJoin = false;
+	/** How long a place is kept for someone who loses their connection in the fight. 0 means they're out right away. */
+	public int rejoinSeconds = 30;
 	/** Instead of judging when time is up, close the border in on everyone. */
 	public boolean suddenDeath = true;
 	public int suddenSeconds = 90;
 	/** All of these at the same time. */
 	public Set<Twist> twists = new LinkedHashSet<>();
+	/** A new random twist this often, in the middle of the fight. 0 means never. */
+	public int twistMinutes = 0;
 	/** How many more to pick at random every round. */
 	public int randomTwists = 0;
 	/** How strong or how often, for twists where that was changed. */

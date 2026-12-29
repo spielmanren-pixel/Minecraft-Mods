@@ -44,7 +44,6 @@ public class MatchpointClient implements ClientModInitializer {
 	private static boolean wantsPanel;
 	/** What the server last heard of the settings, for the menu that friends use. */
 	private static String synced;
-	private static boolean sharing;
 	private static int ticks;
 	/** For a friend with the mod: the settings the owner lets them see and change, from the server. */
 	/** The line on which key opens what shows once each time the game starts. */
@@ -60,7 +59,6 @@ public class MatchpointClient implements ClientModInitializer {
 			state = new State();
 			wantsPanel = false;
 			synced = null;
-			sharing = false;
 			friendView = null;
 			friendSent = null;
 		});
@@ -91,12 +89,14 @@ public class MatchpointClient implements ClientModInitializer {
 			while (NEXT.consumeClick()) {
 				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
 			}
+			Sure.tick();
 			if (++ticks % 20 == 0) {
 				sync();
 				friendSync();
 			}
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			Sure.forget();
 			// Everyone on a Matchpoint server gets the button: the panel, the menu, or at least their own page.
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu || ClientPlayNetworking.canSend(Net.Action.TYPE))) addButton(client, pause);
 		});
@@ -155,14 +155,13 @@ public class MatchpointClient implements ClientModInitializer {
 		return sent.toJson();
 	}
 
-	/** Friends use these settings too, so the server has to know them. Only while the menu for friends is on. */
+	/** The menu for friends, and /mp go, use these settings too, so the server always knows them. */
 	static void sync() {
-		if (!state.allowed || !settings().friendsMenu && !sharing) return;
+		if (!state.allowed) return;
 		String now = complete(settings());
 		if (now.equals(synced)) return;
 		send("sync", now);
 		synced = now;
-		sharing = settings().friendsMenu;
 	}
 
 	private static void addButton(Minecraft client, PauseScreen screen) {

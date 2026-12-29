@@ -193,7 +193,9 @@ public class HostTest implements FabricClientGameTest {
 			check(one.asks("gemTarget"), "Choosing from a list works for friends");
 			one.visit("tab:" + play);
 			one.click("Choose twists");
-			one.click("Save", Map.of("twist_GIANT", ByteTag.valueOf(true), "twist_FIRE", ByteTag.valueOf(true)));
+			one.click("Size");
+			one.click("Fighting", Map.of("twist_GIANT", ByteTag.valueOf(true)));
+			one.click("Save", Map.of("twist_FIRE", ByteTag.valueOf(true)));
 			check(one.asks("power_GIANT"), "Friends can pick several twists and their strength");
 			// Anything can come from someone else's computer.
 			var bad = new net.minecraft.nbt.CompoundTag();
@@ -202,7 +204,7 @@ public class HostTest implements FabricClientGameTest {
 			bad.putBoolean("askFirst", true);
 			bad.putBoolean("startersStop", false);
 			bad.putFloat("healOnKill", Float.NaN);
-			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0", "me", "me:nothing", "me:next", "me:free", "me:ready", "me:again", "save:0:me", "resettab:0", "resettab:x", "sureresettab:99", "me:round", "me:here")) one.visit(to);
+			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "settwists:0:none:x", "settwists:0:SIZE:nothing", "me:pref:x", "me:prefs", "me:info", "tab:6", "save:6:tab:6", "preview", "back", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0", "me", "me:nothing", "me:next", "me:free", "me:ready", "me:again", "save:0:me", "resettab:0", "resettab:x", "sureresettab:99", "me:round", "me:here")) one.visit(to);
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(bad)));
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.empty()));
 		});

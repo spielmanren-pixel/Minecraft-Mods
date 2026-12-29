@@ -52,6 +52,9 @@ public final class Trolls {
 		new Troll("hiss", "Creeper hiss", "Just the sound, right behind them.", "Scares"),
 		new Troll("cave", "Cave noise", "A spooky cave sound only they hear.", "Scares"),
 		new Troll("dark", "Lights out", "Darkness for 10 seconds.", "Scares"),
+		new Troll("stare", "Being watched", "An enderman stares at them for 4 seconds and vanishes. Only they see it.", "Scares"),
+		new Troll("warden", "Something's coming", "A heartbeat that gets faster and faster, then nothing.", "Scares"),
+		new Troll("thunder", "Lightning strike", "Lightning right next to them, only on their screen.", "Scares"),
 		new Troll("spin", "Spin", "Spins them around for 3 seconds.", "Mess with them"),
 		new Troll("dizzy", "Dizzy", "Their screen wobbles for 10 seconds.", "Mess with them"),
 		new Troll("pumpkin", "Pumpkin head", "A pumpkin on their head for 15 seconds, then their helmet comes back.", "Mess with them"),
@@ -60,12 +63,27 @@ public final class Trolls {
 		new Troll("yeet", "Yeet", "Flings them in a random direction. They don't get hurt landing.", "Mess with them"),
 		new Troll("cage", "Glass cage", "Traps them in glass for 10 seconds. It goes away by itself.", "Mess with them"),
 		new Troll("web", "Cobweb", "Sticks them in a cobweb for 5 seconds.", "Mess with them"),
+		new Troll("turn", "Turn around", "They suddenly face the other way.", "Mess with them"),
+		new Troll("hands", "Wrong hand", "What they hold jumps to their other hand.", "Mess with them"),
+		new Troll("banana", "Banana peel", "They slip and slide forward.", "Mess with them"),
+		new Troll("fish", "Fish slap", "A wet slap out of nowhere, and a little push.", "Mess with them"),
+		new Troll("balloon", "Balloon", "They float up for 3 seconds and drift back down.", "Mess with them"),
 		new Troll("chickens", "Chicken rain", "Chickens fall around them and vanish after 13 seconds.", "Silly"),
 		new Troll("snail", "Snail", "Very slow for 10 seconds.", "Silly"),
 		new Troll("moon", "Moon jump", "Huge jumps and soft landings for 15 seconds.", "Silly"),
 		new Troll("hungry", "Hungry", "Their food bar drops low. Eating fixes it.", "Silly"),
 		new Troll("nearby", "Teleport nearby", "Somewhere random up to 20 blocks away, on solid ground.", "Silly"),
-		new Troll("demo", "Demo screen", "Shows the Minecraft demo welcome screen. They just close it.", "Silly"));
+		new Troll("demo", "Demo screen", "Shows the Minecraft demo welcome screen. They just close it.", "Silly"),
+		new Troll("gold", "Fool's diamonds", "The ground around them turns to diamond ore for 10 seconds, only on their screen.", "Silly"),
+		new Troll("win", "Fake victory", "They win! Then they find out they didn't.", "Silly"),
+		new Troll("shutdown", "Fake shutdown", "The server closes in 5, 4, 3... or not. Only they see it.", "Silly"),
+		new Troll("party", "Surprise party", "Confetti, music and a big SURPRISE!", "Silly"),
+		new Troll("disco", "Disco", "10 seconds of notes and colors around them.", "Silly"),
+		new Troll("villagers", "Hrmm", "Villagers mumble all around them for 8 seconds.", "Silly"),
+		new Troll("bats", "Bats", "A cloud of bats that's gone after 10 seconds.", "Silly"));
+
+	/** The ones that don't cost anyone the fight they're in, for pranks that come at random. */
+	static final List<String> GENTLE = List.of("jumpscare", "creeper", "tnt", "hiss", "cave", "stare", "warden", "thunder", "hands", "fish", "chickens", "moon", "gold", "win", "party", "disco", "villagers", "bats");
 
 	public static Troll named(String key) {
 		for (Troll troll : ALL) if (troll.key().equals(key)) return troll;
@@ -75,6 +93,8 @@ public final class Trolls {
 	/** Something that lasts a while: done every tick, then put back. */
 	private static final class Timed {
 		final UUID who;
+		/** Which prank, so the same one isn't started twice at once. */
+		String key;
 		final int until;
 		final Runnable each;
 		final Runnable after;
@@ -121,7 +141,29 @@ public final class Trolls {
 	}
 
 	private void later(ServerPlayer player, int ticksFromNow, Runnable each, Runnable after) {
-		timed.add(new Timed(player.getUUID(), ticks + ticksFromNow, each, after));
+		Timed t = new Timed(player.getUUID(), ticks + ticksFromNow, each, after);
+		t.key = playing;
+		timed.add(t);
+	}
+
+	/** The prank that's being started right now. */
+	private String playing;
+
+	/** Whether this one is still going on for them. */
+	boolean busy(UUID who, String key) {
+		return timed.stream().anyMatch(t -> t.who.equals(who) && key.equals(t.key));
+	}
+
+	/** Gives them an effect that also goes when the pranks are undone. */
+	private void effect(ServerPlayer player, int ticks, int level, List<Holder<net.minecraft.world.effect.MobEffect>> effects) {
+		UUID id = player.getUUID();
+		// One they already had, from a potion or a twist, isn't touched.
+		List<Holder<net.minecraft.world.effect.MobEffect>> given = effects.stream().filter(e -> !player.hasEffect(e)).toList();
+		for (Holder<net.minecraft.world.effect.MobEffect> e : given) player.addEffect(new MobEffectInstance(e, ticks, level, false, false));
+		later(player, ticks, null, () -> {
+			ServerPlayer p = find(id);
+			if (p != null) given.forEach(p::removeEffect);
+		});
 	}
 
 	private ServerPlayer find(UUID id) {
@@ -133,6 +175,9 @@ public final class Trolls {
 		if (named(key) == null || !player.isAlive() || player.isSpectator()) return false;
 		ServerLevel level = player.level();
 		UUID id = player.getUUID();
+		// Twice at once would put the wrong thing back.
+		if (busy(id, key)) return false;
+		playing = key;
 		switch (key) {
 			case "jumpscare" -> player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.GUARDIAN_ELDER_EFFECT, 1));
 			case "creeper" -> {
@@ -167,13 +212,15 @@ public final class Trolls {
 			}
 			case "hiss" -> hear(player, SoundEvents.CREEPER_PRIMED, 1, 0.5f, player.position().subtract(player.getLookAngle()));
 			case "cave" -> hear(player, SoundEvents.AMBIENT_CAVE, 1, 1, player.position().add(2, 1, 2));
-			case "dark" -> player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));
+			case "dark" -> effect(player, 200, 0, List.of(MobEffects.DARKNESS));
 			case "spin" -> later(player, 60, () -> {
 				ServerPlayer p = find(id);
 				if (p != null) p.teleportTo(p.level(), 0, 0, 0, EnumSet.of(Relative.X, Relative.Y, Relative.Z, Relative.Y_ROT, Relative.X_ROT, Relative.DELTA_X, Relative.DELTA_Y, Relative.DELTA_Z), 30, 0, false);
 			}, null);
-			case "dizzy" -> player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 200, 0, false, false));
+			case "dizzy" -> effect(player, 200, 0, List.of(MobEffects.NAUSEA));
 			case "pumpkin" -> {
+				// A flag someone carries on their head is part of the game.
+				if (Goals.isPartOfGoal(player.getItemBySlot(EquipmentSlot.HEAD))) return false;
 				ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD).copy();
 				player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
 				later(player, 300, null, () -> {
@@ -244,10 +291,149 @@ public final class Trolls {
 					if (c.isAlive()) c.discard();
 				}));
 			}
-			case "snail" -> player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 200, 3, false, false));
+			case "snail" -> effect(player, 200, 3, List.of(MobEffects.SLOWNESS));
 			case "moon" -> {
-				player.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 300, 5, false, false));
-				player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 300, 0, false, false));
+				effect(player, 300, 5, List.of(MobEffects.JUMP_BOOST));
+				effect(player, 320, 0, List.of(MobEffects.SLOW_FALLING));
+			}
+			case "balloon" -> {
+				effect(player, 60, 2, List.of(MobEffects.LEVITATION));
+				effect(player, 200, 0, List.of(MobEffects.SLOW_FALLING));
+			}
+			case "stare" -> {
+				var enderman = EntityTypes.ENDERMAN.create(level, EntitySpawnReason.COMMAND);
+				if (enderman == null) return false;
+				Vec3 look = player.getLookAngle().multiply(1, 0, 1);
+				Vec3 at = player.position().add(look.lengthSqr() < 0.01 ? new Vec3(7, 0, 0) : look.normalize().scale(7));
+				double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(at.x), (int) Math.floor(at.z));
+				if (Math.abs(y - player.getY()) > 6) y = player.getY();
+				float facing = (float) Math.toDegrees(Math.atan2(player.getZ() - at.z, player.getX() - at.x)) - 90;
+				enderman.snapTo(at.x, y, at.z, facing, 0);
+				enderman.setYHeadRot(facing);
+				show(player, enderman);
+				Vec3 there = new Vec3(at.x, y, at.z);
+				hear(player, "entity.enderman.stare", 1, 1, there);
+				later(player, 80, null, () -> {
+					ServerPlayer p = find(id);
+					if (p == null) return;
+					p.connection.send(new ClientboundRemoveEntitiesPacket(enderman.getId()));
+					hear(p, "entity.enderman.teleport", 1, 1, there);
+				});
+			}
+			case "warden" -> {
+				int[] beat = {0, 24};
+				later(player, 160, () -> {
+					ServerPlayer p = find(id);
+					if (p == null || --beat[0] > 0) return;
+					beat[1] = Math.max(5, beat[1] - 2);
+					beat[0] = beat[1];
+					hear(p, SoundEvents.WARDEN_HEARTBEAT, 1, 1, p.position());
+				}, null);
+			}
+			case "thunder" -> {
+				var bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.COMMAND);
+				if (bolt == null) return false;
+				bolt.setVisualOnly(true);
+				bolt.snapTo(player.position().add(2.5, 0, 2.5));
+				show(player, bolt);
+				later(player, 30, null, () -> {
+					ServerPlayer p = find(id);
+					if (p != null) p.connection.send(new ClientboundRemoveEntitiesPacket(bolt.getId()));
+				});
+			}
+			case "turn" -> player.teleportTo(level, 0, 0, 0, EnumSet.of(Relative.X, Relative.Y, Relative.Z, Relative.Y_ROT, Relative.X_ROT, Relative.DELTA_X, Relative.DELTA_Y, Relative.DELTA_Z), 180, 0, false);
+			case "hands" -> {
+				ItemStack main = player.getMainHandItem().copy(), off = player.getItemBySlot(EquipmentSlot.OFFHAND).copy();
+				if (main.isEmpty() && off.isEmpty()) return false;
+				player.setItemSlot(EquipmentSlot.MAINHAND, off);
+				player.setItemSlot(EquipmentSlot.OFFHAND, main);
+			}
+			case "banana" -> {
+				Vec3 look = player.getLookAngle().multiply(1, 0, 1);
+				if (look.lengthSqr() < 0.01) look = new Vec3(1, 0, 0);
+				look = look.normalize();
+				push(player, look.x * 1.5, 0.15, look.z * 1.5);
+				hear(player, "entity.slime.squish", 1, 1.4f, player.position());
+				tell(player, "You slipped on a banana peel", net.minecraft.ChatFormatting.YELLOW);
+			}
+			case "fish" -> {
+				Vec3 back = player.getLookAngle().multiply(-0.4, 0, -0.4);
+				push(player, back.x, 0.25, back.z);
+				hear(player, "entity.cod.flop", 1.5f, 0.8f, player.position());
+				hear(player, "entity.player.attack.knockback", 1, 1.3f, player.position());
+				player.connection.send(new net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket(player));
+				tell(player, "Someone slapped you with a fish", net.minecraft.ChatFormatting.AQUA);
+			}
+			case "gold" -> {
+				List<BlockPos> shown = new ArrayList<>();
+				BlockPos feet = player.blockPosition();
+				for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-4, -3, -4), feet.offset(4, 0, 4))) {
+					if (!level.getBlockState(pos).isSolid() || !level.getBlockState(pos.above()).isAir()) continue;
+					shown.add(pos.immutable());
+					player.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(pos.immutable(), Blocks.DIAMOND_ORE.defaultBlockState()));
+				}
+				if (shown.isEmpty()) return false;
+				hear(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1, 1.8f, player.position());
+				later(player, 200, null, () -> {
+					ServerPlayer p = find(id);
+					if (p != null && p.level() == level) for (BlockPos pos : shown) p.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(pos, level.getBlockState(pos)));
+				});
+			}
+			case "win" -> {
+				title(player, "You win!", net.minecraft.ChatFormatting.GOLD, "The best there ever was", 45);
+				hear(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1, 1, player.position());
+				later(player, 60, null, () -> {
+					ServerPlayer p = find(id);
+					if (p != null) title(p, "Just kidding", net.minecraft.ChatFormatting.GRAY, "", 30);
+				});
+			}
+			case "shutdown" -> {
+				int[] left = {5};
+				later(player, 121, () -> {
+					ServerPlayer p = find(id);
+					if (p == null || ticks % 20 != 0 || left[0] < 0) return;
+					p.sendSystemMessage(net.minecraft.network.chat.Component.literal(left[0] > 0 ? "[Server] Closing in " + left[0] + "..." : "[Server] ...or not. Carry on!").withStyle(left[0] > 0 ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.GREEN));
+					left[0]--;
+				}, null);
+			}
+			case "party" -> {
+				title(player, "SURPRISE!", net.minecraft.ChatFormatting.LIGHT_PURPLE, "It's a party, just for you", 50);
+				hear(player, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1, 1, player.position());
+				later(player, 80, () -> {
+					ServerPlayer p = find(id);
+					if (p == null) return;
+					if (ticks % 5 == 0) p.level().sendParticles(p, ParticleTypes.TOTEM_OF_UNDYING, true, true, p.getX(), p.getY() + 1.5, p.getZ(), 14, 0.8, 0.6, 0.8, 0.25);
+					if (ticks % 8 == 0) hear(p, SoundEvents.NOTE_BLOCK_BIT.value(), 0.8f, TUNE[ticks / 8 % TUNE.length], p.position());
+				}, null);
+			}
+			case "disco" -> later(player, 200, () -> {
+				ServerPlayer p = find(id);
+				if (p == null) return;
+				if (ticks % 2 == 0) {
+					double a = ticks * 0.35;
+					p.level().sendParticles(p, ParticleTypes.NOTE, true, true, p.getX() + Math.cos(a) * 1.6, p.getY() + 1 + Math.sin(ticks * 0.1) * 0.6, p.getZ() + Math.sin(a) * 1.6, 1, 0, 0, 0, 1);
+					p.level().sendParticles(p, ParticleTypes.END_ROD, true, true, p.getX() - Math.cos(a) * 1.6, p.getY() + 1, p.getZ() - Math.sin(a) * 1.6, 1, 0, 0, 0, 0);
+				}
+				if (ticks % 5 == 0) hear(p, SoundEvents.NOTE_BLOCK_BASS.value(), 0.9f, ticks % 20 == 0 ? 0.8f : ticks % 10 == 0 ? 1.2f : 1);
+				if (ticks % 10 == 5) hear(p, SoundEvents.NOTE_BLOCK_BIT.value(), 0.6f, TUNE[ticks / 10 % TUNE.length], p.position());
+			}, null);
+			case "villagers" -> later(player, 160, () -> {
+				ServerPlayer p = find(id);
+				if (p != null && ticks % 14 == 0) hear(p, "entity.villager.ambient", 1, 0.8f + p.getRandom().nextFloat() * 0.5f, p.position().add(p.getRandom().nextInt(7) - 3, 0, p.getRandom().nextInt(7) - 3));
+			}, null);
+			case "bats" -> {
+				List<Entity> bats = new ArrayList<>();
+				for (int i = 0; i < 8; i++) {
+					var bat = EntityTypes.BAT.create(level, EntitySpawnReason.COMMAND);
+					if (bat == null) continue;
+					double a = i * Math.PI / 4;
+					bat.snapTo(player.getX() + Math.cos(a) * 1.5, player.getY() + 1.5, player.getZ() + Math.sin(a) * 1.5, player.getRandom().nextFloat() * 360, 0);
+					level.addFreshEntity(bat);
+					bats.add(bat);
+				}
+				later(player, 200, null, () -> bats.forEach(b -> {
+					if (b.isAlive()) b.discard();
+				}));
 			}
 			case "hungry" -> player.getFoodData().setFoodLevel(Math.min(player.getFoodData().getFoodLevel(), 4));
 			case "nearby" -> {
@@ -272,6 +458,23 @@ public final class Trolls {
 		return true;
 	}
 
+	private static final float[] TUNE = {1, 1.26f, 1.5f, 2, 1.5f, 1.26f, 1.12f, 1.5f};
+
+	private static void push(ServerPlayer player, double x, double y, double z) {
+		player.setDeltaMovement(x, y, z);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
+	}
+
+	private void tell(ServerPlayer player, String text, net.minecraft.ChatFormatting color) {
+		game.flash(player, net.minecraft.network.chat.Component.literal(text).withStyle(color));
+	}
+
+	private static void title(ServerPlayer player, String big, net.minecraft.ChatFormatting color, String small, int stay) {
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0, stay, 10));
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(net.minecraft.network.chat.Component.literal(small).withStyle(net.minecraft.ChatFormatting.GRAY)));
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(net.minecraft.network.chat.Component.literal(big).withStyle(color, net.minecraft.ChatFormatting.BOLD)));
+	}
+
 	/** Only blocks that are still what the prank put there go away, so nothing someone built is lost. */
 	private static void putBack(ServerLevel level, List<BlockPos> placed, BlockState was) {
 		for (BlockPos pos : placed) if (level.getBlockState(pos) == was) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
@@ -288,6 +491,14 @@ public final class Trolls {
 	private static void boom(ServerPlayer player, Vec3 at) {
 		hear(player, SoundEvents.GENERIC_EXPLODE.value(), 1, 1, at);
 		player.level().sendParticles(player, ParticleTypes.EXPLOSION_EMITTER, true, true, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
+	}
+
+	private static void hear(ServerPlayer player, String sound, float volume, float pitch, Vec3 at) {
+		BuiltInRegistries.SOUND_EVENT.get(net.minecraft.resources.Identifier.withDefaultNamespace(sound)).ifPresent(s -> hear(player, s, volume, pitch, at));
+	}
+
+	private static void hear(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+		hear(player, sound, volume, pitch, player.position());
 	}
 
 	private static void hear(ServerPlayer player, SoundEvent sound, float volume, float pitch, Vec3 at) {

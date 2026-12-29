@@ -36,9 +36,10 @@ import net.minecraft.world.level.GameType;
 class Owner {
 	private static final Identifier FREEZE = Matchpoint.id("owner_freeze");
 	private static final Identifier SIZE = Matchpoint.id("owner_size");
+	private static final Identifier HEARTS = Matchpoint.id("owner_hearts");
 	private static final int LONGEST_MESSAGE = 100;
 	/** Meant for the others when nobody is named, so the owner doesn't freeze or launch themselves. */
-	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll", "sneaky");
+	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll", "sneaky", "surprise", "fireworks");
 	/** How much bigger or smaller, by size: tiny, normal, giant. */
 	private static final double[] SCALES = {-0.5, 0, 1};
 	/** Effects the owner can turn on for someone until they turn them off. */
@@ -64,6 +65,8 @@ class Owner {
 	private final Set<UUID> glowing = new HashSet<>();
 	/** -1 tiny, 1 giant. Normal isn't kept. */
 	private final Map<UUID, Integer> sizes = new HashMap<>();
+	/** Hearts on top of what everyone has, or below zero for fewer. None isn't kept. */
+	private final Map<UUID, Integer> hearts = new HashMap<>();
 	/** What the owner stopped someone from doing. Kept on disk, so leaving and coming back doesn't undo it. */
 	private final Map<UUID, Set<Limit>> limits = new HashMap<>();
 	/** When someone last heard that they can't, so trying again and again doesn't flood their screen. */
@@ -237,9 +240,23 @@ class Owner {
 			case "storm" -> "Started a storm";
 			case "supplies" -> "Dropped supplies";
 			case "wave" -> "Sent a wave";
+			case "twist" -> "Added a twist";
+			case "flip" -> "Flipped a coin";
+			case "pick" -> "Picked someone";
+			case "dice" -> "Rolled a die";
+			case "swaptwo" -> "Swapped two players";
+			case "show" -> "Set off fireworks";
+			case "reveal" -> "Showed where everyone is";
+			case "loot" -> "Gave everyone random loot";
 			default -> null;
 		};
+		result = null;
 		if (everyone(owner, what, text)) {
+			if (result == null) result = world;
+			else if (world != null) {
+				owner.sendOverlayMessage(Component.literal(result).withStyle(ChatFormatting.GRAY));
+				return;
+			}
 			if (world != null) remember(data, world);
 			return;
 		}
@@ -264,8 +281,27 @@ class Owner {
 		// For everyone at once, all of them end up the same.
 		Turn turn = new Turn(players.stream().anyMatch(p -> !isFrozen(p)), players.stream().anyMatch(p -> !isSafe(p)), players.stream().anyMatch(p -> !isFlying(p)),
 			players.stream().anyMatch(p -> !isGlowing(p)), limit != null && players.stream().anyMatch(p -> !blocks(p, limit)), players.stream().anyMatch(p -> !boosts(p).contains(text)), players.stream().anyMatch(p -> !sneaky.has(p, text)));
-		for (ServerPlayer player : players) one(owner, player, what, text, turn);
+		int worked = 0;
+		for (ServerPlayer player : players) if (one(owner, player, what, text, turn)) worked++;
 		if (what.equals("limit")) save();
+		String whom = players.size() == 1 ? players.getFirst() == owner ? "you" : players.getFirst().getPlainTextName() : "anyone";
+		if (worked == 0) {
+			// Saying it worked when it didn't would only confuse.
+			result = switch (what) {
+				case "life", "lesslife" -> game.phase() != Phase.FIGHT ? "Lives only count during a fight" : !game.settings.usesLives() ? "Nobody has lives with this goal" : "That can't be done for " + whom + " right now";
+				case "in" -> "Can't put " + whom + " in right now";
+				case "out" -> "Not in the round right now: " + whom;
+				case "start" -> "No starting spot to go back to for " + whom;
+				case "givehand" -> owner.getMainHandItem().isEmpty() ? "Hold something first" : "Can't give that to " + whom + " right now";
+				case "repair" -> "Nothing to repair for " + whom;
+				case "troll" -> "That one doesn't work on " + whom + " right now";
+				case "watch" -> null;
+				case "kick" -> "The owner can't be kicked";
+				default -> "That did nothing for " + whom + " right now";
+			};
+			if (result != null) owner.sendOverlayMessage(Component.literal(result).withStyle(ChatFormatting.GRAY));
+			return;
+		}
 		// A quiet word that it worked, unless they did it to themselves and already got told.
 		if (players.size() == 1 && players.getFirst() == owner) return;
 		String who = players.size() == 1 ? players.getFirst().getPlainTextName() : "everyone";
@@ -282,25 +318,39 @@ class Owner {
 			case "size" -> who + (text.equals("tiny") ? " is tiny" : text.equals("giant") ? " is a giant" : " is back to normal size");
 			case "empty" -> "Emptied the items of " + who;
 			case "life" -> "Gave " + who + " an extra life";
+			case "lesslife" -> "Took a life from " + who;
+			case "hearts" -> text.equals("normal") ? who + (players.size() == 1 ? " has" : " have") + " normal hearts again" : "Gave " + who + (text.equals("more") ? " two more hearts" : " two hearts less");
+			case "start" -> "Sent " + who + " back to the start";
+			case "repair" -> "Repaired the items of " + who;
+			case "surprise" -> "Gave " + who + " a surprise";
+			case "fireworks" -> "Fireworks for " + who;
 			case "out" -> "Took " + who + " out of the round";
 			case "in" -> "Put " + who + " in the round";
 			case "boost" -> (turn.boost() ? "Gave " + who + " " : "Took away the ") + BOOST_NAMES.getOrDefault(text, "").toLowerCase() + (turn.boost() ? "" : " of " + who);
 			case "swapme" -> "You swapped places with " + who;
 			case "tell" -> "Sent to " + who;
 			case "lightning" -> "Lightning on " + who;
-			case "troll" -> Trolls.named(text) == null ? null : Trolls.named(text).name() + ": " + who;
+			case "troll" -> text.equals("random") ? "A random prank on " + who : Trolls.named(text) == null ? null : Trolls.named(text).name() + ": " + who;
 			case "sneaky" -> Sneaky.named(text) == null ? null : Sneaky.named(text).name() + (turn.sneaky() ? " is on for " : " is off for ") + who;
 			case "givegear", "givehand" -> "Gave " + who + " the items";
 			default -> null;
 		};
 		if (done == null) return;
 		done = Character.toUpperCase(done.charAt(0)) + done.substring(1);
+		result = done;
 		owner.sendOverlayMessage(Component.literal(done).withStyle(ChatFormatting.GREEN));
 		if (REPEATABLE.contains(what)) remember(data, done);
 	}
 
 	/** Powers that do the same thing again, not turn something off again. */
-	private static final Set<String> REPEATABLE = Set.of("bring", "goto", "heal", "launch", "life", "lightning", "troll", "givegear", "givehand", "swapme", "tell", "size");
+	private static final Set<String> REPEATABLE = Set.of("bring", "goto", "heal", "launch", "life", "lightning", "troll", "givegear", "givehand", "swapme", "tell", "size", "start", "repair", "surprise", "fireworks", "hearts");
+	/** How the last power went, for the menu that asked for it. Null when there's nothing to say. */
+	private String result;
+
+	String result() {
+		return result;
+	}
+
 	/** The last three powers that can be done again, newest first: as they came, and what they did. */
 	private final List<String[]> recent = new ArrayList<>();
 
@@ -318,23 +368,25 @@ class Owner {
 		return recent.stream().map(r -> r[1]).toList();
 	}
 
-	private void one(ServerPlayer owner, ServerPlayer player, String what, String text, Turn turn) {
+	/** False when it did nothing. */
+	private boolean one(ServerPlayer owner, ServerPlayer player, String what, String text, Turn turn) {
 		Contestant c = game.contestants.get(player.getUUID());
 		switch (what) {
 			case "bring" -> {
-				if (player == owner || !player.isAlive()) return;
+				if (player == owner || !player.isAlive()) return false;
 				player.stopRiding();
 				player.teleportTo(owner.level(), owner.getX(), owner.getY(), owner.getZ(), Set.of(), player.getYRot(), player.getXRot(), true);
 				player.resetFallDistance();
 			}
 			case "goto" -> {
-				if (player == owner) return;
+				if (player == owner) return false;
 				owner.stopRiding();
 				owner.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), owner.getYRot(), owner.getXRot(), true);
 				owner.resetFallDistance();
 			}
 			case "heal" -> {
-				if (player.isAlive()) PlayerBackup.heal(player);
+				if (!player.isAlive()) return false;
+				PlayerBackup.heal(player);
 			}
 			case "freeze" -> {
 				if (turn.freeze()) frozen.add(player.getUUID());
@@ -355,7 +407,7 @@ class Owner {
 			}
 			case "limit" -> {
 				Limit limit = Limit.named(text);
-				if (limit == null || isOwner(player)) return;
+				if (limit == null || isOwner(player)) return false;
 				Set<Limit> set = limits.computeIfAbsent(player.getUUID(), id -> EnumSet.noneOf(Limit.class));
 				if (turn.limit()) set.add(limit);
 				else set.remove(limit);
@@ -363,7 +415,7 @@ class Owner {
 				player.sendOverlayMessage(Component.literal(turn.limit() ? "The owner stopped you from " + limit.what : "You can go back to " + limit.what).withStyle(turn.limit() ? ChatFormatting.RED : ChatFormatting.GREEN));
 			}
 			case "launch" -> {
-				if (!player.isAlive() || player.isSpectator()) return;
+				if (!player.isAlive() || player.isSpectator()) return false;
 				player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 10, 30, false, false));
 				// Coming down gently, so it's only for fun.
 				player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 120, 0, false, false));
@@ -394,19 +446,69 @@ class Owner {
 			}
 			case "empty" -> player.getInventory().clearContent();
 			case "life" -> {
-				if (c == null || c.lives <= 0 || !game.settings.usesLives()) return;
+				if (c == null || c.lives <= 0 || !game.settings.usesLives()) return false;
 				c.lives++;
 				game.showBoard();
 				tell(player, "You got an extra life");
 			}
-			case "out" -> game.takeOut(player);
-			case "in" -> game.putIn(player);
+			case "lesslife" -> {
+				if (c == null || c.lives <= 1 || !game.settings.usesLives()) return false;
+				c.lives--;
+				game.showBoard();
+				tell(player, "The owner took a life. You have " + c.lives + " left");
+			}
+			case "hearts" -> {
+				int now = text.equals("normal") ? 0 : Math.clamp(hearts(player) + (text.equals("less") ? -2 : 2), -9, 100);
+				if (now == hearts(player)) return false;
+				if (now == 0) hearts.remove(player.getUUID());
+				else hearts.put(player.getUUID(), now);
+				boolean full = player.getHealth() >= player.getMaxHealth();
+				moreHearts(player, now);
+				if (full && player.isAlive()) player.setHealth(player.getMaxHealth());
+				tell(player, now == 0 ? "You have your normal hearts again" : "You have " + Math.abs(now) + (now > 0 ? " more hearts" : " hearts less"));
+			}
+			case "start" -> {
+				if (c == null || c.spot == null || !c.in() || game.phase() != Phase.FIGHT || !player.isAlive()) return false;
+				player.stopRiding();
+				game.moveTo(player, c.spot, c.yaw);
+				player.resetFallDistance();
+				tell(player, "Back to the start");
+			}
+			case "repair" -> {
+				boolean any = false;
+				for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+					ItemStack stack = player.getInventory().getItem(i);
+					if (stack.isEmpty() || !stack.isDamaged()) continue;
+					stack.setDamageValue(0);
+					any = true;
+				}
+				if (!any) return false;
+				tell(player, "Your items are as good as new");
+			}
+			case "surprise" -> {
+				if (!player.isAlive() || player.isSpectator()) return false;
+				ItemStack gift = game.itemRules.randomItem(player.getRandom(), player.level().registryAccess());
+				if (gift.isEmpty()) return false;
+				tell(player, "A surprise from the owner: " + gift.getHoverName().getString());
+				Game.hand(player, gift);
+				Game.soundFor(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
+			}
+			case "fireworks" -> game.fireworks(player.level(), player.position(), 3);
+			case "out" -> {
+				if (c == null || !c.in() || game.phase() != Phase.FIGHT) return false;
+				game.takeOut(player);
+			}
+			case "in" -> {
+				if (!game.canPutIn(player)) return false;
+				game.putIn(player);
+			}
 			case "kick" -> {
-				if (player != owner && !isOwner(player)) player.connection.disconnect(Component.literal("The owner took you out of the game"));
+				if (player == owner || isOwner(player)) return false;
+				player.connection.disconnect(Component.literal("The owner took you out of the game"));
 			}
 			case "boost" -> {
 				var effect = BOOSTS.get(text);
-				if (effect == null) return;
+				if (effect == null) return false;
 				Set<String> set = boosts.computeIfAbsent(player.getUUID(), id -> new HashSet<>());
 				if (turn.boost()) {
 					set.add(text);
@@ -420,7 +522,7 @@ class Owner {
 				tell(player, (turn.boost() ? "The owner gave you " : "No more ") + BOOST_NAMES.get(text).toLowerCase());
 			}
 			case "swapme" -> {
-				if (player == owner || !player.isAlive() || !owner.isAlive()) return;
+				if (player == owner || !player.isAlive() || !owner.isAlive()) return false;
 				var at = owner.position();
 				var level = owner.level();
 				float yaw = owner.getYRot(), pitch = owner.getXRot();
@@ -433,7 +535,7 @@ class Owner {
 			case "lightning" -> {
 				// Only for show: it doesn't hurt or set anything on fire.
 				var bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
-				if (bolt == null) return;
+				if (bolt == null) return false;
 				bolt.setVisualOnly(true);
 				bolt.snapTo(player.position());
 				player.level().addFreshEntity(bolt);
@@ -442,7 +544,7 @@ class Owner {
 			case "tell" -> {
 				// A message on just their screen, and in their chat.
 				String message = text.strip();
-				if (message.isEmpty()) return;
+				if (message.isEmpty()) return false;
 				if (message.length() > LONGEST_MESSAGE) message = message.substring(0, LONGEST_MESSAGE);
 				Component shown = Component.literal(message).withStyle(ChatFormatting.YELLOW);
 				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0, 70, 10));
@@ -451,29 +553,43 @@ class Owner {
 				player.sendSystemMessage(Component.literal(owner.getPlainTextName() + " to you: ").withStyle(ChatFormatting.GOLD).append(shown));
 				Game.soundFor(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
 			}
-			case "troll" -> trolls.play(player, text);
+			case "troll" -> {
+				return trolls.play(player, text.equals("random") ? Trolls.GENTLE.get(player.getRandom().nextInt(Trolls.GENTLE.size())) : text);
+			}
 			case "sneaky" -> sneaky.set(player, text, turn.sneaky());
 			case "givegear" -> {
 				Loadout loadout;
 				try {
 					loadout = Settings.GSON.fromJson(text, Loadout.class);
 				} catch (JsonParseException e) {
-					return;
+					return false;
 				}
-				if (loadout == null || loadout.slots == null || !player.isAlive()) return;
+				if (loadout == null || loadout.slots == null || !player.isAlive()) return false;
 				for (ItemStack stack : loadout.read(player.level().registryAccess())) if (!stack.isEmpty()) Game.hand(player, stack);
 				tell(player, "The owner gave you " + (loadout.name == null ? "some gear" : loadout.name));
 				player.playSound(SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1, 1);
 			}
 			case "givehand" -> {
 				ItemStack held = owner.getMainHandItem();
-				if (held.isEmpty() || player == owner || !player.isAlive()) return;
+				if (held.isEmpty() || player == owner || !player.isAlive()) return false;
 				Game.hand(player, held.copy());
 				tell(player, "The owner gave you " + held.getCount() + " " + held.getHoverName().getString());
 			}
 			default -> {
+				return false;
 			}
 		}
+		return true;
+	}
+
+	/** Hearts from the owner, on top of or below what everyone has. */
+	int hearts(Player player) {
+		return hearts.getOrDefault(player.getUUID(), 0);
+	}
+
+	private static void moreHearts(ServerPlayer player, int more) {
+		Game.setModifier(player, Attributes.MAX_HEALTH, HEARTS, more * 2, AttributeModifier.Operation.ADD_VALUE);
+		if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
 	}
 
 	/** True when it was something for the whole round instead of for players. */
@@ -491,12 +607,60 @@ class Owner {
 			}
 			case "gear" -> gear(owner, text);
 			case "supplies" -> {
-				if (game.phase() == Phase.FIGHT) game.dropSupplies();
+				if (inFight()) game.dropSupplies();
 			}
-			case "wave" -> game.waveNow();
-			case "sudden" -> game.suddenDeathNow();
-			case "finish" -> game.finishNow();
-			case "swap" -> game.swapNow();
+			case "wave" -> {
+				if (inFight()) game.waveNow();
+			}
+			case "sudden" -> {
+				if (inFight()) game.suddenDeathNow();
+			}
+			case "finish" -> {
+				if (inFight()) game.finishNow();
+			}
+			case "swap" -> {
+				if (inFight()) game.swapNow();
+			}
+			case "swaptwo" -> {
+				if (inFight() && !game.twists.swapTwo()) result = "It takes two to swap";
+			}
+			case "twist" -> {
+				if (inFight() && game.twists.surprise() == null) result = "Every twist is on already";
+			}
+			case "minute" -> {
+				if (inFight()) result = game.changeTime(text.equals("less") ? -1 : 1);
+			}
+			case "reveal" -> {
+				if (inFight()) game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200, 0, false, false)));
+			}
+			case "loot" -> {
+				if (inFight()) game.eachFighter((c, p) -> {
+					for (int i = 0; i < 3; i++) Game.hand(p, game.itemRules.randomItem(p.getRandom(), p.level().registryAccess()));
+					tell(p, "Three random items from the owner");
+				});
+			}
+			case "show" -> showLeft = 200;
+			case "countdown" -> {
+				int from = text.matches("[0-9]{1,2}") ? Math.clamp(Integer.parseInt(text), 1, 60) : 3;
+				countLeft = from * 20 + 1;
+				result = "Counting down from " + from;
+			}
+			case "flip" -> {
+				spinning = new Spin(List.of("Heads", "Tails"), "The coin says ", 24);
+			}
+			case "dice" -> {
+				spinning = new Spin(List.of("1", "2", "3", "4", "5", "6"), "The die says ", 24);
+			}
+			case "pick" -> {
+				List<String> names = game.server.getPlayerList().getPlayers().stream().map(ServerPlayer::getPlainTextName).toList();
+				spinning = new Spin(names, "It's ", 40);
+			}
+			case "machine" -> {
+				machine = !machine;
+				nextPrank = game.server.getTickCount() + 600;
+				result = machine ? "The prank machine is on: a small random prank on a random friend every few minutes" : "The prank machine is off";
+				owner.sendOverlayMessage(Component.literal(result).withStyle(machine ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+			}
 			case "speed" -> {
 				int i = SPEEDS.indexOf(text);
 				if (i < 0) return true;
@@ -527,7 +691,9 @@ class Owner {
 					}
 					boosts.remove(player.getUUID());
 					safe.remove(player.getUUID());
+					if (hearts.remove(player.getUUID()) != null) moreHearts(player, 0);
 				}
+				machine = false;
 				sneaky.clear(null);
 				trolls.undo(null);
 				if (watched != null) stopWatching();
@@ -544,6 +710,92 @@ class Owner {
 			}
 		}
 		return true;
+	}
+
+	private boolean inFight() {
+		if (game.phase() == Phase.FIGHT) return true;
+		result = "That only works during a fight";
+		return false;
+	}
+
+	// Things on everyone's screen that take a moment
+
+	/** A name, a side of a coin or a number that spins before it lands. */
+	private static final class Spin {
+		final List<String> choices;
+		final String before;
+		int left;
+		String now = "";
+
+		Spin(List<String> choices, String before, int left) {
+			this.choices = choices;
+			this.before = before;
+			this.left = left;
+		}
+	}
+
+	private Spin spinning;
+	/** Ticks left of the big countdown and the fireworks show. */
+	private int countLeft;
+	private int showLeft;
+	/** A small random prank on a random friend, every few minutes. */
+	private boolean machine;
+	private int nextPrank;
+
+	boolean machine() {
+		return machine;
+	}
+
+	private void tickShow() {
+		var random = game.server.overworld().getRandom();
+		int now = game.server.getTickCount();
+		if (countLeft > 0) {
+			countLeft--;
+			if (countLeft % 20 == 0) {
+				int n = countLeft / 20;
+				if (n > 0) {
+					game.title(Component.literal(String.valueOf(n)).withStyle(n == 1 ? ChatFormatting.RED : n == 2 ? ChatFormatting.YELLOW : ChatFormatting.GREEN, ChatFormatting.BOLD), Component.empty(), 20);
+					game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1);
+				} else {
+					game.title(Component.literal("GO!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.empty(), 30);
+					game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 2);
+				}
+			}
+		}
+		if (spinning != null) {
+			Spin s = spinning;
+			s.left--;
+			// Slower and slower, like a wheel.
+			int every = s.left > 24 ? 2 : s.left > 10 ? 4 : 6;
+			if (s.left <= 0) {
+				s.now = s.choices.get(random.nextInt(s.choices.size()));
+				game.title(Component.literal(s.now + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.empty(), 50);
+				game.broadcast(Component.literal(s.before).withStyle(ChatFormatting.GRAY).append(Component.literal(s.now + "!").withStyle(ChatFormatting.GOLD)));
+				game.sound(SoundEvents.PLAYER_LEVELUP, 1.2f);
+				spinning = null;
+			} else if (s.left % every == 0) {
+				List<String> others = s.choices.stream().filter(x -> !x.equals(s.now)).toList();
+				if (!others.isEmpty()) s.now = others.get(random.nextInt(others.size()));
+				game.title(Component.literal(s.now).withStyle(ChatFormatting.WHITE), Component.empty(), 12);
+				game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.5f);
+			}
+		}
+		if (showLeft > 0 && showLeft-- % 10 == 0) {
+			List<ServerPlayer> here = game.server.getPlayerList().getPlayers();
+			if (!here.isEmpty()) {
+				ServerPlayer p = here.get(random.nextInt(here.size()));
+				game.fireworks(p.level(), p.position().add(random.nextInt(17) - 8, 2, random.nextInt(17) - 8), 1);
+			}
+		}
+		if (machine && now >= nextPrank) {
+			nextPrank = now + 1800 + random.nextInt(2400);
+			List<ServerPlayer> friends = new ArrayList<>(game.server.getPlayerList().getPlayers().stream().filter(p -> !isOwner(p) && p.isAlive() && !p.isSpectator()).toList());
+			if (friends.isEmpty()) return;
+			ServerPlayer victim = friends.get(random.nextInt(friends.size()));
+			String key = Trolls.GENTLE.get(random.nextInt(Trolls.GENTLE.size()));
+			ServerPlayer owner = ownerOnline();
+			if (trolls.play(victim, key) && owner != null) owner.sendSystemMessage(Component.literal("Prank machine: " + Trolls.named(key).name() + " on " + victim.getPlainTextName()).withStyle(ChatFormatting.DARK_GRAY));
+		}
 	}
 
 	/** Gives the owner everything in their own gear. What was in the way moves aside, so nothing is lost. */
@@ -674,14 +926,32 @@ class Owner {
 	void tick() {
 		trolls.tick();
 		sneaky.tick();
+		tickShow();
 		if (watched != null) keepWatching();
-		if (frozen.isEmpty() && flying.isEmpty() && glowing.isEmpty() && sizes.isEmpty() && boosts.isEmpty() || game.server.getTickCount() % 10 != 0) return;
+		if (frozen.isEmpty() && flying.isEmpty() && glowing.isEmpty() && sizes.isEmpty() && hearts.isEmpty() && boosts.isEmpty() || game.server.getTickCount() % 10 != 0) return;
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
 			if (isFrozen(player)) hold(player, true);
 			if (isFlying(player)) fly(player, true);
 			if (isGlowing(player)) player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false));
 			if (size(player) != 0) resize(player, size(player));
+			if (hearts(player) != 0) moreHearts(player, hearts(player));
 			for (String boost : boosts(player)) player.addEffect(new MobEffectInstance(BOOSTS.get(boost), 60, BOOST_LEVELS.get(boost), false, false));
+		}
+	}
+
+	/** The owner is gone. What only they can undo is undone, so nobody is stuck in slow motion or frozen for good. */
+	private void ownerLeft() {
+		machine = false;
+		spinning = null;
+		countLeft = 0;
+		showLeft = 0;
+		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (frozen.remove(p.getUUID())) hold(p, false);
+		trolls.undo(null);
+		sneaky.clear(null);
+		if (speed != 1) {
+			speed = 1;
+			game.server.tickRateManager().setTickRate(20);
+			for (ServerPlayer p : game.server.getPlayerList().getPlayers()) tell(p, "The game runs at normal speed again");
 		}
 	}
 
@@ -704,8 +974,11 @@ class Owner {
 		if (frozen.remove(player.getUUID())) hold(player, false);
 		if (flying.remove(player.getUUID())) fly(player, false);
 		if (sizes.remove(player.getUUID()) != null) resize(player, 0);
+		if (hearts.remove(player.getUUID()) != null) moreHearts(player, 0);
 		glowing.remove(player.getUUID());
 		boosts.remove(player.getUUID());
+		// Nobody else can undo these, so they don't outlast the owner.
+		if (isOwner(player)) ownerLeft();
 		trolls.undo(player.getUUID());
 		sneaky.forget(player);
 		if (player.getUUID().equals(watched)) stopWatching();

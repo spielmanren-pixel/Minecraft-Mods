@@ -402,7 +402,8 @@ public final class Options {
 
 	private static Option[] twists() {
 		List<Option> options = new ArrayList<>(List.of(new Special("twists"),
-			number("randomTwists", "Surprise twists", Unit.PLAIN, "Off", 0, 6, 1).help("This many more twists, picked at random every round. They never cancel each other out.")));
+			number("randomTwists", "Surprise twists", Unit.PLAIN, "Off", 0, 6, 1).help("This many more twists, picked at random every round. They never cancel each other out."),
+			number("twistMinutes", "Another one every", Unit.MINUTES, "Off", 0, 15, 1).help("A new twist on top, picked at random, this often during the fight. It gets wilder the longer it lasts.")));
 		for (Twist twist : Twist.values()) if (twist.power != null) options.add(new TwistPower(twist));
 		return options.toArray(Option[]::new);
 	}
@@ -494,6 +495,7 @@ public final class Options {
 		section("Who's playing",
 			new Special("players"),
 			toggle("lateJoin", "Join halfway", "Someone who joins or comes back during a round can play right away, with the same gear as someone else.").when(Settings::endless),
+			number("rejoinSeconds", "Keep their place", Unit.SECONDS, "No", 0, 60, 5).then(600, 30).help("When someone loses their connection, they can come back within this time and carry on where they were. Leaving in the middle of a fight still gives the kill away."),
 			toggle("showWatchers", "See who's watching", "Players see whoever watches, and whoever is out, as a floating head, so they know where they are. Nobody can touch, hit or bump into them.")),
 		section("Teams",
 			note("This goal makes its own sides.").when(s -> s.goal.noTeams()),
@@ -606,6 +608,7 @@ public final class Options {
 		section("Putting things back",
 			toggle("cleanBeforeFight", "Undo building", "Removes anything placed, broken or dropped while gathering before the fight starts.").when(Settings::gathering),
 			toggle("autoReset", "Reset between rounds", "Puts the world back by itself when you press Go again."),
+			number("tidySeconds", "Put it back after", Unit.SECONDS, "Off", 0, 60, 5).then(600, 30).help("Once a game is over, the world goes back by itself after this long. Chat has a button to keep it as it is."),
 			toggle("returnItems", "Give old items back", "Reset hands everyone the inventory and XP they had before the first round."))));
 
 	/** Only for the owner. Nobody else sees it, even with the mod, and the server refuses all of it from anyone else. */
