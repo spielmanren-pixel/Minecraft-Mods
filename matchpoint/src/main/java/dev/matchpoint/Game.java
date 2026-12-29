@@ -1090,7 +1090,7 @@ public class Game {
 			soundFor(p, SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
 			for (ServerPlayer o : server.getPlayerList().getPlayers()) if (mayControl(o) && o != p) o.sendSystemMessage(Component.literal(c.name + " hasn't moved for a minute. ").withStyle(ChatFormatting.GRAY)
 				.append(Component.literal("[Sit them out]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mp sitout " + c.name))
-					.withHoverEvent(new HoverEvent.ShowText(Component.literal("They watch the next games until they or you change it."))))));
+					.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("They watch the next games until they or you change it."))))));
 		});
 		long online = contestants.values().stream().filter(c -> player(c) != null).count();
 		long ready = contestants.values().stream().filter(c -> player(c) != null && c.ready).count();
