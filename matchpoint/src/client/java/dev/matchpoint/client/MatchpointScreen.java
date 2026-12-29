@@ -145,6 +145,8 @@ public class MatchpointScreen extends Screen {
 		selectedTab = Math.clamp(selectedTab, 0, tabBar.getTabs().size() - 1);
 		tabBar.selectTab(selectedTab, false);
 		repositionElements();
+		// It opens scrolled to where you left it, too.
+		if (tabs.getCurrentTab() instanceof Page page && scrolledTo.containsKey(selectedTab)) page.scroll.setScrollAmount(scrolledTo.get(selectedTab));
 		updateFooter();
 	}
 
@@ -1181,8 +1183,13 @@ public class MatchpointScreen extends Screen {
 
 	@Override
 	public void removed() {
+		rememberTab();
+		if (tabs.getCurrentTab() instanceof Page page) scrolledTo.put(selectedTab, page.scroll.getScrollAmount());
 		MatchpointClient.saveSettings();
 	}
+
+	/** How far down each tab was, so the panel opens where you left it. */
+	private static final java.util.Map<Integer, Double> scrolledTo = new java.util.HashMap<>();
 
 	@Override
 	public void onClose() {

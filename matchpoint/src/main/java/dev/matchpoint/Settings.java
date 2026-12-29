@@ -745,6 +745,7 @@ public class Settings {
 	public boolean heartbeat = true;
 	public boolean glowDrops = true;
 	public boolean hitInfo = true;
+	public boolean hitSound = true;
 	public boolean watcherNightVision = true;
 	public boolean explainGoal = true;
 	public boolean bigMoments = true;

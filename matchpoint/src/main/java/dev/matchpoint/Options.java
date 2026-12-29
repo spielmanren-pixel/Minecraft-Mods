@@ -574,6 +574,7 @@ public final class Options {
 			toggle("glowDrops", "Find dropped items", "What someone drops when they die glows for 30 seconds, so it's easy to find."),
 			toggle("autoArmor", "Put armor on by itself", "Armor you pick up goes on right away when that slot is empty."),
 			toggle("hitInfo", "Hit info", "After a hit, the attacker sees how much it did and how many hearts are left."),
+			toggle("hitSound", "Hit sound", "A soft tick when your sword or fist lands a hit, only you hear it. Bows already ding."),
 			toggle("watcherNightVision", "Night vision for watchers", "Whoever is out or watching can see in the dark, and is brought back if they fly too far off."),
 			toggle("followKiller", "Watch who got you", "Once you're out, you see through the eyes of whoever got you for a moment. Sneak to fly free."),
 			toggle("explainGoal", "Explain the goal", "The first time a goal is played, everyone gets one line on how it works. /matchpoint how shows it again."),

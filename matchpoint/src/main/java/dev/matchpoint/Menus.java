@@ -697,6 +697,7 @@ public class Menus {
 		Settings.Goal goal = game.phase().running() ? game.settings.goal : goalFor(player);
 		body.add(text(goal == Settings.Goal.RANDOM ? "Surprise me: a different goal every round. Everyone hears how it works when it starts." : goal.label + ": " + goal.help, ChatFormatting.WHITE));
 		if (game.phase().running()) body.add(text("This round: " + game.settings.summary(), ChatFormatting.GRAY));
+		if (game.phase() == Phase.FIGHT && c != null) body.add(text("You: " + game.standing(c), ChatFormatting.AQUA));
 		List<ActionButton> actions = new ArrayList<>();
 		boolean quiet = Game.QUIET.contains(player.getUUID());
 		actions.add(action(Component.literal("Sounds: ").append(Component.literal(quiet ? "Off" : "On").withStyle(quiet ? ChatFormatting.GRAY : ChatFormatting.GREEN)), "Matchpoint's own sounds, like the countdown and the heartbeat. Only for you.", BUTTON, "me:quiet"));

@@ -73,7 +73,7 @@ In the **Owner tab > Replays**, or with `/replay` if you don't have the mod, you
 - Everyone is put in spectator mode and can fly around freely. The players show up with their own skins and names, and the blocks look exactly as they did. Items and arrows lying around now are hidden until it's over, so nothing floats.
 - Each round starts with its countdown, where the map is built. **Back** goes to the gathering before it.
 - A match that's stopped before anyone fought doesn't replace the last real one.
-- You get the controls: **Pause**, **Slower** and **Faster** (a quarter of the speed up to eight times), **Back 10 s** and **Forward 10 s**, **To the fight** to skip gathering, and a button for every round of the match.
+- You get the controls: **Pause**, **Slower** and **Faster** (a quarter of the speed up to eight times), **Back** and **Forward** by 10 or 30 seconds, **To the fight** to skip gathering, **Next knock-out** to jump to a few seconds before someone goes down, and a button for every round of the match.
 - **Save this round** or **Save the match** keeps it for good. **Saved replays...** lists them to watch or delete.
 - **Stop replay** puts everyone back where they were, in the game mode they had. That also happens if someone leaves, or the server stops.
 
@@ -201,6 +201,13 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - `/t` on its own sends your chat to your team until you type it again. With **Team chat by default** (Players), that's how it starts, and a line starting with ! goes to everyone.
 - The owner's last three powers are one click away, and player pages have buttons for the previous and next player.
 - Everyone on a Matchpoint server gets the button in the pause menu: the panel, the menu, or their own page.
+- Messages above the hotbar wait their turn: a hit, a warning or a heads-up stays readable before ongoing lines, like the ring or the item count, come back.
+- During a fight, **Stop** asks Sure? first, in the panel and in the menu without the mod, so a round never ends by a slip.
+- Hover over the kill feed to see what did it and how many hearts the winner of that fight had left. With **Hit sound** (Rules > Hints and help) a soft tick tells you your sword or fist landed.
+- Under the winner's name, everyone sees how it went for them: "You won!", or which place they came.
+- While gathering, the bar says who it's still waiting for once only one or two are left. The map vote says how many votes the map got.
+- The panel opens on the tab and at the spot where you left it, and players with the mod get a small note once per game with the key that opens it.
+- Your own page shows how you're doing during a fight.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.
 - Reset undoes changes made since Go. It still works after quitting and coming back.

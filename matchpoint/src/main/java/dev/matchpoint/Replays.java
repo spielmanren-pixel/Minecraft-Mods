@@ -125,6 +125,14 @@ public final class Replays {
 		BlockPos center = BlockPos.ZERO;
 		int start, fight = -1, end = -1;
 		final Map<UUID, Track> tracks = new LinkedHashMap<>();
+		/** When someone was knocked out, so the replay can jump straight to it. */
+		final IntArrayList knockOuts = new IntArrayList();
+
+		/** The next knock-out after tick t, or -1. */
+		int knockOutAfter(int t) {
+			for (int i = 0; i < knockOuts.size(); i++) if (knockOuts.getInt(i) > t) return knockOuts.getInt(i);
+			return -1;
+		}
 
 		int fightOrStart() {
 			return fight >= 0 ? fight : start;
@@ -192,6 +200,11 @@ public final class Replays {
 		round.center = center;
 		round.start = last.length;
 		last.rounds.add(round);
+	}
+
+	/** Someone died in the round being recorded. */
+	void knockedOut() {
+		if (open && round != null && round.end < 0 && round.fight >= 0) round.knockOuts.add(last.length);
 	}
 
 	/** The map was built somewhere else than where the round began, so the replay starts there. */
@@ -855,6 +868,11 @@ public final class Replays {
 				case "forward30" -> p.seek((int) p.cursor + JUMP * 3);
 				case "forward" -> p.seek((int) p.cursor + JUMP);
 				case "fight" -> p.seek(p.round().fightOrStart());
+				case "nextko" -> {
+					// A few seconds before it, so you see it coming.
+					int ko = p.round().knockOutAfter((int) p.cursor + 70);
+					if (ko >= 0) p.seek(ko - 60);
+				}
 				case "restart" -> p.seek(p.round().start);
 				case "round" -> {
 					if (parts.length > 2) p.goToRound(Menus.number(parts[2]), false);
@@ -904,6 +922,7 @@ public final class Replays {
 		actions.add(Menus.action(p.round().fight > p.round().start ? "To the fight" : "From the start", p.round().fight > p.round().start ? "Skips the gathering and the countdown." : null, p.round().fight > p.round().start ? "replay:fight" : "replay:restart"));
 		actions.add(Menus.action("Forward 10 s", null, "replay:forward"));
 		actions.add(Menus.action("Forward 30 s", null, "replay:forward30"));
+		if (p.round().knockOutAfter((int) p.cursor + 70) >= 0) actions.add(Menus.action("Next knock-out", "Jumps to a few seconds before the next time someone goes down.", "replay:nextko"));
 		// With one round there's nothing to switch to.
 		for (int i = 0; i < p.rec.rounds.size() && p.rec.rounds.size() > 1; i++) {
 			Round r = p.rec.rounds.get(i);
@@ -1097,6 +1116,7 @@ public final class Replays {
 			t.putInt("start", round.start);
 			t.putInt("fight", round.fight);
 			t.putInt("end", round.end);
+			t.put("knockOuts", new IntArrayTag(round.knockOuts.toIntArray()));
 			ListTag tracks = new ListTag();
 			for (Map.Entry<UUID, Track> e : round.tracks.entrySet()) {
 				Track track = e.getValue();
@@ -1159,6 +1179,7 @@ public final class Replays {
 				round.start = rt.getIntOr("start", 0);
 				round.fight = rt.getIntOr("fight", -1);
 				round.end = rt.getIntOr("end", 0);
+				for (int ko : rt.getIntArray("knockOuts").orElse(new int[0])) round.knockOuts.add(ko);
 				if (round.end <= round.start) continue;
 				for (Tag tt : rt.getListOrEmpty("tracks")) {
 					CompoundTag c = (CompoundTag) tt;
