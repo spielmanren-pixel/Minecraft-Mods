@@ -144,6 +144,10 @@ final class StatsTab {
 		for (Stats.Line o : rivals) add.accept(new Rival(o, l.took.getOrDefault(o.id, 0), o.took.getOrDefault(l.id, 0), columnOf(full, columns), () -> show(o.id, screen)));
 	}
 
+	private static int third(int full) {
+		return (full - GAP * 2) / 3;
+	}
+
 	private static int columnOf(int full, int columns) {
 		return (full - GAP * (columns - 1)) / columns;
 	}
@@ -209,7 +213,16 @@ final class StatsTab {
 		if (world && info.world != null && info.world.problem != null) wide.accept(new Words(full, info.world.problem));
 		if (lines.isEmpty()) wide.accept(new Words(full, world && (info.world == null || info.world.problem == null) ? "Getting it..." : world ? "" : goal.isEmpty() ? "Nobody has finished a round yet." : "Nobody has played this yet."));
 		else {
-			wide.accept(new Podium(full, lines.subList(0, Math.min(3, lines.size())), StatsTab::value, l -> show(l.id, screen)));
+			// The best in the middle, with the next two beside them.
+			LinearLayout podium = LinearLayout.horizontal().spacing(GAP);
+			for (int i : new int[] {1, 0, 2}) {
+				if (i >= lines.size()) podium.addChild(new Words(third(full), ""));
+				else {
+					Stats.Line l = lines.get(i);
+					podium.addChild(new Step(third(full), i + 1, l, value(l), () -> show(l.id, screen)));
+				}
+			}
+			wide.accept(podium);
 			for (int i = 3; i < lines.size(); i++) {
 				Stats.Line l = lines.get(i);
 				wide.accept(new Row(full, i + 1, l, value(l), l.id.equals(info.me), () -> show(l.id, screen)));
@@ -467,47 +480,35 @@ final class StatsTab {
 		}
 	}
 
-	/** The best three, on steps. */
-	private static final class Podium extends Piece {
-		private final List<Stats.Line> best;
-		private final java.util.function.Function<Stats.Line, String> value;
-		private final Consumer<Stats.Line> onPress;
+	/** One of the best three, on their step. */
+	private static final class Step extends Piece {
+		private final int place;
+		private final Stats.Line l;
+		private final String value;
+		private final Runnable onPress;
 
-		Podium(int width, List<Stats.Line> best, java.util.function.Function<Stats.Line, String> value, Consumer<Stats.Line> onPress) {
-			super(width, 92, Component.literal("Number 1: " + best.getFirst().name));
-			this.best = best;
+		Step(int width, int place, Stats.Line l, String value, Runnable onPress) {
+			super(width, 92, Component.literal("Number " + place + ": " + l.name));
+			this.place = place;
+			this.l = l;
 			this.value = value;
 			this.onPress = onPress;
 		}
 
-		private int under() {
-			Minecraft mc = Minecraft.getInstance();
-			double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth());
-			int step = (int) ((x - getX()) * 3 / width);
-			return isHovered() ? step == 0 ? 1 : step == 1 ? 0 : 2 : 0;
-		}
-
 		@Override
 		void press(int button) {
-			int i = under();
-			if (i < best.size()) onPress.accept(best.get(i));
+			onPress.run();
 		}
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, 0xFF151D2B, Look.EDGE);
-			int each = width / 3, lit = isHovered() ? under() : -1;
-			for (int i = 0; i < best.size(); i++) {
-				Stats.Line l = best.get(i);
-				int color = medal(i + 1), x = getX() + (i == 0 ? each : i == 1 ? 0 : each * 2), step = i == 0 ? 26 : i == 1 ? 17 : 10, floor = getBottom() - 1;
-				g.fill(x + 6, floor - step, x + each - 6, floor, Look.mix(0xFF151D2B, color, i == lit ? 0.45f : 0.3f));
-				g.fill(x + 6, floor - step, x + each - 6, floor - step + 1, color);
-				Look.centered(g, Component.literal(String.valueOf(i + 1)), x + each / 2, floor - Math.min(step - 1, 10), each, color);
-				int top = floor - step - 56;
-				Look.item(g, head(l.id), x + each / 2 - 16, top + 2, 2);
-				Look.centered(g, Component.literal(l.name), x + each / 2, top + 34, each - 12, l.id.equals(info.me) ? Look.GOOD : Look.TEXT);
-				Look.centered(g, Component.literal(value.apply(l)), x + each / 2, top + 45, each - 12, color);
-			}
+			int color = medal(place), step = place == 1 ? 26 : place == 2 ? 17 : 10, floor = getBottom(), x = getX(), top = floor - step - 58;
+			g.fill(x, floor - step, x + width, floor, Look.mix(0xFF151D2B, color, 0.28f + over * 0.2f));
+			g.fill(x, floor - step, x + width, floor - step + 1, color);
+			Look.centered(g, Component.literal(String.valueOf(place)), x + width / 2, floor - Math.min(step - 1, 10), width, color);
+			Look.item(g, head(l.id), x + width / 2 - 16, top + 2 - Math.round(over * 2), 2);
+			Look.centered(g, Component.literal(l.name), x + width / 2, top + 36, width - 6, l.id.equals(info.me) ? Look.GOOD : Look.TEXT);
+			Look.centered(g, Component.literal(value), x + width / 2, top + 47, width - 6, color);
 		}
 	}
 
