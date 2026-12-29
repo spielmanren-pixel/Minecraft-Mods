@@ -154,6 +154,7 @@ These work without the mod.
 | `/mp who` | Everyone here and how they're doing |
 | `/mp stats <name>` | Someone's results in this world |
 | `/mp sameitems` | While gathering: what you took last round, back in your inventory |
+| `/mp sitout` | Watch the next games instead of playing, until you type it again |
 | `/mp join` | Asks the owner to let you play in the round that's going on |
 | `/mp go`, `stop`, `pause`, `more`, `skip` | For the owner: the panel's buttons, typed |
 | `/matchpoint owner` | Who owns Matchpoint on a dedicated server. With a name, hands it over |
@@ -222,6 +223,11 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - Kills within 5 seconds of each other count up: **Double kill!**, **Triple kill!** and so on (Players > Shout-outs).
 - When more than one player hurt you, you see who did how much when you go down.
 - Rivals: once two players have taken each other out 3 times or more in this world, going down shows how it stands between them.
+- Sit out: `/mp sitout`, or **Sit out the next games** on your page, lets you watch instead of playing until you change it again, without asking the owner. A rematch doesn't wait for whoever sits out.
+- `/mp who` shows everyone's connection speed (ping), red when it's slow.
+- The kill feed's hover says how far away a long shot came from.
+- The first number of the countdown shows the goal and the map under it.
+- At the end of a round, winners hear a bright sound and everyone else who played a soft low note.
 - Leaving in the middle of a fight gives the kill to whoever hurt you last, in the 10 seconds before.
 - `/watch best`, or **[Leader]** in chat and **Watch the leader** on your page, follows whoever has the most kills.
 - The panel's status line, the menu without the mod and your own page show how the round stands: time left, how many are ready or still in, or when the next round starts.

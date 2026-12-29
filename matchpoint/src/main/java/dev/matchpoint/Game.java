@@ -564,7 +564,7 @@ public class Game {
 		trimMobs();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			resetPlayer(player);
-			if (settings.spectators.contains(player.getStringUUID())) {
+			if (settings.spectators.contains(player.getStringUUID()) || sittingOut.contains(player.getUUID())) {
 				player.setGameMode(GameType.SPECTATOR);
 			} else {
 				contestants.put(player.getUUID(), new Contestant(player.getUUID(), player.getPlainTextName()));
@@ -739,7 +739,7 @@ public class Game {
 
 	/** Who has to agree to a rematch: everyone here who played or would play. */
 	private List<ServerPlayer> rematchVoters() {
-		return server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).toList();
+		return server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).toList();
 	}
 
 	/** For /again now: the owner starts the rematch without waiting for everyone. */
@@ -1379,7 +1379,9 @@ public class Game {
 			else if (contestants.size() > 1 && settings.goal != Settings.Goal.SIEGE && settings.goal != Settings.Goal.INFECTION) eachContestant((c, p) -> flash(p, Component.literal("You against " + (contestants.size() - 1) + (contestants.size() == 2 ? " other" : " others")
 				+ (settings.usesLives() && c.lives > 1 ? ", " + c.lives + " lives each" : "")).withStyle(ChatFormatting.AQUA)));
 			ChatFormatting color = number >= 3 ? ChatFormatting.GREEN : number == 2 ? ChatFormatting.YELLOW : ChatFormatting.RED;
-			title(Component.literal(String.valueOf(number)).withStyle(color, ChatFormatting.BOLD), Component.empty(), 20);
+			// The first number says where and what, under it.
+			Component under = number == settings.countdown ? Component.literal(settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.map.label)).withStyle(ChatFormatting.GRAY) : Component.empty();
+			title(Component.literal(String.valueOf(number)).withStyle(color, ChatFormatting.BOLD), under, 20);
 			sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1);
 		} else {
 			startFight();
@@ -2213,6 +2215,8 @@ public class Game {
 				for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 					String mine = roundEnd.get(p.getUUID());
 					if (mine != null) p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(mine).withStyle(mine.equals("You won!") ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
+					// A sound of their own on top: bright for winners, a soft low note for everyone else who played.
+					if (mine != null) soundFor(p, mine.equals("You won!") ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_BASS.value(), mine.equals("You won!") ? 1.2f : 0.7f);
 				}
 			}
 			roundEnd.clear();
@@ -2462,7 +2466,8 @@ public class Game {
 			if (killer != player) killerName = killer.getPlainTextName();
 			if (killer != player) {
 				ItemStack weapon = killer.getMainHandItem();
-				killHow = (weapon.isEmpty() ? "With their fists" : "With " + weapon.getHoverName().getString()) + ". " + killer.getPlainTextName() + " had " + hearts(killer.getHealth()) + " left.";
+				int far = (int) Math.round(killer.distanceTo(player));
+				killHow = (weapon.isEmpty() ? "With their fists" : "With " + weapon.getHoverName().getString()) + (far >= 10 && killer.level() == player.level() ? " from " + far + " blocks away" : "") + ". " + killer.getPlainTextName() + " had " + hearts(killer.getHealth()) + " left.";
 				float gave = c.dealtTo.getOrDefault(killer.getUUID(), 0f);
 				player.sendSystemMessage(Component.literal(killer.getPlainTextName() + " got you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left"
 					+ (gave >= 1 ? ", and you hit them for " + hearts(gave) + "." : ".")).withStyle(ChatFormatting.GRAY));
@@ -3332,6 +3337,7 @@ public class Game {
 		new String[] {"/mp who", "everyone here and how they're doing"},
 		new String[] {"/mp stats <name>", "someone's results in this world"},
 		new String[] {"/mp sameitems", "while gathering: what you took last round, back in your inventory"},
+		new String[] {"/mp sitout", "watch the next games instead of playing, until you type it again"},
 		new String[] {"/mp join", "ask the owner to let you play in this round"},
 		new String[] {"/mp go", "owner: start, or stop, pause, more, skip"},
 		new String[] {"/ready", "when you're done gathering, or for the next round"},
@@ -3352,6 +3358,23 @@ public class Game {
 	}
 
 	/** For /mp round: how everyone is doing in this round so far. */
+	/** Players who chose to sit out the next games, until they say otherwise. Not saved: a restart puts everyone back in. */
+	private final Set<UUID> sittingOut = new HashSet<>();
+
+	boolean sitsOut(UUID id) {
+		return sittingOut.contains(id);
+	}
+
+	/** For /mp sitout: watch the next games instead of playing, or play again. */
+	public String toggleSitOut(ServerPlayer player) {
+		boolean now = sittingOut.add(player.getUUID());
+		if (!now) sittingOut.remove(player.getUUID());
+		player.sendSystemMessage(Component.literal(now ? "You'll watch the next games. /mp sitout again to play." : "You'll play in the next game.").withStyle(ChatFormatting.GRAY));
+		broadcast(Component.literal(player.getPlainTextName() + (now ? " is sitting out the next games" : " is playing again")).withStyle(ChatFormatting.DARK_GRAY));
+		recheckRematch = true;
+		return null;
+	}
+
 	/** For /mp who: everyone here, and how each of them is doing. */
 	public void tellWho(ServerPlayer player) {
 		List<ServerPlayer> here = server.getPlayerList().getPlayers();
@@ -3359,12 +3382,13 @@ public class Game {
 		for (ServerPlayer p : here) {
 			Contestant c = contestants.get(p.getUUID());
 			String state;
-			if (c == null) state = settings.spectators.contains(p.getStringUUID()) ? "watching by choice" : phase.running() ? "watching" : "here";
+			if (c == null) state = settings.spectators.contains(p.getStringUUID()) ? "watching by choice" : sittingOut.contains(p.getUUID()) ? "sitting out" : phase.running() ? "watching" : "here";
 			else if (phase == Phase.GATHER) state = c.ready ? "ready" : "still picking";
 			else if (phase == Phase.FIGHT) state = c.lives <= 0 ? "out" : "\u2764 " + halves(p.getHealth()) + ", " + c.kills + (c.kills == 1 ? " kill" : " kills") + (settings.usesLives() ? ", " + c.lives + (c.lives == 1 ? " life" : " lives") : "");
 			else state = "playing";
 			ChatFormatting color = c != null && c.team >= 0 ? TEAM_CHAT.get(c.team) : p == player ? ChatFormatting.GREEN : ChatFormatting.WHITE;
-			player.sendSystemMessage(Component.literal(p.getPlainTextName()).withStyle(color).append(Component.literal((mayControl(p) ? " (owner)" : "") + "  " + state).withStyle(ChatFormatting.GRAY)));
+			player.sendSystemMessage(Component.literal(p.getPlainTextName()).withStyle(color).append(Component.literal((mayControl(p) ? " (owner)" : "") + "  " + state).withStyle(ChatFormatting.GRAY))
+				.append(Component.literal("  " + p.connection.latency() + " ms").withStyle(p.connection.latency() > 250 ? ChatFormatting.RED : ChatFormatting.DARK_GRAY)));
 		}
 	}
 
@@ -3407,7 +3431,7 @@ public class Game {
 			bar.addPlayer(player);
 			Contestant c = contestants.get(player.getUUID());
 			// Someone who comes in while everyone is still picking items can still play this round.
-			if (phase == Phase.GATHER && c == null && !returning && !settings.spectators.contains(player.getStringUUID()) && settings.gatherMode != Settings.GatherMode.LOADOUT) {
+			if (phase == Phase.GATHER && c == null && !returning && !settings.spectators.contains(player.getStringUUID()) && !sittingOut.contains(player.getUUID()) && settings.gatherMode != Settings.GatherMode.LOADOUT) {
 				resetPlayer(player);
 				c = new Contestant(player.getUUID(), player.getPlainTextName());
 				contestants.put(player.getUUID(), c);

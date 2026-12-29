@@ -676,6 +676,7 @@ public class Menus {
 			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;
 			case "bet" -> message = parts.length > 2 ? game.bet(player, parts[2]) : null;
 			case "teamchat" -> game.toggleTeamChat(player);
+			case "sitout" -> game.toggleSitOut(player);
 			case "sameitems" -> message = game.sameItems(player) == null ? "Your items from last round are back" : "You can do this while gathering items";
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
 			case "records", "commands", "round", "who" -> {
@@ -745,6 +746,10 @@ public class Menus {
 		if (game.phase() == Phase.ENDED && game.settings.rematch) actions.add(action(Component.literal("Play again").withStyle(ChatFormatting.GREEN), "It starts once everyone wants it.", BUTTON, "me:again"));
 		if (game.phase().running()) actions.add(action("This round so far", "Everyone's kills, damage and lives, in chat.", "me:round"));
 		else if (game.phase() == Phase.ENDED || game.isBetweenRounds()) actions.add(action("The last round", "Everyone's kills, assists, deaths and damage, in chat.", "me:round"));
+		if (!game.settings.spectators.contains(player.getStringUUID())) {
+			boolean out = game.sitsOut(player.getUUID());
+			actions.add(action(Component.literal(out ? "Play in the next game" : "Sit out the next games").withStyle(out ? ChatFormatting.GREEN : ChatFormatting.WHITE), out ? "You're watching for now. Click to play again." : "Watch instead of playing, until you click again. /mp sitout does it too.", BUTTON, "me:sitout"));
+		}
 		actions.add(action("Who's here", "Everyone here and how they're doing, in chat.", "me:who"));
 		actions.add(action("My records", "All-time results in this world, in chat.", "me:records"));
 		actions.add(action("Commands", "Every Matchpoint command, in chat.", "me:commands"));
