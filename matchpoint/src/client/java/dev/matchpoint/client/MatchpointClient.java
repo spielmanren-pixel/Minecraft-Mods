@@ -55,7 +55,9 @@ public class MatchpointClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> receive(Settings.GSON.fromJson(message.json(), State.class)));
+		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> receiveStats(message.json()));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			StatsTab.forget();
 			state = new State();
 			wantsPanel = false;
 			synced = null;
@@ -106,8 +108,26 @@ public class MatchpointClient implements ClientModInitializer {
 		});
 	}
 
+	private static void receiveStats(String json) {
+		boolean fresh = StatsTab.receive(json);
+		String open = StatsTab.info.open;
+		Minecraft client = Minecraft.getInstance();
+		if (open != null) {
+			// Kept as one of the others from here on, or the next answer would look different from this one.
+			StatsTab.info.open = null;
+			StatsTab.tab = open.isEmpty() || open.equals(StatsTab.WORLD) ? open : StatsTab.YOU;
+			StatsTab.who = open.equals(StatsTab.WORLD) ? "" : open;
+			if (state.allowed || friendMode()) client.gui.setScreen(MatchpointScreen.onStats(null));
+		} else if (fresh) MatchpointScreen.statsCame();
+	}
+
 	private static void receive(State received) {
 		state = received;
+		// Someone else's world has a worldwide leaderboard: from now on the rounds hosted here count on it as well.
+		if (!state.allowed && state.leaderboard != null && !state.leaderboard.isEmpty() && !state.leaderboard.equals(learned)) {
+			learned = state.leaderboard;
+			dev.matchpoint.Online.learn(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(), learned);
+		}
 		// Once per game, a small note in the corner says which key opens what, so nobody has to look it up.
 		Minecraft mc = Minecraft.getInstance();
 		if (!toastShown && mc.player != null && (state.allowed || state.menu)) {
@@ -137,6 +157,9 @@ public class MatchpointClient implements ClientModInitializer {
 		saveSettings();
 		if (Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
 	}
+
+	/** The worldwide leaderboard this heard about already. */
+	private static String learned = "";
 
 	/** A friend with the mod, whom the owner lets use the menu. Their panel is the owner's, without the Owner tab. */
 	static boolean friendMode() {

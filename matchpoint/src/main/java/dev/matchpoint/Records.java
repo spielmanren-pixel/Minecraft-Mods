@@ -75,14 +75,9 @@ class Records {
 		return "You: " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak;
 	}
 
-	/** Someone's line by the name they had in their last round here, or null. */
-	String lineByName(String name) {
-		Entry e = data.players.values().stream().filter(x -> x.name.equalsIgnoreCase(name) && x.rounds > 0).findFirst().orElse(null);
-		if (e == null) return null;
-		int place = 1;
-		for (Entry o : data.players.values()) if (o != e && (o.wins > e.wins || o.wins == e.wins && o.kills > e.kills)) place++;
-		return e.name + ": " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak
-			+ "  (" + place + " of " + data.players.size() + " here)";
+	/** Everyone there is, for counting them into the lifetime stats. */
+	Map<String, Entry> all() {
+		return data.players;
 	}
 
 	/** One player took out another. Saved with the round. */

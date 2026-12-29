@@ -456,6 +456,7 @@ final class Night {
 			.append(Component.literal("  " + stars.get(best.get(i)) + " \u2605").withStyle(ChatFormatting.GOLD)).append(Component.literal(wins.containsKey(best.get(i)) ? "  " + wins.get(best.get(i)) + (wins.get(best.get(i)) == 1 ? " game won" : " games won") : "").withStyle(ChatFormatting.DARK_GRAY)));
 		game.sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
 		game.records.wonNight(best.getFirst().toString(), champion);
+		game.stats.night(game, best.getFirst().toString(), champion);
 	}
 
 	private void tickCeremony(int now) {

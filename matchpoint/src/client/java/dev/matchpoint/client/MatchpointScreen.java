@@ -46,7 +46,7 @@ public class MatchpointScreen extends Screen {
 	private static final int GAP = 4;
 	private static final int FOOTER = 32;
 	private static final int HEADER = 34;
-	static final int HOME = 0, GAME = 1, FIRST = 2;
+	static final int HOME = 0, GAME = 1, STATS = 2, FIRST = 3;
 	/** The number of the Owner page, counted like {@link Options#PAGES}. */
 	static final int OWNER_TAB = Options.page("Owner");
 	private static final int PLAYERS_TAB = Options.page("Players");
@@ -104,6 +104,7 @@ public class MatchpointScreen extends Screen {
 	@Override
 	protected void init() {
 		MatchpointClient.send("state", "");
+		if (at == STATS) StatsTab.ask();
 		visible = Options.visible(s());
 		dotsShown = dots();
 		at = Math.clamp(at, 0, pages() - 1);
@@ -123,6 +124,7 @@ public class MatchpointScreen extends Screen {
 		page = switch (at) {
 			case HOME -> home();
 			case GAME -> game();
+			case STATS -> stats();
 			default -> page(Options.PAGES.get(at - FIRST));
 		};
 		page.show();
@@ -143,12 +145,12 @@ public class MatchpointScreen extends Screen {
 			int to = i;
 			Options.Page of = i < FIRST ? null : Options.PAGES.get(i - FIRST);
 			Ready now = Ready.current(s());
-			String icon = i == HOME ? "oak_door" : i == GAME ? now == null ? Icons.value(s().goal) : now.icon() : of.icon();
+			String icon = i == HOME ? "oak_door" : i == GAME ? now == null ? Icons.value(s().goal) : now.icon() : i == STATS ? "golden_helmet" : of.icon();
 			// Every setting and what's only for the owner stand a little apart.
 			if (i == FIRST || of != null && i == FIRST + OWNER_TAB) y += 4;
-			Nav nav = new Nav(x0 + 1, y, side - 1, each, i == HOME ? "Home" : i == GAME ? "This game" : of.title(), icon, i == at, of != null && i == FIRST + OWNER_TAB, () -> openPage(to));
+			Nav nav = new Nav(x0 + 1, y, side - 1, each, i == HOME ? "Home" : i == GAME ? "This game" : i == STATS ? "Stats" : of.title(), icon, i == at, of != null && i == FIRST + OWNER_TAB, () -> openPage(to));
 			nav.dot = of != null && i != FIRST + OWNER_TAB && changed(of);
-			nav.tip(i == HOME ? "Games that are ready to play." : i == GAME ? Ready.name(s()) + ": what matters most about it." : of.about() + (nav.dot ? "\n\nThe dot means something on it isn't how it starts." : ""));
+			nav.tip(i == HOME ? "Games that are ready to play." : i == GAME ? Ready.name(s()) + ": what matters most about it." : i == STATS ? "Everyone's lifetime stats, levels and badges, and the leaderboards." : of.about() + (nav.dot ? "\n\nThe dot means something on it isn't how it starts." : ""));
 			addRenderableWidget(nav);
 			y += each;
 		}
@@ -163,9 +165,9 @@ public class MatchpointScreen extends Screen {
 		}, "Just for you: how to play, your sounds, getting ready, watching someone, your records. /mp me does it too.").place(right - 44, y0 + 8));
 		addRenderableWidget(flat("Find", 44, b -> minecraft.gui.setScreen(new FindScreen(this)), "Find any setting by a word. Ctrl+F does it too.").place(right - 92, y0 + 8));
 		int room = right - 100 - x;
-		String title = at == HOME ? "What are we playing?" : at == GAME ? Ready.name(s()) : Options.PAGES.get(at - FIRST).title();
+		String title = at == HOME ? "What are we playing?" : at == GAME ? Ready.name(s()) : at == STATS ? StatsTab.title() : Options.PAGES.get(at - FIRST).title();
 		Ready now = Ready.current(s());
-		String about = at == HOME ? "Pick a game and press Go. Change as much as you like." : at == GAME ? now == null ? "Put together by you." : now.line() + ". " + now.players() + "." : Options.PAGES.get(at - FIRST).about();
+		String about = at == HOME ? "Pick a game and press Go. Change as much as you like." : at == GAME ? now == null ? "Put together by you." : now.line() + ". " + now.players() + "." : at == STATS ? StatsTab.about() : Options.PAGES.get(at - FIRST).about();
 		addRenderableWidget(new Still.Words(x, y0 + 8, room, 9, Component.literal(title).withStyle(ChatFormatting.BOLD), Look.TEXT));
 		addRenderableWidget(new Still.Words(x, y0 + 20, room, 9, Component.literal(about), Look.QUIET));
 	}
@@ -310,6 +312,30 @@ public class MatchpointScreen extends Screen {
 		setFocused(hit[0]);
 	}
 
+	/** Opens the page with stats, wherever this is now. */
+	static MatchpointScreen onStats(Screen parent) {
+		at = STATS;
+		return new MatchpointScreen(parent);
+	}
+
+	/** The same page again, after a choice on it. From the top, since it's about something else now. */
+	void again() {
+		scrolledTo.remove(at);
+		page = null;
+		rebuildWidgets();
+	}
+
+	/** New numbers came in. */
+	static void statsCame() {
+		if (at == STATS && net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+	}
+
+	private Page stats() {
+		Page page = new Page();
+		StatsTab.fill(page.rows::wide, page.rows::add, full(), columns, column, this);
+		return page;
+	}
+
 	// The first page
 
 	private Page home() {
@@ -436,7 +462,7 @@ public class MatchpointScreen extends Screen {
 		return page;
 	}
 
-	private int full() {
+	int full() {
 		return column * columns + GAP * (columns - 1);
 	}
 
@@ -1043,6 +1069,7 @@ public class MatchpointScreen extends Screen {
 			return;
 		}
 		if (++ticks % 20 == 0) MatchpointClient.send("state", "");
+		if (at == STATS && ticks % 100 == 0) StatsTab.ask();
 		if (ticks % 5 == 0) watchForChanges();
 		if ((at == FIRST + OWNER_TAB || at == FIRST + PLAYERS_TAB) && !nowShowing().equals(shownFor)) refreshSoon();
 		if (refreshWanted && !mouseDown && !typing() && !armed()) refresh();

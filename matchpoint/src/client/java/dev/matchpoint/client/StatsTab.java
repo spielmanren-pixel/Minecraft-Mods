@@ -1,0 +1,550 @@
+package dev.matchpoint.client;
+
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Icons;
+import dev.matchpoint.Settings;
+import dev.matchpoint.Stats;
+import dev.matchpoint.StatsInfo;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.layouts.LayoutElement;
+import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ResolvableProfile;
+
+/** The page with lifetime stats: one player's, everyone's who ever played here, and everyone's in the world. */
+final class StatsTab {
+	static final String YOU = "you", HERE = "", WORLD = "world";
+	private static final int GAP = 4;
+
+	/** What the server sent last, or null before it did. */
+	static StatsInfo info;
+	private static String received = "";
+	static String tab = YOU;
+	/** Whose stats are open. Empty for your own. */
+	static String who = "";
+	private static Stats.Sort sort = Stats.Sort.LEVEL;
+	/** Only one kind of game, or empty for all of them. */
+	private static String goal = "";
+
+	private StatsTab() {
+	}
+
+	/** Takes in what the server sent. True when it's anything new. */
+	static boolean receive(String json) {
+		if (json.equals(received)) return false;
+		received = json;
+		info = Settings.GSON.fromJson(json, StatsInfo.class);
+		return true;
+	}
+
+	static void forget() {
+		info = null;
+		received = "";
+		who = "";
+		tab = YOU;
+		goal = "";
+	}
+
+	/** Asks for what this page shows now. */
+	static void ask() {
+		MatchpointClient.send("stats", tab.equals(WORLD) ? "world:" + (goal.isEmpty() ? sort.key : "wins") + ":" + goal : "here");
+	}
+
+	private static Stats.Line line(String id) {
+		for (Stats.Line l : info.players) if (l.id.equals(id)) return l;
+		if (info.world != null) for (Stats.Line l : info.world.players) if (l.id.equals(id)) return l;
+		return null;
+	}
+
+	/** How it reads at the top of the page. */
+	static String title() {
+		if (tab.equals(HERE)) return "Leaderboard";
+		if (tab.equals(WORLD)) return "Worldwide leaderboard";
+		Stats.Line l = info == null || who.isEmpty() ? null : line(who);
+		return l == null ? "Your stats" : l.name;
+	}
+
+	static String about() {
+		return tab.equals(HERE) ? "Everyone who ever played here, in any of your worlds." : tab.equals(WORLD) ? "Everyone who plays Matchpoint anywhere." : "Everything you ever did, in any world. It's saved after every round.";
+	}
+
+	// The page
+
+	static void fill(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int columns, int column, MatchpointScreen screen) {
+		LinearLayout tabs = LinearLayout.horizontal().spacing(GAP);
+		int third = (full - GAP * 2) / 3;
+		for (String to : List.of(YOU, HERE, WORLD)) {
+			Flat button = Flat.builder(Component.literal(to.equals(YOU) ? "My stats" : to.equals(HERE) ? "Leaderboard" : "Worldwide"), b -> {
+				tab = to;
+				who = "";
+				screen.again();
+			}).width(third).icon(to.equals(YOU) ? "player_head" : to.equals(HERE) ? "golden_helmet" : "ender_eye").build();
+			button.chosen = tab.equals(to) && (!to.equals(YOU) || who.isEmpty() || info != null && who.equals(info.me));
+			tabs.addChild(button);
+		}
+		wide.accept(tabs);
+		if (info == null) {
+			wide.accept(new Words(full, "Getting it..."));
+			return;
+		}
+		if (tab.equals(YOU)) player(wide, add, full, columns, screen);
+		else board(wide, add, full, column, screen);
+	}
+
+	private static void player(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int columns, MatchpointScreen screen) {
+		Stats.Line l = line(who.isEmpty() ? info.me : who);
+		if (l == null || l.rounds == 0) {
+			wide.accept(new Words(full, "Finish a round, and everything you do is kept here for good: wins, kills, streaks, badges and your level."));
+			return;
+		}
+		int place = place(l.id);
+		wide.accept(new Person(full, l, place));
+		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "In " + number(l.rounds) + " rounds.\nMatches won: " + l.matches + "\nGame nights won: " + l.nights + "\nMost in a row: " + l.bestRow, columnOf(full, columns)));
+		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", "Won " + number(l.wins) + " of " + number(l.rounds) + " rounds.", columnOf(full, columns)));
+		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Helped with: " + number(l.assists) + "\nDouble kills: " + l.doubles + "\nTriple kills: " + l.triples + "\nFirst kill of a round: " + l.firsts, columnOf(full, columns)));
+		add.accept(new Fact("skeleton_skull", oneDecimal(l.ratio()), "kills for each time down", "Went down " + number(l.deaths) + (l.deaths == 1 ? " time." : " times."), columnOf(full, columns)));
+		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Most kills without going down.\nRounds won without going down at all: " + l.perfect + "\nFights won with a heart left: " + l.close, columnOf(full, columns)));
+		add.accept(new Fact("red_dye", number(Math.round(l.damage)), "hearts of damage", "Taken from others: " + number(Math.round(l.damage)) + "\nLost to others: " + number(Math.round(l.taken)), columnOf(full, columns)));
+		add.accept(new Fact("bow", l.shot == 0 ? "None yet" : l.shot + " blocks", "furthest kill", weapon(l), columnOf(full, columns)));
+		add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", "Final kills in Bed Wars: " + number(l.finals), columnOf(full, columns)));
+		add.accept(new Fact("clock", Stats.time(l.seconds), "played", null, columnOf(full, columns)));
+		// Someone from another leaderboard: that's all there is to know about them.
+		if (l.goals.isEmpty() && l.weapons.isEmpty() && info.players.stream().noneMatch(o -> o.id.equals(l.id))) return;
+		int gold = 0, any = 0;
+		for (Stats.Badge badge : Stats.BADGES) {
+			if (badge.tier(l) == 3) gold++;
+			if (badge.tier(l) > 0) any++;
+		}
+		wide.accept(new Still.Heading(full, "Badges: " + any + " of " + Stats.BADGES.size() + (gold > 0 ? ", " + gold + " gold" : "")));
+		for (Stats.Badge badge : Stats.BADGES) add.accept(new Medal(badge, l, columnOf(full, columns)));
+		if (!l.goals.isEmpty()) {
+			wide.accept(new Still.Heading(full, "Games"));
+			top(l.goals).forEach(e -> add.accept(new Share(goalIcon(e.getKey()), goalName(e.getKey()), e.getValue(), columnOf(full, columns))));
+		}
+		if (!l.maps.isEmpty()) {
+			wide.accept(new Still.Heading(full, "Maps"));
+			top(l.maps).forEach(e -> add.accept(new Share(mapIcon(e.getKey()), mapName(e.getKey()), e.getValue(), columnOf(full, columns))));
+		}
+		List<Stats.Line> rivals = info.players.stream().filter(o -> o != l && l.took.getOrDefault(o.id, 0) + o.took.getOrDefault(l.id, 0) > 0)
+			.sorted(Comparator.comparingInt(o -> -(l.took.getOrDefault(o.id, 0) + o.took.getOrDefault(l.id, 0)))).limit(12).toList();
+		if (!rivals.isEmpty()) wide.accept(new Still.Heading(full, "Rivals"));
+		for (Stats.Line o : rivals) add.accept(new Rival(o, l.took.getOrDefault(o.id, 0), o.took.getOrDefault(l.id, 0), columnOf(full, columns), () -> show(o.id, screen)));
+	}
+
+	private static int columnOf(int full, int columns) {
+		return (full - GAP * (columns - 1)) / columns;
+	}
+
+	private static List<Map.Entry<String, Stats.Goal>> top(Map<String, Stats.Goal> of) {
+		return of.entrySet().stream().sorted(Comparator.comparingInt((Map.Entry<String, Stats.Goal> e) -> -e.getValue().rounds).thenComparing(Map.Entry::getKey)).limit(12).toList();
+	}
+
+	private static int place(String id) {
+		List<Stats.Line> all = Stats.sorted(info.players, Stats.Sort.LEVEL);
+		for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(id)) return i + 1;
+		return 0;
+	}
+
+	private static String weapon(Stats.Line l) {
+		List<Map.Entry<String, Integer>> all = l.weapons.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(5).toList();
+		StringBuilder text = new StringBuilder(all.isEmpty() ? "" : "Took people out with:");
+		for (var e : all) text.append("\n").append(e.getKey().isEmpty() ? "Bare hands" : Look.picture(e.getKey()).getHoverName().getString()).append(": ").append(e.getValue());
+		return text.toString();
+	}
+
+	private static void show(String id, MatchpointScreen screen) {
+		who = id;
+		tab = YOU;
+		screen.again();
+	}
+
+	// Leaderboards
+
+	private static void board(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int column, MatchpointScreen screen) {
+		boolean world = tab.equals(WORLD);
+		if (world && !info.online) {
+			wide.accept(new Words(full, "There's no worldwide leaderboard yet. Once there is one, everyone who plays Matchpoint anywhere is on it, and every round counts by itself."));
+			if (MatchpointClient.state.allowed) wide.accept(new Words(full, "To set one up for free, follow the steps in the leaderboard folder on the mod's page. Then type /mp leaderboard and its address."));
+			return;
+		}
+		List<String> goals = new ArrayList<>(List.of(""));
+		for (Settings.Goal g : Settings.Goal.values()) if (g != Settings.Goal.RANDOM) goals.add(g.name());
+		int half = (full - GAP) / 2;
+		LinearLayout choose = LinearLayout.horizontal().spacing(GAP);
+		Cell.Pick games = new Cell.Pick("Games", goal.isEmpty() ? "compass" : goalIcon(goal), half, goal.isEmpty() ? "All of them" : goalName(goal), !goal.isEmpty(),
+			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Which games?", goals, goal, g -> g.isEmpty() ? "All of them" : goalName(g), g -> g.isEmpty() ? "Everything counts." : Settings.Goal.valueOf(g).help, g -> {
+				goal = g;
+				ask();
+			})), () -> {
+				goal = "";
+				screen.again();
+			});
+		Cell.Pick best = new Cell.Pick("Best by", "hopper", half, goal.isEmpty() ? sort.label : "Wins", goal.isEmpty() && sort != Stats.Sort.LEVEL,
+			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Best by what?", List.of(Stats.Sort.values()), sort, s -> s.label, s -> s == Stats.Sort.RATE || s == Stats.Sort.RATIO ? "For everyone who played at least 5 rounds." : "", s -> {
+				sort = s;
+				ask();
+			})), () -> {
+				sort = Stats.Sort.LEVEL;
+				screen.again();
+			});
+		best.active = goal.isEmpty();
+		choose.addChild(games);
+		choose.addChild(best);
+		wide.accept(choose);
+		List<Stats.Line> lines = world ? info.world == null ? List.of() : info.world.players : goal.isEmpty() ? Stats.sorted(info.players, sort)
+			: info.players.stream().filter(l -> l.goals.containsKey(goal)).sorted(Comparator.comparingInt((Stats.Line l) -> -l.goals.get(goal).wins).thenComparingInt(l -> -l.goals.get(goal).kills)).toList();
+		if (world && info.world != null && info.world.problem != null) wide.accept(new Words(full, info.world.problem));
+		if (lines.isEmpty()) wide.accept(new Words(full, world && (info.world == null || info.world.problem == null) ? "Getting it..." : world ? "" : goal.isEmpty() ? "Nobody has finished a round yet." : "Nobody has played this yet."));
+		else {
+			wide.accept(new Podium(full, lines.subList(0, Math.min(3, lines.size())), StatsTab::value, l -> show(l.id, screen)));
+			for (int i = 3; i < lines.size(); i++) {
+				Stats.Line l = lines.get(i);
+				wide.accept(new Row(full, i + 1, l, value(l), l.id.equals(info.me), () -> show(l.id, screen)));
+			}
+			if (world && info.world.total > lines.size()) wide.accept(new Words(full, "And " + number(info.world.total - lines.size()) + " more players."));
+		}
+		if (!world) return;
+		wide.accept(new Still.Heading(full, "What's on it"));
+		add.accept(new Cell.Switch("I'm on it", "name_tag", column, !info.hidden, true, on -> MatchpointClient.send("stats", on ? "show" : "hide")).tip("Your name and your scores, for everyone who looks at the worldwide leaderboard. Turned off, you're gone from it right away."));
+		if (MatchpointClient.state.allowed) add.accept(new Cell.Switch("Games here count", "ender_eye", column, info.shares, true, on -> MatchpointClient.send("stats", on ? "share" : "alone")).tip("Every round you host is added to the worldwide leaderboard by itself. Lifetime stats here are always kept."));
+		if (info.waiting > 0) wide.accept(new Words(full, info.waiting + (info.waiting == 1 ? " round is" : " rounds are") + " still on the way there."));
+	}
+
+	private static String value(Stats.Line l) {
+		if (goal.isEmpty()) return sort.text(l);
+		Stats.Goal g = tab.equals(WORLD) ? null : l.goals.get(goal);
+		int wins = g == null ? l.wins : g.wins, rounds = g == null ? l.rounds : g.rounds;
+		return wins + " of " + rounds + " won";
+	}
+
+	// Words
+
+	private static String number(long n) {
+		return String.format(Locale.ROOT, "%,d", n);
+	}
+
+	private static String oneDecimal(double n) {
+		return String.format(Locale.ROOT, "%.1f", n);
+	}
+
+	static String goalName(String key) {
+		for (Settings.Goal g : Settings.Goal.values()) if (g.name().equals(key)) return g.label;
+		return key;
+	}
+
+	private static String goalIcon(String key) {
+		for (Settings.Goal g : Settings.Goal.values()) if (g.name().equals(key)) return Icons.value(g);
+		return "compass";
+	}
+
+	private static String mapName(String key) {
+		for (ArenaMap m : ArenaMap.values()) if (m.name().equals(key)) return m.label;
+		return key;
+	}
+
+	private static String mapIcon(String key) {
+		for (ArenaMap m : ArenaMap.values()) if (m.name().equals(key)) return Icons.value(m);
+		return "filled_map";
+	}
+
+	private static final Map<String, ItemStack> HEADS = new HashMap<>();
+
+	/** Someone's own head. Whoever isn't here gets theirs a moment later, once the game looked it up. */
+	private static ItemStack head(String id) {
+		return HEADS.computeIfAbsent(id, i -> {
+			ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+			try {
+				UUID uuid = UUID.fromString(i);
+				PlayerInfo here = Minecraft.getInstance().getConnection() == null ? null : Minecraft.getInstance().getConnection().getPlayerInfo(uuid);
+				head.set(DataComponents.PROFILE, here != null ? ResolvableProfile.createResolved(here.getProfile()) : ResolvableProfile.createUnresolved(uuid));
+			} catch (IllegalArgumentException ignored) {
+				// A plain head will do.
+			}
+			return head;
+		});
+	}
+
+	private static int medal(int place) {
+		return place == 1 ? Look.GOLD : place == 2 ? 0xFFC9D3E3 : place == 3 ? 0xFFD98E5B : Look.QUIET;
+	}
+
+	private static void bar(GuiGraphicsExtractor g, int x, int y, int width, double done, int color) {
+		g.fill(x, y, x + width, y + 3, 0xFF2B364C);
+		g.fill(x, y, x + (int) Math.round(width * Math.clamp(done, 0, 1)), y + 3, color);
+	}
+
+	/** A few quiet words, on as many lines as they need. */
+	private static final class Words extends Still {
+		private final List<net.minecraft.util.FormattedCharSequence> lines;
+
+		Words(int width, String text) {
+			super(width, 4 + 10 * Look.font().split(Component.literal(text), width - 4).size(), Component.literal(text));
+			lines = Look.font().split(getMessage(), width - 4);
+		}
+
+		@Override
+		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+			for (int i = 0; i < lines.size(); i++) g.text(Look.font(), lines.get(i), getX() + 2, getY() + 3 + i * 10, Look.QUIET, false);
+		}
+	}
+
+	/** Who it is: their head, level and how the last rounds went. */
+	private static final class Person extends Still {
+		private final Stats.Line l;
+		private final int place;
+
+		Person(int width, Stats.Line l, int place) {
+			super(width, 56, Component.literal(l.name + ", level " + l.level() + ", " + l.title()));
+			this.l = l;
+			this.place = place;
+		}
+
+		@Override
+		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+			Look.box(g, getX(), getY(), width, height, 0xFF17303A, 0xFF2C6E7E);
+			g.fill(getX() + 1, getY() + 1, getX() + 55, getBottom() - 1, 0x30000000);
+			Look.item(g, head(l.id), getX() + 4, getY() + 4, 3);
+			int x = getX() + 62, end = getRight() - 10;
+			Look.big(g, l.name, x, getY() + 8, 1.5f, Look.TEXT);
+			int level = l.level();
+			Look.text(g, "Level " + level + "  " + l.title(), x, getY() + 24, end - x - 90, Look.GOLD);
+			bar(g, x, getY() + 37, end - x, l.toNext(), Look.ACCENT);
+			Look.text(g, number(Stats.needed(level + 1) - l.xp) + " points to level " + (level + 1), x, getY() + 44, end - x, 0xFF9FC3CF);
+			if (place > 0) {
+				String text = "Number " + place + " here";
+				g.text(Look.font(), text, end - Look.font().width(text), getY() + 10, medal(place), false);
+			}
+			for (int i = 0; i < l.form.length(); i++) g.fill(end - (l.form.length() - i) * 7 + 2, getY() + 25, end - (l.form.length() - i) * 7 + 7, getY() + 30, l.form.charAt(i) == 'W' ? Look.GOOD : 0xFF46556F);
+		}
+	}
+
+	/** One number, large. */
+	private static final class Fact extends Piece {
+		private final ItemStack icon;
+		private final String value, label;
+
+		Fact(String icon, String value, String label, String more, int width) {
+			super(width, 30, Component.literal(value + " " + label));
+			this.icon = Look.picture(icon);
+			this.value = value;
+			this.label = label;
+			tip(more);
+		}
+
+		@Override
+		void press(int button) {
+		}
+
+		@Override
+		boolean takes(int button) {
+			return false;
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
+			g.fakeItem(icon, getX() + 7, getY() + 7);
+			Look.big(g, value, getX() + 29, getY() + 4, 1.25f, Look.TEXT);
+			Look.text(g, label, getX() + 29, getY() + 18, width - 34, Look.QUIET);
+		}
+	}
+
+	private static final class Medal extends Piece {
+		private final ItemStack icon;
+		private final int tier;
+		private final double done;
+
+		Medal(Stats.Badge badge, Stats.Line l, int width) {
+			super(width, 26, Component.literal(badge.name() + ": " + Stats.tierName(badge.tier(l))));
+			icon = Look.picture(badge.icon());
+			tier = badge.tier(l);
+			int now = badge.now(l), next = badge.next(l);
+			done = tier == 3 ? 1 : now / (double) next;
+			name = badge.name();
+			tip(tier == 3 ? badge.text(badge.gold()) + ".\n\nThat's gold, and as far as it goes. You're at " + number(now) + "." : badge.text(next) + " for " + Stats.tierName(tier + 1) + ".\n\n" + number(now) + " of " + number(next) + " so far.");
+		}
+
+		private final String name;
+
+		@Override
+		void press(int button) {
+		}
+
+		@Override
+		boolean takes(int button) {
+			return false;
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			int color = tier == 3 ? Look.GOLD : tier == 2 ? 0xFFC9D3E3 : tier == 1 ? 0xFFD98E5B : Look.FAINT;
+			Look.box(g, getX(), getY(), width, height, Look.mix(tier == 0 ? 0xFF161E2C : Look.mix(Look.CARD, color, 0.14f), Look.CARD_OVER, over * 0.7f), tier == 0 ? Look.EDGE : Look.mix(Look.CARD, color, 0.6f));
+			g.fakeItem(icon, getX() + 5, getY() + 5);
+			if (tier == 0) g.fill(getX() + 4, getY() + 4, getX() + 22, getY() + 22, 0x90161E2C);
+			Look.text(g, name, getX() + 26, getY() + 6, width - 32, tier == 0 ? Look.QUIET : color);
+			bar(g, getX() + 26, getY() + 18, width - 34, done, color);
+		}
+	}
+
+	/** How often one kind of game, or one map, was won. */
+	private static final class Share extends Piece {
+		private final ItemStack icon;
+		private final String name;
+		private final Stats.Goal of;
+
+		Share(String icon, String name, Stats.Goal of, int width) {
+			super(width, 26, Component.literal(name + ": " + of.wins + " of " + of.rounds + " won"));
+			this.icon = Look.picture(icon);
+			this.name = name;
+			this.of = of;
+			tip(name + "\n\nWon " + of.wins + " of " + of.rounds + "\nKills: " + of.kills);
+		}
+
+		@Override
+		void press(int button) {
+		}
+
+		@Override
+		boolean takes(int button) {
+			return false;
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
+			g.fakeItem(icon, getX() + 5, getY() + 5);
+			String won = of.wins + " / " + of.rounds;
+			int room = Look.font().width(won);
+			g.text(Look.font(), won, getRight() - room - 8, getY() + 6, Look.QUIET, false);
+			Look.text(g, name, getX() + 26, getY() + 6, width - 40 - room, Look.TEXT);
+			bar(g, getX() + 26, getY() + 18, width - 34, of.rounds == 0 ? 0 : of.wins / (double) of.rounds, Look.GOOD);
+		}
+	}
+
+	private static final class Rival extends Piece {
+		private final Stats.Line other;
+		private final int got, lost;
+		private final Runnable onPress;
+
+		Rival(Stats.Line other, int got, int lost, int width, Runnable onPress) {
+			super(width, 26, Component.literal(other.name + ": " + got + " to " + lost));
+			this.other = other;
+			this.got = got;
+			this.lost = lost;
+			this.onPress = onPress;
+			tip("Took out " + other.name + ": " + got + "\nTaken out by " + other.name + ": " + lost + "\n\nClick to see how they're doing.");
+		}
+
+		@Override
+		void press(int button) {
+			onPress.run();
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
+			g.fakeItem(head(other.id), getX() + 5, getY() + 4);
+			String score = got + " - " + lost;
+			int room = Look.font().width(score);
+			g.text(Look.font(), score, getRight() - room - 8, getY() + 6, got > lost ? Look.GOOD : got < lost ? Look.BAD : Look.QUIET, false);
+			Look.text(g, other.name, getX() + 26, getY() + 6, width - 40 - room, Look.TEXT);
+			int from = getX() + 26, long_ = width - 34, split = (int) Math.round(long_ * (got / (double) (got + lost)));
+			g.fill(from, getY() + 18, from + split, getY() + 21, Look.GOOD);
+			g.fill(from + split, getY() + 18, from + long_, getY() + 21, Look.BAD);
+		}
+	}
+
+	/** The best three, on steps. */
+	private static final class Podium extends Piece {
+		private final List<Stats.Line> best;
+		private final java.util.function.Function<Stats.Line, String> value;
+		private final Consumer<Stats.Line> onPress;
+
+		Podium(int width, List<Stats.Line> best, java.util.function.Function<Stats.Line, String> value, Consumer<Stats.Line> onPress) {
+			super(width, 92, Component.literal("Number 1: " + best.getFirst().name));
+			this.best = best;
+			this.value = value;
+			this.onPress = onPress;
+		}
+
+		private int under() {
+			Minecraft mc = Minecraft.getInstance();
+			double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth());
+			int step = (int) ((x - getX()) * 3 / width);
+			return isHovered() ? step == 0 ? 1 : step == 1 ? 0 : 2 : 0;
+		}
+
+		@Override
+		void press(int button) {
+			int i = under();
+			if (i < best.size()) onPress.accept(best.get(i));
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			Look.box(g, getX(), getY(), width, height, 0xFF151D2B, Look.EDGE);
+			int each = width / 3, lit = isHovered() ? under() : -1;
+			for (int i = 0; i < best.size(); i++) {
+				Stats.Line l = best.get(i);
+				int color = medal(i + 1), x = getX() + (i == 0 ? each : i == 1 ? 0 : each * 2), step = i == 0 ? 26 : i == 1 ? 17 : 10, floor = getBottom() - 1;
+				g.fill(x + 6, floor - step, x + each - 6, floor, Look.mix(0xFF151D2B, color, i == lit ? 0.45f : 0.3f));
+				g.fill(x + 6, floor - step, x + each - 6, floor - step + 1, color);
+				Look.centered(g, Component.literal(String.valueOf(i + 1)), x + each / 2, floor - Math.min(step - 1, 10), each, color);
+				int top = floor - step - 56;
+				Look.item(g, head(l.id), x + each / 2 - 16, top + 2, 2);
+				Look.centered(g, Component.literal(l.name), x + each / 2, top + 34, each - 12, l.id.equals(info.me) ? Look.GOOD : Look.TEXT);
+				Look.centered(g, Component.literal(value.apply(l)), x + each / 2, top + 45, each - 12, color);
+			}
+		}
+	}
+
+	private static final class Row extends Piece {
+		private final int place;
+		private final Stats.Line l;
+		private final String value;
+		private final boolean own;
+		private final Runnable onPress;
+
+		Row(int width, int place, Stats.Line l, String value, boolean own, Runnable onPress) {
+			super(width, 20, Component.literal(place + ". " + l.name + ": " + value));
+			this.place = place;
+			this.l = l;
+			this.value = value;
+			this.own = own;
+			this.onPress = onPress;
+		}
+
+		@Override
+		void press(int button) {
+			onPress.run();
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			Look.box(g, getX(), getY(), width, height, Look.mix(own ? 0xFF1B3A2C : Look.CARD, Look.CARD_OVER, over), own ? 0xFF2F7F55 : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
+			String number = String.valueOf(place);
+			g.text(Look.font(), number, getX() + 22 - Look.font().width(number), getY() + 6, Look.QUIET, false);
+			g.fakeItem(head(l.id), getX() + 27, getY() + 1);
+			int end = getRight() - 8 - Look.font().width(value);
+			g.text(Look.font(), value, end, getY() + 6, Look.ACCENT, false);
+			int x = getX() + 48;
+			Look.text(g, l.name, x, getY() + 6, end - x - 6, own ? Look.GOOD : Look.TEXT);
+			String more = "Level " + l.level() + " " + l.title() + ", " + l.wins + (l.wins == 1 ? " win" : " wins") + ", " + l.kills + (l.kills == 1 ? " kill" : " kills");
+			int from = x + Math.max(90, Look.font().width(l.name) + 10);
+			if (from + Look.font().width(more) < end - 10) g.text(Look.font(), more, from, getY() + 6, Look.FAINT, false);
+		}
+	}
+}

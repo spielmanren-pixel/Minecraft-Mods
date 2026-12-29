@@ -36,6 +36,9 @@ public class State {
 	/** Only for the owner: up to three recent powers, newest first. */
 	public List<String> recent = new ArrayList<>();
 
+	/** Where the worldwide leaderboard is, so the rounds friends host themselves count on it too. */
+	public String leaderboard = "";
+
 	/** All-time results in this world, one line per player. */
 	public List<String> records = new ArrayList<>();
 

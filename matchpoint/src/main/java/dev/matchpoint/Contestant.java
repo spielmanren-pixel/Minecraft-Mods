@@ -75,6 +75,14 @@ final class Contestant {
 	/** Who hurt them, and when last, for assists. */
 	final java.util.Map<UUID, Integer> hurtBy = new java.util.HashMap<>();
 	int assists;
+	// For the lifetime stats.
+	float taken;
+	/** Beds they broke, and players they took out for good, in Bed Wars. */
+	int beds, finals;
+	/** The furthest kill, in blocks, when it was from far. */
+	int longest;
+	int firsts, doubles, triples, close;
+	final java.util.Map<String, Integer> weapons = new java.util.HashMap<>();
 	/** How much each player has hurt them since they last came back, for the recap when they go down. */
 	final java.util.Map<UUID, Float> takenFrom = new java.util.HashMap<>();
 	/** When they last got a kill, and how many came close together, for double and triple kills. */

@@ -191,6 +191,9 @@ public class Game {
 	/** Won by something that happened halfway through a tick, such as a kill. */
 	private Optional<Object> pendingWinner = Optional.empty();
 	final Records records;
+	/** Everyone's lifetime, over all worlds, and the board that adds up everyone else's games too. */
+	final Stats stats;
+	final Online online;
 	/** Who bet on whom this round, by player id. */
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
@@ -209,6 +212,9 @@ public class Game {
 		bar.setVisible(false);
 		prefs = new Prefs(file().resolveSibling("matchpoint-prefs.json"));
 		records = new Records(file().resolveSibling("matchpoint-records.json"));
+		stats = Stats.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		stats.bring(file().toAbsolutePath().normalize().toString(), records);
+		online = new Online(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
 		menus = new Menus(this, file().resolveSibling("matchpoint-menus.json"));
 		owner.load(file().resolveSibling("matchpoint-owner.json"));
 		load();
@@ -315,6 +321,10 @@ public class Game {
 			replays.lookNext(player);
 			return;
 		}
+		if (action.equals("stats")) {
+			onStats(player, data);
+			return;
+		}
 		// Friends who have the mod get the same menu as friends who don't.
 		// "panel" is the key or button: the owner gets their panel from the state below, everyone else the menu.
 		if (!mayControl(player)) {
@@ -382,6 +392,7 @@ public class Game {
 		state.owner = owner.ownerName();
 		state.replaying = replays.playing();
 		state.speed = owner.speed();
+		state.leaderboard = online.address();
 		if (state.allowed || state.menu) {
 			// What the panel's footer and status line need, the same for the owner and friends.
 			state.phase = phase;
@@ -2610,6 +2621,7 @@ public class Game {
 			.append(Component.literal("  " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.map.label)).withStyle(st -> st.withColor(ChatFormatting.DARK_GRAY).withBold(false))));
 		if (siege) {
 			sendResults(winner);
+			stats.round(this, contestants.values(), c -> winner.isPresent());
 			if (winner.isPresent() && settings.fireworks) celebrate(winner);
 		}
 		if (contested) {
@@ -2621,12 +2633,14 @@ public class Game {
 				if (best != null && p != null) p.sendSystemMessage(Component.literal(best).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
 			});
 			records.save();
+			stats.round(this, contestants.values(), c -> won(c, winner));
 			shoutOuts(winner);
 			if (settings.fireworks) celebrate(winner);
 		}
 		List<String> champions = matchRunning && contested ? match.champions() : List.of();
 		if (!champions.isEmpty()) {
 			matchRunning = false;
+			stats.match(this, contestants.values(), champions);
 			String names = String.join(" and ", champions);
 			String won = (champions.size() == 1 ? "wins" : "win") + " the match!";
 			broadcast(Component.literal(names + " " + won).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -2788,15 +2802,101 @@ public class Game {
 		}
 	}
 
-	/** For /mp stats <name>: someone's all-time results in this world. */
-	public void tellStats(ServerPlayer player, String name) {
-		String line = records.lineByName(name);
-		player.sendSystemMessage(line == null ? Component.literal(name + " hasn't finished a round in this world yet.").withStyle(ChatFormatting.GRAY) : Component.literal(line).withStyle(ChatFormatting.AQUA));
+	/** What each player last looked at on the page with stats. */
+	private final Map<UUID, StatsInfo.Ask> asked = new HashMap<>();
+
+	/** For the panel: everyone's lifetime stats, and the best in the world when that's what they're looking at. */
+	void sendStats(ServerPlayer player, StatsInfo.Ask ask) {
+		sendStats(player, ask, null);
 	}
 
-	/** Their own all-time line in this world, or null before their first round. */
-	String recordOf(ServerPlayer player) {
-		return records.lineOf(player.getStringUUID());
+	private void sendStats(ServerPlayer player, StatsInfo.Ask ask, String open) {
+		if (ask != null) asked.put(player.getUUID(), ask);
+		if (!ServerPlayNetworking.canSend(player, Net.StatsMessage.TYPE)) return;
+		StatsInfo.Ask now = asked.getOrDefault(player.getUUID(), new StatsInfo.Ask());
+		StatsInfo info = new StatsInfo();
+		info.players = stats.board(Stats.Sort.LEVEL).stream().limit(200).toList();
+		info.me = player.getStringUUID();
+		info.online = !online.address().isEmpty();
+		info.shares = online.shares();
+		info.hidden = online.hides(info.me);
+		info.waiting = online.waiting();
+		info.open = open;
+		if (now.world && info.online) info.world = online.board(player, now.by, now.goal);
+		ServerPlayNetworking.send(player, new Net.StatsMessage(Settings.GSON.toJson(info)));
+	}
+
+	/** Someone clicked on the page with stats, in the panel or in the menu without the mod. */
+	void onStats(ServerPlayer player, String what) {
+		switch (what) {
+			case "hide", "show" -> online.hide(player, what.equals("hide"));
+			case "share", "alone" -> {
+				if (mayControl(player)) online.share(what.equals("share"));
+			}
+			default -> {
+				StatsInfo.Ask ask = new StatsInfo.Ask();
+				String[] parts = what.split(":", -1);
+				if (parts.length == 3 && parts[0].equals("world")) {
+					ask.world = true;
+					for (Stats.Sort sort : Stats.Sort.values()) if (sort.key.equals(parts[1])) ask.by = parts[1];
+					for (Settings.Goal goal : Settings.Goal.values()) if (goal.name().equals(parts[2])) ask.goal = parts[2];
+				}
+				asked.put(player.getUUID(), ask);
+			}
+		}
+		sendStats(player, null);
+	}
+
+	/** Opens the page with stats: someone's own, someone else's, or one of the two leaderboards ("" and "world"). */
+	void openStats(ServerPlayer player, String who, String tab) {
+		boolean panel = ServerPlayNetworking.canSend(player, Net.StatsMessage.TYPE) && (mayControl(player) || menus.mayOpen(player));
+		if (panel) sendStats(player, tab.equals("world") ? new StatsInfo.Ask("xp", "") : new StatsInfo.Ask(), tab.equals("you") ? who : tab);
+		else menus.stats.open(player, tab, who);
+	}
+
+	/** For /mp leaderboard: opens it, or changes who's on it. */
+	String leaderboard(ServerPlayer player, String text) {
+		String what = text.strip();
+		switch (what.toLowerCase(java.util.Locale.ROOT)) {
+			case "" -> {
+				if (online.address().isEmpty()) return mayControl(player) ? "There's no worldwide leaderboard yet. Once you've set one up, type /mp leaderboard and its address." : "There's no worldwide leaderboard here yet. /mp top shows everyone who played here.";
+				openStats(player, "", "world");
+			}
+			case "hide", "show" -> {
+				boolean hide = what.equalsIgnoreCase("hide");
+				online.hide(player, hide);
+				player.sendSystemMessage(Component.literal(hide ? "You're off the worldwide leaderboard. /mp leaderboard show puts you back." : "You're on the worldwide leaderboard again.").withStyle(ChatFormatting.GREEN));
+			}
+			case "on", "off" -> {
+				if (!mayControl(player)) return "Only the owner can change that.";
+				online.share(what.equalsIgnoreCase("on"));
+				player.sendSystemMessage(Component.literal(online.shares() ? "What's played here counts on the worldwide leaderboard." : "What's played here doesn't count on the worldwide leaderboard any more. Lifetime stats here still do.").withStyle(ChatFormatting.GREEN));
+			}
+			default -> {
+				if (!mayControl(player)) return "Only the owner can change that.";
+				String problem = online.use(what.equalsIgnoreCase("none") ? "" : what);
+				if (problem != null) return problem;
+				player.sendSystemMessage(Component.literal(online.address().isEmpty() ? "There's no worldwide leaderboard any more." : "The worldwide leaderboard is on. Everything played here so far is on its way there, and your friends' mods learn the address by themselves.").withStyle(ChatFormatting.GREEN));
+				for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+					sendState(p);
+					online.greet(p);
+				}
+			}
+		}
+		return null;
+	}
+
+	/** For /mp stats <name>: how someone has done in every game so far. */
+	public void tellStats(ServerPlayer player, String name) {
+		Stats.Line line = stats.named(name);
+		if (line == null) {
+			player.sendSystemMessage(Component.literal(name + " hasn't finished a round yet.").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+		int place = stats.place(line.id, Stats.Sort.LEVEL);
+		player.sendSystemMessage(Component.literal(line.name).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal("  Level " + line.level() + ", " + line.title() + ", number " + place + " here").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY))));
+		player.sendSystemMessage(Component.literal(line.wins + (line.wins == 1 ? " win" : " wins") + " in " + line.rounds + (line.rounds == 1 ? " round" : " rounds") + ", " + line.kills + (line.kills == 1 ? " kill" : " kills") + ", best streak " + line.streak).withStyle(ChatFormatting.WHITE));
+		openStats(player, line.id, "you");
 	}
 
 	public void tellRecords(ServerPlayer player) {
@@ -3067,6 +3167,7 @@ public class Game {
 		combat.onHurt(victim, attacker);
 		c.hurtBy.put(by.id, clock);
 		c.takenFrom.merge(by.id, counted, Float::sum);
+		c.taken += counted;
 		countDamage(by, counted);
 		by.dealtTo.merge(c.id, counted, Float::sum);
 		twists.onDamage(attacker, victim, counted);
@@ -3091,6 +3192,7 @@ public class Game {
 			.map(e -> (contestants.containsKey(e.getKey()) ? contestants.get(e.getKey()).name : "?") + " " + hearts(e.getValue())).toList()));
 		// Old rivals: how it stands between these two in this world, counting this one.
 		records.addTakedown(killer.getStringUUID(), player.getStringUUID());
+		stats.took(killer.getStringUUID(), killer.getPlainTextName(), player.getStringUUID());
 		int[] between = records.between(killer.getStringUUID(), player.getStringUUID());
 		if (between[0] + between[1] >= 3) more.add("In this world: they got you " + between[0] + (between[0] == 1 ? " time" : " times") + ", you got them " + between[1]);
 		MutableComponent line = Component.literal(killer.getPlainTextName() + " got you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left.").withStyle(ChatFormatting.GRAY);
@@ -3768,6 +3870,14 @@ public class Game {
 		// Kills within 5 seconds of each other count up: double, triple, and so on.
 		c.quickKills = clock - c.lastKillAt <= 100 ? c.quickKills + 1 : 1;
 		c.lastKillAt = clock;
+		if (c.quickKills == 2) c.doubles++;
+		if (c.quickKills == 3) c.triples++;
+		if (!firstBlood) c.firsts++;
+		if (killer.isAlive() && killer.getHealth() <= 2) c.close++;
+		ItemStack held = killer.getMainHandItem();
+		c.weapons.merge(held.isEmpty() ? "" : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).getPath(), 1, Integer::sum);
+		ServerPlayer gone = player(victim);
+		if (gone != null && gone.level() == killer.level() && killer.distanceTo(gone) >= 12) c.longest = Math.max(c.longest, Math.round(killer.distanceTo(gone)));
 		if (settings.shoutOuts && c.quickKills >= 2) {
 			String what = switch (c.quickKills) {
 				case 2 -> "Double kill";
@@ -4333,6 +4443,7 @@ public class Game {
 			.append(" ").append(Component.literal("[Commands]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/matchpoint help")))));
 		owner.claim(player);
 		menus.invite(player);
+		online.greet(player);
 		if (!journal.isActive()) {
 			CompoundTag backup = backups.remove(player.getUUID());
 			if (backup != null) {
@@ -4500,6 +4611,8 @@ public class Game {
 		// They're still in the list until this returns, so look again next tick.
 		recheckRematch = true;
 		menus.forget(player);
+		online.forget(player);
+		asked.remove(player.getUUID());
 		bar.removePlayer(player);
 		twists.grounded(player);
 		clearModifiers(player);
@@ -4579,6 +4692,7 @@ public class Game {
 	// Tick
 
 	public void tick() {
+		online.tick();
 		play();
 		// Last, so everything that happened this tick is in it.
 		hud.tick();
@@ -4597,6 +4711,7 @@ public class Game {
 			// Left over when the game was closed in the middle of a round.
 			board.hide();
 			removeTeams();
+			online.start();
 		}
 		if (phase == Phase.RESTORING) {
 			journal.tickRestore(server);

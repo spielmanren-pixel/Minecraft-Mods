@@ -104,10 +104,15 @@ final class Typed {
 			g.tellWho(p);
 			return null;
 		});
-		word(Kind.KNOW, "stats", "?name", false, "Someone's results in this world, or yours.", (g, p, t) -> {
+		word(Kind.KNOW, "stats", "?name", false, "Your lifetime stats, level and badges, or someone else's.", (g, p, t) -> {
 			g.tellStats(p, t.isEmpty() ? p.getPlainTextName() : t);
 			return null;
 		});
+		word(Kind.KNOW, "top", null, false, "The leaderboard: everyone who ever played here.", (g, p, t) -> {
+			g.openStats(p, "", "");
+			return null;
+		});
+		word(Kind.KNOW, "leaderboard", "?what...", false, "The worldwide leaderboard. Also hide and show, for just you.", (g, p, t) -> g.leaderboard(p, t));
 		word(Kind.KNOW, "records", null, true, "The best in this world.", (g, p, t) -> {
 			g.tellRecords(p);
 			return null;
@@ -227,7 +232,15 @@ final class Typed {
 				fits.put("best", "Whoever is in front");
 				fits.put("free", "Fly around by yourself");
 			}
-			case "stats" -> here.forEach(p -> fits.put(p.getPlainTextName(), p == player ? "Your own" : ""));
+			case "stats" -> {
+				here.forEach(p -> fits.put(p.getPlainTextName(), p == player ? "Your own" : ""));
+				game.stats.board(Stats.Sort.LEVEL).stream().limit(40).forEach(l -> fits.putIfAbsent(l.name, "Level " + l.level()));
+			}
+			case "leaderboard" -> {
+				boolean hidden = game.online.hides(player.getStringUUID());
+				fits.put(hidden ? "show" : "hide", hidden ? "Put yourself back on it" : "Take yourself off it");
+				if (game.mayControl(player)) fits.put(game.online.shares() ? "off" : "on", game.online.shares() ? "What's played here doesn't count on it" : "What's played here counts on it");
+			}
 			case "sitout", "powers", "owner" -> {
 				for (ServerPlayer p : here) if (p != player || word.equals("powers")) fits.put(p.getPlainTextName(), "");
 			}

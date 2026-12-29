@@ -31,12 +31,22 @@ jobs:
           name: matchpoint
           path: matchpoint/build/libs/*.jar
 
+  leaderboard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+        working-directory: leaderboard
+
   play-test:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists", partygames, floorgames, "paintbuild,hidebluff", bossfight, bedwars, bedteams, combat, surprises, cards, heroes, night, highlight, replays, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano", "desert,harbor,castle", "swamp,crystal_cavern,sunken_city", "rooftops,moon,giants_room"]
+        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists", partygames, floorgames, "paintbuild,hidebluff", bossfight, bedwars, bedteams, combat, surprises, cards, heroes, night, highlight, replays, stats, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano", "desert,harbor,castle", "swamp,crystal_cavern,sunken_city", "rooftops,moon,giants_room"]
     defaults:
       run:
         working-directory: matchpoint

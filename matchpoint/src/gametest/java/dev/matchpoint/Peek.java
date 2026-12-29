@@ -447,6 +447,48 @@ public final class Peek {
 		Matchpoint.game().menus.onClick(player, tag);
 	}
 
+	/** Clicks a picture on the page someone has open. */
+	public static void press(ServerPlayer p, int slot) {
+		((Chest) p.containerMenu).clicked(slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
+	}
+
+	public static Stats.Line stats(String name) {
+		return Matchpoint.game().stats.named(name);
+	}
+
+	public static void stats(ServerPlayer p, String tab) {
+		Matchpoint.game().menus.stats.open(p, tab, "");
+	}
+
+	/** What a world opened next would find. */
+	public static Stats.Line statsOnDisk(String name) {
+		return Stats.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()).named(name);
+	}
+
+	public static Stats.Line statsBackup(String name) {
+		try {
+			java.nio.file.Path folder = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(), other = java.nio.file.Files.createTempDirectory("matchpoint");
+			java.nio.file.Files.writeString(other.resolve("matchpoint-stats.json"), "{ broken");
+			java.nio.file.Files.copy(folder.resolve("matchpoint-stats.json.bak"), other.resolve("matchpoint-stats.json.bak"));
+			return Stats.load(other).named(name);
+		} catch (java.io.IOException e) {
+			throw new AssertionError("The copy isn't there", e);
+		}
+	}
+
+	/** How many messages for the worldwide leaderboard are still waiting. */
+	public static int waiting() {
+		return Matchpoint.game().online.waiting();
+	}
+
+	public static void tryAgain() {
+		Matchpoint.game().online.tryAgain();
+	}
+
+	public static String leaderboard() {
+		return Matchpoint.game().online.address();
+	}
+
 	/** Every tab and screen friends can open. */
 	public static List<String> forms() {
 		List<String> forms = new ArrayList<>(List.of("main"));

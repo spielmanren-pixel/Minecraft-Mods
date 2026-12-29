@@ -39,6 +39,18 @@ public final class Net {
 		}
 	}
 
+	/** Lifetime stats and leaderboards, for the page that shows them. See {@link StatsInfo}. */
+	public record StatsMessage(String json) implements CustomPacketPayload {
+		public static final Type<StatsMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("matchpoint", "stats"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, StatsMessage> CODEC = StreamCodec.composite(
+			ByteBufCodecs.stringUtf8(MAX_TEXT), StatsMessage::json, StatsMessage::new);
+
+		@Override
+		public Type<StatsMessage> type() {
+			return TYPE;
+		}
+	}
+
 	/** Game to panel. See {@link State}. */
 	public record StateMessage(String json) implements CustomPacketPayload {
 		public static final Type<StateMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("matchpoint", "state"));

@@ -206,6 +206,9 @@ public class FreshTest implements FabricClientGameTest {
 			type(server, "Friend1", command);
 			type(server, null, command);
 		}
+		// Some of them open a page.
+		context.waitTicks(5);
+		context.runOnClient(c -> c.gui.setScreen(null));
 		check(server.computeOnServer(s -> Matchpoint.game().phase()) == Phase.IDLE, "Every command answers, also when there's nothing to do");
 		type(server, "Friend1", "mp go");
 		context.waitTicks(3);

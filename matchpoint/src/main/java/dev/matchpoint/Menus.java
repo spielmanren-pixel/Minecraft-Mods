@@ -83,6 +83,7 @@ public class Menus {
 		this.game = game;
 		this.file = file;
 		hub = new Hub(game, this);
+		stats = new StatsPage(game, this);
 		sharedFile = file.resolveSibling("matchpoint-settings.json");
 		try {
 			if (Files.exists(sharedFile)) shared = Settings.fromJson(Files.readString(sharedFile));
@@ -192,6 +193,7 @@ public class Menus {
 		invited.remove(player.getUUID());
 		requests.remove(player.getUUID());
 		hub.forget(player);
+		stats.forget(player);
 	}
 
 	/** What friends changed since the last time, for the owner's panel. Null when there's nothing. */
@@ -277,6 +279,7 @@ public class Menus {
 
 	/** The first pages, made of pictures to click. */
 	final Hub hub;
+	final StatsPage stats;
 
 	boolean powers(ServerPlayer player) {
 		return game.mayControl(player) && !previewing.contains(player.getUUID());
@@ -843,6 +846,11 @@ public class Menus {
 			case "sameitems" -> message = game.sameItems(player) == null ? "Your items from last round are back" : "You can do this while gathering items";
 			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
 			case "gg" -> message = game.sayGg(player) == null ? "You said gg" : "You already said gg this round";
+			case "stats", "top" -> {
+				close(player);
+				game.openStats(player, what.equals("top") ? "" : player.getStringUUID(), what.equals("top") ? "" : "you");
+				return;
+			}
 			case "records", "commands", "round", "who", "twists", "how" -> {
 				switch (what) {
 					case "records" -> game.tellRecords(player);
@@ -886,9 +894,9 @@ public class Menus {
 		if (!live.isEmpty()) body.add(text(live, ChatFormatting.GRAY));
 		if (game.phase() == Phase.FIGHT && c != null) body.add(text("You: " + game.standing(c), ChatFormatting.AQUA));
 		else {
-			// Outside a fight, how they've done in this world so far.
-			String record = game.recordOf(player);
-			if (record != null) body.add(text(record.replaceFirst("^You: ", "In this world: "), ChatFormatting.GRAY));
+			// Outside a fight, how they've done so far.
+			Stats.Line line = game.stats.of(player.getStringUUID());
+			if (line != null && line.rounds > 0) body.add(text("Level " + line.level() + " " + line.title() + ": " + line.wins + (line.wins == 1 ? " win" : " wins") + " in " + line.rounds + (line.rounds == 1 ? " round" : " rounds") + ", " + line.kills + (line.kills == 1 ? " kill" : " kills"), ChatFormatting.GRAY));
 		}
 		List<ActionButton> actions = new ArrayList<>();
 		if (game.isBetweenRounds() && c != null) actions.add(action(Component.literal(game.readyForNext(c.id) ? "Not ready yet" : "Ready for the next round").withStyle(ChatFormatting.GREEN), "Once everyone is, the next round starts right away.", BUTTON, "me:ready"));
@@ -928,6 +936,7 @@ public class Menus {
 			boolean out = game.sitsOut(player.getUUID());
 			actions.add(action(Component.literal(out ? "Play in the next game" : "Sit out the next games").withStyle(out ? ChatFormatting.GREEN : ChatFormatting.WHITE), out ? "You're watching for now. Click to play again." : "Watch instead of playing, until you click again. /mp sitout does it too.", BUTTON, "me:sitout"));
 		}
+		actions.add(action(Component.literal("My stats...").withStyle(ChatFormatting.GOLD), "Your level, badges and everything you ever did, and the leaderboards. /mp stats does it too.", BUTTON, "me:stats"));
 		actions.add(action(Component.literal("Look something up...").withStyle(ChatFormatting.AQUA), "This round, who's here, the twists, records and every command.", BUTTON, "me:info"));
 		actions.add(action(Component.literal("My settings...").withStyle(ChatFormatting.AQUA), "Sounds, hints and your own kill effect. Only for you.", BUTTON, "me:prefs"));
 		boolean menu = shared != null && mayOpen(player);

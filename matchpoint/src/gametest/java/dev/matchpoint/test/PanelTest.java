@@ -271,7 +271,7 @@ public class PanelTest implements FabricClientGameTest {
 
 	/** Every tab from top to bottom. */
 	private static void pages(ClientGameTestContext context, String name) {
-		for (String page : List.of("Home", "This game", "Goal", "Items", "Extras", "Players", "Rules", "World", "Display", "Owner")) {
+		for (String page : List.of("Home", "This game", "Stats", "Goal", "Items", "Extras", "Players", "Rules", "World", "Display", "Owner")) {
 			tab(context, page, name + "-" + page.toLowerCase());
 			for (int i = 2; i <= 3; i++) {
 				scroll(context, -11);

@@ -736,6 +736,7 @@ final class BedWars extends Play {
 		game.arenaLevel().sendParticles(ParticleTypes.POOF, at.x, at.y + 0.5, at.z, 40, 0.6, 0.4, 0.6, 0.05);
 		if (by != null) {
 			kitOf(by).beds++;
+			by.beds++;
 			game.bedBroken(by);
 		}
 		game.broadcast(Component.empty());
@@ -801,7 +802,10 @@ final class BedWars extends Play {
 		if (killer != null) {
 			Contestant k = game.contestants.get(killer.getUUID());
 			line.append(Component.literal(fell ? " was knocked into the void by " : " was killed by ").withStyle(ChatFormatting.GRAY)).append(Component.literal(k.name).withStyle(team(k).color()));
-			if (last) kitOf(k).finals++;
+			if (last) {
+				kitOf(k).finals++;
+				k.finals++;
+			}
 			kitOf(k).kills++;
 		} else line.append(Component.literal(fell ? " fell into the void" : " died").withStyle(ChatFormatting.GRAY));
 		if (last) line.append(Component.literal("  FINAL KILL!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));

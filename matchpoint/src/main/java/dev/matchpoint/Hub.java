@@ -136,6 +136,7 @@ final class Hub {
 			p.closeContainer();
 			menus.click(p, "tab:0");
 		});
+		page.put(at++, Chest.picture("golden_helmet", Chest.text("Stats and leaderboards", ChatFormatting.GOLD), Chest.wrap("Everyone's lifetime stats, levels and badges, who's the best here, and the best in the world.", ChatFormatting.GRAY)), () -> game.menus.stats.open(p, "you", p.getStringUUID()));
 		page.put(at++, Chest.picture("player_head", Chest.text("You", ChatFormatting.AQUA), Chest.wrap("Just for you: how to play, your sounds, getting ready, watching someone, your records.", ChatFormatting.GRAY)), () -> {
 			p.closeContainer();
 			menus.click(p, "me");

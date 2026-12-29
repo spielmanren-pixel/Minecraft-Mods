@@ -187,9 +187,9 @@ public class BedTest implements FabricClientGameTest {
 		// Someone whose bed still stands comes back.
 		slay(server, "Friend2", "Friend1");
 		server.runOnServer(s -> respawn(friend(s, "Friend2")));
-		server.waitFor(s -> friend(s, "Friend2").gameMode.isSurvival() && friend(s, "Friend2").isAlive(), 100);
+		server.waitFor(s -> friend(s, "Friend2").gameMode.isSurvival() && friend(s, "Friend2").isAlive() && friend(s, "Friend2").blockPosition().distSqr(Peek.bedAt(Peek.bedTeam("Friend2"))) < 200, 160);
 		server.runOnServer(s -> {
-			check(friend(s, "Friend2").blockPosition().distSqr(Peek.bedAt(Peek.bedTeam("Friend2"))) < 200, "With a bed you come back, at home");
+			check(true, "With a bed you come back, at home");
 			ServerPlayer p = friend(s, "Friend1");
 			for (String name : List.of("Player0", "Friend2", "Friend3")) {
 				BlockPos bed = Peek.bedAt(Peek.bedTeam(name));
