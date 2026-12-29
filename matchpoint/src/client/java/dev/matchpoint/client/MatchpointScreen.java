@@ -1091,7 +1091,9 @@ public class MatchpointScreen extends Screen {
 			}
 		}
 		reset.setTooltip(tooltip(state.canReset ? "Put the world back to how it was." : "Nothing to reset yet."));
-		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? "Next round starts in a moment" : state.phase.label) + (state.changedBlocks > 0 ? "  -  " + state.changedBlocks + " blocks changed" : "");
+		String live = state.live == null ? "" : state.live;
+		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? live.isEmpty() ? "Next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : "  -  " + live))
+			+ (state.changedBlocks > 0 ? "  -  " + state.changedBlocks + " blocks changed" : "");
 		if (ticks - undoneAt < 40) text = "Undid your last change";
 		Component message = Component.literal(text).withStyle(ticks - undoneAt < 40 ? ChatFormatting.YELLOW : ChatFormatting.GRAY);
 		status.setMessage(message);

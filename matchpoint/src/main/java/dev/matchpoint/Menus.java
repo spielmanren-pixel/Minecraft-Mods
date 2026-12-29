@@ -697,6 +697,8 @@ public class Menus {
 		Settings.Goal goal = game.phase().running() ? game.settings.goal : goalFor(player);
 		body.add(text(goal == Settings.Goal.RANDOM ? "Surprise me: a different goal every round. Everyone hears how it works when it starts." : goal.label + ": " + goal.help, ChatFormatting.WHITE));
 		if (game.phase().running()) body.add(text("This round: " + game.settings.summary(), ChatFormatting.GRAY));
+		String live = game.liveLine();
+		if (!live.isEmpty()) body.add(text(live, ChatFormatting.GRAY));
 		if (game.phase() == Phase.FIGHT && c != null) body.add(text("You: " + game.standing(c), ChatFormatting.AQUA));
 		List<ActionButton> actions = new ArrayList<>();
 		boolean quiet = Game.QUIET.contains(player.getUUID());
@@ -741,7 +743,8 @@ public class Menus {
 		if (message != null) body.add(text(message, message.equals("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
 		long playing = game.server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).count();
-		body.add(text(game.replaying() ? "A replay is playing. Games can start once the owner stops it." : game.isBetweenRounds() ? "The next round starts in a moment." : busy ? game.isPaused() ? "Paused" : game.phase().label : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
+		String live = game.liveLine();
+		body.add(text(game.replaying() ? "A replay is playing. Games can start once the owner stops it." : game.isBetweenRounds() ? live.isEmpty() ? "The next round starts in a moment." : live : busy ? (game.isPaused() ? "Paused" : game.phase().label) + (live.isEmpty() || game.isPaused() ? "" : "  -  " + live) : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
 		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These settings are your own." : "Everyone shares these settings.", ChatFormatting.GRAY));
 		if (previewing.contains(player.getUUID())) body.add(text("This is what friends see. Your own powers aren't in it.", ChatFormatting.GRAY));
 	}

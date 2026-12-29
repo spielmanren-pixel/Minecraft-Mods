@@ -213,6 +213,10 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - When more than one player hurt you, you see who did how much when you go down.
 - Leaving in the middle of a fight gives the kill to whoever hurt you last, in the 10 seconds before.
 - `/watch best`, or **[Leader]** in chat and **Watch the leader** on your page, follows whoever has the most kills.
+- The panel's status line, the menu without the mod and your own page show how the round stands: time left, how many are ready or still in, or when the next round starts.
+- An owner without the mod gets **[+1 minute] [Fight now]** in chat when gathering starts, and **[Pause] [End the round]** when the fight does. End the round only puts the command in the chat box, so it takes an Enter to go through.
+- `/matchpoint how` between games also says what the next game will be.
+- In **Find**, Enter opens the first setting found.
 - Gathering without a time limit: when some are still not ready after 30 seconds, the owner gets a button to start the fight without waiting.
 - Random loot is completely random: every allowed item is just as likely.
 - Bans and item limits don't apply to loadouts. You made them, so you get exactly what you put in.

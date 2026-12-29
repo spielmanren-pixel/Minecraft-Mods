@@ -333,6 +333,7 @@ public class Game {
 			state.match = matchRunning ? match.label() : "";
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
+			state.live = liveLine();
 		}
 		if (state.menu) {
 			state.mayChange = menus.friendMayChange(player);
@@ -959,6 +960,7 @@ public class Game {
 		title(Component.literal("Gather!").withStyle(ChatFormatting.GREEN), Component.literal(rule), 50);
 		Component ready = Component.literal("[I'm ready]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")));
 		eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Open your inventory to grab items. Done early? Click ").append(ready).append(" or type /ready")));
+		ownerButtons(button("[+1 minute]", "/mp more", "Give everyone one more minute.", true), button("[Fight now]", "/mp skip", "End gathering early and start the countdown.", true));
 		bannedNote().ifPresent(note -> eachContestant((c, p) -> p.sendSystemMessage(note)));
 		bar.setVisible(true);
 		offerVote();
@@ -1269,6 +1271,7 @@ public class Game {
 		lastHit = 0;
 		setPhase(Phase.FIGHT);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!contestants.containsKey(p.getUUID()) && p.isSpectator()) offerWatching(p);
+		ownerButtons(button("[Pause]", "/mp pause", "Freeze everything while someone takes a break.", true), button("[End the round]", "/mp stop", "Puts the command in the chat box. Press Enter to end the round without a winner.", false));
 		if (settings.goal == Settings.Goal.INFECTION && contested) startInfection();
 		goals.start();
 	}
@@ -2410,6 +2413,40 @@ public class Game {
 
 	private boolean tabShown;
 
+	/** The owner's buttons in chat, for an owner without the mod, who has no panel to press them in. */
+	private void ownerButtons(Component... buttons) {
+		for (ServerPlayer o : server.getPlayerList().getPlayers()) {
+			if (!mayControl(o) || ServerPlayNetworking.canSend(o, Net.StateMessage.TYPE)) continue;
+			net.minecraft.network.chat.MutableComponent line = Component.literal("Owner: ").withStyle(ChatFormatting.GOLD);
+			for (Component b : buttons) line.append(b).append(" ");
+			o.sendSystemMessage(line);
+		}
+	}
+
+	/** A button in chat. Run straight away, or only put in the chat box for something that can't be undone. */
+	private static Component button(String label, String command, String hover, boolean run) {
+		return Component.literal(label).withStyle(st -> st.withColor(run ? ChatFormatting.GREEN : ChatFormatting.RED)
+			.withClickEvent(run ? new ClickEvent.RunCommand(command) : new ClickEvent.SuggestCommand(command))
+			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(hover))));
+	}
+
+	/** How the round stands right now, in a few words, for the panel's status line and the menu. Empty when nothing is going on. */
+	String liveLine() {
+		long online = contestants.values().stream().filter(c -> player(c) != null).count();
+		if (phase == Phase.GATHER) {
+			long ready = contestants.values().stream().filter(c -> player(c) != null && c.ready).count();
+			int limit = gatherLimit() == 0 ? 0 : gatherLimit() * 20 + extraTicks;
+			return (limit > 0 ? clockText(Math.max(0, limit - clock)) + " left, " : "") + ready + " of " + online + " ready";
+		}
+		if (phase == Phase.FIGHT) {
+			int limit = settings.fightMinutes * 1200 + (suddenDeath ? settings.suddenSeconds * 20 : 0);
+			long in = contestants.values().stream().filter(c -> c.lives > 0).count();
+			return (limit > 0 ? clockText(Math.max(0, limit - clock)) + " left" : clockText(clock) + " in") + ", " + in + " still in" + (paused ? ", paused" : "");
+		}
+		if (nextRoundIn > 0) return "Next round in " + clockText(nextRoundIn);
+		return "";
+	}
+
 	/** How a player is doing right now, in a few words, for Tab and their own page. */
 	String standing(Contestant c) {
 		return c == null ? "You're watching" : phase == Phase.GATHER ? c.ready ? "You're ready" : "Not ready yet: /ready when you are" : phase != Phase.FIGHT ? "Get ready" : c.lives <= 0 ? "You're out"
@@ -2498,6 +2535,11 @@ public class Game {
 		Settings.Goal goal = phase.running() ? settings.goal : menus.goalFor(player);
 		player.sendSystemMessage(goal == Settings.Goal.RANDOM ? Component.literal("Surprise me: a different goal every round, and everyone hears how it works when it starts.").withStyle(ChatFormatting.GRAY) : howToPlay(goal));
 		if (phase.running()) player.sendSystemMessage(Component.literal("This round: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(settings.summary()).withStyle(ChatFormatting.GRAY)));
+		else {
+			// Between games, what the next one would be.
+			Settings next = menus.startSettings();
+			if (next != null) player.sendSystemMessage(Component.literal("The next game: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(next.summary()).withStyle(ChatFormatting.GRAY)));
+		}
 	}
 
 	/** Where someone died, so what they dropped can glow. */

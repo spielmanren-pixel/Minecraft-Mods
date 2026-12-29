@@ -40,7 +40,7 @@ class FindScreen extends Screen {
 		addRenderableWidget(new StringWidget(left, 8, w, 12, title.copy().withStyle(ChatFormatting.YELLOW), font));
 		box = new EditBox(font, left, 24, w, 20, Component.literal("Find a setting"));
 		box.setMaxLength(40);
-		box.setHint(Component.literal("Such as hearts, border or teams").withStyle(EditBox.SEARCH_HINT_STYLE));
+		box.setHint(Component.literal("Such as hearts, border or teams. Enter opens the first").withStyle(EditBox.SEARCH_HINT_STYLE));
 		box.setValue(typed);
 		box.setResponder(text -> {
 			typed = text;
@@ -110,6 +110,16 @@ class FindScreen extends Screen {
 		String hay = (f.label() + " " + f.where() + " " + (f.help() == null ? "" : f.help())).toLowerCase(Locale.ROOT);
 		for (String word : words.split("\\s+")) if (!hay.contains(word)) return false;
 		return true;
+	}
+
+	/** Enter opens the first one found, so typing a word and pressing Enter is enough. */
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event.isConfirmation() && !results.isEmpty()) {
+			results.getFirst().onPress(event);
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override
