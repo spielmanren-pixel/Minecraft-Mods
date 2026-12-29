@@ -177,7 +177,9 @@ public class MatchpointClient implements ClientModInitializer {
 			send(state.allowed && state.replaying ? "replay" : state.allowed || state.menu ? "menu" : "me", "");
 		}, true)
 			.width(20).sprite(Matchpoint.id("icon"), 16, 16).build();
-		button.setTooltip(Tooltip.create(Component.literal(state.allowed ? state.replaying ? "Matchpoint: the replay controls" : "Matchpoint: set up a round" : state.menu ? "Matchpoint: the menu the owner shares with you" : "Matchpoint: your own page")));
+		// How the round stands too, when one is going on.
+		String live = state.live == null || state.live.isEmpty() ? "" : "\n" + state.phase.label + ": " + state.live;
+		button.setTooltip(Tooltip.create(Component.literal((state.allowed ? state.replaying ? "Matchpoint: the replay controls" : "Matchpoint: set up a round" : state.menu ? "Matchpoint: the menu the owner shares with you" : "Matchpoint: your own page") + live)));
 		if (options != null) button.setPosition(options.getX() - 24, options.getY());
 		else button.setPosition(4, 4);
 		widgets.add(button);

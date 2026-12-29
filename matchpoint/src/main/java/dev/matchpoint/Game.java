@@ -3159,8 +3159,11 @@ public class Game {
 		if (asked != null && server.getTickCount() - asked < 300) return "You asked a moment ago. The owner has a button to let you in.";
 		askedToJoin.put(player.getUUID(), server.getTickCount());
 		String name = player.getPlainTextName();
-		for (ServerPlayer o : owners) o.sendSystemMessage(Component.literal(name + " wants to join this round. ").withStyle(ChatFormatting.AQUA)
-			.append(Component.literal("[Let them in]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/mp putin " + name)))));
+		for (ServerPlayer o : owners) {
+			o.sendSystemMessage(Component.literal(name + " wants to join this round. ").withStyle(ChatFormatting.AQUA)
+				.append(Component.literal("[Let them in]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/mp putin " + name)))));
+			soundFor(o, SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
+		}
 		player.sendSystemMessage(Component.literal("You asked the owner to let you in.").withStyle(ChatFormatting.GRAY));
 		return null;
 	}

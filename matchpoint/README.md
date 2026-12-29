@@ -219,6 +219,9 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - An owner without the mod gets **[+1 minute] [Fight now]** in chat when gathering starts, and **[Pause] [End the round]** when the fight does. End the round only puts the command in the chat box, so it takes an Enter to go through.
 - `/matchpoint how` between games also says what the next game will be.
 - In **Find**, Enter opens the first setting found.
+- In the panel, the number keys switch tabs: 1 is Play, 2 Winning, and so on.
+- Hovering over the Matchpoint button in the Esc menu shows how the round stands.
+- The owner hears a soft bell when someone asks to join a round.
 - When someone writes your name in chat, you hear a soft ding (not with `/quiet`).
 - Your own page shows your record in this world when there's no fight on.
 - Once the border is within 60 blocks of you, holding Tab says how far it is.
