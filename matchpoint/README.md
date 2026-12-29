@@ -237,6 +237,7 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - Hovering over a loadout in chat, or on your page, shows what's in it.
 - Team chat gives teammates a soft blip, so a call in the middle of a fight isn't missed.
 - While Reset puts the world back, the bar at the top shows how far along it is.
+- **Watchers talk among themselves** (Players): during a fight, what players who are out type only reaches others who are out or watching, and the owner, so nobody gives away where someone hides. Off unless you turn it on.
 - Getting ready, or not, gives a small sound of its own. `/quiet` is remembered in the world, so it stays off after a restart.
 - Gathering without a time limit: when some are still not ready after 30 seconds, the owner gets a button to start the fight without waiting.
 - Random loot is completely random: every allowed item is just as likely.

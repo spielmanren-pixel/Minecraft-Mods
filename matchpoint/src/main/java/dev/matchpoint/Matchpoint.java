@@ -129,7 +129,7 @@ public class Matchpoint implements ModInitializer {
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> refuse(player, Limit.BUILD));
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, Limit.FIGHT));
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS);
-		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT) && !game.chatToTeam(sender, message.signedContent()));
+		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent()));
 		// Someone who's named in chat hears a soft ding, so a call for them isn't lost in a busy fight.
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
 			if (game != null) game.mentions(sender, message.signedContent());

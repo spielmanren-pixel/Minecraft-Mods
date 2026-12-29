@@ -754,6 +754,8 @@ public class Settings {
 	public boolean warnings = true;
 	public boolean followKiller = true;
 	public boolean teamChatDefault;
+	/** While a fight is on, what players who are out say only reaches others who are out or watching. */
+	public boolean quietWatchers;
 	public boolean tabInfo = true;
 	public boolean headsUp = true;
 	public boolean pointTheWay = true;

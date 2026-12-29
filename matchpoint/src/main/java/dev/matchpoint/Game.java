@@ -811,6 +811,25 @@ public class Game {
 		return true;
 	}
 
+	/**
+	 * With "Watchers talk among themselves", a chat line from someone who is out goes only to whoever is out or watching.
+	 * Says whether the line was handled here.
+	 */
+	public boolean watcherChat(ServerPlayer player, String text) {
+		if (!settings.quietWatchers || phase != Phase.FIGHT || mayControl(player)) return false;
+		Contestant c = contestants.get(player.getUUID());
+		boolean watching = c == null ? player.isSpectator() : c.lives <= 0;
+		if (!watching) return false;
+		String message = text.strip();
+		if (message.isEmpty()) return true;
+		Component line = Component.literal("[Watching] " + player.getPlainTextName() + ": ").withStyle(ChatFormatting.GRAY).append(Component.literal(message.length() > 200 ? message.substring(0, 200) : message).withStyle(ChatFormatting.WHITE));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			Contestant o = contestants.get(p.getUUID());
+			if (o == null || o.lives <= 0 || mayControl(p)) p.sendSystemMessage(line);
+		}
+		return true;
+	}
+
 	/** Who turned team chat on for themselves with /t. */
 	private final Set<UUID> teamChatOn = new HashSet<>();
 
@@ -3218,7 +3237,10 @@ public class Game {
 		"After a round, /again votes for a rematch.",
 		"/t on its own sends your chat to your team until you type /t again.",
 		"Hover over a line in the kill feed to see what did it.",
-		"Your own page (/mp me) shows how you're doing during the fight.");
+		"Your own page (/mp me) shows how you're doing during the fight.",
+		"While gathering, the search tab in your inventory finds any item by name.",
+		"/mp who shows everyone here and how they're doing.",
+		"Once you're out, /watch best follows whoever has the most kills.");
 	private int lastTip = -1;
 
 	/** Every command on a line of its own. A click puts it in the chat box, ready to send. */
