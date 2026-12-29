@@ -9,7 +9,6 @@ import java.util.Set;
 import java.util.stream.IntStream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -63,6 +62,7 @@ class GearScreen extends Screen {
 		int wide = Math.min(width - 16, 460);
 		int left = (width - wide) / 2;
 		int half = LoadoutView.WIDTH;
+		addRenderableWidget(new Look.Window(left - 8, 2, wide + 16, height - 4, 0, 30));
 
 		EditBox name = addRenderableWidget(new EditBox(font, left, 8, half - 60, 20, Component.literal("Name")));
 		name.setMaxLength(24);
@@ -91,7 +91,7 @@ class GearScreen extends Screen {
 			for (int i = 0; i < Loadout.SLOTS; i++) mine.add(minecraft.player.getInventory().getItem(i));
 			fill(current, mine);
 		});
-		Button delete = addRenderableWidget(Sure.button("Delete", null, third, () -> {
+		Flat delete = addRenderableWidget(Sure.button("Delete", null, third, () -> {
 			Loadouts.MINE.delete(current);
 			rebuildWidgets();
 		}));
@@ -102,16 +102,15 @@ class GearScreen extends Screen {
 		if (current == null || view.items().stream().allMatch(ItemStack::isEmpty)) {
 			button("Make OP gear", "Fills it with netherite, totems, golden apples and more, all enchanted far beyond the normal limits. Change anything you like after.", left, y, half, true, () -> fill(current, best()));
 		} else {
-			SettingSlider slider = addRenderableWidget(new SettingSlider(half - 84, LEVELS, level, v -> "Level " + v, v -> level = v, () -> minecraft.gui.setScreen(new NumberScreen(this, "Enchantment level", 1, 255, level, 10, v -> "" + v, v -> {
+			SettingSlider slider = addRenderableWidget(new SettingSlider("Level", "enchanted_book", half - 84, LEVELS, level, 10, v -> "" + v, v -> level = v, () -> minecraft.gui.setScreen(new NumberScreen(this, "Enchantment level", 1, 255, level, 10, v -> "" + v, v -> {
 				level = v;
 				rebuildWidgets();
 			}))));
 			slider.setPosition(left, y);
 			slider.setTooltip(tip("How strong Enchant all makes things. Normal enchanting stops at 5. Right-click to type a number."));
-			button("Enchant all", "Puts every good enchantment on everything here, at this level.", left + half - 80, y, 80, true, () -> fill(current, view.items().stream().map(this::enchanted).toList()));
+			button("Enchant all", "Puts every good enchantment on everything here, at this level.", left + half - 80, y + 4, 80, true, () -> fill(current, view.items().stream().map(this::enchanted).toList()));
 		}
-		Button give = button("Give it to me", "Puts all of it in your inventory. What's in the way moves aside.", left, y + 24, half, current != null, () -> MatchpointScreen.give(current));
-		give.setMessage(give.getMessage().copy().withStyle(ChatFormatting.LIGHT_PURPLE));
+		button("Give it to me", "Puts all of it in your inventory. What's in the way moves aside.", left, y + 32, half, current != null, () -> MatchpointScreen.give(current)).tone(Look.PINK);
 
 		int gridWidth = wide - half - 4;
 		EditBox find = addRenderableWidget(new EditBox(font, x, 32, gridWidth, 20, Component.literal("Search")));
@@ -143,8 +142,8 @@ class GearScreen extends Screen {
 		button("Back", null, width / 2 - 75, height - 26, 150, true, this::onClose);
 	}
 
-	private Button button(String text, String help, int x, int y, int width, boolean active, Runnable action) {
-		Button button = addRenderableWidget(Button.builder(Component.literal(text), b -> action.run()).bounds(x, y, width, 20).tooltip(help == null ? null : tip(help)).build());
+	private Flat button(String text, String help, int x, int y, int width, boolean active, Runnable action) {
+		Flat button = addRenderableWidget(Flat.builder(Component.literal(text), b -> action.run()).bounds(x, y, width, 20).tooltip(help == null ? null : tip(help)).build());
 		button.active = active;
 		return button;
 	}

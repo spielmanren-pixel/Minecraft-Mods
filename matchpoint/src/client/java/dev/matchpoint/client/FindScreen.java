@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,7 +20,7 @@ class FindScreen extends Screen {
 	private static String typed = "";
 
 	private final MatchpointScreen parent;
-	private final List<Button> results = new ArrayList<>();
+	private final List<Flat> results = new ArrayList<>();
 	private EditBox box;
 	private StringWidget none;
 
@@ -37,6 +36,7 @@ class FindScreen extends Screen {
 	protected void init() {
 		int w = Math.min(320, width - 16);
 		int left = (width - w) / 2;
+		addRenderableWidget(new Look.Window(left - 8, 2, w + 16, height - 4, 0, 30));
 		addRenderableWidget(new StringWidget(left, 8, w, 12, title.copy().withStyle(ChatFormatting.YELLOW), font));
 		box = new EditBox(font, left, 24, w, 20, Component.literal("Find a setting"));
 		box.setMaxLength(40);
@@ -49,7 +49,7 @@ class FindScreen extends Screen {
 		addRenderableWidget(box);
 		setInitialFocus(box);
 		none = addRenderableWidget(new StringWidget(left, 52, w, 12, Component.empty(), font));
-		addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
+		addRenderableWidget(Flat.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
 		show();
 	}
 
@@ -96,7 +96,7 @@ class FindScreen extends Screen {
 		for (Found f : matches.subList(0, Math.min(matches.size(), room))) {
 			if (y + 20 > height - 32) break;
 			Component text = Component.literal(f.label() + (f.value().isEmpty() ? "" : ": ")).append(Component.literal(f.value()).withStyle(ChatFormatting.AQUA)).append(Component.literal("  " + f.where()).withStyle(ChatFormatting.DARK_GRAY));
-			Button button = Button.builder(text, b -> {
+			Flat button = Flat.builder(text, b -> {
 				minecraft.gui.setScreen(parent);
 				parent.jumpTo(f.tab(), f.label());
 			}).bounds(left, y, w, 20).tooltip(MatchpointScreen.tooltip(f.help())).build();
@@ -116,7 +116,7 @@ class FindScreen extends Screen {
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		if (event.isConfirmation() && !results.isEmpty()) {
-			results.getFirst().onPress(event);
+			results.getFirst().press();
 			return true;
 		}
 		return super.keyPressed(event);

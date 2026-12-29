@@ -263,6 +263,7 @@ public class BedTest implements FabricClientGameTest {
 		server.waitFor(s -> !Peek.hasBed(0) && !Peek.hasBed(1), 100);
 		server.runOnServer(s -> {
 			check(true, "All beds break after half an hour");
+			check(Peek.bedMapBroken().isEmpty(), "The islands are still whole: " + Peek.bedMapBroken());
 			Peek.bedClock(2399);
 		});
 		context.waitTicks(120);
@@ -270,8 +271,8 @@ public class BedTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			int dragons = 0;
 			for (var e : Peek.arena().getAllEntities()) if (e.typeHolder().getRegisteredName().contains("ender_dragon")) dragons++;
+			// They fly right through the islands, and leave holes.
 			check(dragons == 2, "Every team has a dragon: " + dragons);
-			check(Peek.bedMapBroken().isEmpty(), "The islands are still whole: " + Peek.bedMapBroken());
 			Peek.bedClock(2999);
 		});
 		waitFor(server, Phase.ENDED, 100);
@@ -305,6 +306,7 @@ public class BedTest implements FabricClientGameTest {
 	private static void combat(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = new Settings();
 		settings.combat = Settings.Pvp.OLD;
+		settings.gatherMode = Settings.GatherMode.NOTHING;
 		settings.map = ArenaMap.COLOSSEUM;
 		settings.countdown = 1;
 		start(context, server, settings, "combat-old");

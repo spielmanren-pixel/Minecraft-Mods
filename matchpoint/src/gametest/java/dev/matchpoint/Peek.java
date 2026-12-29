@@ -394,6 +394,52 @@ public final class Peek {
 		return forms;
 	}
 
+	/** Every picture on the page someone has open, by its place: its name, and what it says under that. */
+	public static Map<Integer, String> pictures(net.minecraft.server.level.ServerPlayer p) {
+		Map<Integer, String> all = new java.util.TreeMap<>();
+		if (!(p.containerMenu instanceof Chest chest)) return all;
+		for (int i = 0; i < Chest.SLOTS; i++) {
+			net.minecraft.world.item.ItemStack stack = chest.getSlot(i).getItem();
+			if (stack.isEmpty() || stack.getHoverName().getString().isBlank()) continue;
+			StringBuilder text = new StringBuilder(stack.getHoverName().getString());
+			var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+			if (lore != null) lore.lines().forEach(l -> text.append('\n').append(l.getString()));
+			all.put(i, text.toString());
+		}
+		return all;
+	}
+
+	/** Goes through every ready-made game and says what's wrong with any of them. */
+	public static List<String> readyProblems() {
+		List<String> wrong = new ArrayList<>();
+		Settings s = new Settings();
+		s.lives = 7;
+		for (Ready ready : Ready.ALL) {
+			s = Ready.pick(s, ready.key());
+			if (Ready.current(s) != ready) wrong.add(ready.key() + " isn't what it says");
+			if (Ready.changed(s)) wrong.add(ready.key() + " starts changed: " + Ready.changes(s));
+			if (ready.options(s).size() < 3) wrong.add(ready.key() + " has hardly anything to change");
+			for (String key : ready.tune()) if (Options.all().stream().noneMatch(o -> o.key.equals(key))) wrong.add(ready.key() + " wants " + key);
+			s.hearts = 13;
+		}
+		for (Ready ready : Ready.ALL) {
+			s = Ready.pick(s, ready.key());
+			if (s.hearts != 13) wrong.add(ready.key() + " forgot what was changed");
+		}
+		s = Ready.fresh(s);
+		if (s.hearts != 10 || Ready.changed(s)) wrong.add("Back to how it comes doesn't work");
+		s = Ready.pick(s, "");
+		if (s.lives != 7) wrong.add("The game someone put together is gone");
+		for (Object o : new Object[] {ArenaMap.values(), Twist.values(), Settings.Goal.values()}) for (Object value : (Object[]) o) {
+			String icon = Icons.value(value);
+			if (icon == null || net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(icon)).isEmpty()) wrong.add("No picture for " + value + ": " + icon);
+		}
+		for (Options.Option option : Options.all()) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(Icons.option(option))).isEmpty()) wrong.add("No picture for " + option.key + ": " + Icons.option(option));
+		for (Ready ready : Ready.ALL) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(ready.icon())).isEmpty()) wrong.add("No picture for " + ready.key() + ": " + ready.icon());
+		for (Options.Page page : Options.PAGES) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(page.icon())).isEmpty()) wrong.add("No picture for " + page.title() + ": " + page.icon());
+		return wrong;
+	}
+
 	/** Which tab of the menu for friends: "3". */
 	public static String tab(String page) {
 		for (int p = 0; p < Options.SHARED.size(); p++) if (Options.SHARED.get(p).title().equals(page)) return "" + p;
@@ -408,7 +454,7 @@ public final class Peek {
 	public static Set<String> unreachable() {
 		Set<String> missing = new HashSet<>(fields().stream().map(Field::getName).toList());
 		Options.all().forEach(o -> missing.remove(o.key));
-		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart"));
+		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "game", "tuned", "starred"));
 		return missing;
 	}
 
@@ -421,6 +467,14 @@ public final class Peek {
 				Object value = field.get(s);
 				String name = field.getName();
 				if (name.equals("version")) continue;
+				if (name.equals("game") || name.equals("tuned") || name.equals("starred")) {
+					s.game = "bedwars";
+					s.starred = new java.util.LinkedHashSet<>(List.of("moon"));
+					com.google.gson.JsonObject lives = new com.google.gson.JsonObject();
+					lives.addProperty("lives", 4);
+					s.tuned.put("quick", lives);
+					continue;
+				}
 				if (value instanceof Boolean on) field.set(s, !on);
 				else if (value instanceof Integer number) {
 					Options.Number option = (Options.Number) Options.all().stream().filter(o -> o.key.equals(name) && o instanceof Options.Number).findFirst().orElse(null);

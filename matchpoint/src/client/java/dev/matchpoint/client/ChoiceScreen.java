@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractScrollArea;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
@@ -63,15 +62,16 @@ class ChoiceScreen<T> extends Screen {
 	protected void init() {
 		int listWidth = Math.min(340, width - 16);
 		int left = (width - listWidth) / 2;
+		addRenderableWidget(new Look.Window(left - 8, 2, listWidth + 16, height - 4, 0, 30));
 		addRenderableWidget(new StringWidget(left, 8, listWidth, 12, title.copy().withStyle(ChatFormatting.YELLOW), font));
 		Choices list = addRenderableWidget(new Choices(left, 24, listWidth, height - 24 - 32));
 		list.showCurrent();
 		if (clear == null) {
-			addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
+			addRenderableWidget(Flat.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
 			return;
 		}
-		addRenderableWidget(Button.builder(Component.literal("All off"), b -> clear.run()).bounds(width / 2 - 102, height - 26, 100, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 + 2, height - 26, 100, 20).build());
+		addRenderableWidget(Flat.builder(Component.literal("All off"), b -> clear.run()).bounds(width / 2 - 102, height - 26, 100, 20).build());
+		addRenderableWidget(Flat.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 + 2, height - 26, 100, 20).build());
 	}
 
 	@Override
@@ -103,7 +103,7 @@ class ChoiceScreen<T> extends Screen {
 				tops.add(total);
 				total += ROW;
 			}
-			lines = values.stream().map(v -> font.split(Component.literal(help.apply(v)), width - 20)).toList();
+			lines = values.stream().map(v -> font.split(Component.literal(help.apply(v)), width - 44)).toList();
 		}
 
 		void showCurrent() {
@@ -126,19 +126,23 @@ class ChoiceScreen<T> extends Screen {
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 			Font font = Minecraft.getInstance().font;
-			graphics.fill(getX(), getY(), getRight(), getBottom(), 0x80000000);
+			graphics.fill(getX(), getY(), getRight(), getBottom(), 0x50000000);
 			graphics.enableScissor(getX(), getY(), getRight(), getBottom());
 			int hovered = rowAt(graphics.mouseX(), graphics.mouseY());
 			int right = getRight() - scrollbarWidth() - 1;
 			for (int i = 0; i < values.size(); i++) {
 				int y = getY() + tops.get(i) - (int) scrollAmount();
 				if (y + ROW < getY() || y - HEADING > getBottom()) continue;
-				if (group != null && (i == 0 || tops.get(i) - tops.get(i - 1) > ROW)) graphics.text(font, group.apply(values.get(i)), getX() + 6, y - 10, 0xFFFFFF55, true);
+				if (group != null && (i == 0 || tops.get(i) - tops.get(i - 1) > ROW)) graphics.text(font, group.apply(values.get(i)), getX() + 6, y - 10, Look.ACCENT, false);
 				boolean chosen = on.test(values.get(i));
-				if (chosen) graphics.fill(getX(), y, right, y + ROW - 1, 0x6030A040);
-				if (i == hovered) graphics.fill(getX(), y, right, y + ROW - 1, 0x30FFFFFF);
-				graphics.text(font, name.apply(values.get(i)), getX() + 6, y + 3, chosen ? 0xFF55FF55 : 0xFFFFFFFF, true);
-				for (int line = 0; line < Math.min(2, lines.get(i).size()); line++) graphics.text(font, lines.get(i).get(line), getX() + 6, y + 13 + line * 9, 0xFFAAAAAA, false);
+				graphics.fill(getX() + 1, y, right, y + ROW - 2, chosen ? 0xFF1E3B31 : i == hovered ? Look.CARD_OVER : Look.CARD);
+				if (chosen) graphics.fill(getX(), y, getX() + 2, y + ROW - 1, Look.GOOD);
+				String icon = dev.matchpoint.Icons.value(values.get(i));
+				boolean pictured = !icon.equals("paper");
+				if (pictured) graphics.fakeItem(Look.picture(icon), getX() + 7, y + 7);
+				int x = getX() + (pictured ? 30 : 8);
+				graphics.text(font, name.apply(values.get(i)), x, y + 3, chosen ? 0xFF7BE89B : Look.TEXT, false);
+				for (int line = 0; line < Math.min(2, lines.get(i).size()); line++) graphics.text(font, lines.get(i).get(line), x, y + 13 + line * 9, Look.QUIET, false);
 			}
 			graphics.disableScissor();
 			extractScrollbar(graphics);

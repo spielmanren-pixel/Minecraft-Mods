@@ -147,7 +147,7 @@ public class HostTest implements FabricClientGameTest {
 	private static void friends(ClientGameTestContext context, TestServerContext server) {
 		Friend[] friends = server.computeOnServer(s -> new Friend[] {new Friend(s, "Friend1"), new Friend(s, "Friend2")});
 		Friend one = friends[0], two = friends[1];
-		String play = Peek.tab("Play"), winning = Peek.tab("Winning"), players = Peek.tab("Players"), rules = Peek.tab("Rules");
+		String play = Peek.tab("Extras"), winning = Peek.tab("Goal"), players = Peek.tab("Players"), rules = Peek.tab("Rules");
 		server.runOnServer(s -> {
 			one.look();
 			one.visit("main");
@@ -166,9 +166,34 @@ public class HostTest implements FabricClientGameTest {
 			check(one.chat.stream().anyMatch(m -> m.contains("You can use the Matchpoint menu")), "Friends hear that they can use the menu");
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "matchpoint");
 			one.look();
-			check(one.title().equals("Matchpoint: Play") && one.shows("Go!") && one.asks("gatherMode"), "/matchpoint opens the first tab, like the owner's panel");
-			for (String page : List.of("Play", "Winning", "Items", "Players", "Rules", "World")) check(one.shows(page), "Friends have the " + page + " tab");
-			check(!one.shows("Owner"), "Friends don't see the owner's tab");
+			check(one.title().equals("Matchpoint") && one.shows("Go!") && one.shows("Bed Wars") && one.shows("Game Night"), "/matchpoint opens the games, like the owner's panel");
+			check(!one.shows("Owner"), "Friends don't get the owner's powers");
+			// Pick a game and change it, all with single clicks.
+			one.click("Fights");
+			one.click("Quick fight");
+			check(one.title().equals("Quick fight") && one.shows("Lives: 1") && one.shows("Items from: Only starter gear"), "A click on a game shows what matters most about it");
+			one.click("Lives: 1");
+			check(one.shows("Lives: 2"), "One click changes a setting, and the page shows it");
+			one.click("Map:");
+			one.click("Volcano Island");
+			check(one.title().equals("Quick fight") && one.shows("Map: Volcano Island"), "Long lists have a page of their own");
+			one.click("Twists");
+			one.click("Giants");
+			one.click("Back");
+			one.click("Back to all games");
+			one.click("Big games");
+			one.click("Bed Wars");
+			check(one.title().equals("Bed Wars") && one.shows("Line-up"), "Every game has its own settings");
+			one.click("Back to all games");
+			one.click("Fights");
+			one.click("Quick fight");
+			check(one.shows("Lives: 2") && one.shows("Map: Volcano Island") && one.says().contains("Giants"), "A game comes back the way it was left");
+			one.click("Back to how it comes");
+			check(one.shows("Lives: 1") && !one.says().contains("Giants"), "Or fresh, with one click");
+			one.click("Every setting");
+			check(one.title().equals("Matchpoint: Goal") && one.shows("Go!"), "Every setting is one click further");
+			for (String page : List.of("Goal", "Items", "Extras", "Players", "Rules", "World", "Display")) check(one.shows(page), "Friends have the " + page + " page");
+			check(!one.shows("Owner"), "Friends don't see the Owner page");
 			// The menu for friends who have the mod is the very same.
 			Matchpoint.game().onAction(friend(s, "Friend1"), "menu", "");
 			one.look();
@@ -179,7 +204,7 @@ public class HostTest implements FabricClientGameTest {
 			for (String form : Peek.forms()) one.visit(form);
 			check(true, "Every tab of the menu can be sent and read");
 
-			one.visit("tab:" + players);
+			one.visit("tab:" + play);
 			check(one.asks("healing") && !one.asks("killEffectSeconds"), "A whole tab is on one screen, and details stay hidden here too");
 			one.click("Save", Map.of("healing", StringTag.valueOf("2"), "killItem", StringTag.valueOf("1")));
 			check(one.asks("killItems") && one.says().contains("Saved"), "And show up once they matter");
@@ -206,7 +231,7 @@ public class HostTest implements FabricClientGameTest {
 			bad.putBoolean("askFirst", true);
 			bad.putBoolean("startersStop", false);
 			bad.putFloat("healOnKill", Float.NaN);
-			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "settwists:0:SIZE:nothing", "me:pref:x", "me:prefs", "me:info", "tab:6", "save:6:tab:6", "preview", "back", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0", "me", "me:nothing", "me:next", "me:free", "me:ready", "me:again", "save:0:me", "resettab:0", "resettab:x", "sureresettab:99", "me:round", "me:here")) one.visit(to);
+			for (String to : List.of("tab:99", "tab:-1", "save", "save:x", "save:9:tab:0", "choose:1:goal:999", "choose:::", "twists:a", "pick:0:nothing", "settwists:", "settwists:0:SIZE:nothing", "me:pref:x", "me:prefs", "me:info", "tab:7", "save:7:tab:7", "preview", "back", "allow:x", "control:clearRecords", "::", "save:0:save:0:tab:0", "me", "me:nothing", "me:next", "me:free", "me:ready", "me:again", "save:0:me", "resettab:0", "resettab:x", "sureresettab:99", "me:round", "me:here")) one.visit(to);
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(bad)));
 			friend(s, "Friend1").connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.empty()));
 		});
@@ -223,8 +248,8 @@ public class HostTest implements FabricClientGameTest {
 		context.takeScreenshot("owner-tab");
 		click(context, "See their menu");
 		context.waitTicks(20);
-		context.takeScreenshot("menu-play");
-		click(context, "Players");
+		context.takeScreenshot("menu-home");
+		server.runOnServer(s -> Peek.click(host(s), "tab:" + players));
 		context.waitTicks(10);
 		context.takeScreenshot("menu-players");
 		scroll(context, -6);
@@ -243,8 +268,9 @@ public class HostTest implements FabricClientGameTest {
 		context.takeScreenshot("quick-actions");
 		click(context, "Open the menu");
 		context.waitTicks(10);
-		check(shows(context, "Players"), "The Quick Actions key opens the menu, also without the mod");
-		server.runOnServer(s -> Peek.click(host(s), "close"));
+		server.runOnServer(s -> check(Peek.pictures(host(s)).values().stream().anyMatch(p -> p.startsWith("Go!")), "The Quick Actions key opens the menu, also without the mod"));
+		context.takeScreenshot("menu-from-quick-actions");
+		server.runOnServer(s -> host(s).closeContainer());
 		context.waitTicks(5);
 
 		// One friend may only change things, the other only start.
@@ -259,10 +285,12 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			one.visit("main");
 			two.visit("main");
-			check(!one.shows("Go!") && one.shows("Rules") && two.shows("Go!") && !two.shows("Rules"), "Rights are per person");
+			check(!one.shows("Go!") && one.shows("Every setting") && two.shows("Go!") && !two.shows("Every setting"), "Rights are per person");
+			two.click("Bed Wars");
+			check(two.chat.stream().anyMatch(c -> c.contains("not change the settings")), "Someone who may only start games hears why a click does nothing");
 			one.visit("start");
 			two.visit("save:" + winning + ":pick:" + winning + ":goal");
-			check(Matchpoint.game().phase() == Phase.IDLE && two.title().equals("Matchpoint") && !two.shows("Rules"), "And hold for clicks that weren't offered");
+			check(Matchpoint.game().phase() == Phase.IDLE && two.title().equals("Matchpoint") && !two.shows("Every setting"), "And hold for clicks that weren't offered");
 			two.click("Go!");
 			check(Matchpoint.game().phase() == Phase.IDLE, "A friend's game waits for the owner");
 			two.visit("allow:" + friend(s, "Friend2").getStringUUID());
@@ -599,7 +627,7 @@ public class HostTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		click(context, "Owner");
 		context.waitTicks(25);
-		check(shows(context, "Everyone at once..."), "The Owner tab lists everyone, one line each");
+		check(shows(context, "Everyone at once..."), "The Owner page lists everyone, one line each");
 		context.takeScreenshot("owner-players");
 		context.runOnClient(c -> Saving.openPlayer("Friend1"));
 		context.waitTicks(25);

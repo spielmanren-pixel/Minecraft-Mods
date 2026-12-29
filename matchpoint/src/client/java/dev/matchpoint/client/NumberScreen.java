@@ -3,7 +3,6 @@ package dev.matchpoint.client;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,7 +18,7 @@ class NumberScreen extends Screen {
 	private final String range;
 	private final IntConsumer onDone;
 	private String typed;
-	private Button ok;
+	private Flat ok;
 
 	NumberScreen(Screen parent, String title, int min, int max, int now, int normal, IntFunction<String> text, IntConsumer onDone) {
 		super(Component.literal(title));
@@ -35,6 +34,7 @@ class NumberScreen extends Screen {
 	@Override
 	protected void init() {
 		int x = width / 2 - 100, y = height / 2 - 45;
+		addRenderableWidget(new Look.Window(x - 14, y - 12, 228, 100, 0, 0));
 		addRenderableWidget(centered(title.copy().withStyle(ChatFormatting.YELLOW), y));
 		addRenderableWidget(centered(Component.literal(range).withStyle(ChatFormatting.GRAY), y + 14));
 		EditBox box = addRenderableWidget(new EditBox(font, x, y + 30, 200, 20, title));
@@ -44,9 +44,9 @@ class NumberScreen extends Screen {
 			typed = text;
 			ok.active = number() != null;
 		});
-		ok = addRenderableWidget(Button.builder(Component.literal("OK"), b -> done()).bounds(x, y + 56, 64, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Default"), b -> box.setValue("" + normal)).bounds(x + 68, y + 56, 64, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onClose()).bounds(x + 136, y + 56, 64, 20).build());
+		ok = addRenderableWidget(Flat.builder(Component.literal("OK"), b -> done()).bounds(x, y + 56, 64, 20).tone(Look.GOOD).build());
+		addRenderableWidget(Flat.builder(Component.literal("Default"), b -> box.setValue("" + normal)).bounds(x + 68, y + 56, 64, 20).build());
+		addRenderableWidget(Flat.builder(Component.literal("Cancel"), b -> onClose()).bounds(x + 136, y + 56, 64, 20).build());
 		setInitialFocus(box);
 	}
 
@@ -73,7 +73,7 @@ class NumberScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (event.isConfirmation() && !(getFocused() instanceof Button)) {
+		if (event.isConfirmation() && !(getFocused() instanceof Flat)) {
 			done();
 			return true;
 		}

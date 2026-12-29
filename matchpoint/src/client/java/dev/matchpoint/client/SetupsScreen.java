@@ -3,7 +3,6 @@ package dev.matchpoint.client;
 import dev.matchpoint.Settings;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.StringWidget;
@@ -31,13 +30,14 @@ class SetupsScreen extends Screen {
 	@Override
 	protected void init() {
 		int left = (width - WIDTH) / 2;
-		addRenderableWidget(new StringWidget(left, 8, WIDTH, 10, title.copy().withStyle(ChatFormatting.YELLOW).append(Component.literal("   Every single choice is saved, in all tabs.").withStyle(ChatFormatting.GRAY)), font));
+		addRenderableWidget(new Look.Window((width - 3 * 120 - 8) / 2 - 8, 2, 3 * 120 + 24, height - 4, 0, 30));
+		addRenderableWidget(new StringWidget(left, 8, WIDTH, 10, title.copy().withStyle(ChatFormatting.YELLOW).append(Component.literal("   Every single choice is saved, on every page.").withStyle(ChatFormatting.GRAY)), font));
 		EditBox box = addRenderableWidget(new EditBox(font, left, 24, WIDTH - 124, 20, Component.literal("Name")));
 		box.setMaxLength(32);
 		box.setHint(Component.literal(Setups.freeName()).withStyle(EditBox.SEARCH_HINT_STYLE));
 		box.setValue(name);
 		box.setResponder(text -> name = text);
-		Button save = addRenderableWidget(Button.builder(Component.literal("Save as new"), b -> {
+		Flat save = addRenderableWidget(Flat.builder(Component.literal("Save as new"), b -> {
 			Setups.add(name, MatchpointClient.settings());
 			name = "";
 			rebuildWidgets();
@@ -57,7 +57,7 @@ class SetupsScreen extends Screen {
 				Setups.save();
 			});
 			row.addChild(label);
-			row.addChild(Button.builder(Component.literal("Use").withStyle(ChatFormatting.GREEN), b -> {
+			row.addChild(Flat.builder(Component.literal("Use").withStyle(ChatFormatting.GREEN), b -> {
 				onClose();
 				onUse.accept(setup.read());
 			}).width(44).tooltip(tip(setup.read().summary())).build());
@@ -72,11 +72,11 @@ class SetupsScreen extends Screen {
 		scroll.visitWidgets(this::addRenderableWidget);
 		// Copy and paste live here, so the Play tab stays short.
 		int x = (width - 3 * 120 - 8) / 2;
-		addRenderableWidget(Button.builder(Component.literal("Copy setup as text"), b -> {
+		addRenderableWidget(Flat.builder(Component.literal("Copy setup as text"), b -> {
 			minecraft.keyboardHandler.setClipboard(Setups.text(MatchpointClient.settings()));
 			b.setMessage(Component.literal("Copied!"));
 		}).bounds(x, height - 26, 120, 20).tooltip(tip("Puts everything you've chosen on the clipboard, loadouts too, to keep or to send to another host.")).build());
-		addRenderableWidget(Button.builder(Component.literal("Paste setup"), b -> {
+		addRenderableWidget(Flat.builder(Component.literal("Paste setup"), b -> {
 			Settings setup = Setups.read(minecraft.keyboardHandler.getClipboard());
 			if (setup == null) {
 				b.setMessage(Component.literal("Nothing to paste").withStyle(ChatFormatting.RED));
@@ -87,11 +87,11 @@ class SetupsScreen extends Screen {
 			MatchpointClient.use(Setups.use(setup));
 			b.setMessage(Component.literal(opens ? "Pasted. Friends' menu is on" : "Pasted!").withStyle(opens ? ChatFormatting.YELLOW : ChatFormatting.GREEN));
 		}).bounds(x + 124, height - 26, 120, 20).tooltip(tip("Use a setup from text that you copied. This replaces everything you've chosen now.")).build());
-		addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(x + 248, height - 26, 120, 20).build());
+		addRenderableWidget(Flat.builder(Component.literal("Back"), b -> onClose()).bounds(x + 248, height - 26, 120, 20).build());
 	}
 
 	/** Asks once more before something is gone. */
-	private Button sure(String label, String help, Runnable action, int width) {
+	private Flat sure(String label, String help, Runnable action, int width) {
 		return Sure.button(label, help, width, () -> {
 			action.run();
 			rebuildWidgets();

@@ -233,6 +233,6 @@ class ItemRules {
 
 	/** Loadouts are exactly what the host picked, and an arms race brings its own, so the list has no say in them. */
 	private boolean listApplies() {
-		return settings.usesItems() && settings.gatherMode != Settings.GatherMode.LOADOUT;
+		return settings.usesItems() && settings.gatherMode != Settings.GatherMode.LOADOUT && settings.gatherMode != Settings.GatherMode.NOTHING;
 	}
 }

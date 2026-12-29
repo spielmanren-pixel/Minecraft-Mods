@@ -12,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -21,12 +22,14 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.UseCooldown;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.EntityHitResult;
@@ -39,7 +42,7 @@ import net.minecraft.world.phys.Vec3;
  * game's own parts, so it works for everyone, with or without the mod.
  */
 final class Combat {
-	private static final Identifier SPEED = Matchpoint.id("old_speed"), TOUGH = Matchpoint.id("old_armor");
+	private static final Identifier SPEED = Matchpoint.id("old_speed"), TOUGH = Matchpoint.id("old_armor"), MELEE = Matchpoint.id("melee"), KNOCK = Matchpoint.id("knockback"), REACH = Matchpoint.id("reach_more");
 	private static final Identifier BASE = Identifier.withDefaultNamespace("base_attack_damage");
 	/** Half of every hit, from any side, for as long as they hold it up. */
 	private static final BlocksAttacks BLOCK = new BlocksAttacks(0, 0, List.of(new BlocksAttacks.DamageReduction(180, Optional.empty(), -0.5f, 0.5f)), new BlocksAttacks.ItemDamageFunction(Float.MAX_VALUE, 0, 0), Optional.empty(), Optional.empty(), Optional.empty());
@@ -66,23 +69,40 @@ final class Combat {
 		Game.setModifier(p, Attributes.ATTACK_SPEED, SPEED, old ? 1000 : 0, AttributeModifier.Operation.ADD_VALUE);
 		// Armor back then took off the same share of every hit, however hard it was. This comes as close as the game lets it.
 		Game.setModifier(p, Attributes.ARMOR_TOUGHNESS, TOUGH, old ? 20 : 0, AttributeModifier.Operation.ADD_VALUE);
-		if (old) outfit(p);
+		Settings s = game.settings;
+		Game.setModifier(p, Attributes.ATTACK_DAMAGE, MELEE, s.meleePercent / 100.0 - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		Game.setModifier(p, Attributes.KNOCKBACK_RESISTANCE, KNOCK, s.knockback == Settings.Knockback.NONE ? 1 : s.knockback == Settings.Knockback.LESS ? 0.5 : 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(p, Attributes.ATTACK_KNOCKBACK, KNOCK, s.knockback == Settings.Knockback.MORE ? 1 : s.knockback == Settings.Knockback.HUGE ? 3 : 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(p, Attributes.ENTITY_INTERACTION_RANGE, REACH, s.reachMore / 10.0, AttributeModifier.Operation.ADD_VALUE);
+		if (s.goldenHearts > 0) p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, -1, (s.goldenHearts + 1) / 2 - 1, false, false, false));
+		if (changesItems()) outfit(p);
+	}
+
+	/** Whether anything about items is different from how the game has it. */
+	private boolean changesItems() {
+		Settings s = game.settings;
+		return s.oldCombat() || !s.shields || !s.totems || s.pearlSeconds > 0 || s.appleSeconds > 0;
 	}
 
 	void clear(ServerPlayer p) {
+		Game.setModifier(p, Attributes.ATTACK_DAMAGE, MELEE, 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(p, Attributes.KNOCKBACK_RESISTANCE, KNOCK, 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(p, Attributes.ATTACK_KNOCKBACK, KNOCK, 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(p, Attributes.ENTITY_INTERACTION_RANGE, REACH, 0, AttributeModifier.Operation.ADD_VALUE);
 		Game.setModifier(p, Attributes.ATTACK_SPEED, SPEED, 0, AttributeModifier.Operation.ADD_VALUE);
 		Game.setModifier(p, Attributes.ARMOR_TOUGHNESS, TOUGH, 0, AttributeModifier.Operation.ADD_VALUE);
 		healing.remove(p.getUUID());
-		if (!game.settings.oldCombat() || !game.contestants.containsKey(p.getUUID())) return;
+		if (!changesItems() || !game.contestants.containsKey(p.getUUID())) return;
 		for (int i = 0; i < p.getInventory().getContainerSize(); i++) today(p.getInventory().getItem(i));
 	}
 
 	void tick() {
-		if (!game.settings.oldCombat()) return;
+		boolean old = game.settings.oldCombat(), items = changesItems() && game.clock % 5 == 0;
+		if (!old && !items) return;
 		game.eachFighter((c, p) -> {
 			if (!p.isAlive()) return;
-			if (game.clock % 5 == 0) outfit(p);
-			heal(p);
+			if (items) outfit(p);
+			if (old) heal(p);
 		});
 	}
 
@@ -118,16 +138,28 @@ final class Combat {
 
 	private void outfit(ServerPlayer p) {
 		Inventory bag = p.getInventory();
-		for (int i = 0; i < bag.getContainerSize(); i++) older(p, bag.getItem(i));
+		Settings s = game.settings;
+		for (int i = 0; i < bag.getContainerSize(); i++) {
+			ItemStack stack = bag.getItem(i);
+			if (stack.isEmpty()) continue;
+			if (s.oldCombat()) older(p, stack);
+			if ((!s.shields || s.oldCombat()) && stack.is(Items.SHIELD)) without(stack, DataComponents.BLOCKS_ATTACKS);
+			if (!s.totems) without(stack, DataComponents.DEATH_PROTECTION);
+			if (s.pearlSeconds > 0 && stack.is(Items.ENDER_PEARL)) waits(stack, s.pearlSeconds, "pearl");
+			if (s.appleSeconds > 0 && (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE))) waits(stack, s.appleSeconds, "apple");
+		}
+	}
+
+	private static void without(ItemStack stack, net.minecraft.core.component.DataComponentType<?> what) {
+		if (stack.has(what)) stack.remove(what);
+	}
+
+	private static void waits(ItemStack stack, int seconds, String group) {
+		UseCooldown now = stack.get(DataComponents.USE_COOLDOWN);
+		if (now == null || now.seconds() != seconds) stack.set(DataComponents.USE_COOLDOWN, new UseCooldown(seconds, Optional.of(Matchpoint.id(group))));
 	}
 
 	private static void older(ServerPlayer p, ItemStack stack) {
-		if (stack.isEmpty()) return;
-		if (stack.is(Items.SHIELD)) {
-			// There weren't any.
-			if (stack.has(DataComponents.BLOCKS_ATTACKS)) stack.remove(DataComponents.BLOCKS_ATTACKS);
-			return;
-		}
 		String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
 		int damage = damage(id);
 		if (damage < 0) return;
@@ -145,15 +177,19 @@ final class Combat {
 		stack.set(DataComponents.ATTRIBUTE_MODIFIERS, new ItemAttributeModifiers(all));
 	}
 
+	private static <T> void usual(ItemStack stack, net.minecraft.core.component.DataComponentType<T> what) {
+		T usual = stack.getItem().components().get(what);
+		if (usual == null) stack.remove(what);
+		else stack.set(what, usual);
+	}
+
 	/** Makes an item what it is today again, for whoever keeps it. */
 	static void today(ItemStack stack) {
 		if (stack.isEmpty()) return;
 		String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-		if (stack.is(Items.SHIELD) || id.endsWith("_sword")) {
-			BlocksAttacks usual = stack.getItem().components().get(DataComponents.BLOCKS_ATTACKS);
-			if (usual == null) stack.remove(DataComponents.BLOCKS_ATTACKS);
-			else stack.set(DataComponents.BLOCKS_ATTACKS, usual);
-		}
+		if (stack.is(Items.SHIELD) || id.endsWith("_sword")) usual(stack, DataComponents.BLOCKS_ATTACKS);
+		if (stack.is(Items.TOTEM_OF_UNDYING)) usual(stack, DataComponents.DEATH_PROTECTION);
+		if (stack.is(Items.ENDER_PEARL) || stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) usual(stack, DataComponents.USE_COOLDOWN);
 		ItemAttributeModifiers usual = damage(id) < 0 ? null : stack.getItem().components().get(DataComponents.ATTRIBUTE_MODIFIERS);
 		if (usual != null) stack.set(DataComponents.ATTRIBUTE_MODIFIERS, usual);
 	}
@@ -175,6 +211,17 @@ final class Combat {
 
 	/** Rods, snowballs and eggs don't hurt, but they push like a hit does. */
 	void onProjectile(Projectile what, HitResult hit) {
+		if (game.phase() != Phase.FIGHT) return;
+		if (what instanceof AbstractArrow arrow && what.getOwner() instanceof ServerPlayer by && game.contestants.containsKey(by.getUUID())) {
+			// To the head: half more, and a sound for whoever shot it.
+			boolean head = game.settings.headshots && hit instanceof EntityHitResult e && e.getEntity() instanceof ServerPlayer victim && victim != by && hit.getLocation().y > victim.getEyeY() - 0.3;
+			if (game.settings.arrowPercent != 100 || head) arrow.setBaseDamage(2 * game.settings.arrowPercent / 100.0 * (head ? 1.5 : 1));
+			if (head) {
+				game.flash(by, net.minecraft.network.chat.Component.literal("Headshot!").withStyle(net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD));
+				Game.soundFor(by, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 1.9f);
+			}
+			return;
+		}
 		if (!(hit instanceof EntityHitResult e) || !(e.getEntity() instanceof ServerPlayer victim) || !(what.getOwner() instanceof ServerPlayer by) || by == victim) return;
 		if (!(what instanceof FishingHook || what instanceof Snowball || what instanceof ThrownEgg) || !between(victim, by)) return;
 		victim.hurtServer((ServerLevel) victim.level(), victim.damageSources().thrown(what, by), 0.01f);

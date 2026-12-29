@@ -47,6 +47,8 @@ public class PanelTest implements FabricClientGameTest {
 			context.waitForScreen(MatchpointScreen.class);
 			context.waitTicks(25);
 			Saving.checkAll();
+			server.runOnServer(s -> check(Peek.readyProblems().isEmpty(), "Every ready-made game is right: " + Peek.readyProblems()));
+			games(context);
 			setups(context);
 			tabs(context);
 			lists(context);
@@ -94,16 +96,72 @@ public class PanelTest implements FabricClientGameTest {
 		return ItemGroups.ALL.stream().filter(g -> g.name().equals(name)).findFirst().orElseThrow();
 	}
 
-	private static void setups(ClientGameTestContext context) {
-		context.takeScreenshot("tab-play");
-		check(!shows(context, "Pick a game"), "There are no ready-made games any more");
+	/** Pick a game, change it, go back and forth. */
+	private static void games(ClientGameTestContext context) {
 		use(context, new Settings());
+		nav(context, "Home");
+		context.takeScreenshot("home");
+		check(shows(context, "Bed Wars") && shows(context, "Game Night...") && shows(context, "Hero brawl"), "The first page has games to pick from");
+		click(context, "Bed Wars");
+		context.waitTicks(3);
+		context.takeScreenshot("game-bedwars");
+		check(Saving.settings().goal == Settings.Goal.BEDWARS && shows(context, "Line-up: Fits who's here"), "One click picks a game and shows what matters most about it");
+		click(context, "Line-up: Fits who's here");
+		context.waitTicks(2);
+		check(Saving.settings().bedLineup == Settings.BedLineup.S2, "A click goes to the next choice");
+		nav(context, "Home");
+		click(context, "Party games");
+		context.waitTicks(3);
+		context.takeScreenshot("home-party");
+		click(context, "Spleef");
+		context.waitTicks(3);
+		check(Saving.settings().goal == Settings.Goal.SPLEEF && shows(context, "Floors: 3"), "Another game has its own settings");
+		nav(context, "Home");
+		click(context, "Big games");
+		context.waitTicks(3);
+		click(context, "Bed Wars");
+		context.waitTicks(3);
+		check(shows(context, "Line-up: 1v1"), "Bed Wars comes back the way it was left");
+		click(context, "Back to how it comes");
+		context.waitTicks(3);
+		check(shows(context, "Line-up: Fits who's here"), "Or the way it comes");
+		nav(context, "Home");
+		click(context, "Favorites");
+		context.waitTicks(3);
+		click(context, "My own mix");
+		context.waitTicks(3);
+		check(Saving.settings().goal == Settings.Goal.LAST_STANDING, "What you put together yourself is still there");
+		use(context, new Settings());
+	}
+
+	/** Goes to a page in the strip on the left. */
+	private static void nav(ClientGameTestContext context, String page) {
+		click(context, page);
+		context.waitTicks(3);
+	}
+
+	/** Clicks a spot inside something, counted from its corner. */
+	private static void inside(ClientGameTestContext context, String label, int dx, int dy) {
+		double[] at = context.computeOnClient(c -> {
+			AbstractWidget widget = find(c.gui.screen(), label);
+			check(widget != null, "There is a list called " + label);
+			double scale = c.getWindow().getGuiScale();
+			return new double[] {(widget.getX() + dx) * scale, (widget.getY() + dy) * scale};
+		});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTicks(2);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+	}
+
+	private static void setups(ClientGameTestContext context) {
+		use(context, new Settings());
+		nav(context, "Items");
 		drag(context, "Time: 3 min", 1);
 		check(shows(context, "Time: 60 min") && Saving.settings().gatherSeconds == 3600, "Sliders reach far");
 		type(context, "Time: 60 min", "137");
 		check(shows(context, "Time: 2:17"), "Right-click types an exact number");
-		scroll(context, -20);
-		context.takeScreenshot("tab-play-2");
+		nav(context, "Home");
 		click(context, "Save, copy or paste a setup...");
 		context.waitTicks(3);
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Friday night"));
@@ -114,14 +172,14 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		check(shows(context, "Friday night"), "A new setup gets its own button right away");
 		use(context, new Settings());
-		scroll(context, -20);
 		click(context, "Friday night");
 		context.waitTicks(3);
-		scroll(context, 20);
+		context.takeScreenshot("home-setup");
+		nav(context, "Items");
 		check(shows(context, "Time: 2:17"), "A saved setup can be loaded again");
 
-		scroll(context, -20);
-		check(!shows(context, "Copy setup as text"), "Copy and paste are one click away, not on the Play tab");
+		nav(context, "Home");
+		check(!shows(context, "Copy setup as text"), "Copy and paste are one click away, not on the first page");
 		click(context, "Save, copy or paste setups...");
 		context.waitTicks(3);
 		click(context, "Copy setup as text");
@@ -129,7 +187,6 @@ public class PanelTest implements FabricClientGameTest {
 		context.runOnClient(c -> c.gui.screen().onClose());
 		context.waitTicks(3);
 		use(context, new Settings());
-		scroll(context, -20);
 		click(context, "Save, copy or paste setups...");
 		context.waitTicks(3);
 		click(context, "Paste setup");
@@ -137,10 +194,10 @@ public class PanelTest implements FabricClientGameTest {
 		check(shows(context, "Pasted!"), "Pasting says so");
 		context.runOnClient(c -> c.gui.screen().onClose());
 		context.waitTicks(3);
-		scroll(context, 20);
+		nav(context, "Items");
 		check(shows(context, "Time: 2:17"), "A copied setup can be pasted");
 
-		scroll(context, -20);
+		nav(context, "Display");
 		click(context, "Open this menu with: K");
 		context.waitTicks(2);
 		context.getInput().pressKey(InputConstants.KEY_J);
@@ -212,7 +269,7 @@ public class PanelTest implements FabricClientGameTest {
 
 	/** Every tab from top to bottom. */
 	private static void pages(ClientGameTestContext context, String name) {
-		for (String page : List.of("Play", "Winning", "Players", "Rules", "World", "Owner")) {
+		for (String page : List.of("Home", "This game", "Goal", "Items", "Extras", "Players", "Rules", "World", "Display", "Owner")) {
 			tab(context, page, name + "-" + page.toLowerCase());
 			for (int i = 2; i <= 3; i++) {
 				scroll(context, -11);
@@ -236,7 +293,6 @@ public class PanelTest implements FabricClientGameTest {
 		use(context, new Settings());
 		tab(context, "Players", "players-again");
 		check(!shows(context, "Handicaps: ON") && !shows(context, "After a streak of: 3"), "Details stay hidden until they matter");
-		scroll(context, -6);
 		click(context, "Handicaps: OFF");
 		context.waitTicks(3);
 		check(shows(context, "Friend1: None"), "Handicaps show a slider for each player");
@@ -249,7 +305,7 @@ public class PanelTest implements FabricClientGameTest {
 	/** Settings with many choices open a list instead of making you click through them all. */
 	private static void lists(ClientGameTestContext context) {
 		use(context, new Settings());
-		tab(context, "Winning", "winning-again");
+		tab(context, "Goal", "goal-again");
 		click(context, "Goal: Last one standing...");
 		context.waitTicks(3);
 		context.takeScreenshot("list-goals");
@@ -259,7 +315,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		check(shows(context, "Goal: Most kills...") && shows(context, "First to: Off"), "Picking from a list works and shows what belongs to it");
 
-		tab(context, "Play", "play-again");
+		tab(context, "Extras", "extras-again");
 		click(context, "Twists: None...");
 		context.waitTicks(3);
 		// The first two rows, under the first heading.
@@ -273,10 +329,8 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Done");
 		context.waitTicks(3);
 		check(shows(context, "Twists: Moon jumps, Super speed...") && shows(context, "Moon jumps: 60%"), "Chosen twists get their own sliders");
-		context.takeScreenshot("play-twists");
+		context.takeScreenshot("extras-twists");
 
-		tab(context, "Players", "rewards");
-		scroll(context, -9);
 		click(context, "Gives: Nothing");
 		context.waitTicks(3);
 		click(context, "Reward: Golden Apple...");
@@ -300,18 +354,16 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Friends' menu: OFF");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-on");
-		check(shows(context, "Settings: Shared with everyone") && shows(context, "New friends can: Start and change") && shows(context, "Everyone at once..."), "The owner tab shows who may do what, and everyone in the world");
+		check(shows(context, "Settings: Shared with everyone") && shows(context, "New friends can: Start and change") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
 		use(context, new Settings());
 	}
 
 	private static void bans(ClientGameTestContext context) {
 		tab(context, "Items", "items");
+		click(context, "Banned items: " + ItemGroups.OPERATOR_ITEMS.size() + " items...");
+		context.waitTicks(3);
 		// First row of the group list.
-		context.getInput().setCursorPos(140, 165);
-		context.waitTicks(2);
-		context.takeScreenshot("tab-items-hover");
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-		context.waitTicks(2);
+		inside(context, "Groups", 30, 10);
 		check(shows(context, ItemGroups.OPERATOR_ITEMS.size() + 2 + " marked"), "One click bans totems and enchanted golden apples, and nothing else");
 		context.takeScreenshot("tab-items-banned");
 		click(context, "Clear");
@@ -319,10 +371,12 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Sure?");
 		context.waitTicks(2);
 		check(shows(context, ItemGroups.OPERATOR_ITEMS.size() + " marked"), "And then starts over");
+		context.runOnClient(c -> c.gui.screen().onClose());
+		context.waitTicks(3);
 	}
 
 	private static void loadouts(ClientGameTestContext context, TestServerContext server) {
-		click(context, "Loadouts");
+		click(context, "Loadouts: None yet...");
 		context.waitTicks(3);
 		context.takeScreenshot("loadouts-empty");
 		click(context, "New");
@@ -330,18 +384,18 @@ public class PanelTest implements FabricClientGameTest {
 		search(context, "diamond helmet");
 		context.takeScreenshot("loadout-search");
 		// First item in the grid.
-		context.getInput().setCursorPos(492, 222);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		inside(context, "Items", 9, 9);
 		search(context, "potion of healing");
-		context.getInput().setCursorPos(492, 222);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		inside(context, "Items", 9, 9);
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-filled");
 		click(context, "Use loadouts in the next round");
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-in-use");
 		check(readLoadouts().contains("diamond_helmet") && readLoadouts().contains("healing"), "Loadouts are saved to disk right away");
-		context.clickScreenButton("Go!");
+		context.runOnClient(c -> c.gui.screen().onClose());
+		context.waitTicks(3);
+		click(context, "Go!");
 		waitFor(server, Phase.FIGHT, 1200);
 		server.runOnServer(s -> {
 			check(friend(s, "Friend2").getInventory().getItem(39).is(Items.DIAMOND_HELMET), "Everyone fights with the loadout made in the panel");
@@ -351,7 +405,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.setScreen(() -> new MatchpointScreen(null));
 		context.waitTicks(3);
 		tab(context, "Items", "items-loadouts");
-		click(context, "Loadouts");
+		click(context, "Loadouts: 1 made...");
 		context.waitTicks(3);
 		click(context, "Delete");
 		context.waitTicks(3);

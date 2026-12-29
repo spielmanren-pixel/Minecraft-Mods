@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.StringWidget;
@@ -22,7 +20,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The owner's powers on a screen of their own, so the Owner tab stays short. Buttons come in small groups with a
+ * The owner's powers on a screen of their own, so the Owner page stays short. Buttons come in small groups with a
  * heading, four to a line, and the screen follows along when something changes in the game.
  */
 abstract class PowersScreen extends Screen {
@@ -51,6 +49,8 @@ abstract class PowersScreen extends Screen {
 	@Override
 	protected void init() {
 		shown = showing() + "|" + MatchpointClient.state.again;
+		int wide = Math.min(width - 8, Math.max(WIDE + 40, 480));
+		addRenderableWidget(new Look.Window((width - wide) / 2, 2, wide, height - 4, 0, 30));
 		GridLayout content = new GridLayout().spacing(4);
 		build(new Rows(content.createRowHelper(4)));
 		scroll = new ScrollableLayout(minecraft, content, Math.max(40, height - TOP - BOTTOM));
@@ -58,11 +58,11 @@ abstract class PowersScreen extends Screen {
 		FrameLayout.alignInRectangle(scroll, new ScreenRectangle(0, TOP, width, height - TOP - BOTTOM), 0.5F, 0F);
 		scroll.visitWidgets(this::addRenderableWidget);
 		addRenderableWidget(new StringWidget(0, 8, width, 12, title.copy().withStyle(ChatFormatting.YELLOW), font));
-		addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
+		addRenderableWidget(Flat.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
 		// The last power one click away, whatever page it was on.
 		String again = MatchpointClient.state.again;
 		if (again != null && !again.isEmpty() && width >= 400) {
-			addRenderableWidget(Button.builder(Component.literal("Again: " + again).withStyle(ChatFormatting.GREEN), b -> MatchpointScreen.power("again", null, null))
+			addRenderableWidget(Flat.builder(Component.literal("Again: " + again).withStyle(ChatFormatting.GREEN), b -> MatchpointScreen.power("again", null, null))
 				.bounds(width / 2 + 79, height - 26, Math.min(150, width / 2 - 83), 20).tooltip(MatchpointScreen.tooltip("Does your last power once more, the same way: " + again)).build());
 		}
 	}
@@ -100,12 +100,12 @@ abstract class PowersScreen extends Screen {
 
 	// Pieces
 
-	Button power(String label, String help, String what, String player) {
+	Flat power(String label, String help, String what, String player) {
 		return power(label, help, what, player, null);
 	}
 
-	Button power(String label, String help, String what, String player, String text) {
-		return Button.builder(Component.literal(label), b -> MatchpointScreen.power(what, player, text)).width(SMALL).tooltip(MatchpointScreen.tooltip(help)).build();
+	Flat power(String label, String help, String what, String player, String text) {
+		return Flat.builder(Component.literal(label), b -> MatchpointScreen.power(what, player, text)).width(SMALL).tooltip(MatchpointScreen.tooltip(help)).build();
 	}
 
 	static final List<String> BOOSTS = List.of("speed", "strength", "jump", "invisible");
@@ -113,23 +113,23 @@ abstract class PowersScreen extends Screen {
 	static final List<String> BOOST_HELP = List.of("Run faster.", "Hit harder.", "Jump higher.", "Nobody can see them, except what they hold and wear.");
 
 	/** An effect that stays until it's turned off. Green while it's on. */
-	Button boost(int i, boolean on, String player, String who) {
+	Flat boost(int i, boolean on, String player, String who) {
 		Component label = Component.literal(BOOST_NAMES.get(i) + ": ").append(Component.literal(on ? "On" : "Off").withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-		return Button.builder(label, b -> MatchpointScreen.power("boost", player, BOOSTS.get(i))).width(HALF)
+		return Flat.builder(label, b -> MatchpointScreen.power("boost", player, BOOSTS.get(i))).width(HALF)
 			.tooltip(MatchpointScreen.tooltip(BOOST_HELP.get(i) + " It stays on for " + who + " until you turn it off, also after dying.")).build();
 	}
 
 	/** Stops or allows one thing. Red while it's stopped. */
-	Button limit(Limit limit, boolean stopped, String help, String player) {
+	Flat limit(Limit limit, boolean stopped, String help, String player) {
 		Component label = Component.literal(limit.label + ": ").append(Component.literal(stopped ? "Stopped" : "Allowed").withStyle(stopped ? ChatFormatting.RED : ChatFormatting.GREEN));
-		return Button.builder(label, b -> MatchpointScreen.power("limit", player, limit.name())).width(HALF).tooltip(MatchpointScreen.tooltip(help)).build();
+		return Flat.builder(label, b -> MatchpointScreen.power("limit", player, limit.name())).width(HALF).tooltip(MatchpointScreen.tooltip(help)).build();
 	}
 
 	AbstractWidget toggle(String label, boolean value, String help, Consumer<Boolean> onChange) {
-		return CycleButton.onOffBuilder(value).withTooltip(v -> MatchpointScreen.tooltip(help)).create(0, 0, HALF, 20, Component.literal(label), (b, v) -> {
+		return new Cell.Switch(label, null, HALF, value, value, v -> {
 			onChange.accept(v);
 			MatchpointClient.saveSettings();
-		});
+		}).tip(help);
 	}
 
 	static List<State.PlayerInfo> others() {
@@ -162,7 +162,7 @@ abstract class PowersScreen extends Screen {
 
 		void label(String text) {
 			end();
-			add(new StringWidget(WIDE, 11, Component.literal(text).withStyle(ChatFormatting.YELLOW), font), 4);
+			add(new Still.Heading(WIDE, text), 4);
 		}
 
 		void note(String text) {

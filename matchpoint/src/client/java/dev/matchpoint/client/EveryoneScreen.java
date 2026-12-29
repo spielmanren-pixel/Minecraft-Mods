@@ -4,7 +4,6 @@ import dev.matchpoint.Limit;
 import dev.matchpoint.Phase;
 import dev.matchpoint.State;
 import java.util.List;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -34,7 +33,7 @@ final class EveryoneScreen extends PowersScreen {
 			rows.small(power(others.stream().allMatch(p -> p.glowing) ? "Stop all glowing" : "Glow all", "An outline everyone can see through walls.", "glow", null));
 			rows.small(power("Lightning", "A harmless bolt on everyone but you.", "lightning", null));
 			rows.small(power("Give what I hold", "Everyone gets a copy of the item in your hand.", "givehand", null));
-			rows.half(Button.builder(Component.literal("Troll everyone...").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), b -> minecraft.gui.setScreen(new TrollScreen(parent, this, null, "everyone")))
+			rows.half(Flat.builder(Component.literal("Troll everyone...").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), b -> minecraft.gui.setScreen(new TrollScreen(parent, this, null, "everyone")))
 				.width(HALF).tooltip(MatchpointScreen.tooltip("Jumpscares, fake creepers, glass cages, chicken rain and more, for everyone but you. All harmless.")).build());
 		}
 
@@ -52,7 +51,7 @@ final class EveryoneScreen extends PowersScreen {
 		rows.label("The whole world");
 		String speed = MatchpointClient.state.speed;
 		String next = speed.equals("normal") ? "slow" : speed.equals("slow") ? "fast" : "normal";
-		rows.half(Button.builder(Component.literal("Game speed: " + Character.toUpperCase(speed.charAt(0)) + speed.substring(1)), b -> MatchpointScreen.power("speed", null, next)).width(HALF)
+		rows.half(Flat.builder(Component.literal("Game speed: " + Character.toUpperCase(speed.charAt(0)) + speed.substring(1)), b -> MatchpointScreen.power("speed", null, next)).width(HALF)
 			.tooltip(MatchpointScreen.tooltip("Click for slow motion, then fast, then normal again. Everything runs at that speed: players, mobs, arrows and the clock. It's normal again after the round.")).build());
 		rows.small(power("Day", "Morning, right now.", "day", null));
 		rows.small(power("Night", "Nightfall, right now.", "night", null));
@@ -76,7 +75,7 @@ final class EveryoneScreen extends PowersScreen {
 			rows.small(power("Supply drop", "A chest with loot, right now.", "supplies", null));
 			rows.small(power("Monsters", "A wave of monsters, right now.", "wave", null));
 			rows.small(power("Swap places", "Everyone who's playing swaps places.", "swap", null));
-			rows.small(Button.builder(Component.literal("Surprise..."), b -> {
+			rows.small(Flat.builder(Component.literal("Surprise..."), b -> {
 				List<dev.matchpoint.Events.Event> choices = new java.util.ArrayList<>(dev.matchpoint.Events.ALL);
 				choices.add(0, new dev.matchpoint.Events.Event("random", "Surprise me", "Any of these, by chance.", true, null));
 				choices.removeIf(e -> !e.key().equals("random") && !MatchpointClient.state.events.contains(e.key()));
@@ -95,7 +94,7 @@ final class EveryoneScreen extends PowersScreen {
 		message.setValue(typed);
 		message.setResponder(text -> typed = text);
 		rows.cells(message, 3);
-		rows.small(Button.builder(Component.literal("Show"), b -> {
+		rows.small(Flat.builder(Component.literal("Show"), b -> {
 			MatchpointScreen.power("say", null, typed);
 			typed = "";
 			message.setValue("");

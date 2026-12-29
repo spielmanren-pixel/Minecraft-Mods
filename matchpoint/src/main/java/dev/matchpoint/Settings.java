@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** Everything the host can choose. Saved on the host's computer and sent along when they press Go. {@link Options} says how each choice looks. */
@@ -36,7 +37,8 @@ public class Settings {
 		ITEM_LIMIT("Item limit", "Everyone picks a set number of items. Starts once everyone is ready."),
 		LOADOUT("Loadouts", "No gathering. Everyone gets a loadout you made in the Items tab."),
 		KIT("Copy my kit", "No gathering. Everyone gets a copy of what you're carrying right now. Playing again uses the same kit, so reset first to change it."),
-		RANDOM("Random loot", "No gathering. Completely random: every allowed item is just as likely.");
+		RANDOM("Random loot", "No gathering. Completely random: every allowed item is just as likely."),
+		NOTHING("Only starter gear", "No gathering. Everyone fights with the starter gear, so you're in the fight right away.");
 
 		public final String label;
 		public final String help;
@@ -633,6 +635,28 @@ public class Settings {
 		}
 	}
 
+	/** How far a hit throws someone. */
+	public enum Knockback implements Named {
+		NONE("None", "Hits don't push at all."), LESS("Less", "About half."), NORMAL("Normal", null), MORE("More", "Every hit counts, near an edge."), HUGE("Huge", "People fly.");
+
+		public final String label, help;
+
+		Knockback(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
 	/** Who plays against whom in Bed Wars. */
 	public enum BedLineup implements Named {
 		FITS("Fits who's here", 0, 0), S2("1v1", 2, 1), S3("1v1v1", 3, 1), S4("1v1v1v1", 4, 1), S5("5 solo", 5, 1), S6("6 solo", 6, 1), S7("7 solo", 7, 1), S8("8 solo", 8, 1), S9("9 solo", 9, 1), S10("10 solo", 10, 1),
@@ -1157,6 +1181,29 @@ public class Settings {
 	public boolean rematch = true;
 	/** After a round, everyone sees its best moment again, in slow motion. */
 	public boolean highlights = true;
+	/** The ready-made game these settings came from, or nothing. */
+	public String game = "";
+	/** What was changed about every ready-made game, so each comes back the way it was left. */
+	public Map<String, JsonObject> tuned = new TreeMap<>();
+	/** The ready-made games on the first page. */
+	public Set<String> starred = new LinkedHashSet<>(Ready.FAVORITES);
+	public Knockback knockback = Knockback.NORMAL;
+	/** How hard swords and fists hit, in percent. */
+	public int meleePercent = 100;
+	/** How hard arrows hit, in percent. */
+	public int arrowPercent = 100;
+	/** An arrow to the head does half more. */
+	public boolean headshots = false;
+	/** How far away someone can be hit, in tenths of a block more than normal. */
+	public int reachMore = 0;
+	public boolean shields = true;
+	public boolean totems = true;
+	/** Seconds between two ender pearls, or 0 for the usual. */
+	public int pearlSeconds = 0;
+	/** Seconds between two golden apples, or 0 for none. */
+	public int appleSeconds = 0;
+	/** Golden hearts everyone starts every life with. */
+	public int goldenHearts = 0;
 	/** Modern fighting, or the one from 1.8.9. */
 	public Pvp combat = Pvp.FITS;
 	public BedLineup bedLineup = BedLineup.FITS;
@@ -1305,6 +1352,10 @@ public class Settings {
 		loadoutPicks.values().removeIf(Objects::isNull);
 		mayChange.values().removeIf(Objects::isNull);
 		mayStart.values().removeIf(Objects::isNull);
+		tuned.values().removeIf(Objects::isNull);
+		tuned.keySet().removeIf(k -> !k.isEmpty() && Ready.find(k) == null);
+		starred.removeIf(k -> k == null || Ready.find(k) == null);
+		if (Ready.find(game) == null) game = "";
 		if (teams == 1) teams = 0;
 		Options.clamp(this);
 		if (needsTimeLimit() && fightMinutes == 0) fightMinutes = goal.minutes > 0 ? goal.minutes : 5;
@@ -1382,6 +1433,7 @@ public class Settings {
 			case LOADOUT -> "loadouts";
 			case KIT -> "your kit";
 			case RANDOM -> "random loot";
+			case NOTHING -> "starter gear";
 		};
 		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "surprise goal" : goal.label.toLowerCase(java.util.Locale.ROOT);
 		String match = goal.together() ? "" : switch (matchMode) {

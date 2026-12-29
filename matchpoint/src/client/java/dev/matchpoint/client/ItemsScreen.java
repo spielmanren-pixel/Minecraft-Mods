@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -43,6 +42,7 @@ class ItemsScreen extends Screen {
 	protected void init() {
 		int wide = Math.min(CELL * 18 + 8, width - 16);
 		int left = (width - wide) / 2;
+		addRenderableWidget(new Look.Window(left - 8, 0, wide + 16, height - 2, 0, 30));
 		addRenderableWidget(new StringWidget(left, 6, wide, 10, title.copy().withStyle(ChatFormatting.YELLOW).append(Component.literal(help == null ? "" : "   " + help).withStyle(ChatFormatting.GRAY)), font));
 		int perRow = wide / CELL;
 		int rows = (Stacks.MOST + perRow - 1) / perRow;
@@ -51,7 +51,7 @@ class ItemsScreen extends Screen {
 		EditBox find = addRenderableWidget(new EditBox(font, left, y, wide - 64, 20, Component.literal("Search")));
 		find.setHint(Component.literal("Search...").withStyle(EditBox.SEARCH_HINT_STYLE));
 		find.setValue(search);
-		addRenderableWidget(Button.builder(Component.literal("Clear"), b -> {
+		addRenderableWidget(Flat.builder(Component.literal("Clear"), b -> {
 			chosen.clear();
 			changed();
 		}).bounds(left + wide - 60, y, 60, 20).build());
@@ -79,7 +79,7 @@ class ItemsScreen extends Screen {
 			search = text;
 			grid.filter(text, id -> true);
 		});
-		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
+		addRenderableWidget(Flat.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
 	}
 
 	private void add(ItemStack stack, int count) {

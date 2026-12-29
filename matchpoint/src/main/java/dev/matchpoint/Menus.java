@@ -82,6 +82,7 @@ public class Menus {
 	Menus(Game game, Path file) {
 		this.game = game;
 		this.file = file;
+		hub = new Hub(game, this);
 		sharedFile = file.resolveSibling("matchpoint-settings.json");
 		try {
 			if (Files.exists(sharedFile)) shared = Settings.fromJson(Files.readString(sharedFile));
@@ -99,15 +100,15 @@ public class Menus {
 
 	// Who may do what
 
-	private boolean mayChange(ServerPlayer player) {
+	boolean mayChange(ServerPlayer player) {
 		return game.mayControl(player) || shared != null && shared.mayChange(player.getStringUUID());
 	}
 
-	private boolean mayStart(ServerPlayer player) {
+	boolean mayStart(ServerPlayer player) {
 		return game.mayControl(player) || shared != null && shared.mayStart(player.getStringUUID());
 	}
 
-	private boolean mayStop(ServerPlayer player) {
+	boolean mayStop(ServerPlayer player) {
 		return game.mayControl(player) || mayStart(player) && shared.startersStop;
 	}
 
@@ -190,6 +191,7 @@ public class Menus {
 		previewing.remove(player.getUUID());
 		invited.remove(player.getUUID());
 		requests.remove(player.getUUID());
+		hub.forget(player);
 	}
 
 	/** What friends changed since the last time, for the owner's panel. Null when there's nothing. */
@@ -207,7 +209,7 @@ public class Menus {
 		return Settings.fromJson(all.toString());
 	}
 
-	private Settings settingsOf(ServerPlayer player) {
+	Settings settingsOf(ServerPlayer player) {
 		if (!hasOwn(player)) return shared;
 		JsonObject saved = own.get(player.getStringUUID());
 		Settings settings = saved == null ? shared.copy() : Settings.fromJson(saved.toString()).keepOwner(shared);
@@ -271,6 +273,42 @@ public class Menus {
 	/** Whoever's panel these settings come from, or null when they aren't here. */
 	private ServerPlayer owner() {
 		return syncedBy == null ? null : game.server.getPlayerList().getPlayer(syncedBy);
+	}
+
+	/** The first pages, made of pictures to click. */
+	final Hub hub;
+
+	boolean powers(ServerPlayer player) {
+		return game.mayControl(player) && !previewing.contains(player.getUUID());
+	}
+
+	boolean previews(ServerPlayer player) {
+		return previewing.contains(player.getUUID());
+	}
+
+	boolean asksFirst(ServerPlayer player) {
+		return shared.askFirst && !game.mayControl(player);
+	}
+
+	/** Changes something for someone who may, and keeps it. */
+	void change(ServerPlayer player, java.util.function.Consumer<Settings> how) {
+		if (shared == null || !mayChange(player)) return;
+		Settings before = settingsOf(player), after = before.copy();
+		after.loadouts = before.loadouts;
+		how.accept(after);
+		changed(player, before, after);
+	}
+
+	void replace(ServerPlayer player, Settings after) {
+		if (shared == null || !mayChange(player)) return;
+		Settings before = settingsOf(player);
+		after.loadouts = before.loadouts;
+		if (after != before) changed(player, before, after);
+	}
+
+	/** The same as a click on a button that goes there. */
+	void click(ServerPlayer player, String to) {
+		onClick(player, to(to));
 	}
 
 	/** The tabs this player has: the owner gets one more, unless they're looking at what friends see. */
@@ -445,12 +483,7 @@ public class Menus {
 				for (Twist twist : Twist.values()) if (!after.twists.contains(twist) && data.getBooleanOr("twist_" + twist.name(), false)) Twist.toggle(after.twists, twist);
 				String how = parts.length > 2 ? parts[2] : "";
 				if (how.equals("none")) after.twists.clear();
-				if (how.equals("random")) {
-					after.twists.clear();
-					List<Twist> all = new ArrayList<>(List.of(Twist.values()));
-					java.util.Collections.shuffle(all);
-					for (Twist twist : all) if (after.twists.size() < 3 && (twist.opposite() == null || !after.twists.contains(twist.opposite()))) after.twists.add(twist);
-				}
+				if (how.equals("random")) randomTwists(after);
 				changed(player, before, after);
 				Twist.Group next = how.equals("none") || how.equals("random") ? Twist.Group.MOVING : parts.length > 3 ? groupNamed(parts[3]) : null;
 				if (next != null) twists(player, p, next);
@@ -470,6 +503,14 @@ public class Menus {
 			}
 			default -> tab(player, p, message);
 		}
+	}
+
+	/** Three that go together. */
+	static void randomTwists(Settings settings) {
+		settings.twists.clear();
+		List<Twist> all = new ArrayList<>(List.of(Twist.values()));
+		java.util.Collections.shuffle(all);
+		for (Twist twist : all) if (settings.twists.size() < 3 && (twist.opposite() == null || !settings.twists.contains(twist.opposite()))) settings.twists.add(twist);
 	}
 
 	static int number(String text) {
@@ -621,7 +662,7 @@ public class Menus {
 		}
 	}
 
-	private static List<String> loadoutChoices(Settings settings) {
+	static List<String> loadoutChoices(Settings settings) {
 		List<String> choices = new ArrayList<>(settings.loadouts.stream().map(l -> l.id).toList());
 		if (choices.size() > 1) choices.addAll(List.of(Settings.RANDOM_LOADOUT, Settings.PLAYERS_CHOOSE));
 		return choices;
@@ -758,6 +799,7 @@ public class Menus {
 		// answer instead left people on a "waiting for the server" screen for seconds after Close.
 		CommonDialogData common = new CommonDialogData(name, Optional.empty(), true, pause, DialogAction.NONE, body, inputs);
 		Dialog dialog = new MultiActionDialog(common, actions, Optional.ofNullable(exit), columns);
+		if (player.containerMenu instanceof Chest) player.closeContainer();
 		player.openDialog(Holder.direct(dialog));
 	}
 
@@ -943,20 +985,10 @@ public class Menus {
 		if (game.canReset()) actions.add(action("Reset", "Puts everything back to how it was before the game.", save + "control:reset"));
 	}
 
-	/** Friends who can change settings see the first tab, the same as the owner. Others just the buttons they may use. */
+	/** The games to pick from. Whatever there is to say goes in chat, where it stays to read. */
 	private void main(ServerPlayer player, String message) {
-		if (mayChange(player)) {
-			tab(player, 0, message);
-			return;
-		}
-		Settings settings = settingsOf(player);
-		List<DialogBody> body = new ArrayList<>();
-		status(player, settings, body, message);
-		body.add(text("You can start games, but not change the settings.", ChatFormatting.GRAY));
-		List<ActionButton> actions = new ArrayList<>();
-		controls(player, "", actions);
-		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), YOU_HELP, BUTTON, "me"));
-		show(player, "Matchpoint", body, List.of(), actions, action("Close", null, "close"));
+		if (message != null) player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GRAY));
+		hub.open(player);
 	}
 
 	/** What friends can see of a section. Some things only make sense in the owner's panel. */
@@ -1013,12 +1045,14 @@ public class Menus {
 		// The owner without the mod gets the panel's Players and Everyone powers here.
 		if (previewing.contains(player.getUUID())) actions.add(action(Component.literal("Back to my own").withStyle(ChatFormatting.GOLD), "Your menu again, with the Owner tab.", BUTTON, save + "back"));
 		if (game.mayControl(player) && !previewing.contains(player.getUUID()) && p < Options.SHARED.size()) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Freeze, boost, watch, stop someone from building, change the weather and more.", BUTTON, save + "powers"));
+		actions.add(action(Component.literal("All games").withStyle(ChatFormatting.GREEN), "Back to the games to pick from.", BUTTON, save + "main"));
 		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), YOU_HELP, BUTTON, save + "me"));
 		actions.addAll(extras);
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this tab", "Puts every setting on this tab back to how it starts. Asks first.", save + "resettab:" + p));
 		controls(player, save, actions);
 		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "More settings can appear after this.", BUTTON, save + "tab:" + p));
+		body.add(text(page.about(), ChatFormatting.GRAY));
 		// The title says which tab this is, like the highlighted tab in the owner's panel.
 		show(player, "Matchpoint: " + page.title(), body, inputs, actions, action(inputs.isEmpty() ? "Done" : "Save and close", null, save + "close"));
 	}

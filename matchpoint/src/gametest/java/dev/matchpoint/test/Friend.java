@@ -35,6 +35,8 @@ final class Friend {
 	private final MinecraftServer server;
 	private final String name;
 	private MultiActionDialog dialog;
+	/** The name of the page of pictures they have open. */
+	private String page;
 	final List<String> chat = new ArrayList<>();
 
 	Friend(MinecraftServer server, String name) {
@@ -50,6 +52,7 @@ final class Friend {
 	Friend look() {
 		for (Object packet; (packet = CHANNELS.get(name).readOutbound()) != null; ) {
 			if (packet instanceof ClientboundSystemChatPacket message) chat.add(message.content().getString());
+			if (packet instanceof net.minecraft.network.protocol.game.ClientboundOpenScreenPacket open) page = open.getTitle().getString();
 			if (packet instanceof ClientboundShowDialogPacket show) {
 				// The real thing goes over the network, so it has to survive that.
 				var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
@@ -60,8 +63,13 @@ final class Friend {
 		return this;
 	}
 
+	/** The pictures on the page that's open: their names and what they say. Empty for the other kind of menu. */
+	private Map<Integer, String> pictures() {
+		return Peek.pictures(player());
+	}
+
 	boolean hasMenu() {
-		return dialog != null;
+		return dialog != null || !pictures().isEmpty();
 	}
 
 	void forget() {
@@ -70,7 +78,7 @@ final class Friend {
 	}
 
 	String title() {
-		return dialog.common().title().getString();
+		return pictures().isEmpty() ? dialog.common().title().getString() : page;
 	}
 
 	private Stream<ActionButton> buttons() {
@@ -78,6 +86,7 @@ final class Friend {
 	}
 
 	boolean shows(String button) {
+		if (!pictures().isEmpty()) return pictures().values().stream().anyMatch(p -> p.startsWith(button));
 		return buttons().anyMatch(b -> b.button().label().getString().startsWith(button));
 	}
 
@@ -86,7 +95,7 @@ final class Friend {
 	}
 
 	String says() {
-		return dialog.common().body().toString();
+		return pictures().isEmpty() ? dialog.common().body().toString() : String.join("\n", pictures().values());
 	}
 
 	/** Goes straight to a page, to check them all. */
@@ -97,6 +106,13 @@ final class Friend {
 
 	/** Clicks a button, sending what's filled in like the real screen does. */
 	void click(String button, Map<String, Tag> filled) {
+		Map<Integer, String> pictures = pictures();
+		if (!pictures.isEmpty()) {
+			int slot = pictures.entrySet().stream().filter(p -> p.getValue().startsWith(button)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new AssertionError("No " + button + " in " + pictures.values()));
+			player().containerMenu.clicked(slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player());
+			look();
+			return;
+		}
 		ActionButton found = buttons().filter(b -> b.button().label().getString().startsWith(button)).findFirst().orElseThrow(() -> new AssertionError("No " + button + " in " + buttons().map(b -> b.button().label().getString()).toList()));
 		CustomAll action = (CustomAll) found.action().orElseThrow();
 		CompoundTag data = action.additions().orElseGet(CompoundTag::new).copy();

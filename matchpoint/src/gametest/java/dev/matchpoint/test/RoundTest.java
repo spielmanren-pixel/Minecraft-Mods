@@ -88,14 +88,14 @@ public class RoundTest implements FabricClientGameTest {
 	private static void buttons(ClientGameTestContext context, TestServerContext server) {
 		context.setScreen(() -> new MatchpointScreen(null));
 		context.waitTicks(3);
-		context.clickScreenButton("Go!");
+		click(context, "Go!");
 		waitFor(server, Phase.GATHER, 40);
 		// Starting closes any open menu. Creative mode is sent after that, so once it arrives the panel stays open.
 		context.waitFor(c -> c.gameMode.getPlayerMode() == GameType.CREATIVE);
 		context.setScreen(() -> new MatchpointScreen(null));
 		context.waitTicks(25);
 		context.takeScreenshot("panel-during-round");
-		context.clickScreenButton("Reset");
+		click(context, "Reset");
 		context.waitTicks(3);
 		context.takeScreenshot("reset-question");
 		context.clickScreenButton("Reset world");

@@ -5,7 +5,6 @@ import dev.matchpoint.State;
 import dev.matchpoint.Trolls;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -39,7 +38,7 @@ final class TrollScreen extends PowersScreen {
 		for (Sneaky.Troll troll : Sneaky.ALL) {
 			boolean on = !who.isEmpty() && who.stream().allMatch(p -> p.sneaky.contains(troll.key()));
 			Component label = Component.literal(troll.name() + ": ").append(Component.literal(on ? "On" : "Off").withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-			rows.half(Button.builder(label, b -> MatchpointScreen.power("sneaky", player, troll.key())).width(HALF).tooltip(MatchpointScreen.tooltip(troll.help())).build());
+			rows.half(Flat.builder(label, b -> MatchpointScreen.power("sneaky", player, troll.key())).width(HALF).tooltip(MatchpointScreen.tooltip(troll.help())).build());
 		}
 		for (String group : Trolls.GROUPS) {
 			rows.label(group + ": right away");

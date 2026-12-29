@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
@@ -15,7 +14,7 @@ import net.minecraft.network.chat.Component;
 final class Sure {
 	private static final long WAIT = 4000;
 
-	private record Asking(Button button, Component label, long until) {
+	private record Asking(Flat button, Component label, long until) {
 	}
 
 	private static final List<Asking> ASKING = new ArrayList<>();
@@ -23,9 +22,9 @@ final class Sure {
 	private Sure() {
 	}
 
-	static Button button(String label, String help, int width, Runnable action) {
+	static Flat button(String label, String help, int width, Runnable action) {
 		Component name = Component.literal(label);
-		return Button.builder(name, b -> {
+		return Flat.builder(name, b -> {
 			boolean asked = ASKING.removeIf(a -> a.button == b && System.currentTimeMillis() < a.until);
 			b.setMessage(name);
 			if (asked) {

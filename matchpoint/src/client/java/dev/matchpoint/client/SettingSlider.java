@@ -1,16 +1,17 @@
 package dev.matchpoint.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
-import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
-/** A slider that stops at chosen numbers, so it can be exact at one end and still reach far. Right-click to type a number. */
-class SettingSlider extends AbstractSliderButton {
+/**
+ * A number, with a bar to drag. It stops at chosen numbers, so it can be exact at one end and still reach far.
+ * Right-click to type any other number.
+ */
+final class SettingSlider extends Cell {
 	private final List<Integer> stops;
 	private final IntFunction<String> text;
 	private final IntConsumer onChange;
@@ -18,17 +19,28 @@ class SettingSlider extends AbstractSliderButton {
 	/** A typed number can lie between two stops. */
 	private int now;
 	/** How it starts, for a middle click. */
-	private Integer normal;
+	private final int normal;
+	private boolean dragging;
 
-	SettingSlider(int width, List<Integer> stops, int now, IntFunction<String> text, IntConsumer onChange, Runnable onType) {
-		super(0, 0, width, 20, Component.empty(), 0);
+	SettingSlider(String label, String icon, int width, List<Integer> stops, int now, int normal, IntFunction<String> text, IntConsumer onChange, Runnable onType) {
+		super(label, icon, width);
 		this.stops = stops;
 		this.text = text;
 		this.onChange = onChange;
 		this.onType = onType;
 		this.now = now;
-		value = at(nearest());
-		updateMessage();
+		this.normal = normal;
+		show();
+	}
+
+	private void show() {
+		changed = now != normal;
+		rename();
+	}
+
+	@Override
+	String value() {
+		return text.apply(now);
 	}
 
 	private int nearest() {
@@ -37,52 +49,65 @@ class SettingSlider extends AbstractSliderButton {
 		return best;
 	}
 
-	private double at(int stop) {
-		return stops.size() < 2 ? 0 : (double) stop / (stops.size() - 1);
-	}
-
-	@Override
-	protected void updateMessage() {
-		setMessage(Component.literal(text.apply(now)));
-	}
-
-	@Override
-	protected void applyValue() {
-		int chosen = stops.get((int) Math.round(value * (stops.size() - 1)));
-		if (chosen == now) return;
-		now = chosen;
+	private void set(int value) {
+		if (value == now) return;
+		now = value;
+		show();
 		onChange.accept(now);
+	}
+
+	private void follow(double x) {
+		double at = Math.clamp((x - left()) / Math.max(1, getRight() - 7 - left()), 0, 1);
+		set(stops.get((int) Math.round(at * (stops.size() - 1))));
+	}
+
+	@Override
+	void press(int button) {
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (!super.mouseClicked(event, doubleClick)) return false;
+		if (event.button() == MIDDLE) set(normal);
+		else if (event.button() == RIGHT) onType.run();
+		else {
+			dragging = true;
+			follow(event.x());
+		}
+		return true;
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (!dragging) return false;
+		follow(event.x());
+		return true;
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		boolean was = dragging;
+		dragging = false;
+		return was;
 	}
 
 	/** One key press is one stop. */
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (!canChangeValue || !event.isLeft() && !event.isRight()) return super.keyPressed(event);
-		setValue(at(Math.clamp(nearest() + (event.isLeft() ? -1 : 1), 0, stops.size() - 1)));
+		if (!active || !event.isLeft() && !event.isRight()) return false;
+		set(stops.get(Math.clamp(nearest() + (event.isLeft() ? -1 : 1), 0, stops.size() - 1)));
 		return true;
 	}
 
-	SettingSlider normal(int value) {
-		normal = value;
-		return this;
-	}
-
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		// A middle click puts it back to how it starts.
-		if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE && normal != null && active && visible && isMouseOver(event.x(), event.y())) {
-			if (now != normal) {
-				now = normal;
-				value = at(nearest());
-				updateMessage();
-				onChange.accept(now);
-			}
-			return true;
-		}
-		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && active && visible && isMouseOver(event.x(), event.y())) {
-			onType.run();
-			return true;
-		}
-		return super.mouseClicked(event, doubleClick);
+	void paint(GuiGraphicsExtractor g, float over) {
+		frame(g, dragging ? 1 : over);
+		int x = left(), right = getRight() - 7;
+		Look.text(g, label, x, getY() + 4, right - x, active ? Look.QUIET : Look.FAINT);
+		Look.text(g, value(), x, getY() + 13, right - x, !active ? Look.QUIET : changed ? Look.ACCENT : Look.TEXT);
+		int y = getY() + height - 5, at = stops.size() < 2 ? 0 : Math.round((right - x) * (float) nearest() / (stops.size() - 1));
+		g.fill(x, y, right, y + 2, 0xFF36435B);
+		g.fill(x, y, x + at, y + 2, active ? Look.ACCENT : 0xFF5B7288);
+		if (active) g.fill(x + at - 1, y - 1 - Math.round(over), x + at + 1, y + 3, Look.TEXT);
 	}
 }

@@ -6,7 +6,6 @@ import dev.matchpoint.Settings;
 import dev.matchpoint.State;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /** Everything the owner can do to one player, in small groups. */
@@ -31,9 +30,9 @@ final class PlayerScreen extends PowersScreen {
 		for (int i = 0; i < all.size(); i++) if (all.get(i).id().equals(id)) at = i;
 		if (all.size() < 2 || at < 0 || width < 420) return;
 		State.PlayerInfo before = all.get((at - 1 + all.size()) % all.size()), after = all.get((at + 1) % all.size());
-		addRenderableWidget(Button.builder(Component.literal("< " + before.name()), b -> minecraft.gui.setScreen(new PlayerScreen(parent, before)))
+		addRenderableWidget(Flat.builder(Component.literal("< " + before.name()), b -> minecraft.gui.setScreen(new PlayerScreen(parent, before)))
 			.bounds(width / 2 - 79 - 154, height - 26, 75, 20).tooltip(MatchpointScreen.tooltip(before.name())).build());
-		addRenderableWidget(Button.builder(Component.literal(after.name() + " >"), b -> minecraft.gui.setScreen(new PlayerScreen(parent, after)))
+		addRenderableWidget(Flat.builder(Component.literal(after.name() + " >"), b -> minecraft.gui.setScreen(new PlayerScreen(parent, after)))
 			.bounds(width / 2 - 79 - 75, height - 26, 75, 20).tooltip(MatchpointScreen.tooltip(after.name())).build());
 	}
 
@@ -98,13 +97,13 @@ final class PlayerScreen extends PowersScreen {
 		for (int i = 0; i < BOOSTS.size(); i++) rows.half(boost(i, p.boosts.contains(BOOSTS.get(i)), id, me ? "you" : "them"));
 
 		rows.label("Just for fun");
-		if (!me) rows.half(net.minecraft.client.gui.components.Button.builder(Component.literal("Troll them...").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), b -> minecraft.gui.setScreen(new TrollScreen(parent, this, id, name)))
+		if (!me) rows.half(Flat.builder(Component.literal("Troll them...").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), b -> minecraft.gui.setScreen(new TrollScreen(parent, this, id, name)))
 			.width(HALF).tooltip(MatchpointScreen.tooltip("Jumpscares, fake creepers, glass cages, chicken rain and more. All harmless.")).build());
 		rows.small(power("Launch", "Up into the air, and gently back down.", "launch", id));
 		rows.small(power("Lightning", "A harmless bolt right where they stand.", "lightning", id));
 		rows.small(power(p.glowing ? "Stop glowing" : "Glow", "An outline everyone can see through walls.", "glow", id));
 		String next = p.size == 0 ? "giant" : p.size > 0 ? "tiny" : "normal";
-		rows.half(Button.builder(Component.literal("Size: " + SIZES.get(p.size + 1)), b -> MatchpointScreen.power("size", id, next)).width(HALF)
+		rows.half(Flat.builder(Component.literal("Size: " + SIZES.get(p.size + 1)), b -> MatchpointScreen.power("size", id, next)).width(HALF)
 			.tooltip(MatchpointScreen.tooltip("Click for the next size: tiny, normal or giant. It stays until you change it back.")).build());
 
 		if (!me) {
@@ -125,7 +124,7 @@ final class PlayerScreen extends PowersScreen {
 			rows.label("Give them");
 			rows.small(power("What I hold", "A copy of the item in your hand.", "givehand", id));
 			for (dev.matchpoint.Loadout gear : Loadouts.MINE.all().subList(0, Math.min(3, Loadouts.MINE.all().size()))) {
-				rows.small(Button.builder(Component.literal(font.plainSubstrByWidth(gear.name, SMALL - 8)), b -> MatchpointScreen.power("givegear", id, dev.matchpoint.Settings.GSON.toJson(gear)))
+				rows.small(Flat.builder(Component.literal(font.plainSubstrByWidth(gear.name, SMALL - 8)), b -> MatchpointScreen.power("givegear", id, dev.matchpoint.Settings.GSON.toJson(gear)))
 					.width(SMALL).tooltip(MatchpointScreen.tooltip("Gives them your gear " + gear.name + ":\n" + GearScreen.contents(gear))).build());
 			}
 		}
@@ -138,7 +137,7 @@ final class PlayerScreen extends PowersScreen {
 			message.setValue(typed);
 			message.setResponder(text -> typed = text);
 			rows.cells(message, 3);
-			rows.small(Button.builder(Component.literal("Send"), b -> {
+			rows.small(Flat.builder(Component.literal("Send"), b -> {
 				MatchpointScreen.power("tell", id, typed);
 				typed = "";
 				message.setValue("");
