@@ -116,6 +116,7 @@ public class MatchpointScreen extends Screen {
 		addRenderableWidget(tabBar);
 
 		status = addRenderableWidget(new StringWidget(0, height - FOOTER + 6, width, 9, Component.empty(), font));
+		statusTip = "";
 		int buttonWidth = 72;
 		int x = width / 2 - (buttonWidth * 4 + 12) / 2;
 		int y = height - 26;
@@ -1064,6 +1065,9 @@ public class MatchpointScreen extends Screen {
 		minecraft.gui.setScreen(null);
 	}
 
+	/** What the status line's tooltip says, so it's only replaced when it changes. */
+	private String statusTip = "";
+
 	private void updateFooter() {
 		if (go == null) return;
 		State state = MatchpointClient.state;
@@ -1097,6 +1101,12 @@ public class MatchpointScreen extends Screen {
 		if (ticks - undoneAt < 40) text = "Undid your last change";
 		Component message = Component.literal(text).withStyle(ticks - undoneAt < 40 ? ChatFormatting.YELLOW : ChatFormatting.GRAY);
 		status.setMessage(message);
+		// The line can be cut off on a small window, so hovering shows all of it.
+		String tip = state.phase == Phase.IDLE ? "Go! would start: " + summary() : text;
+		if (!tip.equals(statusTip)) {
+			statusTip = tip;
+			status.setTooltip(tooltip(tip));
+		}
 		status.setWidth(font.width(message));
 		status.setX((width - font.width(message)) / 2);
 	}
