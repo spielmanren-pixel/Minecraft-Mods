@@ -720,7 +720,8 @@ public class Game {
 		if (on == null) return "Nobody called " + name + " is playing.";
 		UUID before = bets.put(player.getUUID(), on.id);
 		if (on.id.equals(before)) return null;
-		broadcast(Component.literal(player.getPlainTextName() + (on.id.equals(player.getUUID()) ? " bets on themselves" : " bets on " + on.name)).withStyle(ChatFormatting.GRAY));
+		long backing = bets.values().stream().filter(on.id::equals).count();
+		broadcast(Component.literal(player.getPlainTextName() + (on.id.equals(player.getUUID()) ? " bets on themselves" : " bets on " + on.name) + (backing > 1 ? "  (" + backing + " bets on " + on.name + ")" : "")).withStyle(ChatFormatting.GRAY));
 		ServerPlayer backed = player(on);
 		if (backed != null && backed != player) flash(backed, Component.literal(player.getPlainTextName() + " is counting on you!").withStyle(ChatFormatting.LIGHT_PURPLE));
 		return null;
