@@ -2317,7 +2317,7 @@ public class Game {
 	}
 
 	/** Armor picked up goes on by itself when that slot is empty. */
-	private static void putOnArmor(ServerPlayer p) {
+	private void putOnArmor(ServerPlayer p) {
 		net.minecraft.world.entity.player.Inventory inventory = p.getInventory();
 		for (int i = 0; i < 36; i++) {
 			ItemStack stack = inventory.getItem(i);
