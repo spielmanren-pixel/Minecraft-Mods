@@ -58,6 +58,7 @@ final class MapBuilder {
 			case TOWN -> town();
 			case MUSHROOMS -> mushrooms();
 			case VOLCANO -> volcano();
+			case CHERRY_GROVE -> cherryGrove();
 			case MY_WORLD, RANDOM, VOTE -> throw new IllegalArgumentException(map + " has nothing to build");
 		}
 		this.placing = plan.long2ObjectEntrySet().fastIterator();
@@ -352,6 +353,29 @@ final class MapBuilder {
 		scatter(150, 3, 6 + top, radius, p -> pillar(p, Blocks.POLISHED_BASALT, 3 + random.nextInt(4)));
 		startPads(2, Blocks.POLISHED_BLACKSTONE);
 		wall(-4, 9, r -> r.nextInt(5) == 0 ? Blocks.MAGMA_BLOCK : Blocks.BLACKSTONE);
+	}
+
+	/** Soft hills, cherry trees to hide under, a pond, and a raised stone shrine in the middle worth holding. */
+	private void cherryGrove() {
+		floor(3, (dx, dz, d) -> pick(Blocks.GRASS_BLOCK, Blocks.GRASS_BLOCK, Blocks.GRASS_BLOCK, Blocks.MOSS_BLOCK), Blocks.DIRT);
+		pool(random.nextDouble() * Math.TAU, radius * 0.5, Math.max(2, radius / 12));
+		// The shrine: two steps up, lanterns on its corners.
+		disc(5, (dx, dz, d) -> {
+			clearAbove(dx, dz);
+			int height = d <= 3.5 ? 2 : 1;
+			for (int y = -4; y < height; y++) set(dx, y, dz, Blocks.STONE_BRICKS);
+			set(dx, height - 1, dz, d < 1 ? Blocks.CHISELED_STONE_BRICKS : d <= 3.5 ? Blocks.POLISHED_ANDESITE : Blocks.MOSSY_STONE_BRICKS);
+		});
+		for (int x : new int[] {-3, 3}) for (int z : new int[] {-3, 3}) {
+			BlockPos post = center.offset(x, 2, z);
+			pillar(post, Blocks.STONE_BRICK_WALL, 2);
+			set(post.above(2), Blocks.LANTERN);
+		}
+		scatter(55, 3, 9, radius, p -> tree(p, Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES, 5 + random.nextInt(3), 3));
+		scatter(140, 3, 9, radius, p -> boulder(p, Blocks.MOSSY_COBBLESTONE));
+		scatter(5, 1, 6, radius, p -> set(p, Blocks.PINK_PETALS));
+		startPads(1, Blocks.MOSS_BLOCK);
+		wall(-4, 8, r -> pick(Blocks.MOSSY_STONE_BRICKS, Blocks.STONE_BRICKS, Blocks.STONE_BRICKS));
 	}
 
 	// Ground and walls

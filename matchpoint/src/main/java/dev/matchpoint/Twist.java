@@ -30,6 +30,8 @@ public enum Twist implements Settings.Named {
 	FIRE(Group.FIGHTING, "Fire fists", "Hits set people on fire.", seconds("Burns for", 1, 30, 4)),
 	FROST(Group.FIGHTING, "Frostbite", "Hits slow people down.", seconds("Slow for", 1, 30, 3)),
 	GLASS(Group.FIGHTING, "Glass hearts", "Everyone has almost no health.", new Power("Hearts", 1, 5, 1, 1, v -> "" + v)),
+	HEART_STEAL(Group.FIGHTING, "Heart steal", "Every kill gives you more hearts, until you die.", new Power("Hearts per kill", 1, 5, 1, 1, v -> "" + v)),
+	LAST_STAND(Group.FIGHTING, "Last stand", "Drop to your last heart and you get a burst of strength and speed, once a life.", seconds("Lasts", 2, 20, 6)),
 
 	GHOSTS(Group.HIDING, "Ghosts", "Sneak to turn invisible. Armor and held items still show.", null),
 	BLACKOUT(Group.HIDING, "Blackout", "Darkness closes in on everyone.", null),
@@ -43,7 +45,8 @@ public enum Twist implements Settings.Named {
 	LUCKY(Group.CLOCK, "Lucky dip", "Everyone gets a random item.", seconds("Every", 5, 300, 30)),
 	ROULETTE(Group.CLOCK, "Potion roulette", "Everyone gets a random effect, good or bad.", seconds("Every", 5, 300, 30)),
 	FLOATY(Group.CLOCK, "Lift-off", "Everyone suddenly floats up for a moment.", seconds("Every", 5, 300, 40)),
-	REGEN(Group.CLOCK, "Fast healing", "Everyone keeps getting hearts back.", seconds("A heart every", 1, 30, 3));
+	REGEN(Group.CLOCK, "Fast healing", "Everyone keeps getting hearts back.", seconds("A heart every", 1, 30, 3)),
+	RADAR(Group.CLOCK, "Radar", "Every so often everyone lights up through walls for a moment. Nowhere to hide for long.", seconds("Every", 5, 120, 20));
 
 	public enum Group {
 		MOVING("Moving"), SIZE("Size"), FIGHTING("Fighting"), HIDING("Hiding"), SKY("From the sky"), CLOCK("Every so often");

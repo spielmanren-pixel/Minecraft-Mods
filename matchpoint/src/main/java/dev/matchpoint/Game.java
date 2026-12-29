@@ -2112,7 +2112,10 @@ public class Game {
 					+ (matchRunning ? "  -  " + match.scoreText(match.score(matchKey(c))) + " so far" : "")).withStyle(ChatFormatting.GRAY)));
 		}
 		if (phase == Phase.FIGHT && clock > 0) broadcast(Component.literal("Round time " + clockText(clock) + "  ").withStyle(ChatFormatting.DARK_GRAY)
-			.append(Component.literal("[Everyone's stats]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp round")))));
+			.append(Component.literal("[Everyone's stats]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp round"))))
+			.append(Component.literal("  "))
+			.append(Component.literal("[Say gg]").withStyle(st -> st.withColor(ChatFormatting.GOLD).withClickEvent(new ClickEvent.RunCommand("/mp gg")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Tells everyone: good game."))))));
+		saidGg.clear();
 		if (order.size() < 2) return;
 		// Everyone hears how their own round went, and where they ended up, also below the top eight.
 		// Sides make places meaningless, so places only when everyone plays for themselves.
@@ -2238,6 +2241,12 @@ public class Game {
 					if (mine != null) p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(mine).withStyle(mine.equals("You won!") ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
 					// A sound of their own on top: bright for winners, a soft low note for everyone else who played.
 					if (mine != null) soundFor(p, mine.equals("You won!") ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_BASS.value(), mine.equals("You won!") ? 1.2f : 0.7f);
+					// Winners get a shower of sparks around them that everyone can see.
+					if ("You won!".equals(mine) && p.isAlive()) {
+						p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1.2, p.getZ(), 60, 0.6, 0.8, 0.6, 0.4);
+						p.level().sendParticles(ParticleTypes.FIREWORK, p.getX(), p.getY() + 2.5, p.getZ(), 40, 0.8, 0.8, 0.8, 0.15);
+						soundFor(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1);
+					}
 				}
 			}
 			roundEnd.clear();
@@ -2377,6 +2386,7 @@ public class Game {
 		dropsAt.clear();
 		setPaused(false);
 		goals.end();
+		twists.end();
 		owner.end();
 		builder = null;
 		bar.setVisible(nextRoundIn > 0);
@@ -2479,6 +2489,8 @@ public class Game {
 		c.diedAt = player.position();
 		c.deaths++;
 		replays.knockedOut();
+		// A small puff of soul flames where they fell, so everyone nearby sees it happen.
+		player.level().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1, player.getZ(), 24, 0.3, 0.5, 0.3, 0.04);
 		c.backAt = 0;
 		boolean wasJuggernaut = c.id.equals(juggernaut);
 		if (wasJuggernaut) juggernaut = null;
@@ -3358,9 +3370,11 @@ public class Game {
 		new String[] {"/matchpoint how", "how this round's goal works"},
 		new String[] {"/mp round", "everyone's kills and damage so far"},
 		new String[] {"/mp who", "everyone here and how they're doing"},
+		new String[] {"/mp twists", "this round's twists and what they do"},
 		new String[] {"/mp stats <name>", "someone's results in this world"},
 		new String[] {"/mp sameitems", "while gathering: what you took last round, back in your inventory"},
 		new String[] {"/mp sitout", "watch the next games instead of playing, until you type it again"},
+		new String[] {"/mp gg", "say good game to everyone, once a round"},
 		new String[] {"/mp powers <name>", "owner: your powers, or straight to one player's page"},
 		new String[] {"/mp join", "ask the owner to let you play in this round"},
 		new String[] {"/mp go", "owner: start, or stop, pause, more, skip"},
@@ -3382,6 +3396,20 @@ public class Game {
 	}
 
 	/** For /mp round: how everyone is doing in this round so far. */
+	public void tellTwists(ServerPlayer player) {
+		twists.tell(player);
+	}
+
+	/** Who said gg since the last round ended, so the button can't be spammed. */
+	private final Set<UUID> saidGg = new HashSet<>();
+
+	/** For /mp gg: a good game to everyone, once a round. */
+	public String sayGg(ServerPlayer player) {
+		if (!saidGg.add(player.getUUID())) return "You already said gg this round.";
+		broadcast(Component.literal(player.getPlainTextName()).withStyle(ChatFormatting.GOLD).append(Component.literal(": gg!").withStyle(ChatFormatting.YELLOW)));
+		return null;
+	}
+
 	/** Where each gatherer stood and since when, to notice someone who stepped away. */
 	private final Map<UUID, long[]> stillAt = new HashMap<>();
 	private final Set<UUID> awayNoted = new HashSet<>();

@@ -13,11 +13,12 @@ public enum ArenaMap implements Settings.Named {
 	TOWN("Town", "Houses with two floors around a square. Fight room to room, or shoot from the windows.", 0.75),
 	MUSHROOMS("Mushrooms", "Climb giant mushrooms and jump down. Slime pads break your fall.", 0.7),
 	VOLCANO("Volcano", "A steep climb to a crater full of lava. Whoever holds the top sees everyone.", 0.8),
+	CHERRY_GROVE("Cherry Grove", "Rolling hills under pink cherry trees, with a pond and a shrine on the middle. Hide in the blossom, then fight for the shrine.", 0.72),
 	VOTE("Players vote", "Everyone votes in chat between a few random maps.", 0),
 	RANDOM("Surprise me", "A different built map every round.", 0);
 
 	/** The maps that get built in the sky. */
-	static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO);
+	static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE);
 
 	public final String label;
 	public final String description;

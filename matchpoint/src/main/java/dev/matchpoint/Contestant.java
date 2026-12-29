@@ -15,6 +15,8 @@ final class Contestant {
 	int team = -1;
 	int lives;
 	int kills;
+	/** Hearts taken with the heart steal twist this life. */
+	int stolenHearts;
 	int streak;
 	/** Tick they were knocked out, or -1 while still in. */
 	int outAt = -1;

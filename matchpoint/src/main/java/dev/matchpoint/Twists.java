@@ -69,6 +69,15 @@ class Twists {
 		last = surprises;
 	}
 
+	/** For /mp twists: what's on this round, and what each one does. */
+	void tell(ServerPlayer player) {
+		if (active.isEmpty()) {
+			player.sendSystemMessage(Component.literal(game.phase().running() ? "No twists this round." : "No round is on. The panel's Twists button picks them.").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+		for (Twist twist : active) player.sendSystemMessage(Component.literal(twist.label + ": ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(twist.description).withStyle(ChatFormatting.GRAY)));
+	}
+
 	boolean on(Twist twist) {
 		return active.contains(twist);
 	}
@@ -100,8 +109,18 @@ class Twists {
 		return Matchpoint.id("twist_" + twist.name().toLowerCase(java.util.Locale.ROOT));
 	}
 
+	/** Who already used their last stand this life. */
+	private final Set<java.util.UUID> stood = new java.util.HashSet<>();
+	/** The round is over. */
+	void end() {
+		stood.clear();
+	}
+
 	void prepare(Contestant c, ServerPlayer player) {
 		c.grown = 0;
+		c.stolenHearts = 0;
+		Game.setModifier(player, Attributes.MAX_HEALTH, id(Twist.HEART_STEAL), 0, AttributeModifier.Operation.ADD_VALUE);
+		stood.remove(player.getUUID());
 		for (Twist twist : active) {
 			for (Twist.Change change : twist.changes) Game.setModifier(player, change.attribute(), id(twist), change.amount(power(twist)), change.operation());
 		}
@@ -114,12 +133,20 @@ class Twists {
 		}
 		for (var attribute : List.of(Attributes.SCALE, Attributes.ATTACK_DAMAGE)) Game.setModifier(player, attribute, id(Twist.SNOWBALL), 0, AttributeModifier.Operation.ADD_VALUE);
 		Game.setModifier(player, Attributes.ATTACK_DAMAGE, id(Twist.RAGE), 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(player, Attributes.MAX_HEALTH, id(Twist.HEART_STEAL), 0, AttributeModifier.Operation.ADD_VALUE);
 		player.removeEffect(MobEffects.DARKNESS);
 	}
 
 	// When something happens
 
 	void onKill(Contestant c, ServerPlayer killer) {
+		if (on(Twist.HEART_STEAL) && c.stolenHearts < 20) {
+			int more = Math.min(power(Twist.HEART_STEAL), 20 - c.stolenHearts);
+			c.stolenHearts += more;
+			Game.setModifier(killer, Attributes.MAX_HEALTH, id(Twist.HEART_STEAL), c.stolenHearts * 2, AttributeModifier.Operation.ADD_VALUE);
+			killer.heal(more * 2);
+			game.flash(killer, Component.literal("+" + more + (more == 1 ? " heart" : " hearts") + " (" + c.stolenHearts + " stolen)").withStyle(ChatFormatting.RED));
+		}
 		if (!on(Twist.SNOWBALL)) return;
 		c.grown++;
 		double more = Math.min(4, c.grown * power(Twist.SNOWBALL) / 100.0);
@@ -206,6 +233,21 @@ class Twists {
 			game.title(Component.empty(), Component.literal("Lift-off!").withStyle(ChatFormatting.LIGHT_PURPLE), 20);
 		}
 		if (due(Twist.REGEN)) game.eachFighter((c, p) -> p.heal(2));
+		if (on(Twist.LAST_STAND) && game.clock % 2 == 0) game.eachFighter((c, p) -> {
+			if (p.getHealth() > 2 || p.getHealth() <= 0 || !stood.add(p.getUUID())) return;
+			int ticks = power(Twist.LAST_STAND) * 20;
+			p.addEffect(new MobEffectInstance(MobEffects.STRENGTH, ticks, 1));
+			p.addEffect(new MobEffectInstance(MobEffects.SPEED, ticks, 1));
+			p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, ticks, 0));
+			game.flash(p, Component.literal("Last stand!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+			Game.soundFor(p, SoundEvents.TOTEM_USE, 1.3f);
+			p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 30, 0.4, 0.6, 0.4, 0.3);
+		});
+		if (due(Twist.RADAR)) {
+			game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false)));
+			game.title(Component.empty(), Component.literal("Ping!").withStyle(ChatFormatting.AQUA), 15);
+			game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 2);
+		}
 	}
 
 	private static Vec3 above(ServerPlayer player, RandomSource random, int spread, int height) {

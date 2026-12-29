@@ -155,6 +155,8 @@ These work without the mod.
 | `/mp stats <name>` | Someone's results in this world |
 | `/mp sameitems` | While gathering: what you took last round, back in your inventory |
 | `/mp sitout` | Watch the next games instead of playing, until you type it again |
+| `/mp gg` | Say good game to everyone, once a round |
+| `/mp twists` | This round's twists and what they do |
 | `/mp join` | Asks the owner to let you play in the round that's going on |
 | `/mp go`, `stop`, `pause`, `more`, `skip` | For the owner: the panel's buttons, typed |
 | `/mp powers <name>` | For the owner: your powers, or straight to one player's page. `/mp who` has a **[Powers]** button beside each name for you |
@@ -183,6 +185,7 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 | Town | Two-floor houses around a square. Room to room, or shoot from windows |
 | Mushrooms | Climb giant mushrooms, jump down onto slime |
 | Volcano | A steep climb to a crater full of lava |
+| Cherry Grove | Rolling hills under cherry trees, a pond, and a shrine in the middle worth holding |
 | Players vote | Everyone votes between a few random maps |
 | Surprise me | A different one of these every round |
 
@@ -232,6 +235,17 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - The bar between rounds shows who leads the match so far.
 - Stepped away? Someone who hasn't moved for a minute while everyone gathers gets a "Still there?" title and a bell, and the owner gets a **[Sit them out]** button (`/mp sitout <name>`), so one missing player doesn't hold the game up.
 - The **Go!** button's hover says how many players it starts with, and the settings it uses.
+
+### New in 3.5
+
+- New map, **Cherry Grove**: soft hills under pink cherry trees, a pond, and a raised stone shrine in the middle that's worth holding.
+- New twists:
+  - **Heart steal**: every kill gives you more hearts (1 to 5 a kill, up to 20 extra), until you die.
+  - **Last stand**: drop to your last heart and you get a burst of strength, speed and protection, once a life.
+  - **Radar**: every so often (20 seconds unless you change it) everyone glows through walls for 3 seconds, with a ping.
+- Winners get a shower of sparks and a firework bang at the end of a round, and a puff of soul flames marks where someone falls.
+- **[Say gg]** after each round (or `/mp gg`) tells everyone good game, once a round.
+- `/mp twists` lists this round's twists and what they do.
 - Leaving in the middle of a fight gives the kill to whoever hurt you last, in the 10 seconds before.
 - `/watch best`, or **[Leader]** in chat and **Watch the leader** on your page, follows whoever has the most kills.
 - The panel's status line, the menu without the mod and your own page show how the round stands: time left, how many are ready or still in, or when the next round starts.
