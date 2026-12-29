@@ -2855,6 +2855,9 @@ public class Game {
 	}
 
 	/** For /mp join: someone watching asks to play in this round. The owner lets them in with a click. */
+	/** When each player last asked to join, so asking doesn't flood the owner's chat. */
+	private final Map<UUID, Integer> askedToJoin = new HashMap<>();
+
 	public String askToJoin(ServerPlayer player) {
 		if (!canPutIn(player)) return "You can ask to join while a round is being fought and you're not in it.";
 		if (settings.spectators.contains(player.getStringUUID())) return "The owner has you down as watching this game.";
@@ -2868,6 +2871,10 @@ public class Game {
 		}
 		List<ServerPlayer> owners = server.getPlayerList().getPlayers().stream().filter(this::mayControl).toList();
 		if (owners.isEmpty()) return "The owner isn't here to let you in.";
+		// Asking again right away would only fill the owner's chat.
+		Integer asked = askedToJoin.get(player.getUUID());
+		if (asked != null && server.getTickCount() - asked < 300) return "You asked a moment ago. The owner has a button to let you in.";
+		askedToJoin.put(player.getUUID(), server.getTickCount());
 		String name = player.getPlainTextName();
 		for (ServerPlayer o : owners) o.sendSystemMessage(Component.literal(name + " wants to join this round. ").withStyle(ChatFormatting.AQUA)
 			.append(Component.literal("[Let them in]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/mp putin " + name)))));
@@ -3020,7 +3027,9 @@ public class Game {
 				player.setGameMode(GameType.SPECTATOR);
 				if (settings.lateJoin && settings.endless() && !settings.spectators.contains(player.getStringUUID()) && canPutIn(player)) putIn(player);
 				else {
-					player.sendSystemMessage(Component.literal("A round is being played. You're watching this one.").withStyle(ChatFormatting.GRAY));
+					boolean mayAsk = canPutIn(player) && !settings.spectators.contains(player.getStringUUID()) && !mayControl(player);
+					player.sendSystemMessage(Component.literal("A round is being played. You're watching this one." + (mayAsk ? " " : "")).withStyle(ChatFormatting.GRAY)
+						.append(mayAsk ? Component.literal("[Ask to join]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp join"))) : Component.empty()));
 					if (phase == Phase.FIGHT) offerWatching(player);
 				}
 			}

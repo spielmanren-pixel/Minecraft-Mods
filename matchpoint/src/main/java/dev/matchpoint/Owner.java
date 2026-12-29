@@ -256,7 +256,11 @@ class Owner {
 			players.removeIf(this::isOwner);
 			if (limit == null) return;
 		}
-		if (players.isEmpty()) return;
+		if (players.isEmpty()) {
+			// A power, or an Again button, for someone who has left since.
+			if (json.has("player")) owner.sendOverlayMessage(Component.literal("They aren't here any more").withStyle(ChatFormatting.GRAY));
+			return;
+		}
 		// For everyone at once, all of them end up the same.
 		Turn turn = new Turn(players.stream().anyMatch(p -> !isFrozen(p)), players.stream().anyMatch(p -> !isSafe(p)), players.stream().anyMatch(p -> !isFlying(p)),
 			players.stream().anyMatch(p -> !isGlowing(p)), limit != null && players.stream().anyMatch(p -> !blocks(p, limit)), players.stream().anyMatch(p -> !boosts(p).contains(text)), players.stream().anyMatch(p -> !sneaky.has(p, text)));
