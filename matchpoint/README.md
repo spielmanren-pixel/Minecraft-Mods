@@ -198,6 +198,9 @@ Every map is round, has a border and comes in small (48 blocks across), medium (
 - The owner can send a message to one player from their page.
 - Every hint below can be turned off in **Rules > Hints and help**: a one-line explanation of a new goal and a summary of the round at the countdown, a tip each round, a title for the final two, the safe timer after coming back, the kill feed and assists, a heads-up before the border closes, monsters come, supplies drop or time runs out, warnings for breaking gear, the last arrows and hunger, armor that goes on by itself, which way the nearest enemy is in a long standoff, and seeing through the eyes of whoever got you.
 - Supply drops, the hill ring and the juggernaut show how far they are and which way.
+- Capture the flag: whoever carries a flag sees the way home, and the team that lost it sees who has it and where.
+- Emeralds: you see how many you carry and which way the nearest loose one is.
+- Kings: everyone sees how their king is doing and where they are, and the king is reminded to stay alive.
 - Holding Tab shows the goal, the map, the time, how many are still in and how you're doing (Rules > On screen > Round info in Tab).
 - Between rounds of a match, `/ready` cuts the break short once everyone is. After a match the owner can start the rematch without waiting.
 - `/t` on its own sends your chat to your team until you type it again. With **Team chat by default** (Players), that's how it starts, and a line starting with ! goes to everyone.

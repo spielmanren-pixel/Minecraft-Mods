@@ -123,6 +123,18 @@ class Goals {
 				if (settings().kingOutline && game.clock % 20 == 0) game.eachFighter((c, p) -> {
 					if (c.king) outline(p);
 				});
+				// Everyone on a team knows how their king is doing and where they are.
+				if (game.clock % 20 == 10) game.eachFighter((c, p) -> {
+					if (c.king) {
+						game.steady(p, Component.literal("You're the king. Stay alive!").withStyle(Game.TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
+						return;
+					}
+					for (Contestant k : game.contestants.values()) {
+						ServerPlayer kp = game.player(k);
+						if (!k.king || k.team != c.team || k.lives <= 0 || kp == null || kp.level() != p.level()) continue;
+						game.steady(p, Component.literal("Your king " + k.name + ": \u2764 " + Math.round(kp.getHealth()) / 2.0 + ", " + Math.round(kp.distanceTo(p)) + " blocks " + Game.direction(p.position(), kp.position())).withStyle(Game.TEAM_CHAT.get(c.team)));
+					}
+				});
 			}
 			case GEMS -> tickGems();
 			case ASSASSINS -> tickAssassins();
@@ -222,6 +234,15 @@ class Goals {
 				player.getInventory().setItem(HELMET, banner(flag));
 			}
 			Flag own = flags.stream().filter(f -> f.team == c.team).findFirst().orElse(null);
+			// The carrier always knows the way home, and the team that lost the flag knows where it went.
+			if (game.clock % 20 == 0) {
+				if (own != null) game.steady(player, Component.literal("Take it home: " + Math.round(away(player, own)) + " blocks " + Game.direction(player.position(), Vec3.atBottomCenterOf(own.home))).withStyle(color));
+				for (Contestant o : game.fighters()) {
+					ServerPlayer op = game.player(o);
+					if (o.team != flag.team || op == null || op.level() != player.level()) continue;
+					game.steady(op, Component.literal(c.name + " has your flag: " + Math.round(op.distanceTo(player)) + " blocks " + Game.direction(op.position(), player.position())).withStyle(ChatFormatting.RED));
+				}
+			}
 			if (own == null || away(player, own) > 2) continue;
 			giveBack(flag);
 			game.broadcast(Component.literal(c.name + " captured the " + name + " flag!").withStyle(Game.TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
@@ -303,6 +324,13 @@ class Goals {
 			for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (marked(p.getInventory().getItem(i), "gem")) count += p.getInventory().getItem(i).getCount();
 			if (marked(p.containerMenu.getCarried(), "gem")) count += p.containerMenu.getCarried().getCount();
 			now.merge(c.side(), count, Integer::sum);
+			// What you carry, and where the nearest loose emerald is.
+			if (game.clock % 20 == 0) {
+				ItemEntity nearest = null;
+				for (ItemEntity item : gems) if (item.isAlive() && item.level() == p.level() && (nearest == null || item.distanceToSqr(p) < nearest.distanceToSqr(p))) nearest = item;
+				game.steady(p, Component.literal("You carry " + count + (count == 1 ? " emerald" : " emeralds")).withStyle(ChatFormatting.GREEN)
+					.append(Component.literal(nearest == null ? "" : "  -  nearest " + Math.round(nearest.distanceTo(p)) + " blocks " + Game.direction(p.position(), nearest.position())).withStyle(ChatFormatting.GRAY)));
+			}
 		});
 		if (!now.equals(game.held)) {
 			game.held.clear();
