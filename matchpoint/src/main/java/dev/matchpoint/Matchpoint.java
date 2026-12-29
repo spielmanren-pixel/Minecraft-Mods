@@ -87,6 +87,7 @@ public class Matchpoint implements ModInitializer {
 			if (game == null) return true;
 			// Stopped from fighting means mobs too, also with arrows.
 			if (source.getEntity() instanceof ServerPlayer by && by != entity && game.blocks(by, Limit.FIGHT)) return false;
+			if (game.heroes.spares(entity, source.getEntity())) return false;
 			return !(entity instanceof ServerPlayer player) || game.allowDamage(player, source);
 		});
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
@@ -95,6 +96,8 @@ public class Matchpoint implements ModInitializer {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, dealt, taken, blocked) -> {
 			if (game != null && entity instanceof ServerPlayer player && taken > 0) game.replays.onHurt(player);
 			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof ServerPlayer attacker) game.onHurt(player, attacker, taken);
+			if (game != null && entity instanceof net.minecraft.world.entity.Mob && source.getEntity() instanceof ServerPlayer attacker) game.heroes.onMobHurt(attacker, taken);
+			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof net.minecraft.world.entity.Mob mob) game.heroes.credit(player, mob);
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (game != null && entity instanceof ServerPlayer player) game.onDeath(player);

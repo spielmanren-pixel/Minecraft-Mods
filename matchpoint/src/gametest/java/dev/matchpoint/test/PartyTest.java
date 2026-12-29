@@ -23,7 +23,7 @@ import net.minecraft.world.level.GameType;
 public class PartyTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("surprises", "cards").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("surprises", "cards", "heroes", "night").stream().noneMatch(TestWorld::wanted)) return;
 		surprises = true;
 		Probe.print();
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -41,6 +41,8 @@ public class PartyTest implements FabricClientGameTest {
 				for (ArenaMap map : Peek.maps()) onMap(context, server, map);
 			}
 			if (wanted("cards")) cards(context, server);
+			if (wanted("heroes")) heroes(context, server);
+			if (wanted("night")) night(context, server);
 			reset(server);
 			server.runOnServer(s -> {
 				same(before, snapshot(s.overworld(), middle, 40), "Everything is put back after all of that");
@@ -165,6 +167,179 @@ public class PartyTest implements FabricClientGameTest {
 		context.takeScreenshot("surprise-on-" + map.name().toLowerCase());
 		action(server, "stop", null);
 		reset(server);
+	}
+
+	/** The key that swaps hands, the way a real game sends it. */
+	private static void swapHands(ServerPlayer p, boolean sneak) {
+		p.setShiftKeyDown(sneak);
+		p.connection.handlePlayerAction(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, net.minecraft.core.Direction.DOWN));
+		p.setShiftKeyDown(false);
+	}
+
+	private static void heroes(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = fight();
+		settings.heroes = Settings.Heroes.CHOOSE;
+		settings.map = ArenaMap.COLOSSEUM;
+		settings.mapSize = Settings.MapSize.SMALL;
+		settings.starterGear = Settings.StarterGear.NONE;
+		action(server, "start", settings);
+		waitFor(server, Phase.COUNTDOWN, 2400);
+		context.waitTicks(10);
+		context.takeScreenshot("hero-list");
+		Friend friend = server.computeOnServer(s -> new Friend(s, "Friend1").look());
+		server.runOnServer(s -> {
+			check(friend.hasMenu(), "Someone without the mod gets the list too");
+			for (String name : List.of("Player0", "Friend1", "Friend2", "Friend3")) Peek.click(name.equals("Player0") ? host(s) : friend(s, name), "hero:" + (name.equals("Friend1") ? "TITAN" : "ANGEL"));
+		});
+		waitFor(server, Phase.FIGHT, 200);
+		check(true, "Once everyone has chosen, nobody waits any longer");
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			check(Peek.hero("Friend1").equals("TITAN") && friend(s, "Friend1").getMaxHealth() == 28, "Friend1 is a titan with four more hearts: " + friend(s, "Friend1").getMaxHealth());
+			swapHands(friend(s, "Friend1"), true);
+			check(friend(s, "Friend1").getScale() < 1.1, "The big one has to be earned");
+		});
+		for (String hero : server.computeOnServer(s -> Peek.heroes())) {
+			for (boolean big : new boolean[] {false, true}) {
+				allFine(server);
+				server.runOnServer(s -> {
+					ServerPlayer p = friend(s, "Friend1"), o = friend(s, "Friend2");
+					for (ServerPlayer each : List.of(p, o)) if (each.isDeadOrDying()) each.connection.handleClientCommand(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+				});
+				context.waitTicks(2);
+				server.runOnServer(s -> {
+					ServerPlayer p = friend(s, "Friend1"), o = friend(s, "Friend2");
+					BlockPos middle = Peek.center();
+					p.teleportTo(s.overworld(), middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5, java.util.Set.of(), 0, 0, true);
+					o.teleportTo(s.overworld(), middle.getX() + 0.5, middle.getY(), middle.getZ() + 5.5, java.util.Set.of(), 180, 0, true);
+					for (ServerPlayer each : List.of(p, o)) {
+						each.setOnGround(true);
+						each.setHealth(each.getMaxHealth());
+						each.removeAllEffects();
+						each.clearFire();
+					}
+					Peek.hero(p, hero);
+				});
+				context.waitTicks(3);
+				server.runOnServer(s -> {
+					friend(s, "Friend1").setHealth(10);
+					net.minecraft.world.phys.Vec3 was = friend(s, "Friend1").position();
+					swapHands(friend(s, "Friend1"), big);
+					ServerPlayer p = friend(s, "Friend1");
+					String what = hero + (big ? " big" : " small");
+					switch (what) {
+						case "SHADOW small" -> check(p.position().distanceTo(was) > 3, "A blink takes you somewhere else: " + p.position().distanceTo(was));
+						case "SHADOW big" -> check(p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "Nobody sees a shadow");
+						case "TITAN big" -> check(p.getMaxHealth() == 48, "A colossus has 24 hearts: " + p.getMaxHealth());
+						case "MEDIC small" -> check(p.getHealth() == 16, "A bandage is three hearts: " + p.getHealth());
+						case "TRICKSTER small" -> check(p.position().distanceTo(was) > 4, "They trade places");
+						case "ANGEL big" -> check(p.getAbilities().flying, "Wings are for flying");
+						case "FROST small" -> check(!s.overworld().getBlockState(Peek.center().south(3)).isAir(), "There's a wall of ice");
+						default -> {
+						}
+					}
+				});
+				context.waitTicks(16);
+				context.takeScreenshot("hero-" + hero.toLowerCase() + (big ? "-big" : ""));
+				for (int i = 0; i < (big ? 6 : 3); i++) {
+					allFine(server);
+					context.waitTicks(20);
+				}
+				server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT, "The fight goes on after " + hero));
+			}
+		}
+		// The longest one takes 20 seconds. After that, everything they made is gone.
+		for (int i = 0; i < 22; i++) {
+			allFine(server);
+			context.waitTicks(20);
+		}
+		server.runOnServer(s -> {
+			check(s.overworld().getBlockState(Peek.center().south(3)).isAir(), "Ice walls melt");
+			int left = 0;
+			for (var e : s.overworld().getAllEntities()) if (List.of("minecraft:wolf", "minecraft:iron_golem", "minecraft:block_display", "minecraft:mannequin").contains(e.typeHolder().getRegisteredName())) left++;
+			check(left == 0, "Wolves, golems, turrets and copies are gone: " + left);
+			check(friend(s, "Friend1").getScale() == 1, "And nobody is a giant any more");
+		});
+		action(server, "stop", null);
+		reset(server);
+	}
+
+	/** A short night, from the first arrival to the crown. */
+	private static void night(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "night", "2"));
+		waitFor(server, Phase.LOBBY, 1200);
+		context.waitTicks(60);
+		context.takeScreenshot("night-island");
+		server.runOnServer(s -> {
+			check(Peek.offered().size() == 3, "Three games to choose from: " + Peek.offered());
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+				check(p.gameMode() == GameType.ADVENTURE && p.blockPosition().closerThan(Peek.island(), 20), p.getPlainTextName() + " is on the island");
+				check(!p.hurtServer(p.level(), p.damageSources().generic(), 5), "Nothing hurts here");
+			}
+			ServerPlayer climber = friend(s, "Friend2");
+			BlockPos bell = Peek.bell();
+			climber.teleportTo(bell.getX() + 0.5, bell.getY(), bell.getZ() + 0.5);
+			friend(s, "Friend3").teleportTo(Peek.island().getX(), Peek.island().getY() - 12, Peek.island().getZ());
+		});
+		context.waitTicks(3);
+		server.runOnServer(s -> {
+			check(Peek.stars("Friend2") == 1, "The first one at the bell gets a star");
+			check(friend(s, "Friend3").getY() > Peek.island().getY() - 2, "Whoever falls off is put back");
+		});
+		context.takeScreenshot("night-bell");
+		// Everyone wants the same one, so it starts early.
+		String wanted = server.computeOnServer(s -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) p.teleportTo(Peek.pad(1).getX() + 0.5, Peek.pad(1).getY(), Peek.pad(1).getZ() + 0.5);
+			return Peek.offered().get(1);
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("night-choice");
+		waitFor(server, Phase.FIGHT, 2400);
+		server.runOnServer(s -> check(Peek.settings().summary() != null, wanted + " is being played"));
+		context.waitTicks(20);
+		server.runOnServer(s -> Peek.finishNow());
+		waitFor(server, Phase.LOBBY, 400);
+		context.waitTicks(20);
+		context.takeScreenshot("night-second");
+		server.runOnServer(s -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && !p.isSpectator() && p.blockPosition().closerThan(Peek.island(), 20), p.getPlainTextName() + " is back on the island");
+			check(!Peek.offered().contains(wanted), "The same game doesn't come up again");
+			Peek.playIdea("Sumo");
+		});
+		waitFor(server, Phase.FIGHT, 2400);
+		drop(server, "Friend2");
+		context.waitTicks(80);
+		drop(server, "Friend2");
+		drop(server, "Friend3");
+		context.waitTicks(80);
+		drop(server, "Friend3");
+		server.runOnServer(s -> Peek.finishNow());
+		waitFor(server, Phase.LOBBY, 400);
+		context.waitTicks(30);
+		context.takeScreenshot("night-crown");
+		server.runOnServer(s -> {
+			check(Peek.offered().isEmpty() || Matchpoint.game().phase() == Phase.LOBBY, "The last visit is for the crown");
+			check(s.getPlayerList().getPlayers().stream().anyMatch(p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.GOLDEN_HELMET)), "Someone wears it");
+		});
+		waitFor(server, Phase.IDLE, 2400);
+		check(true, "The night ends by itself, with everything put back");
+
+		// The owner can end it any time.
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "night", "5"));
+		waitFor(server, Phase.LOBBY, 1200);
+		context.waitTicks(10);
+		action(server, "stop", null);
+		waitFor(server, Phase.IDLE, 1200);
+	}
+
+	/** Far below, where nobody comes back from by themselves. */
+	private static void drop(TestServerContext server, String name) {
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, name);
+			if (p.isSpectator() || Matchpoint.game().phase() != Phase.FIGHT) return;
+			p.teleportTo(p.getX(), p.getY() - 60, p.getZ());
+		});
+		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT || friend(s, name).isSpectator() || friend(s, name).isDeadOrDying(), 60);
 	}
 
 	/** Everyone but the winner picks a card, keeps it, and loses it with the match. */

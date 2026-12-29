@@ -78,6 +78,7 @@ final class Typed {
 		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
 		word(Kind.PLAY, "bet", "player", true, "Guess who wins, until 15 seconds into the fight.", (g, p, t) -> g.bet(p, t));
 		word(Kind.PLAY, "again", "?now", true, "Vote to play the same again.", (g, p, t) -> t.equalsIgnoreCase("now") ? g.rematchNow(p) : g.rematch(p));
+		word(Kind.PLAY, "hero", "?name", false, "Pick your hero, when the round is played with heroes.", (g, p, t) -> g.heroes.pick(p, t));
 		word(Kind.PLAY, "card", "number", false, "Pick one of your three cards between rounds.", (g, p, t) -> g.pickCard(p, number(t)));
 		word(Kind.PLAY, "cards", null, false, "The cards you have this match, and what they do.", (g, p, t) -> {
 			g.perks.tell(p);
@@ -133,6 +134,7 @@ final class Typed {
 		});
 
 		word(Kind.OWNER, "go", null, false, "Start a game with your settings.", (g, p, t) -> g.ownerCommand(p, "go", t));
+		word(Kind.OWNER, "night", "?games", false, "Start a game night: 5 games in a row, or as many as you say, with stars and a crown at the end.", (g, p, t) -> g.ownerCommand(p, "night", t));
 		word(Kind.OWNER, "stop", null, false, "End the round, or the match during a break.", (g, p, t) -> g.ownerCommand(p, "stop", t));
 		word(Kind.OWNER, "pause", null, false, "Freeze everything, or carry on.", (g, p, t) -> g.ownerCommand(p, "pause", t));
 		word(Kind.OWNER, "more", null, false, "One more minute to gather.", (g, p, t) -> g.ownerCommand(p, "more", t));

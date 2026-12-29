@@ -329,6 +329,12 @@ public class Menus {
 			if (game.mayControl(player)) game.ownerMenus.click(player, parts, data);
 			return;
 		}
+		if (parts[0].equals("hero")) {
+			close(player);
+			String problem = parts.length == 2 ? game.heroes.pick(player, parts[1]) : null;
+			if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
+			return;
+		}
 		if (parts[0].equals("card")) {
 			String problem = parts.length == 2 ? game.pickCard(player, number(parts[1])) : null;
 			if (problem != null) {
@@ -385,6 +391,15 @@ public class Menus {
 				else main(player, null);
 			}
 			case "start" -> askToStart(player);
+			case "night" -> {
+				if (parts.length < 2 || !mayStart(player)) {
+					if (mayStart(player)) night(player);
+					else main(player, "You can change the settings, but not start games.");
+				} else {
+					close(player);
+					askForNight(player, parts[1]);
+				}
+			}
 			case "control" -> {
 				// Ending a fight halfway can't be taken back, so that one asks once more, like the panel does.
 				if (parts.length == 2 && parts[1].equals("stop") && mayStop(player) && game.phase() == Phase.FIGHT) {
@@ -616,6 +631,30 @@ public class Menus {
 
 	private void askToStart(ServerPlayer player) {
 		askToStart(player, false);
+	}
+
+	/** A friend wants a game night. When the owner has to agree first, they get a button for it. */
+	void askForNight(ServerPlayer player, String games) {
+		String problem = null;
+		if (shared == null || !mayStart(player)) problem = "You can't start games here.";
+		else if (shared.askFirst && !game.mayControl(player)) {
+			ServerPlayer owner = owner();
+			if (owner == null) problem = "The owner has to agree first, but they aren't here.";
+			else {
+				String many = games.matches("[0-9]{1,2}") ? games : "5";
+				owner.sendSystemMessage(Component.literal(player.getPlainTextName() + " wants a game night. ").withStyle(ChatFormatting.AQUA)
+					.append(Component.literal("[Start " + many + " games]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/mp night " + many)))));
+				owner.playSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1, 1);
+				player.sendSystemMessage(Component.literal("Asked the owner. It starts when they agree.").withStyle(ChatFormatting.GRAY));
+			}
+		} else problem = game.startNight(player, games);
+		if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
+	}
+
+	private void night(ServerPlayer player) {
+		List<ActionButton> actions = new ArrayList<>();
+		for (int games : new int[] {3, 5, 7, 10}) actions.add(action(games + " games", null, "night:" + games));
+		show(player, "Matchpoint: Game Night", List.of(text("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.", ChatFormatting.WHITE), text("How many games?", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "main"));
 	}
 
 	/** From the panel, a reason goes in chat, so the panel isn't replaced by this menu. */
@@ -892,8 +931,12 @@ public class Menus {
 	private void controls(ServerPlayer player, String save, List<ActionButton> actions) {
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds();
 		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first." : "Start the game.", BUTTON, save + "start"));
+		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal("Game Night...").withStyle(ChatFormatting.GOLD), "Party games in a row, with stars and a crown at the end.", BUTTON, save + "night"));
 		if (!mayStop(player)) return;
-		if (game.canExtend()) actions.add(action("+1 minute", "Give everyone more time.", save + "control:more"));
+		if (game.phase() == Phase.LOBBY && game.canExtend()) {
+			actions.add(action("More time", "30 seconds more to choose the next game.", save + "control:more"));
+			actions.add(action("Start now", "Whatever has the most people on it.", save + "control:skip"));
+		} else if (game.canExtend()) actions.add(action("+1 minute", "Give everyone more time.", save + "control:more"));
 		if (game.phase() == Phase.GATHER) actions.add(action("Fight now", "End gathering early.", save + "control:skip"));
 		if (game.phase() == Phase.FIGHT) actions.add(action(game.isPaused() ? "Resume" : "Pause", "Freeze everything while someone takes a break.", save + "control:pause"));
 		if (game.phase().running() || game.isBetweenRounds()) actions.add(action("Stop", "End the game without a winner.", save + "control:stop"));

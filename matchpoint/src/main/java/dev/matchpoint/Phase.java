@@ -7,7 +7,9 @@ public enum Phase {
 	COUNTDOWN("Counting down"),
 	FIGHT("Fighting"),
 	ENDED("Round over"),
-	RESTORING("Restoring the world");
+	RESTORING("Restoring the world"),
+	/** Between the games of a night, on the island. */
+	LOBBY("Choosing the next game");
 
 	public final String label;
 
@@ -15,8 +17,8 @@ public enum Phase {
 		this.label = label;
 	}
 
-	/** A round is being played right now. */
+	/** A round is being played right now, or a night of them is on. */
 	public boolean running() {
-		return this == GATHER || this == BUILDING || this == COUNTDOWN || this == FIGHT;
+		return this == GATHER || this == BUILDING || this == COUNTDOWN || this == FIGHT || this == LOBBY;
 	}
 }

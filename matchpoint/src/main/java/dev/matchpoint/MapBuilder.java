@@ -549,7 +549,7 @@ final class MapBuilder {
 		}
 	}
 
-	private void tree(BlockPos ground, Block log, Block leaves, int height, int spread) {
+	void tree(BlockPos ground, Block log, Block leaves, int height, int spread) {
 		BlockState leaf = leaves.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
 		for (BlockPos pos : BlockPos.betweenClosed(-spread, height - 2, -spread, spread, height + 1, spread)) {
 			int reach = pos.getY() >= height ? spread - 1 : spread;

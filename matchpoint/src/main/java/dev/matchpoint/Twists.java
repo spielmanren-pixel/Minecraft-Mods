@@ -131,8 +131,14 @@ class Twists {
 	/** Twists that are only here for a moment, and when they go. */
 	private final java.util.Map<Twist, Integer> borrowed = new java.util.HashMap<>();
 
-	/** Switches one on for a while. */
+	/** On for the whole round, not just for a moment. */
+	boolean stays(Twist twist) {
+		return active.contains(twist) && !borrowed.containsKey(twist);
+	}
+
+	/** Switches one on for a while. Its opposite makes room when it was only here for a moment too. */
 	void borrow(Twist twist, int ticks) {
+		if (twist.opposite() != null && borrowed.containsKey(twist.opposite())) giveBack(twist.opposite());
 		if (active.contains(twist) && !borrowed.containsKey(twist)) return;
 		borrowed.put(twist, game.clock + ticks);
 		if (active.add(twist)) game.eachFighter((c, p) -> apply(twist, p));

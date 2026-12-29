@@ -41,7 +41,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
@@ -713,7 +712,7 @@ public final class Replays {
 				int flags = track.frames.getInt(frame + 6);
 				LivingEntity puppet = puppet(id);
 				// At high speed there are too many swings to show.
-				if ((flags & SWING) != 0 && speed <= 3) send(new ClientboundAnimatePacket(puppet, 0));
+				if ((flags & SWING) != 0 && speed <= 3) send(new net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket(puppet, net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT));
 				if ((flags & HURT) != 0) send(new ClientboundHurtAnimationPacket(puppet));
 				// A respawn or a teleport is a jump, not a walk.
 				if (t == last && move(id, track, frame, flags) > 8 * 8) respawn(id);

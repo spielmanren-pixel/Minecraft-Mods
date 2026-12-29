@@ -411,7 +411,15 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** A good place to start, in one click. Only what the fight is about changes: items, players and maps stay. */
+	/** How many games a night can have, each with what it's like. */
+	static final List<Integer> NIGHTS = List.of(3, 5, 7, 10);
+
 	private void addQuick(Rows rows) {
+		rows.wide(Button.builder(Component.literal("Start a Game Night...").withStyle(ChatFormatting.GOLD), b -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "How many games?", NIGHTS, 0, n -> n + " games", n -> n == 3 ? "A quick one." : n == 5 ? "Just right." : n == 7 ? "The whole evening." : "Nobody sleeps tonight.", n -> {
+			MatchpointClient.saveSettings();
+			MatchpointClient.send(MatchpointClient.friendMode() ? "friendnight" : "night", "" + n);
+			minecraft.gui.setScreen(null);
+		}))).width(FULL).tooltip(tooltip("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.\n\nYour own settings stay as they are.")).build());
 		LinearLayout row = LinearLayout.horizontal().spacing(4);
 		row.addChild(quick("Classic", "Last one standing. No teams, no twists.", s -> {
 			s.goal = Settings.Goal.LAST_STANDING;
@@ -1065,13 +1073,15 @@ public class MatchpointScreen extends Screen {
 		go.active = state.canExtend || fighting || !busy && !nothingAllowed() && !noLoadout;
 		go.setTooltip(tooltip(state.canExtend ? "Give everyone one more minute." : fighting ? "Freeze everything while someone takes a break." : busy ? null
 			: noLoadout ? "Make a loadout in the Items tab first." : nothingAllowed() ? "Mark at least one allowed item in the Items tab first." : "Starts a game with " + state.players.size() + (state.players.size() == 1 ? " player here: " : " players here: ") + summary()));
-		String label = state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : state.phase == Phase.ENDED ? "Play again" : "Go!";
+		boolean island = state.phase == Phase.LOBBY;
+		if (island) go.setTooltip(tooltip("30 seconds more to choose the next game."));
+		String label = island ? "More time" : state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : state.phase == Phase.ENDED ? "Play again" : "Go!";
 		go.setMessage(Component.literal(label).withStyle(!go.active ? ChatFormatting.GRAY : ChatFormatting.GREEN));
 		boolean gathering = state.phase == Phase.GATHER;
 		middle.active = state.phase.running() || state.nextRound;
 		boolean asking = fighting && stopArmed();
-		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : state.nextRound ? "End match" : "Stop"));
-		middle.setTooltip(tooltip(gathering ? "End gathering early and start the countdown." : state.nextRound ? "Don't start another round." : asking ? "Click again to end the round without a winner." : "End the round without a winner. Asks once more first."));
+		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : island ? "End the night" : state.nextRound ? "End match" : "Stop"));
+		middle.setTooltip(tooltip(island ? "Crowns whoever has the most stars now. Click it again after that to stop right away." : gathering ? "End gathering early and start the countdown." : state.nextRound ? "Don't start another round." : asking ? "Click again to end the round without a winner." : "End the round without a winner. Asks once more first."));
 		reset.active = state.canReset;
 		if (MatchpointClient.friendMode()) {
 			// Only what the owner lets them do.

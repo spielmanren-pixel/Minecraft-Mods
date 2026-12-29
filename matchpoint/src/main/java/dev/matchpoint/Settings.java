@@ -715,6 +715,31 @@ public class Settings {
 		}
 	}
 
+	public enum Heroes implements Named {
+		OFF("Everyone's the same", "No special powers."),
+		CHOOSE("Everyone picks a hero", "14 heroes, each with a power on the swap-hands key (F) and a much bigger one that fills up by fighting."),
+		RANDOM("Heroes by chance", "Everyone gets a random hero every round, with a power on the swap-hands key (F) and a much bigger one that fills up by fighting.");
+
+		public final String label;
+		public final String help;
+
+		Heroes(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public Heroes heroes = Heroes.OFF;
 	/** Sudden things in the middle of a fight, and who decides about them. */
 	public Chaos chaos = Chaos.CROWD;
 	public int chaosSeconds = 45;

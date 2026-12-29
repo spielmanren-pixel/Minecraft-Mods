@@ -54,7 +54,7 @@ public final class Events {
 
 	/** A twist for a little while. */
 	private static void twist(Twist twist, int seconds, boolean gentle) {
-		event(twist.name().toLowerCase(java.util.Locale.ROOT), twist.label, twist.description + " For " + seconds + " seconds.", gentle, g -> !g.twists.on(twist) && (twist.opposite() == null || !g.twists.on(twist.opposite())) && (twist != Twist.TNT_RAIN || g.settings.tntExplodes),
+		event(twist.name().toLowerCase(java.util.Locale.ROOT), twist.label, twist.description + " For " + seconds + " seconds.", gentle, g -> !g.twists.stays(twist) && (twist.opposite() == null || !g.twists.stays(twist.opposite())) && (twist != Twist.TNT_RAIN || g.settings.tntExplodes),
 			e -> e.game.twists.borrow(twist, seconds * 20));
 	}
 
@@ -81,11 +81,7 @@ public final class Events {
 		event("half", "Paper hearts", "Everyone drops to three hearts.", false, g -> g.settings.goal.kind != Settings.Goal.Kind.TOGETHER, e -> e.game.eachFighter((c, p) -> p.setHealth(Math.min(p.getHealth(), 6))));
 		event("wanted", "Wanted", "Whoever is doing best lights up, and is worth three golden apples.", false, g -> g.settings.usesItems() && g.fighters().size() > 2, Events::wanted);
 		event("stop", "Everybody freeze", "Nobody can move for three seconds.", true, null, e -> {
-			e.game.eachFighter((c, p) -> {
-				Game.freeze(p, true);
-				e.stopped.add(p.getUUID());
-			});
-			e.later(60, () -> e.game.eachFighter((c, p) -> e.release(p)));
+			e.game.eachFighter((c, p) -> e.hold(p, 60));
 		});
 		event("liftoff", "Lift-off", "Everyone goes up. Coming down is slower.", true, null, e -> e.game.eachFighter((c, p) -> {
 			Play.push(p, 0, 1.5, 0);
@@ -240,6 +236,16 @@ public final class Events {
 			if (p != null) release(p);
 		}
 		stopped.clear();
+	}
+
+	/** Nobody moves this player for so long, themselves included. */
+	void hold(ServerPlayer p, int ticks) {
+		Game.freeze(p, true);
+		stopped.add(p.getUUID());
+		later(ticks, () -> {
+			ServerPlayer now = game.server.getPlayerList().getPlayer(p.getUUID());
+			if (now != null) release(now);
+		});
 	}
 
 	private void release(ServerPlayer p) {
@@ -511,7 +517,7 @@ public final class Events {
 		if (mob != null) mob.setTarget(near);
 	}
 
-	private Mob spawnAt(EntityType<? extends Mob> type, Vec3 at) {
+	Mob spawnAt(EntityType<? extends Mob> type, Vec3 at) {
 		game.goals.summoning = true;
 		try {
 			Mob mob = type.spawn(game.arenaLevel(), BlockPos.containing(at), EntitySpawnReason.EVENT);

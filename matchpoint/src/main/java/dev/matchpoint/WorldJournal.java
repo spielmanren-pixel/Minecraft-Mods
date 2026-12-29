@@ -240,6 +240,49 @@ public class WorldJournal {
 		int total;
 	}
 
+	// Clearing part of it while people keep playing somewhere else
+
+	private Work tidying;
+	private java.util.function.Predicate<BlockPos> keeping;
+
+	/** Puts back every changed block, except where this says to keep them. A little each tick, and nothing else stops for it. */
+	public void startTidying(ServerLevel level, java.util.function.Predicate<BlockPos> keep) {
+		keeping = keep;
+		tidying = changed(level);
+	}
+
+	private Work changed(ServerLevel level) {
+		Dim dim = dims.get(level.dimension());
+		if (dim == null) return null;
+		long[] positions = dim.blocks.keySet().longStream().filter(pos -> !keeping.test(BlockPos.of(pos))).toArray();
+		if (positions.length == 0) return null;
+		// From the top down, so nothing is left hanging and lava has nowhere to go.
+		LongArrays.quickSort(positions, (a, b) -> Integer.compare(BlockPos.getY(b), BlockPos.getY(a)));
+		return new Work(level, positions, new int[1]);
+	}
+
+	public boolean tidying() {
+		return tidying != null;
+	}
+
+	public void tickTidying() {
+		if (tidying == null) return;
+		if (restore != null || !active) {
+			tidying = null;
+			return;
+		}
+		Dim dim = dims.get(tidying.level.dimension());
+		long deadline = System.nanoTime() + RESTORE_BUDGET_NANOS / 2;
+		while (dim != null && tidying.next[0] < tidying.positions.length) {
+			if (System.nanoTime() > deadline) return;
+			long key = tidying.positions[tidying.next[0]++];
+			BlockState old = dim.blocks.remove(key);
+			if (old != null) restoreBlock(tidying.level, dim, BlockPos.of(key), old);
+		}
+		// Something may have flowed or fallen meanwhile.
+		tidying = changed(tidying.level);
+	}
+
 	/** How far putting things back has come, from 0 to 1. */
 	public float restoreProgress() {
 		if (restore == null || restore.total <= 0) return 1;

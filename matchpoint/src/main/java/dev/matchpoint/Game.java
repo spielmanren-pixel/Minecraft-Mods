@@ -116,8 +116,13 @@ public class Game {
 	final Hud hud;
 	final Events events = new Events(this);
 	final Perks perks = new Perks(this);
+	final Heroes heroes = new Heroes(this);
+	/** The game night that's on, or null. */
+	Night night;
+	/** The countdown is longer, so everyone can pick a hero. */
+	private boolean choosingHeroes;
 	private final WorldJournal journal = Matchpoint.JOURNAL;
-	private final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
+	final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
 	final Map<UUID, Contestant> contestants = new LinkedHashMap<>();
 	/** What players had before the first round. Entries stay until that player is next online to get them back. */
 	private final Map<UUID, CompoundTag> backups = new HashMap<>();
@@ -182,7 +187,7 @@ public class Game {
 	private List<Item> ladder = List.of();
 	/** Won by something that happened halfway through a tick, such as a kill. */
 	private Optional<Object> pendingWinner = Optional.empty();
-	private final Records records;
+	final Records records;
 	/** Who bet on whom this round, by player id. */
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
@@ -315,6 +320,7 @@ public class Game {
 				case "me" -> menus.me(player, new String[] {"me"});
 				case "friendsync" -> menus.changeFromPanel(player, Settings.fromJson(data));
 				case "friendstart" -> menus.startFromPanel(player);
+				case "friendnight" -> menus.askForNight(player, data);
 				case "friendcontrol" -> menus.controlFromPanel(player, data);
 				default -> {
 				}
@@ -336,6 +342,10 @@ public class Game {
 					}
 				}
 				case "clearRecords" -> records.clear();
+				case "night" -> {
+					String problem = startNight(player, data);
+					if (problem != null) player.sendSystemMessage(Component.literal("Matchpoint: " + problem).withStyle(ChatFormatting.RED));
+				}
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
 				case "menu" -> menus.open(player, data.equals("preview"));
 				case "owner" -> owner.act(player, data);
@@ -442,7 +452,8 @@ public class Game {
 		}
 		switch (action) {
 			case "stop" -> {
-				if (nextRoundIn > 0) endMatchEarly(player);
+				if (night != null && phase != Phase.FIGHT && phase != Phase.COUNTDOWN && phase != Phase.GATHER) stopNight();
+				else if (nextRoundIn > 0) endMatchEarly(player);
 				else {
 					cancelMatch();
 					stop();
@@ -483,7 +494,7 @@ public class Game {
 	}
 
 	boolean canExtend() {
-		return phase == Phase.GATHER && gatherLimit() > 0;
+		return phase == Phase.GATHER && gatherLimit() > 0 || phase == Phase.LOBBY && night.choosing();
 	}
 
 	boolean isBetweenRounds() {
@@ -497,6 +508,10 @@ public class Game {
 	/** Starts at the host. Whoever asked for it hears why it can't. */
 	void start(ServerPlayer host, Settings chosen, ServerPlayer by) {
 		if (phase == Phase.RESTORING || phase.running()) return;
+		if (night != null) {
+			by.sendSystemMessage(Component.literal("Matchpoint: a game night is on. /mp stop ends it.").withStyle(ChatFormatting.RED));
+			return;
+		}
 		if (replays.playing()) {
 			by.sendSystemMessage(Component.literal("Matchpoint: a replay is playing. Stop it first, in the replay controls.").withStyle(ChatFormatting.RED));
 			return;
@@ -542,6 +557,8 @@ public class Game {
 		ServerPlayer host = server.getPlayerList().getPlayer(hostId);
 		// Whoever started it left during the break: the owner carries on, if they're here.
 		if (host == null) host = server.getPlayerList().getPlayers().stream().filter(this::mayControl).findFirst().orElse(null);
+		// On a game night it doesn't matter who started it.
+		if (host == null && night != null) host = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
 		if (host == null) {
 			cancelMatch();
 			broadcast(Component.literal("The match ended, because whoever started it left.").withStyle(ChatFormatting.GRAY));
@@ -576,8 +593,10 @@ public class Game {
 		owner.trolls.undo(null);
 		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
 		save();
-		arena = host.level().dimension();
-		center = host.blockPosition();
+		if (night == null) {
+			arena = host.level().dimension();
+			center = host.blockPosition();
+		} else center = night.anchor;
 		replays.roundStarted(match.round == 1, arena, center, settings.goal.label, match.round);
 		contestants.clear();
 		applyRules();
@@ -603,6 +622,9 @@ public class Game {
 			lastMap = settings.map;
 		}
 		if (settings.mapSize == Settings.MapSize.AUTO) settings.mapSize = Settings.MapSize.fitting(contestants.size());
+		heroes.hand();
+		choosingHeroes = heroes.undecided();
+		if (choosingHeroes) settings.countdown = Math.max(settings.countdown, 15);
 		if (matchRunning) showBoard();
 		if (settings.usesItems() && settings.gathering()) {
 			startGathering();
@@ -1078,6 +1100,10 @@ public class Game {
 	}
 
 	private void moreTime() {
+		if (phase == Phase.LOBBY) {
+			night.more();
+			return;
+		}
 		if (phase != Phase.GATHER || gatherLimit() == 0) return;
 		extraTicks += 1200;
 		broadcast(Component.literal("1 more minute!").withStyle(ChatFormatting.GREEN));
@@ -1216,6 +1242,10 @@ public class Game {
 
 	/** The host's "start the fight now" button. */
 	private void skip() {
+		if (phase == Phase.LOBBY) {
+			night.skip();
+			return;
+		}
 		if (phase == Phase.GATHER) endGathering();
 	}
 
@@ -1307,7 +1337,8 @@ public class Game {
 		starts = null;
 		eachContestant((c, p) -> {
 			p.setGameMode(GameType.ADVENTURE);
-			freeze(p, true);
+			// On the island they can keep running around until it's ready.
+			if (night == null) freeze(p, true);
 		});
 		bar.setVisible(true);
 		if (settings.map == ArenaMap.MY_WORLD) {
@@ -1320,6 +1351,7 @@ public class Game {
 	}
 
 	private void tickBuilding() {
+		if (night != null && night.island != null) night.catchFallers();
 		if (!builder.tick()) {
 			if (clock % 5 == 0) {
 				bar.setName(Component.literal("Building " + settings.map.label + "  " + Math.round(builder.progress() * 100) + "%"));
@@ -1327,11 +1359,155 @@ public class Game {
 			}
 			return;
 		}
+		if (night != null && night.island == null) {
+			night.built(builder.center, builder.starts());
+			builder = null;
+			enterLobby();
+			return;
+		}
 		center = builder.center;
 		replays.arenaAt(center);
 		starts = builder.starts();
 		builder = null;
 		startCountdown();
+	}
+
+	// Game Night
+
+	/** Whether this player joins in, instead of only watching. */
+	boolean plays(ServerPlayer p) {
+		return !settings.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID());
+	}
+
+	WorldJournal journal() {
+		return journal;
+	}
+
+	/** A whole evening: this many games, with an island in the sky in between. Gives back what went wrong, or null. */
+	String startNight(ServerPlayer by, String text) {
+		int games = text.matches("[0-9]{1,2}") ? Math.clamp(Integer.parseInt(text), 1, 20) : 5;
+		if (night != null || phase == Phase.RESTORING || phase.running() || nextRoundIn > 0) return "A game is already going.";
+		if (replays.playing()) return "A replay is playing. Stop it first.";
+		ServerPlayer owner = server.getPlayerList().getPlayers().stream().filter(this::mayControl).findFirst().orElse(by);
+		Settings chosen = menus.startSettings().copy();
+		UUID id = owner.getUUID();
+		this.host = id;
+		cancelMatch();
+		if (journal.isActive()) reset(() -> openNight(id, chosen, games));
+		else openNight(id, chosen, games);
+		return null;
+	}
+
+	private void openNight(UUID id, Settings chosen, int games) {
+		ServerPlayer host = server.getPlayerList().getPlayer(id);
+		if (host == null) return;
+		if (owner.watched() != null) owner.stopWatching();
+		night = new Night(this, id, host.blockPosition(), chosen, games);
+		settings = Night.quiet();
+		settings.spectators.addAll(chosen.spectators);
+		play = null;
+		contestants.clear();
+		journal.begin(server);
+		worldBackup = saveWorldState();
+		owner.trolls.undo(null);
+		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
+		save();
+		arena = host.level().dimension();
+		center = host.blockPosition();
+		starts = null;
+		applyRules();
+		trimMobs();
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			resetPlayer(player);
+			player.setGameMode(GameType.ADVENTURE);
+			freeze(player, true);
+			bar.addPlayer(player);
+		}
+		bar.setVisible(true);
+		bar.setColor(BossEvent.BossBarColor.PURPLE);
+		title(Component.literal("Game Night").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(games + (games == 1 ? " game" : " games") + ", one crown").withStyle(ChatFormatting.GRAY), 80);
+		sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
+		builder = new MapBuilder(arenaLevel(), night.beside(), ArenaMap.LOBBY, Night.RADIUS, 12, 1);
+		setPhase(Phase.BUILDING);
+	}
+
+	/** Everyone comes to the island. What's left of the last game is cleared away while they choose. */
+	void enterLobby() {
+		BlockPos stage = center;
+		int reach = play != null || starts != null ? mapRadius() + 45 : 0;
+		contestants.clear();
+		play = null;
+		starts = null;
+		removeTeams();
+		board.hide();
+		hud.clear();
+		settings = Night.quiet();
+		settings.spectators.addAll(menus.startSettings().spectators);
+		applyRules();
+		setPhase(Phase.LOBBY);
+		int i = 0;
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) enterIsland(p, i++);
+		if (reach > 0) {
+			List<Entity> left = new ArrayList<>();
+			for (Entity e : arenaLevel().getAllEntities()) if (!(e instanceof ServerPlayer) && !night.isIsland(e.blockPosition()) && Math.abs(e.getX() - stage.getX()) < reach && Math.abs(e.getZ() - stage.getZ()) < reach && e.getY() > stage.getY() - 70) left.add(e);
+			left.forEach(Entity::discard);
+		}
+		journal.startTidying(arenaLevel(), night::isIsland);
+		night.open();
+	}
+
+	/** One player, brought to the island with empty hands and full health. */
+	void enterIsland(ServerPlayer player, int i) {
+		ServerPlayer p = revive(player);
+		if (p.isSpectator() && p.getCamera() != p) p.setCamera(p);
+		resetPlayer(p);
+		p.setGameMode(GameType.ADVENTURE);
+		PlayerBackup.heal(p);
+		moveTo(p, night.spot(i), yawTowards(night.spot(i), Vec3.atBottomCenterOf(night.island)));
+		hand(p, new ItemStack(Items.SNOWBALL, 16));
+		bar.addPlayer(p);
+	}
+
+	void playNight(Settings chosen) {
+		match = new Match(chosen.copy());
+		matchRunning = false;
+		perks.clear();
+		chosenJson = chosen.toJson();
+		begin(host, chosen, List.of());
+	}
+
+	/** Who came first, second and third gets stars for it. */
+	private void nightResult(Optional<Object> winner) {
+		boolean together = settings.goal.together();
+		Map<UUID, Integer> places = new LinkedHashMap<>();
+		if (together) contestants.values().forEach(c -> places.put(c.id, winner.isPresent() ? 0 : 1));
+		else {
+			List<Long> ranks = contestants.values().stream().map(c -> rank(c, winner)).distinct().sorted(Comparator.reverseOrder()).toList();
+			contestants.values().forEach(c -> places.put(c.id, ranks.indexOf(rank(c, winner))));
+		}
+		night.finished(places, together, settings.teams > 0 || settings.goal.noTeams());
+	}
+
+	/** Stop on the island: the crown goes to whoever has the most stars now. Once more ends it for good. */
+	private void stopNight() {
+		if (phase == Phase.BUILDING || phase == Phase.LOBBY && (night.finale || night.best().isEmpty())) {
+			endNight();
+			return;
+		}
+		night.finale = true;
+		if (phase == Phase.LOBBY) {
+			setPhase(Phase.LOBBY);
+			night.open();
+		} else enterLobby();
+	}
+
+	void endNight() {
+		broadcast(Component.literal("That was Game Night. Thanks for playing!").withStyle(ChatFormatting.GOLD));
+		reset(this::offerWhatsNext);
+	}
+
+	void nightButtons() {
+		ownerButtons(button("[Start now]", "/mp skip", "Whatever has the most people on it starts right away.", true), button("[More time]", "/mp more", "30 seconds more to choose.", true), button("[End the night]", "/mp stop", "Puts the command in the chat box. Press Enter to crown whoever has the most stars now.", false));
 	}
 
 	// Countdown
@@ -1385,6 +1561,7 @@ public class Game {
 		}
 		contested = sidesAlive().size() > 1;
 		showBoard();
+		heroes.ask();
 		// A goal nobody has played here yet gets one line on how it works.
 		if (settings.explainGoal && explained.add(settings.goal)) broadcast(howToPlay(settings.goal));
 		if (settings.explainGoal) broadcast(Component.literal("This round: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(settings.summary()).withStyle(ChatFormatting.GRAY)));
@@ -1414,6 +1591,7 @@ public class Game {
 		setModifier(player, Attributes.ATTACK_DAMAGE, UNDERDOG, settings.underdogHelp == Settings.Underdog.DAMAGE ? c.help / 100.0 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		twists.prepare(c, player);
 		perks.prepare(c, player);
+		heroes.prepare(c, player);
 		applyRole(c, player);
 		c.health = player.getMaxHealth();
 		PlayerBackup.heal(player);
@@ -1462,6 +1640,14 @@ public class Game {
 		int counting = clock - loadedAt - READY_TICKS;
 		if (counting < 0 || counting % 20 != 0) return;
 		int number = settings.countdown - counting / 20;
+		// Nobody waits any longer than it takes everyone to choose.
+		if (choosingHeroes && (!heroes.undecided() || number <= 3)) {
+			choosingHeroes = false;
+			if (number > 4) {
+				loadedAt -= (number - 4) * 20;
+				number = 4;
+			} else eachContestant((c, p) -> Menus.close(p));
+		}
 		if (number > 0) {
 			// Which side you're on, right under the numbers.
 			if (settings.teams > 0) eachContestant((c, p) -> {
@@ -1612,6 +1798,8 @@ public class Game {
 		tickReveal();
 		twists.tick();
 		perks.tick();
+		heroes.tick();
+		if (phase != Phase.FIGHT) return;
 		events.tick();
 		if (phase != Phase.FIGHT) return;
 		if (settings.tracker && clock % 20 == 0) tickTrackers();
@@ -2440,6 +2628,7 @@ public class Game {
 				.append(Component.literal(" Once everyone is, it starts right away.").withStyle(ChatFormatting.GRAY))));
 		}
 		else if (contested && settings.rematch) offerRematch();
+		if (night != null && (contested || siege)) nightResult(winner);
 		// The owner without the mod has no Play again button of a panel, so it's in chat.
 		endRound();
 	}
@@ -2624,6 +2813,7 @@ public class Game {
 		setPaused(false, true);
 		hud.clear();
 		if (play != null) play.end();
+		heroes.end();
 		events.end();
 		goals.end();
 		server.getPlayerList().getPlayers().forEach(twists::grounded);
@@ -2640,8 +2830,8 @@ public class Game {
 			if (player.isSpectator() && player.getCamera() != player && !replays.playing()) player.setCamera(player);
 		}
 		setPhase(Phase.ENDED);
-		tidyIn = nextRoundIn == 0 ? settings.tidySeconds * 20 : 0;
-		if (nextRoundIn == 0) offerWhatsNext();
+		tidyIn = nextRoundIn == 0 && night == null ? settings.tidySeconds * 20 : 0;
+		if (nextRoundIn == 0 && night == null) offerWhatsNext();
 	}
 
 	/** After a round, the owner's next step is one click away in chat, with or without the mod. */
@@ -2665,6 +2855,8 @@ public class Game {
 		// Except from falling out of the world, or it would never end.
 		if (source.getEntity() instanceof ServerPlayer by && by != victim && (owner.isFrozen(by) || owner.blocks(by, Limit.FIGHT))) return false;
 		if (owner.isSafe(victim) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
+		// On the island nothing hurts, but a snowball still pushes.
+		if (phase == Phase.LOBBY || night != null && phase == Phase.BUILDING) return source.is(DamageTypes.GENERIC_KILL) || source.getDirectEntity() != null && source.getDirectEntity().getType() == EntityTypes.SNOWBALL;
 		if (phase == Phase.COUNTDOWN || phase == Phase.BUILDING || phase == Phase.RESTORING || paused) return !contestants.containsKey(victim.getUUID());
 		boolean byPlayer = source.getEntity() instanceof ServerPlayer attacker && attacker != victim;
 		if (phase == Phase.ENDED) return !byPlayer && !source.is(DamageTypes.FIREWORKS);
@@ -2766,6 +2958,7 @@ public class Game {
 		twists.onDamage(attacker, victim, counted);
 		if (play != null && victim.isAlive()) play.onHurt(by, c, attacker, victim, amount);
 		perks.onHurt(by, c, attacker, victim, counted);
+		heroes.onHurt(by, c, attacker, counted);
 		c.health = victim.getHealth() + victim.getAbsorptionAmount();
 	}
 
@@ -2829,6 +3022,7 @@ public class Game {
 		replays.knockedOut();
 		twists.onDeath(player);
 		perks.onDeath(c, player);
+		heroes.onDeath(c);
 		// A small puff of soul flames where they fell, so everyone nearby sees it happen.
 		String effect = !secret() && player.getKillCredit() instanceof ServerPlayer k && k != player ? prefs.shown(k.getUUID(), Prefs.Pref.KILL) : "Souls";
 		Flair.burst(player.level(), player.position().add(0, 1, 0), effect, 24);
@@ -3458,6 +3652,7 @@ public class Game {
 		if (!fighting(c, killer)) return shouts;
 		twists.onKill(c, killer);
 		perks.onKill(c, killer);
+		heroes.onKill(c);
 		if (settings.bounty && victim.streak >= settings.bountyStreak) {
 			int times = settings.bountyGrows ? victim.streak - settings.bountyStreak + 1 : 1;
 			shouts.add("claims the bounty");
@@ -3723,6 +3918,9 @@ public class Game {
 				if (!canPutIn(target)) return target.getPlainTextName() + " can't be put in right now.";
 				putIn(target);
 			}
+			case "night" -> {
+				return startNight(player, name);
+			}
 			case "event" -> {
 				if (phase != Phase.FIGHT) return "That only works during a fight.";
 				if (!name.isEmpty()) return events.now(name);
@@ -3741,7 +3939,7 @@ public class Game {
 				offerWhatsNext();
 			}
 			case "stop" -> {
-				if (!phase.running() && nextRoundIn == 0) return "There's no round to end.";
+				if (!phase.running() && nextRoundIn == 0 && night == null) return "There's no round to end.";
 				control(player, what);
 			}
 			case "pause" -> {
@@ -3753,7 +3951,7 @@ public class Game {
 				control(player, what);
 			}
 			case "skip" -> {
-				if (phase != Phase.GATHER) return "Nobody is gathering right now.";
+				if (phase != Phase.GATHER && phase != Phase.LOBBY) return "Nobody is gathering right now.";
 				control(player, what);
 			}
 			default -> {
@@ -3761,6 +3959,11 @@ public class Game {
 			}
 		}
 		return null;
+	}
+
+	/** The key that swaps hands. Says whether it was for something else, so nothing changes hands. */
+	public boolean onSwapHands(ServerPlayer player) {
+		return heroes.use(player);
 	}
 
 	/** Between rounds: one of their three cards. */
@@ -3965,6 +4168,10 @@ public class Game {
 				resetPlayer(player);
 				PlayerBackup.restore(player, backup, returnItems);
 			}
+		} else if (phase == Phase.LOBBY) {
+			backUp(player);
+			enterIsland(player, server.getPlayerList().getPlayers().size());
+			player.sendSystemMessage(Component.literal("It's Game Night! ").withStyle(ChatFormatting.GOLD).append(Component.literal("Stand on the game you want to play next.").withStyle(ChatFormatting.GRAY)));
 		} else if (phase.running() || phase == Phase.RESTORING) {
 			boolean returning = backups.containsKey(player.getUUID());
 			backUp(player);
@@ -4208,7 +4415,7 @@ public class Game {
 
 	private void play() {
 		ghosts.tick();
-		replays.tick(phase.running(), phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), contestants.keySet());
+		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
 			if (player != null) placeRespawned(player);
@@ -4236,6 +4443,11 @@ public class Game {
 		if (recheckRematch) {
 			recheckRematch = false;
 			checkRematch(null);
+		}
+		journal.tickTidying();
+		if (phase == Phase.ENDED && night != null) {
+			night.tickAfter();
+			return;
 		}
 		if (phase == Phase.ENDED && nextRoundIn > 0) {
 			tickBetweenRounds();
@@ -4277,6 +4489,7 @@ public class Game {
 			case BUILDING -> tickBuilding();
 			case COUNTDOWN -> tickCountdown();
 			case FIGHT -> tickFight();
+			case LOBBY -> night.tick();
 			default -> {
 			}
 		}
@@ -4287,7 +4500,9 @@ public class Game {
 	private void reset(Runnable then) {
 		rematchOpen = false;
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
-		if (phase.running()) endRound();
+		night = null;
+		if (phase.running() && phase != Phase.LOBBY) endRound();
+		tidyIn = 0;
 		broadcast(Component.literal("Putting the world back...").withStyle(ChatFormatting.GRAY));
 		restoringWhat = "Putting the world back";
 		setPhase(Phase.RESTORING);
@@ -4301,7 +4516,8 @@ public class Game {
 	/** Keeps the world as it is now, but still gives players their things back. */
 	private void keepChanges() {
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
-		if (phase.running()) endRound();
+		night = null;
+		if (phase.running() && phase != Phase.LOBBY) endRound();
 		journal.forget();
 		putPlayersAndRulesBack();
 	}
@@ -4522,6 +4738,7 @@ public class Game {
 		}
 		Twists.clear(player);
 		Perks.clear(player);
+		Heroes.clear(player);
 		Goals.clearModifiers(player);
 		if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
 	}

@@ -28,6 +28,7 @@ final class Arenas {
 			case COLOR_FLOOR -> a.danceFloor();
 			case WHITE_HALL -> a.whiteHall();
 			case PLOTS -> a.plots();
+			case LOBBY -> a.lobby();
 			default -> throw new IllegalArgumentException(map + " doesn't belong to a goal");
 		}
 	}
@@ -35,6 +36,58 @@ final class Arenas {
 	/** A light nobody can see or bump into. */
 	private void light(int dx, int dy, int dz) {
 		if (!b.planned(b.center.offset(dx, dy, dz))) b.set(dx, dy, dz, Blocks.LIGHT);
+	}
+
+	/** The island between games: three circles to choose from, a podium, and stairs around a tower with a bell on top. */
+	private void lobby() {
+		Block path = Blocks.SMOOTH_QUARTZ, gold = Blocks.GOLD_BLOCK;
+		b.disc(radius, (dx, dz, d) -> {
+			boolean edge = d > radius - 1.3;
+			double angle = Math.atan2(dz, dx);
+			boolean ray = d > 4.5 && Math.abs(Math.sin(angle * 4)) < 1.1 / d;
+			b.set(dx, -1, dz, edge ? path : d < 4.2 ? (dx + dz & 1) == 0 ? path : Blocks.POLISHED_ANDESITE : ray ? path : Blocks.GRASS_BLOCK);
+			int thick = 1 + (int) Math.round(8 * Math.pow(1 - d / (radius + 1.0), 0.8));
+			for (int y = 0; y < thick; y++) b.set(dx, -2 - y, dz, y < 2 ? Blocks.DIRT : (dx * 7 + dz * 13 + y * 5 & 7) == 0 ? Blocks.MOSSY_COBBLESTONE : Blocks.STONE);
+		});
+		// Something soft to lean on, with gaps to be pushed through.
+		int posts = 24;
+		for (int i = 0; i < posts; i++) {
+			BlockPos at = b.around(Math.TAU * i / posts, radius - 0.6);
+			b.set(at, Blocks.STONE_BRICK_WALL);
+			if (i % 3 == 0) b.set(at.above(), Blocks.LANTERN);
+		}
+		// The three games.
+		List<Block> rims = List.of(Play.block("red_concrete"), Play.block("lime_concrete"), Play.block("light_blue_concrete"));
+		for (int i = 0; i < 3; i++) {
+			int[] pad = Night.pads(i);
+			for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+				double d = Math.sqrt(dx * dx + dz * dz);
+				if (d <= 3.2) b.set(pad[0] + dx, -1, pad[1] + dz, d < 0.5 ? Blocks.SEA_LANTERN : d > 2.2 ? rims.get(i) : path);
+			}
+		}
+		// The podium, gold in the middle.
+		List<Block> metals = List.of(gold, Blocks.IRON_BLOCK, Play.block("waxed_copper_block"));
+		for (int i = 0; i < 3; i++) {
+			int[] step = Night.STEPS[i];
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int y = 0; y < step[2]; y++) b.set(step[0] + dx, y, step[1] + dz, y == step[2] - 1 && dx == 0 && dz == 0 ? metals.get(i) : y == step[2] - 1 ? path : Blocks.POLISHED_ANDESITE);
+		}
+		// A thin tower with stairs around it. First to the bell gets a star.
+		int top = Night.BELL[1];
+		for (int y = 0; y < top; y++) b.set(0, y, 0, y == top - 1 ? gold : y % 4 == 3 ? Blocks.SEA_LANTERN : Blocks.POLISHED_BLACKSTONE_BRICKS);
+		for (int i = 0; i < top - 1; i++) {
+			double angle = Math.TAU * i * 0.17;
+			int dx = (int) Math.round(Math.cos(angle) * 2.6), dz = (int) Math.round(Math.sin(angle) * 2.6);
+			b.set(dx, i, dz, i % 2 == 0 ? Play.block("cherry_planks") : path);
+		}
+		// Two cherry trees to sit under.
+		b.tree(b.center.offset(-11, 0, -6), Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES, 5, 3);
+		b.tree(b.center.offset(11, 0, -6), Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES, 5, 3);
+		List<BlockPos> starts = new ArrayList<>();
+		for (int i = 0; i < b.players; i++) {
+			double angle = Math.PI * (0.15 + 0.7 * i / Math.max(1, b.players - 1));
+			starts.add(b.center.offset((int) Math.round(Math.cos(angle) * 6), 0, (int) Math.round(Math.sin(angle) * 5)));
+		}
+		b.ownStarts = starts;
 	}
 
 	/** One wide platform in the sky, and smaller ones above it to jump to. */

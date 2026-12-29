@@ -20,7 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 final class Hud {
 	/** Ongoing lines, the most important first. The first few fill the line on their own. */
 	enum Line {
-		PAUSED(true), LOADING(true), BACK(true), SAFE(false), GRACE(false), GOAL(false), EVENT(false), TRACKER(false), CROWD(false), WATCHING(false);
+		PAUSED(true), LOADING(true), BACK(true), SAFE(false), GRACE(false), GOAL(false), EVENT(false), TRACKER(false), CROWD(false), WATCHING(false), HERO(false);
 
 		final boolean alone;
 

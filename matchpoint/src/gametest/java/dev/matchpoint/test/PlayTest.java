@@ -131,7 +131,8 @@ public class PlayTest implements FabricClientGameTest {
 		});
 		for (int i = 0; i < 4; i++) {
 			server.runOnServer(s -> hit(s, "Friend2", "Friend1", 4));
-			context.waitTicks(2);
+			// As fast as a sword really hits.
+			context.waitTicks(12);
 		}
 		server.runOnServer(s -> {
 			check(friend(s, "Friend2").getHealth() == 20 && Peek.percent("Friend2") > 40, "Hits don't hurt, but add up: " + Peek.percent("Friend2") + "%");

@@ -443,6 +443,9 @@ public final class Options {
 			number("voteMaps", "Maps to vote on", Unit.PLAIN, null, 2, 10, 1).help("Picked at random.").when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE),
 			number("voteSeconds", "Time to vote", Unit.SECONDS, null, 5, 60, 5).then(300, 15).help("When there is gathering first, players vote while they gather.").when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE && !s.gathering())),
 		section("Twists", twists()),
+		section("Heroes",
+			note("Heroes don't go with this goal.").when(s -> !Heroes.fits(s.goal)),
+			choice("heroes", "Heroes", Settings.Heroes.values()).wide().when(s -> Heroes.fits(s.goal))),
 		new Section("Quick start and my setups", List.of(new Special("quick"), new Special("setups"))),
 		new Section("This panel", List.of(new Special("key")))));
 

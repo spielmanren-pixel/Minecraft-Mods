@@ -109,6 +109,55 @@ public final class Peek {
 		return ArenaMap.BUILT;
 	}
 
+	public static List<String> offered() {
+		return Matchpoint.game().night == null ? List.of() : Matchpoint.game().night.offered().stream().map(Night.Idea::name).toList();
+	}
+
+	public static net.minecraft.core.BlockPos pad(int i) {
+		return Matchpoint.game().night.pad(i);
+	}
+
+	public static net.minecraft.core.BlockPos island() {
+		return Matchpoint.game().night.island;
+	}
+
+	public static net.minecraft.core.BlockPos bell() {
+		return island().offset(Night.BELL[0], Night.BELL[1], Night.BELL[2]);
+	}
+
+	public static int stars(String name) {
+		return Matchpoint.game().night.stars(of(name) == null ? Matchpoint.game().server.getPlayerList().getPlayer(name).getUUID() : of(name).id);
+	}
+
+	/** Every game a night can have. */
+	public static List<String> ideas() {
+		return Night.IDEAS.stream().map(Night.Idea::name).toList();
+	}
+
+	public static void playIdea(String name) {
+		Matchpoint.game().night.play(Night.IDEAS.stream().filter(i -> i.name().equals(name)).findFirst().orElseThrow());
+	}
+
+	public static boolean tidying() {
+		return Matchpoint.game().journal().tidying();
+	}
+
+	public static List<String> heroes() {
+		return java.util.Arrays.stream(Heroes.Hero.values()).map(Enum::name).toList();
+	}
+
+	public static String hero(String name) {
+		Heroes.Hero hero = Matchpoint.game().heroes.of(of(name).id);
+		return hero == null ? "" : hero.name();
+	}
+
+	/** Makes someone this hero right away, with everything ready. */
+	public static void hero(ServerPlayer player, String hero) {
+		Contestant c = of(player.getPlainTextName());
+		Matchpoint.game().heroes.become(c, player, Heroes.Hero.valueOf(hero));
+		Matchpoint.game().heroes.full(c.id);
+	}
+
 	public static int happened() {
 		return Matchpoint.game().events.happened();
 	}
