@@ -31,6 +31,11 @@ public class MapTest implements FabricClientGameTest {
 				return host(s).blockPosition();
 			});
 			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 70));
+			server.runOnServer(s -> {
+				java.util.Set<String> wrong = dev.matchpoint.Peek.mapProblems();
+				for (String problem : wrong) dev.matchpoint.Matchpoint.LOGGER.error("MAP BLOCK {}", problem);
+				check(wrong.isEmpty(), "Every block on every map exists");
+			});
 			for (ArenaMap map : maps) {
 				for (Settings.MapSize size : Settings.MapSize.values()) {
 					if (size == Settings.MapSize.AUTO) continue;
@@ -53,6 +58,12 @@ public class MapTest implements FabricClientGameTest {
 						for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && p.getHealth() == p.getMaxHealth(), name + ": " + p.getPlainTextName() + " starts unharmed");
 					});
 					if (size == Settings.MapSize.MEDIUM) picture(context, world, map);
+					server.runOnServer(s -> {
+						if (map == ArenaMap.MOON) check(friend(s, "Friend1").getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY) < 0.04, "Everyone weighs less on the moon");
+						if (map == ArenaMap.SUNKEN_CITY) check(friend(s, "Friend1").hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING), "Nobody drowns in the sunken city");
+						BlockPos spot = dev.matchpoint.Peek.middle();
+						check(s.overworld().getBlockState(spot).getCollisionShape(s.overworld(), spot).isEmpty() && s.overworld().getBlockState(spot.below()).isSolid(), name + ": there's a place to stand in the middle, at " + spot);
+					});
 					if (map == ArenaMap.SKY_ISLANDS && size == Settings.MapSize.SMALL) {
 						server.runOnServer(s -> {
 							ServerPlayer p = friend(s, "Friend1");

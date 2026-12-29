@@ -292,7 +292,7 @@ class Twists {
 		if (victim != null && on(Twist.LONG_SHOTS) && amount > 0 && far > 8 && victim.isAlive()) {
 			mirroring = true;
 			try {
-				victim.setInvulnerableTime(0);
+				Play.exposed(victim);
 				victim.hurtServer(victim.level(), victim.damageSources().playerAttack(attacker), (float) (amount * power(Twist.LONG_SHOTS) / 100 * far / 10));
 			} finally {
 				mirroring = false;

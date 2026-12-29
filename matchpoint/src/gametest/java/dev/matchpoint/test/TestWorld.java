@@ -97,6 +97,7 @@ public final class TestWorld {
 			ServerPlayer by = friend(s, killer);
 			by.setHealth(5);
 			victim.setInvulnerableTime(0);
+			victim.damageCooldownTime = 0;
 			victim.hurtServer(victim.level(), victim.damageSources().playerAttack(by), 10_000);
 			check(victim.isDeadOrDying(), killer + " killed " + name);
 		});

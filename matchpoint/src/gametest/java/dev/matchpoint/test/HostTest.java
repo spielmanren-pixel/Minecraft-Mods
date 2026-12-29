@@ -842,6 +842,7 @@ public class HostTest implements FabricClientGameTest {
 	private static void hit(MinecraftServer s, String victim, String by, float damage) {
 		ServerPlayer player = friend(s, victim);
 		player.setInvulnerableTime(0);
+		player.damageCooldownTime = 0;
 		player.hurtServer(player.level(), player.damageSources().playerAttack(friend(s, by)), damage);
 	}
 

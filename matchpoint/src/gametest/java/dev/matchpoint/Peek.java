@@ -18,6 +18,20 @@ public final class Peek {
 		return Matchpoint.game().contestants.values().stream().filter(c -> c.name.equals(name)).findFirst().orElseThrow();
 	}
 
+	/** Every block any map asks for that the game doesn't have, with the reason. */
+	public static java.util.Set<String> mapProblems() {
+		java.util.Set<String> wrong = new java.util.TreeSet<>();
+		for (ArenaMap map : ArenaMap.BUILT) for (int radius : new int[] {24, 40, 64}) {
+			Sketch sketch = new Sketch(radius, 4, MapBuilder.startRadius(map, radius), radius * 31L + map.ordinal());
+			Maps.draw(map.name(), sketch);
+			for (String words : new java.util.HashSet<>(sketch.finish().values())) {
+				String problem = MapBuilder.problem(words);
+				if (problem != null) wrong.add(words + ": " + problem);
+			}
+		}
+		return wrong;
+	}
+
 	/** Whether someone is in this round at all, also while everyone is still gathering. */
 	public static boolean listed(String name) {
 		return Matchpoint.game().contestants.values().stream().anyMatch(c -> c.name.equals(name));
@@ -117,6 +131,11 @@ public final class Peek {
 		return Matchpoint.game().night.pad(i);
 	}
 
+	/** A free spot in the middle of the map. */
+	public static net.minecraft.core.BlockPos middle() {
+		return Matchpoint.game().middle(Matchpoint.game().arenaLevel());
+	}
+
 	public static net.minecraft.core.BlockPos island() {
 		return Matchpoint.game().night.island;
 	}
@@ -126,7 +145,7 @@ public final class Peek {
 	}
 
 	public static int stars(String name) {
-		return Matchpoint.game().night.stars(of(name) == null ? Matchpoint.game().server.getPlayerList().getPlayer(name).getUUID() : of(name).id);
+		return Matchpoint.game().night.stars(Matchpoint.game().server.getPlayerList().getPlayer(name).getUUID());
 	}
 
 	/** Every game a night can have. */

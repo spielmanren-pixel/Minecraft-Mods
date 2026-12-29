@@ -275,6 +275,12 @@ abstract class Play {
 		return BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id));
 	}
 
+	/** The next hit counts, however short ago the last one was. */
+	static void exposed(net.minecraft.world.entity.LivingEntity who) {
+		who.setInvulnerableTime(0);
+		who.damageCooldownTime = 0;
+	}
+
 	static void push(ServerPlayer p, double x, double y, double z) {
 		p.setDeltaMovement(x, y, z);
 		p.connection.send(new ClientboundSetEntityMotionPacket(p));

@@ -131,6 +131,7 @@ public class FreshTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerPlayer victim = friend(s, "Friend2");
 			victim.setInvulnerableTime(0);
+			victim.damageCooldownTime = 0;
 			victim.hurtServer(victim.level(), victim.damageSources().playerAttack(friend(s, "Friend3")), 3);
 		});
 		leave(server, "Friend2");
@@ -322,6 +323,7 @@ public class FreshTest implements FabricClientGameTest {
 			p.setHealth(20);
 			p.clearFire();
 			p.setInvulnerableTime(0);
+			p.damageCooldownTime = 0;
 			p.teleportTo(p.getX() + 2, p.getY(), p.getZ());
 			return p.getHealth();
 		});

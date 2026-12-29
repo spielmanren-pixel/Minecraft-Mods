@@ -3,17 +3,26 @@ package dev.matchpoint;
 /** Where the fight happens. Each built map is meant to play differently, not just look different. */
 public enum ArenaMap implements Settings.Named {
 	MY_WORLD("My world", "Fight right here, spread around where you're standing.", 0),
-	COLOSSEUM("Colosseum", "Wide open sand with a few pillars. Straight-up melee, nowhere to hide.", 0.65),
-	FROZEN_LAKE("Frozen Lake", "A huge slippery lake with ice spikes. Fast, slidy fights.", 0.7),
-	SKY_ISLANDS("Sky Islands", "Floating islands and thin bridges. Falling off is deadly, so knock people off!", 0.8),
-	LAVA_BRIDGES("Lava Bridges", "Narrow paths over a lava lake. Control the middle and mind your step.", 0.75),
-	JUNGLE("Jungle", "Tall trees, bushes and old walls. Sneak, hide and ambush.", 0.7),
-	MAZE("Maze", "Tight rings of corridors with blind corners. Close-up surprises.", 0.7),
-	CANYON("Canyon", "Tall mesas with ramps. Grab the high ground and bring a bow.", 0.75),
-	TOWN("Town", "Houses with two floors around a square. Fight room to room, or shoot from the windows.", 0.75),
-	MUSHROOMS("Mushrooms", "Climb giant mushrooms and jump down. Slime pads break your fall.", 0.7),
-	VOLCANO("Volcano", "A steep climb to a crater full of lava. Whoever holds the top sees everyone.", 0.8),
-	CHERRY_GROVE("Cherry Grove", "Rolling hills under pink cherry trees, with a pond and a shrine on the middle. Hide in the blossom, then fight for the shrine.", 0.72),
+	COLOSSEUM("Colosseum", "Open sand between broken columns, and rows of seats all around. Straight-up fighting, nowhere to hide.", 0.65),
+	FROZEN_LAKE("Frozen Lake", "Slippery ice, spikes to duck behind, and a ship that got stuck in the middle. Fast, slidy fights.", 0.7),
+	SKY_ISLANDS("Sky Islands", "Floating islands and bridges without rails. Falling off is deadly, so knock people off!", 0.8),
+	LAVA_BRIDGES("Lava Fortress", "Narrow roads over a lake of lava, towers on the way, and a throne in the middle worth holding.", 0.75),
+	JUNGLE("Jungle", "A temple, a brook, and huts high up in giant trees with hanging bridges between them. Sneak and ambush.", 0.7),
+	MAZE("Maze", "Four gardens in one: hedges, a crypt, a library and an old temple. Blind corners and close-up surprises.", 0.7),
+	CANYON("Canyon", "Tall mesas joined by rope bridges, over a dry river. Grab the high ground and bring a bow.", 0.75),
+	TOWN("Town", "Streets, houses with two floors and a church tower around a market. Fight room to room, or shoot from the windows.", 0.75),
+	MUSHROOMS("Mushrooms", "Climb the giants, jump from cap to cap, and let the slime catch you.", 0.7),
+	VOLCANO("Volcano Island", "Beaches, palms, and a steep climb between streams of lava. Whoever holds the crater sees everyone.", 0.8),
+	CHERRY_GROVE("Cherry Grove", "Hills under pink cherry trees, a winding river with red bridges, and a shrine in the middle. Hide in the blossom, then fight for the shrine.", 0.72),
+	DESERT("Desert Battleground", "Dunes to duck behind, ruins and an oasis, and a pyramid with a tomb inside. Take the top, or the treasure room.", 0.75),
+	HARBOR("Pirate Harbor", "Piers, a lighthouse and big ships in deep water. Fight from deck to deck, or swim underneath and climb aboard.", 0.78),
+	CASTLE("Castle Siege", "Everybody starts outside. Over the wall, through the gate or across the moat: take the castle, then keep it.", 0.82),
+	SWAMP("Misty Swamp", "Huts on stilts and planks over dark water, with a witch's house in the middle. Hide between the roots.", 0.72),
+	CRYSTAL_CAVERN("Crystal Cavern", "The bottom of a giant hole full of crystals. The big ones are ramps, and the pools light the way.", 0.72),
+	SUNKEN_CITY("Sunken City", "Half of the fight is under water. Everyone can breathe down there, and swims like a fish.", 0.75),
+	ROOFTOPS("Rooftops", "A city at the height of its roofs. Jump the gaps, use the trampolines, and don't look down.", 0.75),
+	MOON("The Moon", "Hardly any gravity, craters to hide in, and a glass base to fight over. Every jump takes ages.", 0.75),
+	GIANTS_ROOM("Giant's Room", "You're as small as a mouse. Climb the toys, the bed, the bookshelf and one very big teddy bear.", 0.75),
 	VOTE("Players vote", "Everyone votes in chat between a few random maps.", 0),
 	RANDOM("Surprise me", "A different built map every round.", 0),
 
@@ -28,7 +37,7 @@ public enum ArenaMap implements Settings.Named {
 	LOBBY("The lobby", "The island you come back to between games.", 0.5);
 
 	/** The maps that get built in the sky. */
-	static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE);
+	static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE, DESERT, HARBOR, CASTLE, SWAMP, CRYSTAL_CAVERN, SUNKEN_CITY, ROOFTOPS, MOON, GIANTS_ROOM);
 
 	/** What you can choose: everything but the places that belong to a goal. */
 	static ArenaMap[] choices() {

@@ -29,7 +29,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /** One giant against everyone. It says what it's about to do, so every hit can be dodged. */
@@ -94,7 +93,7 @@ final class Boss extends Play {
 	void start() {
 		nextAttack = Math.max(100, settings().graceSeconds * 20);
 		ServerLevel level = game.arenaLevel();
-		BlockPos at = level.dimensionType().hasCeiling() ? game.center : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, game.center);
+		BlockPos at = game.clearing(level, 2, 7);
 		boss = make(kind.type, Vec3.atBottomCenterOf(at));
 		if (boss == null) return;
 		int players = Math.max(1, game.contestants.size());
@@ -221,7 +220,7 @@ final class Boss extends Play {
 
 	private void back() {
 		ServerLevel level = game.arenaLevel();
-		BlockPos at = level.dimensionType().hasCeiling() ? game.center : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, game.center);
+		BlockPos at = game.clearing(level, 2, 7);
 		boss.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
 		boss.setDeltaMovement(Vec3.ZERO);
 		flying = false;

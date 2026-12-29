@@ -143,7 +143,7 @@ final class Mystery extends Play {
 	private void kill(ServerPlayer victim, DamageSource source) {
 		striking = true;
 		try {
-			victim.setInvulnerableTime(0);
+			Play.exposed(victim);
 			victim.hurtServer(victim.level(), source, 1000);
 		} finally {
 			striking = false;

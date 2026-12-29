@@ -156,7 +156,26 @@ public final class Events {
 			e.game.twists.borrow(Twist.BLACKOUT, 300);
 			if (e.game.settings.difficulty != Settings.Difficulty.PEACEFUL) e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CAVE_SPIDER, p, 8));
 		});
-		onMap(ArenaMap.CANYON, "sandstorm", "Sandstorm", "You can hardly see your own hands for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
+		onMap(ArenaMap.CANYON, "stampede", "Stampede", "Get out of the way! Or up on something.", e -> {
+			double angle = e.game.random().nextDouble() * Math.TAU;
+			e.rumble();
+			for (int i = 0; i < 10; i++) {
+				double side = (i - 4.5) * 2.2, back = e.game.mapRadius() * 0.6;
+				Mob horse = e.spawnAt(i % 3 == 0 ? EntityTypes.GOAT : EntityTypes.HORSE, Vec3.atBottomCenterOf(e.game.surface(e.game.arenaLevel(), e.game.center.offset((int) (-Math.cos(angle) * back - Math.sin(angle) * side), 0, (int) (-Math.sin(angle) * back + Math.cos(angle) * side)))));
+				if (horse == null) continue;
+				for (int step = 0; step < 24; step++) e.later(step * 5, () -> {
+					if (!horse.isAlive()) return;
+					horse.setDeltaMovement(Math.cos(angle) * 0.75, horse.horizontalCollision ? 0.55 : horse.getDeltaMovement().y, Math.sin(angle) * 0.75);
+					e.game.eachFighter((c, p) -> {
+						if (p.distanceToSqr(horse) > 3.5) return;
+						p.hurtServer(p.level(), p.damageSources().mobAttack(horse), 3);
+						Play.push(p, Math.cos(angle) * 1.1, 0.5, Math.sin(angle) * 1.1);
+					});
+				});
+				e.later(130, horse::discard);
+			}
+		});
+		onMap(ArenaMap.DESERT, "sandstorm", "Sandstorm", "You can hardly see your own hands for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
 			if (e.game.clock % 40 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false));
 			if (e.game.clock % 10 == 0) Play.push(p, p.getDeltaMovement().x + 0.12, p.getDeltaMovement().y, p.getDeltaMovement().z + 0.05);
 		}));
@@ -181,6 +200,55 @@ public final class Events {
 		onMap(ArenaMap.CHERRY_GROVE, "blossom", "Blossom storm", "Petals everywhere. They heal you, but you can't see much.", e -> e.weather(240, ParticleTypes.CHERRY_LEAVES, p -> {
 			if (e.game.clock % 40 == 0) p.heal(2);
 		}));
+		onMap(ArenaMap.HARBOR, "broadside", "Broadside", "The ships open fire. Watch the ground!", e -> {
+			for (int wave = 0; wave < 4; wave++) e.later(wave * 35, () -> {
+				e.noise("entity.generic.explode", 0.7f);
+				e.meteors(2);
+			});
+		});
+		onMap(ArenaMap.CASTLE, "siege", "Under siege", "Arrows over the wall! Find a roof.", e -> e.game.twists.borrow(Twist.ARROW_RAIN, 260));
+		onMap(ArenaMap.SWAMP, "witches", "The witch is back", "And she didn't come alone.", e -> {
+			for (int i = 0; i < 1 + e.game.fighters().size() / 2; i++) e.spawnAt(EntityTypes.WITCH, Vec3.atBottomCenterOf(e.game.supplySpot(e.game.arenaLevel())));
+			e.weather(200, ParticleTypes.WITCH, p -> {
+			});
+		});
+		onMap(ArenaMap.CRYSTAL_CAVERN, "resonance", "Resonance", "The crystals hum. Everyone is faster, and everyone can be seen.", e -> {
+			e.noise("block.amethyst_block.resonate", 1.2f);
+			e.game.eachFighter((c, p) -> {
+				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 240, 1, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 240, 0, false, false));
+			});
+		});
+		onMap(ArenaMap.SUNKEN_CITY, "maelstrom", "Maelstrom", "A whirlpool drags everyone in the water to the middle.", e -> e.weather(160, ParticleTypes.BUBBLE, p -> {
+			if (!p.isInWater() || e.game.clock % 4 != 0) return;
+			Vec3 way = Play.away(p.position(), Vec3.atCenterOf(e.game.center));
+			Play.push(p, way.x * 0.45 - way.z * 0.3, p.getDeltaMovement().y, way.z * 0.45 + way.x * 0.3);
+		}));
+		onMap(ArenaMap.ROOFTOPS, "helicopter", "Helicopter", "It hovers over the pad. Hold on to something!", e -> {
+			for (int gust = 0; gust < 8; gust++) e.later(gust * 20, () -> {
+				e.noise("entity.phantom.flap", 0.6f);
+				e.game.eachFighter((c, p) -> {
+					Vec3 way = Play.away(Vec3.atCenterOf(e.game.center), p.position());
+					Play.push(p, p.getDeltaMovement().x + way.x * 0.35, p.getDeltaMovement().y + 0.05, p.getDeltaMovement().z + way.z * 0.35);
+				});
+			});
+		});
+		onMap(ArenaMap.MOON, "nogravity", "Zero gravity", "For a few seconds you weigh nothing at all.", e -> e.game.eachFighter((c, p) -> {
+			Play.push(p, p.getDeltaMovement().x, 0.6, p.getDeltaMovement().z);
+			p.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 60, 0, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 240, 0, false, false));
+		}));
+		onMap(ArenaMap.GIANTS_ROOM, "footsteps", "Somebody's coming", "Thump. Thump. THUMP. Every step throws you in the air.", e -> {
+			for (int step = 0; step < 6; step++) {
+				float loud = 0.5f + step * 0.12f;
+				e.later(step * 24, () -> {
+					e.noise("entity.generic.explode", 0.5f);
+					e.game.eachFighter((c, p) -> {
+						if (p.onGround()) Play.push(p, p.getDeltaMovement().x, loud, p.getDeltaMovement().z);
+					});
+				});
+			}
+		});
 	}
 
 	public static Event named(String key) {

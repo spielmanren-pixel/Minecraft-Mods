@@ -379,6 +379,7 @@ public class PartyTest implements FabricClientGameTest {
 			ServerPlayer victim = friend(s, "Friend3");
 			check(victim.getAbsorptionAmount() >= 4, "A fresh start is four golden hearts");
 			victim.setInvulnerableTime(0);
+			victim.damageCooldownTime = 0;
 			victim.hurtServer(victim.level(), victim.damageSources().playerAttack(friend(s, "Friend1")), 500);
 			check(victim.isAlive() && victim.getHealth() >= 5, "A phoenix gets back up");
 		});

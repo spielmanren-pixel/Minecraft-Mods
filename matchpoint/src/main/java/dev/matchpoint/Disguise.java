@@ -209,7 +209,7 @@ final class Disguise extends Play {
 		Contestant at = aimedAt(p);
 		if (at == null) return false;
 		ServerPlayer o = game.player(at);
-		o.setInvulnerableTime(0);
+		Play.exposed(o);
 		o.hurtServer(o.level(), p.damageSources().playerAttack(p), 8);
 		return true;
 	}

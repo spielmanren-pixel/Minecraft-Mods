@@ -105,6 +105,7 @@ public class PlayTest implements FabricClientGameTest {
 	private static void hit(MinecraftServer s, String victim, String by, float amount) {
 		ServerPlayer v = friend(s, victim), b = friend(s, by);
 		v.setInvulnerableTime(0);
+		v.damageCooldownTime = 0;
 		v.hurtServer(v.level(), v.damageSources().playerAttack(b), amount);
 	}
 
@@ -181,6 +182,7 @@ public class PlayTest implements FabricClientGameTest {
 				AbstractArrow arrow = EntityTypes.ARROW.create(by.level(), EntitySpawnReason.TRIGGERED);
 				arrow.setOwner(by);
 				victim.setInvulnerableTime(0);
+				victim.damageCooldownTime = 0;
 				victim.hurtServer(victim.level(), victim.damageSources().arrow(arrow, by), 0.5f);
 				check(victim.isDeadOrDying(), "An arrow always kills");
 			});

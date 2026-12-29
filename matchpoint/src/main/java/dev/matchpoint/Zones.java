@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /** Three rings to take and keep. */
@@ -76,7 +75,7 @@ final class Zones extends Play {
 			int dots = Math.max(16, settings().zoneRadius * 8);
 			for (int d = 0; d < dots; d++) {
 				BlockPos column = BlockPos.containing(zone.at.getX() + 0.5 + Math.cos(Math.TAU * d / dots) * reach, zone.at.getY(), zone.at.getZ() + 0.5 + Math.sin(Math.TAU * d / dots) * reach);
-				BlockPos top = (level.dimensionType().hasCeiling() ? column : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column)).below();
+				BlockPos top = game.surface(level, column).below();
 				if (Math.abs(top.getY() - zone.at.getY()) <= 5 && level.getBlockState(top).isSolidRender() && !zone.ring.contains(top)) zone.ring.add(top);
 			}
 			zones.add(zone);

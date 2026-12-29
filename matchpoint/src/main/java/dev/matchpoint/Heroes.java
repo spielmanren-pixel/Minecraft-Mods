@@ -443,7 +443,7 @@ final class Heroes {
 	private void hurt(Contestant by, LivingEntity who, float amount) {
 		ServerPlayer p = game.player(by);
 		ServerLevel level = game.arenaLevel();
-		who.setInvulnerableTime(0);
+		Play.exposed(who);
 		who.hurtServer(level, p == null ? level.damageSources().magic() : level.damageSources().playerAttack(p), amount);
 	}
 

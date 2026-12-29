@@ -137,6 +137,8 @@ public class Game {
 	private MapBuilder builder;
 	/** Starting spots on a built map, or null when playing in the world itself. */
 	List<Vec3> starts;
+	/** Where people can stand on a built map, or null in someone's own world. */
+	private Ground ground;
 	/** Players who came back to life this tick. The game only finishes swapping them in afterwards. */
 	private final Set<UUID> respawned = new HashSet<>();
 	private final Board board;
@@ -702,7 +704,7 @@ public class Game {
 		return play != null && play.secret() && phase == Phase.FIGHT;
 	}
 
-	private int mapRadius() {
+	int mapRadius() {
 		if (settings.goal.arena != null && play != null) return play.radius(starts != null ? starts.size() : contestants.size());
 		return settings.mapSize == Settings.MapSize.CUSTOM ? settings.mapRadius : settings.mapSize.radius;
 	}
@@ -1335,6 +1337,7 @@ public class Game {
 		countVotes();
 		contestants.values().removeIf(c -> player(c) == null);
 		starts = null;
+		ground = null;
 		eachContestant((c, p) -> {
 			p.setGameMode(GameType.ADVENTURE);
 			// On the island they can keep running around until it's ready.
@@ -1368,6 +1371,7 @@ public class Game {
 		center = builder.center;
 		replays.arenaAt(center);
 		starts = builder.starts();
+		ground = builder.ground();
 		builder = null;
 		startCountdown();
 	}
@@ -1415,6 +1419,7 @@ public class Game {
 		arena = host.level().dimension();
 		center = host.blockPosition();
 		starts = null;
+		ground = null;
 		applyRules();
 		trimMobs();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -1438,6 +1443,7 @@ public class Game {
 		contestants.clear();
 		play = null;
 		starts = null;
+		ground = null;
 		removeTeams();
 		board.hide();
 		hud.clear();
@@ -1592,6 +1598,7 @@ public class Game {
 		twists.prepare(c, player);
 		perks.prepare(c, player);
 		heroes.prepare(c, player);
+		MapRules.apply(player, settings.map);
 		applyRole(c, player);
 		c.health = player.getMaxHealth();
 		PlayerBackup.heal(player);
@@ -1644,7 +1651,7 @@ public class Game {
 		if (choosingHeroes && (!heroes.undecided() || number <= 3)) {
 			choosingHeroes = false;
 			if (number > 4) {
-				loadedAt -= (number - 4) * 20;
+				settings.countdown -= number - 4;
 				number = 4;
 			} else eachContestant((c, p) -> Menus.close(p));
 		}
@@ -1700,7 +1707,7 @@ public class Game {
 			if (settings.borderDelay == 0) shrinkBorder(borderReach() * 2, settings.borderMinutes * 1200L);
 			else holdBorder(borderReach() * 2);
 		}
-		hill = center;
+		hill = ground == null ? center : ground.heart();
 		lastHit = 0;
 		setPhase(Phase.FIGHT);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!contestants.containsKey(p.getUUID()) && p.isSpectator()) offerWatching(p);
@@ -1955,7 +1962,7 @@ public class Game {
 			for (int i = 0; i < dots; i++) {
 				double x = hill.getX() + 0.5 + Math.cos(Math.TAU * i / dots) * reach, z = hill.getZ() + 0.5 + Math.sin(Math.TAU * i / dots) * reach;
 				BlockPos column = BlockPos.containing(x, hill.getY(), z);
-				double y = level.dimensionType().hasCeiling() ? hill.getY() : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column).getY();
+				double y = surface(level, column).getY();
 				level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y + 0.3, z, 1, 0, 0.1, 0, 0);
 			}
 		}
@@ -2300,7 +2307,7 @@ public class Game {
 		List<ItemStack> supplies = itemRules.supplies(level.getRandom(), server.registryAccess());
 		if (supplies.isEmpty()) return;
 		if (supplyChest == null || settings.supplyAnywhere || !level.getBlockState(supplyChest).is(Blocks.CHEST)) {
-			supplyChest = settings.supplyAnywhere ? supplySpot(level) : level.dimensionType().hasCeiling() ? center : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center);
+			supplyChest = settings.supplyAnywhere ? supplySpot(level) : middle(level);
 			level.setBlockAndUpdate(supplyChest, Blocks.CHEST.defaultBlockState());
 		}
 		if (!(level.getBlockEntity(supplyChest) instanceof ChestBlockEntity chest)) return;
@@ -2334,13 +2341,32 @@ public class Game {
 	BlockPos supplySpot(ServerLevel level) {
 		RandomSource random = level.getRandom();
 		double reach = Math.min(borderReach() - 8, level.getWorldBorder().getSize() / 2 - 2);
+		if (ground != null) {
+			BlockPos at = ground.random(level, random, reach);
+			return at == null ? ground.middle(level) : at;
+		}
 		for (int attempt = 0; attempt < 40 && !level.dimensionType().hasCeiling(); attempt++) {
 			double angle = random.nextDouble() * Math.TAU, away = Math.sqrt(random.nextDouble()) * reach;
 			BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.offset((int) (Math.cos(angle) * away), 0, (int) (Math.sin(angle) * away)));
 			boolean onMap = starts == null || Math.abs(at.getY() - center.getY()) < 12;
 			if (onMap && level.getBlockState(at.below()).isSolidRender() && level.getBlockState(at).isAir()) return at;
 		}
-		return level.dimensionType().hasCeiling() ? center : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center);
+		return middle(level);
+	}
+
+	/** The first open air above whatever people walk on at a spot. */
+	BlockPos surface(ServerLevel level, BlockPos column) {
+		return ground != null ? ground.at(column) : Ground.highest(level, column);
+	}
+
+	/** A free spot to stand in the middle of it all. */
+	BlockPos middle(ServerLevel level) {
+		return ground != null ? ground.middle(level) : Ground.highest(level, center);
+	}
+
+	/** The same, with room for something big. */
+	BlockPos clearing(ServerLevel level, int size, int high) {
+		return ground != null ? ground.clearing(level, size, high) : Ground.highest(level, center);
 	}
 
 	private Object matchKey(Contestant c) {
@@ -4739,6 +4765,7 @@ public class Game {
 		Twists.clear(player);
 		Perks.clear(player);
 		Heroes.clear(player);
+		MapRules.clear(player);
 		Goals.clearModifiers(player);
 		if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
 	}

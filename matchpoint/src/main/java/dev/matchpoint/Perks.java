@@ -315,7 +315,7 @@ final class Perks {
 		extra = true;
 		try {
 			if (has(by.id, Card.FINISH) && victim.isAlive() && victim.getHealth() <= 8) {
-				victim.setInvulnerableTime(0);
+				Play.exposed(victim);
 				victim.hurtServer(victim.level(), victim.damageSources().playerAttack(attacker), amount * 0.5f);
 			}
 			if (has(c.id, Card.PRICKLY) && attacker.isAlive() && attacker.distanceToSqr(victim) < 25) attacker.hurtServer(attacker.level(), attacker.damageSources().thorns(victim), amount * 0.2f * count(c.id, Card.PRICKLY));
