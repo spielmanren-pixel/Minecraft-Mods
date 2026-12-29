@@ -101,6 +101,12 @@ public record Ready(String key, String label, String line, String icon, Group gr
 			s.starterItems = new ArrayList<>(List.of(Stacks.of("diamond_sword", 1), Stacks.of("fishing_rod", 1), Stacks.of("iron_helmet", 1), Stacks.of("iron_chestplate", 1), Stacks.of("iron_leggings", 1), Stacks.of("iron_boots", 1),
 				Stacks.of("golden_apple", 3), Stacks.of("snowball", 16), Stacks.of("cooked_beef", 16)));
 		}, List.of("map", "teams", "starterGear", "starterItems", "lives", "matchMode", "matchTarget", "twists")),
+		of("tournament", "Tournament", "Two at a time while the others bet, until one is left", "golden_helmet", Group.FIGHTS, Goal.LAST_STANDING, 3, s -> {
+			straight(s);
+			s.matchMode = Settings.MatchMode.KNOCKOUT;
+			s.map = ArenaMap.RANDOM;
+			s.breakSeconds = 15;
+		}, List.of("duelSize", "duelWins", "bracketThird", "bracketSeeded", "map", "gatherMode", "gatherSeconds", "starterGear", "loadout", "combat", "heroes", "twists")),
 		of("teams", "Team battle", "Two fair teams, last team standing", "shield", Group.FIGHTS, Goal.LAST_STANDING, 4, s -> {
 			s.teams = 2;
 			s.fairTeams = true;

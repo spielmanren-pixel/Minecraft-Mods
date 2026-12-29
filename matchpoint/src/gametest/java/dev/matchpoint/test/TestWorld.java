@@ -105,6 +105,17 @@ public final class TestWorld {
 		});
 	}
 
+	/** Clicks Respawn for everyone who's on the death screen. */
+	static void respawn(TestServerContext server) {
+		server.runOnServer(s -> {
+			for (ServerPlayer p : List.copyOf(s.getPlayerList().getPlayers())) {
+				if (!p.isDeadOrDying() || !p.getPlainTextName().startsWith("Friend")) continue;
+				p.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+				p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+			}
+		});
+	}
+
 	static boolean shows(ClientGameTestContext context, String label) {
 		return context.computeOnClient(c -> find(c.gui.screen(), label) != null);
 	}

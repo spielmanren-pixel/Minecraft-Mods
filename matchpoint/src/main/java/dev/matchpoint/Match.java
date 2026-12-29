@@ -33,6 +33,8 @@ class Match {
 	final Map<UUID, Integer> teams = new HashMap<>();
 	int round;
 	private int extra;
+	/** Who fights whom, when it's a tournament. */
+	Bracket bracket;
 
 	Match(Settings rules) {
 		this.rules = rules;
@@ -48,7 +50,7 @@ class Match {
 
 	/** Whether these settings can carry on with this score. */
 	boolean continuesWith(Settings s) {
-		return s.matchMode == rules.matchMode && s.matchTarget == rules.matchTarget && s.winBy == rules.winBy && s.teams == rules.teams && s.newTeams == rules.newTeams;
+		return s.matchMode == rules.matchMode && s.matchTarget == rules.matchTarget && s.winBy == rules.winBy && s.teams == rules.teams && s.newTeams == rules.newTeams && s.duelSize == rules.duelSize && s.duelWins == rules.duelWins;
 	}
 
 	Stats stats(Object key, String name) {
@@ -100,12 +102,14 @@ class Match {
 	}
 
 	String label() {
+		if (bracket != null) return bracket.label();
 		if (rules.matchMode == Settings.MatchMode.FIRST_TO) return "First to " + scoreText(target());
 		return round > rules.matchTarget ? "Tiebreaker" : "Round " + round + " of " + rules.matchTarget;
 	}
 
 	/** Who has won the match now that a round is over, or an empty list to play on. */
 	List<String> champions() {
+		if (bracket != null) return bracket.champion() == null ? List.of() : List.copyOf(bracket.champion().names);
 		List<Map.Entry<Object, Stats>> standings = standings();
 		if (standings.isEmpty()) return List.of();
 		int best = score(standings.getFirst().getKey());

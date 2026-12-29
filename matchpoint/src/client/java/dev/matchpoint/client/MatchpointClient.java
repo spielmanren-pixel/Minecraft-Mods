@@ -63,6 +63,7 @@ public class MatchpointClient implements ClientModInitializer {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			StatsTab.forget();
+			SummaryScreen.forget();
 			state = new State();
 			wantsPanel = false;
 			synced = null;
@@ -101,6 +102,7 @@ public class MatchpointClient implements ClientModInitializer {
 			}
 			ReplayHud.tick(client);
 			Sure.tick();
+			SummaryScreen.tickWaiting();
 			if (++ticks % 20 == 0) {
 				sync();
 				friendSync();

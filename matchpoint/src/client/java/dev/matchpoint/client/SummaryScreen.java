@@ -54,6 +54,18 @@ final class SummaryScreen extends Screen {
 		parts.onRound = id -> MatchpointClient.send("recap", "round:" + id);
 	}
 
+	/** One that came while something else was open, and until when it's still worth showing. */
+	private static RecapInfo waiting;
+	private static long waitsUntil;
+
+	/** Whatever was open is closed, so now there's room for it. */
+	static void tickWaiting() {
+		if (waiting == null || Minecraft.getInstance().gui.screen() != null) return;
+		RecapInfo info = waiting;
+		waiting = null;
+		if (System.currentTimeMillis() < waitsUntil) show(info);
+	}
+
 	/** The server sent one, because it's time or because someone asked. */
 	static void show(RecapInfo info) {
 		Minecraft client = Minecraft.getInstance();
@@ -63,12 +75,23 @@ final class SummaryScreen extends Screen {
 			return;
 		}
 		// Whoever is typing or has something else open isn't interrupted. There's a button in chat as well.
-		if (info.byItself && open != null) return;
+		if (info.byItself && open != null) {
+			waiting = info;
+			waitsUntil = System.currentTimeMillis() + 12_000;
+			return;
+		}
+		waiting = null;
 		client.gui.setScreen(new SummaryScreen(open instanceof MatchpointScreen ? open : null, info));
+	}
+
+	/** Off to another world. */
+	static void forget() {
+		waiting = null;
 	}
 
 	/** Something else begins. */
 	static void over() {
+		waiting = null;
 		Minecraft client = Minecraft.getInstance();
 		if (client.gui.screen() instanceof SummaryScreen) client.gui.setScreen(null);
 	}

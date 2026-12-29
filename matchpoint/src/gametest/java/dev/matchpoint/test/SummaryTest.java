@@ -91,7 +91,11 @@ public class SummaryTest implements FabricClientGameTest {
 		context.waitTicks(25);
 		slay(server, "Friend1", "Player0");
 		waitFor(server, Phase.ENDED, 60);
+		if (respawns) respawn(server);
 	}
+
+	/** Everyone clicks Respawn right after the round. */
+	private static boolean respawns;
 
 	private static boolean open(ClientGameTestContext context, String screen) {
 		return context.computeOnClient(c -> c.gui.screen() != null && c.gui.screen().getClass().getSimpleName().equals(screen));
@@ -121,6 +125,9 @@ public class SummaryTest implements FabricClientGameTest {
 		fight(context, server);
 		check(!open(context, "SummaryScreen"), "The winner is shown first, without anything over it");
 		context.waitTicks(80);
+		check(server.computeOnServer(s -> Peek.pictures(friend(s, "Friend1")).isEmpty()), "It waits for whoever is still looking at the death screen");
+		respawn(server);
+		context.waitTicks(15);
 		check(open(context, "SummaryScreen"), "Then the summary opens by itself");
 		check(shows(context, "Podium: Player0, Friend1, Friend2") && shows(context, "Everyone") && shows(context, "Awards") && shows(context, "Your round") && shows(context, "How it went"), "Everything that's turned on is on it");
 		check(!shows(context, "Every round") && !shows(context, "Teams"), "And nothing that isn't about this round");
@@ -144,6 +151,7 @@ public class SummaryTest implements FabricClientGameTest {
 		waitFor(server, Phase.COUNTDOWN, 200);
 		context.waitTicks(5);
 		check(!open(context, "SummaryScreen") && server.computeOnServer(s -> Peek.pictures(friend(s, "Friend1")).isEmpty()), "It closes for everyone when the next round begins");
+		respawns = true;
 
 		fight(context, server);
 		context.waitTicks(80);

@@ -28,10 +28,12 @@ public final class Icons {
 		options("golden_apple", "goldenHearts", "appleSeconds", "killItem", "killItems", "bountyItems");
 		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagOutline", "boardTeams");
 		options("bookshelf", "matchMode", "winBy");
-		options("gold_ingot", "matchTarget", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
+		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("nether_star", "heroes", "highlights", "summaryAwards");
 		options("paper", "roundSummary", "resultsInChat");
-		options("golden_helmet", "matchSummary");
+		options("golden_helmet", "matchSummary", "bracketThird");
+		options("player_head", "duelSize");
+		options("compass", "bracketSeeded");
 		options("cookie", "awardForAll", "sillyAwards");
 		options("diamond_sword", "combat", "meleePercent", "noCooldown", "pvp", "useDamageHandicaps", "juggernautDamage", "weapons", "killsPerWeapon", "hitInfo", "hitSound");
 		options("bow", "arrowPercent", "headshots");

@@ -204,6 +204,11 @@ public class Settings {
 			return is(Rule.TOGETHER);
 		}
 
+		/** Whether it's any good with two sides and nobody else, as in a tournament. */
+		public boolean duels() {
+			return !together() && kind != Kind.SECRETS && this != BUILD;
+		}
+
 		/** The goal decides what you carry when you come back. */
 		public boolean ownGear() {
 			return is(Rule.NO_ITEMS) || this == INFECTION;
@@ -217,7 +222,8 @@ public class Settings {
 	public enum MatchMode implements Named {
 		SINGLE("Just one round", "Play one round at a time."),
 		ROUNDS("Set number of rounds", "Play this many rounds. The best total wins. A tie means extra rounds."),
-		FIRST_TO("First to a score", "Keep playing rounds until someone gets there.");
+		FIRST_TO("First to a score", "Keep playing rounds until someone gets there."),
+		KNOCKOUT("Tournament", "Two sides at a time, while everyone else watches and bets. Whoever wins goes on, until one is left.");
 
 		public final String label;
 		public final String help;
@@ -954,6 +960,13 @@ public class Settings {
 	public Cards cards = Cards.LOSERS;
 	/** The number of rounds, or the score to reach. */
 	public int matchTarget = 3;
+	/** In a tournament: how many fight on each side, and how many rounds one of them has to win to go on. */
+	public int duelSize = 1;
+	public int duelWins = 1;
+	/** The two who lost the semifinals fight once more. */
+	public boolean bracketThird = true;
+	/** The best ones only meet late. Off: pure luck. */
+	public boolean bracketSeeded = true;
 	public WinBy winBy = WinBy.WINS;
 	public int breakSeconds = 10;
 	/** Extra hearts for whoever has won fewer rounds. */
@@ -1416,6 +1429,25 @@ public class Settings {
 		return new ArrayList<>(new LinkedHashSet<>(list == null ? start : list.stream().filter(Objects::nonNull).toList()));
 	}
 
+	/** What a tournament needs, whatever else was chosen. */
+	void forTournament() {
+		winBy = WinBy.WINS;
+		cards = Cards.OFF;
+		underdog = false;
+		lateJoin = false;
+		newTeams = true;
+		if (goal.noTeams()) duelSize = 1;
+		teams = duelSize > 1 ? 2 : 0;
+		bedLineup = switch (duelSize) {
+			case 1 -> BedLineup.S2;
+			case 2 -> BedLineup.D2;
+			case 3 -> BedLineup.T2;
+			case 4 -> BedLineup.Q2;
+			default -> BedLineup.P2;
+		};
+		teams = teamCount();
+	}
+
 	/** Whether the summaries come and look the same with these. */
 	public boolean sameSummaries(Settings s) {
 		return roundSummary == s.roundSummary && matchSummary == s.matchSummary && summarySeconds == s.summarySeconds && roundParts.equals(s.roundParts) && matchParts.equals(s.matchParts) && summaryColumns.equals(s.summaryColumns)
@@ -1513,6 +1545,7 @@ public class Settings {
 		String match = goal.together() ? "" : switch (matchMode) {
 			case SINGLE -> "";
 			case ROUNDS -> "  -  " + matchTarget + " rounds";
+			case KNOCKOUT -> "  -  tournament" + (duelSize > 1 ? " of " + duelSize + "s" : "");
 			case FIRST_TO -> "  -  first to " + (winBy == WinBy.SURVIVAL ? duration(matchTarget * 10) : matchTarget);
 		};
 		int odd = twists.size() + randomTwists;

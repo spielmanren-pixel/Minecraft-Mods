@@ -418,6 +418,15 @@ public final class Options {
 		return s.matchMode != MatchMode.SINGLE && !s.goal.together();
 	}
 
+	/** A match that adds up a score, so not a tournament. */
+	private static boolean rounds(Settings s) {
+		return match(s) && s.matchMode != MatchMode.KNOCKOUT;
+	}
+
+	private static boolean knockout(Settings s) {
+		return match(s) && s.matchMode == MatchMode.KNOCKOUT;
+	}
+
 	private static boolean rewards(Settings s) {
 		return s.healing != Healing.NONE || s.killItem != KillItem.NONE || s.killEffect != KillEffect.NONE;
 	}
@@ -517,19 +526,24 @@ public final class Options {
 		section("How to win the match",
 			choice("matchMode", "Play", MatchMode.values()).wide().when(s -> !s.goal.together()),
 			note("This is one long round, with all of you on the same side.").when(s -> s.goal.together()),
-			choice("winBy", "Winner by", WinBy.values()).when(Options::match),
-			new Number("matchTarget", s -> s.matchMode == MatchMode.ROUNDS ? "Rounds" : s.winBy == WinBy.SURVIVAL ? "First to (x10 seconds)" : "First to", Unit.PLAIN, null, 2, 50, 1).then(500, 10).most(s -> s.matchMode == MatchMode.ROUNDS ? 100 : 500).help("The world resets and the next round starts by itself.").when(Options::match),
+			note("This goal needs more than two sides, so it can't be a tournament. Pick another one, or play rounds.").when(s -> knockout(s) && !s.goal.duels()),
+			number("duelSize", "On each side", Unit.PLAIN, "One player", 1, 5, 1).help("Two or more: everyone gets a partner, and good players are spread over the sides.").when(s -> knockout(s) && !s.goal.noTeams()),
+			number("duelWins", "Win a fight by", Unit.PLAIN, "One round", 1, 5, 1).help("How many rounds one side has to win to go on.").when(Options::knockout),
+			toggle("bracketThird", "Play for third place", "The two who lost the semifinals fight once more, right before the final.").when(Options::knockout),
+			toggle("bracketSeeded", "Best players meet late", "From everyone's lifetime wins. Off: who meets whom is pure luck.").when(Options::knockout),
+			choice("winBy", "Winner by", WinBy.values()).when(Options::rounds),
+			new Number("matchTarget", s -> s.matchMode == MatchMode.ROUNDS ? "Rounds" : s.winBy == WinBy.SURVIVAL ? "First to (x10 seconds)" : "First to", Unit.PLAIN, null, 2, 50, 1).then(500, 10).most(s -> s.matchMode == MatchMode.ROUNDS ? 100 : 500).help("The world resets and the next round starts by itself.").when(Options::rounds),
 			number("breakSeconds", "Break", Unit.SECONDS, null, 3, 60, 1).then(600, 15).help("Time between rounds.").when(Options::match),
-			number("pointsFirst", "Points for winning", Unit.PLAIN, null, 0, 20, 1).when(s -> match(s) && s.winBy == WinBy.POINTS),
-			number("pointsSecond", "For second", Unit.PLAIN, null, 0, 20, 1).when(s -> match(s) && s.winBy == WinBy.POINTS),
-			number("pointsThird", "For third", Unit.PLAIN, null, 0, 20, 1).when(s -> match(s) && s.winBy == WinBy.POINTS),
-			number("pointsKill", "For every kill", Unit.PLAIN, null, 0, 20, 1).when(s -> match(s) && s.winBy == WinBy.POINTS),
-			toggle("underdog", "Help who's behind", "Players who have won fewer rounds than the best player get some help. Keeps it fun with mixed skill.").when(Options::match),
-			choice("underdogHelp", "They get", Settings.Underdog.values()).when(s -> match(s) && s.underdog),
-			number("underdogHearts", "Per round behind", Unit.MORE_HEARTS, null, 1, 20, 1).when(s -> match(s) && s.underdog && s.underdogHelp == Settings.Underdog.HEARTS),
-			number("underdogMaxHearts", "At most", Unit.MORE_HEARTS, null, 1, 50, 1).then(100, 5).when(s -> match(s) && s.underdog && s.underdogHelp == Settings.Underdog.HEARTS),
-			number("underdogPercent", "Per round behind", Unit.MORE_PERCENT, null, 5, 100, 5).when(s -> match(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS),
-			number("underdogMaxPercent", "At most", Unit.MORE_PERCENT, null, 5, 100, 5).then(500, 25).when(s -> match(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS))));
+			number("pointsFirst", "Points for winning", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
+			number("pointsSecond", "For second", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
+			number("pointsThird", "For third", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
+			number("pointsKill", "For every kill", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
+			toggle("underdog", "Help who's behind", "Players who have won fewer rounds than the best player get some help. Keeps it fun with mixed skill.").when(Options::rounds),
+			choice("underdogHelp", "They get", Settings.Underdog.values()).when(s -> rounds(s) && s.underdog),
+			number("underdogHearts", "Per round behind", Unit.MORE_HEARTS, null, 1, 20, 1).when(s -> rounds(s) && s.underdog && s.underdogHelp == Settings.Underdog.HEARTS),
+			number("underdogMaxHearts", "At most", Unit.MORE_HEARTS, null, 1, 50, 1).then(100, 5).when(s -> rounds(s) && s.underdog && s.underdogHelp == Settings.Underdog.HEARTS),
+			number("underdogPercent", "Per round behind", Unit.MORE_PERCENT, null, 5, 100, 5).when(s -> rounds(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS),
+			number("underdogMaxPercent", "At most", Unit.MORE_PERCENT, null, 5, 100, 5).then(500, 25).when(s -> rounds(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS))));
 
 	/** The panel has a page of its own for every single item. */
 	private static final Page ITEMS = new Page("Items", "chest", "What everyone fights with, and what's off limits.", List.of(
@@ -557,8 +571,8 @@ public final class Options {
 			note("Heroes don't go with this goal.").when(s -> !Heroes.fits(s.goal)),
 			choice("heroes", "Heroes", Settings.Heroes.values()).wide().when(s -> Heroes.fits(s.goal))),
 		section("Cards between rounds",
-			note("Cards come between the rounds of a match. On the Goal page, choose more than one round.").when(s -> !match(s)),
-			choice("cards", "Cards between rounds", Settings.Cards.values()).when(Options::match)),
+			note("Cards come between the rounds of a match. On the Goal page, choose more than one round.").when(s -> !rounds(s)),
+			choice("cards", "Cards between rounds", Settings.Cards.values()).when(Options::rounds)),
 		section("Surprises in the fight",
 			note("Nothing sudden happens with this goal.").when(s -> !Events.fits(s.goal)),
 			choice("chaos", "Who decides", Settings.Chaos.values()).when(s -> Events.fits(s.goal)),

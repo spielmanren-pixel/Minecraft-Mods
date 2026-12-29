@@ -203,6 +203,7 @@ final class Recaps {
 		}
 		r.winner = siege ? winner.isPresent() ? "Everyone" : "Nobody" : winner.isEmpty() ? "" : String.join(" and ", order.stream().filter(c -> game.hasWon(c, winner)).map(c -> c.name).limit(3).toList());
 		if (r.sides && !siege && winner.isPresent()) r.winner = r.people.stream().filter(p -> p.won && !p.side.isEmpty()).map(p -> p.side).findFirst().orElse(r.winner);
+		if (game.bracket() != null) r.ties.addAll(game.bracket().told());
 		r.downs.addAll(downs);
 		r.news.addAll(game.stats.news);
 		downs.clear();
@@ -238,7 +239,12 @@ final class Recaps {
 		together.add(r);
 		opens = ROUND;
 		if (champion != null && together.size() > 1) {
-			data.match = Recap.whole(together, champion, game.match.label(), game.match.unit(), true);
+			Bracket tree = game.lastBracket();
+			data.match = Recap.whole(together, champion, tree == null ? game.match.label() : "A tournament of " + tree.sides().size(), game.match.unit(), true);
+			if (tree != null) {
+				data.match.ties.addAll(tree.told());
+				data.match.placed(id -> tree.place(UUID.fromString(id)));
+			}
 			opens = MATCH;
 		}
 		save();
@@ -282,6 +288,12 @@ final class Recaps {
 	void tick() {
 		if (openIn > 0 && --openIn == 0) openForAll();
 		if (game.server.getTickCount() % 10 != 0) return;
+		if (!later.isEmpty()) for (UUID id : List.copyOf(later)) {
+			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
+			if (p != null && p.isDeadOrDying()) continue;
+			later.remove(id);
+			if (p != null) openFor(p);
+		}
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) {
 			View view = views.get(p.getUUID());
 			if (view != null && view.until > 0 && game.server.getTickCount() >= view.until && Chest.shows(p, view.page)) p.closeContainer();
@@ -297,9 +309,16 @@ final class Recaps {
 		if (any) game.breakAtLeast(200);
 	}
 
+	/** They're still looking at "You died". It opens once they're back. */
+	private final java.util.Set<UUID> later = new java.util.HashSet<>();
+
 	private boolean openFor(ServerPlayer p) {
 		// Whoever still has a card to pick does that first.
 		if (!game.prefs.on(p.getUUID(), Prefs.Pref.SUMMARY) || game.perks.waiting(p.getUUID())) return false;
+		if (p.isDeadOrDying()) {
+			later.add(p.getUUID());
+			return true;
+		}
 		return open(p, opens, 0, true) == null;
 	}
 
@@ -311,6 +330,7 @@ final class Recaps {
 	/** Something else begins, so nobody has to look at the last round any more. */
 	void forget() {
 		openIn = 0;
+		later.clear();
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) {
 			View view = views.remove(p.getUUID());
 			if (view == null) continue;
@@ -417,7 +437,7 @@ final class Recaps {
 		info.all = data.rounds.stream().filter(o -> o.id >= evening).count() >= 2;
 		boolean latest = r.whole || r == data.rounds.getLast();
 		info.next = game.breakLeft();
-		info.ready = latest && info.next > 60 && game.contestants.containsKey(p.getUUID()) && !game.readyForNext(p.getUUID());
+		info.ready = latest && info.next > 60 && game.waitsFor(p.getUUID()) && !game.readyForNext(p.getUUID());
 		info.again = latest && game.mayVoteAgain(p);
 		info.gg = latest && game.maySayGg(p);
 		info.now = game.mayControl(p) && info.next > 60;
@@ -472,6 +492,10 @@ final class Recaps {
 		}
 		int at = 36;
 		if (parts.contains(Part.YOU) && me != null) page.put(at++, Chest.shining(Chest.picture(game.menus.you.head(p), Chest.text("Your own round", ChatFormatting.GREEN), mine(r, me))), () -> game.openStats(p, p.getStringUUID(), "you"));
+		if (parts.contains(Part.BRACKET) && !r.ties.isEmpty()) page.put(at++, Chest.picture("oak_sapling", Chest.text("Tournament tree", ChatFormatting.AQUA), tree(r)), () -> {
+			String problem = game.showBracket(p);
+			if (problem != null) p.sendSystemMessage(gray(problem));
+		});
 		if (parts.contains(Part.STORY)) page.put(at++, Chest.picture("clock", Chest.text("How it went", ChatFormatting.AQUA), r.whole ? race(r) : story(r)), (Chest.Click) null);
 		if (parts.contains(Part.ROUNDS) && r.whole) page.put(at++, Chest.picture("filled_map", Chest.text("Round by round", ChatFormatting.AQUA), rounds(r)), (Chest.Click) null);
 		if (parts.contains(Part.DUELS) && !r.duels().isEmpty()) page.put(at++, Chest.picture("iron_sword", Chest.text("Who got whom", ChatFormatting.AQUA), r.duels().stream().limit(10).map(d -> (Component) Component.literal(d.a().name + "  ").withStyle(ChatFormatting.WHITE)
@@ -540,6 +564,16 @@ final class Recaps {
 		lines.add(Component.empty());
 		lines.add(Chest.text("Click for your lifetime stats", ChatFormatting.YELLOW));
 		return lines;
+	}
+
+	private static List<Component> tree(Recap r) {
+		List<Component> lines = new ArrayList<>();
+		for (Recap.Tie t : r.ties) {
+			if (t.a.isEmpty() || t.b.isEmpty()) continue;
+			lines.add(Component.literal(t.label + "  ").withStyle(t.next ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY).append(Component.literal(t.a).withStyle(t.winner == 1 ? ChatFormatting.GOLD : ChatFormatting.GRAY))
+				.append(gray(t.winsA + t.winsB > 0 ? "  " + t.winsA + " : " + t.winsB + "  " : "  against  ")).append(Component.literal(t.b).withStyle(t.winner == 2 ? ChatFormatting.GOLD : ChatFormatting.GRAY)));
+		}
+		return lines.size() > 16 ? lines.subList(lines.size() - 16, lines.size()) : lines;
 	}
 
 	private static List<Component> story(Recap r) {

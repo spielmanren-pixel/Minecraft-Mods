@@ -20,6 +20,7 @@ import java.util.function.ToDoubleFunction;
 public final class Recap {
 	/** What a summary is made of. Which of these it shows, and in which order, is up to the settings. */
 	public enum Part implements Settings.Named {
+		BRACKET("Tournament tree", "Who fights whom and who's still in it. Only in a tournament.", "oak_sapling", true, true, true),
 		PODIUM("Podium", "The best three, large, on top.", "golden_helmet", true, true, true),
 		TABLE("Everyone's scores", "One line for each player, with the numbers you choose.", "paper", true, true, true),
 		STORY("How it went", "After a round: who went down when, on a line. After a match: everyone's score, round by round.", "clock", true, true, true),
@@ -134,8 +135,8 @@ public final class Recap {
 		}
 	}
 
-	public static final List<Part> ROUND = List.of(Part.PODIUM, Part.TABLE, Part.STORY, Part.YOU, Part.AWARDS, Part.MOMENT, Part.DUELS, Part.TEAMS, Part.NEWS);
-	public static final List<Part> MATCH = List.of(Part.PODIUM, Part.STORY, Part.TABLE, Part.ROUNDS, Part.YOU, Part.AWARDS, Part.DUELS, Part.TEAMS, Part.MOMENT, Part.NEWS);
+	public static final List<Part> ROUND = List.of(Part.BRACKET, Part.PODIUM, Part.TABLE, Part.STORY, Part.YOU, Part.AWARDS, Part.MOMENT, Part.DUELS, Part.TEAMS, Part.NEWS);
+	public static final List<Part> MATCH = List.of(Part.PODIUM, Part.BRACKET, Part.STORY, Part.TABLE, Part.ROUNDS, Part.YOU, Part.AWARDS, Part.DUELS, Part.TEAMS, Part.MOMENT, Part.NEWS);
 	public static final List<Column> COLUMNS = List.of(Column.SCORE, Column.KILLS, Column.DEATHS, Column.ASSISTS, Column.DAMAGE, Column.STREAK);
 
 	/** How one player did. */
@@ -199,6 +200,16 @@ public final class Recap {
 		public String goal = "", icon = "", map = "", winner = "";
 	}
 
+	/** Two sides who meet in a tournament. */
+	public static final class Tie {
+		public String label = "", a = "", b = "", idA = "", idB = "";
+		public int stage, number, winsA, winsB;
+		/** 1 or 2 for whoever won, or 0 while nobody did. */
+		public int winner;
+		/** For third place, without a fight, and the one that's up next. */
+		public boolean third, free, next;
+	}
+
 	/** Something someone did better, or worse, than everyone else. */
 	public static final class Award {
 		public String title = "", icon = "", who = "", id = "", why = "";
@@ -241,6 +252,8 @@ public final class Recap {
 	public List<Person> people = new ArrayList<>();
 	public List<Down> downs = new ArrayList<>();
 	public List<Played> rounds = new ArrayList<>();
+	/** The tree of a tournament, first stage first. Empty for everything else. */
+	public List<Tie> ties = new ArrayList<>();
 	/** The play of the round: who, and what they did. */
 	public String star = "", moment = "";
 	public List<String> news = new ArrayList<>();
@@ -252,7 +265,7 @@ public final class Recap {
 
 	/** Older or damaged files may miss some of it. */
 	boolean sound() {
-		if (title == null || line == null || people == null || people.contains(null) || downs == null || rounds == null || news == null) return false;
+		if (title == null || line == null || people == null || people.contains(null) || downs == null || rounds == null || news == null || ties == null || ties.contains(null)) return false;
 		downs.removeIf(java.util.Objects::isNull);
 		rounds.removeIf(java.util.Objects::isNull);
 		news.removeIf(java.util.Objects::isNull);
@@ -387,6 +400,15 @@ public final class Recap {
 			if (p.path.isEmpty()) p.path.add(p.total);
 			else p.path.set(p.path.size() - 1, p.total);
 			p.score = p.total + " " + unit;
+		}
+	}
+
+	/** Puts everyone in the place they have in a tournament, whatever they won on the way there. */
+	void placed(java.util.function.ToIntFunction<String> place) {
+		people.sort(Comparator.comparingInt((Person p) -> place.applyAsInt(p.id)).thenComparingInt(p -> -p.kills).thenComparing(p -> p.name));
+		for (Person p : people) {
+			p.place = place.applyAsInt(p.id);
+			p.won = p.place == 1;
 		}
 	}
 

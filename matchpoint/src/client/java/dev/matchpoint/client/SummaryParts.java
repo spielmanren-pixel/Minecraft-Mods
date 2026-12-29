@@ -46,6 +46,11 @@ final class SummaryParts {
 	List<Piece> build(Recap.Part part, int width) {
 		List<Piece> all = new ArrayList<>();
 		switch (part) {
+			case BRACKET -> {
+				if (recap.ties.isEmpty()) return all;
+				all.add(new Title(width, "Tournament tree"));
+				all.add(new Tree(width));
+			}
 			case PODIUM -> {
 				if (!stands().isEmpty()) all.add(new Podium(width));
 			}
@@ -235,6 +240,69 @@ final class SummaryParts {
 				else for (int h = 0; h < s.heads.size(); h++) Look.item(g, Look.head(s.heads.get(h)), x + each / 2 - s.heads.size() * 9 + h * 18 + 1, top - 44, 1);
 				Look.centered(g, words(s.name).withStyle(st -> st.withBold(s.own)), x + each / 2, top - 23, each - 4, s.color);
 				Look.centered(g, words(s.under), x + each / 2, top - 12, each - 4, Look.QUIET);
+			}
+		}
+	}
+
+	/** The whole tournament from left to right, with a line from everyone who won to whom they meet next. */
+	private final class Tree extends Shown {
+		private static final int BOX = 23;
+		private final int stages, most;
+
+		Tree(int width) {
+			super(width, 0, "");
+			stages = recap.ties.stream().mapToInt(t -> t.stage).max().orElse(0) + 1;
+			most = (int) recap.ties.stream().filter(t -> t.stage == 0 && !t.third).count();
+			boolean third = recap.ties.stream().anyMatch(t -> t.third);
+			height = 6 + Math.max(most * (BOX + 5), third ? 2 * BOX + 32 : 0);
+			setMessage(words("Tournament tree: " + String.join(", ", recap.ties.stream().filter(t -> !t.a.isEmpty() && !t.b.isEmpty()).map(t -> t.label + ", " + t.a + " against " + t.b).toList())));
+		}
+
+		private int middle(Recap.Tie t) {
+			int in = Math.max(1, most >> t.stage), room = height - 6;
+			return getY() + 3 + (t.third ? room / 2 + BOX + 18 : Math.round((t.number + 0.5f) * room / in));
+		}
+
+		private void name(GuiGraphicsExtractor g, String id, String name, int wins, boolean won, boolean lost, int x, int y, int room) {
+			boolean own = !id.isEmpty() && id.equals(info.me);
+			if (!id.isEmpty()) Look.item(g, Look.head(id), x + 1, y, 0.6f);
+			int color = name.isEmpty() ? Look.FAINT : won ? Look.GOLD : lost ? Look.FAINT : own ? Look.GOOD : Look.TEXT;
+			String number = wins > 0 || won ? String.valueOf(wins) : "";
+			Look.text(g, name.isEmpty() ? "..." : name, x + 13, y + 1, room - 16 - Look.font().width(number), color);
+			ending(g, number, x + room - 3, y + 1, color);
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			int gap = 12, each = Math.min(150, (width - gap * (stages - 1)) / stages);
+			for (Recap.Tie t : recap.ties) {
+				float here = come(t.stage * 260, 350);
+				if (here == 0) continue;
+				int x = getX() + t.stage * (each + gap), y = middle(t) - BOX / 2;
+				if (t.stage + 1 < stages && !t.third) {
+					// To where whoever wins goes next.
+					int to = getY() + 3 + Math.round((t.number / 2 + 0.5f) * (height - 6) / Math.max(1, most >> t.stage + 1)), from = middle(t), half = x + each + gap / 2, line = t.winner != 0 ? 0xFF8A7440 : Look.EDGE;
+					g.fill(x + each, from, half + 1, from + 1, line);
+					g.fill(half, Math.min(from, to), half + 1, Math.max(from, to) + 1, line);
+					g.fill(half, to, x + each + gap, to + 1, line);
+				}
+				// Whoever starts a stage later has no fight here.
+				if (t.free && (t.a.isEmpty() || t.b.isEmpty())) {
+					Look.text(g, t.a.isEmpty() ? t.b : t.a, x + 13, y + 7, each - 16, Look.QUIET);
+					g.fill(x, y + 11, x + 10, y + 12, Look.EDGE);
+					continue;
+				}
+				boolean mine = info.me.equals(t.idA) || info.me.equals(t.idB);
+				Look.box(g, x, y, each, BOX, t.next ? 0xFF17303A : Look.CARD, t.next ? Look.ACCENT : mine ? 0xFF2F7F55 : Look.EDGE);
+				name(g, t.idA, t.a, t.winsA, t.winner == 1, t.winner == 2, x + 1, y + 2, each - 2);
+				name(g, t.idB, t.b, t.winsB, t.winner == 2, t.winner == 1, x + 1, y + 12, each - 2);
+				if (t.third || t.stage == stages - 1) Look.centered(g, words(t.label), x + each / 2, y - 10, each, t.third ? 0xFFD98E5B : Look.GOLD);
+				if (under() && g.mouseX() >= x && g.mouseX() < x + each && g.mouseY() >= y && g.mouseY() < y + BOX) {
+					List<Component> lines = new ArrayList<>(List.of(words(t.label).withStyle(ChatFormatting.AQUA), words((t.a.isEmpty() ? "Someone" : t.a) + " against " + (t.b.isEmpty() ? "someone" : t.b))));
+					if (t.winner != 0) lines.add(words((t.winner == 1 ? t.a : t.b) + (t.free ? " went on without a fight" : " won")).withStyle(ChatFormatting.GOLD));
+					else if (t.next) lines.add(words("Up next").withStyle(ChatFormatting.GREEN));
+					hover(g, lines);
+				}
 			}
 		}
 	}

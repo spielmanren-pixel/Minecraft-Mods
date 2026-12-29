@@ -496,6 +496,49 @@ public final class Peek {
 		return Matchpoint.game().pace.words();
 	}
 
+	/** Plays a whole tournament by itself, and says what's wrong with it, or null. */
+	public static String tournament(int players, int each, int needed, boolean third, java.util.Random random) {
+		List<java.util.UUID> ids = new ArrayList<>();
+		for (int i = 0; i < players; i++) ids.add(new java.util.UUID(0, i));
+		List<Bracket.Side> sides = Bracket.pair(ids, id -> "P" + id.getLeastSignificantBits(), each);
+		if (sides.stream().mapToInt(s -> s.who.size()).sum() != players) return "someone was left out";
+		if (sides.stream().mapToInt(s -> s.who.size()).max().orElse(0) - sides.stream().mapToInt(s -> s.who.size()).min().orElse(0) > Math.max(1, each - 1)) return "the sides aren't even";
+		Bracket bracket = new Bracket(sides, needed, third);
+		Set<Bracket.Side> out = new java.util.HashSet<>();
+		int fights = 0;
+		List<String> given = new ArrayList<>();
+		for (Bracket.Tie tie; (tie = bracket.ready(id -> true, given)) != null; fights++) {
+			if (tie.a == tie.b || tie.a == null || tie.b == null) return "a fight with nobody in it";
+			if (tie != bracket.third && (out.contains(tie.a) || out.contains(tie.b))) return "someone who was out came back";
+			if (tie == bracket.decider() && bracket.third != null && bracket.third.winner == null) return "the final came before the fight for third place";
+			if (tie != bracket.decider() && sides.size() > 2 && tie.a == sides.get(0) && tie.b == sides.get(1)) return "the best two met too early";
+			if (bracket.label().isBlank() || bracket.upNext().size() != tie.a.who.size() + tie.b.who.size()) return "it doesn't know who's up";
+			for (int n = 0; !bracket.won(random.nextBoolean() ? tie.a : tie.b); n++) if (n > needed * 2) return "a fight never ended";
+			if (Math.max(tie.winsA, tie.winsB) != needed) return "a fight ended too early";
+			out.add(tie.loser());
+		}
+		if (!given.isEmpty()) return "a place was given away: " + given;
+		if (bracket.champion() == null) return "nobody won";
+		int expected = sides.size() - 1 + (bracket.third != null ? 1 : 0);
+		if (fights != expected) return fights + " fights instead of " + expected;
+		if (ids.stream().filter(id -> bracket.place(id) == 1).count() != bracket.champion().who.size()) return "the winner isn't first";
+		if (sides.size() > 1 && ids.stream().noneMatch(id -> bracket.place(id) == 2)) return "nobody is second";
+		for (java.util.UUID id : ids) if (bracket.place(id) < 1 || bracket.place(id) > players) return "someone's place is " + bracket.place(id);
+		if (bracket.told().stream().anyMatch(t -> !t.free && t.winner == 0)) return "the tree isn't finished";
+		return null;
+	}
+
+	/** Such as "Semifinal 1: Alex against Steve", or empty. */
+	public static String tie() {
+		Bracket bracket = Matchpoint.game().bracket();
+		return bracket == null || bracket.current == null ? "" : bracket.line(bracket.current);
+	}
+
+	public static List<String> upNext() {
+		Bracket bracket = Matchpoint.game().bracket();
+		return bracket == null ? List.of() : bracket.upNext().stream().map(id -> Matchpoint.game().server.getPlayerList().getPlayer(id)).filter(java.util.Objects::nonNull).map(ServerPlayer::getPlainTextName).toList();
+	}
+
 	/** Whether the summary opens by itself after a round, for everyone who's here. */
 	public static void summaries(net.minecraft.server.MinecraftServer server, boolean on) {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) summaries(p, on);
@@ -651,6 +694,9 @@ public final class Peek {
 					ParameterizedType type = (ParameterizedType) field.getGenericType();
 					Object key = type.getActualTypeArguments()[0] == Twist.class ? Twist.GIANT : "00000000-0000-0000-0000-000000000001";
 					map.put(key, type.getActualTypeArguments()[1] == Boolean.class ? false : type.getActualTypeArguments()[1] == String.class ? "kit" : key == Twist.GIANT ? (Object) 210 : (Object) 3);
+				} else if (name.endsWith("Parts") || name.equals("summaryColumns")) {
+					((List<?>) value).removeFirst();
+					java.util.Collections.reverse((List<?>) value);
 				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.FIRE));
 				else if (value instanceof Set set) set.add("minecraft:mace");
 				else if (name.equals("loadouts")) {

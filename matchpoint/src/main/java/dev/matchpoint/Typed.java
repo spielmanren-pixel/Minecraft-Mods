@@ -102,6 +102,7 @@ final class Typed {
 			return null;
 		});
 		word(Kind.KNOW, "summary", "?which", false, "How the last round went. Also match, all, copy, or a number for an earlier one.", (g, p, t) -> g.recaps.command(p, t));
+		word(Kind.KNOW, "bracket", null, false, "Who fights whom in the tournament, and who's still in it.", (g, p, t) -> g.showBracket(p));
 		word(Kind.KNOW, "who", null, false, "Everyone here and how they're doing.", (g, p, t) -> {
 			g.tellWho(p);
 			return null;

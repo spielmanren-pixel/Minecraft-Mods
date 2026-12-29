@@ -575,10 +575,19 @@ public class Game {
 		}
 		chosen.teams = chosen.teamCount();
 		if (chosen.goal.together()) chosen.matchMode = Settings.MatchMode.SINGLE;
+		boolean knockout = chosen.matchMode == Settings.MatchMode.KNOCKOUT;
+		if (knockout) {
+			if (playing < 2 || !chosen.goal.duels()) {
+				by.sendSystemMessage(Component.literal(playing < 2 ? "Matchpoint: a tournament needs at least two players." : "Matchpoint: a tournament is fought two sides at a time, and " + chosen.goal.label + " doesn't work like that. Pick another goal, or play rounds instead.").withStyle(ChatFormatting.RED));
+				return;
+			}
+			chosen.forTournament();
+		}
 		if (!matchRunning || !match.continuesWith(chosen)) {
 			match = new Match(chosen.copy());
 			perks.clear();
 			matchRunning = !match.single();
+			if (knockout) match.bracket = bracket(chosen);
 		}
 		nextRoundIn = 0;
 		UUID hostId = host.getUUID();
@@ -599,6 +608,97 @@ public class Game {
 		}
 	}
 
+	// Tournament
+
+	/** Whether this player can fight when it's their turn. */
+	private boolean mayFight(UUID id) {
+		ServerPlayer p = server.getPlayerList().getPlayer(id);
+		return p != null && !sittingOut.contains(id);
+	}
+
+	private String nameOf(UUID id) {
+		ServerPlayer p = server.getPlayerList().getPlayer(id);
+		return p != null ? p.getPlainTextName() : contestants.containsKey(id) ? contestants.get(id).name : "Someone";
+	}
+
+	/** Everyone who's here in a tree. The best ones only meet late, unless it's left to chance. */
+	private Bracket bracket(Settings chosen) {
+		List<UUID> players = new ArrayList<>(server.getPlayerList().getPlayers().stream().filter(p -> !chosen.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).map(ServerPlayer::getUUID).toList());
+		Collections.shuffle(players);
+		if (chosen.bracketSeeded) players.sort(Comparator.comparingDouble(id -> -stats.skill(id.toString())));
+		return new Bracket(Bracket.pair(players, this::nameOf, chosen.duelSize), chosen.duelWins, chosen.bracketThird);
+	}
+
+	/** The tournament that's going on, or null. */
+	Bracket bracket() {
+		return matchRunning ? match.bracket : null;
+	}
+
+	/** The last tournament there was, for looking back at it. */
+	Bracket lastBracket() {
+		return match.bracket;
+	}
+
+	/** Everyone the next round waits for. */
+	private List<UUID> waitsFor() {
+		return bracket() != null ? bracket().upNext() : contestants.values().stream().map(c -> c.id).toList();
+	}
+
+	boolean waitsFor(UUID id) {
+		return waitsFor().contains(id);
+	}
+
+	/** Whose turn it is. Gives back false when nobody has to fight any more, because the others left. */
+	private boolean nextTie() {
+		List<String> given = new ArrayList<>();
+		Bracket.Tie tie = match.bracket.ready(this::mayFight, given);
+		given.forEach(line -> broadcast(Component.literal(line).withStyle(ChatFormatting.YELLOW)));
+		if (tie == null) {
+			crown();
+			return false;
+		}
+		if (settings.teams > 0) {
+			tie.a.who.forEach(id -> settings.teamPicks.put(id.toString(), 0));
+			tie.b.who.forEach(id -> settings.teamPicks.put(id.toString(), 1));
+		}
+		String score = tie.winsA + tie.winsB > 0 ? "  -  " + tie.winsA + " : " + tie.winsB : match.bracket.needed > 1 ? "  -  first to " + match.bracket.needed : "";
+		broadcast(Component.empty());
+		broadcast(Component.literal(match.bracket.label(tie) + "  ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(tie.a.name() + " against " + tie.b.name() + score).withStyle(st -> st.withColor(ChatFormatting.WHITE).withBold(false))));
+		title(Component.literal(match.bracket.label(tie)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(tie.a.name() + " against " + tie.b.name()).withStyle(ChatFormatting.WHITE), 60);
+		return true;
+	}
+
+	/** Someone won all of it without a last fight. */
+	private void crown() {
+		matchRunning = false;
+		Bracket.Side best = match.bracket.champion();
+		if (best == null) return;
+		String won = (best.who.size() == 1 ? " wins" : " win") + " the tournament!";
+		broadcast(Component.literal(best.name() + won).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+		title(Component.literal(best.name()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(won.strip()).withStyle(ChatFormatting.YELLOW), 100);
+		sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
+	}
+
+	/** One of the two sides left just before it began. The other one goes on. */
+	private void giveAway() {
+		List<String> given = new ArrayList<>();
+		Bracket.Tie tie = match.bracket.ready(this::mayFight, given);
+		given.forEach(line -> broadcast(Component.literal(line).withStyle(ChatFormatting.YELLOW)));
+		if (tie == null) crown();
+		else {
+			nextRoundIn = breakLength = 100;
+			breakReady.clear();
+		}
+		endRound();
+	}
+
+	/** Who fights whom, for /mp bracket. */
+	String showBracket(ServerPlayer player) {
+		if (match.bracket == null) return "There's no tournament yet. The owner starts one: Tournament is under Play, or on the Goal page.";
+		Chest.open(player, "Tournament", page -> BracketPage.draw(this, player, page));
+		return null;
+	}
+
 	private void begin(UUID hostId, Settings chosen, List<ItemStack> kit) {
 		ServerPlayer host = server.getPlayerList().getPlayer(hostId);
 		// Whoever started it left during the break: the owner carries on, if they're here.
@@ -613,6 +713,7 @@ public class Game {
 		// The round puts everyone where they belong, the owner too.
 		if (owner.watched() != null) owner.stopWatching();
 		settings = chosen;
+		if (bracket() != null && !nextTie()) return;
 		match.round++;
 		supplyChest = null;
 		treasure.clear();
@@ -650,7 +751,7 @@ public class Game {
 		trimMobs();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			resetPlayer(player);
-			if (settings.spectators.contains(player.getStringUUID()) || sittingOut.contains(player.getUUID())) {
+			if (settings.spectators.contains(player.getStringUUID()) || sittingOut.contains(player.getUUID()) || bracket() != null && bracket().sideOf(player.getUUID()) == null) {
 				player.setGameMode(GameType.SPECTATOR);
 			} else {
 				contestants.put(player.getUUID(), new Contestant(player.getUUID(), player.getPlainTextName()));
@@ -718,7 +819,7 @@ public class Game {
 		if (settings.goal == Settings.Goal.RANDOM) {
 			List<Settings.Goal> choices = new ArrayList<>(List.of(Settings.Goal.values()));
 			// A siege isn't a contest, and a match can't change who is on whose side halfway.
-			choices.removeIf(g -> g == Settings.Goal.RANDOM || g == Settings.Goal.BEDWARS || g.together() || g == lastGoal || settings.teams > 0 && g.noTeams() || contestantsHere() < 3 && g.kind == Settings.Goal.Kind.SECRETS);
+			choices.removeIf(g -> g == Settings.Goal.RANDOM || g == Settings.Goal.BEDWARS || g.together() || g == lastGoal || bracket() != null && !g.duels() || settings.teams > 0 && g.noTeams() || contestantsHere() < 3 && g.kind == Settings.Goal.Kind.SECRETS);
 			settings.goal = choices.get(random().nextInt(choices.size()));
 			broadcast(Component.literal("This round: " + settings.goal.label + ". ").withStyle(ChatFormatting.AQUA).append(Component.literal(settings.goal.help).withStyle(ChatFormatting.GRAY)));
 			explained.add(settings.goal);
@@ -741,6 +842,7 @@ public class Game {
 
 	/** How many would play if the round started now. */
 	long contestantsHere() {
+		if (bracket() != null) return bracket().upNext().size();
 		return server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).count();
 	}
 
@@ -1287,12 +1389,13 @@ public class Game {
 
 	public String markReady(ServerPlayer player) {
 		Contestant c = contestants.get(player.getUUID());
-		if (isBetweenRounds() && c != null) {
-			boolean now = breakReady.add(c.id);
-			if (!now) breakReady.remove(c.id);
-			long here = contestants.values().stream().filter(o -> player(o) != null).count();
-			long set = contestants.values().stream().filter(o -> player(o) != null && breakReady.contains(o.id)).count();
-			broadcast(Component.literal(c.name + (now ? " is ready for the next round" : " isn't ready yet") + " (" + set + "/" + here + ")").withStyle(now ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		if (isBetweenRounds() && waitsFor(player.getUUID())) {
+			UUID me = player.getUUID();
+			boolean now = breakReady.add(me);
+			if (!now) breakReady.remove(me);
+			List<UUID> next = waitsFor().stream().filter(id -> server.getPlayerList().getPlayer(id) != null).toList();
+			long here = next.size(), set = next.stream().filter(breakReady::contains).count();
+			broadcast(Component.literal(player.getPlainTextName() + (now ? " is ready for the next round" : " isn't ready yet") + " (" + set + "/" + here + ")").withStyle(now ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 			soundFor(player, now ? SoundEvents.NOTE_BLOCK_CHIME.value() : SoundEvents.NOTE_BLOCK_BASS.value(), now ? 1.8f : 0.9f);
 			return null;
 		}
@@ -1636,6 +1739,10 @@ public class Game {
 			if (!contestants.containsKey(player.getUUID())) moveTo(player, middle.add(0, 12, 0), 0);
 		}
 		contested = sidesAlive().size() > 1;
+		if (bracket() != null && !contested) {
+			giveAway();
+			return;
+		}
 		treasure.place();
 		showBoard();
 		heroes.ask();
@@ -2667,8 +2774,13 @@ public class Game {
 			recaps.round(winner, play != null ? play.verdict(winner.isPresent()) : winner.isPresent() ? "You survived!" : "Overrun!", winner.isPresent() ? 0xFFC94D : 0xFF6B6B, true);
 			if (winner.isPresent() && settings.fireworks) celebrate(winner);
 		}
+		boolean through = false;
 		if (contested) {
 			countRound(winner);
+			if (bracket() != null) {
+				Bracket.Side side = contestants.values().stream().filter(c -> won(c, winner)).map(c -> match.bracket.sideOf(c.id)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+				through = match.bracket.won(side);
+			}
 			sendResults(winner);
 			List<String> firsts = new ArrayList<>();
 			contestants.values().forEach(c -> {
@@ -2680,7 +2792,7 @@ public class Game {
 			records.save();
 			shoutOuts(winner);
 			stats.round(this, contestants.values(), c -> won(c, winner));
-			recaps.round(winner, winner.isPresent() ? sideName(winner.get()) + wins(winner.get()) : "It's a draw!", winner.isPresent() ? colorOf(winner.get()) : 0xFFE66B, false);
+			recaps.round(winner, winner.isPresent() ? sideName(winner.get()) + (through && match.bracket.champion() == null ? " goes on!" : wins(winner.get())) : "It's a draw!", winner.isPresent() ? colorOf(winner.get()) : 0xFFE66B, false);
 			firsts.forEach(recaps::news);
 			if (settings.fireworks) celebrate(winner);
 		}
@@ -2690,10 +2802,11 @@ public class Game {
 			matchRunning = false;
 			stats.match(this, contestants.values(), champions);
 			String names = String.join(" and ", champions);
-			String won = (champions.size() == 1 ? "wins" : "win") + " the match!";
+			String won = (champions.size() == 1 ? "wins" : "win") + (match.bracket != null ? " the tournament!" : " the match!");
 			champion = names + " " + won;
 			broadcast(Component.literal(names + " " + won).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-			broadcast(Component.literal("Final score: ").withStyle(ChatFormatting.AQUA).append(Component.literal(String.join(",  ", match.standings().stream().limit(8).map(e -> e.getValue().name + " " + match.scoreText(match.score(e.getKey()))).toList())).withStyle(ChatFormatting.WHITE)));
+			if (match.bracket != null) broadcast(Component.literal("Second is " + match.bracket.decider().loser().name() + (match.bracket.third != null && match.bracket.third.winner != null ? ", and " + match.bracket.third.winner.name() + " is third" : "") + ".").withStyle(ChatFormatting.AQUA));
+			else broadcast(Component.literal("Final score: ").withStyle(ChatFormatting.AQUA).append(Component.literal(String.join(",  ", match.standings().stream().limit(8).map(e -> e.getValue().name + " " + match.scoreText(match.score(e.getKey()))).toList())).withStyle(ChatFormatting.WHITE)));
 			List<String> awards = match.awards();
 			if (!awards.isEmpty()) broadcast(Component.literal(String.join("   ", awards)).withStyle(ChatFormatting.LIGHT_PURPLE));
 			title(Component.literal(champions.size() > 2 ? "It's a tie!" : names).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(champions.size() > 2 ? "Shared between " + champions.size() : won).withStyle(ChatFormatting.YELLOW), 100);
@@ -2751,7 +2864,14 @@ public class Game {
 				if (show) afterShow = deal;
 				else deal.run();
 			}
-			if (settings.breakSeconds > 5) eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Next round in " + Settings.duration(nextRoundIn / 20) + ". ").withStyle(ChatFormatting.GRAY)
+			if (match.bracket != null) {
+				Bracket.Tie next = match.bracket.next();
+				broadcast(Component.literal("Next: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(match.bracket.line(next) + "  ").withStyle(ChatFormatting.WHITE)).append(button("[See everyone]", "/mp bracket", "Who fights whom, and who's still in it.", true)));
+				for (UUID id : match.bracket.upNext()) {
+					ServerPlayer p = server.getPlayerList().getPlayer(id);
+					if (p != null) p.sendSystemMessage(Component.literal("You're up next! ").withStyle(ChatFormatting.GREEN).append(Component.literal("[I'm ready]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
+				}
+			} else if (settings.breakSeconds > 5) eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Next round in " + Settings.duration(nextRoundIn / 20) + ". ").withStyle(ChatFormatting.GRAY)
 				.append(Component.literal("[I'm ready]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready"))))
 				.append(Component.literal(" Once everyone is, it starts right away.").withStyle(ChatFormatting.GRAY))));
 		}
@@ -3038,7 +3158,7 @@ public class Game {
 		forgetHighlight();
 		cancelMatch();
 		hud.clear();
-		title(Component.literal("Match over").withStyle(ChatFormatting.YELLOW), Component.literal(best.isEmpty() ? "" : best.getFirst().name + " was ahead").withStyle(ChatFormatting.GRAY), 50);
+		title(Component.literal("Match over").withStyle(ChatFormatting.YELLOW), Component.literal(best.isEmpty() || match.bracket != null ? "" : best.getFirst().name + " was ahead").withStyle(ChatFormatting.GRAY), 50);
 		broadcast(Component.literal(by.getPlainTextName() + " ended the match after " + match.round + (match.round == 1 ? " round" : " rounds")).withStyle(ChatFormatting.GRAY));
 		sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.8f);
 		offerWhatsNext();
@@ -3055,8 +3175,9 @@ public class Game {
 	private void tickBetweenRounds() {
 		perks.tickBreak();
 		// Once everyone says they're ready, the break is cut short.
-		long here = contestants.values().stream().filter(c -> player(c) != null).count();
-		long set = contestants.values().stream().filter(c -> player(c) != null && breakReady.contains(c.id) && !perks.waiting(c.id)).count();
+		List<UUID> next = waitsFor().stream().filter(id -> server.getPlayerList().getPlayer(id) != null).toList();
+		long here = next.size();
+		long set = next.stream().filter(id -> breakReady.contains(id) && !perks.waiting(id)).count();
 		if (here > 0 && set == here && nextRoundIn > 60) {
 			nextRoundIn = 60;
 			broadcast(Component.literal("Everyone's ready. Next round in 3 seconds!").withStyle(ChatFormatting.GREEN));
@@ -3069,7 +3190,7 @@ public class Game {
 		}
 		if (nextRoundIn % 20 == 0) {
 			// Who leads the match so far, so the break says what's at stake.
-			String lead = match.standings().stream().findFirst().map(e -> "  -  " + e.getValue().name + " leads with " + match.scoreText(match.score(e.getKey()))).orElse("");
+			String lead = bracket() != null ? "  -  " + bracket().line(bracket().next()) : match.standings().stream().findFirst().map(e -> "  -  " + e.getValue().name + " leads with " + match.scoreText(match.score(e.getKey()))).orElse("");
 			bar.setName(Component.literal("Next round in " + clockText(nextRoundIn) + (set > 0 ? "  (" + set + "/" + here + " ready)" : "") + lead));
 			bar.setProgress(Math.clamp((float) nextRoundIn / breakLength, 0f, 1f));
 		}
@@ -4215,7 +4336,7 @@ public class Game {
 
 	boolean canPutIn(ServerPlayer player) {
 		Contestant c = contestants.get(player.getUUID());
-		return phase == Phase.FIGHT && (c == null || c.lives <= 0) && contestants.values().stream().anyMatch(o -> o.spot != null);
+		return bracket() == null && phase == Phase.FIGHT && (c == null || c.lives <= 0) && contestants.values().stream().anyMatch(o -> o.spot != null);
 	}
 
 	// For the owner
@@ -4303,6 +4424,7 @@ public class Game {
 	private final Map<UUID, Integer> askedToJoin = new HashMap<>();
 
 	public String askToJoin(ServerPlayer player) {
+		if (bracket() != null) return "This is a tournament, so nobody can join halfway. /mp bracket shows who's still in it.";
 		if (!canPutIn(player)) return "You can ask to join while a round is being fought and you're not in it.";
 		if (settings.spectators.contains(player.getStringUUID())) return "The owner has you down as watching this game.";
 		if (mayControl(player)) {
@@ -4657,7 +4779,7 @@ public class Game {
 			bar.addPlayer(player);
 			Contestant c = contestants.get(player.getUUID());
 			boolean mayPlay = !settings.spectators.contains(player.getStringUUID()) && !sittingOut.contains(player.getUUID());
-			if (phase == Phase.GATHER && c == null && !returning && mayPlay) {
+			if (phase == Phase.GATHER && c == null && !returning && mayPlay && bracket() == null) {
 				// Someone who comes in while everyone is still picking items can still play this round.
 				joinGathering(player);
 			} else if (phase == Phase.GATHER && c != null) {
