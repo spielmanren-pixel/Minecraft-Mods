@@ -56,6 +56,7 @@ abstract class Play {
 			case DISGUISE -> new Disguise(game);
 			case MYSTERY -> new Mystery(game);
 			case BOSS -> new Boss(game);
+			case BEDWARS -> new BedWars(game);
 			default -> null;
 		};
 	}
@@ -164,6 +165,40 @@ abstract class Play {
 	/** Someone uses what they hold. True when that was all there is to it. */
 	boolean uses(Contestant c, ServerPlayer p, ItemStack held) {
 		return false;
+	}
+
+	/** Someone right-clicks a block with something in hand. True: that was it. False: refused. Null: nothing special. */
+	Boolean usesOn(Contestant c, ServerPlayer p, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+		return null;
+	}
+
+	/** Someone clicks someone else who isn't playing, such as a shopkeeper. True when that was all there is to it. */
+	boolean meets(Contestant c, ServerPlayer p, net.minecraft.world.entity.Entity who) {
+		return false;
+	}
+
+	/** Whether these two can't hurt each other. */
+	boolean spares(net.minecraft.world.entity.Entity who, net.minecraft.world.entity.Entity by) {
+		return false;
+	}
+
+	/** A mob hurt someone, and maybe that counts for whoever it belongs to. */
+	void credit(ServerPlayer victim, net.minecraft.world.entity.Mob by) {
+	}
+
+	/** Whether this may lie on the ground after it's thrown away. */
+	boolean mayDrop(ItemStack stack) {
+		return true;
+	}
+
+	/** The list at the side, or null for the usual one. */
+	List<Board.Row> board() {
+		return null;
+	}
+
+	/** Where someone starts, or null for the next free spot. */
+	Vec3 startAt(Contestant c) {
+		return null;
 	}
 
 	/** Someone swings their arm, whatever they hit. */

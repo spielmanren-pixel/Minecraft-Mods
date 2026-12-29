@@ -6,6 +6,8 @@
 		"CustomClickMixin",
 		"HandsMixin",
 		"LevelChunkMixin",
+		"OldCombatMixin",
+		"ProjectileMixin",
 		"SwingMixin"
 	],
 	"injectors": {

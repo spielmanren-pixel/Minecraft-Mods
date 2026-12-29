@@ -32,6 +32,101 @@ public final class Peek {
 		return wrong;
 	}
 
+	/** Blocks on the Bed Wars islands that don't exist, for every look and number of teams. */
+	public static java.util.Set<String> bedMapProblems() {
+		java.util.Set<String> wrong = new java.util.TreeSet<>();
+		for (BedPlan.Theme theme : BedPlan.Theme.values()) if (theme != BedPlan.Theme.RANDOM) for (int teams : new int[] {2, 3, 5, 10}) {
+			BedPlan plan = new BedPlan(teams, theme, 1, teams == 3);
+			Sketch sketch = new Sketch(plan.radius(), teams, plan.ring, 77L * teams + theme.ordinal());
+			BedMaps.draw(sketch, plan);
+			for (String words : new java.util.HashSet<>(sketch.finish().values())) {
+				String problem = MapBuilder.problem(words);
+				if (problem != null) wrong.add(words + ": " + problem);
+			}
+		}
+		return wrong;
+	}
+
+	private static BedWars beds() {
+		return (BedWars) Matchpoint.game().play;
+	}
+
+	private static net.minecraft.server.level.ServerPlayer player(String name) {
+		return Matchpoint.game().player(of(name));
+	}
+
+	public static int bedTeams() {
+		return beds().teams.size();
+	}
+
+	public static int bedTeam(String name) {
+		return of(name).team;
+	}
+
+	public static boolean hasBed(int team) {
+		return beds().teams.get(team).bed;
+	}
+
+	public static net.minecraft.core.BlockPos bedAt(int team) {
+		return beds().block(beds().teams.get(team), BedPlan.FOOT);
+	}
+
+	public static net.minecraft.core.BlockPos forgeAt(int team) {
+		return beds().block(beds().teams.get(team), BedPlan.FORGE);
+	}
+
+	public static net.minecraft.core.BlockPos shopAt(int team) {
+		return beds().block(beds().teams.get(team), BedPlan.SHOP);
+	}
+
+	public static int generators(String coin) {
+		return (int) beds().gens.stream().filter(g -> g.team == null && g.coin.name().equals(coin)).count();
+	}
+
+	/** Buys something the way a click does. @return why not, or null when it worked */
+	public static String bedBuy(String name, String key) {
+		return BedShop.buy(beds(), player(name), key);
+	}
+
+	public static String bedUpgrade(String name, String key) {
+		BedShop.open(beds(), player(name), false);
+		String no = ((BedShop) player(name).containerMenu).upgrade(key);
+		player(name).closeContainer();
+		return no;
+	}
+
+	public static boolean isOut(String name) {
+		return of(name).lives <= 0;
+	}
+
+	public static net.minecraft.server.level.ServerLevel arena() {
+		return Matchpoint.game().arenaLevel();
+	}
+
+	public static int bedFinals(String name) {
+		return beds().kits.get(of(name).id).finals;
+	}
+
+	public static void bedBlast(net.minecraft.world.phys.Vec3 at) {
+		beds().blast(at, null, 4, 5, 2, 1);
+	}
+
+	/** Parts of the islands that are gone, though nobody can break them. */
+	public static List<String> bedMapBroken() {
+		List<String> gone = new ArrayList<>();
+		var level = Matchpoint.game().arenaLevel();
+		for (long at : beds().ours) {
+			var pos = net.minecraft.core.BlockPos.of(at);
+			if (level.getBlockState(pos).isAir() && beds().teams.stream().noneMatch(t -> pos.equals(beds().block(t, BedPlan.FOOT)) || pos.equals(beds().block(t, BedPlan.HEAD)))) gone.add(pos.toShortString());
+		}
+		return gone;
+	}
+
+	/** Jumps to just before something happens, counted in seconds from the start. */
+	public static void bedClock(int seconds) {
+		Matchpoint.game().clock = seconds * 20;
+	}
+
 	/** Whether someone is in this round at all, also while everyone is still gathering. */
 	public static boolean listed(String name) {
 		return Matchpoint.game().contestants.values().stream().anyMatch(c -> c.name.equals(name));

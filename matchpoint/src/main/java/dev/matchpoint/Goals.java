@@ -40,7 +40,7 @@ class Goals {
 	private static final int HELMET = 39;
 	/** More emeralds than this don't lie around at once. */
 	private static final int MOST_GEMS = 30;
-	private static final List<DyeColor> BANNERS = List.of(DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.CYAN, DyeColor.PURPLE, DyeColor.ORANGE, DyeColor.WHITE);
+	private static final List<DyeColor> BANNERS = List.of(DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.CYAN, DyeColor.PINK, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.GRAY, DyeColor.PURPLE);
 
 	private static final class Flag {
 		final int team;

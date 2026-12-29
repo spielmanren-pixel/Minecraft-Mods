@@ -393,8 +393,12 @@ public final class Options {
 		SAME_ITEM.help("How many slots the same item can fill while gathering. Stops 10 totems.");
 	}
 
-	private static final List<Integer> TEAMS = List.of(0, 2, 3, 4, 5, 6, 7, 8);
+	private static final List<Integer> TEAMS = List.of(0, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 	private static final String TEAMS_HELP = "Teams are made at random, as even as possible. Choose someone's team above.";
+
+	private static boolean beds(Settings s) {
+		return s.goal == Goal.BEDWARS;
+	}
 
 	private static boolean match(Settings s) {
 		return s.matchMode != MatchMode.SINGLE && !s.goal.together();
@@ -454,6 +458,21 @@ public final class Options {
 			choice("goal", "Goal", Goal.values()).grouped(g -> g.kind.label).wide(),
 			new Note(s -> s.goal.help),
 			number("lives", "Lives", Unit.PLAIN, null, 1, 20, 1).then(100, 5).help("How many times you can die before you're out.").when(Settings::usesLives),
+			choice("bedLineup", "Line-up", Settings.BedLineup.values()).wide().when(Options::beds),
+			choice("bedTheme", "Islands", BedPlan.Theme.values()).when(Options::beds),
+			choice("bedSpeed", "Forges and generators", Settings.BedSpeed.values()).when(Options::beds),
+			choice("bedPace", "Game speed", Settings.BedPace.values()).when(Options::beds),
+			choice("bedDistance", "Islands are", Settings.BedDistance.values()).when(Options::beds),
+			choice("bedCover", "Beds start covered in", Settings.BedCover.values()).when(Options::beds),
+			choice("bedStart", "Everyone starts with", Settings.BedStart.values()).when(Options::beds),
+			number("bedRespawn", "Come back after", Unit.SECONDS, "No wait", 0, 30, 1).when(Options::beds),
+			number("bedHeight", "Building height", Unit.BLOCKS, null, 6, 26, 2).help("How high above the islands anyone can build.").when(Options::beds),
+			toggle("bedBridges", "Ready-made bridges", "From every island to the middle, for a quick game.").when(Options::beds),
+			toggle("bedShare", "Share the forge", "Teammates who stand on it together each get everything.").when(Options::beds),
+			toggle("bedKeepTools", "Tools never get worse", "Off: when you die, your pickaxe and axe go down one step.").when(Options::beds),
+			toggle("bedSale", "Half price", "Everything in both shops costs half.").when(Options::beds),
+			toggle("bedGone", "Beds break in the end", "After a while all beds are gone, so the game can't go on forever.").when(Options::beds),
+			toggle("bedDragons", "Dragons in sudden death", "Ten minutes later, every team gets a dragon that hunts the others.").when(Options::beds),
 			number("killTarget", "First to", Unit.PLAIN, "Off", 0, 50, 1).then(200, 5).help("The round ends as soon as a player or team has this many kills. Off: only when time runs out.").when(s -> s.goal == Goal.MOST_KILLS),
 			number("hillSeconds", "Hold it for", Unit.SECONDS, null, 10, 120, 5).then(600, 15).then(1800, 60).help("Time adds up, so you can leave and come back. It only counts while no enemy is in the ring.").when(s -> s.goal == Goal.HILL),
 			number("hillRadius", "Ring size", Unit.BLOCKS, null, 1, 25, 1).help("From the middle to the edge of the ring.").when(s -> s.goal == Goal.HILL),
@@ -493,7 +512,7 @@ public final class Options {
 			number("waveSize", "First wave", Unit.PLAIN, null, 1, 30, 1).then(100, 5).help("How many monsters.").when(s -> s.goal == Goal.SIEGE),
 			number("waveGrowth", "More every wave", Unit.PLAIN, "No", 0, 20, 1).then(50, 5).when(s -> s.goal == Goal.SIEGE),
 			choice("waveMonsters", "Monsters", Settings.Monsters.values()).when(s -> s.goal == Goal.SIEGE),
-			number("fightMinutes", "Time limit", Unit.MINUTES, "None", 0, 30, 1).then(180, 5).least(s -> s.needsTimeLimit() ? 1 : 0).help("How long a round can last.").when(s -> !s.goal.together()),
+			number("fightMinutes", "Time limit", Unit.MINUTES, "None", 0, 30, 1).then(180, 5).least(s -> s.needsTimeLimit() ? 1 : 0).help("How long a round can last.").when(s -> !s.goal.together() && s.goal != Goal.BEDWARS),
 			toggle("suddenDeath", "Sudden death", "When time is up, everyone is outlined, healing stops and the border closes in. Off: most lives wins, then most health.").when(s -> (s.goal == Goal.LAST_STANDING || s.goal == Goal.RANDOM) && s.fightMinutes > 0),
 			number("suddenSeconds", "It lasts", Unit.SECONDS, null, 20, 120, 10).then(600, 30).help("After this, most lives wins, then most health.").when(s -> s.goal == Goal.LAST_STANDING && s.fightMinutes > 0 && s.suddenDeath)),
 		section("When you die",
@@ -527,8 +546,8 @@ public final class Options {
 			toggle("showWatchers", "See who's watching", "Players see whoever watches, and whoever is out, as a floating head, so they know where they are. Nobody can touch, hit or bump into them.")),
 		section("Teams",
 			note("This goal makes its own sides.").when(s -> s.goal.noTeams()),
-			new Choice<>("teams", s -> "Teams", TEAMS, n -> n == 0 ? "Off" : n + " teams", n -> TEAMS_HELP).when(s -> !s.goal.noTeams()),
-			note("This goal needs teams, so there will be two.").when(s -> s.goal.needsTeams() && s.teams == 0),
+			new Choice<>("teams", s -> "Teams", TEAMS, n -> n == 0 ? "Off" : n + " teams", n -> TEAMS_HELP).when(s -> !s.goal.noTeams() && s.goal != Goal.BEDWARS),
+			note("This goal needs teams, so there will be two.").when(s -> s.goal.needsTeams() && s.teams == 0 && s.goal != Goal.BEDWARS),
 			toggle("friendlyFire", "Friendly fire", "Whether teammates can hurt each other.").when(s -> s.teamCount() > 0),
 			toggle("teamChatDefault", "Team chat by default", "What you type in chat goes to your team. Start with ! to talk to everyone.").when(s -> s.teamCount() > 0),
 			toggle("quietWatchers", "Watchers talk among themselves", "During a fight, what players who are out type only reaches others who are out or watching, so nobody gives away where someone hides."),
@@ -585,7 +604,8 @@ public final class Options {
 			number("chaosSeconds", "One every", Unit.SECONDS, null, 20, 180, 5).then(600, 30).help("From one to the next. The crowd gets 12 seconds to choose.").when(s -> Events.fits(s.goal) && s.chaos != Settings.Chaos.OFF)),
 		section("Combat",
 			toggle("pvp", "PvP", "Whether players can hurt each other at all."),
-			toggle("noCooldown", "No hit cooldown", "Every hit is at full strength, however fast you click. Like old Minecraft PvP."),
+			choice("combat", "Fighting", Settings.Pvp.values()).wide(),
+			toggle("noCooldown", "No hit cooldown", "Every hit is at full strength, however fast you click. 1.8.9 fighting always has this.").when(s -> !s.oldCombat()),
 			toggle("building", "Build and break", "Off means nobody can place or break blocks while fighting.")),
 		section("Staying alive",
 			toggle("naturalRegen", "Natural healing", "Heal by having a full food bar."),

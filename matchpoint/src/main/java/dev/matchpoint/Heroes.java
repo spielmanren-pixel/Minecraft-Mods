@@ -969,6 +969,15 @@ final class Heroes {
 		for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (o != p && o.level() == p.level()) o.connection.send(new ClientboundSetEquipmentPacket(p.getId(), slots));
 	}
 
+	/** Nobody sees what they wear, for as long as they're invisible. */
+	void undressed(ServerPlayer p) {
+		dress(p, false);
+	}
+
+	void dressed(ServerPlayer p) {
+		dress(p, true);
+	}
+
 	/** For the tests: somebody else, right now. */
 	void become(Contestant c, ServerPlayer p, Hero hero) {
 		heroes.put(c.id, hero);

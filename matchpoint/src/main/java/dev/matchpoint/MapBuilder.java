@@ -57,10 +57,16 @@ final class MapBuilder {
 
 	/** How far below the middle someone has left the map. Towers have floors under each other, so there it's further. */
 	static int depth(ArenaMap map, int floors) {
+		if (map == ArenaMap.BED_ISLANDS) return 24;
 		return map == ArenaMap.SNOW_TOWER || map == ArenaMap.SAND_TOWER ? (floors - 1) * Floors.GAP + 10 : DEATH_DEPTH;
 	}
 
 	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors) {
+		this(level, near, map, radius, players, floors, null);
+	}
+
+	/** @param beds where everything is in Bed Wars, or null for any other map */
+	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors, BedPlan beds) {
 		if (map == ArenaMap.MY_WORLD || map == ArenaMap.RANDOM || map == ArenaMap.VOTE) throw new IllegalArgumentException(map + " has nothing to build");
 		this.level = level;
 		this.map = map;
@@ -68,6 +74,22 @@ final class MapBuilder {
 		this.players = players;
 		this.startRadius = startRadius(map, radius);
 		this.center = near.atY(chooseHeight(level, near, radius + SCENERY, Math.max(depth(map, floors), 22)));
+		if (beds != null) {
+			long seed = random.nextLong();
+			ownStarts = new ArrayList<>();
+			for (int i = 0; i < players; i++) {
+				int[] at = beds.bases.get(i % beds.teams).at(BedPlan.SPAWN);
+				ownStarts.add(center.offset(at[0], 0, at[1]));
+			}
+			drawing = CompletableFuture.supplyAsync(() -> {
+				Sketch sketch = new Sketch(radius, players, beds.ring, seed);
+				BedMaps.draw(sketch, beds);
+				return inOrder(sketch);
+			}).whenComplete((done, e) -> {
+				if (e != null) Matchpoint.LOGGER.error("Drawing the Bed Wars islands didn't work", e);
+			});
+			return;
+		}
 		if (map.special()) {
 			Arenas.build(this, map, floors);
 			where = plan.keySet().toLongArray();
@@ -127,6 +149,11 @@ final class MapBuilder {
 			if (System.nanoTime() > deadline) return false;
 		}
 		return true;
+	}
+
+	/** Everywhere this put something, once it's done. */
+	long[] blocks() {
+		return where;
 	}
 
 	/** How much is built, from 0 to 1. */

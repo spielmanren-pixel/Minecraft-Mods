@@ -38,6 +38,8 @@ final class Prefs {
 
 	private final Path file;
 	private final Map<UUID, Map<Pref, Integer>> all = new HashMap<>();
+	/** What everyone put on the first page of the Bed Wars shop. */
+	private final Map<UUID, List<String>> quick = new HashMap<>();
 	private boolean changed;
 
 	Prefs(Path file) {
@@ -49,6 +51,11 @@ final class Prefs {
 			for (var e : saved.entrySet()) {
 				if (!e.getValue().isJsonObject()) continue;
 				Map<Pref, Integer> mine = new EnumMap<>(Pref.class);
+				if (e.getValue().getAsJsonObject().get("QUICK") instanceof com.google.gson.JsonArray page) {
+					List<String> keys = new java.util.ArrayList<>();
+					page.forEach(k -> keys.add(k.getAsString()));
+					quick.put(UUID.fromString(e.getKey()), keys);
+				}
 				for (Pref pref : Pref.values()) {
 					var choice = e.getValue().getAsJsonObject().get(pref.name());
 					if (choice == null || !choice.isJsonPrimitive()) continue;
@@ -71,11 +78,28 @@ final class Prefs {
 			mine.forEach((pref, i) -> one.addProperty(pref.name(), pref.choices.get(i)));
 			if (!mine.isEmpty()) saved.add(id.toString(), one);
 		});
+		quick.forEach((id, keys) -> {
+			JsonObject one = saved.get(id.toString()) instanceof JsonObject had ? had : new JsonObject();
+			com.google.gson.JsonArray page = new com.google.gson.JsonArray();
+			keys.forEach(page::add);
+			one.add("QUICK", page);
+			saved.add(id.toString(), one);
+		});
 		try {
 			Files.writeString(file, Settings.GSON.toJson(saved));
 		} catch (IOException e) {
 			Matchpoint.LOGGER.warn("Could not save {}", file, e);
 		}
+	}
+
+	/** Someone's first page in the shop, or null when they never changed it. */
+	List<String> quick(UUID id) {
+		return quick.get(id);
+	}
+
+	void quick(UUID id, List<String> keys) {
+		quick.put(id, List.copyOf(keys));
+		changed = true;
 	}
 
 	private int at(UUID id, Pref pref) {

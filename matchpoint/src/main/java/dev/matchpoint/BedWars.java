@@ -1,0 +1,1499 @@
+package dev.matchpoint;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Bed Wars. Every team has an island with a bed, and comes back for as long as that bed stands. Iron and gold from the
+ * forge, diamonds and emeralds from the islands in between buy everything else. The last team left wins.
+ */
+final class BedWars extends Play {
+	/** What things cost. */
+	enum Coin {
+		IRON("Iron", "iron_ingot", ChatFormatting.WHITE), GOLD("Gold", "gold_ingot", ChatFormatting.GOLD), DIAMOND("Diamond", "diamond", ChatFormatting.AQUA), EMERALD("Emerald", "emerald", ChatFormatting.DARK_GREEN);
+
+		final String label, id;
+		final ChatFormatting color;
+
+		Coin(String label, String id, ChatFormatting color) {
+			this.label = label;
+			this.id = id;
+			this.color = color;
+		}
+
+		Item item() {
+			return Play.item(id);
+		}
+
+		String many(int n) {
+			return n + " " + label + (n == 1 || this == IRON || this == GOLD ? "" : "s");
+		}
+	}
+
+	/** What happens to everyone as the game goes on, and after how many seconds. */
+	enum Stage {
+		DIAMOND2("Diamond II", 360), EMERALD2("Emerald II", 720), DIAMOND3("Diamond III", 1080), EMERALD3("Emerald III", 1440), BEDS("Beds break", 1800), DRAGONS("Sudden death", 2400), OVER("The game ends", 3000);
+
+		final String label;
+		final int seconds;
+
+		Stage(String label, int seconds) {
+			this.label = label;
+			this.seconds = seconds;
+		}
+	}
+
+	/** Waits on an island for the first enemy who comes close. */
+	enum Trap {
+		BLIND("Blindness trap", "Blindness and slowness for 8 seconds.", "tripwire_hook"), COUNTER("Counter-offensive trap", "Speed and high jumps for your team, for 15 seconds, while they're home.", "feather"),
+		ALARM("Reveal trap", "Shows invisible enemies, and says who it is.", "redstone_torch"), FATIGUE("Miner fatigue trap", "They can hardly break anything for 10 seconds.", "iron_pickaxe");
+
+		final String label, about, icon;
+
+		Trap(String label, String about, String icon) {
+			this.label = label;
+			this.about = about;
+			this.icon = icon;
+		}
+	}
+
+	static final class Team {
+		final int index;
+		final BedPlan.Base base;
+		boolean bed = true;
+		boolean gone;
+		boolean sharp, pool, buff;
+		int armor, haste, forge, boots;
+		final List<Trap> traps = new ArrayList<>();
+		int trapReady;
+		/** When someone was last told their bed is under attack. */
+		int warned;
+
+		Team(int index, BedPlan.Base base) {
+			this.index = index;
+			this.base = base;
+		}
+
+		String name() {
+			return Game.TEAM_NAMES.get(index);
+		}
+
+		ChatFormatting color() {
+			return Game.TEAM_CHAT.get(index);
+		}
+
+		MutableComponent shown() {
+			return Component.literal(name()).withStyle(color(), ChatFormatting.BOLD);
+		}
+	}
+
+	/** What someone keeps when they die, and what they've done. */
+	static final class Kit {
+		/** 0 is leather, then chain, iron and diamond. */
+		int armor;
+		boolean shears;
+		int pick, axe;
+		int kills, finals, beds;
+		int milkUntil;
+		int lastThrow = -20;
+		final Map<Coin, Integer> spent = new EnumMap<>(Coin.class);
+	}
+
+	/** Something that keeps making iron, gold, diamonds or emeralds. */
+	final class Gen {
+		final Vec3 at;
+		final Team team;
+		final Coin coin;
+		int have;
+		double wait;
+		ItemEntity shown;
+		Entity block, title, count;
+		float turn;
+
+		Gen(Vec3 at, Team team, Coin coin) {
+			this.at = at;
+			this.team = team;
+			this.coin = coin;
+		}
+
+		int tier() {
+			return coin == Coin.DIAMOND ? reached(Stage.DIAMOND3) ? 3 : reached(Stage.DIAMOND2) ? 2 : 1 : coin == Coin.EMERALD && team == null ? reached(Stage.EMERALD3) ? 3 : reached(Stage.EMERALD2) ? 2 : 1 : 1;
+		}
+
+		int most() {
+			return switch (coin) {
+				case IRON -> 48;
+				case GOLD -> 12;
+				case DIAMOND -> perTeam() >= 3 ? 8 : 4;
+				case EMERALD -> team != null ? 2 : perTeam() >= 3 ? 5 : 2;
+			};
+		}
+
+		/** Seconds for one. */
+		double every() {
+			double pace = settings().bedSpeed.factor;
+			if (team == null) return (coin == Coin.DIAMOND ? new double[] {30, 23, 12} : new double[] {65, 50, 35})[tier() - 1] / Math.min(pace, 3);
+			double forge = new double[] {1, 1.5, 2, 2, 3}[team.forge], many = perTeam() >= 3 ? 1.6 : 1;
+			return switch (coin) {
+				case IRON -> 1.25 / (pace * forge * many);
+				case GOLD -> 7.5 / (pace * forge * many);
+				default -> team.forge < 3 ? Double.MAX_VALUE : 60 / Math.min(pace, 3);
+			};
+		}
+
+		void tick() {
+			if (team != null && team.gone && game.contested) return;
+			if (wait == 0) wait = every() * 20;
+			wait = Math.min(wait, every() * 20);
+			if (--wait <= 0) {
+				wait = every() * 20;
+				int more = (int) Math.max(1, Math.round(1 / wait));
+				if (have < most()) {
+					have = Math.min(most(), have + more);
+					show();
+				}
+			}
+			if (game.clock % 3 == 0 && have > 0) collect();
+			if (team == null && game.clock % 2 == 0) spin();
+			if (team == null && game.clock % 20 == 0) label();
+		}
+
+		/** Whoever stands on it gets all of it. At home, everyone of the team who's there gets as much. */
+		private void collect() {
+			List<ServerPlayer> near = new ArrayList<>();
+			game.eachFighter((c, p) -> {
+				if (p.isAlive() && Math.abs(p.getX() - at.x) < 1.6 && Math.abs(p.getZ() - at.z) < 1.6 && p.getY() > at.y - 1.2 && p.getY() < at.y + 2.4) near.add(p);
+			});
+			if (near.isEmpty()) return;
+			near.sort(Comparator.comparingDouble(p -> p.distanceToSqr(at)));
+			ServerPlayer first = near.getFirst();
+			int side = team(first).index, most = 0;
+			for (ServerPlayer p : near) {
+				if (p != first && (team == null || !settings().bedShare || team(p).index != side)) continue;
+				ItemStack stack = new ItemStack(coin.item(), have);
+				p.getInventory().add(stack);
+				int got = have - stack.getCount();
+				if (got <= 0) continue;
+				most = Math.max(most, got);
+				if (shown != null && p == first) p.take(shown, got);
+				if (coin == Coin.DIAMOND || coin == Coin.EMERALD) p.sendSystemMessage(Component.literal("+" + coin.many(got)).withStyle(coin.color));
+				Game.soundFor(p, SoundEvents.ITEM_PICKUP, 1.6f);
+			}
+			if (most == 0) return;
+			have -= most;
+			if (shown != null) shown.discard();
+			shown = null;
+			show();
+		}
+
+		private void show() {
+			if (have <= 0) return;
+			if (shown != null && !shown.isRemoved()) {
+				shown.setItem(new ItemStack(coin.item(), have));
+				if (shown.position().distanceToSqr(at) > 2) shown.teleportTo(at.x, at.y + 0.1, at.z);
+				return;
+			}
+			ServerLevel level = game.arenaLevel();
+			shown = new ItemEntity(level, at.x, at.y + 0.1, at.z, new ItemStack(coin.item(), have), 0, 0, 0);
+			shown.setNeverPickUp();
+			shown.setUnlimitedLifetime();
+			level.addFreshEntity(shown);
+		}
+
+		void build() {
+			if (team != null) return;
+			ServerLevel level = game.arenaLevel();
+			block = keep(Displays.block(level, at.add(0, 2.2, 0), (coin == Coin.DIAMOND ? Blocks.DIAMOND_BLOCK : Blocks.EMERALD_BLOCK).defaultBlockState(), 0.7f));
+			title = keep(Displays.text(level, at.add(0, 3.7, 0), Component.literal(coin.label).withStyle(coin.color, ChatFormatting.BOLD), 1.1f));
+			label();
+		}
+
+		private void spin() {
+			if (block == null) return;
+			turn += 9;
+			block.snapTo(at.x, at.y + 2.2 + Math.sin(game.clock / 14.0) * 0.2, at.z, turn, 0);
+		}
+
+		private void label() {
+			if (count != null) {
+				made.remove(count);
+				count.discard();
+			}
+			String tier = "I".repeat(tier());
+			count = keep(Displays.text(game.arenaLevel(), at.add(0, 3.2, 0), have >= most() ? Component.literal("Tier " + tier + "  full").withStyle(ChatFormatting.YELLOW)
+				: Component.literal("Tier " + tier + "  ").withStyle(ChatFormatting.YELLOW).append(Component.literal((int) Math.ceil(wait / 20) + "s").withStyle(ChatFormatting.RED)), 0.8f));
+		}
+	}
+
+	/** Something in the air: a fireball, a bridge egg or a bedbug. */
+	private static final class Flying {
+		final Contestant by;
+		final String what;
+		Vec3 at, speed;
+		final double gravity;
+		final int since;
+		Entity shown;
+
+		Flying(Contestant by, String what, Vec3 at, Vec3 speed, double gravity, int since) {
+			this.by = by;
+			this.what = what;
+			this.at = at;
+			this.speed = speed;
+			this.gravity = gravity;
+			this.since = since;
+		}
+	}
+
+	private record Zone(AABB box, String about) {
+	}
+
+	private record Lit(PrimedTnt tnt, Contestant by) {
+	}
+
+	private static final class Dragon {
+		final Mob dragon;
+		final Team team;
+		Vec3 speed = Vec3.ZERO;
+
+		Dragon(Mob dragon, Team team) {
+			this.dragon = dragon;
+			this.team = team;
+		}
+	}
+
+	private static BedPlan.Theme lastTheme;
+
+	BedPlan plan;
+	final List<Team> teams = new ArrayList<>();
+	final Map<UUID, Kit> kits = new HashMap<>();
+	final List<Gen> gens = new ArrayList<>();
+	private final List<Zone> zones = new ArrayList<>();
+	/** Everything that was there before anyone built anything. Nobody can break it. */
+	final LongOpenHashSet ours = new LongOpenHashSet();
+	private final List<Entity> made = new ArrayList<>();
+	/** Who sells what, and for whom. */
+	private final Map<UUID, Boolean> sellers = new HashMap<>();
+	private final List<Flying> flying = new ArrayList<>();
+	private final List<Lit> lit = new ArrayList<>();
+	/** Golems and bedbugs: whose they are and when they go. */
+	private final Map<Mob, Contestant> helpers = new HashMap<>();
+	private final Map<Mob, Integer> helpersUntil = new HashMap<>();
+	private final List<Dragon> dragons = new ArrayList<>();
+	private final List<Runnable> building = new ArrayList<>();
+	private final Map<UUID, Component> notes = new HashMap<>();
+	private final Set<UUID> hidden = new HashSet<>();
+	private int stage;
+	private boolean over;
+
+	BedWars(Game game) {
+		super(game);
+	}
+
+	// Getting ready
+
+	/** How many teams there are for so many players. */
+	static int teams(Settings s, int players) {
+		if (s.bedLineup.teams > 0) return s.bedLineup.teams;
+		if (players <= 5) return Math.max(2, players);
+		return players <= 10 ? (players + 1) / 2 : 4;
+	}
+
+	@Override
+	void settle(Settings s) {
+		int players = (int) game.contestantsHere();
+		s.teams = teams(s, players);
+		s.pvp = true;
+		s.building = true;
+		s.hunger = false;
+		s.fallDamage = true;
+		s.borderMinutes = 0;
+		s.supplyMinutes = 0;
+		s.waveMinutes = 0;
+		s.fightMinutes = 0;
+		s.graceSeconds = 0;
+		s.respawnSeconds = s.bedRespawn;
+		s.dropLoot = false;
+		s.autoArmor = false;
+		s.glowDrops = false;
+		s.mobGriefing = true;
+		s.friendlyFire = false;
+		s.noCooldown = s.noCooldown || s.oldCombat();
+		if (s.difficulty == Settings.Difficulty.PEACEFUL) s.difficulty = Settings.Difficulty.EASY;
+		BedPlan.Theme theme = s.bedTheme;
+		if (theme == BedPlan.Theme.RANDOM) {
+			List<BedPlan.Theme> all = new ArrayList<>(List.of(BedPlan.Theme.values()));
+			all.remove(BedPlan.Theme.RANDOM);
+			all.remove(lastTheme);
+			theme = all.get(game.random().nextInt(all.size()));
+		}
+		lastTheme = theme;
+		plan = new BedPlan(s.teams, theme, s.bedDistance.factor, s.bedBridges);
+		for (int i = 0; i < plan.teams; i++) teams.add(new Team(i, plan.bases.get(i)));
+	}
+
+	@Override
+	int radius(int players) {
+		return plan.radius();
+	}
+
+	/** The map is there: from now on this is what nobody can break. */
+	void built(long[] blocks) {
+		for (long pos : blocks) ours.add(pos);
+	}
+
+	private Vec3 spot(Team t, int[] on) {
+		return Vec3.atBottomCenterOf(game.center.offset(t.base.atX(on[0], on[1]), 0, t.base.atZ(on[0], on[1])));
+	}
+
+	BlockPos block(Team t, int[] on) {
+		return game.center.offset(t.base.atX(on[0], on[1]), 0, t.base.atZ(on[0], on[1]));
+	}
+
+	@Override
+	Vec3 startAt(Contestant c) {
+		Team t = teams.get(Math.clamp(c.team, 0, teams.size() - 1));
+		List<Contestant> mates = game.contestants.values().stream().filter(o -> o.team == c.team).toList();
+		int i = mates.indexOf(c);
+		return spot(t, new int[] {i % 5 == 0 ? 0 : i % 2 == 0 ? -(i % 5) / 2 - 1 : (i % 5 + 1) / 2 + 1, BedPlan.SPAWN[1] + i / 5});
+	}
+
+	@Override
+	Vec3 backAt(Contestant c) {
+		return spot(team(c), BedPlan.SPAWN);
+	}
+
+	Team team(Contestant c) {
+		return teams.get(Math.clamp(c.team, 0, teams.size() - 1));
+	}
+
+	Team team(ServerPlayer p) {
+		Contestant c = game.contestants.get(p.getUUID());
+		return c == null ? teams.getFirst() : team(c);
+	}
+
+	Kit kit(ServerPlayer p) {
+		return kits.computeIfAbsent(p.getUUID(), id -> new Kit());
+	}
+
+	private int each;
+
+	/** How many a team is meant to have, for the prices: from three on, upgrades cost more. */
+	int perTeam() {
+		if (each == 0 || every(200)) each = countEach();
+		return each;
+	}
+
+	private int countEach() {
+		int most = 1;
+		for (Team t : teams) most = Math.max(most, (int) game.contestants.values().stream().filter(c -> c.team == t.index).count());
+		return settings().bedLineup.size > 0 ? Math.max(settings().bedLineup.size, most) : most;
+	}
+
+	private Entity keep(Entity e) {
+		if (e != null) made.add(e);
+		return e;
+	}
+
+	@Override
+	void start() {
+		ServerLevel level = game.arenaLevel();
+		for (Team t : teams) {
+			Vec3 forge = spot(t, BedPlan.FORGE);
+			gens.add(new Gen(forge.add(-0.35, 0, 0), t, Coin.IRON));
+			gens.add(new Gen(forge.add(0.35, 0, 0), t, Coin.GOLD));
+			gens.add(new Gen(forge.add(0, 0, 0.35), t, Coin.EMERALD));
+			zone(forge, 2.5, 4, "the forge");
+			zone(spot(t, BedPlan.SPAWN), 1.5, 3, "where your team comes back");
+			seller(t, BedPlan.SHOP, true);
+			seller(t, BedPlan.UPGRADES, false);
+			boolean empty = game.contestants.values().stream().noneMatch(c -> c.team == t.index);
+			if (empty && game.contested) {
+				t.bed = false;
+				t.gone = true;
+				removeBed(t);
+			} else cover(t);
+		}
+		for (int[] d : plan.diamonds) gens.add(new Gen(Vec3.atBottomCenterOf(game.center.offset(d[0], 0, d[1])), null, Coin.DIAMOND));
+		for (int[] e : plan.emeralds) gens.add(new Gen(Vec3.atBottomCenterOf(game.center.offset(e[0], 0, e[1])), null, Coin.EMERALD));
+		for (Gen g : gens) {
+			g.build();
+			if (g.team == null) zone(g.at, 2.5, 5, "a generator");
+		}
+		game.eachFighter((c, p) -> {
+			if (settings().bedStart == Settings.BedStart.NOTHING) return;
+			boolean rich = settings().bedStart == Settings.BedStart.RICH;
+			Game.hand(p, new ItemStack(Coin.IRON.item(), rich ? 64 : 24));
+			Game.hand(p, new ItemStack(Coin.GOLD.item(), rich ? 32 : 6));
+			if (!rich) return;
+			Game.hand(p, new ItemStack(Coin.DIAMOND.item(), 8));
+			Game.hand(p, new ItemStack(Coin.EMERALD.item(), 4));
+		});
+		if (!game.contested) game.broadcast(Component.literal("You're alone, so this is practice. Break the other beds, try the shop, nothing ends until you say so.").withStyle(ChatFormatting.AQUA));
+		level.playSound(null, game.center, SoundEvents.ENDER_DRAGON_GROWL, net.minecraft.sounds.SoundSource.PLAYERS, 0.4f, 1.6f);
+	}
+
+	private void zone(Vec3 at, double wide, double high, String about) {
+		zones.add(new Zone(new AABB(at.x - wide, at.y - 1, at.z - wide, at.x + wide, at.y + high, at.z + wide), about));
+	}
+
+	private void seller(Team t, int[] on, boolean shop) {
+		Vec3 at = spot(t, on);
+		zone(at, 1.5, 3, "the shopkeepers");
+		ServerLevel level = game.arenaLevel();
+		CompoundTag tag = new CompoundTag();
+		tag.putString("id", "minecraft:villager");
+		tag.store("Pos", Vec3.CODEC, at);
+		tag.putBoolean("NoAI", true);
+		tag.putBoolean("Silent", true);
+		tag.putBoolean("Invulnerable", true);
+		tag.putBoolean("NoGravity", true);
+		tag.putBoolean("PersistenceRequired", true);
+		CompoundTag looks = new CompoundTag();
+		looks.putString("type", switch (plan.theme) {
+			case OASIS -> "minecraft:desert";
+			case FROST -> "minecraft:snow";
+			case RUINS -> "minecraft:jungle";
+			case EMBER -> "minecraft:savanna";
+			case ENDLESS -> "minecraft:swamp";
+			default -> "minecraft:plains";
+		});
+		looks.putString("profession", shop ? "minecraft:weaponsmith" : "minecraft:librarian");
+		looks.putInt("level", 5);
+		tag.put("VillagerData", looks);
+		float yaw = Game.yawTowards(at, spot(t, new int[] {0, on[1]}));
+		Entity made = EntityType.loadEntityRecursive(tag, level, new EntitySpawnRequest(EntitySpawnReason.TRIGGERED, false), e -> {
+			e.snapTo(at.x, at.y, at.z, yaw, 0);
+			return e;
+		});
+		if (!(made instanceof Mob mob)) return;
+		game.goals.guests.add(mob);
+		if (!level.addFreshEntity(mob)) return;
+		mob.setYHeadRot(yaw);
+		mob.setYBodyRot(yaw);
+		keep(mob);
+		sellers.put(mob.getUUID(), shop);
+		keep(Displays.text(level, at.add(0, 2.55, 0), Component.literal(shop ? "ITEM SHOP" : "TEAM UPGRADES").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), 0.75f));
+		keep(Displays.text(level, at.add(0, 2.25, 0), Component.literal("RIGHT CLICK").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), 0.6f));
+	}
+
+	/** Puts something around every bed before the game begins, when that was chosen. */
+	private void cover(Team t) {
+		if (settings().bedCover == Settings.BedCover.NONE) return;
+		boolean fort = settings().bedCover == Settings.BedCover.FORT;
+		BlockPos foot = block(t, BedPlan.FOOT), head = block(t, BedPlan.HEAD);
+		int layers = fort ? 3 : 1;
+		Block wool = Play.block(BedMaps.COLORS[t.index] + "_wool");
+		Block[] what = fort ? new Block[] {Blocks.OAK_PLANKS, wool, Blocks.END_STONE} : new Block[] {wool};
+		for (int dx = -layers; dx <= layers; dx++) for (int dz = -layers; dz <= layers; dz++) for (int dy = 0; dy <= layers; dy++) for (BlockPos half : List.of(foot, head)) {
+			BlockPos pos = half.offset(dx, dy, dz);
+			int far = Math.min(Math.abs(pos.getX() - foot.getX()) + Math.abs(pos.getZ() - foot.getZ()), Math.abs(pos.getX() - head.getX()) + Math.abs(pos.getZ() - head.getZ())) + dy;
+			if (far < 1 || far > layers || !game.arenaLevel().getBlockState(pos).isAir()) continue;
+			set(pos, what[far - 1]);
+			ours.remove(pos.asLong());
+		}
+	}
+
+	// What it looks like
+
+	@Override
+	String subtitle() {
+		return "Protect your bed and break the others";
+	}
+
+	private int left(Stage s) {
+		return (int) Math.max(0, Math.round(s.seconds * settings().bedPace.factor) - game.clock / 20);
+	}
+
+	private boolean reached(Stage s) {
+		return stage > s.ordinal();
+	}
+
+	private Stage next() {
+		for (Stage s : Stage.values()) if (s.ordinal() >= stage && applies(s)) return s;
+		return null;
+	}
+
+	private boolean applies(Stage s) {
+		return s == Stage.BEDS ? settings().bedGone : s != Stage.DRAGONS || settings().bedDragons;
+	}
+
+	@Override
+	String barText() {
+		Stage s = next();
+		return s == null ? "Last team left wins" : s.label + " in " + Game.clockText(left(s) * 20);
+	}
+
+	@Override
+	float progress() {
+		Stage s = next();
+		if (s == null) return 1;
+		int before = 0;
+		for (Stage o : Stage.values()) if (o.ordinal() < s.ordinal() && applies(o)) before = o.seconds;
+		return (float) Math.clamp(left(s) / ((s.seconds - before) * settings().bedPace.factor), 0.0, 1.0);
+	}
+
+	@Override
+	String mark(Contestant c) {
+		return kitOf(c).finals > 0 ? kitOf(c).finals + " final" : "";
+	}
+
+	@Override
+	String score(Contestant c) {
+		Kit k = kitOf(c);
+		return k.beds + (k.beds == 1 ? " bed, " : " beds, ") + k.finals + (k.finals == 1 ? " final kill" : " final kills");
+	}
+
+	private Kit kitOf(Contestant c) {
+		return kits.computeIfAbsent(c.id, id -> new Kit());
+	}
+
+	/** The next thing to happen, and how every team is doing. */
+	@Override
+	List<Board.Row> board() {
+		List<Board.Row> rows = new ArrayList<>();
+		int order = 100;
+		Stage s = next();
+		if (s != null) rows.add(new Board.Row("~next", order--, Component.literal(s.label).withStyle(ChatFormatting.WHITE), Component.literal(Game.clockText(left(s) * 20)).withStyle(ChatFormatting.GREEN)));
+		rows.add(new Board.Row("~gap", order--, Component.empty(), Component.empty()));
+		for (Team t : teams) {
+			List<Contestant> all = game.contestants.values().stream().filter(c -> c.team == t.index).toList();
+			if (all.isEmpty() && game.contested) continue;
+			long in = all.stream().filter(c -> c.lives > 0).count();
+			Component how = t.bed && !t.gone ? Component.literal("\u2714").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD) : in > 0 ? Component.literal(String.valueOf(in)).withStyle(ChatFormatting.GREEN) : Component.literal("\u2718").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+			String who = all.size() == 1 ? "  " + all.getFirst().name : "";
+			rows.add(new Board.Row("~team" + t.index, order--, t.shown().append(Component.literal(who).withStyle(st -> st.withColor(ChatFormatting.GRAY).withBold(false))), how));
+		}
+		return rows;
+	}
+
+	// The round
+
+	@Override
+	GameType mode() {
+		return GameType.SURVIVAL;
+	}
+
+	@Override
+	void tick() {
+		tickStages();
+		for (Gen g : gens) g.tick();
+		tickFlying();
+		tickTnt();
+		tickBuilding();
+		if (every(5)) game.eachFighter((c, p) -> {
+			if (p.isAlive()) dress(c, p);
+		});
+		if (every(10)) {
+			tickIslands();
+			tickHelpers();
+			tickHidden();
+			tickDead();
+		}
+		tickDragons();
+		if (every(20)) game.showBoard();
+	}
+
+	private void tickStages() {
+		if (stage >= Stage.values().length) return;
+		Stage s = Stage.values()[stage];
+		if (applies(s) && left(s) > 0) {
+			int left = left(s);
+			if (every(20) && (s == Stage.BEDS || s == Stage.DRAGONS || s == Stage.OVER) && (left == 60 || left == 30 || left == 10)) game.broadcast(Component.literal(s.label + " in " + left + " seconds!").withStyle(ChatFormatting.RED));
+			return;
+		}
+		stage++;
+		if (!applies(s)) return;
+		switch (s) {
+			case DIAMOND2, DIAMOND3 -> upgraded(Coin.DIAMOND, s == Stage.DIAMOND2 ? "II" : "III");
+			case EMERALD2, EMERALD3 -> upgraded(Coin.EMERALD, s == Stage.EMERALD2 ? "II" : "III");
+			case BEDS -> {
+				for (Team t : teams) {
+					if (!t.bed) continue;
+					t.bed = false;
+					removeBed(t);
+				}
+				game.title(Component.literal("All beds are gone").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("Nobody comes back any more"), 60);
+				game.sound(SoundEvents.WITHER_DEATH, 1);
+			}
+			case DRAGONS -> {
+				game.title(Component.literal("Sudden death").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), Component.literal("Every team's dragon is hunting the others"), 60);
+				game.sound(SoundEvents.ENDER_DRAGON_GROWL, 1);
+				for (Team t : teams) {
+					if (t.gone || standing(t) == 0 && game.contested) continue;
+					release(t);
+					if (t.buff) release(t);
+				}
+			}
+			case OVER -> {
+				over = true;
+				game.finishNow();
+			}
+		}
+	}
+
+	private void upgraded(Coin coin, String tier) {
+		game.broadcast(Component.literal(coin.label + " generators").withStyle(coin.color).append(Component.literal(" are now tier ").withStyle(ChatFormatting.YELLOW)).append(Component.literal(tier).withStyle(ChatFormatting.RED)));
+		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
+	}
+
+	private long standing(Team t) {
+		return game.contestants.values().stream().filter(c -> c.team == t.index && c.lives > 0).count();
+	}
+
+	@Override
+	void end() {
+		for (Entity e : made) if (!e.isRemoved()) e.discard();
+		made.clear();
+		for (Gen g : gens) if (g.shown != null) g.shown.discard();
+		gens.clear();
+		for (Flying f : flying) Displays.remove(f.shown);
+		flying.clear();
+		for (Lit l : lit) l.tnt.discard();
+		lit.clear();
+		helpers.keySet().forEach(Entity::discard);
+		helpers.clear();
+		for (Dragon d : dragons) d.dragon.discard();
+		dragons.clear();
+		building.clear();
+		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (p.containerMenu instanceof BedShop) p.closeContainer();
+	}
+
+	// Beds
+
+	private void removeBed(Team t) {
+		for (int[] half : List.of(BedPlan.FOOT, BedPlan.HEAD)) set(block(t, half), Blocks.AIR);
+	}
+
+	private Team bedAt(BlockPos pos) {
+		for (Team t : teams) if (pos.equals(block(t, BedPlan.FOOT)) || pos.equals(block(t, BedPlan.HEAD))) return t;
+		return null;
+	}
+
+	private static final List<String> HOW = List.of("was destroyed by", "was dreamed away by", "was turned into feathers by", "got no sleep because of", "was folded up by", "was jumped on once too often by", "went down in a pillow fight with", "was made by", "met the axe of");
+
+	void breakBed(Team t, Contestant by) {
+		if (!t.bed) return;
+		t.bed = false;
+		removeBed(t);
+		Vec3 at = spot(t, BedPlan.HEAD);
+		noise(at, "entity.generic.explode", 1, 1.4f);
+		game.arenaLevel().sendParticles(ParticleTypes.POOF, at.x, at.y + 0.5, at.z, 40, 0.6, 0.4, 0.6, 0.05);
+		if (by != null) {
+			kitOf(by).beds++;
+			game.bedBroken(by);
+		}
+		game.broadcast(Component.empty());
+		game.broadcast(Component.literal("BED DESTRUCTION > ").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD).append(t.shown().append(" Bed").withStyle(s -> s.withBold(false))).append(Component.literal(" " + (by == null ? "is gone" : HOW.get(game.random().nextInt(HOW.size())) + " ")).withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false)))
+			.append(by == null ? Component.empty() : Component.literal(by.name).withStyle(s -> s.withColor(team(by).color()).withBold(false))));
+		game.broadcast(Component.empty());
+		game.eachContestant((c, p) -> {
+			if (c.team == t.index) {
+				game.titleFor(p, Component.literal("BED DESTROYED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("You won't come back any more"), 60);
+				Game.soundFor(p, SoundEvents.WITHER_DEATH, 1);
+			} else Game.soundFor(p, SoundEvents.ENDER_DRAGON_GROWL, 1);
+		});
+		game.showBoard();
+	}
+
+	@Override
+	Boolean comesBack(Contestant c) {
+		return team(c).bed;
+	}
+
+	@Override
+	void onDown(Contestant c, ServerPlayer p) {
+		Kit k = kitOf(c);
+		if (!settings().bedKeepTools) {
+			k.pick = Math.max(Math.min(k.pick, 1), k.pick - 1);
+			k.axe = Math.max(Math.min(k.axe, 1), k.axe - 1);
+		}
+		check(team(c));
+	}
+
+	/** Nobody left, and nobody coming back: that team is out. */
+	private void check(Team t) {
+		if (!t.gone && standing(t) == 0 && game.contested) {
+			t.gone = true;
+			if (t.bed) removeBed(t);
+			t.bed = false;
+			game.broadcast(Component.literal("TEAM ELIMINATED > ").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD).append(t.shown()).append(Component.literal(" is out of the game").withStyle(s -> s.withColor(ChatFormatting.RED).withBold(false))));
+		}
+	}
+
+	/** Whoever got them takes what they had. */
+	@Override
+	void beforeDeath(Contestant c, ServerPlayer p) {
+		if (!p.isDeadOrDying()) return;
+		ServerPlayer killer = p.getKillCredit() instanceof ServerPlayer k && k != p && game.contestants.containsKey(k.getUUID()) ? k : null;
+		boolean fell = p.getY() < game.center.getY() - 12, last = !team(c).bed;
+		MutableComponent loot = Component.empty();
+		boolean any = false;
+		for (Coin coin : Coin.values()) {
+			int n = count(p, s -> s.is(coin.item()));
+			if (n == 0) continue;
+			if (killer != null && killer.isAlive() && !killer.isSpectator()) {
+				give(killer, new ItemStack(coin.item(), Math.min(n, 64)));
+				if (n > 64) give(killer, new ItemStack(coin.item(), n - 64));
+				loot.append(Component.literal((any ? "  " : "") + "+" + coin.many(n)).withStyle(coin.color));
+				any = true;
+			} else if (!fell) p.spawnAtLocation(p.level(), new ItemStack(coin.item(), Math.min(n, 64)));
+		}
+		if (any) killer.sendSystemMessage(loot);
+		p.closeContainer();
+		empty(p);
+		MutableComponent line = Component.literal(c.name).withStyle(team(c).color());
+		if (killer != null) {
+			Contestant k = game.contestants.get(killer.getUUID());
+			line.append(Component.literal(fell ? " was knocked into the void by " : " was killed by ").withStyle(ChatFormatting.GRAY)).append(Component.literal(k.name).withStyle(team(k).color()));
+			if (last) kitOf(k).finals++;
+			kitOf(k).kills++;
+		} else line.append(Component.literal(fell ? " fell into the void" : " died").withStyle(ChatFormatting.GRAY));
+		if (last) line.append(Component.literal("  FINAL KILL!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+		notes.put(c.id, line);
+	}
+
+	@Override
+	Component deathText(Contestant c) {
+		return notes.remove(c.id);
+	}
+
+	private void tickDead() {
+		game.eachContestant((c, p) -> {
+			int left = (c.backAt - game.clock + 19) / 20;
+			if (c.lives > 0 && c.backAt > 0 && left > 0 && every(20))
+				game.titleFor(p, Component.literal("YOU DIED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("You're back in ").withStyle(ChatFormatting.YELLOW).append(Component.literal(String.valueOf(Math.max(1, left))).withStyle(ChatFormatting.RED)).append(Component.literal(left == 1 ? " second" : " seconds").withStyle(ChatFormatting.YELLOW)), 25);
+		});
+	}
+
+	// What everyone wears and carries
+
+	private static final int[] LEATHER = {0xB02E26, 0x3C44AA, 0x5BC520, 0xFED83D, 0x3AB3DA, 0xF38BAA, 0xF9801D, 0xF9FFFE, 0x6A7174, 0x8932B8};
+	static final List<String> PICKS = List.of("wooden_pickaxe", "iron_pickaxe", "golden_pickaxe", "diamond_pickaxe"), AXES = List.of("wooden_axe", "stone_axe", "iron_axe", "diamond_axe");
+	private static final List<String> ARMOR = List.of("leather", "chainmail", "iron", "diamond");
+
+	/** Something that always belongs to them: it comes back by itself and can't be thrown away. */
+	private static ItemStack own(ItemStack stack) {
+		stack.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+		return Goals.mark(stack, "bedkit");
+	}
+
+	static ItemStack tool(ServerPlayer p, boolean pick, int tier) {
+		ItemStack stack = own(new ItemStack(item((pick ? PICKS : AXES).get(tier - 1))));
+		int power = pick ? new int[] {1, 2, 3, 3}[tier - 1] : new int[] {1, 1, 2, 3}[tier - 1];
+		return enchanted(p, stack, Enchantments.EFFICIENCY, power);
+	}
+
+	private ItemStack armor(ServerPlayer p, Contestant c, EquipmentSlot slot) {
+		boolean low = slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+		String kind = ARMOR.get(low ? kitOf(c).armor : 0), piece = switch (slot) {
+			case HEAD -> "helmet";
+			case CHEST -> "chestplate";
+			case LEGS -> "leggings";
+			default -> "boots";
+		};
+		ItemStack stack = own(new ItemStack(item(kind + "_" + piece)));
+		if (kind.equals("leather")) stack.set(DataComponents.DYED_COLOR, new DyedItemColor(LEATHER[c.team % LEATHER.length]));
+		int guard = team(c).armor;
+		if (guard > 0) enchanted(p, stack, Enchantments.PROTECTION, guard);
+		if (slot == EquipmentSlot.FEET && team(c).boots > 0) enchanted(p, stack, Enchantments.FEATHER_FALLING, team(c).boots);
+		return stack;
+	}
+
+	private static final List<EquipmentSlot> WORN = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+
+	@Override
+	void equip(Contestant c, ServerPlayer p) {
+		empty(p);
+		Kit k = kitOf(c);
+		put(p, 0, own(new ItemStack(Items.WOODEN_SWORD)));
+		if (k.pick > 0) give(p, tool(p, true, k.pick));
+		if (k.axe > 0) give(p, tool(p, false, k.axe));
+		if (k.shears) give(p, own(new ItemStack(Items.SHEARS)));
+		dress(c, p);
+	}
+
+	private static int level(ServerPlayer p, ItemStack stack, ResourceKey<Enchantment> what) {
+		return net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(p.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(what), stack);
+	}
+
+	static boolean isSword(ItemStack stack) {
+		return stack.is(net.minecraft.tags.ItemTags.SWORDS);
+	}
+
+	/** Puts right whatever isn't: armor they took off, tools they threw away, upgrades their team bought. */
+	private void dress(Contestant c, ServerPlayer p) {
+		Kit k = kitOf(c);
+		Team t = team(c);
+		for (EquipmentSlot slot : WORN) {
+			ItemStack worn = p.getItemBySlot(slot), right = armor(p, c, slot);
+			if (!worn.is(right.getItem()) || level(p, worn, Enchantments.PROTECTION) != t.armor || slot == EquipmentSlot.FEET && level(p, worn, Enchantments.FEATHER_FALLING) != t.boots) p.setItemSlot(slot, right);
+		}
+		Inventory bag = p.getInventory();
+		ItemStack held = p.containerMenu.getCarried();
+		boolean sword = isSword(held), better = false, pick = held.is(net.minecraft.tags.ItemTags.PICKAXES), axe = held.is(net.minecraft.tags.ItemTags.AXES), shears = held.is(Items.SHEARS);
+		for (int i = 0; i < 36; i++) {
+			ItemStack s = bag.getItem(i);
+			if (s.isEmpty()) continue;
+			boolean mine = Goals.marked(s, "bedkit");
+			if (isSword(s)) {
+				sword = true;
+				better |= !s.is(Items.WOODEN_SWORD);
+				if (t.sharp && level(p, s, Enchantments.SHARPNESS) < 1) enchanted(p, s, Enchantments.SHARPNESS, 1);
+			} else if (mine && s.is(net.minecraft.tags.ItemTags.PICKAXES)) {
+				if (pick || k.pick == 0 || !s.is(item(PICKS.get(k.pick - 1)))) bag.setItem(i, pick || k.pick == 0 ? ItemStack.EMPTY : tool(p, true, k.pick));
+				pick = true;
+			} else if (mine && s.is(net.minecraft.tags.ItemTags.AXES)) {
+				if (axe || k.axe == 0 || !s.is(item(AXES.get(k.axe - 1)))) bag.setItem(i, axe || k.axe == 0 ? ItemStack.EMPTY : tool(p, false, k.axe));
+				axe = true;
+				if (t.sharp && level(p, bag.getItem(i), Enchantments.SHARPNESS) < 1 && !bag.getItem(i).isEmpty()) enchanted(p, bag.getItem(i), Enchantments.SHARPNESS, 1);
+			} else if (s.is(Items.SHEARS)) shears = true;
+			// Armor that was taken off is only a copy of what they wear.
+			else if (mine && s.has(DataComponents.EQUIPPABLE)) bag.setItem(i, ItemStack.EMPTY);
+			else if (s.is(Items.GLASS_BOTTLE) || s.is(Items.BUCKET)) bag.setItem(i, ItemStack.EMPTY);
+		}
+		if (better) for (int i = 0; i < 36; i++) if (bag.getItem(i).is(Items.WOODEN_SWORD)) bag.setItem(i, ItemStack.EMPTY);
+		if (!sword) give(p, own(new ItemStack(Items.WOODEN_SWORD)));
+		if (!pick && k.pick > 0) give(p, tool(p, true, k.pick));
+		if (!axe && k.axe > 0) give(p, tool(p, false, k.axe));
+		if (!shears && k.shears) give(p, own(new ItemStack(Items.SHEARS)));
+		// Nothing can be made by hand here. Everything comes from the shop.
+		var craft = p.inventoryMenu.getCraftSlots();
+		for (int i = 0; i < craft.getContainerSize(); i++) {
+			ItemStack s = craft.getItem(i);
+			if (s.isEmpty()) continue;
+			craft.setItem(i, ItemStack.EMPTY);
+			give(p, s);
+		}
+	}
+
+	/** Something was bought, so what they wear and carry changes now, not in a moment. */
+	void refit(ServerPlayer p) {
+		Contestant c = game.contestants.get(p.getUUID());
+		if (c != null && p.isAlive() && !p.isSpectator()) dress(c, p);
+	}
+
+	/** Into their inventory, or at their feet when it's full. */
+	static void give(ServerPlayer p, ItemStack stack) {
+		Game.hand(p, stack);
+	}
+
+	/** Thrown away, it's simply gone: they have it back already. */
+	@Override
+	boolean mayDrop(ItemStack stack) {
+		return !Goals.marked(stack, "bedkit");
+	}
+
+	// Islands
+
+	private boolean home(Team t, ServerPlayer p, double reach) {
+		return p.distanceToSqr(game.center.getX() + t.base.x() + 0.5, p.getY(), game.center.getZ() + t.base.z() + 0.5) < reach * reach;
+	}
+
+	private void tickIslands() {
+		for (Team t : teams) {
+			check(t);
+			if (t.gone) continue;
+			game.eachFighter((c, p) -> {
+				if (!p.isAlive()) return;
+				if (c.team == t.index) {
+					if (t.haste > 0) effect(p, MobEffects.HASTE, 60, t.haste - 1);
+					if (t.pool && home(t, p, 15) && !p.hasEffect(MobEffects.REGENERATION)) effect(p, MobEffects.REGENERATION, 60, 0);
+				} else if (home(t, p, 15)) intruder(t, c, p);
+			});
+			if (t.pool && every(20)) {
+				double a = game.random().nextFloat() * Math.TAU, far = 3 + game.random().nextFloat() * 9;
+				game.arenaLevel().sendParticles(ParticleTypes.HAPPY_VILLAGER, game.center.getX() + t.base.x() + Math.cos(a) * far, game.center.getY() + 0.6, game.center.getZ() + t.base.z() + Math.sin(a) * far, 3, 0.5, 0.3, 0.5, 0);
+			}
+		}
+	}
+
+	private static void effect(ServerPlayer p, net.minecraft.core.Holder<MobEffect> what, int ticks, int level) {
+		p.addEffect(new MobEffectInstance(what, ticks, level, false, false, true));
+	}
+
+	private void intruder(Team t, Contestant c, ServerPlayer p) {
+		if (t.traps.isEmpty() || game.clock < t.trapReady || game.clock < kitOf(c).milkUntil || standing(t) == 0) return;
+		Trap trap = t.traps.removeFirst();
+		t.trapReady = game.clock + 400;
+		switch (trap) {
+			case BLIND -> {
+				effect(p, MobEffects.BLINDNESS, 160, 0);
+				effect(p, MobEffects.SLOWNESS, 160, 0);
+			}
+			case FATIGUE -> effect(p, MobEffects.MINING_FATIGUE, 200, 0);
+			case COUNTER -> game.eachFighter((o, q) -> {
+				if (o.team != t.index || !home(t, q, 24)) return;
+				effect(q, MobEffects.SPEED, 300, 1);
+				effect(q, MobEffects.JUMP_BOOST, 300, 1);
+			});
+			case ALARM -> {
+				p.removeEffect(MobEffects.INVISIBILITY);
+				effect(p, MobEffects.GLOWING, 100, 0);
+			}
+		}
+		game.eachContestant((o, q) -> {
+			if (o.team != t.index) return;
+			game.titleFor(q, Component.literal(trap == Trap.ALARM ? "ALARM!" : "TRAP SET OFF!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal(trap == Trap.ALARM ? c.name + " from " + team(c).name() + " is on your island" : trap.label + " caught someone on your island"), 40);
+			Game.soundFor(q, SoundEvents.NOTE_BLOCK_BELL.value(), 0.6f);
+		});
+		p.sendSystemMessage(Component.literal("You set off " + trap.label).withStyle(ChatFormatting.RED));
+	}
+
+	/** Invisible means everything: nobody sees their armor either. */
+	private void tickHidden() {
+		game.eachFighter((c, p) -> {
+			boolean now = p.hasEffect(MobEffects.INVISIBILITY);
+			if (now) {
+				hidden.add(p.getUUID());
+				game.heroes.undressed(p);
+			} else if (hidden.remove(p.getUUID())) game.heroes.dressed(p);
+		});
+	}
+
+	@Override
+	void onHurt(Contestant by, Contestant c, ServerPlayer attacker, ServerPlayer victim, float amount) {
+		if (victim.hasEffect(MobEffects.INVISIBILITY)) {
+			victim.removeEffect(MobEffects.INVISIBILITY);
+			game.flash(victim, Component.literal("You were hit, so everyone sees you again").withStyle(ChatFormatting.RED));
+		}
+	}
+
+	// Breaking and building
+
+	/** Whether the map says no, and why. */
+	private String refuses(BlockPos pos) {
+		if (pos.getY() > game.center.getY() + settings().bedHeight) return "That's as high as you can build.";
+		double dx = pos.getX() - game.center.getX(), dz = pos.getZ() - game.center.getZ();
+		if (dx * dx + dz * dz > (double) plan.radius() * plan.radius() || pos.getY() < game.center.getY() - 20) return "That's too far out.";
+		for (Zone z : zones) if (z.box.contains(Vec3.atCenterOf(pos))) return "You can't build so close to " + z.about + ".";
+		return null;
+	}
+
+	@Override
+	boolean breaks(Contestant c, ServerPlayer p, BlockPos pos, BlockState state) {
+		if (state.getBlock() instanceof BedBlock) {
+			Team t = bedAt(pos);
+			if (t != null) {
+				if (t.index == c.team) game.flash(p, Component.literal("That's your own bed!").withStyle(ChatFormatting.RED));
+				else breakBed(t, c);
+				return false;
+			}
+		}
+		if (!ours.contains(pos.asLong())) return true;
+		boolean plant = state.getCollisionShape(p.level(), pos).isEmpty() && state.canBeReplaced();
+		if (!plant) game.flash(p, Component.literal("You can only break blocks that players placed").withStyle(ChatFormatting.RED));
+		return plant;
+	}
+
+	@Override
+	void knocks(Contestant c, ServerPlayer p, BlockPos pos) {
+		// Someone's at the bed: whoever owns it hears it.
+		if (!(p.level().getBlockState(pos).getBlock() instanceof BedBlock)) return;
+		Team t = bedAt(pos);
+		if (t == null || t.index == c.team || game.clock < t.warned) return;
+		t.warned = game.clock + 100;
+		game.eachContestant((o, q) -> {
+			if (o.team != t.index) return;
+			game.titleFor(q, Component.empty(), Component.literal("Someone is breaking your bed!").withStyle(ChatFormatting.RED), 30);
+			Game.soundFor(q, SoundEvents.NOTE_BLOCK_BELL.value(), 1.6f);
+		});
+	}
+
+	@Override
+	Boolean usesOn(Contestant c, ServerPlayer p, InteractionHand hand, BlockHitResult hit) {
+		ServerLevel level = p.level();
+		BlockPos pos = hit.getBlockPos();
+		BlockState state = level.getBlockState(pos);
+		ItemStack held = p.getItemInHand(hand);
+		boolean sneaks = p.isShiftKeyDown(), bed = state.getBlock() instanceof BedBlock;
+		if (!sneaks && state.is(Blocks.CHEST)) {
+			for (Team t : teams) if (pos.equals(block(t, BedPlan.CHEST)) && t.index != c.team && !t.gone && standing(t) > 0) {
+				game.flash(p, Component.literal("You can't open this until " + t.name() + " is out").withStyle(ChatFormatting.RED));
+				return true;
+			}
+			return null;
+		}
+		if (!sneaks && state.is(Blocks.ENDER_CHEST)) return null;
+		if (uses(c, p, held)) return true;
+		// Furnaces and the like are only there to look good.
+		boolean dead = ours.contains(pos.asLong()) && state.getMenuProvider(level, pos) != null;
+		if (held.getItem() instanceof BlockItem item) {
+			BlockPlaceContext at = new BlockPlaceContext(p, hand, held, hit);
+			BlockPos spot = at.getClickedPos();
+			String no = refuses(spot);
+			if (no != null) {
+				game.flash(p, Component.literal(no).withStyle(ChatFormatting.RED));
+				p.containerMenu.sendAllDataToRemote();
+				return true;
+			}
+			if (held.is(Items.TNT)) {
+				light(c, p, spot);
+				held.shrink(1);
+				return true;
+			}
+			if (Goals.marked(held, "tower")) {
+				tower(c, p, spot);
+				held.shrink(1);
+				return true;
+			}
+			ours.remove(spot.asLong());
+			// A bed would have them sleep in it. What they want is to cover it.
+			if ((bed || dead) && !sneaks) {
+				item.place(at);
+				p.containerMenu.sendAllDataToRemote();
+				return true;
+			}
+			return null;
+		}
+		if (held.getItem() instanceof BucketItem) {
+			String no = refuses(pos.relative(hit.getDirection()));
+			if (no == null) return null;
+			game.flash(p, Component.literal(no).withStyle(ChatFormatting.RED));
+			p.containerMenu.sendAllDataToRemote();
+			return true;
+		}
+		return bed || dead ? true : null;
+	}
+
+	/** Someone clicks one of the shopkeepers. */
+	@Override
+	boolean meets(Contestant c, ServerPlayer p, Entity who) {
+		Boolean shop = sellers.get(who.getUUID());
+		if (shop == null) return false;
+		if (!(p.containerMenu instanceof BedShop)) BedShop.open(this, p, shop);
+		return true;
+	}
+
+	// Things to throw
+
+	private static ItemStack use(ItemStack held) {
+		held.shrink(1);
+		return held;
+	}
+
+	@Override
+	boolean uses(Contestant c, ServerPlayer p, ItemStack held) {
+		if (held.is(Items.WATER_BUCKET) && p.pick(p.blockInteractionRange(), 0, false) instanceof BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+			String no = refuses(hit.getBlockPos().relative(hit.getDirection()));
+			if (no == null) return false;
+			game.flash(p, Component.literal(no).withStyle(ChatFormatting.RED));
+			p.containerMenu.sendAllDataToRemote();
+			return true;
+		}
+		String what = held.is(Items.FIRE_CHARGE) ? "fireball" : Goals.marked(held, "bridge") ? "bridge" : Goals.marked(held, "bug") ? "bug" : Goals.marked(held, "golem") ? "golem" : Goals.marked(held, "milk") ? "milk" : null;
+		if (what == null) return false;
+		Kit k = kitOf(c);
+		if (game.clock - k.lastThrow < (what.equals("fireball") ? 10 : 4)) {
+			p.containerMenu.sendAllDataToRemote();
+			return true;
+		}
+		k.lastThrow = game.clock;
+		Vec3 look = p.getLookAngle(), eye = p.getEyePosition();
+		switch (what) {
+			case "fireball" -> {
+				fly(new Flying(c, what, eye.add(look.scale(0.6)), look.scale(1.25), 0, game.clock), Items.FIRE_CHARGE, 1.1f);
+				noise(eye, "entity.ghast.shoot", 1, 1);
+			}
+			case "bridge" -> {
+				fly(new Flying(c, what, eye, look.scale(1.15), 0.03, game.clock), Items.EGG, 0.6f);
+				noise(eye, "entity.egg.throw", 1, 1);
+			}
+			case "bug" -> {
+				fly(new Flying(c, what, eye, look.scale(1.5), 0.03, game.clock), Items.SNOWBALL, 0.5f);
+				noise(eye, "entity.snowball.throw", 1, 1);
+			}
+			case "golem" -> helper(c, EntityTypes.IRON_GOLEM, p.position().add(look.x * 2, 0, look.z * 2), 240, "Dream defender");
+			case "milk" -> {
+				k.milkUntil = game.clock + 600;
+				p.sendSystemMessage(Component.literal("Traps don't see you for 30 seconds").withStyle(ChatFormatting.GREEN));
+				noise(eye, "entity.generic.drink", 1, 1);
+			}
+			default -> {
+			}
+		}
+		use(held);
+		p.containerMenu.sendAllDataToRemote();
+		return true;
+	}
+
+	private void fly(Flying f, Item looks, float size) {
+		f.shown = Displays.item(game.arenaLevel(), f.at, new ItemStack(looks), size);
+		flying.add(f);
+	}
+
+	private void tickFlying() {
+		if (flying.isEmpty()) return;
+		ServerLevel level = game.arenaLevel();
+		for (Flying f : List.copyOf(flying)) {
+			Vec3 from = f.at, to = f.at.add(f.speed);
+			BlockHitResult wall = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+			boolean lands = wall.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+			if (lands) to = wall.getLocation();
+			Vec3 end = to;
+			ServerPlayer[] met = {null};
+			game.eachFighter((c, p) -> {
+				if (met[0] != null || !p.isAlive() || c == f.by && game.clock - f.since < 5 || c.team == f.by.team && !f.what.equals("fireball")) return;
+				if (p.getBoundingBox().inflate(0.35).clip(from, end).isPresent() || p.getBoundingBox().inflate(0.35).contains(end)) met[0] = p;
+			});
+			f.at = to;
+			if (f.what.equals("fireball")) level.sendParticles(ParticleTypes.FLAME, to.x, to.y, to.z, 3, 0.1, 0.1, 0.1, 0.01);
+			if (f.shown != null) f.shown.snapTo(to.x, to.y, to.z, f.shown.getYRot() + 20, 0);
+			if (f.what.equals("bridge")) bridge(f, from, to);
+			boolean done = lands || met[0] != null || game.clock - f.since > (f.what.equals("bridge") ? 34 : 100) || to.y < game.center.getY() - 24;
+			if (!done) {
+				f.speed = f.speed.add(0, -f.gravity, 0);
+				continue;
+			}
+			flying.remove(f);
+			Displays.remove(f.shown);
+			ServerPlayer by = game.player(f.by);
+			switch (f.what) {
+				case "fireball" -> {
+					Vec3 at = met[0] != null ? met[0].position().add(0, 0.6, 0).subtract(f.speed.normalize().scale(0.6)) : to.subtract(f.speed.normalize().scale(0.15));
+					blast(at, f.by, 2.6f, 4.6, 5, 1);
+				}
+				case "bug" -> {
+					if (met[0] != null && by != null) met[0].hurtServer(level, level.damageSources().thrown(by, by), 1);
+					helper(f.by, EntityTypes.SILVERFISH, to, 15, "Bedbug");
+				}
+				default -> {
+				}
+			}
+			if (game.phase() != Phase.FIGHT) return;
+		}
+	}
+
+	private void bridge(Flying f, Vec3 from, Vec3 to) {
+		ServerPlayer by = game.player(f.by);
+		for (int i = 0; i < 3; i++) {
+			Vec3 at = from.lerp(to, i / 3.0);
+			if (by != null && at.distanceToSqr(by.getEyePosition()) < 9) continue;
+			BlockPos under = BlockPos.containing(at).below(2);
+			for (BlockPos pos : List.of(under, under.offset(1, 0, 0), under.offset(0, 0, 1))) lay(pos, Play.block(BedMaps.COLORS[f.by.team] + "_wool"), true);
+		}
+	}
+
+	/** Puts a block somewhere, as if a player did. */
+	private boolean lay(BlockPos pos, Block block, boolean sound) {
+		ServerLevel level = game.arenaLevel();
+		if (refuses(pos) != null || !level.getBlockState(pos).canBeReplaced()) return false;
+		if (!level.getEntitiesOfClass(ServerPlayer.class, new AABB(pos), q -> !q.isSpectator()).isEmpty()) return false;
+		level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+		ours.remove(pos.asLong());
+		if (sound) noise(Vec3.atCenterOf(pos), "entity.chicken.egg", 0.6f, 1.2f);
+		return true;
+	}
+
+	// Explosions
+
+	private void light(Contestant c, ServerPlayer p, BlockPos pos) {
+		ServerLevel level = p.level();
+		PrimedTnt tnt = new PrimedTnt(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, p);
+		tnt.setDeltaMovement(0, 0.1, 0);
+		// Ours goes off by hand, because it must leave the map alone.
+		tnt.setFuse(52);
+		level.addFreshEntity(tnt);
+		lit.add(new Lit(tnt, c));
+		noise(Vec3.atCenterOf(pos), "entity.tnt.primed", 1, 1);
+	}
+
+	private void tickTnt() {
+		for (Lit l : List.copyOf(lit)) {
+			if (!l.tnt.isRemoved() && l.tnt.getFuse() > 2) continue;
+			lit.remove(l);
+			if (l.tnt.isRemoved()) continue;
+			Vec3 at = l.tnt.position().add(0, 0.5, 0);
+			l.tnt.discard();
+			blast(at, l.by, 3.6f, 6.5, 8, 1.15);
+			if (game.phase() != Phase.FIGHT) return;
+		}
+	}
+
+	/** Breaks what players built, but never the map, and throws everyone near it. A short jump on your own is part of the game. */
+	void blast(Vec3 at, Contestant by, float power, double reach, float hurt, double push) {
+		ServerLevel level = game.arenaLevel();
+		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		noise(at, "entity.generic.explode", 2, 0.9f + game.random().nextFloat() * 0.2f);
+		Set<BlockPos> gone = new HashSet<>();
+		for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
+			if (x > 0 && x < 15 && y > 0 && y < 15 && z > 0 && z < 15) continue;
+			Vec3 way = new Vec3(x / 7.5 - 1, y / 7.5 - 1, z / 7.5 - 1).normalize().scale(0.3);
+			double px = at.x, py = at.y, pz = at.z;
+			for (float left = power * (0.7f + game.random().nextFloat() * 0.6f); left > 0; left -= 0.225f) {
+				BlockPos pos = BlockPos.containing(px, py, pz);
+				BlockState state = level.getBlockState(pos);
+				if (!state.isAir()) {
+					// Glass from the shop holds, and so does everything behind it.
+					if (state.getBlock().getDescriptionId().endsWith("glass") && !ours.contains(pos.asLong())) break;
+					left -= (Math.min(state.getBlock().getExplosionResistance(), 1200) + 0.3f) * 0.3f;
+					if (left > 0 && !ours.contains(pos.asLong()) && !(state.getBlock() instanceof BedBlock) && state.getFluidState().isEmpty()) gone.add(pos);
+				}
+				px += way.x;
+				py += way.y;
+				pz += way.z;
+			}
+		}
+		for (BlockPos pos : gone) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		ServerPlayer from = game.player(by);
+		game.eachFighter((c, p) -> {
+			if (!p.isAlive()) return;
+			Vec3 body = p.position().add(0, 0.9, 0), way = body.subtract(at);
+			double far = way.length();
+			if (far > reach) return;
+			double near = 1 - far / reach;
+			boolean friend = c.team == by.team;
+			Vec3 flat = new Vec3(way.x, 0, way.z);
+			flat = flat.length() < 0.05 ? p.getLookAngle().multiply(1, 0, 1).normalize().scale(0.3) : flat.normalize();
+			exposed(p);
+			float amount = (float) (hurt * near * (friend ? 0.25 : 1));
+			if (amount > 0.4f) p.hurtServer(level, friend ? level.damageSources().generic() : level.damageSources().explosion(from, from), amount);
+			if (!p.isAlive()) return;
+			if (!friend && from != null) game.blame(p, from);
+			double out = (0.55 + near) * push, up = 0.42 + near * 0.62 * push;
+			Vec3 speed = p.getDeltaMovement();
+			push(p, speed.x * 0.3 + flat.x * out, Math.max(up, speed.y * 0.3 + up), speed.z * 0.3 + flat.z * out);
+			p.resetFallDistance();
+		});
+	}
+
+	// A tower in a box
+
+	/** Five blocks up in a second: a hollow tower with a ladder, and room to stand on top. */
+	private void tower(Contestant c, ServerPlayer p, BlockPos at) {
+		Block wool = Play.block(BedMaps.COLORS[c.team] + "_wool");
+		Direction back = p.getDirection(), side = back.getClockWise();
+		List<Map.Entry<BlockPos, BlockState>> blocks = new ArrayList<>();
+		for (int y = 0; y < 5; y++) {
+			for (int a = -1; a <= 1; a++) for (int b = 0; b <= 2; b++) {
+				if (a == 0 && b == 1 || a == 0 && b == 0 && y < 3) continue;
+				blocks.add(Map.entry(at.relative(side, a).relative(back, b).above(y), wool.defaultBlockState()));
+			}
+			blocks.add(Map.entry(at.relative(back, 1).above(y), Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, back.getOpposite())));
+		}
+		for (int a = -2; a <= 2; a++) for (int b = -1; b <= 3; b++) {
+			boolean edge = Math.abs(a) == 2 || b == -1 || b == 3;
+			if (a == 0 && b == 1) continue;
+			if (edge || Math.abs(a) == 1 || b == 0 || b == 2) blocks.add(Map.entry(at.relative(side, a).relative(back, b).above(5), wool.defaultBlockState()));
+			if (edge && (a + b & 1) == 1) blocks.add(Map.entry(at.relative(side, a).relative(back, b).above(6), wool.defaultBlockState()));
+		}
+		blocks.add(Map.entry(at.relative(back, 1).above(5), Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, back.getOpposite())));
+		int each = 6;
+		for (int i = 0; i < blocks.size(); i += each) {
+			List<Map.Entry<BlockPos, BlockState>> some = List.copyOf(blocks.subList(i, Math.min(blocks.size(), i + each)));
+			building.add(() -> {
+				ServerLevel level = game.arenaLevel();
+				for (var e : some) {
+					if (refuses(e.getKey()) != null || !level.getBlockState(e.getKey()).canBeReplaced() || !level.getEntitiesOfClass(ServerPlayer.class, new AABB(e.getKey()), q -> !q.isSpectator()).isEmpty()) continue;
+					level.setBlock(e.getKey(), e.getValue(), Block.UPDATE_ALL);
+					ours.remove(e.getKey().asLong());
+				}
+				noise(Vec3.atCenterOf(at), "block.wool.place", 1, 0.9f + game.random().nextFloat() * 0.4f);
+			});
+		}
+	}
+
+	private void tickBuilding() {
+		if (!building.isEmpty()) building.removeFirst().run();
+	}
+
+	// Golems, bedbugs and dragons
+
+	private void helper(Contestant c, EntityType<? extends Mob> type, Vec3 at, int seconds, String name) {
+		Mob mob = game.events.spawnAt(type, at);
+		if (mob == null) return;
+		mob.setCustomName(Component.literal(team(c).name() + " " + name).withStyle(team(c).color()));
+		mob.setCustomNameVisible(true);
+		mob.setPersistenceRequired();
+		helpers.put(mob, c);
+		helpersUntil.put(mob, game.clock + seconds * 20);
+	}
+
+	private void tickHelpers() {
+		for (Map.Entry<Mob, Contestant> e : List.copyOf(helpers.entrySet())) {
+			Mob mob = e.getKey();
+			if (mob.isRemoved() || !mob.isAlive() || game.clock > helpersUntil.get(mob)) {
+				if (!mob.isRemoved() && mob.isAlive()) mob.discard();
+				helpers.remove(mob);
+				helpersUntil.remove(mob);
+				continue;
+			}
+			ServerPlayer[] near = {null};
+			game.eachFighter((c, p) -> {
+				if (c.team == e.getValue().team || !p.isAlive() || p.hasEffect(MobEffects.INVISIBILITY) || p.distanceToSqr(mob) > 20 * 20) return;
+				if (near[0] == null || p.distanceToSqr(mob) < near[0].distanceToSqr(mob)) near[0] = p;
+			});
+			if (mob.getTarget() != near[0]) mob.setTarget(near[0]);
+		}
+	}
+
+	/** Golems and dragons leave their own team alone, and whoever hits them on their own team does nothing. */
+	@Override
+	boolean spares(Entity who, Entity by) {
+		int a = side(who), b = side(by);
+		return a >= 0 && a == b && (who instanceof Mob || by instanceof Mob);
+	}
+
+	private int side(Entity e) {
+		if (e instanceof ServerPlayer p) return game.contestants.containsKey(p.getUUID()) ? team(p).index : -1;
+		if (!(e instanceof Mob m)) return -1;
+		if (helpers.containsKey(m)) return helpers.get(m).team;
+		return dragons.stream().filter(d -> d.dragon == m).map(d -> d.team.index).findFirst().orElse(-1);
+	}
+
+	/** What a golem does counts for whoever put it there. */
+	@Override
+	void credit(ServerPlayer victim, Mob by) {
+		Contestant c = helpers.get(by);
+		ServerPlayer owner = c == null ? null : game.player(c);
+		if (owner != null && owner != victim) game.blame(victim, owner);
+	}
+
+	private void release(Team t) {
+		Mob dragon = game.events.spawnAt(EntityTypes.ENDER_DRAGON, spot(t, new int[] {0, 0}).add(0, 22, 0));
+		if (dragon == null) return;
+		dragon.setCustomName(Component.literal(t.name() + " dragon").withStyle(t.color()));
+		dragons.add(new Dragon(dragon, t));
+	}
+
+	private void tickDragons() {
+		for (Dragon d : List.copyOf(dragons)) {
+			if (d.dragon.isRemoved() || !d.dragon.isAlive()) {
+				if (d.dragon.isRemoved()) dragons.remove(d);
+				continue;
+			}
+			ServerPlayer[] prey = {null};
+			game.eachFighter((c, p) -> {
+				if (c.team != d.team.index && p.isAlive() && (prey[0] == null || p.distanceToSqr(d.dragon) < prey[0].distanceToSqr(d.dragon))) prey[0] = p;
+			});
+			// It swoops: down on them, past them, up and around again.
+			double round = game.clock / 50.0 + d.team.index;
+			Vec3 at = d.dragon.position(), over = Vec3.atCenterOf(game.center).add(Math.cos(round) * plan.ring * 0.7, 14, Math.sin(round) * plan.ring * 0.7);
+			boolean dives = prey[0] != null && (game.clock / 100 + d.team.index) % 3 != 0;
+			Vec3 way = (dives ? prey[0].position().add(0, 1, 0) : over).subtract(at);
+			Vec3 old = d.speed;
+			Vec3 speed = way.length() < 1 ? old : old.scale(0.9).add(way.normalize().scale(0.07));
+			if (speed.length() > 0.75) speed = speed.normalize().scale(0.75);
+			Vec3 to = at.add(speed);
+			d.dragon.snapTo(to.x, to.y, to.z, (float) Math.toDegrees(Math.atan2(speed.z, speed.x)) + 90, 0);
+			d.speed = speed;
+		}
+	}
+
+	// Who wins
+
+	@Override
+	Long rank(Contestant c) {
+		Team t = team(c);
+		long finals = 0, kills = 0;
+		for (Contestant o : game.contestants.values()) if (o.team == c.team) {
+			finals += kitOf(o).finals;
+			kills += o.kills;
+		}
+		int out = game.contestants.values().stream().filter(o -> o.team == c.team).mapToInt(o -> o.outAt < 0 ? 1_000_000 : o.outAt).max().orElse(0);
+		return (t.bed ? 1L : 0) * 4_000_000_000_000L + standing(t) * 400_000_000_000L + out * 100_000L + finals * 1000 + kills;
+	}
+
+	@Override
+	Optional<Object> timeUp() {
+		if (!over) return null;
+		Map<Integer, Long> scores = new LinkedHashMap<>();
+		for (Contestant c : game.contestants.values()) if (c.lives > 0) scores.putIfAbsent(c.team, rank(c));
+		long best = scores.values().stream().mapToLong(l -> l).max().orElse(0);
+		List<Integer> top = scores.entrySet().stream().filter(e -> e.getValue() == best).map(Map.Entry::getKey).toList();
+		return top.size() == 1 ? Optional.of(top.getFirst()) : Optional.empty();
+	}
+
+	@Override
+	boolean addTime(int minutes) {
+		return false;
+	}
+
+	/** For the menus: who a team is and how they're doing, in one line. */
+	String about(ServerPlayer p) {
+		Kit k = kit(p);
+		return k.kills + (k.kills == 1 ? " kill, " : " kills, ") + k.finals + " final, " + k.beds + (k.beds == 1 ? " bed" : " beds");
+	}
+
+	/** Pays for something. Gives back what went wrong, or null. */
+	String pay(ServerPlayer p, Coin coin, int price) {
+		int have = count(p, s -> s.is(coin.item()));
+		if (have < price) return "You need " + coin.many(price - have) + " more!";
+		int left = price;
+		Inventory bag = p.getInventory();
+		for (int i = 0; i < bag.getContainerSize() && left > 0; i++) {
+			ItemStack s = bag.getItem(i);
+			if (!s.is(coin.item())) continue;
+			int n = Math.min(left, s.getCount());
+			s.shrink(n);
+			left -= n;
+		}
+		kit(p).spent.merge(coin, price, Integer::sum);
+		return null;
+	}
+
+	void tellTeam(Team t, Component text) {
+		game.eachContestant((c, p) -> {
+			if (c.team == t.index) p.sendSystemMessage(text);
+		});
+	}
+
+	static String lower(String s) {
+		return s.toLowerCase(Locale.ROOT);
+	}
+}

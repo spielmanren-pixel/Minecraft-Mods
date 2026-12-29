@@ -40,6 +40,16 @@ final class Displays {
 		return add(level, tag);
 	}
 
+	/** Something someone threw, always seen from the front. */
+	static Entity item(ServerLevel level, Vec3 at, net.minecraft.world.item.ItemStack stack, float size) {
+		CompoundTag tag = tag("item_display", at);
+		tag.store("item", net.minecraft.world.item.ItemStack.CODEC, level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack);
+		tag.putInt("teleport_duration", 1);
+		tag.putString("billboard", "center");
+		tag.put("transformation", shape(0, 0, 0, size, size, size));
+		return add(level, tag);
+	}
+
 	/** Someone's statue, with their own skin. */
 	static Entity statue(ServerLevel level, Vec3 at, float yaw, ServerPlayer who, float size) {
 		Entity made = add(level, figure(at, yaw, who));

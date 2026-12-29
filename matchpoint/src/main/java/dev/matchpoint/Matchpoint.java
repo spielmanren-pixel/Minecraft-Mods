@@ -71,6 +71,7 @@ public class Matchpoint implements ModInitializer {
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> JOURNAL.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(JOURNAL::onChunkUnload);
 		ServerEntityEvents.ALLOW_LOAD.register((entity, level, reason, fromDisk) -> {
+			if (!fromDisk && game != null && entity instanceof net.minecraft.world.entity.item.ItemEntity item && !JOURNAL.isRestoring() && !game.mayDrop(item.getItem())) return false;
 			if (!fromDisk && game != null && !JOURNAL.isRestoring() && !JOURNAL.isKnownOriginal(entity.getUUID()) && !game.mayMobJoin(entity)) return false;
 			return JOURNAL.onEntityJoining(entity, level, reason, fromDisk);
 		});
@@ -87,7 +88,7 @@ public class Matchpoint implements ModInitializer {
 			if (game == null) return true;
 			// Stopped from fighting means mobs too, also with arrows.
 			if (source.getEntity() instanceof ServerPlayer by && by != entity && game.blocks(by, Limit.FIGHT)) return false;
-			if (game.heroes.spares(entity, source.getEntity())) return false;
+			if (game.spares(entity, source.getEntity())) return false;
 			return !(entity instanceof ServerPlayer player) || game.allowDamage(player, source);
 		});
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
@@ -97,7 +98,7 @@ public class Matchpoint implements ModInitializer {
 			if (game != null && entity instanceof ServerPlayer player && taken > 0) game.replays.onHurt(player);
 			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof ServerPlayer attacker) game.onHurt(player, attacker, taken);
 			if (game != null && entity instanceof net.minecraft.world.entity.Mob && source.getEntity() instanceof ServerPlayer attacker) game.heroes.onMobHurt(attacker, taken);
-			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof net.minecraft.world.entity.Mob mob) game.heroes.credit(player, mob);
+			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof net.minecraft.world.entity.Mob mob) game.credit(player, mob);
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (game != null && entity instanceof ServerPlayer player) game.onDeath(player);
@@ -116,6 +117,8 @@ public class Matchpoint implements ModInitializer {
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && game.onClick(p, hit.getBlockPos())) return InteractionResult.SUCCESS;
+			Boolean says = game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS ? game.onUseOn(p, hand, hit) : null;
+			if (says != null) return says ? InteractionResult.SUCCESS : InteractionResult.FAIL;
 			Item held = player.getItemInHand(hand).getItem();
 			// Clicking a chest opens it, unless sneaking, even with a block in hand.
 			// An ender chest isn't a container in the world, but it opens like one.
@@ -124,13 +127,19 @@ public class Matchpoint implements ModInitializer {
 			return held instanceof BlockItem || held instanceof BucketItem || held instanceof FlintAndSteelItem ? refuse(player, Limit.BUILD) : refuse(player, null);
 		});
 		// Chest minecarts and boats with chests are containers too.
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, entity instanceof Container && !player.isShiftKeyDown() ? Limit.OPEN : null));
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			InteractionResult result = refuse(player, entity instanceof Container && !player.isShiftKeyDown() ? Limit.OPEN : null);
+			return result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p && game.onMeet(p, entity) ? InteractionResult.SUCCESS : result;
+		});
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
 			InteractionResult result = refuse(player, Limit.BUILD);
 			if (result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p) game.onKnock(p, pos);
 			return result;
 		});
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, Limit.FIGHT));
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && game.onMeet(p, entity)) return InteractionResult.FAIL;
+			return refuse(player, Limit.FIGHT);
+		});
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS && (game == null || !(player instanceof ServerPlayer p) || game.onBreak(p, pos, state)));
 		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT) && !game.events.typed(sender, message.signedContent()) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent()));
 		// Someone who's named in chat hears a soft ding, so a call for them isn't lost in a busy fight.

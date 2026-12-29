@@ -74,6 +74,7 @@ public class Settings {
 		ZONES(Kind.TAKE, "Three zones", "Stand in a zone to make it yours. Every zone you own keeps scoring, also while you're somewhere else. First to enough points wins.", Rule.ENDLESS, Rule.COUNTED),
 		FLAG(Kind.TAKE, "Capture the flag", "Teams. Walk into the other team's flag to grab it, then run it back to your own base.", Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS),
 		KINGS(Kind.TAKE, "Protect the king", "Teams. Everyone keeps coming back for as long as their king lives. Kill the other king, then finish the team.", Rule.TEAMS),
+		BEDWARS(Kind.TAKE, "Bed Wars", "Your team has an island, a forge and a bed. You keep coming back while the bed stands. Buy gear at the shop, cross the void, and break everyone else's bed.", ArenaMap.BED_ISLANDS, 0, Rule.TEAMS, Rule.NO_ITEMS),
 		GEMS(Kind.TAKE, "Emerald rush", "Emeralds keep appearing. Carry enough of them to win. Die and you drop them all.", Rule.ENDLESS, Rule.COUNTED),
 		HOT_POTATO(Kind.PARTY, "Hot potato", "Hit someone to pass on the potato. Whoever holds it when time runs out explodes. Last one left wins.", Rule.NO_ITEMS),
 		SMASH(Kind.PARTY, "Knock-off", "Nobody loses hearts. Every hit you take makes the next one throw you further, until someone sends you off the edge.", ArenaMap.STAGE, 0, Rule.LIVES, Rule.NO_ITEMS),
@@ -608,6 +609,165 @@ public class Settings {
 		}
 	}
 
+	/** Which fighting it is: the one from before 1.9, or today's. */
+	public enum Pvp implements Named {
+		FITS("What fits", "1.8.9 in Bed Wars, modern everywhere else."),
+		MODERN("Modern", "Hits need a moment to charge, axes break shields, swords sweep."),
+		OLD("1.8.9", "Click as fast as you like, block with your sword, and keep people in the air with every hit. Rods, snowballs and eggs push.");
+
+		public final String label, help;
+
+		Pvp(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	/** Who plays against whom in Bed Wars. */
+	public enum BedLineup implements Named {
+		FITS("Fits who's here", 0, 0), S2("1v1", 2, 1), S3("1v1v1", 3, 1), S4("1v1v1v1", 4, 1), S5("5 solo", 5, 1), S6("6 solo", 6, 1), S7("7 solo", 7, 1), S8("8 solo", 8, 1), S9("9 solo", 9, 1), S10("10 solo", 10, 1),
+		D2("2v2", 2, 2), D3("2v2v2", 3, 2), D4("2v2v2v2", 4, 2), D5("2v2v2v2v2", 5, 2), T2("3v3", 2, 3), T3("3v3v3", 3, 3), T4("3v3v3v3", 4, 3), Q2("4v4", 2, 4), Q3("4v4v4", 3, 4), Q4("4v4v4v4", 4, 4), P2("5v5", 2, 5);
+
+		public final String label;
+		public final int teams, size;
+
+		BedLineup(String label, int teams, int size) {
+			this.label = label;
+			this.teams = teams;
+			this.size = size;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return this == FITS ? "Everyone alone up to 5 players, then teams of two, then four big teams." : (size == 1 ? "Everyone for themselves" : teams + " teams of " + size) + ". With more or fewer players, the teams are filled as evenly as they can be.";
+		}
+	}
+
+	/** How fast the forges and generators are. */
+	public enum BedSpeed implements Named {
+		SLOW("Slow", 0.6), NORMAL("Normal", 1), FAST("Fast", 2), CRAZY("Crazy", 5);
+
+		public final String label;
+		final double factor;
+
+		BedSpeed(String label, double factor) {
+			this.label = label;
+			this.factor = factor;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return this == NORMAL ? "The way Bed Wars is usually played." : factor < 1 ? "Every ingot counts." : "About " + Math.round(factor) + " times as much of everything.";
+		}
+	}
+
+	/** How soon generators get better, beds break and dragons come. */
+	public enum BedPace implements Named {
+		NORMAL("Normal", 1), QUICK("Quick", 0.5), RUSH("Rush", 0.25);
+
+		public final String label;
+		final double factor;
+
+		BedPace(String label, double factor) {
+			this.label = label;
+			this.factor = factor;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return "Something every " + (factor == 1 ? "6 minutes" : factor == 0.5 ? "3 minutes" : "90 seconds") + ". All beds break after " + (factor == 1 ? "30" : factor == 0.5 ? "15" : "7 and a half") + " minutes.";
+		}
+	}
+
+	public enum BedDistance implements Named {
+		CLOSE("Close", 0.86), NORMAL("Normal", 1), FAR("Far", 1.3);
+
+		public final String label;
+		final double factor;
+
+		BedDistance(String label, double factor) {
+			this.label = label;
+			this.factor = factor;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return "How far apart the islands are.";
+		}
+	}
+
+	public enum BedCover implements Named {
+		NONE("Nothing", "You build it yourself."), WOOL("Wool", "One layer of wool."), FORT("A small fort", "Wood, wool and end stone, for a game that goes on longer.");
+
+		public final String label, help;
+
+		BedCover(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
+	public enum BedStart implements Named {
+		NOTHING("Nothing", "Just a wooden sword."), SOME("A head start", "24 iron and 6 gold."), RICH("Loaded", "64 iron, 32 gold, 8 diamonds and 4 emeralds.");
+
+		public final String label, help;
+
+		BedStart(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
 	public enum MapSize implements Named {
 		AUTO("Auto", 40), SMALL("Small", 24), MEDIUM("Medium", 40), LARGE("Large", 64), CUSTOM("Your own", 40);
 
@@ -997,6 +1157,29 @@ public class Settings {
 	public boolean rematch = true;
 	/** After a round, everyone sees its best moment again, in slow motion. */
 	public boolean highlights = true;
+	/** Modern fighting, or the one from 1.8.9. */
+	public Pvp combat = Pvp.FITS;
+	public BedLineup bedLineup = BedLineup.FITS;
+	public BedPlan.Theme bedTheme = BedPlan.Theme.RANDOM;
+	public BedSpeed bedSpeed = BedSpeed.NORMAL;
+	public BedPace bedPace = BedPace.NORMAL;
+	public BedDistance bedDistance = BedDistance.NORMAL;
+	public BedCover bedCover = BedCover.NONE;
+	public BedStart bedStart = BedStart.NOTHING;
+	public int bedRespawn = 5;
+	/** How high above the islands anyone can build. */
+	public int bedHeight = 24;
+	/** There's a bridge from every island to the middle from the start. */
+	public boolean bedBridges = false;
+	/** Teammates who stand on the forge together each get all of it. */
+	public boolean bedShare = true;
+	/** Pickaxes and axes don't get worse when someone dies. */
+	public boolean bedKeepTools = false;
+	/** Everything in the shops costs half. */
+	public boolean bedSale = false;
+	/** All beds break at some point, so no game goes on forever. */
+	public boolean bedGone = true;
+	public boolean bedDragons = true;
 	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
 	public boolean fairTeams = false;
 
@@ -1162,8 +1345,14 @@ public class Settings {
 		return usesItems() && gatherMode.picking();
 	}
 
+	/** Whether this round is fought the way it was in 1.8.9. */
+	public boolean oldCombat() {
+		return combat == Pvp.OLD || combat == Pvp.FITS && goal == Goal.BEDWARS;
+	}
+
 	/** The number of teams there really are, whatever was chosen. */
 	public int teamCount() {
+		if (goal == Goal.BEDWARS && bedLineup.teams > 0) return bedLineup.teams;
 		return goal.noTeams() ? 0 : goal.needsTeams() ? Math.max(2, teams) : teams;
 	}
 

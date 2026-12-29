@@ -1,0 +1,371 @@
+package dev.matchpoint.test;
+
+import static dev.matchpoint.test.ModesTest.*;
+import static dev.matchpoint.test.TestWorld.*;
+
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.BedPlan;
+import dev.matchpoint.Peek;
+import dev.matchpoint.Phase;
+import dev.matchpoint.Settings;
+import java.util.List;
+import java.util.Map;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Bed Wars from the first ingot to the last team, and fighting the way it was in 1.8.9. */
+public class BedTest implements FabricClientGameTest {
+	private static final List<String> EVERYONE = List.of("Player0", "Friend1", "Friend2", "Friend3");
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (List.of("bedwars", "bedteams", "combat").stream().noneMatch(TestWorld::wanted)) return;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			BlockPos middle = server.computeOnServer(s -> {
+				for (int i = 1; i <= 3; i++) join(s, "Friend" + i);
+				return host(s).blockPosition();
+			});
+			context.waitTicks(20);
+			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 40));
+			if (wanted("bedwars")) {
+				server.runOnServer(s -> check(Peek.bedMapProblems().isEmpty(), "Every block on the islands exists: " + Peek.bedMapProblems()));
+				solo(context, server);
+			}
+			if (wanted("bedteams")) {
+				teams(context, server);
+				looks(context, server);
+			}
+			if (wanted("combat")) combat(context, server);
+			reset(server);
+			server.runOnServer(s -> {
+				same(before, snapshot(s.overworld(), middle, 40), "Everything is put back after all of that");
+				for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+					for (var a : List.of(Attributes.ATTACK_SPEED, Attributes.ARMOR_TOUGHNESS)) {
+						if (p.getAttribute(a).getModifiers().stream().anyMatch(m -> m.id().getNamespace().equals("matchpoint"))) throw new AssertionError(p.getPlainTextName() + " still has a changed " + a);
+					}
+				}
+			});
+		}
+	}
+
+	private static void start(ClientGameTestContext context, TestServerContext server, Settings settings, String picture) {
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 2400);
+		context.waitTicks(10);
+		context.takeScreenshot(picture);
+	}
+
+	private static Settings beds() {
+		Settings s = new Settings();
+		s.goal = Settings.Goal.BEDWARS;
+		s.countdown = 1;
+		s.bedRespawn = 1;
+		return s;
+	}
+
+	private static boolean has(ServerPlayer p, Item item) {
+		return p.getInventory().hasAnyMatching(x -> x.is(item));
+	}
+
+	private static int many(ServerPlayer p, Item item) {
+		int n = 0;
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (p.getInventory().getItem(i).is(item)) n += p.getInventory().getItem(i).getCount();
+		return n;
+	}
+
+	private static void give(ServerPlayer p, Item item, int n) {
+		p.getInventory().add(new ItemStack(item, n));
+	}
+
+	private static void go(ServerPlayer p, BlockPos to) {
+		p.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+	}
+
+	private static void place(ServerPlayer p, BlockPos on, Item what) {
+		p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(what, 16));
+		p.gameMode.useItemOn(p, p.level(), p.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5, 0), Direction.UP, on, false));
+	}
+
+	/** Everyone for themselves: four islands. */
+	private static void solo(ClientGameTestContext context, TestServerContext server) {
+		start(context, server, beds(), "bed-solo");
+		server.runOnServer(s -> {
+			check(Peek.bedTeams() == 4, "Four players get four islands");
+			check(EVERYONE.stream().map(Peek::bedTeam).distinct().count() == 4, "Everyone has their own");
+			check(Peek.generators("DIAMOND") >= 2 && Peek.generators("EMERALD") >= 2, "There are diamonds and emeralds to fight over");
+			for (String name : EVERYONE) {
+				ServerPlayer p = friend(s, name);
+				BlockPos bed = Peek.bedAt(Peek.bedTeam(name));
+				check(p.level().getBlockState(bed).getBlock() instanceof BedBlock, name + " has a bed");
+				check(p.blockPosition().distSqr(bed) < 200, name + " starts at home");
+				check(has(p, Items.WOODEN_SWORD) && p.getInventory().hasAnyMatching(x -> x.is(Items.LEATHER_CHESTPLATE)), name + " starts with a wooden sword and leather armor");
+			}
+			ServerPlayer p = friend(s, "Friend1");
+			check(p.getInventory().hasAnyMatching(x -> x.is(Items.WOODEN_SWORD) && x.has(DataComponents.BLOCKS_ATTACKS)), "Swords block, as they did in 1.8.9");
+			go(p, Peek.forgeAt(Peek.bedTeam("Friend1")).above());
+		});
+		server.waitFor(s -> many(friend(s, "Friend1"), Items.IRON_INGOT) >= 4 && many(friend(s, "Friend1"), Items.GOLD_INGOT) >= 1, 600);
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			check(true, "The forge makes iron and gold");
+			go(p, Peek.shopAt(Peek.bedTeam("Friend1")).above());
+			int iron = many(p, Items.IRON_INGOT);
+			check(Peek.bedBuy("Friend1", "wool") == null, "The shop sells wool");
+			check(many(p, Items.IRON_INGOT) == iron - 4, "It costs 4 iron");
+			check(p.getInventory().hasAnyMatching(x -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(x.getItem()).getPath().endsWith("_wool") && x.getCount() == 16), "That's 16 of your own color");
+			check(Peek.bedBuy("Friend1", "diamond_sword") != null, "No emeralds, no diamond sword");
+			give(p, Items.IRON_INGOT, 64);
+			give(p, Items.GOLD_INGOT, 64);
+			give(p, Items.EMERALD, 40);
+			check(Peek.bedBuy("Friend1", "stone_sword") == null && has(p, Items.STONE_SWORD) && !has(p, Items.WOODEN_SWORD), "A better sword takes the place of the wooden one");
+			check(Peek.bedBuy("Friend1", "iron") == null && has(p, Items.IRON_BOOTS) && has(p, Items.IRON_LEGGINGS), "Armor goes on right away");
+			check(Peek.bedBuy("Friend1", "chain") != null, "Worse armor than you have isn't for sale");
+			check(Peek.bedBuy("Friend1", "pickaxe") == null && has(p, Items.WOODEN_PICKAXE), "The first pickaxe is wood");
+			check(Peek.bedBuy("Friend1", "pickaxe") == null && has(p, Items.IRON_PICKAXE) && !has(p, Items.WOODEN_PICKAXE), "The next one is better");
+			check(Peek.bedBuy("Friend1", "shears") == null && has(p, Items.SHEARS), "Shears");
+			for (String key : List.of("planks", "end_stone", "glass", "obsidian", "bow", "arrows", "speed", "jump", "invisibility", "golden_apple", "fireball", "tnt", "pearl", "water", "bridge", "milk", "sponge", "bedbug", "golem", "tower")) {
+				give(p, Items.IRON_INGOT, 64);
+				give(p, Items.GOLD_INGOT, 20);
+				give(p, Items.EMERALD, 8);
+				String no = Peek.bedBuy("Friend1", key);
+				check(no == null, "The shop sells " + key + (no == null ? "" : ", but: " + no));
+				p.getInventory().clearContent();
+			}
+		});
+		context.waitTicks(10);
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			check(has(p, Items.WOODEN_SWORD) && has(p, Items.IRON_BOOTS) && has(p, Items.IRON_PICKAXE) && has(p, Items.SHEARS), "What's yours for good comes back by itself");
+			// Building
+			int home = Peek.bedTeam("Friend1");
+			BlockPos bed = Peek.bedAt(home);
+			go(p, bed.above(2));
+			BlockPos side = null;
+			for (Direction d : Direction.Plane.HORIZONTAL) if (p.level().getBlockState(bed.relative(d)).isAir() && !p.level().getBlockState(bed.relative(d).below()).isAir()) side = bed.relative(d);
+			check(side != null, "There's room next to the bed");
+			place(p, side.below(), Items.OAK_PLANKS);
+			check(p.level().getBlockState(side).is(Blocks.OAK_PLANKS), "You can build around your bed");
+			p.gameMode.destroyBlock(side.below());
+			check(!p.level().getBlockState(side.below()).isAir(), "Nobody can break the island itself");
+			p.gameMode.destroyBlock(side);
+			check(p.level().getBlockState(side).isAir(), "What someone built can be broken");
+			p.gameMode.destroyBlock(bed);
+			check(Peek.hasBed(home) && p.level().getBlockState(bed).getBlock() instanceof BedBlock, "Not your own bed");
+			BlockPos forge = Peek.forgeAt(home);
+			go(p, forge.above());
+			place(p, forge.east().below(), Items.OAK_PLANKS);
+			check(!p.level().getBlockState(forge.east()).is(Blocks.OAK_PLANKS), "Nobody builds on a forge");
+			// Explosions
+			go(p, bed.above(8));
+			place(p, side.below(), Items.OAK_PLANKS);
+			Peek.bedBlast(Vec3.atCenterOf(side.above()));
+			check(!p.level().getBlockState(side).is(Blocks.OAK_PLANKS), "Explosions break what people built");
+			check(Peek.bedMapBroken().isEmpty(), "but never the island: " + Peek.bedMapBroken());
+			check(Peek.hasBed(home), "and not a bed either");
+		});
+		// Someone whose bed still stands comes back.
+		slay(server, "Friend2", "Friend1");
+		server.runOnServer(s -> respawn(friend(s, "Friend2")));
+		server.waitFor(s -> friend(s, "Friend2").gameMode.isSurvival() && friend(s, "Friend2").isAlive(), 100);
+		server.runOnServer(s -> {
+			check(friend(s, "Friend2").blockPosition().distSqr(Peek.bedAt(Peek.bedTeam("Friend2"))) < 200, "With a bed you come back, at home");
+			ServerPlayer p = friend(s, "Friend1");
+			for (String name : List.of("Player0", "Friend2", "Friend3")) {
+				BlockPos bed = Peek.bedAt(Peek.bedTeam(name));
+				go(p, bed.above(2));
+				p.gameMode.destroyBlock(bed);
+				check(!Peek.hasBed(Peek.bedTeam(name)), "Friend1 broke the bed of " + name);
+				check(p.level().getBlockState(bed).isAir(), "It's gone, both halves");
+			}
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("bed-broken");
+		slay(server, "Friend2", "Friend1");
+		server.runOnServer(s -> respawn(friend(s, "Friend2")));
+		server.waitFor(s -> Peek.isOut("Friend2"), 60);
+		server.runOnServer(s -> check(Peek.bedFinals("Friend1") == 1, "Without a bed that was a final kill"));
+		slay(server, "Friend3", "Friend1");
+		server.runOnServer(s -> {
+			ServerPlayer p = host(s);
+			p.hurtServer(p.level(), p.damageSources().playerAttack(friend(s, "Friend1")), 10_000);
+		});
+		waitFor(server, Phase.ENDED, 60);
+		context.waitTicks(8);
+		context.takeScreenshot("bed-over");
+		reset(server);
+	}
+
+	private static void respawn(ServerPlayer p) {
+		if (!p.isDeadOrDying()) return;
+		p.connection.handleClientCommand(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+		p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+	}
+
+	/** Two against two, with everything a team can buy together. */
+	private static void teams(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = beds();
+		settings.bedLineup = Settings.BedLineup.D2;
+		settings.bedStart = Settings.BedStart.RICH;
+		settings.bedCover = Settings.BedCover.FORT;
+		settings.bedTheme = BedPlan.Theme.FROST;
+		start(context, server, settings, "bed-teams");
+		String[] sides = server.computeOnServer(s -> {
+			check(Peek.bedTeams() == 2, "2v2 is two islands");
+			int red = (int) EVERYONE.stream().filter(n -> Peek.bedTeam(n) == 0).count();
+			check(red == 2, "with two players each");
+			check(many(friend(s, "Friend1"), Items.IRON_INGOT) == 64 && many(friend(s, "Friend1"), Items.EMERALD) == 4, "Everyone starts loaded, as chosen");
+			check(!friend(s, "Friend1").level().getBlockState(Peek.bedAt(0).above()).isAir(), "The beds start in a small fort");
+			String mate = EVERYONE.stream().filter(n -> !n.equals("Friend1") && Peek.bedTeam(n) == Peek.bedTeam("Friend1")).findFirst().orElseThrow();
+			String enemy = EVERYONE.stream().filter(n -> n.startsWith("Friend") && Peek.bedTeam(n) != Peek.bedTeam("Friend1")).findFirst().orElseThrow();
+			for (String name : List.of("Friend1", mate)) go(friend(s, name), Peek.shopAt(Peek.bedTeam(name)).above());
+			ServerPlayer p = friend(s, "Friend1");
+			give(p, Items.DIAMOND, 64);
+			for (String key : List.of("sharp", "armor", "armor", "haste", "forge", "pool", "boots", "trap:BLIND", "trap:COUNTER")) {
+				String no = Peek.bedUpgrade("Friend1", key);
+				check(no == null, "The team buys " + key + (no == null ? "" : ", but: " + no));
+			}
+			return new String[] {mate, enemy};
+		});
+		context.waitTicks(20);
+		server.runOnServer(s -> {
+			ServerPlayer mate = friend(s, sides[0]);
+			check(mate.hasEffect(net.minecraft.world.effect.MobEffects.HASTE), "The whole team is faster at breaking things");
+			check(mate.getInventory().hasAnyMatching(x -> x.is(Items.WOODEN_SWORD) && x.isEnchanted()), "and has a sharp sword");
+			check(mate.getInventory().hasAnyMatching(x -> x.is(Items.LEATHER_BOOTS) && x.isEnchanted()), "and better armor");
+			go(friend(s, sides[1]), Peek.bedAt(Peek.bedTeam("Friend1")).above(3));
+		});
+		server.waitFor(s -> friend(s, sides[1]).hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), 40);
+		context.takeScreenshot("bed-trap");
+		server.runOnServer(s -> {
+			check(true, "The trap caught someone");
+			Peek.bedClock(1799);
+		});
+		server.waitFor(s -> !Peek.hasBed(0) && !Peek.hasBed(1), 100);
+		server.runOnServer(s -> {
+			check(true, "All beds break after half an hour");
+			Peek.bedClock(2399);
+		});
+		context.waitTicks(120);
+		context.takeScreenshot("bed-dragons");
+		server.runOnServer(s -> {
+			int dragons = 0;
+			for (var e : Peek.arena().getAllEntities()) if (e.typeHolder().getRegisteredName().contains("ender_dragon")) dragons++;
+			check(dragons == 2, "Every team has a dragon: " + dragons);
+			check(Peek.bedMapBroken().isEmpty(), "The islands are still whole: " + Peek.bedMapBroken());
+			Peek.bedClock(2999);
+		});
+		waitFor(server, Phase.ENDED, 100);
+		reset(server);
+	}
+
+	/** Every look, with more and more teams than there are players. */
+	private static void looks(ClientGameTestContext context, TestServerContext server) {
+		Settings.BedLineup[] lineups = {Settings.BedLineup.S10, Settings.BedLineup.S3, Settings.BedLineup.D5, Settings.BedLineup.P2, Settings.BedLineup.S8, Settings.BedLineup.T3};
+		int i = 0;
+		for (BedPlan.Theme theme : BedPlan.Theme.values()) {
+			if (theme == BedPlan.Theme.RANDOM || theme == BedPlan.Theme.FROST) continue;
+			Settings settings = beds();
+			settings.bedTheme = theme;
+			settings.bedLineup = lineups[i++ % lineups.length];
+			start(context, server, settings, "bed-" + theme.name().toLowerCase());
+			server.runOnServer(s -> {
+				check(Peek.bedTeams() == settings.bedLineup.teams, settings.bedLineup.label + " has " + settings.bedLineup.teams + " islands");
+				for (String name : EVERYONE) {
+					ServerPlayer p = name.equals("Player0") ? host(s) : friend(s, name);
+					check(Peek.hasBed(Peek.bedTeam(name)) && !p.level().getBlockState(p.blockPosition().below()).isAir(), name + " stands on an island with a bed");
+				}
+			});
+			context.waitTicks(60);
+			server.runOnServer(s -> check(Peek.bedMapBroken().isEmpty(), "Nothing falls off the " + theme.label() + " islands: " + Peek.bedMapBroken()));
+			reset(server);
+		}
+	}
+
+	/** The old way of fighting, in a normal round. */
+	private static void combat(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = new Settings();
+		settings.combat = Settings.Pvp.OLD;
+		settings.map = ArenaMap.COLOSSEUM;
+		settings.countdown = 1;
+		start(context, server, settings, "combat-old");
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			a.getInventory().add(new ItemStack(Items.DIAMOND_SWORD));
+			a.getInventory().add(new ItemStack(Items.SHIELD));
+			go(b, a.blockPosition().east(2));
+		});
+		context.waitTicks(8);
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			check(a.getAttributeValue(Attributes.ATTACK_SPEED) > 500, "No waiting between hits");
+			ItemStack sword = ItemStack.EMPTY, shield = ItemStack.EMPTY;
+			for (int i = 0; i < a.getInventory().getContainerSize(); i++) {
+				if (a.getInventory().getItem(i).is(Items.DIAMOND_SWORD)) sword = a.getInventory().getItem(i);
+				if (a.getInventory().getItem(i).is(Items.SHIELD)) shield = a.getInventory().getItem(i);
+			}
+			check(sword.has(DataComponents.BLOCKS_ATTACKS), "Swords can block");
+			check(!shield.has(DataComponents.BLOCKS_ATTACKS), "There are no shields");
+			double damage = sword.get(DataComponents.ATTRIBUTE_MODIFIERS).modifiers().stream().filter(e -> e.attribute().equals(Attributes.ATTACK_DAMAGE)).mapToDouble(e -> e.modifier().amount()).sum();
+			check(damage == 7, "A diamond sword does what it did: " + damage);
+			b.setDeltaMovement(Vec3.ZERO);
+			b.setInvulnerableTime(0);
+			b.damageCooldownTime = 0;
+			float health = b.getHealth();
+			Snowball ball = new Snowball(a.level(), a, new ItemStack(Items.SNOWBALL));
+			ball.setPos(b.getX() - 0.5, b.getY() + 1, b.getZ());
+			ball.setDeltaMovement(1, 0, 0);
+			a.level().addFreshEntity(ball);
+			check(health == b.getHealth(), "Nothing happened yet");
+		});
+		server.waitFor(s -> friend(s, "Friend2").getDeltaMovement().horizontalDistanceSqr() > 0.01, 20);
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			check(b.getHealth() > b.getMaxHealth() - 0.5f, "A snowball pushes but doesn't hurt: " + b.getHealth());
+			// Blocking takes half.
+			a.setItemInHand(InteractionHand.MAIN_HAND, a.getInventory().getItem(a.getInventory().findSlotMatchingItem(find(a, Items.DIAMOND_SWORD))));
+			a.startUsingItem(InteractionHand.MAIN_HAND);
+		});
+		context.waitTicks(3);
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			check(a.isUsingItem(), "Friend1 holds up their sword");
+			a.setHealth(20);
+			a.setInvulnerableTime(0);
+			a.damageCooldownTime = 0;
+			a.hurtServer(a.level(), a.damageSources().playerAttack(b), 8);
+			check(a.getHealth() < 20 && a.getHealth() >= 15, "Blocking takes half of a hit: " + a.getHealth());
+		});
+		// Somebody else's rounds stay as they are.
+		reset(server);
+		Settings modern = beds();
+		modern.combat = Settings.Pvp.MODERN;
+		start(context, server, modern, "combat-modern-beds");
+		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.ATTACK_SPEED) < 10 && friend(s, "Friend1").getInventory().hasAnyMatching(x -> x.is(Items.WOODEN_SWORD) && !x.has(DataComponents.BLOCKS_ATTACKS)), "Bed Wars with modern fighting works too"));
+		reset(server);
+	}
+
+	private static ItemStack find(ServerPlayer p, Item item) {
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (p.getInventory().getItem(i).is(item)) return p.getInventory().getItem(i);
+		throw new AssertionError("No " + item);
+	}
+}

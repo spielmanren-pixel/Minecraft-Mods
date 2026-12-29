@@ -107,9 +107,9 @@ public class Game {
 	private static final List<Item> LADDER = List.of(Items.NETHERITE_SWORD, Items.MACE, Items.DIAMOND_SWORD, Items.TRIDENT, Items.DIAMOND_AXE, Items.BOW, Items.IRON_SWORD, Items.CROSSBOW, Items.IRON_AXE,
 		Items.IRON_SPEAR, Items.COPPER_SWORD, Items.STONE_SWORD, Items.STONE_AXE, Items.GOLDEN_SWORD, Items.WOODEN_AXE, Items.WOODEN_SWORD, Items.STONE_SHOVEL, Items.WOODEN_PICKAXE, Items.WOODEN_HOE, Items.STICK);
 	private static final String TEAM_PREFIX = "matchpoint_";
-	private static final List<TeamColor> TEAM_COLORS = List.of(TeamColor.RED, TeamColor.BLUE, TeamColor.GREEN, TeamColor.YELLOW, TeamColor.AQUA, TeamColor.LIGHT_PURPLE, TeamColor.GOLD, TeamColor.WHITE);
-	static final List<ChatFormatting> TEAM_CHAT = List.of(ChatFormatting.RED, ChatFormatting.BLUE, ChatFormatting.GREEN, ChatFormatting.YELLOW, ChatFormatting.AQUA, ChatFormatting.LIGHT_PURPLE, ChatFormatting.GOLD, ChatFormatting.WHITE);
-	public static final List<String> TEAM_NAMES = List.of("Red", "Blue", "Green", "Yellow", "Aqua", "Pink", "Orange", "White");
+	private static final List<TeamColor> TEAM_COLORS = List.of(TeamColor.RED, TeamColor.BLUE, TeamColor.GREEN, TeamColor.YELLOW, TeamColor.AQUA, TeamColor.LIGHT_PURPLE, TeamColor.GOLD, TeamColor.WHITE, TeamColor.GRAY, TeamColor.DARK_PURPLE);
+	static final List<ChatFormatting> TEAM_CHAT = List.of(ChatFormatting.RED, ChatFormatting.BLUE, ChatFormatting.GREEN, ChatFormatting.YELLOW, ChatFormatting.AQUA, ChatFormatting.LIGHT_PURPLE, ChatFormatting.GOLD, ChatFormatting.WHITE, ChatFormatting.GRAY, ChatFormatting.DARK_PURPLE);
+	public static final List<String> TEAM_NAMES = List.of("Red", "Blue", "Green", "Yellow", "Aqua", "Pink", "Orange", "White", "Gray", "Purple");
 
 	final MinecraftServer server;
 	/** The line above each player's hotbar. */
@@ -157,6 +157,7 @@ public class Game {
 	private BlockPos supplyChest;
 	final Twists twists = new Twists(this);
 	final Goals goals = new Goals(this);
+	final Combat combat = new Combat(this);
 	private final Owner owner = new Owner(this);
 
 	/** The settings each friend's panel was last sent, so they're only sent again when they change. */
@@ -179,7 +180,7 @@ public class Game {
 	private boolean paused;
 	private final Map<UUID, Vec3> pausedAt = new HashMap<>();
 	private int mobs;
-	private boolean contested;
+	boolean contested;
 	private boolean returnItems = true;
 	private List<ArenaMap> ballot = List.of();
 	private final Map<UUID, ArenaMap> votes = new HashMap<>();
@@ -674,7 +675,7 @@ public class Game {
 		if (settings.goal == Settings.Goal.RANDOM) {
 			List<Settings.Goal> choices = new ArrayList<>(List.of(Settings.Goal.values()));
 			// A siege isn't a contest, and a match can't change who is on whose side halfway.
-			choices.removeIf(g -> g == Settings.Goal.RANDOM || g.together() || g == lastGoal || settings.teams > 0 && g.noTeams() || contestantsHere() < 3 && g.kind == Settings.Goal.Kind.SECRETS);
+			choices.removeIf(g -> g == Settings.Goal.RANDOM || g == Settings.Goal.BEDWARS || g.together() || g == lastGoal || settings.teams > 0 && g.noTeams() || contestantsHere() < 3 && g.kind == Settings.Goal.Kind.SECRETS);
 			settings.goal = choices.get(random().nextInt(choices.size()));
 			broadcast(Component.literal("This round: " + settings.goal.label + ". ").withStyle(ChatFormatting.AQUA).append(Component.literal(settings.goal.help).withStyle(ChatFormatting.GRAY)));
 			explained.add(settings.goal);
@@ -696,7 +697,7 @@ public class Game {
 	int deathDepth = MapBuilder.DEATH_DEPTH;
 
 	/** How many would play if the round started now. */
-	private long contestantsHere() {
+	long contestantsHere() {
 		return server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).count();
 	}
 
@@ -1358,7 +1359,7 @@ public class Game {
 			return;
 		}
 		bar.setName(Component.literal("Building the map"));
-		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors);
+		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null);
 		setPhase(Phase.BUILDING);
 	}
 
@@ -1381,6 +1382,7 @@ public class Game {
 		replays.arenaAt(center);
 		starts = builder.starts();
 		ground = builder.ground();
+		if (play instanceof BedWars war) war.built(builder.blocks());
 		builder = null;
 		startCountdown();
 	}
@@ -1556,7 +1558,8 @@ public class Game {
 			c.lives = settings.livesEach() + perks.extraLives(c.id);
 			if (settings.goal.together()) c.camp = Camp.DEFENDERS;
 			c.help = matchRunning && settings.underdog ? help(c) : 0;
-			c.spot = spots.get(i);
+			Vec3 own = play == null ? null : play.startAt(c);
+			c.spot = own != null ? own : spots.get(i);
 			c.yaw = yawTowards(c.spot, middle);
 			ServerPlayer player = revive(player(c));
 			moveTo(player, c.spot, c.yaw);
@@ -1604,6 +1607,7 @@ public class Game {
 		setModifier(player, Attributes.ATTACK_DAMAGE, HANDICAP, settings.useDamageHandicaps ? settings.damageHandicaps.getOrDefault(c.id.toString(), 0) / 100.0 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		setModifier(player, Attributes.MOVEMENT_SPEED, UNDERDOG, settings.underdogHelp == Settings.Underdog.SPEED ? c.help / 100.0 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		setModifier(player, Attributes.ATTACK_DAMAGE, UNDERDOG, settings.underdogHelp == Settings.Underdog.DAMAGE ? c.help / 100.0 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		combat.prepare(player);
 		twists.prepare(c, player);
 		perks.prepare(c, player);
 		heroes.prepare(c, player);
@@ -1812,6 +1816,7 @@ public class Game {
 			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
 		});
 		tickReveal();
+		combat.tick();
 		twists.tick();
 		perks.tick();
 		heroes.tick();
@@ -2418,6 +2423,11 @@ public class Game {
 	 */
 	void showBoard() {
 		if (!settings.scoreboard) return;
+		List<Board.Row> own = play == null || phase != Phase.FIGHT ? null : play.board();
+		if (own != null) {
+			board.show(Component.literal(match.single() ? settings.goal.label.toUpperCase(java.util.Locale.ROOT) : match.label()).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), own);
+			return;
+		}
 		List<Contestant> all = new ArrayList<>(contestants.values());
 		Comparator<Contestant> best = Comparator.comparingInt((Contestant c) -> match.single() ? 0 : match.score(matchKey(c)))
 			.thenComparingLong(c -> rank(c, Optional.empty())).thenComparingInt(c -> phase == Phase.FIGHT && c.lives <= 0 ? 0 : 1)
@@ -3035,12 +3045,13 @@ public class Game {
 		Contestant by = contestants.get(attacker.getUUID());
 		if (phase != Phase.FIGHT || c == null || by == null || side(c).equals(side(by))) return;
 		// How much the hit did, and what's left, right where the attacker looks.
-		if (settings.hitInfo && victim.isAlive() && amount > 0 && prefs.on(by.id, Prefs.Pref.HITS)) flash(attacker, Component.literal(victim.getPlainTextName() + "  ").withStyle(ChatFormatting.WHITE)
+		if (settings.hitInfo && victim.isAlive() && amount >= 0.25f && prefs.on(by.id, Prefs.Pref.HITS)) flash(attacker, Component.literal(victim.getPlainTextName() + "  ").withStyle(ChatFormatting.WHITE)
 			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
 		// Close up it's a sword or a fist. Arrows already ding by themselves.
 		if (settings.hitSound && amount > 0 && prefs.on(by.id, Prefs.Pref.TICK) && attacker.distanceToSqr(victim) < 36) soundFor(attacker, SoundEvents.NOTE_BLOCK_HAT.value(), victim.isAlive() ? 1.6f : 2f);
 		float counted = Math.min(amount, c.health);
 		lastHit = clock;
+		combat.onHurt(victim, attacker);
 		c.hurtBy.put(by.id, clock);
 		c.takenFrom.merge(by.id, counted, Float::sum);
 		countDamage(by, counted);
@@ -3425,6 +3436,50 @@ public class Game {
 	public void onKnock(ServerPlayer p, BlockPos pos) {
 		Contestant c = playing(p);
 		if (c != null) play.knocks(c, p, pos);
+	}
+
+	/** What right-clicking a block with something in hand comes to: null for nothing special. */
+	public Boolean onUseOn(ServerPlayer p, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+		Contestant c = playing(p);
+		return c == null ? null : play.usesOn(c, p, hand, hit);
+	}
+
+	/** True when clicking this was all there is to it. */
+	public boolean onMeet(ServerPlayer p, Entity who) {
+		Contestant c = playing(p);
+		return c != null && play.meets(c, p, who);
+	}
+
+	/** Whether these two can't hurt each other, because one of them belongs to the other's side. */
+	public boolean spares(Entity who, Entity by) {
+		return heroes.spares(who, by) || by != null && play != null && phase == Phase.FIGHT && play.spares(who, by);
+	}
+
+	/** What a mob does may count for whoever it belongs to. */
+	public void credit(ServerPlayer victim, Mob by) {
+		heroes.credit(victim, by);
+		if (play != null && phase == Phase.FIGHT) play.credit(victim, by);
+	}
+
+	public boolean mayDrop(ItemStack stack) {
+		return play == null || phase != Phase.FIGHT || play.mayDrop(stack);
+	}
+
+	public boolean fightsOldWay(ServerPlayer p, Entity target) {
+		return combat.between(p, target);
+	}
+
+	public boolean criticalNow(ServerPlayer p, Entity target) {
+		return combat.critical(p, target);
+	}
+
+	public void onProjectile(net.minecraft.world.entity.projectile.Projectile what, net.minecraft.world.phys.HitResult hit) {
+		combat.onProjectile(what, hit);
+	}
+
+	/** Someone broke a bed. */
+	void bedBroken(Contestant by) {
+		flash(player(by), Component.literal("Bed destroyed!").withStyle(ChatFormatting.GREEN));
 	}
 
 	public void onSwing(ServerPlayer p) {
@@ -4652,7 +4707,7 @@ public class Game {
 	private void applyRules() {
 		rule(GameRules.KEEP_INVENTORY, false);
 		rule(GameRules.PVP, settings.pvp);
-		rule(GameRules.NATURAL_HEALTH_REGENERATION, settings.naturalRegen);
+		rule(GameRules.NATURAL_HEALTH_REGENERATION, settings.naturalRegen && !settings.oldCombat());
 		rule(GameRules.FALL_DAMAGE, settings.fallDamage);
 		rule(GameRules.FIRE_DAMAGE, settings.fireDamage);
 		if (!settings.fireSpread) rule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0);
@@ -4830,10 +4885,11 @@ public class Game {
 		setModifier(player, Attributes.JUMP_STRENGTH, FREEZE, on ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
 
-	private static void clearModifiers(ServerPlayer player) {
+	private void clearModifiers(ServerPlayer player) {
 		freeze(player, false);
 		setModifier(player, Attributes.MAX_HEALTH, HEARTS, 0, AttributeModifier.Operation.ADD_VALUE);
 		setModifier(player, Attributes.ATTACK_SPEED, COOLDOWN, 0, AttributeModifier.Operation.ADD_VALUE);
+		combat.clear(player);
 		for (Holder<Attribute> a : List.of(Attributes.MAX_HEALTH, Attributes.ATTACK_DAMAGE, Attributes.SCALE, Attributes.MOVEMENT_SPEED)) setModifier(player, a, ROLE, 0, AttributeModifier.Operation.ADD_VALUE);
 		for (Holder<Attribute> a : List.of(Attributes.ATTACK_DAMAGE, Attributes.MOVEMENT_SPEED)) {
 			setModifier(player, a, HANDICAP, 0, AttributeModifier.Operation.ADD_VALUE);

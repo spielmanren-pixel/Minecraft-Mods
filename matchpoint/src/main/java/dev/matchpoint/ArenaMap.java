@@ -34,6 +34,7 @@ public enum ArenaMap implements Settings.Named {
 	COLOR_FLOOR("The dance floor", "A floor of colors in the sky.", 0.5),
 	WHITE_HALL("The white hall", "All white, until you walk on it.", 0.75),
 	PLOTS("The building site", "A plot for everyone.", 0.8),
+	BED_ISLANDS("Bed Wars islands", "An island with a bed for every team, over the void.", 0.7),
 	LOBBY("The lobby", "The island you come back to between games.", 0.5);
 
 	/** The maps that get built in the sky. */
