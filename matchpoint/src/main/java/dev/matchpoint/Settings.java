@@ -64,26 +64,84 @@ public class Settings {
 
 	/** How a round is won. */
 	public enum Goal implements Named {
-		LAST_STANDING("Last one standing", "Run out of lives and you're out. The last player or team left wins."),
-		MOST_KILLS("Most kills", "You keep coming back. Most kills when time runs out wins, or be first to a number of kills."),
-		HILL("King of the hill", "You keep coming back. Hold the ring, alone or with your team, for long enough."),
-		FLAG("Capture the flag", "Teams. Walk into the other team's flag to grab it, then run it back to your own base."),
-		KINGS("Protect the king", "Teams. Everyone keeps coming back for as long as their king lives. Kill the other king, then finish the team."),
-		GEMS("Emerald rush", "Emeralds keep appearing. Carry enough of them to win. Die and you drop them all."),
-		ASSASSINS("Assassins", "Everyone gets a secret target. Only killing your target counts, and then you get a new one."),
-		JUGGERNAUT("Juggernaut", "One player is huge, strong and always outlined. Kill them to take over. Be the juggernaut for long enough to win."),
-		HOT_POTATO("Hot potato", "Hit someone to pass on the potato. Whoever holds it when time runs out explodes. Last one left wins."),
-		ARMS_RACE("Arms race", "Everyone starts with the same weapon. Each kill gives you the next, worse one. Get a kill with the last one to win."),
-		INFECTION("Infection", "Someone starts infected. Whoever dies joins them. Survive until time runs out, or be the last to turn."),
-		SIEGE("Monster siege", "Everyone together against waves of monsters. Survive them all to win. Also good on your own."),
-		RANDOM("Surprise me", "A different goal every round.");
+		LAST_STANDING(Kind.FIGHTS, "Last one standing", "Run out of lives and you're out. The last player or team left wins.", Rule.LIVES),
+		MOST_KILLS(Kind.FIGHTS, "Most kills", "You keep coming back. Most kills when time runs out wins, or be first to a number of kills.", Rule.ENDLESS),
+		ONE_SHOT(Kind.FIGHTS, "One in the chamber", "You get one arrow, and it always kills. A kill gives you another. Miss, and all you have left is a sword. First to enough kills wins.", Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		ARMS_RACE(Kind.FIGHTS, "Arms race", "Everyone starts with the same weapon. Each kill gives you the next, worse one. Get a kill with the last one to win.", Rule.ENDLESS, Rule.NO_ITEMS),
+		JUGGERNAUT(Kind.FIGHTS, "Juggernaut", "One player is huge, strong and always outlined. Kill them to take over. Be the juggernaut for long enough to win.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
+		ASSASSINS(Kind.FIGHTS, "Assassins", "Everyone gets a secret target. Only killing your target counts, and then you get a new one.", Rule.ENDLESS, Rule.COUNTED),
+		HILL(Kind.TAKE, "King of the hill", "You keep coming back. Hold the ring, alone or with your team, for long enough.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
+		ZONES(Kind.TAKE, "Three zones", "Stand in a zone to make it yours. Every zone you own keeps scoring, also while you're somewhere else. First to enough points wins.", Rule.ENDLESS, Rule.COUNTED),
+		FLAG(Kind.TAKE, "Capture the flag", "Teams. Walk into the other team's flag to grab it, then run it back to your own base.", Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS),
+		KINGS(Kind.TAKE, "Protect the king", "Teams. Everyone keeps coming back for as long as their king lives. Kill the other king, then finish the team.", Rule.TEAMS),
+		GEMS(Kind.TAKE, "Emerald rush", "Emeralds keep appearing. Carry enough of them to win. Die and you drop them all.", Rule.ENDLESS, Rule.COUNTED),
+		HOT_POTATO(Kind.PARTY, "Hot potato", "Hit someone to pass on the potato. Whoever holds it when time runs out explodes. Last one left wins.", Rule.NO_ITEMS),
+		SMASH(Kind.PARTY, "Knock-off", "Nobody loses hearts. Every hit you take makes the next one throw you further, until someone sends you off the edge.", ArenaMap.STAGE, 0, Rule.LIVES, Rule.NO_ITEMS),
+		SUMO(Kind.PARTY, "Sumo", "Push everyone off the ring. It keeps getting smaller. Last one on it wins.", ArenaMap.RING, 0, Rule.LIVES, Rule.NO_ITEMS),
+		SPLEEF(Kind.PARTY, "Spleef", "Dig the snow out from under each other. Fall through the last floor and you're out.", ArenaMap.SNOW_TOWER, 0, Rule.NO_ITEMS),
+		CRUMBLE(Kind.PARTY, "Crumbling floor", "The floor falls away behind you, so never stop running. Drop off the last floor and you're out.", ArenaMap.SAND_TOWER, 0, Rule.NO_ITEMS),
+		COLORS(Kind.PARTY, "Color call", "A color is called. Get onto it before the rest of the floor vanishes. It gets faster every time.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
+		PAINT(Kind.PARTY, "Paint war", "Every block you walk on turns your color. Whoever has painted most of the floor when time runs out wins.", ArenaMap.WHITE_HALL, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		RISING(Kind.PARTY, "Rising lava", "The lava keeps rising. Climb, build and knock others in. The last one out of it wins."),
+		BUILD(Kind.PARTY, "Build battle", "Everyone builds the same thing on a plot of their own. Then you visit them all together and give stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		INFECTION(Kind.SECRETS, "Infection", "Someone starts infected. Whoever dies joins them. Survive until time runs out, or be the last to turn.", null, 5, Rule.ENDLESS, Rule.SIDES),
+		FREEZE(Kind.SECRETS, "Freeze tag", "Taggers freeze whoever they hit. Stand next to a frozen friend to thaw them. Freeze everyone, or hold out until time runs out.", null, 4, Rule.ENDLESS, Rule.SIDES, Rule.NO_ITEMS),
+		DISGUISE(Kind.SECRETS, "Prop hunt", "Hiders turn into blocks and seekers have to find them. Whoever is found starts seeking too.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
+		MYSTERY(Kind.SECRETS, "Murder mystery", "One of you is the murderer and only they know it. Collect gold for a bow and work out who. Shoot the wrong one and you're out too.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
+		SIEGE(Kind.TOGETHER, "Monster siege", "Everyone together against waves of monsters. Survive them all to win. Also good on your own.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
+		BOSS(Kind.TOGETHER, "Boss battle", "All of you against one giant boss that slams, charges and calls for help. It gets angrier the less health it has.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
+		RANDOM(Kind.ANY, "Surprise me", "A different goal every round.", null, 5, Rule.LIVES);
 
+		/** What the list of goals is grouped by. */
+		public enum Kind {
+			FIGHTS("Fights"), TAKE("Take and hold"), PARTY("Party games"), SECRETS("Hide and bluff"), TOGETHER("All together"), ANY("Anything");
+
+			public final String label;
+
+			Kind(String label) {
+				this.label = label;
+			}
+		}
+
+		enum Rule {
+			/** Nobody is ever out. */
+			ENDLESS,
+			/** The number of lives matters. */
+			LIVES,
+			/** Makes no sense without teams, so there are always at least two. */
+			TEAMS,
+			/** Makes its own sides. */
+			SIDES,
+			/** Everyone is on the same side. */
+			TOGETHER,
+			/** Won by collecting something, which the round keeps count of for every side. */
+			COUNTED,
+			/** What's collected is seconds. */
+			SECONDS,
+			/** Hands out everything you need. */
+			NO_ITEMS
+		}
+
+		public final Kind kind;
 		public final String label;
 		public final String help;
+		/** The place it's played in when it brings its own, or null. */
+		public final ArenaMap arena;
+		/** How long it lasts when no time is set, or 0 when it ends by itself. */
+		public final int minutes;
+		private final Set<Rule> rules;
 
-		Goal(String label, String help) {
+		Goal(Kind kind, String label, String help, Rule... rules) {
+			this(kind, label, help, null, 0, rules);
+		}
+
+		Goal(Kind kind, String label, String help, ArenaMap arena, int minutes, Rule... rules) {
+			this.kind = kind;
 			this.label = label;
 			this.help = help;
+			this.arena = arena;
+			this.minutes = minutes;
+			this.rules = Set.of(rules);
 		}
 
 		@Override
@@ -96,29 +154,37 @@ public class Settings {
 			return help;
 		}
 
-		/** Won by collecting something, which the round keeps count of for every side. */
+		boolean is(Rule rule) {
+			return rules.contains(rule);
+		}
+
 		public boolean counted() {
-			return timed() || this == FLAG || this == GEMS || this == ASSASSINS;
+			return is(Rule.COUNTED);
 		}
 
-		/** Won by collecting seconds. */
 		public boolean timed() {
-			return this == HILL || this == JUGGERNAUT;
+			return is(Rule.SECONDS);
 		}
 
-		/** Makes no sense without teams, so there are always at least two. */
 		public boolean needsTeams() {
-			return this == FLAG || this == KINGS;
+			return is(Rule.TEAMS);
 		}
 
-		/** Makes its own sides. */
 		public boolean noTeams() {
-			return this == INFECTION || this == SIEGE;
+			return is(Rule.SIDES);
+		}
+
+		public boolean together() {
+			return is(Rule.TOGETHER);
 		}
 
 		/** The goal decides what you carry when you come back. */
 		public boolean ownGear() {
-			return this == ARMS_RACE || this == INFECTION || this == HOT_POTATO;
+			return is(Rule.NO_ITEMS) || this == INFECTION;
+		}
+
+		static List<Goal> in(Kind kind) {
+			return java.util.Arrays.stream(values()).filter(g -> g.kind == kind).toList();
 		}
 	}
 
@@ -467,6 +533,33 @@ public class Settings {
 		}
 	}
 
+	/** Who you fight in a boss battle. */
+	public enum BossKind implements Named {
+		RANDOM("Surprise me", "A different one every time."),
+		COLOSSUS("The Colossus", "A giant of iron. Slow, but its slams shake the whole arena."),
+		BROODMOTHER("The Broodmother", "A giant spider that leaps across the arena and calls her brood."),
+		WARLORD("The Warlord", "A huge brute that charges whoever runs, and brings his guards."),
+		FROST_KING("The Frost King", "Shoots from afar, freezes the ground and calls down hail.");
+
+		public final String label;
+		public final String help;
+
+		BossKind(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
 	public enum SupplyLoot implements Named {
 		USEFUL("Useful things", "Weapons, armor, potions and food. Never anything banned."),
 		ANYTHING("Anything", "Any allowed item at all."),
@@ -648,6 +741,25 @@ public class Settings {
 	/** 0 means one for every five players. */
 	public int firstInfected = 0;
 	public int infectedSpeed = 15;
+	public int zoneTarget = 100;
+	public int zoneRadius = 3;
+	/** Kills to win one in the chamber. */
+	public int shotTarget = 10;
+	/** Floors above each other in spleef and crumbling floor. */
+	public int floors = 3;
+	/** How long there is to reach the first color. It gets shorter every time. */
+	public int colorSeconds = 6;
+	/** Taggers, seekers or murderers. 0 means it fits the number of players. */
+	public int hunters = 0;
+	/** How long hiders have before the seekers come. */
+	public int hideSeconds = 30;
+	/** Gold for a bow in a murder mystery. */
+	public int goldForBow = 10;
+	/** Seconds between two layers of lava. */
+	public int lavaSeconds = 8;
+	public BossKind boss = BossKind.RANDOM;
+	/** In percent. It already grows with the number of players. */
+	public int bossHealth = 100;
 	public int siegeWaves = 10;
 	public int siegeBreak = 10;
 	/** How many weapons there are in an arms race. */
@@ -932,18 +1044,18 @@ public class Settings {
 		mayStart.values().removeIf(Objects::isNull);
 		if (teams == 1) teams = 0;
 		Options.clamp(this);
-		if (needsTimeLimit() && fightMinutes == 0) fightMinutes = 5;
+		if (needsTimeLimit() && fightMinutes == 0) fightMinutes = goal.minutes > 0 ? goal.minutes : 5;
 		return this;
 	}
 
 	/** Would never end without a time limit. */
 	public boolean needsTimeLimit() {
-		return goal == Goal.MOST_KILLS && killTarget == 0 || goal == Goal.INFECTION || goal == Goal.RANDOM;
+		return goal == Goal.MOST_KILLS && killTarget == 0 || goal.minutes > 0;
 	}
 
 	/** Nobody is ever out. You come back until the round is over. */
 	public boolean endless() {
-		return goal != Goal.LAST_STANDING && goal != Goal.KINGS && goal != Goal.HOT_POTATO && goal != Goal.SIEGE;
+		return goal.is(Goal.Rule.ENDLESS);
 	}
 
 	/** How often you can die, where that matters. */
@@ -952,17 +1064,17 @@ public class Settings {
 	}
 
 	public boolean usesLives() {
-		return goal == Goal.LAST_STANDING || goal == Goal.SIEGE || goal == Goal.RANDOM;
+		return goal.is(Goal.Rule.LIVES);
 	}
 
 	/** Whether anyone ever comes back after dying. */
 	public boolean comingBack() {
-		return endless() || goal == Goal.KINGS || livesEach() > 1;
+		return endless() || goal == Goal.KINGS || goal == Goal.DISGUISE || livesEach() > 1;
 	}
 
 	/** Players bring items of their own. In some goals the goal hands out everything. */
 	public boolean usesItems() {
-		return goal != Goal.ARMS_RACE && goal != Goal.HOT_POTATO;
+		return !goal.is(Goal.Rule.NO_ITEMS);
 	}
 
 	/** Players choose their own items first. */
@@ -983,6 +1095,8 @@ public class Settings {
 			case GEMS -> gemTarget;
 			case ASSASSINS -> assassinTarget;
 			case MOST_KILLS -> killTarget;
+			case ZONES -> zoneTarget;
+			case ONE_SHOT -> shotTarget;
 			default -> 0;
 		};
 	}
@@ -993,7 +1107,7 @@ public class Settings {
 
 	/** The choices that matter most, in one line. */
 	public String summary() {
-		String gather = !usesItems() ? "no gathering" : switch (gatherMode) {
+		String gather = !usesItems() ? "gear included" : switch (gatherMode) {
 			case TIMER -> duration(gatherSeconds) + " to gather";
 			case ITEM_LIMIT -> itemSlots + (itemSlots == 1 ? " item each" : " items each");
 			case LOADOUT -> "loadouts";
@@ -1001,13 +1115,13 @@ public class Settings {
 			case RANDOM -> "random loot";
 		};
 		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "surprise goal" : goal.label.toLowerCase(java.util.Locale.ROOT);
-		String match = goal == Goal.SIEGE ? "" : switch (matchMode) {
+		String match = goal.together() ? "" : switch (matchMode) {
 			case SINGLE -> "";
 			case ROUNDS -> "  -  " + matchTarget + " rounds";
 			case FIRST_TO -> "  -  first to " + (winBy == WinBy.SURVIVAL ? duration(matchTarget * 10) : matchTarget);
 		};
 		int odd = twists.size() + randomTwists;
-		return gather + "  -  " + map.label + "  -  " + win + match + (odd == 0 ? "" : odd == 1 ? "  -  1 twist" : "  -  " + odd + " twists");
+		return gather + "  -  " + (goal.arena != null ? goal.arena.label : map.label) + "  -  " + win + match + (odd == 0 ? "" : odd == 1 ? "  -  1 twist" : "  -  " + odd + " twists");
 	}
 
 	/** Splits seconds the way people say them: 45s, 3 min, 2:30. */

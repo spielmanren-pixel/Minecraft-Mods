@@ -26,8 +26,9 @@ class ChoiceScreen<T> extends Screen {
 	private final Function<T, String> name;
 	private final Function<T, String> help;
 	private final Consumer<T> onPick;
-	/** Set when any number can be on: the heading above each choice, and what turns them all off. */
+	/** The heading above each choice, for long lists. */
 	private Function<T, String> group;
+	/** Turns everything off. Set when any number can be on. */
 	private Runnable clear;
 
 	ChoiceScreen(Screen parent, String title, List<T> values, T current, Function<T, String> name, Function<T, String> help, Consumer<T> onPick) {
@@ -38,6 +39,11 @@ class ChoiceScreen<T> extends Screen {
 		this.name = name;
 		this.help = help;
 		this.onPick = onPick;
+	}
+
+	ChoiceScreen<T> grouped(Function<T, String> group) {
+		this.group = group;
+		return this;
 	}
 
 	/** Several can be on at once. A click turns one on or off, and the list stays open. */
@@ -60,7 +66,7 @@ class ChoiceScreen<T> extends Screen {
 		addRenderableWidget(new StringWidget(left, 8, listWidth, 12, title.copy().withStyle(ChatFormatting.YELLOW), font));
 		Choices list = addRenderableWidget(new Choices(left, 24, listWidth, height - 24 - 32));
 		list.showCurrent();
-		if (group == null) {
+		if (clear == null) {
 			addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
 			return;
 		}
@@ -145,7 +151,7 @@ class ChoiceScreen<T> extends Screen {
 			int row = rowAt(event.x(), event.y());
 			if (row < 0) return false;
 			playDownSound(Minecraft.getInstance().getSoundManager());
-			if (group == null) onClose();
+			if (clear == null) onClose();
 			onPick.accept(values.get(row));
 			return true;
 		}

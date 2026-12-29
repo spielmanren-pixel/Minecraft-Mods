@@ -249,6 +249,8 @@ public final class Options {
 		private final Function<T, String> name;
 		private final Function<T, String> about;
 		public boolean list;
+		/** The heading a value belongs under, for lists with so much in them that it needs some. */
+		public Function<T, String> group;
 
 		Choice(String key, Function<Settings, String> label, List<T> values, Function<T, String> name, Function<T, String> about) {
 			super(key, label);
@@ -260,6 +262,16 @@ public final class Options {
 		Choice<T> list() {
 			list = true;
 			return this;
+		}
+
+		Choice<T> grouped(Function<T, String> heading) {
+			group = heading;
+			return list();
+		}
+
+		/** The headings, in order. */
+		public List<String> groups() {
+			return group == null ? List.of() : values.stream().map(group).distinct().toList();
 		}
 
 		@SuppressWarnings("unchecked")
@@ -385,7 +397,7 @@ public final class Options {
 	private static final String TEAMS_HELP = "Teams are made at random, as even as possible. Choose someone's team above.";
 
 	private static boolean match(Settings s) {
-		return s.matchMode != MatchMode.SINGLE && s.goal != Goal.SIEGE;
+		return s.matchMode != MatchMode.SINGLE && !s.goal.together();
 	}
 
 	private static boolean rewards(Settings s) {
@@ -423,19 +435,20 @@ public final class Options {
 			choice("starterGear", "Starter gear", Settings.StarterGear.values()).when(Settings::usesItems),
 			items("starterItems", "Starter gear").help("What everyone gets when the fight starts.").when(s -> s.usesItems() && s.starterGear == Settings.StarterGear.CUSTOM)),
 		section("Map",
-			choice("map", "Map", ArenaMap.values()).list(),
-			choice("mapSize", "Size", MapSize.values()).when(s -> s.map != ArenaMap.MY_WORLD),
-			new Number("mapRadius", s -> "Middle to wall", Unit.BLOCKS, null, 16, 100, 1).help("Big maps take longer to build and to reset.").when(s -> s.map != ArenaMap.MY_WORLD && s.mapSize == MapSize.CUSTOM),
-			number("spacing", "Spacing", Unit.BLOCKS, null, 4, 60, 2).then(200, 10).then(500, 25).help("How far each player starts from the next one.").when(s -> s.map == ArenaMap.MY_WORLD),
-			number("voteMaps", "Maps to vote on", Unit.PLAIN, null, 2, 10, 1).help("Picked at random.").when(s -> s.map == ArenaMap.VOTE),
-			number("voteSeconds", "Time to vote", Unit.SECONDS, null, 5, 60, 5).then(300, 15).help("When there is gathering first, players vote while they gather.").when(s -> s.map == ArenaMap.VOTE && !s.gathering())),
+			note("This goal is played in a place of its own.").when(s -> s.goal.arena != null),
+			choice("map", "Map", ArenaMap.choices()).list().when(s -> s.goal.arena == null),
+			choice("mapSize", "Size", MapSize.values()).when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD),
+			new Number("mapRadius", s -> "Middle to wall", Unit.BLOCKS, null, 16, 100, 1).help("Big maps take longer to build and to reset.").when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.mapSize == MapSize.CUSTOM),
+			number("spacing", "Spacing", Unit.BLOCKS, null, 4, 60, 2).then(200, 10).then(500, 25).help("How far each player starts from the next one.").when(s -> s.goal.arena == null && s.map == ArenaMap.MY_WORLD),
+			number("voteMaps", "Maps to vote on", Unit.PLAIN, null, 2, 10, 1).help("Picked at random.").when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE),
+			number("voteSeconds", "Time to vote", Unit.SECONDS, null, 5, 60, 5).then(300, 15).help("When there is gathering first, players vote while they gather.").when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE && !s.gathering())),
 		section("Twists", twists()),
 		new Section("Quick start and my setups", List.of(new Special("quick"), new Special("setups"))),
 		new Section("This panel", List.of(new Special("key")))));
 
 	private static final Page WINNING = new Page("Winning", List.of(
 		section("How to win a round",
-			choice("goal", "Goal", Goal.values()).list().wide(),
+			choice("goal", "Goal", Goal.values()).grouped(g -> g.kind.label).wide(),
 			new Note(s -> s.goal.help),
 			number("lives", "Lives", Unit.PLAIN, null, 1, 20, 1).then(100, 5).help("How many times you can die before you're out.").when(Settings::usesLives),
 			number("killTarget", "First to", Unit.PLAIN, "Off", 0, 50, 1).then(200, 5).help("The round ends as soon as a player or team has this many kills. Off: only when time runs out.").when(s -> s.goal == Goal.MOST_KILLS),
@@ -461,12 +474,23 @@ public final class Options {
 			choice("armsArmor", "Armor", Settings.ArmsArmor.values()).help("What everyone wears.").when(s -> s.goal == Goal.ARMS_RACE),
 			number("firstInfected", "Start infected", Unit.PLAIN, "Auto", 0, 20, 1).help("Auto: one for every five players. There is always at least one survivor.").when(s -> s.goal == Goal.INFECTION),
 			number("infectedSpeed", "Infected are faster", Unit.PERCENT, "No", 0, 100, 5).then(300, 20).when(s -> s.goal == Goal.INFECTION),
+			number("zoneTarget", "Points to win", Unit.PLAIN, null, 20, 300, 10).then(1000, 50).help("Every zone you own gives a point a second.").when(s -> s.goal == Goal.ZONES),
+			number("zoneRadius", "Zone size", Unit.BLOCKS, null, 1, 12, 1).help("From the middle to the edge of a zone.").when(s -> s.goal == Goal.ZONES),
+			number("shotTarget", "Kills to win", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> s.goal == Goal.ONE_SHOT),
+			number("floors", "Floors", Unit.PLAIN, null, 1, 6, 1).help("More floors last longer.").when(s -> s.goal == Goal.SPLEEF || s.goal == Goal.CRUMBLE),
+			number("colorSeconds", "First color", Unit.SECONDS, null, 2, 15, 1).help("How long there is to get there. It gets shorter every time.").when(s -> s.goal == Goal.COLORS),
+			new Number("hunters", s -> s.goal == Goal.FREEZE ? "Taggers" : s.goal == Goal.MYSTERY ? "Murderers" : "Seekers at the start", Unit.PLAIN, "Auto", 0, 10, 1).help("Auto: as many as fits the number of players. There's always at least one player on the other side.").when(s -> s.goal == Goal.FREEZE || s.goal == Goal.MYSTERY || s.goal == Goal.DISGUISE),
+			number("hideSeconds", "Time to hide", Unit.SECONDS, null, 5, 60, 5).then(180, 10).help("How long hiders have before the seekers come.").when(s -> s.goal == Goal.DISGUISE),
+			number("goldForBow", "Gold for a bow", Unit.PLAIN, null, 1, 30, 1).help("Gold lies around the map. This much gives you a bow with one arrow.").when(s -> s.goal == Goal.MYSTERY),
+			number("lavaSeconds", "It rises every", Unit.SECONDS, null, 2, 30, 1).then(120, 5).when(s -> s.goal == Goal.RISING),
+			choice("boss", "Boss", Settings.BossKind.values()).when(s -> s.goal == Goal.BOSS),
+			number("bossHealth", "Its health", Unit.PERCENT, null, 25, 200, 25).then(1000, 100).help("It already grows with the number of players.").when(s -> s.goal == Goal.BOSS),
 			number("siegeWaves", "Waves to survive", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> s.goal == Goal.SIEGE),
 			number("siegeBreak", "Rest between waves", Unit.SECONDS, null, 3, 60, 1).then(300, 10).help("The next wave comes once every monster is dead.").when(s -> s.goal == Goal.SIEGE),
 			number("waveSize", "First wave", Unit.PLAIN, null, 1, 30, 1).then(100, 5).help("How many monsters.").when(s -> s.goal == Goal.SIEGE),
 			number("waveGrowth", "More every wave", Unit.PLAIN, "No", 0, 20, 1).then(50, 5).when(s -> s.goal == Goal.SIEGE),
 			choice("waveMonsters", "Monsters", Settings.Monsters.values()).when(s -> s.goal == Goal.SIEGE),
-			number("fightMinutes", "Time limit", Unit.MINUTES, "None", 0, 30, 1).then(180, 5).least(s -> s.needsTimeLimit() ? 1 : 0).help("How long a round can last.").when(s -> s.goal != Goal.SIEGE),
+			number("fightMinutes", "Time limit", Unit.MINUTES, "None", 0, 30, 1).then(180, 5).least(s -> s.needsTimeLimit() ? 1 : 0).help("How long a round can last.").when(s -> !s.goal.together()),
 			toggle("suddenDeath", "Sudden death", "When time is up, everyone is outlined, healing stops and the border closes in. Off: most lives wins, then most health.").when(s -> (s.goal == Goal.LAST_STANDING || s.goal == Goal.RANDOM) && s.fightMinutes > 0),
 			number("suddenSeconds", "It lasts", Unit.SECONDS, null, 20, 120, 10).then(600, 30).help("After this, most lives wins, then most health.").when(s -> s.goal == Goal.LAST_STANDING && s.fightMinutes > 0 && s.suddenDeath)),
 		section("When you die",
@@ -475,8 +499,8 @@ public final class Options {
 			number("safeSeconds", "Safe for", Unit.SECONDS, "No time", 0, 30, 1).help("Nobody can hurt you for this long after you come back, unless you attack first.").when(Settings::comingBack),
 			toggle("dropLoot", "Leave loot behind", "Whether players who are out for good drop their items.").when(s -> !s.endless() && s.usesItems())),
 		section("How to win the match",
-			choice("matchMode", "Play", MatchMode.values()).wide().when(s -> s.goal != Goal.SIEGE),
-			note("A siege is one long round, with all of you on the same side.").when(s -> s.goal == Goal.SIEGE),
+			choice("matchMode", "Play", MatchMode.values()).wide().when(s -> !s.goal.together()),
+			note("This is one long round, with all of you on the same side.").when(s -> s.goal.together()),
 			choice("winBy", "Winner by", WinBy.values()).when(Options::match),
 			new Number("matchTarget", s -> s.matchMode == MatchMode.ROUNDS ? "Rounds" : s.winBy == WinBy.SURVIVAL ? "First to (x10 seconds)" : "First to", Unit.PLAIN, null, 2, 50, 1).then(500, 10).most(s -> s.matchMode == MatchMode.ROUNDS ? 100 : 500).help("The world resets and the next round starts by itself.").when(Options::match),
 			number("breakSeconds", "Break", Unit.SECONDS, null, 3, 60, 1).then(600, 15).help("Time between rounds.").when(Options::match),

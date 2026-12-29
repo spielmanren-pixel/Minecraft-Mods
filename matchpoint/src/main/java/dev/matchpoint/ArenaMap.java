@@ -15,10 +15,30 @@ public enum ArenaMap implements Settings.Named {
 	VOLCANO("Volcano", "A steep climb to a crater full of lava. Whoever holds the top sees everyone.", 0.8),
 	CHERRY_GROVE("Cherry Grove", "Rolling hills under pink cherry trees, with a pond and a shrine on the middle. Hide in the blossom, then fight for the shrine.", 0.72),
 	VOTE("Players vote", "Everyone votes in chat between a few random maps.", 0),
-	RANDOM("Surprise me", "A different built map every round.", 0);
+	RANDOM("Surprise me", "A different built map every round.", 0),
+
+	// Places that belong to a goal. They aren't in the list of maps.
+	STAGE("The stage", "Platforms in the sky, with nothing under them.", 0.55),
+	RING("The ring", "A ring in the sky that keeps getting smaller.", 0.7),
+	SNOW_TOWER("The snow tower", "Floors of snow above each other.", 0.75),
+	SAND_TOWER("The crumbling tower", "Floors that fall away under your feet.", 0.75),
+	COLOR_FLOOR("The dance floor", "A floor of colors in the sky.", 0.5),
+	WHITE_HALL("The white hall", "All white, until you walk on it.", 0.75),
+	PLOTS("The building site", "A plot for everyone.", 0.8),
+	LOBBY("The lobby", "The island you come back to between games.", 0.5);
 
 	/** The maps that get built in the sky. */
 	static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE);
+
+	/** What you can choose: everything but the places that belong to a goal. */
+	static ArenaMap[] choices() {
+		return java.util.Arrays.stream(values()).filter(m -> !m.special()).toArray(ArenaMap[]::new);
+	}
+
+	/** Belongs to a goal, so it can't be chosen by itself. */
+	boolean special() {
+		return ordinal() > RANDOM.ordinal();
+	}
 
 	public final String label;
 	public final String description;

@@ -65,7 +65,7 @@ class Goals {
 	/** Monsters of a siege. They are part of the goal, so the mob settings leave them alone. */
 	private final List<Mob> monsters = new ArrayList<>();
 	private int nextWave;
-	private boolean summoning;
+	boolean summoning;
 
 	Goals(Game game) {
 		this.game = game;
@@ -150,22 +150,22 @@ class Goals {
 	}
 
 	/** Items a goal needs have a mark, so nobody can bring their own. */
-	private static ItemStack mark(ItemStack stack, String as) {
+	static ItemStack mark(ItemStack stack, String as) {
 		CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString("matchpoint", as));
 		return stack;
 	}
 
-	private static boolean marked(ItemStack stack, String as) {
+	static boolean marked(ItemStack stack, String as) {
 		return stack.has(DataComponents.CUSTOM_DATA) && stack.get(DataComponents.CUSTOM_DATA).copyTag().getStringOr("matchpoint", "").equals(as);
 	}
 
 	/** Belongs to a goal, so banning the item doesn't take it away. */
 	static boolean isPartOfGoal(ItemStack stack) {
-		return marked(stack, "gem") || marked(stack, "flag") || marked(stack, "potato");
+		return marked(stack, "gem") || marked(stack, "flag") || marked(stack, "potato") || marked(stack, "tool") || marked(stack, "gold");
 	}
 
 	/** Takes away every marked item, and says how many there were. */
-	private static int take(ServerPlayer player, String as) {
+	static int take(ServerPlayer player, String as) {
 		int count = 0;
 		Inventory inventory = player.getInventory();
 		for (int i = 0; i < inventory.getContainerSize(); i++) {
@@ -317,7 +317,7 @@ class Goals {
 		}
 		if (game.clock % 5 != 0) return;
 		// Fell out of the world: lost ones come back as new ones.
-		if (game.starts != null) gems.stream().filter(item -> item.isAlive() && item.getY() < game.center.getY() - MapBuilder.DEATH_DEPTH).toList().forEach(ItemEntity::discard);
+		if (game.starts != null) gems.stream().filter(item -> item.isAlive() && item.getY() < game.center.getY() - game.deathDepth).toList().forEach(ItemEntity::discard);
 		java.util.Map<Object, Integer> now = new java.util.HashMap<>();
 		game.eachFighter((c, p) -> {
 			int count = 0;
@@ -493,7 +493,7 @@ class Goals {
 
 	/** Whether the mob settings have nothing to say about this one. */
 	boolean isPartOfSiege(Mob mob) {
-		return summoning || monsters.contains(mob);
+		return summoning || monsters.contains(mob) || game.play instanceof Boss boss && boss.isPart(mob);
 	}
 
 	int monstersLeft() {
@@ -503,7 +503,7 @@ class Goals {
 	private void tickSiege() {
 		int before = monsters.size();
 		monsters.removeIf(mob -> !mob.isAlive() || mob.isRemoved());
-		if (game.starts != null) monsters.stream().filter(m -> m.getY() < game.center.getY() - MapBuilder.DEATH_DEPTH).toList().forEach(m -> m.hurtServer(game.arenaLevel(), m.damageSources().fellOutOfWorld(), Float.MAX_VALUE));
+		if (game.starts != null) monsters.stream().filter(m -> m.getY() < game.center.getY() - game.deathDepth).toList().forEach(m -> m.hurtServer(game.arenaLevel(), m.damageSources().fellOutOfWorld(), Float.MAX_VALUE));
 		if (before > 0 && monsters.isEmpty()) {
 			if (wave >= settings().siegeWaves) {
 				game.finish(Optional.of(Contestant.Camp.DEFENDERS));
@@ -574,7 +574,7 @@ class Goals {
 	void end() {
 		for (Flag flag : flags) if (flag.carrier != null) giveBack(flag);
 		game.eachContestant((c, p) -> {
-			for (String mark : List.of("gem", "flag", "potato")) take(p, mark);
+			for (String mark : List.of("gem", "flag", "potato", "tool", "gold")) take(p, mark);
 		});
 		gems.stream().filter(ItemEntity::isAlive).forEach(ItemEntity::discard);
 		gems.clear();
@@ -585,5 +585,6 @@ class Goals {
 
 	static void clearModifiers(ServerPlayer player) {
 		Game.setModifier(player, Attributes.MOVEMENT_SPEED, CARRY, 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(player, Attributes.SCALE, Play.SIZE, 0, AttributeModifier.Operation.ADD_VALUE);
 	}
 }

@@ -435,7 +435,7 @@ public class Menus {
 			}
 			case "pick" -> {
 				Settings settings = settingsOf(player);
-				if (parts.length > 2 && find(player, p, parts[2], settings) instanceof Options.Choice<?> choice) pick(player, p, choice, settings);
+				if (parts.length > 2 && find(player, p, parts[2], settings) instanceof Options.Choice<?> choice) pick(player, p, choice, settings, parts.length > 3 && number(parts[3]) >= 0 && number(parts[3]) < choice.groups().size() ? choice.groups().get(number(parts[3])) : null);
 				else tab(player, p, null);
 			}
 			case "choose" -> {
@@ -1087,14 +1087,24 @@ public class Menus {
 		return null;
 	}
 
-	private <T> void pick(ServerPlayer player, int p, Options.Choice<T> choice, Settings settings) {
+	private <T> void pick(ServerPlayer player, int p, Options.Choice<T> choice, Settings settings, String wanted) {
 		List<ActionButton> actions = new ArrayList<>();
+		// Long lists come with headings: one click shows what's under another one.
+		List<String> groups = choice.groups();
+		String group = groups.isEmpty() ? null : groups.contains(wanted) ? wanted : choice.group.apply(choice.get(settings));
+		for (int i = 0; i < groups.size(); i++) {
+			String other = groups.get(i);
+			String names = String.join(", ", choice.values.stream().filter(v -> choice.group.apply(v).equals(other)).map(choice::name).toList());
+			actions.add(action(Component.literal((other.equals(group) ? "▶ " : "") + other).withStyle(other.equals(group) ? ChatFormatting.YELLOW : ChatFormatting.AQUA), names, BUTTON, "pick:" + p + ":" + choice.key + ":" + i));
+		}
+		if (groups.size() % 2 == 1) actions.add(action(Component.literal(" "), null, BUTTON, "pick:" + p + ":" + choice.key + ":" + groups.indexOf(group)));
 		for (int i = 0; i < choice.values.size(); i++) {
 			T value = choice.values.get(i);
+			if (group != null && !choice.group.apply(value).equals(group)) continue;
 			Component name = Component.literal(choice.name(value)).withStyle(value.equals(choice.get(settings)) ? ChatFormatting.GREEN : ChatFormatting.WHITE);
 			actions.add(action(name, choice.about(value), BUTTON, "choose:" + p + ":" + choice.key + ":" + i));
 		}
-		show(player, choice.label(settings), List.of(text("Point at one to read about it.", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "tab:" + p));
+		show(player, choice.label(settings) + (group == null ? "" : ": " + group), List.of(text("Point at one to read about it." + (group == null ? "" : " Now: " + choice.value(settings) + "."), ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "tab:" + p));
 	}
 
 	private void help(ServerPlayer player, int p) {

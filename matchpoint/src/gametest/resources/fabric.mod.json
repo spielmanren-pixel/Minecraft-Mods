@@ -5,6 +5,7 @@
 	"name": "Matchpoint tests",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-client-gametest": ["dev.matchpoint.test.RoundTest", "dev.matchpoint.test.MatchTest", "dev.matchpoint.test.PanelTest", "dev.matchpoint.test.ModesTest", "dev.matchpoint.test.ExtrasTest", "dev.matchpoint.test.MapTest", "dev.matchpoint.test.HostTest", "dev.matchpoint.test.FreshTest"]
+		"fabric-client-gametest": ["dev.matchpoint.test.RoundTest", "dev.matchpoint.test.MatchTest", "dev.matchpoint.test.PanelTest", "dev.matchpoint.test.ModesTest", "dev.matchpoint.test.ExtrasTest", "dev.matchpoint.test.MapTest", "dev.matchpoint.test.HostTest", "dev.matchpoint.test.FreshTest",
+			"dev.matchpoint.test.PlayTest"]
 	}
 }

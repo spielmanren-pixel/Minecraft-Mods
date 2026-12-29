@@ -20,6 +20,6 @@ abstract class SwingMixin {
 	@Inject(method = "handleAnimate", at = @At("TAIL"), require = 0)
 	private void matchpoint$swing(CallbackInfo info) {
 		Game game = Matchpoint.game();
-		if (game != null) game.replays.onSwing(player);
+		if (game != null) game.onSwing(player);
 	}
 }

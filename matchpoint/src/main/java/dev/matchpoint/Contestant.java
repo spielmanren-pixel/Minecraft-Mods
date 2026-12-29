@@ -2,13 +2,30 @@ package dev.matchpoint;
 
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /** Someone playing this round, and everything the round remembers about them. */
 final class Contestant {
 	/** Sides that a goal makes by itself. */
-	enum Camp { SURVIVORS, INFECTED, DEFENDERS }
+	enum Camp {
+		SURVIVORS("Survivors", false), INFECTED("Infected", true), DEFENDERS("Everyone", false), RUNNERS("Runners", false), TAGGERS("Taggers", true),
+		HIDERS("Hiders", false), SEEKERS("Seekers", true), INNOCENTS("Innocents", false), MURDERERS("The murderer", true);
+
+		final String label;
+		/** The side that goes after the other one. */
+		final boolean hunts;
+
+		Camp(String label, boolean hunts) {
+			this.label = label;
+			this.hunts = hunts;
+		}
+
+		ChatFormatting color() {
+			return hunts ? ChatFormatting.RED : ChatFormatting.GREEN;
+		}
+	}
 
 	final UUID id;
 	final String name;

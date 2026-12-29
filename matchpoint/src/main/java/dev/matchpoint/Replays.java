@@ -295,7 +295,7 @@ public final class Replays {
 	}
 
 	/** The skin, written the way an item would write it, which is the same way a mannequin reads it. */
-	private static Tag profile(ServerPlayer player) {
+	static Tag profile(ServerPlayer player) {
 		ItemStack head = new ItemStack(Items.PLAYER_HEAD);
 		head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(player.getGameProfile()));
 		var ops = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);

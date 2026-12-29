@@ -340,7 +340,7 @@ public class MatchpointScreen extends Screen {
 		};
 		String start = choice.name(choice.get(new Settings()));
 		Function<T, String> about = v -> withStart(choice.about(v), start);
-		return choice.list ? pick(label, choice.values, choice.get(s()), choice::name, choice::about, onChange, width) : cycle(label, choice.values, choice.get(s()), choice::name, about, onChange, width);
+		return choice.list ? pick(label, choice.values, choice.get(s()), choice::name, choice::about, onChange, width, choice.group) : cycle(label, choice.values, choice.get(s()), choice::name, about, onChange, width);
 	}
 
 	/** Every setting on this tab as it starts. Specials like who plays stay as they are. */
@@ -970,13 +970,13 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** Opens a list with an explanation for every choice. */
-	private <T> AbstractWidget pick(String label, List<T> values, T value, Function<T, String> name, Function<T, String> help, Consumer<T> onChange, int width) {
+	private <T> AbstractWidget pick(String label, List<T> values, T value, Function<T, String> name, Function<T, String> help, Consumer<T> onChange, int width, Function<T, String> group) {
 		return Button.builder(Component.literal(label + ": " + name.apply(value) + "..."), b -> {
 			minecraft.gui.setScreen(new ChoiceScreen<>(this, label, values, value, name, help, v -> {
 				onChange.accept(v);
 				changed();
 				refresh();
-			}));
+			}).grouped(group));
 		}).width(width).tooltip(tooltip(help.apply(value))).build();
 	}
 

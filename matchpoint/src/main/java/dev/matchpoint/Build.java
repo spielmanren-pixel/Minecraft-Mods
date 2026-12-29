@@ -1,0 +1,352 @@
+package dev.matchpoint;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** Everyone builds the same thing. Then you visit every plot together and give it stars. */
+final class Build extends Play {
+	/** Blocks from the middle of a plot to its edge, and from one plot to the next. */
+	static final int HALF = 8, SPACING = 26;
+	/** How long everyone looks at one plot, and at how it did. */
+	private static final int LOOK = 240, SHOW = 60;
+	private static final List<String> THEMES = List.of("A castle", "A dragon", "A pirate ship", "A treehouse", "A rocket", "A giant burger", "A haunted house", "A race car", "A snowman's home", "A lighthouse", "An underwater city", "A robot", "A dinosaur",
+		"A theme park", "A volcano island", "Your dream bedroom", "A medieval village", "A spaceship", "A birthday party", "A giant animal", "A wizard's tower", "A bakery", "A football stadium", "A jungle temple", "A train station", "A time machine",
+		"A farm", "A skyscraper", "A dungeon", "A beach day", "A monster", "A waterfall", "A camping trip", "A music instrument", "An ice palace", "A superhero base", "A fruit", "A windmill", "A bridge", "A zoo", "A café", "A giant shoe", "A garden maze",
+		"A desert town", "A submarine", "A hot air balloon", "A police chase", "A toy box", "A famous building", "A mushroom house", "A space station", "A sandwich", "A school", "A knight", "Something tiny made huge", "Something from the sea",
+		"The view from your window", "The best day ever", "A place nobody should go", "The future", "A pet", "A holiday");
+	/** The last themes, so none comes back too soon. */
+	private static final Deque<String> RECENT = new ArrayDeque<>();
+	private static final Item[] STARS = {item("red_dye"), item("orange_dye"), item("yellow_dye"), item("lime_dye"), Items.NETHER_STAR};
+	private static final String[] WORDS = {"Not for me", "Okay", "Good", "Great", "Amazing"};
+
+	private final List<Object> sides = new ArrayList<>();
+	private final Map<Object, Map<UUID, Integer>> stars = new LinkedHashMap<>();
+	/** What everyone is holding up for the plot they're looking at. */
+	private final Map<UUID, Integer> choosing = new HashMap<>();
+	private String theme = "";
+	private int ends;
+	/** The plot everyone is looking at, or -1 while they build. */
+	private int visiting = -1;
+	private boolean shown;
+	private int next;
+	private Object best;
+
+	Build(Game game) {
+		super(game);
+	}
+
+	@Override
+	void settle(Settings s) {
+		// The time limit is the time to build. After that it takes as long as there are plots.
+		ends = Math.max(1, s.fightMinutes) * 1200;
+		s.fightMinutes = 0;
+		s.pvp = false;
+		s.hunger = false;
+		s.fallDamage = false;
+		s.fireSpread = false;
+		s.tntExplodes = false;
+		s.hostileMobs = false;
+		s.passiveMobs = false;
+		s.mobGriefing = false;
+		s.borderMinutes = 0;
+		s.supplyMinutes = 0;
+		s.waveMinutes = 0;
+		s.graceSeconds = 0;
+		s.twistMinutes = 0;
+		s.randomTwists = 0;
+		s.twists.clear();
+		s.tracker = false;
+		s.pointTheWay = false;
+		s.time = Settings.Time.DAY;
+		s.weather = Settings.Weather.CLEAR;
+	}
+
+	/** Columns of plots, so they make a square. */
+	static int columns(int players) {
+		return (int) Math.ceil(Math.sqrt(Math.max(1, players)));
+	}
+
+	/** The middle of a plot, on top of its floor. */
+	static BlockPos plot(BlockPos center, int i, int players) {
+		int columns = columns(players), rows = (players + columns - 1) / columns;
+		return center.offset((int) Math.round((i % columns - (columns - 1) / 2.0) * SPACING), 0, (int) Math.round((i / columns - (rows - 1) / 2.0) * SPACING));
+	}
+
+	@Override
+	int radius(int players) {
+		return (int) Math.ceil(((columns(players) - 1) * SPACING / 2.0 + HALF + 2) * 1.42) + 2;
+	}
+
+	private BlockPos plot(int i) {
+		return plot(game.center, i, game.starts == null ? sides.size() : game.starts.size());
+	}
+
+	@Override
+	GameType mode() {
+		return visiting < 0 ? GameType.CREATIVE : GameType.ADVENTURE;
+	}
+
+	@Override
+	String subtitle() {
+		return "Build!";
+	}
+
+	@Override
+	void start() {
+		List<String> choices = new ArrayList<>(THEMES);
+		choices.removeAll(RECENT);
+		theme = choices.get(game.random().nextInt(choices.size()));
+		RECENT.add(theme);
+		while (RECENT.size() > 20) RECENT.removeFirst();
+		for (Contestant c : game.contestants.values()) if (!sides.contains(c.side())) sides.add(c.side());
+		game.eachFighter((c, p) -> {
+			if (game.contestants.values().stream().filter(o -> o.side().equals(c.side())).count() > 1) game.moveTo(p, backAt(c), 0);
+		});
+		game.title(Component.literal(theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal("You have " + Settings.duration(ends / 20)).withStyle(ChatFormatting.GRAY), 80);
+		game.broadcast(Component.literal("Build this: ").withStyle(ChatFormatting.AQUA).append(Component.literal(theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+			.append(Component.literal(". You can fly and take any block. Stay on your own plot.").withStyle(ChatFormatting.GRAY)));
+	}
+
+	@Override
+	void equip(Contestant c, ServerPlayer p) {
+		empty(p);
+	}
+
+	@Override
+	Vec3 backAt(Contestant c) {
+		return Vec3.atBottomCenterOf(plot(Math.max(0, sides.indexOf(c.side()))));
+	}
+
+	@Override
+	void joined(Contestant c, ServerPlayer p) {
+		if (!sides.contains(c.side())) sides.add(c.side());
+		if (visiting >= 0) look(p);
+	}
+
+	@Override
+	Boolean hurts(Contestant c, ServerPlayer victim, Contestant by, DamageSource source) {
+		return false;
+	}
+
+	/** Whether this is on, or right next to, someone's own plot. */
+	private boolean own(Contestant c, BlockPos pos) {
+		BlockPos middle = plot(sides.indexOf(c.side()));
+		return Math.abs(pos.getX() - middle.getX()) <= HALF + 5 && Math.abs(pos.getZ() - middle.getZ()) <= HALF + 5 && pos.getY() >= middle.getY() - 1;
+	}
+
+	@Override
+	boolean breaks(Contestant c, ServerPlayer p, BlockPos pos, BlockState state) {
+		return visiting < 0 && own(c, pos);
+	}
+
+	@Override
+	boolean clicks(Contestant c, ServerPlayer p, BlockPos pos, BlockState state) {
+		return visiting >= 0 || !own(c, pos);
+	}
+
+	@Override
+	boolean uses(Contestant c, ServerPlayer p, ItemStack held) {
+		return visiting >= 0;
+	}
+
+	/** More time to build, or less. */
+	@Override
+	boolean addTime(int minutes) {
+		if (visiting >= 0 || ends + minutes * 1200 - game.clock < 200) return false;
+		ends += minutes * 1200;
+		return true;
+	}
+
+	@Override
+	void tick() {
+		if (visiting >= 0) {
+			tour();
+			return;
+		}
+		int left = ends - game.clock;
+		if (every(5)) game.eachFighter((c, p) -> {
+			BlockPos middle = plot(sides.indexOf(c.side()));
+			double dx = p.getX() - middle.getX(), dz = p.getZ() - middle.getZ();
+			if (Math.abs(dx) <= HALF + 7 && Math.abs(dz) <= HALF + 7 && p.getY() > middle.getY() - 5 && p.getY() < middle.getY() + 50) return;
+			game.moveTo(p, Vec3.atBottomCenterOf(middle).add(0, 1, 0), p.getYRot());
+			game.flash(p, Component.literal("Stay with your own plot. No peeking!").withStyle(ChatFormatting.YELLOW));
+		});
+		if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal(theme).withStyle(ChatFormatting.GOLD).append(Component.literal("  -  " + Game.clockText(left) + " left").withStyle(left <= 600 ? ChatFormatting.RED : ChatFormatting.GRAY))));
+		if (left == 1200 || left == 600) game.headsUp(left == 1200 ? "1 minute left to build" : "30 seconds left to build");
+		if (left > 0 && left <= 200 && left % 20 == 0) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.6f - left / 400f);
+		if (left <= 0) finishBuilding();
+	}
+
+	private void finishBuilding() {
+		visiting = 0;
+		if (sides.size() < 2) {
+			game.finish(sides.isEmpty() ? Optional.empty() : Optional.of(sides.getFirst()));
+			return;
+		}
+		// In a random order, so nobody always goes first.
+		Collections.shuffle(order = new ArrayList<>(java.util.stream.IntStream.range(0, sides.size()).boxed().toList()));
+		game.broadcast(Component.literal("Time's up! Let's look around. Hold the stars you'd give each plot.").withStyle(ChatFormatting.AQUA));
+		visit();
+	}
+
+	private List<Integer> order = new ArrayList<>();
+
+	private void visit() {
+		choosing.clear();
+		shown = false;
+		next = game.clock + LOOK;
+		game.eachFighter((c, p) -> look(p));
+		game.title(Component.literal("Plot " + (visiting + 1) + " of " + sides.size()).withStyle(ChatFormatting.AQUA), Component.literal("Hold the stars you'd give it").withStyle(ChatFormatting.GRAY), 40);
+		game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
+	}
+
+	/** In front of the plot everyone is looking at, flying, with the stars in hand. */
+	private void look(ServerPlayer p) {
+		if (visiting >= order.size()) return;
+		int i = order.get(visiting);
+		double turn = Math.toRadians(20 * (Math.floorMod(p.getUUID().hashCode(), 9) - 4));
+		Vec3 middle = Vec3.atBottomCenterOf(plot(i));
+		Vec3 at = middle.add(Math.sin(turn) * (HALF + 4), 5, Math.cos(turn) * (HALF + 4));
+		p.setGameMode(GameType.ADVENTURE);
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+		game.moveTo(p, at, Game.yawTowards(at, middle));
+		empty(p);
+		Contestant c = game.contestants.get(p.getUUID());
+		if (c != null && c.side().equals(sides.get(i))) return;
+		for (int s = 0; s < STARS.length; s++) put(p, s + 2, tool(STARS[s], "\u2605".repeat(s + 1) + "  " + WORDS[s], s < 1 ? ChatFormatting.RED : s < 3 ? ChatFormatting.YELLOW : ChatFormatting.GREEN));
+		p.getInventory().setSelectedSlot(0);
+		p.connection.send(new ClientboundSetHeldSlotPacket(0));
+	}
+
+	private void tour() {
+		Object builder = visiting < order.size() ? sides.get(order.get(visiting)) : null;
+		int left = next - game.clock;
+		if (builder == null) {
+			if (left > 0) return;
+			long top = sides.stream().mapToInt(s -> game.held.getOrDefault(s, 0)).max().orElse(0);
+			List<Object> winners = sides.stream().filter(s -> game.held.getOrDefault(s, 0) == top).toList();
+			game.finish(winners.size() == 1 ? Optional.of(winners.getFirst()) : Optional.empty());
+			return;
+		}
+		Vec3 middle = Vec3.atBottomCenterOf(plot(order.get(visiting)));
+		if (every(5)) game.eachFighter((c, p) -> {
+			if (p.position().distanceTo(middle) > 30) look(p);
+			if (shown) return;
+			if (c.side().equals(builder)) {
+				game.steady(p, Component.literal("This one is yours. The others are choosing their stars").withStyle(ChatFormatting.GRAY));
+				return;
+			}
+			int slot = p.getInventory().getSelectedSlot() - 1;
+			if (slot >= 1 && slot <= 5) {
+				Integer before = choosing.put(c.id, slot);
+				if (before == null || before != slot) Game.soundFor(p, SoundEvents.NOTE_BLOCK_PLING.value(), 0.8f + slot * 0.2f);
+			}
+			Integer mine = choosing.get(c.id);
+			game.steady(p, mine == null ? Component.literal("Hold 1 to 5 stars").withStyle(ChatFormatting.YELLOW) : Component.literal("\u2605".repeat(mine) + "\u2606".repeat(5 - mine)).withStyle(ChatFormatting.GOLD).append(Component.literal("  " + WORDS[mine - 1]).withStyle(ChatFormatting.GRAY)));
+		});
+		// Once everyone has chosen there's no need to wait, but nobody is rushed either.
+		long voters = game.fighters().stream().filter(c -> !c.side().equals(builder)).count();
+		if (!shown && left > 80 && choosing.size() >= voters && voters > 0) next = game.clock + 80;
+		if (left > 0) return;
+		if (!shown) {
+			shown = true;
+			next = game.clock + SHOW;
+			stars.put(builder, Map.copyOf(choosing));
+			double average = choosing.values().stream().mapToInt(i -> i).average().orElse(0);
+			game.held.put(builder, (int) Math.round(average * 10));
+			if (best == null || game.held.get(builder) > game.held.getOrDefault(best, 0)) best = builder;
+			game.title(Component.literal(game.sideName(builder)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(text(average) + " from " + choosing.size() + (choosing.size() == 1 ? " vote" : " votes")).withStyle(ChatFormatting.YELLOW), 50);
+			game.sound(average >= 4 ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_CHIME.value(), 1);
+			if (average >= 4) game.fireworks(game.arenaLevel(), middle.add(0, 8, 0), 2);
+			game.showBoard();
+			return;
+		}
+		visiting++;
+		if (visiting < order.size()) {
+			visit();
+			return;
+		}
+		// Back to the best one for the end.
+		order.add(sides.indexOf(best));
+		game.eachFighter((c, p) -> look(p));
+		game.eachFighter((c, p) -> empty(p));
+		order.removeLast();
+		next = game.clock + 30;
+	}
+
+	private static String text(double average) {
+		return String.format(java.util.Locale.ROOT, "%.1f \u2605", average);
+	}
+
+	@Override
+	boolean decides() {
+		return true;
+	}
+
+	@Override
+	Long rank(Contestant c) {
+		return (long) game.held.getOrDefault(c.side(), 0);
+	}
+
+	@Override
+	String barText() {
+		return visiting < 0 ? theme + "  -  " + Game.clockText(Math.max(0, ends - game.clock)) : visiting < order.size() ? theme + "  -  plot " + (visiting + 1) + " of " + sides.size() : theme;
+	}
+
+	@Override
+	float progress() {
+		return visiting < 0 ? Math.clamp((float) (ends - game.clock) / Math.max(1, ends), 0f, 1f) : shown ? 1 : Math.clamp((float) (next - game.clock) / LOOK, 0f, 1f);
+	}
+
+	@Override
+	String score(Contestant c) {
+		return stars.containsKey(c.side()) ? text(game.held.getOrDefault(c.side(), 0) / 10.0) : "";
+	}
+
+	@Override
+	String mark(Contestant c) {
+		return score(c);
+	}
+
+	/** Whether this is the plot everyone is looking at, for the tests. */
+	boolean shows(Contestant c) {
+		return visiting >= 0 && visiting < order.size() && sides.get(order.get(visiting)).equals(c.side());
+	}
+
+	/** The theme, for the tests. */
+	String theme() {
+		return theme;
+	}
+
+	@Override
+	void end() {
+		game.eachContestant((c, p) -> {
+			p.getAbilities().mayfly = false;
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+		});
+	}
+}

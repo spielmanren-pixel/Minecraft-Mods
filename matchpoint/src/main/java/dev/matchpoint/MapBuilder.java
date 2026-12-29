@@ -31,22 +31,29 @@ final class MapBuilder {
 	static final int DEATH_DEPTH = 14;
 
 	private final ServerLevel level;
-	private final RandomSource random = RandomSource.create();
-	private final int radius;
-	private final int players;
+	final RandomSource random = RandomSource.create();
+	final int radius;
+	final int players;
 	private final double startRadius;
 	/** The first block of open air in the middle of the map. */
 	final BlockPos center;
+	/** Where players start when the map decides that itself. */
+	List<BlockPos> ownStarts;
 	private final Long2ObjectLinkedOpenHashMap<BlockState> plan = new Long2ObjectLinkedOpenHashMap<>();
 	private final ObjectIterator<Long2ObjectMap.Entry<BlockState>> placing;
 
-	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players) {
+	/** How far below the middle someone has left the map. Towers have floors under each other, so there it's further. */
+	static int depth(ArenaMap map, int floors) {
+		return map == ArenaMap.SNOW_TOWER || map == ArenaMap.SAND_TOWER ? (floors - 1) * Floors.GAP + 10 : DEATH_DEPTH;
+	}
+
+	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors) {
 		this.level = level;
 		this.radius = radius;
 		this.players = players;
 		// Maze starts sit in the middle of a corridor instead of inside a wall.
 		this.startRadius = map == ArenaMap.MAZE ? 8.5 + 5 * Math.round((radius * map.startDistance - 8.5) / 5) : radius * map.startDistance;
-		this.center = near.atY(chooseHeight(level, near, radius));
+		this.center = near.atY(chooseHeight(level, near, radius, depth(map, floors)));
 		switch (map) {
 			case COLOSSEUM -> colosseum();
 			case FROZEN_LAKE -> frozenLake();
@@ -60,6 +67,7 @@ final class MapBuilder {
 			case VOLCANO -> volcano();
 			case CHERRY_GROVE -> cherryGrove();
 			case MY_WORLD, RANDOM, VOTE -> throw new IllegalArgumentException(map + " has nothing to build");
+			default -> Arenas.build(this, map, floors);
 		}
 		this.placing = plan.long2ObjectEntrySet().fastIterator();
 	}
@@ -91,11 +99,12 @@ final class MapBuilder {
 	}
 
 	private BlockPos start(int i) {
+		if (ownStarts != null) return ownStarts.get(i);
 		double angle = Math.TAU * i / players;
 		return center.offset((int) Math.round(Math.cos(angle) * startRadius), 0, (int) Math.round(Math.sin(angle) * startRadius));
 	}
 
-	private static int chooseHeight(ServerLevel level, BlockPos near, int radius) {
+	private static int chooseHeight(ServerLevel level, BlockPos near, int radius, int depth) {
 		int highest = level.getMinY();
 		for (int dx = -radius; dx <= radius; dx += 8) {
 			for (int dz = -radius; dz <= radius; dz += 8) {
@@ -104,7 +113,7 @@ final class MapBuilder {
 				highest = Math.max(highest, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, column).getY());
 			}
 		}
-		return Math.min(highest + 30, level.getMaxY() - BARRIER_HEIGHT - 4);
+		return Math.min(highest + 16 + depth, level.getMaxY() - BARRIER_HEIGHT - 4);
 	}
 
 	// Maps
@@ -380,7 +389,7 @@ final class MapBuilder {
 
 	// Ground and walls
 
-	private interface Cell {
+	interface Cell {
 		void at(int dx, int dz, double distance);
 	}
 
@@ -388,12 +397,12 @@ final class MapBuilder {
 		Block at(int dx, int dz, double distance);
 	}
 
-	private void disc(int size, Cell cell) {
+	void disc(int size, Cell cell) {
 		ring(-1, size, cell);
 	}
 
 	/** Every column with a distance from the middle in (from, to]. */
-	private void ring(double from, double to, Cell cell) {
+	void ring(double from, double to, Cell cell) {
 		int reach = Mth.ceil(to);
 		for (int dx = -reach; dx <= reach; dx++) {
 			for (int dz = -reach; dz <= reach; dz++) {
@@ -418,10 +427,15 @@ final class MapBuilder {
 			int height = top - random.nextInt(2);
 			for (int y = bottom; y < height; y++) set(dx, y, dz, block.apply(random));
 		});
-		ring(radius + 1.5, radius + 3, (dx, dz, d) -> {
-			for (int y = -4; y < BARRIER_HEIGHT; y++) set(dx, y, dz, Blocks.BARRIER);
-		});
+		fence(-4);
 		if (bottom == -4) disc(radius + 3, (dx, dz, d) -> set(dx, -5, dz, Blocks.BARRIER));
+	}
+
+	/** Nobody gets out, and nobody sees why. */
+	void fence(int from) {
+		ring(radius + 1.5, radius + 3, (dx, dz, d) -> {
+			for (int y = from; y < BARRIER_HEIGHT; y++) set(dx, y, dz, Blocks.BARRIER);
+		});
 	}
 
 	/** Clears a flat, safe patch at every start. */
@@ -440,12 +454,12 @@ final class MapBuilder {
 		for (int y = 0; y < BARRIER_HEIGHT; y++) plan.remove(center.offset(dx, y, dz).asLong());
 	}
 
-	private boolean isClear(BlockPos at, int distance) {
+	boolean isClear(BlockPos at, int distance) {
 		for (int i = 0; i < players; i++) if (start(i).closerThan(at, distance)) return false;
 		return true;
 	}
 
-	private BlockPos around(double angle, double distance) {
+	BlockPos around(double angle, double distance) {
 		return center.offset((int) Math.round(Math.cos(angle) * distance), 0, (int) Math.round(Math.sin(angle) * distance));
 	}
 
@@ -515,7 +529,7 @@ final class MapBuilder {
 
 	// Details
 
-	private interface Piece {
+	interface Piece {
 		void place(BlockPos ground);
 	}
 
@@ -583,7 +597,7 @@ final class MapBuilder {
 		return blocks[random.nextInt(blocks.length)];
 	}
 
-	private boolean planned(BlockPos pos) {
+	boolean planned(BlockPos pos) {
 		return plan.containsKey(pos.asLong());
 	}
 
@@ -591,11 +605,11 @@ final class MapBuilder {
 		return plan.getOrDefault(pos.asLong(), Blocks.AIR.defaultBlockState());
 	}
 
-	private void set(int dx, int dy, int dz, Block block) {
+	void set(int dx, int dy, int dz, Block block) {
 		set(center.offset(dx, dy, dz), block);
 	}
 
-	private void set(BlockPos pos, Block block) {
+	void set(BlockPos pos, Block block) {
 		plan.put(pos.asLong(), block.defaultBlockState());
 	}
 }

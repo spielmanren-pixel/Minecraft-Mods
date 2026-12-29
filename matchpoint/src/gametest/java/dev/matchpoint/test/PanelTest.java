@@ -253,8 +253,8 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Goal: Last one standing...");
 		context.waitTicks(3);
 		context.takeScreenshot("list-goals");
-		// The second row: most kills.
-		context.getInput().setCursorPos(300, 48 + 64 + 20);
+		// The second row under the first heading: most kills.
+		context.getInput().setCursorPos(300, 48 + 28 + 64 + 20);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(3);
 		check(shows(context, "Goal: Most kills...") && shows(context, "First to: Off"), "Picking from a list works and shows what belongs to it");

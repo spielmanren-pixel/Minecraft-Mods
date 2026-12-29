@@ -108,9 +108,12 @@ public class Matchpoint implements ModInitializer {
 		UseItemCallback.EVENT.register((player, level, hand) -> {
 			// Buckets pour without clicking a block's side, so they come here too.
 			InteractionResult build = player.getItemInHand(hand).getItem() instanceof BucketItem ? refuse(player, Limit.BUILD) : InteractionResult.PASS;
-			return build != InteractionResult.PASS ? build : refuse(player, Limit.ITEMS);
+			if (build == InteractionResult.PASS) build = refuse(player, Limit.ITEMS);
+			if (build != InteractionResult.PASS) return build;
+			return game != null && player instanceof ServerPlayer p && game.onUse(p, player.getItemInHand(hand)) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && game.onClick(p, hit.getBlockPos())) return InteractionResult.SUCCESS;
 			Item held = player.getItemInHand(hand).getItem();
 			// Clicking a chest opens it, unless sneaking, even with a block in hand.
 			// An ender chest isn't a container in the world, but it opens like one.
@@ -120,9 +123,13 @@ public class Matchpoint implements ModInitializer {
 		});
 		// Chest minecarts and boats with chests are containers too.
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, entity instanceof Container && !player.isShiftKeyDown() ? Limit.OPEN : null));
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> refuse(player, Limit.BUILD));
+		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+			InteractionResult result = refuse(player, Limit.BUILD);
+			if (result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p) game.onKnock(p, pos);
+			return result;
+		});
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> refuse(player, Limit.FIGHT));
-		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS);
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS && (game == null || !(player instanceof ServerPlayer p) || game.onBreak(p, pos, state)));
 		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent()));
 		// Someone who's named in chat hears a soft ding, so a call for them isn't lost in a busy fight.
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {

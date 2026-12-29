@@ -39,6 +39,72 @@ public final class Peek {
 		return Matchpoint.game().prefs.shown(player.getUUID(), Prefs.Pref.valueOf(name));
 	}
 
+	// The ways to play that came with 4.0
+
+	private static <T extends Play> T play(Class<T> kind) {
+		return kind.cast(Matchpoint.game().play);
+	}
+
+	public static net.minecraft.core.BlockPos center() {
+		return Matchpoint.game().center;
+	}
+
+	/** From the middle of the map to its wall. */
+	public static int radius() {
+		return (int) Matchpoint.game().reach() - 4;
+	}
+
+	public static int kills(String name) {
+		return of(name).kills;
+	}
+
+	public static String camp(String name) {
+		return of(name).camp == null ? "" : of(name).camp.name();
+	}
+
+	public static int percent(String name) {
+		return play(Shoves.Smash.class).percent(of(name).id);
+	}
+
+	public static List<net.minecraft.core.BlockPos> zones() {
+		return play(Zones.class).places();
+	}
+
+	public static int lava() {
+		return play(Rising.class).height();
+	}
+
+	public static String theme() {
+		return play(Build.class).theme();
+	}
+
+	/** Whether everyone is looking at what this player built. */
+	public static boolean building(String name) {
+		return play(Build.class).shows(of(name));
+	}
+
+	/** What the bar at the top says about the goal. */
+	public static String phaseText() {
+		return Matchpoint.game().play.barText();
+	}
+
+	public static boolean frozen(String name) {
+		return play(Freeze.class).isFrozen(of(name).id);
+	}
+
+	public static String disguise(String name) {
+		var state = play(Disguise.class).disguise(of(name).id);
+		return state == null ? "" : state.toString();
+	}
+
+	public static net.minecraft.world.entity.Mob boss() {
+		return play(Boss.class).mob();
+	}
+
+	public static void finishNow() {
+		Matchpoint.game().finishNow();
+	}
+
 	public static java.util.Set<String> sneaky(String name) {
 		var p = Matchpoint.game().server.getPlayerList().getPlayerByName(name);
 		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());

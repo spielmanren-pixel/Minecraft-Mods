@@ -189,6 +189,8 @@ public class HostTest implements FabricClientGameTest {
 			check(one.asks("fallDamage"), "Switching tabs keeps what was filled in, and opens the other tab");
 			one.visit("tab:" + winning);
 			one.click("Goal: Last one standing");
+			check(one.shows("Most kills") && !one.shows("Spleef"), "Goals come in groups");
+			one.click("Take and hold");
 			one.click("Emerald rush");
 			check(one.asks("gemTarget"), "Choosing from a list works for friends");
 			one.visit("tab:" + play);
