@@ -5,7 +5,7 @@
 	"mixins": [
 		"CustomClickMixin",
 		"LevelChunkMixin",
-		"LivingEntityMixin"
+		"SwingMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
