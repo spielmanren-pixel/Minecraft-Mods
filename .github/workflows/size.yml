@@ -1,0 +1,23 @@
+name: size
+on:
+  push:
+    branches: [claude/matchpoint-size-try]
+permissions:
+  contents: read
+jobs:
+  size:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: matchpoint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: ./gradlew help > /dev/null 2>&1 || true
+      - run: ./gradlew build > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt
+      - name: Sizes
+        run: python3 ../sizes.py build/libs/*.jar
