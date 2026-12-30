@@ -1725,6 +1725,7 @@ public class Game {
 		});
 		bar.setVisible(true);
 		if (settings.map == ArenaMap.MY_WORLD) {
+			still(false);
 			startCountdown();
 			return;
 		}
