@@ -36,10 +36,8 @@ abstract class Shoves extends Play {
 		s.fallDamage = false;
 		s.borderMinutes = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.pointTheWay = false;
 		s.hitInfo = false;
-		s.heartbeat = false;
 	}
 
 	/** Players push, the edge kills, and nothing else does anything. */

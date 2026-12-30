@@ -118,7 +118,11 @@ final class BedWars extends Play {
 
 	static final class Team {
 		final int index;
+		/** Whose island they're on. Their own, until teams trade. */
+		int island;
 		boolean bed = true;
+		/** They bought it back once already. */
+		boolean rebought;
 		boolean gone;
 		boolean pool;
 		int sharp, armor, haste, forge, boots;
@@ -132,6 +136,7 @@ final class BedWars extends Play {
 
 		Team(int index) {
 			this.index = index;
+			island = index;
 		}
 
 		String name() {
@@ -167,13 +172,16 @@ final class BedWars extends Play {
 		/** The team their compass looks for, or -1 for their own bed. */
 		int tracks = -1;
 		int lastThrow = -20;
+		/** How often they came back without a bed. */
+		int extra;
 		final Map<Coin, Integer> spent = new EnumMap<>(Coin.class);
 	}
 
 	/** Something that keeps making iron, gold, diamonds or emeralds. */
 	final class Gen {
 		final Vec3 at;
-		final Team team;
+		Team team;
+		final int island;
 		final Coin coin;
 		int have;
 		double wait;
@@ -185,6 +193,7 @@ final class BedWars extends Play {
 			this.at = at;
 			this.team = team;
 			this.coin = coin;
+			island = team == null ? -1 : team.island;
 		}
 
 		int tier() {
@@ -359,6 +368,7 @@ final class BedWars extends Play {
 	private final Map<UUID, Component> notes = new HashMap<>();
 	private final Set<UUID> hidden = new HashSet<>();
 	private int stage;
+	final BedRules rules = new BedRules(this);
 	private boolean over;
 
 	BedWars(Game game) {
@@ -384,7 +394,6 @@ final class BedWars extends Play {
 		s.fallDamage = true;
 		s.borderMinutes = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.fightMinutes = 0;
 		s.graceSeconds = 0;
 		s.respawnSeconds = s.bedRespawn;
@@ -395,7 +404,6 @@ final class BedWars extends Play {
 		s.friendlyFire = false;
 		s.noCooldown = s.noCooldown || s.oldCombat();
 		s.teamChatDefault |= players > s.teams;
-		s.warnings = false;
 		if (s.difficulty == Settings.Difficulty.PEACEFUL) s.difficulty = Settings.Difficulty.EASY;
 		OwnMaps.Own own = s.bedTheme == BedPlan.Theme.OWN ? game.ownMaps.find(s.bedMap) : null;
 		if (own != null && BedOwn.beds(own) > 1) {
@@ -450,7 +458,7 @@ final class BedWars extends Play {
 	}
 
 	BlockPos block(Team t, BedPlan.Spot on) {
-		return at(plan.at(t.index, on));
+		return at(plan.at(t.island, on));
 	}
 
 	/** Counted from the middle of the map. */
@@ -462,7 +470,7 @@ final class BedWars extends Play {
 	Vec3 startAt(Contestant c) {
 		Team t = teams.get(Math.clamp(c.team, 0, teams.size() - 1));
 		List<Contestant> mates = game.contestants.values().stream().filter(o -> o.team == c.team).toList();
-		return Vec3.atBottomCenterOf(at(plan.start(t.index, Math.max(0, mates.indexOf(c)))));
+		return Vec3.atBottomCenterOf(at(plan.start(t.island, Math.max(0, mates.indexOf(c)))));
 	}
 
 	@Override
@@ -513,7 +521,7 @@ final class BedWars extends Play {
 			zone(forge, 2.5, 4);
 			zone(spot(t, BedPlan.Spot.SPAWN), 1.5, 3);
 			seller(t, BedPlan.Spot.SHOP, true);
-			seller(t, BedPlan.Spot.UPGRADES, false);
+			if (settings().bedUpgrades || settings().bedRebuy) seller(t, BedPlan.Spot.UPGRADES, false);
 			for (BedPlan.Spot box : List.of(BedPlan.Spot.CHEST, BedPlan.Spot.ENDER)) keep(Displays.text(level, spot(t, box).add(0, 1.35, 0), Component.literal("PUNCH TO\nDEPOSIT").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), 0.6f));
 			boolean empty = game.contestants.values().stream().noneMatch(c -> c.team == t.index);
 			if (empty && game.contested) {
@@ -537,6 +545,7 @@ final class BedWars extends Play {
 			Game.hand(p, new ItemStack(Coin.DIAMOND.item(), 8));
 			Game.hand(p, new ItemStack(Coin.EMERALD.item(), 4));
 		});
+		rules.start();
 		level.playSound(null, game.center, SoundEvents.ENDER_DRAGON_GROWL, net.minecraft.sounds.SoundSource.PLAYERS, 0.4f, 1.6f);
 	}
 
@@ -618,7 +627,7 @@ final class BedWars extends Play {
 		return (int) Math.max(0, Math.round(s.seconds * settings().bedPace.factor) - game.clock / 20);
 	}
 
-	private boolean reached(Stage s) {
+	boolean reached(Stage s) {
 		return stage > s.ordinal();
 	}
 
@@ -750,6 +759,7 @@ final class BedWars extends Play {
 		for (Gen g : gens) g.tick();
 		tickFlying();
 		extras.tick();
+		rules.tick();
 		tickTnt();
 		tickBuilding();
 		if (every(5)) game.eachFighter((c, p) -> {
@@ -839,7 +849,7 @@ final class BedWars extends Play {
 
 	// Beds
 
-	private void removeBed(Team t) {
+	void removeBed(Team t) {
 		for (BedPlan.Spot half : List.of(BedPlan.Spot.FOOT, BedPlan.Spot.HEAD)) set(block(t, half), Blocks.AIR);
 	}
 
@@ -878,21 +888,27 @@ final class BedWars extends Play {
 		}
 		game.eachContestant((c, p) -> {
 			if (c.team == t.index) {
-				game.titleFor(p, Mark.on(Component.literal("BED DESTROYED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Mark.ALARM), Component.literal("You will no longer respawn!").withStyle(ChatFormatting.WHITE), 60);
+				game.titleFor(p, Mark.on(Component.literal("BED DESTROYED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Mark.ALARM), Component.literal(lastWords(c)).withStyle(ChatFormatting.WHITE), 60);
 				Game.soundFor(p, SoundEvents.WITHER_DEATH, 1);
 			} else Game.soundFor(p, SoundEvents.ENDER_DRAGON_GROWL, 1);
 		});
 		game.showBoard();
 	}
 
+	private String lastWords(Contestant c) {
+		int left = settings().bedLives - kitOf(c).extra;
+		return left <= 0 ? "You will no longer respawn!" : "You can come back " + (left == 1 ? "once more." : left + " more times.");
+	}
+
 	@Override
 	Boolean comesBack(Contestant c) {
-		return team(c).bed;
+		return team(c).bed || kitOf(c).extra < settings().bedLives;
 	}
 
 	@Override
 	void onDown(Contestant c, ServerPlayer p) {
 		Kit k = kitOf(c);
+		if (!team(c).bed && c.lives > 0) k.extra++;
 		if (!settings().bedKeepTools) {
 			k.pick = Math.max(Math.min(k.pick, 1), k.pick - 1);
 			k.axe = Math.max(Math.min(k.axe, 1), k.axe - 1);
@@ -917,7 +933,7 @@ final class BedWars extends Play {
 	void beforeDeath(Contestant c, ServerPlayer p) {
 		if (!p.isDeadOrDying()) return;
 		ServerPlayer killer = p.getKillCredit() instanceof ServerPlayer k && k != p && game.contestants.containsKey(k.getUUID()) ? k : null;
-		boolean fell = p.getY() < game.center.getY() + plan.lowest() - 12, last = !team(c).bed;
+		boolean fell = p.getY() < game.center.getY() + plan.lowest() - 12, last = !comesBack(c);
 		MutableComponent loot = Component.empty();
 		boolean any = false;
 		for (Coin coin : Coin.values()) {
@@ -1100,8 +1116,8 @@ final class BedWars extends Play {
 
 	// Islands
 
-	private boolean home(Team t, ServerPlayer p, double reach) {
-		BlockPos home = at(plan.home(t.index));
+	boolean home(Team t, ServerPlayer p, double reach) {
+		BlockPos home = at(plan.home(t.island));
 		return p.distanceToSqr(home.getX() + 0.5, p.getY(), home.getZ() + 0.5) < reach * reach;
 	}
 
@@ -1118,7 +1134,7 @@ final class BedWars extends Play {
 			});
 			if (t.pool && every(20)) {
 				double a = game.random().nextFloat() * Math.TAU, far = 3 + game.random().nextFloat() * 9;
-				BlockPos home = at(plan.home(t.index));
+				BlockPos home = at(plan.home(t.island));
 				game.arenaLevel().sendParticles(ParticleTypes.HAPPY_VILLAGER, home.getX() + Math.cos(a) * far, home.getY() + 0.6, home.getZ() + Math.sin(a) * far, 3, 0.5, 0.3, 0.5, 0);
 			}
 		}
@@ -1289,6 +1305,7 @@ final class BedWars extends Play {
 				return true;
 			}
 			ours.remove(spot.asLong());
+			rules.put(spot);
 			// A bed would have them sleep in it. What they want is to cover it.
 			if ((bed || dead) && !sneaks) {
 				item.place(at);
@@ -1441,6 +1458,7 @@ final class BedWars extends Play {
 		if (!level.getEntitiesOfClass(ServerPlayer.class, new AABB(pos), q -> !q.isSpectator()).isEmpty()) return false;
 		level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
 		ours.remove(pos.asLong());
+		rules.put(pos);
 		if (sound) noise(Vec3.atCenterOf(pos), "entity.chicken.egg", 0.6f, 1.2f);
 		return true;
 	}
@@ -1556,6 +1574,7 @@ final class BedWars extends Play {
 					if (refuses(e.getKey()) != null || !level.getBlockState(e.getKey()).canBeReplaced() || !level.getEntitiesOfClass(ServerPlayer.class, new AABB(e.getKey()), q -> !q.isSpectator()).isEmpty()) continue;
 					level.setBlock(e.getKey(), e.getValue(), Block.UPDATE_ALL);
 					ours.remove(e.getKey().asLong());
+					rules.put(e.getKey());
 				}
 				noise(Vec3.atCenterOf(at), "block.wool.place", 1, 0.9f + game.random().nextFloat() * 0.4f);
 			});
@@ -1619,7 +1638,7 @@ final class BedWars extends Play {
 	}
 
 	private void release(Team t) {
-		Mob dragon = game.events.spawnAt(EntityTypes.ENDER_DRAGON, Vec3.atBottomCenterOf(at(plan.home(t.index))).add(0, 22, 0));
+		Mob dragon = game.events.spawnAt(EntityTypes.ENDER_DRAGON, Vec3.atBottomCenterOf(at(plan.home(t.island))).add(0, 22, 0));
 		if (dragon == null) return;
 		dragon.setCustomName(Component.literal(t.name() + " dragon").withStyle(t.color()));
 		dragons.add(new Dragon(dragon, t));

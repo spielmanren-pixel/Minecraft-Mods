@@ -39,7 +39,6 @@ final class SkyWars extends Play {
 		s.pvp = true;
 		s.hunger = false;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.graceSeconds = 0;
 		s.dropLoot = true;
 		s.afterDying = Settings.AfterDying.DROP;

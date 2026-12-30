@@ -145,7 +145,7 @@ public class ModesTest implements FabricClientGameTest {
 			settings.twists.add(twist);
 			settings.noCooldown = twist == Twist.SPEED;
 			settings.showHealth = twist == Twist.GIANT;
-			settings.reveal = Settings.Reveal.FLASHING;
+			settings.reveal = Settings.Reveal.ALWAYS;
 			action(server, "start", settings);
 			waitFor(server, Phase.FIGHT, 400);
 			context.waitTicks(5);

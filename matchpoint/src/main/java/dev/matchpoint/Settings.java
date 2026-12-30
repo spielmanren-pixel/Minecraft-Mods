@@ -897,7 +897,6 @@ public class Settings {
 	/** When players are outlined through walls. */
 	public enum Reveal implements Named {
 		NEVER("Never", null),
-		FLASHING("Flashing", "Everyone shows through walls for a moment, now and then."),
 		LEADER("The leader", "Whoever is winning shows through walls."),
 		ALWAYS("Always", "Everyone shows through walls.");
 
@@ -1172,10 +1171,6 @@ public class Settings {
 	/** Minutes before it starts to move. */
 	public int borderDelay = 0;
 	public Reveal reveal = Reveal.NEVER;
-	public int flashSeconds = 60;
-	public int flashCount = 3;
-	/** Everyone gets a compass that points at the nearest enemy. */
-	public boolean tracker = false;
 	/** Rewards come with every kill, or every second, third and so on. */
 	public int killEvery = 1;
 	public Healing healing = Healing.NONE;
@@ -1217,14 +1212,12 @@ public class Settings {
 	/** Hits are always at full strength, like in old versions of the game. */
 	public boolean noCooldown = false;
 	public boolean showHealth = false;
-	public boolean heartbeat = true;
 	public boolean glowDrops = true;
 	public boolean hitInfo = true;
 	public boolean watcherNightVision = true;
 	public boolean bigMoments = true;
 	public boolean safeTimer = true;
 	public boolean killFeed = true;
-	public boolean warnings = true;
 	public boolean followKiller = true;
 	public boolean teamChatDefault;
 	/** While a fight is on, what players who are out say only reaches others who are out or watching. */
@@ -1249,8 +1242,6 @@ public class Settings {
 	public boolean hostileMobs = true;
 	public boolean passiveMobs = true;
 	public boolean mobGriefing = true;
-	/** Minutes between waves of monsters. 0 means none. */
-	public int waveMinutes = 0;
 	/** Monsters in the first wave, and how many more come every time. */
 	public int waveSize = 6;
 	public int waveGrowth = 2;
@@ -1286,8 +1277,6 @@ public class Settings {
 	public int meleePercent = 100;
 	/** How hard arrows hit, in percent. */
 	public int arrowPercent = 100;
-	/** An arrow to the head does half more. */
-	public boolean headshots = false;
 	/** How far away someone can be hit, in tenths of a block more than normal. */
 	public int reachMore = 0;
 	public boolean shields = true;
@@ -1321,6 +1310,18 @@ public class Settings {
 	public boolean bedKeepTools = false;
 	/** Everything in the shops costs half. */
 	public boolean bedSale = false;
+	/** How often someone comes back after their bed is gone. */
+	public int bedLives = 0;
+	/** Once a game, a team can buy its broken bed back. */
+	public boolean bedRebuy = false;
+	/** Whoever falls lands on their own island again. */
+	public boolean bedSafeVoid = false;
+	/** Seconds until a placed block vanishes, or 0 for never. */
+	public int bedFade = 0;
+	/** Minutes between trading islands, or 0 for never. */
+	public int bedSwap = 0;
+	/** The upgrades shop is there. */
+	public boolean bedUpgrades = true;
 	/** All beds break at some point, so no game goes on forever. */
 	public boolean bedGone = true;
 	public boolean bedDragons = true;
@@ -1539,20 +1540,17 @@ public class Settings {
 		knockback = s.knockback;
 		meleePercent = s.meleePercent;
 		arrowPercent = s.arrowPercent;
-		headshots = s.headshots;
 		reachMore = s.reachMore;
 		mapsOut.addAll(s.mapsOut);
 		ownOut.addAll(s.ownOut);
 		showWatchers = s.showWatchers;
 		breakSnow = s.breakSnow;
-		heartbeat = s.heartbeat;
 		glowDrops = s.glowDrops;
 		hitInfo = s.hitInfo;
 		showHealth = s.showHealth;
 		watcherNightVision = s.watcherNightVision;
 		bigMoments = s.bigMoments;
 		killFeed = s.killFeed;
-		warnings = s.warnings;
 		followKiller = s.followKiller;
 		quietWatchers = s.quietWatchers;
 		tabInfo = s.tabInfo;

@@ -86,7 +86,6 @@ final class Typed {
 		word(Kind.PLAY, "map", "?name...", false, "Save what you built as a map, or pick a map by its name.", (g, p, t) -> g.menus.mapCommand(p, t));
 		word(Kind.PLAY, "savepreset", "?name...", false, "Save your settings as a preset.", (g, p, t) -> g.menus.saveCommand(p, t));
 		word(Kind.PLAY, "bots", "?number...", false, "Play with bots, like /mp bots 5 hard.", (g, p, t) -> g.menus.botsCommand(p, t));
-		word(Kind.PLAY, "poll", null, false, "Let everyone vote on the next game.", (g, p, t) -> g.poll.start(p));
 		word(Kind.PLAY, "find", "?word...", false, "Search for a map, game, twist or setting.", (g, p, t) -> g.menus.find(p, t));
 		word(Kind.PLAY, "saveloadout", "?name...", false, "Save what you're carrying as a loadout.", (g, p, t) -> g.menus.addLoadout(p, t, false));
 		word(Kind.YOU, "hotbar", null, false, "Choose where things go in your hotbar.", (g, p, t) -> {

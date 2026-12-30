@@ -112,7 +112,6 @@ final class SettingsPage {
 		page.put(47, Chest.picture("water_bucket", Chest.text("Reset this page", ChatFormatting.WHITE), List.of(Chest.text("Shift-click to do it", ChatFormatting.YELLOW))), (right, shift) -> {
 			if (shift) menus.resetTab(p, tab);
 		});
-		if (pages.get(tab).title().equals("Players") && menus.mayChange(p) && menus.mayStart(p)) page.put(48, Chest.picture("bell", Chest.text("Let everyone vote on the game", ChatFormatting.AQUA), List.of()), () -> menus.startPoll(p));
 		if (Menus.first(pages.get(tab), s).size() < Menus.shown(pages.get(tab), s).size()) page.put(52, Chest.picture(everything ? "spectral_arrow" : "chest", Chest.text(everything ? "Less" : "More", ChatFormatting.AQUA), List.of()), () -> {
 			if (!menus.everything.remove(id)) menus.everything.add(id);
 			down.remove(id);

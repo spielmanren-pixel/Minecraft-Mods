@@ -340,8 +340,17 @@ final class BedShop extends ChestMenu {
 
 	/** Whether someone could buy this upgrade right now. */
 	static boolean improves(BedWars war, ServerPlayer p, String key) {
+		if (key.equals("bed")) return war.rules.mayBuy(war.team(p)) && Play.count(p, s -> s.is(Coin.EMERALD.item())) >= BedRules.BED;
+		if (!war.settings().bedUpgrades) return false;
 		BedShop shop = upgrades(war, p);
 		return shop.full(key) == null && Play.count(p, s -> s.is(Coin.DIAMOND.item())) >= shop.cost(key);
+	}
+
+	/** Whether it's on the page at all. */
+	static boolean sells(BedWars war, ServerPlayer p, String key) {
+		BedShop shop = upgrades(war, p);
+		shop.draw();
+		return shop.at.containsValue(key);
 	}
 
 	static void improve(BedWars war, ServerPlayer p, String key) {
@@ -522,6 +531,7 @@ final class BedShop extends ChestMenu {
 
 	/** Buys something for the team. Gives back why not, or null. */
 	String upgrade(String key) {
+		if (key.equals("bed")) return war.rules.buyBed(who);
 		String no = full(key);
 		if (no != null) return no;
 		no = war.pay(who, Coin.DIAMOND, cost(key));
@@ -555,6 +565,15 @@ final class BedShop extends ChestMenu {
 
 	private void drawUpgrades() {
 		Team t = war.team(who);
+		if (war.settings().bedRebuy) {
+			int have = Play.count(who, s -> s.is(Coin.EMERALD.item()));
+			boolean may = war.rules.mayBuy(t), rich = have >= BedRules.BED;
+			at.put(4, "bed");
+			box.setItem(4, picture(new ItemStack(Play.item(color(look(war, who)) + "_bed")), Component.literal("New Bed").withStyle(may && rich ? ChatFormatting.GREEN : ChatFormatting.RED), List.of(gray("You respawn again. Once a game."), Component.empty(),
+				gray("Cost: ").copy().append(Component.literal(Coin.EMERALD.many(BedRules.BED)).withStyle(ChatFormatting.DARK_GREEN)), Component.empty(),
+				Component.literal(t.bed ? "Your bed is still there!" : !may ? "Not any more!" : rich ? "Click to purchase!" : "You don't have enough Emeralds!").withStyle(may && rich ? ChatFormatting.YELLOW : ChatFormatting.RED))));
+		}
+		if (!war.settings().bedUpgrades) return;
 		boolean more = BedExtras.sharper(war.settings());
 		offer(10, "sharp", new ItemStack(Items.IRON_SWORD), t.sharp > 0 && more ? "Sharpened Swords II" : "Sharpened Swords", "Sharpness on all swords and axes of your team.", more ? 2 : 1, t.sharp, more ? new String[] {"Sharpness I", "Sharpness II"} : null);
 		offer(11, "armor", new ItemStack(Items.IRON_CHESTPLATE), "Reinforced Armor " + ROMAN[Math.min(3, t.armor)], "Protection on all armor of your team.", 4, t.armor, new String[] {"Protection I", "Protection II", "Protection III", "Protection IV"});

@@ -71,12 +71,10 @@ final class Build extends Play {
 		s.mobGriefing = false;
 		s.borderMinutes = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.graceSeconds = 0;
 		s.twistMinutes = 0;
 		s.randomTwists = 0;
 		s.twists.clear();
-		s.tracker = false;
 		s.pointTheWay = false;
 		s.time = Settings.Time.DAY;
 		s.weather = Settings.Weather.CLEAR;

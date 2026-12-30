@@ -975,10 +975,6 @@ public class MatchpointScreen extends Stage {
 				else s().loadoutPicks.put(player.id(), id);
 			}, column));
 		}
-		if (mayChange() && (!friend() || MatchpointClient.state.mayStart)) rows.wide(Flat.builder("Let everyone vote on the game", b -> {
-			MatchpointClient.saveSettings();
-			MatchpointClient.send("poll", "");
-		}).width(full()).icon("paper").build());
 		if (MatchpointClient.state.players.size() < 2) {
 			net.minecraft.client.server.IntegratedServer own = minecraft.getSingleplayerServer();
 			if (own == null) return;

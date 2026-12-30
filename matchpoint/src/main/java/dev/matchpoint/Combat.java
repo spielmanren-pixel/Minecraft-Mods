@@ -214,13 +214,7 @@ final class Combat {
 	void onProjectile(Projectile what, HitResult hit) {
 		if (game.phase() != Phase.FIGHT && game.phase() != Phase.LOBBY) return;
 		if (what instanceof AbstractArrow arrow && what.getOwner() instanceof ServerPlayer by && game.contestants.containsKey(by.getUUID())) {
-			// To the head: half more, and a sound for whoever shot it.
-			boolean head = game.settings.headshots && hit instanceof EntityHitResult e && e.getEntity() instanceof ServerPlayer victim && victim != by && hit.getLocation().y > victim.getEyeY() - 0.3;
-			if (game.settings.arrowPercent != 100 || head) arrow.setBaseDamage(2 * game.settings.arrowPercent / 100.0 * (head ? 1.5 : 1));
-			if (head) {
-				game.flash(by, net.minecraft.network.chat.Component.literal("Headshot!").withStyle(net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD));
-				Game.soundFor(by, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 1.9f);
-			}
+			if (game.settings.arrowPercent != 100) arrow.setBaseDamage(2 * game.settings.arrowPercent / 100.0);
 			return;
 		}
 		if (!(hit instanceof EntityHitResult e) || !(e.getEntity() instanceof ServerPlayer victim) || !(what.getOwner() instanceof ServerPlayer by) || by == victim) return;

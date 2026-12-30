@@ -73,6 +73,10 @@ public final class Hints {
 			"bedShare", "Everyone standing on it gets everything",
 			"bedKeepTools", "Off: dying costs a tool level",
 			"bedGone", "All beds break after a while",
+			"bedLives", "How often you still come back",
+			"bedRebuy", "Once per team, for 8 emeralds",
+			"bedFade", "Not the ones around a bed",
+			"bedSwap", "Your bed and upgrades move along",
 			"bedDragons", "Every team gets one near the end",
 			"killTarget", "Off: most kills when time is up",
 			"hillSeconds", "Adds up, so you can leave and come back",
@@ -101,9 +105,7 @@ public final class Hints {
 			"newTeams", "Off: the same teams all match",
 			"useHandicaps", "More or fewer hearts for one player",
 			"noCooldown", "Every hit is full strength",
-			"headshots", "Half more damage",
 			"fireDamage", "Lava too",
-			"tracker", "Points at the nearest enemy",
 			"cleanBeforeFight", "Clears what was built while gathering",
 			"returnItems", "What everyone had before the game",
 			"quietWatchers", "So nobody gives away who's hiding",
@@ -111,7 +113,6 @@ public final class Hints {
 			"pointTheWay", "When nobody can find anyone",
 			"hitInfo", "Your damage and their hearts",
 			"bigMoments", "Such as the last two standing",
-			"warnings", "Broken gear, few arrows, hunger",
 			"friendsMenu", "They open it with K or /mp",
 			"startersStop", "And pause and reset");
 
@@ -139,7 +140,6 @@ public final class Hints {
 			Settings.BedCover.FORT, "Wood, wool and end stone",
 			Settings.BedStart.SOME, "24 iron and 6 gold",
 			Settings.BedStart.RICH, "Iron, gold, 8 diamonds and 4 emeralds",
-			Settings.Reveal.FLASHING, "Everyone shows through walls now and then",
 			Settings.Reveal.ALWAYS, "Everyone sees them through walls",
 			Settings.Cards.LOSERS, "They pick 1 of 3 boosts",
 			Settings.Cards.EVERYONE, "Everyone picks 1 of 3 boosts",
@@ -162,7 +162,6 @@ public final class Hints {
 		values(
 			Prefs.Pref.HITS, "Your damage and their hearts",
 			Prefs.Pref.NUMBERS, "They float up from whoever you hit",
-			Prefs.Pref.HEARTBEAT, "At 3 hearts",
 			Prefs.Pref.REFILL, "More of the same, from your bag",
 			Prefs.Pref.SUMMARY, "Off: one click in chat",
 			Prefs.Pref.TITLES, "The countdown always shows");

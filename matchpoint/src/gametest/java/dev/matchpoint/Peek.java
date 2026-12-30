@@ -168,6 +168,25 @@ public final class Peek {
 		return BedShop.buy(beds(), player(name), key);
 	}
 
+	/** Puts a block somewhere in Bed Wars, the way a player would. */
+	public static boolean bedLay(net.minecraft.core.BlockPos pos) {
+		return beds().lay(pos, net.minecraft.world.level.block.Blocks.OAK_PLANKS, false);
+	}
+
+	public static void bedSwap() {
+		beds().rules.swap();
+	}
+
+	/** Which team an island's forge works for. */
+	public static int bedForge(net.minecraft.core.BlockPos at) {
+		return beds().gens.stream().filter(g -> g.team != null && g.at.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(at)) < 4).findFirst().orElseThrow().team.index;
+	}
+
+	/** Whether the upgrades have this for sale. */
+	public static boolean bedSells(String name, String key) {
+		return BedShop.sells(beds(), Matchpoint.game().server.getPlayerList().getPlayerByName(name), key);
+	}
+
 	public static String bedUpgrade(String name, String key) {
 		BedShop.open(beds(), player(name), false);
 		String no = ((BedShop) player(name).containerMenu).upgrade(key);
@@ -355,6 +374,10 @@ public final class Peek {
 	/** A free spot in the middle of the map. */
 	public static net.minecraft.core.BlockPos middle() {
 		return Matchpoint.game().middle(Matchpoint.game().arenaLevel());
+	}
+
+	public static net.minecraft.world.level.block.Block block(String name) {
+		return Play.block(name);
 	}
 
 	/** The middle of the lobby. */
@@ -685,14 +708,6 @@ public final class Peek {
 	public static String next() {
 		Game.Coming next = Matchpoint.game().next();
 		return next == null ? "" : next.what();
-	}
-
-	public static List<String> poll() {
-		return Matchpoint.game().poll.labels();
-	}
-
-	public static void vote(ServerPlayer p, int number) {
-		Matchpoint.game().poll.vote(p, number);
 	}
 
 	public static String teamName(int team) {

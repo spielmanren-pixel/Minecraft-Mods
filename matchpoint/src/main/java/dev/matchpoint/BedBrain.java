@@ -24,6 +24,8 @@ final class BedBrain {
 	private final BedWars war;
 	private final Brain b;
 	private boolean away, covered;
+	/** The island its bed is on. Teams can trade them. */
+	private int island = -1;
 	/** When it came home, or left. */
 	private int since, deaths, buyAt, tries;
 	private Team target;
@@ -115,6 +117,11 @@ final class BedBrain {
 	// At home
 
 	private void stayHome(Team mine) {
+		if (mine.island != island) {
+			island = mine.island;
+			covered = false;
+			tries = 0;
+		}
 		Vec3 shop = war.spot(mine, BedPlan.Spot.SHOP), upgrades = war.spot(mine, BedPlan.Spot.UPGRADES);
 		int waited = war.game.clock - since;
 		boolean there = b.me.position().distanceTo(war.spot(mine, BedPlan.Spot.SPAWN)) < 20;
@@ -188,6 +195,7 @@ final class BedBrain {
 	}
 
 	private String upgrade(Team mine) {
+		if (BedShop.improves(war, b.me, "bed")) return "bed";
 		if (Play.count(b.me, s -> s.is(Coin.DIAMOND.item())) == 0) return null;
 		for (String key : List.of("sharp", "armor", "forge", "haste", "trap:BLIND", "pool", "trap:FATIGUE")) if (BedShop.improves(war, b.me, key)) return key;
 		return null;

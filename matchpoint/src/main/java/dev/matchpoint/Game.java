@@ -209,7 +209,6 @@ public class Game {
 	final Presets presets;
 	/** Showing someone around the first time. */
 	final Tours tours;
-	final Poll poll = new Poll(this);
 	/** Players the computer plays. */
 	final Bots bots = new Bots(this);
 	final Snow snow = new Snow(this);
@@ -370,11 +369,6 @@ public class Game {
 		}
 		if (action.equals("map")) {
 			menus.onMap(player, data);
-			return;
-		}
-		if (action.equals("poll")) {
-			String problem = poll.start(player);
-			if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
 			return;
 		}
 		if (action.equals("deed")) {
@@ -2316,9 +2310,6 @@ public class Game {
 			int left = c.safeUntil - clock;
 			if (left > 0 && p.isAlive()) steady(p, Hud.Line.SAFE, Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
 		});
-		if (settings.warnings && clock % 20 == 0) eachFighter((c, p) -> {
-			if (p.isAlive()) warn(p);
-		});
 		if (settings.autoArmor && clock % 20 == 10) eachFighter((c, p) -> {
 			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
 		});
@@ -2331,12 +2322,10 @@ public class Game {
 		if (phase != Phase.FIGHT) return;
 		events.tick();
 		if (phase != Phase.FIGHT) return;
-		if (settings.tracker && clock % 20 == 0) tickTrackers();
 		if (settings.borderMinutes > 0 && settings.borderDelay > 0 && clock == settings.borderDelay * 1200 && !suddenDeath) {
 			shrinkBorder(borderReach() * 2, settings.borderMinutes * 1200L);
 			title(Component.empty(), Component.literal("The border is closing in!").withStyle(ChatFormatting.RED), 40);
 		}
-		if (settings.waveMinutes > 0 && settings.hostileMobs && !settings.goal.together() && clock % (settings.waveMinutes * 1200) == 200) goals.spawnWave();
 		if (settings.pointTheWay && clock % 100 == 0) pointTheWay();
 		// Most kills and arms race: where you stand next to whoever leads.
 		if ((settings.goal == Settings.Goal.MOST_KILLS || settings.goal == Settings.Goal.ARMS_RACE) && clock % 40 == 25 && settings.teams == 0) {
@@ -2435,15 +2424,6 @@ public class Game {
 
 	private void tickReveal() {
 		switch (settings.reveal) {
-			case FLASHING -> {
-				int every = settings.flashSeconds * 20;
-				int flash = clock % every;
-				if (clock >= every && flash < settings.flashCount * 20 && flash % 20 == 0) {
-					eachContestant((c, p) -> {
-						if (c.lives > 0) p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 10, 0, false, false));
-					});
-				}
-			}
 			case LEADER -> {
 				if (clock % 20 != 0 || suddenDeath) return;
 				int best = contestants.values().stream().mapToInt(this::lead).max().orElse(0);
@@ -2553,39 +2533,6 @@ public class Game {
 		if (!player.getInventory().add(item)) player.spawnAtLocation(player.level(), item);
 	}
 
-	// Tracker
-
-	private static boolean isTracker(ItemStack stack) {
-		return stack.is(Items.COMPASS) && stack.has(DataComponents.LODESTONE_TRACKER);
-	}
-
-	private void giveTracker(ServerPlayer player) {
-		if (!settings.tracker || player.getInventory().hasAnyMatching(Game::isTracker)) return;
-		ItemStack compass = new ItemStack(Items.COMPASS);
-		compass.set(DataComponents.ITEM_NAME, Component.literal("Tracker"));
-		compass.set(DataComponents.LODESTONE_TRACKER, new LodestoneTracker(Optional.empty(), false));
-		player.getInventory().add(compass);
-	}
-
-	private void tickTrackers() {
-		eachContestant((c, p) -> {
-			if (!fighting(c, p)) return;
-			ServerPlayer nearest = null;
-			for (Contestant o : fighters()) {
-				ServerPlayer enemy = player(o);
-				if (!side(o).equals(side(c)) && enemy.level() == p.level() && (nearest == null || enemy.distanceToSqr(p) < nearest.distanceToSqr(p))) nearest = enemy;
-			}
-			LodestoneTracker target = new LodestoneTracker(Optional.ofNullable(nearest).map(n -> GlobalPos.of(n.level().dimension(), n.blockPosition())), false);
-			for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
-				ItemStack stack = p.getInventory().getItem(i);
-				if (isTracker(stack)) stack.set(DataComponents.LODESTONE_TRACKER, target);
-			}
-			if (nearest != null && (isTracker(p.getMainHandItem()) || isTracker(p.getOffhandItem()))) {
-				steady(p, Hud.Line.TRACKER, Component.literal(nearest.getPlainTextName() + ": " + Math.round(nearest.distanceTo(p)) + " blocks away"));
-			}
-		});
-	}
-
 	// Juggernaut
 
 	/** Changes that come with being the juggernaut or infected. */
@@ -2649,7 +2596,6 @@ public class Game {
 		};
 		for (int i = 0; i < armor.size(); i++) items.set(Loadout.FIRST_ARMOR + i, new ItemStack(armor.get(i)));
 		setItems(player, items);
-		giveTracker(player);
 	}
 
 	private void tickArmsRace() {
@@ -2733,7 +2679,6 @@ public class Game {
 		items.set(8, new ItemStack(Items.COOKED_BEEF, 16));
 		items.set(39, new ItemStack(Items.ZOMBIE_HEAD));
 		setItems(player, items);
-		giveTracker(player);
 	}
 
 	private Set<Object> sidesAlive() {
@@ -2978,7 +2923,6 @@ public class Game {
 		List<Coming> all = new ArrayList<>();
 		if (settings.borderMinutes > 0 && settings.borderDelay > 0 && !suddenDeath) all.add(new Coming("Border closes", settings.borderDelay * 1200 - clock));
 		if (settings.supplyMinutes > 0) all.add(new Coming("Supply drop", settings.supplyMinutes * 1200 - clock % (settings.supplyMinutes * 1200)));
-		if (settings.waveMinutes > 0 && settings.hostileMobs && !settings.goal.together()) all.add(new Coming("Monsters", settings.waveMinutes * 1200 - Math.floorMod(clock - 200, settings.waveMinutes * 1200)));
 		if (settings.goal == Settings.Goal.LAST_STANDING && settings.suddenDeath && contested && !suddenDeath && settings.fightMinutes > 0) all.add(new Coming("Sudden death", settings.fightMinutes * 1200 - clock));
 		all.add(new Coming("Chests refill", treasure.refillIn(clock)));
 		return all.stream().filter(n -> n.in > 0).min(Comparator.comparingInt(Coming::in)).orElse(null);
@@ -3741,7 +3685,6 @@ public class Game {
 		c.diedAt = player.position();
 		c.deaths++;
 		c.combo = 0;
-		feel.calm(c.id);
 		owner.sneaky.died(player);
 		replays.knockedOut();
 		twists.onDeath(player);
@@ -3844,42 +3787,6 @@ public class Game {
 	private final Set<ItemStack> warnedWear = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 	private final Map<UUID, Integer> arrowsSeen = new HashMap<>();
 	private final Set<UUID> warnedHungry = new HashSet<>();
-
-	/** A quiet word before something goes wrong: gear about to break, the last arrows, hunger, the border. */
-	private void warn(ServerPlayer p) {
-		for (net.minecraft.world.entity.EquipmentSlot slot : List.of(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.entity.EquipmentSlot.HEAD,
-			net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET)) {
-			ItemStack stack = p.getItemBySlot(slot);
-			if (stack.isEmpty() || !stack.isDamageableItem() || stack.getMaxDamage() < 40) continue;
-			int left = stack.getMaxDamage() - stack.getDamageValue();
-			if (left > stack.getMaxDamage() / 10 || !warnedWear.add(stack)) continue;
-			flash(p, Component.literal("Your " + stack.getHoverName().getString() + " is about to break").withStyle(ChatFormatting.YELLOW));
-			soundFor(p, SoundEvents.NOTE_BLOCK_BASS.value(), 0.8f);
-			return;
-		}
-		ItemStack held = p.getMainHandItem();
-		if (held.is(Items.BOW) || held.is(Items.CROSSBOW)) {
-			int arrows = p.getInventory().countItem(Items.ARROW) + p.getInventory().countItem(Items.SPECTRAL_ARROW) + p.getInventory().countItem(Items.TIPPED_ARROW);
-			Integer before = arrowsSeen.put(p.getUUID(), arrows);
-			if (before != null && arrows < before && arrows <= 3) {
-				flash(p, Component.literal(arrows == 0 ? "Out of arrows" : arrows + (arrows == 1 ? " arrow left" : " arrows left")).withStyle(ChatFormatting.YELLOW));
-				return;
-			}
-		}
-		if (settings.hunger) {
-			int food = p.getFoodData().getFoodLevel();
-			if (food > 6) warnedHungry.remove(p.getUUID());
-			else if (warnedHungry.add(p.getUUID())) {
-				flash(p, Component.literal("You're hungry. Eat to heal").withStyle(ChatFormatting.YELLOW));
-				return;
-			}
-		}
-		if (settings.borderMinutes > 0 && p.level() == arenaLevel()) {
-			WorldBorder border = arenaLevel().getWorldBorder();
-			double inside = border.getSize() / 2 - Math.max(Math.abs(p.getX() - border.getCenterX()), Math.abs(p.getZ() - border.getCenterZ()));
-			if (inside < 6) flash(p, Component.literal("The border is close. Move toward the middle").withStyle(ChatFormatting.RED));
-		}
-	}
 
 	/** Armor picked up goes on by itself when that slot is empty. */
 	private void putOnArmor(ServerPlayer p) {
@@ -4584,7 +4491,6 @@ public class Game {
 		else if (play != null && settings.goal.ownGear()) play.equip(c, player);
 		else if (settings.afterDying == Settings.AfterDying.REFILL) setItems(player, c.gear);
 		else if (settings.afterDying == Settings.AfterDying.DROP) itemRules.giveStarterGear(player);
-		giveTracker(player);
 		c.safeUntil = clock + settings.safeSeconds * 20;
 		// A clear sign they're back in, and how many tries are left.
 		boolean last = settings.usesLives() && c.lives == 1 && c.deaths > 0;
@@ -4674,7 +4580,6 @@ public class Game {
 		bar.addPlayer(alive);
 		comeBack(c, alive);
 		if (settings.usesItems() && c.camp != Camp.INFECTED) setItems(alive, c.gear);
-		giveTracker(alive);
 		contested |= sidesAlive().size() > 1;
 		broadcast(Component.literal(c.name + " is in!").withStyle(ChatFormatting.GREEN));
 		showBoard();
@@ -5083,7 +4988,6 @@ public class Game {
 		if (play != null) play.equip(c, p);
 		Slots.arrange(p);
 		perks.equip(c, p);
-		giveTracker(p);
 		c.gear = copyItems(p);
 		c.started = true;
 	}
@@ -5115,7 +5019,6 @@ public class Game {
 
 	public void onLeave(ServerPlayer player) {
 		tours.forget(player);
-		poll.forget(player);
 		recaps.leave(player);
 		sentSettings.remove(player.getUUID());
 		hud.forget(player);
@@ -5268,7 +5171,6 @@ public class Game {
 	}
 
 	private void play() {
-		feel.tick();
 		tickUnseen();
 		ownMaps.tick(server);
 		if (server.getTickCount() % 20 == 0) tabNames.tick();
@@ -5284,7 +5186,6 @@ public class Game {
 		numbers.tick();
 		pings.tick();
 		tours.tick();
-		poll.tick();
 		if (server.getTickCount() % 20 == 7) drawAhead();
 		if (!cameAt.isEmpty()) tickOldVersions();
 		replays.tick(phase.running(), phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());

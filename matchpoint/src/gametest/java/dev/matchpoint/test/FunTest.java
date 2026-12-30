@@ -32,33 +32,7 @@ public class FunTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			little(context, server);
 			swapped(context, server);
-			poll(context, server);
 		}
-	}
-
-	/** Everyone decides what's next. */
-	private static void poll(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> {
-			s.getCommands().performPrefixedCommand(friend(s, "Friend2").createCommandSourceStack(), "mp poll");
-			check(Peek.poll().isEmpty(), "Someone who can't start games can't ask everyone either");
-			s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "mp poll");
-			check(Peek.poll().size() == 7, "There are seven games to choose from: " + Peek.poll());
-		});
-		context.waitTicks(10);
-		context.takeScreenshot("poll");
-		String wanted = server.computeOnServer(s -> Peek.poll().getFirst());
-		server.runOnServer(s -> {
-			for (int i = 1; i <= 4; i++) {
-				Friend one = new Friend(s, "Friend" + i).look();
-				check(one.title().equals("What should we play?"), "The page opens for Friend" + i);
-				one.click(wanted);
-			}
-			Peek.vote(host(s), 1);
-		});
-		until(server, s -> Matchpoint.game().phase().running(), 200);
-		server.runOnServer(s -> check(Peek.menuSettings(host(s)).goal.label.equals(wanted), "Whatever has the most votes starts by itself: " + Peek.menuSettings(host(s)).goal));
-		action(server, "stop", null);
-		reset(server);
 	}
 
 	private static Settings settings() {

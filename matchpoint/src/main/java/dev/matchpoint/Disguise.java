@@ -59,16 +59,13 @@ final class Disguise extends Play {
 		s.hunger = false;
 		s.fallDamage = false;
 		s.pointTheWay = false;
-		s.tracker = false;
 		s.hitInfo = false;
-		s.heartbeat = false;
 		s.killFeed = false;
 		s.dropLoot = false;
 		s.glowDrops = false;
 		s.bounty = false;
 		s.graceSeconds = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.borderMinutes = 0;
 		s.reveal = Settings.Reveal.NEVER;
 		s.respawnSeconds = Math.max(s.respawnSeconds, 3);

@@ -56,16 +56,13 @@ final class Mystery extends Play {
 		s.pvp = true;
 		s.hunger = false;
 		s.pointTheWay = false;
-		s.tracker = false;
 		s.hitInfo = false;
-		s.heartbeat = false;
 		s.killFeed = true;
 		s.dropLoot = false;
 		s.glowDrops = false;
 		s.bounty = false;
 		s.graceSeconds = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.borderMinutes = 0;
 		s.reveal = Settings.Reveal.NEVER;
 		s.quietWatchers = true;

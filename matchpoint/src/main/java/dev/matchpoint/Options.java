@@ -415,8 +415,8 @@ public final class Options {
 		"goal", "lives", "map", "matchMode", "bedLineup", "bedTheme", "fightMinutes", "mapSize", "afterDying", "respawnSeconds", "matchTarget", "winBy",
 		"twists", "heroes", "cards", "chaos", "lootChests", "supplyMinutes", "healing", "killItem", "killItems", "bounty",
 		"players", "bots", "botSkill", "botsTogether", "teams", "pickTeams", "lateJoin", "hearts", "useHandicaps", "handicaps",
-		"pvp", "combat", "knockback", "building", "naturalRegen", "hunger", "fallDamage", "graceSeconds", "tracker", "borderMinutes",
-		"time", "weather", "hostileMobs", "passiveMobs", "difficulty", "waveMinutes", "tntExplodes", "autoReset", "tidySeconds", "returnItems",
+		"pvp", "combat", "knockback", "building", "naturalRegen", "hunger", "fallDamage", "graceSeconds", "borderMinutes",
+		"time", "weather", "hostileMobs", "passiveMobs", "difficulty", "tntExplodes", "autoReset", "tidySeconds", "returnItems",
 		"scoreboard", "showHealth", "killFeed", "followKiller", "roundSummary");
 
 	/** What a page shows right away. Everything, when there isn't much. */
@@ -472,11 +472,7 @@ public final class Options {
 	}
 
 	private static boolean waves(Settings s) {
-		return s.goal == Goal.SIEGE || s.waveMinutes > 0 && canHaveWaves(s);
-	}
-
-	private static boolean canHaveWaves(Settings s) {
-		return s.goal != Goal.SIEGE && s.hostileMobs && s.maxMobs > 0 && s.difficulty != Settings.Difficulty.PEACEFUL;
+		return s.goal == Goal.SIEGE;
 	}
 
 	private static Option[] twists() {
@@ -502,10 +498,6 @@ public final class Options {
 			choice("bedExtras", "Rotating items", Settings.Rotating.values()).when(Options::beds),
 			number("bedRespawn", "Respawn time", Unit.SECONDS, "No wait", 0, 30, 1).when(Options::beds),
 			number("bedHeight", "Build limit", Unit.BLOCKS, null, 6, 26, 2).help("Counted from the islands up.").when(Options::beds),
-			toggle("bedBridges", "Ready-made bridges", "Every island is already connected to the middle.").when(Options::beds),
-			toggle("bedShare", "Share the forge", "Teammates at the forge each get all of it.").when(Options::beds),
-			toggle("bedKeepTools", "Keep tools", "When you die, you keep your pickaxe and axe as they are.").when(Options::beds),
-			toggle("bedSale", "Half price", null).when(Options::beds),
 			toggle("bedGone", "Beds break late", "After a while every bed breaks, so games always end.").when(Options::beds),
 			toggle("bedDragons", "Dragons in sudden death", "Ten minutes after that, every team gets a dragon.").when(Options::beds),
 			number("killTarget", "First to", Unit.PLAIN, "Off", 0, 50, 1).then(200, 5).help("The first player or team with this many kills wins.").when(s -> s.goal == Goal.MOST_KILLS),
@@ -546,6 +538,17 @@ public final class Options {
 			number("fightMinutes", "Time limit", Unit.MINUTES, "None", 0, 30, 1).then(180, 5).least(s -> s.needsTimeLimit() ? 1 : 0).when(s -> !s.goal.together() && s.goal != Goal.BEDWARS),
 			toggle("suddenDeath", "Sudden death", "When time is up, nobody heals, everyone is outlined, and the border closes in.").when(s -> (s.goal == Goal.LAST_STANDING || s.goal == Goal.RANDOM) && s.fightMinutes > 0),
 			number("suddenSeconds", "Lasts", Unit.SECONDS, null, 20, 120, 10).then(600, 30).help("After that, whoever has the most lives left wins, then the most health.").when(s -> s.goal == Goal.LAST_STANDING && s.fightMinutes > 0 && s.suddenDeath)),
+		section("Bed Wars extras",
+			number("bedLives", "Lives without a bed", Unit.PLAIN, "None", 0, 5, 1).then(20, 1).help("You still come back this often.").when(Options::beds),
+			toggle("bedRebuy", "Buy your bed back", "Once per team, for 8 emeralds at the upgrades.").when(Options::beds),
+			toggle("bedSafeVoid", "Safe void", "Falling puts you back on your island.").when(Options::beds),
+			number("bedFade", "Blocks vanish after", Unit.SECONDS, "Never", 0, 120, 10).then(600, 30).help("Not the ones around a bed.").when(Options::beds),
+			number("bedSwap", "Swap islands every", Unit.MINUTES, "Never", 0, 10, 1).then(30, 5).help("Your bed and upgrades move along.").when(Options::beds),
+			toggle("bedUpgrades", "Upgrades and traps", "Off: only gear and fighting.").when(Options::beds),
+			toggle("bedBridges", "Ready-made bridges", "Every island is already connected to the middle.").when(Options::beds),
+			toggle("bedShare", "Share the forge", "Teammates at the forge each get all of it.").when(Options::beds),
+			toggle("bedKeepTools", "Keep tools", "When you die, you keep your pickaxe and axe as they are.").when(Options::beds),
+			toggle("bedSale", "Half price", null).when(Options::beds)),
 		section("Where",
 			note("This game has its own arena.").when(s -> s.goal.arena != null),
 			choice("map", "Map", ArenaMap.choices()).list().when(s -> s.goal.arena == null),
@@ -677,7 +680,6 @@ public final class Options {
 			number("arrowPercent", "Arrow damage", Unit.PERCENT, null, 10, 200, 10).then(500, 50).help("Bows and crossbows."),
 			choice("knockback", "Knockback", Settings.Knockback.values()),
 			new Number("reachMore", s -> "Reach", Unit.PLAIN, "Normal", -10, 30, 5).then(60, 10).texts(v -> v == 0 ? "Normal" : (v > 0 ? "+" : "") + v / 10.0 + " blocks").help("Normal is 3 blocks."),
-			toggle("headshots", "Headshots", "Arrows to the head do 50% more damage."),
 			toggle("shields", "Shields", "Shields block hits.").when(s -> !s.oldCombat()),
 			toggle("totems", "Totems", "Totems of undying save you."),
 			number("pearlSeconds", "Ender pearls", Unit.SECONDS, "Normal", 0, 30, 1).then(120, 10),
@@ -694,9 +696,6 @@ public final class Options {
 			number("graceSeconds", "Grace period", Unit.SECONDS, "Off", 0, 60, 5).then(600, 15).then(1800, 60).help("Nobody can get hurt for this long after GO.")),
 		section("Keep it moving",
 			choice("reveal", "Outline players", Settings.Reveal.values()),
-			toggle("tracker", "Tracker compass", "A compass that points at the nearest enemy."),
-			number("flashSeconds", "Flash every", Unit.SECONDS, null, 10, 120, 5).then(600, 30).when(s -> s.reveal == Settings.Reveal.FLASHING),
-			number("flashCount", "Flashes each time", Unit.PLAIN, null, 1, 10, 1).when(s -> s.reveal == Settings.Reveal.FLASHING),
 			number("borderMinutes", "Border", Unit.MINUTES, "Off", 0, 30, 1).then(180, 5).help("The border closes in over this long."),
 			number("borderSize", "Down to", Unit.BLOCKS, null, 2, 60, 2).then(500, 20).when(s -> s.borderMinutes > 0),
 			number("borderDelay", "Starts in", Unit.MINUTES, "Now", 0, 30, 1).then(120, 5).when(s -> s.borderMinutes > 0))));
@@ -711,11 +710,6 @@ public final class Options {
 			toggle("passiveMobs", "Peaceful mobs", "Cows, villagers, fish and so on."),
 			choice("difficulty", "Difficulty", Settings.Difficulty.values()),
 			toggle("mobGriefing", "Mobs break blocks", "Creepers leave holes, endermen take blocks.")),
-		section("Monster waves",
-			number("waveMinutes", "A wave every", Unit.MINUTES, "Off", 0, 30, 1).help("Groups of monsters attack. Every wave is bigger.").when(Options::canHaveWaves),
-			number("waveSize", "First wave", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> waves(s) && s.goal != Goal.SIEGE),
-			number("waveGrowth", "Extra each wave", Unit.PLAIN, "No", 0, 20, 1).then(50, 5).when(s -> waves(s) && s.goal != Goal.SIEGE),
-			choice("waveMonsters", "Monsters", Settings.Monsters.values()).when(s -> waves(s) && s.goal != Goal.SIEGE)),
 		section("Blocks",
 			toggle("fireSpread", "Fire spreads", null),
 			toggle("tntExplodes", "TNT explodes", null)),
@@ -749,7 +743,6 @@ public final class Options {
 			toggle("locatorBar", "Locator bar", "Shows where players are, above the hotbar.")),
 		house("Hints and help",
 			toggle("pointTheWay", "Point the way", "When the last players can't find each other, shows the way."),
-			toggle("heartbeat", "Low health warning", "Red edges at 3 hearts. Only for you."),
 			toggle("glowDrops", "Glowing drops", "Items dropped by the dead glow for 30 seconds."),
 			toggle("autoArmor", "Auto armor", "Armor you pick up goes on right away."),
 			toggle("hitInfo", "Hit info", "Shows your damage and their hearts after a hit."),
@@ -757,8 +750,7 @@ public final class Options {
 			toggle("followKiller", "Kill cam", "Your last seconds, through the killer's eyes."),
 			toggle("bigMoments", "Big moments", "Big words for the final two and the last one on a team."),
 			toggle("safeTimer", "Safe timer", "Shows how long you're safe after coming back."),
-			toggle("killFeed", "Kill feed", "Who killed whom, in chat."),
-			toggle("warnings", "Warnings", "Says when gear is about to break, or arrows or food run low.")),
+			toggle("killFeed", "Kill feed", "Who killed whom, in chat.")),
 		new Section("Keys", List.of(new Special("key", "Keys")), true)));
 
 	/** Only for the owner. Nobody else sees it, even with the mod, and the server refuses all of it from anyone else. */

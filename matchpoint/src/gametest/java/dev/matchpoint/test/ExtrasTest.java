@@ -55,7 +55,6 @@ public class ExtrasTest implements FabricClientGameTest {
 			}
 			if (wanted("twists")) {
 				twists(context, server);
-				waves(context, server);
 			}
 			reset(server);
 			server.runOnServer(s -> {
@@ -183,7 +182,6 @@ public class ExtrasTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.map = ArenaMap.VOTE;
 		settings.mapSize = Settings.MapSize.SMALL;
-		settings.tracker = true;
 		action(server, "start", settings);
 		waitFor(server, Phase.GATHER, 100);
 		context.waitTicks(10);
@@ -218,11 +216,6 @@ public class ExtrasTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerPlayer p = friend(s, "Friend1");
 			check(p.getInventory().getItem(0).is(Items.DIAMOND_SWORD), "Voting keeps the loadouts");
-			ItemStack compass = ItemStack.EMPTY;
-			for (int i = 0; i < 41; i++) if (p.getInventory().getItem(i).is(Items.COMPASS)) compass = p.getInventory().getItem(i);
-			var target = compass.get(DataComponents.LODESTONE_TRACKER).target().orElseThrow().pos();
-			double nearest = s.getPlayerList().getPlayers().stream().filter(o -> o != p).mapToDouble(o -> o.blockPosition().distSqr(p.blockPosition())).min().orElse(0);
-			check(Math.abs(target.distSqr(p.blockPosition()) - nearest) < 1, "The tracker points at the nearest enemy");
 		});
 		reset(server);
 	}
@@ -295,16 +288,4 @@ public class ExtrasTest implements FabricClientGameTest {
 		return n;
 	}
 
-	private static void waves(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.waveMinutes = 1;
-		settings.fightMinutes = 5;
-		settings.passiveMobs = false;
-		fight(context, server, settings);
-		until(server, s -> s.overworld().getEntities(EntityTypes.HUSK, e -> true).size() + s.overworld().getEntities(EntityTypes.SPIDER, e -> true).size() >= 6, 230);
-		context.waitTicks(20);
-		context.takeScreenshot("wave");
-		check(true, "A monster wave arrives");
-		action(server, "stop", null);
-	}
 }

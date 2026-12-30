@@ -192,7 +192,6 @@ final class YouPage {
 			case HITS -> "iron_sword";
 			case NUMBERS -> "redstone";
 			case REFILL -> "bundle";
-			case HEARTBEAT -> "red_dye";
 			case SUMMARY -> "paper";
 			case TITLES -> "name_tag";
 			case MOTION -> "feather";

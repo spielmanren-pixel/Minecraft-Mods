@@ -19,12 +19,12 @@ public final class Icons {
 
 	static {
 		options("filled_map", "map", "voteMaps", "bedTheme");
-		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance", "flashCount");
+		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance");
 		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "fastRounds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
-			"siegeBreak", "hideSeconds", "lavaSeconds", "fuseSeconds", "killEffectSeconds", "flashSeconds", "supplyMinutes", "waveMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
+			"siegeBreak", "hideSeconds", "lavaSeconds", "fuseSeconds", "killEffectSeconds", "supplyMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
 		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout", "lootChests", "lootRefill");
 		options("iron_chestplate", "starterGear", "starterItems", "armsArmor", "autoArmor", "afterDying");
-		options("red_dye", "lives", "hearts", "healing", "healOnKill", "useHandicaps", "juggernautHearts", "bossHealth", "showHealth", "heartbeat", "underdogHearts", "underdogMaxHearts", "naturalRegen");
+		options("red_dye", "lives", "hearts", "healing", "healOnKill", "useHandicaps", "juggernautHearts", "bossHealth", "showHealth", "underdogHearts", "underdogMaxHearts", "naturalRegen");
 		options("golden_apple", "goldenHearts", "appleSeconds", "killItem", "killItems", "bountyItems");
 		options("armor_stand", "bots", "botsMakeRoom", "botsTogether");
 		options("target", "botSkill");
@@ -40,7 +40,7 @@ public final class Icons {
 		options("player_head", "duelSize");
 		options("compass", "bracketSeeded");
 		options("diamond_sword", "combat", "meleePercent", "noCooldown", "pvp", "useDamageHandicaps", "juggernautDamage", "weapons", "killsPerWeapon", "hitInfo");
-		options("bow", "arrowPercent", "headshots");
+		options("bow", "arrowPercent");
 		options("shield", "shields", "safeSeconds", "graceSeconds", "safeTimer");
 		options("totem_of_undying", "totems", "suddenDeath");
 		options("ender_pearl", "pearlSeconds", "reachMore", "hillRadius");
@@ -50,18 +50,24 @@ public final class Icons {
 		options("end_stone", "bedCover", "bedHeight", "building", "floors");
 		options("emerald", "bedSale", "gems");
 		options("oak_planks", "bedBridges");
+		options("totem_of_undying", "bedLives");
+		options("white_bed", "bedRebuy");
+		options("feather", "bedSafeVoid");
+		options("cracked_stone_bricks", "bedFade");
+		options("ender_pearl", "bedSwap");
+		options("enchanting_table", "bedUpgrades");
 		options("hopper", "bedShare");
 		options("clock", "bedExtras");
 		options("iron_pickaxe", "bedKeepTools");
 		options("red_bed", "bedGone");
 		options("dragon_head", "bedDragons");
-		options("compass", "tracker", "pointTheWay", "locatorBar", "goal");
+		options("compass", "pointTheWay", "locatorBar", "goal");
 		options("spectral_arrow", "reveal", "bountyOutline");
 		options("ender_eye", "showWatchers", "followKiller", "watcherNightVision", "hunters");
 		options("zombie_head", "firstInfected", "infectedSpeed", "maxMobs", "hostileMobs", "waveMonsters", "waveSize", "waveGrowth", "siegeWaves", "boss");
 		options("porkchop", "passiveMobs", "hunger");
 		options("barrier", "borderSize");
-		options("oak_sign", "killFeed", "bigMoments", "warnings", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardNext", "boardDeaths", "tabInfo");
+		options("oak_sign", "killFeed", "bigMoments", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardNext", "boardDeaths", "tabInfo");
 		options("paper", "cards");
 
 		String[] maps = {"grass_block", "chiseled_sandstone", "packed_ice", "feather", "lava_bucket", "jungle_sapling", "hedge", "red_sandstone", "bell", "red_mushroom", "magma_block", "cherry_sapling", "cactus", "oak_boat", "stone_bricks", "lily_pad", "amethyst_cluster", "prismarine",

@@ -171,7 +171,7 @@ public class LobbyTest implements FabricClientGameTest {
 		put(context, server, () -> Peek.dock("BRIDGING", false).add(3, 0, 0), 2);
 		server.runOnServer(s -> {
 			BlockPos beside = BlockPos.containing(Peek.dock("BRIDGING", false)).offset(2, -1, 0);
-			s.overworld().setBlockAndUpdate(beside, net.minecraft.world.level.block.Blocks.LIGHT_BLUE_WOOL.defaultBlockState());
+			s.overworld().setBlockAndUpdate(beside, Peek.block("light_blue_wool").defaultBlockState());
 		});
 		put(context, server, () -> Peek.dock("BRIDGING", true), 6);
 		server.runOnServer(s -> check(Peek.best("practice_bridging", host(s)) > 0, "Getting across counts: " + Peek.best("practice_bridging", host(s))));

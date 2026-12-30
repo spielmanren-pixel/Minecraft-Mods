@@ -722,12 +722,6 @@ public class Menus {
 		return null;
 	}
 
-	/** Everyone votes on what to play next. */
-	void startPoll(ServerPlayer player) {
-		String problem = game.poll.start(player);
-		if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
-	}
-
 	/** Shows someone around again: in their panel when they have one, otherwise here. */
 	void tour(ServerPlayer player) {
 		boolean panel = net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE) && mayChange(player) && mayStart(player);

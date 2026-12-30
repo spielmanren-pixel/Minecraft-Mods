@@ -19,13 +19,13 @@ jobs:
           cache: gradle
       - run: ./gradlew help > /dev/null 2>&1 || true
       - name: Compile
-        run: ./gradlew -I ../more.gradle compileJava compileClientJava compileGametestJava --continue --console=plain 2>&1 | tail -n 4000
+        run: ./gradlew -I ../more.gradle compileJava compileClientJava compileGametestJava --continue --console=plain 2>&1 | tail -n 4000; exit ${PIPESTATUS[0]}
       - name: Names
         run: |
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           P="$J:$C"
-          for n in 'TicketType' 'ServerExplosion' 'EndCrystal'; do
+          for n in 'WorldBorder' 'Block'; do
             c=$(unzip -l $C | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .)
             echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -v 'lambda' | head -60
           done
@@ -39,19 +39,17 @@ jobs:
         tests:
           - "lobby"
           - "lobbygames"
-          - "replays"
-          - "owner"
-          - "ownbeds"
-          - "goals modes"
-          - "panel"
-          - "friends newmenus"
-          - "feel extras"
-          - "surprises jokes"
-          - "summary stats"
-          - "monkey1"
-          - "soak1"
-          - "bedwars beds"
+          - "bedrules"
+          - "extras modes"
           - "fun match"
+          - "bedteams"
+          - "goals feel"
+          - "newmenus panel"
+          - "owner replays"
+          - "summary jokes"
+          - "soak1"
+          - "monkey1"
+          - "soak3"
     defaults:
       run:
         working-directory: matchpoint

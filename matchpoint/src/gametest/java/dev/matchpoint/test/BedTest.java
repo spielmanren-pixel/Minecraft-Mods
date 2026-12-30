@@ -35,7 +35,7 @@ public class BedTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("bedwars", "bedteams", "bedextras", "bedlooks", "combat").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("bedwars", "bedteams", "bedextras", "bedrules", "bedlooks", "combat").stream().noneMatch(TestWorld::wanted)) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
@@ -54,6 +54,7 @@ public class BedTest implements FabricClientGameTest {
 				listens(context, server);
 			}
 			if (wanted("bedextras")) extras(context, server);
+			if (wanted("bedrules")) rules(context, server);
 			if (wanted("bedlooks")) looks(context, server);
 			if (wanted("combat")) combat(context, server);
 			reset(server);
@@ -441,6 +442,79 @@ public class BedTest implements FabricClientGameTest {
 	}
 
 	/** Something from the last page of the shop, used in the air. */
+	/** What's off until somebody turns it on. */
+	private static void rules(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = beds();
+		check(settings.bedLives == 0 && !settings.bedRebuy && !settings.bedSafeVoid && settings.bedFade == 0 && settings.bedSwap == 0 && settings.bedUpgrades, "All of it is off to begin with");
+		settings.bedLives = 1;
+		settings.bedRebuy = true;
+		settings.bedSafeVoid = true;
+		settings.bedFade = 10;
+		settings.bedSwap = 10;
+		settings.bedUpgrades = false;
+		start(context, server, settings, "bed-rules");
+		BlockPos laid = server.computeOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			check(!Peek.bedSells("Friend1", "sharp") && !Peek.bedSells("Friend1", "trap:BLIND") && Peek.bedSells("Friend1", "bed"), "The upgrades only have a new bed");
+			BlockPos bed = Peek.bedAt(Peek.bedTeam("Friend1"));
+			check(Peek.bedLay(bed.above(10)) && Peek.bedLay(bed.above(3)), "Two blocks in the air");
+			go(p, bed.above(2));
+			p.teleportTo(p.getX(), Peek.center().getY() - 14, p.getZ());
+			return bed;
+		});
+		context.waitTicks(10);
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			check(p.isAlive() && p.getY() > Peek.center().getY() - 2 && p.blockPosition().distSqr(laid) < 300, "Falling puts you back on your island: " + p.blockPosition());
+			BlockPos bed = Peek.bedAt(Peek.bedTeam("Friend2"));
+			go(p, bed.above(2));
+			p.gameMode.destroyBlock(bed);
+			check(!Peek.hasBed(Peek.bedTeam("Friend2")), "The bed of Friend2 is gone");
+		});
+		context.waitTicks(100);
+		slay(server, "Friend2", "Friend1");
+		server.runOnServer(s -> respawn(friend(s, "Friend2")));
+		until(server, s -> friend(s, "Friend2").gameMode.isSurvival() && friend(s, "Friend2").isAlive(), 160);
+		server.runOnServer(s -> check(!Peek.isOut("Friend2") && Peek.bedFinals("Friend1") == 0, "One more life without a bed, and no final kill"));
+		until(server, s -> Peek.arena().getBlockState(laid.above(10)).isAir(), 300);
+		server.runOnServer(s -> {
+			check(!Peek.arena().getBlockState(laid.above(3)).isAir(), "Blocks vanish, but not around a bed");
+			// Bought back, once.
+			ServerPlayer by = friend(s, "Friend3");
+			go(by, laid.above(2));
+			by.gameMode.destroyBlock(laid);
+			int team = Peek.bedTeam("Friend1");
+			check(!Peek.hasBed(team), "The bed of Friend1 is gone");
+			check(Peek.bedUpgrade("Friend1", "bed") != null, "A new one isn't free");
+			give(friend(s, "Friend1"), Items.EMERALD, 8);
+			String no = Peek.bedUpgrade("Friend1", "bed");
+			check(no == null && Peek.hasBed(team) && Peek.arena().getBlockState(laid).getBlock() instanceof BedBlock, "Eight emeralds bring it back: " + no);
+			go(by, laid.above(2));
+			by.gameMode.destroyBlock(laid);
+			give(friend(s, "Friend1"), Items.EMERALD, 8);
+			check(!Peek.hasBed(team) && Peek.bedUpgrade("Friend1", "bed") != null, "but only once");
+			// Trading islands
+			int host = Peek.bedTeam("Player0"), third = Peek.bedTeam("Friend3");
+			BlockPos was = Peek.bedAt(host), forge = Peek.forgeAt(host);
+			go(host(s), was.above(1));
+			var color = Peek.arena().getBlockState(was).getBlock();
+			Peek.bedSwap();
+			BlockPos now = Peek.bedAt(host);
+			check(!now.equals(was) && Peek.arena().getBlockState(now).is(color) && Peek.hasBed(host), "The bed moved along: " + was + " to " + now);
+			check(host(s).blockPosition().distSqr(now) < 300, "and so did its owner: " + host(s).blockPosition());
+			check(Peek.bedForge(forge) != host && Peek.bedForge(Peek.forgeAt(host)) == host, "Every forge works for whoever lives there");
+			check(Peek.hasBed(third) && Peek.arena().getBlockState(Peek.bedAt(third)).getBlock() instanceof BedBlock, "Everyone's bed that was there still is");
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("bed-swapped");
+		slay(server, "Friend2", "Friend1");
+		server.runOnServer(s -> respawn(friend(s, "Friend2")));
+		until(server, s -> Peek.isOut("Friend2"), 60);
+		server.runOnServer(s -> check(Peek.bedFinals("Friend1") == 1, "The last life was a final kill"));
+		action(server, "stop", null);
+		reset(server);
+	}
+
 	private static void use(ServerPlayer p, String key) {
 		Peek.bedReady(p);
 		p.setItemInHand(InteractionHand.MAIN_HAND, Peek.bedExtra(key));
