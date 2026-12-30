@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [quick, pairs, panel, tour]
+        tests: [soak11, soak12, soak13, soak14, soak15, soak16, soak17, soak18, soak19, soak20, soak21, soak22, soak23, soak24]
     defaults:
       run:
         working-directory: matchpoint
