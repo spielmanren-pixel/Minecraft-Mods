@@ -386,6 +386,87 @@ final class Disguise extends Play {
 		return how + (dared > 0 ? ", " + dared + (dared == 1 ? " dare" : " dares") : "");
 	}
 
+	/**
+	 * Hiders pick a place and a block that's already there, and only move when they're found. Seekers walk around, and
+	 * notice someone who moves sooner than someone who doesn't.
+	 */
+	@Override
+	boolean bot(Brain b) {
+		if (b.c.camp == Camp.HIDERS) hides(b);
+		else if (b.c.camp == Camp.SEEKERS && game.clock >= head()) seeks(b);
+		return true;
+	}
+
+	private void hides(Brain b) {
+		ServerPlayer seeker = game.fighters().stream().filter(o -> o.camp == Camp.SEEKERS).map(game::player).min(Comparator.comparingDouble(b::far)).orElse(null);
+		if (b.me.hurtTime > 0 && seeker != null) {
+			b.step = 5;
+			b.actAt = b.now + 100;
+		}
+		if (b.step == 5) {
+			// Found: run, and hide again somewhere else.
+			if (seeker != null) b.run(seeker.position());
+			if (b.now < b.actAt) return;
+			b.step = 0;
+			b.block = null;
+		}
+		if (b.step == 0) {
+			if (b.block == null) {
+				b.block = game.supplySpot(game.arenaLevel());
+				b.actAt = b.now + 240;
+			}
+			if (b.go(Vec3.atBottomCenterOf(b.block), 0.5) || b.now > b.actAt) {
+				b.step = 1;
+				b.actAt = b.now + 5 + b.random.nextInt(15);
+			}
+			return;
+		}
+		if (b.step == 1) {
+			if (b.now < b.actAt) return;
+			List<BlockPos> around = new java.util.ArrayList<>();
+			for (BlockPos pos : BlockPos.betweenClosed(b.me.blockPosition().offset(-3, -1, -3), b.me.blockPosition().offset(3, 2, 3))) if (looksRight(game.arenaLevel().getBlockState(pos))) around.add(pos.immutable());
+			// Something that stands on the ground is less odd than a piece of the ground.
+			List<BlockPos> better = around.stream().filter(p -> p.getY() >= b.me.getBlockY()).toList();
+			List<BlockPos> from = b.level > 0 && !better.isEmpty() ? better : around;
+			if (!from.isEmpty()) b.press(from.get(b.random.nextInt(from.size())), net.minecraft.core.Direction.UP);
+			b.step = 2;
+			b.actAt = b.now + 300 + b.random.nextInt(600);
+			return;
+		}
+		if (b.now < b.actAt) return;
+		b.actAt = b.now + 400 + b.random.nextInt(900);
+		if (seeker == null || b.far(seeker) > 9) b.use(0);
+	}
+
+	private void seeks(Brain b) {
+		if (b.now % 20 == b.name.length()) {
+			Contestant had = b.mark == null ? null : game.contestants.get(b.mark);
+			if (had == null || had.camp != Camp.HIDERS || !had.in()) b.mark = null;
+			for (Map.Entry<UUID, Prop> e : props.entrySet()) {
+				Contestant c = game.contestants.get(e.getKey());
+				ServerPlayer p = c == null ? null : game.player(c);
+				if (b.mark != null || p == null || c.camp != Camp.HIDERS || !Game.fighting(c, p) || b.far(p) > 16 || !b.me.hasLineOfSight(p)) continue;
+				boolean moves = e.getValue().still < 20;
+				int chance = moves ? 35 + b.level * 15 : b.far(p) < 8 ? new int[] {3, 7, 12, 20}[b.level] : 0;
+				if (b.random.nextInt(100) < chance) b.mark = e.getKey();
+			}
+		}
+		Contestant c = b.mark == null ? null : game.contestants.get(b.mark);
+		ServerPlayer p = c == null ? null : game.player(c);
+		Prop prop = c == null ? null : props.get(c.id);
+		if (p == null || prop == null) {
+			b.wander();
+			return;
+		}
+		Vec3 at = box(prop, p).getCenter();
+		b.go(at.add(0, -0.5, 0), 1.6);
+		if (b.far(p) > 5) return;
+		b.look(at);
+		if (b.now < b.actAt || !b.aims(12)) return;
+		b.actAt = b.now + 10 + (3 - b.level) * 4;
+		b.swing();
+	}
+
 	/** What someone looks like, for the tests. */
 	BlockState disguise(UUID id) {
 		return props.containsKey(id) ? props.get(id).as : null;

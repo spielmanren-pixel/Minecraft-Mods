@@ -281,7 +281,28 @@ final class BedShop extends ChestMenu {
 		draw();
 	}
 
-	/** For the tests: buys something by its name. */
+	/** Whether someone could buy this right now, and has a use for it. */
+	static boolean affords(BedWars war, ServerPlayer p, String key) {
+		Good g = GOODS.get(key);
+		Look l = look(war, p);
+		return g != null && g.have.apply(l) == null && Play.count(p, s -> s.is(g.coin.apply(l).item())) >= l.price(g.price.apply(l));
+	}
+
+	private static BedShop upgrades(BedWars war, ServerPlayer p) {
+		return new BedShop(0, p.getInventory(), new SimpleContainer(54), war, p, false);
+	}
+
+	/** Whether someone could buy this upgrade right now. */
+	static boolean improves(BedWars war, ServerPlayer p, String key) {
+		BedShop shop = upgrades(war, p);
+		return shop.full(key) == null && Play.count(p, s -> s.is(Coin.DIAMOND.item())) >= shop.cost(key);
+	}
+
+	static void improve(BedWars war, ServerPlayer p, String key) {
+		upgrades(war, p).upgrade(key);
+	}
+
+	/** Buys something by its name, for the bots and the tests. */
 	static String buy(BedWars war, ServerPlayer p, String key) {
 		Good g = GOODS.get(key);
 		if (g == null) return "There's no " + key;

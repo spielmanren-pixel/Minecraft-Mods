@@ -531,6 +531,33 @@ public class Menus {
 		return null;
 	}
 
+	/** For /mp bots: how many, how good, or both. */
+	String botsCommand(ServerPlayer player, String text) {
+		if (shared == null || !mayChange(player)) return ONLY_START;
+		Settings now = settingsOf(player);
+		int count = text.isBlank() ? now.bots > 0 ? 0 : 5 : now.bots;
+		Settings.BotSkill skill = now.botSkill;
+		for (String word : text.strip().toLowerCase(java.util.Locale.ROOT).split("\\s+")) {
+			if (word.isEmpty()) continue;
+			if (word.matches("[0-9]{1,3}")) count = Math.min(Bots.MOST, Integer.parseInt(word));
+			else if (word.equals("off") || word.equals("none")) count = 0;
+			else {
+				skill = java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s.name().toLowerCase(java.util.Locale.ROOT).startsWith(word)).findFirst().orElse(null);
+				if (skill == null) return "Type a number and easy, normal, hard, insane or mixed. Like /mp bots 5 hard.";
+				if (count == 0) count = 5;
+			}
+		}
+		int many = count;
+		Settings.BotSkill good = skill;
+		change(player, s -> {
+			s.bots = many;
+			s.botSkill = good;
+		});
+		player.sendSystemMessage(Component.literal(many == 0 ? "No bots in the next game." : many + (many == 1 ? " bot" : " bots") + " in the next game, " + (good == Settings.BotSkill.MIXED ? "some better than others" : "on " + good.label.toLowerCase(java.util.Locale.ROOT)) + ". ").withStyle(ChatFormatting.GREEN)
+			.append(many > 0 && mayStart(player) && !game.phase().running() ? game.mayControl(player) ? run("[Go!]", "/mp go") : button("[Go!]", "start", null) : Component.empty()));
+		return null;
+	}
+
 	private static Component run(String label, String command) {
 		return Component.literal(label).withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand(command)));
 	}

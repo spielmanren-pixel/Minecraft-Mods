@@ -106,6 +106,27 @@ abstract class Shoves extends Play {
 			return middle(Math.max(1, reach - 3));
 		}
 
+		/** Stays off the edge, and pushes whoever is closer to it. */
+		@Override
+		boolean bot(Brain b) {
+			Vec3 middle = Vec3.atBottomCenterOf(game.center);
+			var foe = b.foe();
+			double out = Math.hypot(b.me.getX() - middle.x, b.me.getZ() - middle.z), safe = reach - (goesAt > 0 ? 2.2 : 1.6) - b.level * 0.3;
+			if (foe == null) {
+				b.roam(middle, Math.max(1, reach - 3));
+				return true;
+			}
+			if (out < safe) {
+				b.fight(foe);
+				return true;
+			}
+			b.move(middle.subtract(b.me.position()), true);
+			b.look(Brain.middle(foe));
+			b.wield();
+			b.hit(foe);
+			return true;
+		}
+
 		private List<BlockPos> edge() {
 			List<BlockPos> edge = new ArrayList<>();
 			for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
@@ -239,6 +260,33 @@ abstract class Shoves extends Play {
 				powers.add(item);
 				game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.8f);
 			}
+		}
+
+		/** Gets the powers lying around, uses them when it counts, and stays away from the edge the easier it flies. */
+		@Override
+		boolean bot(Brain b) {
+			Vec3 middle = Vec3.atBottomCenterOf(game.center);
+			var foe = b.foe();
+			double far = foe == null ? 99 : b.far(foe), out = Math.hypot(b.me.getX() - middle.x, b.me.getZ() - middle.z);
+			if (percent(b.id) > 70 && b.find(s -> s.is(Items.GOLDEN_APPLE)) >= 0) b.use(b.find(s -> s.is(Items.GOLDEN_APPLE)));
+			if (far < 4 && b.level > 0 && b.find(s -> s.is(Items.SLIME_BALL)) >= 0) b.use(b.find(s -> s.is(Items.SLIME_BALL)));
+			ItemEntity near = powers.stream().filter(i -> i.isAlive() && b.far(i) < 12).min(java.util.Comparator.comparingDouble(b::far)).orElse(null);
+			if (near != null && far > 3.5) {
+				b.go(near.position().add(0, -1, 0), 0.3);
+				return true;
+			}
+			if (out > reach() - 4 && b.me.onGround() && (percent(b.id) > 50 || far > 5)) {
+				b.move(middle.subtract(b.me.position()), true);
+				b.swat();
+				return true;
+			}
+			if (foe == null) {
+				b.roam(middle, 8);
+				return true;
+			}
+			b.arms = s -> s.is(Items.BLAZE_ROD);
+			b.fight(foe);
+			return true;
 		}
 
 		@Override

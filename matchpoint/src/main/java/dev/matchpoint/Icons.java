@@ -26,6 +26,9 @@ public final class Icons {
 		options("iron_chestplate", "starterGear", "starterItems", "armsArmor", "autoArmor", "afterDying");
 		options("red_dye", "lives", "hearts", "healing", "healOnKill", "useHandicaps", "kingHearts", "juggernautHearts", "bossHealth", "showHealth", "heartbeat", "underdogHearts", "underdogMaxHearts", "naturalRegen");
 		options("golden_apple", "goldenHearts", "appleSeconds", "killItem", "killItems", "bountyItems");
+		options("armor_stand", "bots", "botsMakeRoom", "botsTogether");
+		options("target", "botSkill");
+		options("oak_sign", "botChat");
 		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "teamTitles", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagGround", "flagHome", "flagOutline", "boardTeams");
 		options("bookshelf", "matchMode", "winBy");
 		options("bundle", "passItOn");

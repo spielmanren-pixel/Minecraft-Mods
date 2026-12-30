@@ -197,13 +197,14 @@ final class Heroes {
 
 	/** Whether anyone still has to see the list for the first time. */
 	boolean undecided() {
-		return on() && game.settings.heroes == Settings.Heroes.CHOOSE && game.contestants.keySet().stream().anyMatch(id -> !picked.contains(id));
+		return on() && game.settings.heroes == Settings.Heroes.CHOOSE && game.contestants.keySet().stream().anyMatch(id -> !picked.contains(id) && !Bots.is(id));
 	}
 
 	/** Opens the list for whoever hasn't chosen yet, and says who the others are. */
 	void ask() {
 		if (!on()) return;
 		game.eachContestant((c, p) -> {
+			if (Bots.is(p)) return;
 			if (game.settings.heroes == Settings.Heroes.CHOOSE && !picked.contains(c.id)) show(p);
 			else introduce(p);
 		});

@@ -172,6 +172,7 @@ public final class Flyover {
 	void tick() {
 		age++;
 		for (ServerPlayer p : List.copyOf(level.getServer().getPlayerList().getPlayers())) {
+			if (Bots.is(p)) continue;
 			View view = views.get(p.getUUID());
 			if (view != null && (view.player != p || p.level() != level)) {
 				views.remove(p.getUUID());

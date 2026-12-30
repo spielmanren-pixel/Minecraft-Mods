@@ -80,7 +80,7 @@ final class Poll {
 	}
 
 	private java.util.stream.Stream<ServerPlayer> players() {
-		return List.copyOf(game.server.getPlayerList().getPlayers()).stream().filter(game::plays);
+		return List.copyOf(game.server.getPlayerList().getPlayers()).stream().filter(p -> game.plays(p) && !Bots.is(p));
 	}
 
 	void tick() {

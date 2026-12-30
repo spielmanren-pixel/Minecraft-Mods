@@ -1,0 +1,1314 @@
+package dev.matchpoint;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * What goes on in a bot's head, once every tick: where to go, who to fight, and what to do with its hands. It plays by
+ * the same rules as anyone: it has to turn to look at things, it reaches as far as everybody else, it only hits what's
+ * right in front of it, and it can miss. How well it does that depends on how good it is.
+ *
+ * <p>Every way to play tells its bots what to do with a few lines of its own, made of the things a bot can do here.
+ */
+final class Brain {
+	/** Degrees it turns in a tick, how far off it aims, how long it takes to swing again, and more, from easy to insane. */
+	private static final float[] TURN = {12, 19, 30, 50}, WOBBLE = {10, 5.5f, 2.4f, 0.8f}, LEAD = {0.35f, 0.7f, 0.95f, 1};
+	private static final int[] REACT = {9, 5, 2, 0}, CLICK = {7, 4, 2, 1}, SCATTER = {18, 9, 4, 1};
+	private static final float[] WAITS = {0.7f, 0.85f, 0.92f, 0.95f};
+
+	final Game game;
+	final Bots bots;
+	final UUID id;
+	final String name;
+	/** How good it is, from 0 to 3. */
+	int level;
+	final Random random = new Random();
+	ServerPlayer me;
+	Contestant c;
+	/** Ticks since it came. */
+	int now;
+	/** For whichever way to play it is to remember something in: a place, a player, a time. */
+	Vec3 spot;
+	BlockPos block;
+	UUID mark;
+	int until, step, actAt;
+	/** What it would rather hit with than its best weapon, for this tick. */
+	Predicate<ItemStack> arms;
+	/** Whether it takes the straightest way for this tick, with blocks where there's nothing to stand on. */
+	boolean eager;
+
+	// What it does this tick
+	private Vec3 heads, looks;
+	private boolean runs, jumps, sneaks;
+
+	// The way it's on
+	private List<Walk.Step> way = List.of();
+	private int next, wayAt = -1000, searchedAt = -1000;
+	private Vec3 wayTo;
+	private boolean wayWhole;
+	private Vec3 wasAt = Vec3.ZERO;
+	private int stuck, dodgeUntil;
+	/** How often it got stuck and how often it looked for a way, for the tests. */
+	int stucks, finds;
+	private Vec3 dodge = Vec3.ZERO;
+
+	// Fighting
+	private LivingEntity foe;
+	private int foeAt, strikeAt, turnAt, throwAt, powerAt, sawAt = -1000, eatAt, drinkAt, runUntil, blockUntil;
+	private double circles = 1;
+	private boolean ready;
+	private float offYaw, offPitch;
+	private int offAt;
+	private Vec3 off = Vec3.ZERO;
+	private BlockPos digs;
+	private float dug;
+
+	Brain(Game game, Bots bots, UUID id, String name, int level) {
+		this.game = game;
+		this.bots = bots;
+		this.id = id;
+		this.name = name;
+		this.level = level;
+	}
+
+	// Once every tick
+
+	void tick(ServerPlayer bot) {
+		if (bot != me) {
+			me = bot;
+			fresh();
+		}
+		now++;
+		heads = looks = null;
+		runs = jumps = sneaks = false;
+		arms = null;
+		eager = false;
+		c = game.contestants.get(id);
+		if (me.isDeadOrDying()) {
+			if (me.deathTime > 14) bots.revive(this);
+			return;
+		}
+		live();
+		move();
+	}
+
+	/** A new life, or a new round: nothing it had in mind counts any more. */
+	void fresh() {
+		way = List.of();
+		wayTo = null;
+		foe = null;
+		digs = null;
+		spot = null;
+		block = null;
+		mark = null;
+		until = step = stuck = actAt = 0;
+		dodgeUntil = runUntil = blockUntil = foeAt = strikeAt = 0;
+		sawAt = -1000;
+	}
+
+	private void live() {
+		if (me.isSpectator()) {
+			hover();
+			return;
+		}
+		if (me.isInWater() || me.isInLava()) jumps = true;
+		if (game.handsTied(me)) {
+			if (game.phase() == Phase.COUNTDOWN) glance();
+			return;
+		}
+		switch (game.phase()) {
+			case FIGHT -> {
+				if (c != null && Game.fighting(c, me)) play();
+			}
+			case LOBBY -> lobby();
+			case ENDED -> rest();
+			default -> glance();
+		}
+	}
+
+	private void play() {
+		// Whoever moves on a red light is out of luck, so nobody does.
+		if (game.twists.redLight() && (level > 0 || random.nextInt(80) > 0)) {
+			if (foe != null && foe.isAlive()) looks = foe.getEyePosition();
+			if (foe != null) hit(foe);
+			return;
+		}
+		if (saves()) return;
+		if (game.pit.has(id)) {
+			ServerPlayer other = game.pit.against(id);
+			if (other != null) fight(other);
+			return;
+		}
+		if (now % 10 == 0) dress();
+		boolean own = game.play != null ? game.play.bot(this) : game.goals.bot(this);
+		if (!own) brawl();
+	}
+
+	// What it can do: fighting
+
+	/** The usual: find someone, fight them, take what's useful, and look after itself. */
+	void brawl() {
+		LivingEntity who = foe();
+		if (flees(who)) return;
+		if (takes(who)) return;
+		if (who == null) {
+			if (!mend()) wander();
+			return;
+		}
+		fight(who);
+	}
+
+	/** Whoever it's after, picked again every now and then. Null when there's nobody. */
+	LivingEntity foe() {
+		if (now >= foeAt || foe == null || !foe.isAlive() || foe instanceof ServerPlayer p && !fair(p)) {
+			foeAt = now + 7 + random.nextInt(8);
+			foe = pick();
+		}
+		return foe;
+	}
+
+	/** Goes after this one from now on. */
+	void after(LivingEntity who) {
+		foe = who;
+		foeAt = now + 20;
+	}
+
+	LivingEntity mind() {
+		return foe;
+	}
+
+	/** Someone to fight: against it, in the round, and not hidden. */
+	boolean fair(ServerPlayer p) {
+		Contestant o = game.contestants.get(p.getUUID());
+		return o != null && c != null && o != c && c.against(o) && Game.fighting(o, p) && p.level() == me.level() && !game.pit.has(o.id) && (!p.isInvisible() || me.distanceToSqr(p) < 25);
+	}
+
+	private ServerPlayer pick() {
+		ServerPlayer best = null;
+		double least = Double.MAX_VALUE;
+		for (Contestant o : game.contestants.values()) {
+			ServerPlayer p = game.player(o);
+			if (p == null || !fair(p)) continue;
+			double far = me.distanceTo(p), worth = far + bots.after(o.id, this) * 5 + p.getHealth() * 0.25;
+			if (p == foe) worth -= 5;
+			if (c.hurtBy.containsKey(o.id) && game.clock - c.hurtBy.get(o.id) < 100) worth -= 9;
+			if (far < 40 && !me.hasLineOfSight(p)) worth += 9;
+			if (game.clock < o.safeUntil) worth += 12;
+			// The easy ones leave people alone a bit more than each other.
+			if (level == 0 && !(p instanceof Bot)) worth += 8;
+			if (worth < least) {
+				least = worth;
+				best = p;
+			}
+		}
+		return best;
+	}
+
+	float health() {
+		return me.getHealth() / Math.max(1, me.getMaxHealth());
+	}
+
+	double far(Entity who) {
+		return me.distanceTo(who);
+	}
+
+	/** Goes after someone and fights them, with whatever is best for how far away they are. */
+	void fight(LivingEntity who) {
+		foe = who;
+		foeAt = Math.max(foeAt, now + 1);
+		// Something big is closer than its middle.
+		double far = me.distanceTo(who) - Math.max(0, who.getBbWidth() / 2 - 0.35);
+		boolean sees = me.hasLineOfSight(who);
+		if (sees) sawAt = now;
+		if (far > 5 && mend()) {
+			looks = who.getEyePosition();
+			if (far < 16) move(away(who.position()), false);
+			return;
+		}
+		if (powers(who, far, sees)) return;
+		if (shoots(who, far, sees)) return;
+		if (me.isUsingItem() && me.getUsedItemHand() == InteractionHand.MAIN_HAND && !eating()) me.stopUsingItem();
+		wield();
+		if (far > reach() + 0.6 || !sees) {
+			chase(who, far);
+			if (far < 5) looks = middle(who);
+		} else {
+			looks = middle(who);
+			circle(who, far);
+		}
+		hit(who);
+	}
+
+	double reach() {
+		return me.entityInteractionRange();
+	}
+
+	static Vec3 middle(LivingEntity who) {
+		return who.position().add(0, who.getBbHeight() * 0.72, 0);
+	}
+
+	private void chase(LivingEntity who, double far) {
+		Vec3 to = who.position();
+		// Someone in the air comes down somewhere.
+		if (!who.onGround() && far > 4) {
+			BlockPos under = new Walk(me.level()).ground(who.blockPosition(), 0, 8);
+			if (under != null) to = Vec3.atBottomCenterOf(under);
+		}
+		go(to, 1.2);
+	}
+
+	/** Close by: in and out, and around them. */
+	private void circle(LivingEntity who, double far) {
+		Vec3 to = flat(who.position().subtract(me.position()));
+		if (now >= turnAt) {
+			circles = random.nextInt(4) == 0 ? 0 : random.nextBoolean() ? 1 : -1;
+			turnAt = now + 8 + random.nextInt(22);
+		}
+		double wants = reach() - (level > 1 ? 0.35 : 0.8), in = far > wants ? 1 : far < 1.3 ? level > 0 ? -0.6 : 0 : far < wants - 0.7 && level > 1 ? -0.25 : 0.35;
+		Vec3 side = new Vec3(-to.z, 0, to.x).scale(circles * (level == 0 ? 0.3 : 0.85));
+		// Letting go of the run for a moment makes the next hit push them away again.
+		move(to.scale(in).add(side), in > 0.9 && now >= runUntil);
+		// A hit on the way down counts for more.
+		if (level > 1 && me.onGround() && !game.combat.on() && me.getAttackStrengthScale(0) > 0.55f && far < reach() && random.nextInt(level == 3 ? 3 : 6) == 0 && headroom()) jumps = true;
+		else if (level > 0 && me.onGround() && game.combat.on() && random.nextInt(14) == 0 && headroom()) jumps = true;
+		guard(who, far);
+	}
+
+	private boolean headroom() {
+		return me.level().getBlockState(BlockPos.containing(me.getX(), me.getY() + me.getBbHeight() + 0.6, me.getZ())).getCollisionShape(me.level(), me.blockPosition()).isEmpty();
+	}
+
+	/** The better ones hold up a shield while their arm rests. */
+	private void guard(LivingEntity who, double far) {
+		if (level < 2 || !me.getOffhandItem().is(Items.SHIELD) || me.getCooldowns().isOnCooldown(me.getOffhandItem())) return;
+		boolean aimed = who.isUsingItem() && who.getUseItem().is(Items.BOW), rests = me.getAttackStrengthScale(0) < 0.6f && far < 4;
+		if (me.isUsingItem()) {
+			if (now > blockUntil || !aimed && !rests) me.releaseUsingItem();
+		} else if ((aimed || rests && random.nextInt(level == 3 ? 2 : 5) == 0) && me.hurtTime == 0) {
+			blockUntil = now + 14;
+			me.gameMode.useItem(me, me.level(), me.getOffhandItem(), InteractionHand.OFF_HAND);
+		}
+	}
+
+	/** Hits them if they're right in front of it, close enough, and it's time. */
+	boolean hit(LivingEntity who) {
+		if (me.isUsingItem() || !who.isAlive()) return false;
+		double far = reach();
+		if (me.distanceTo(who) > far + 2 + who.getBbWidth() / 2) return false;
+		Vec3 eye = me.getEyePosition(), to = eye.add(me.getLookAngle().scale(far));
+		if (!who.getBoundingBox().contains(eye)) {
+			Optional<Vec3> at = who.getBoundingBox().inflate(0.12).clip(eye, to);
+			if (at.isEmpty() || !clear(eye, at.get())) return false;
+		}
+		boolean clicks = game.combat.on() || me.getAttackStrengthScale(0) >= 1 && game.settings.noCooldown;
+		if (!clicks) {
+			if (me.getAttackStrengthScale(0) < WAITS[level]) {
+				ready = false;
+				return false;
+			}
+			if (!ready) {
+				ready = true;
+				strikeAt = Math.max(strikeAt, now + (REACT[level] == 0 ? 0 : random.nextInt(REACT[level] + 1)));
+			}
+			// Already in the air: the best moment is on the way down.
+			if (level > 1 && !me.onGround() && me.getDeltaMovement().y > 0 && !me.isInWater()) return false;
+		}
+		if (now < strikeAt) return false;
+		strikeAt = now + (clicks ? CLICK[level] + random.nextInt(3) : 1);
+		ready = false;
+		strike(who);
+		runUntil = now + (level > 1 ? 3 : 0);
+		return true;
+	}
+
+	void strike(Entity who) {
+		me.resetLastActionTime();
+		me.attack(who);
+		swing();
+	}
+
+	void swing() {
+		Flair.swing(me);
+		game.onSwing(me);
+	}
+
+	private boolean clear(Vec3 from, Vec3 to) {
+		return me.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, me)).getType() == HitResult.Type.MISS;
+	}
+
+	/** Hits whoever comes too close while it's busy with something else. */
+	void swat() {
+		LivingEntity who = foe();
+		if (who == null || me.distanceTo(who) > reach() + 0.6 || !me.hasLineOfSight(who)) return;
+		wield();
+		looks = middle(who);
+		hit(who);
+	}
+
+	/** Shoots at someone if it has something to shoot with. True while it's busy with that. */
+	boolean shoot(LivingEntity who) {
+		boolean sees = me.hasLineOfSight(who);
+		if (sees) sawAt = now;
+		return shoots(who, me.distanceTo(who), sees);
+	}
+
+	/** Takes or keeps a place: gets there, and fights whoever comes close. */
+	void guard(Vec3 at, double reach) {
+		LivingEntity who = foe();
+		double there = Math.hypot(at.x - me.getX(), at.z - me.getZ());
+		if (who != null && me.distanceTo(who) < 7 && there < reach + 8 && me.hasLineOfSight(who)) {
+			fight(who);
+			return;
+		}
+		if (there > reach * 0.7 || Math.abs(at.y - me.getY()) > 4) {
+			go(at, reach * 0.5);
+			return;
+		}
+		if (mend()) return;
+		if (who != null && shoot(who)) return;
+		if (who != null && me.hasLineOfSight(who)) looks = middle(who);
+		else glance();
+	}
+
+	/** Goes this way whatever is there. */
+	void steer(Vec3 where, boolean fast) {
+		heads = flat(where);
+		runs = fast;
+	}
+
+	/** Walks around near a spot. */
+	void roam(Vec3 middle, double reach) {
+		if (spot == null || now >= until) {
+			until = now + 60 + random.nextInt(100);
+			Walk walk = walk();
+			for (int i = 0; i < 6; i++) {
+				double turn = random.nextDouble() * Math.PI * 2, out = Math.sqrt(random.nextDouble()) * reach;
+				BlockPos at = walk.ground(BlockPos.containing(middle.x + Math.cos(turn) * out, me.getY(), middle.z + Math.sin(turn) * out), 3, 4);
+				if (at == null) continue;
+				spot = Vec3.atBottomCenterOf(at);
+				break;
+			}
+			if (spot == null) return;
+		}
+		if (go(spot, 1)) until = Math.min(until, now + random.nextInt(25));
+	}
+
+	/** Its hero's powers, when there's someone to use them on. */
+	private boolean powers(LivingEntity who, double far, boolean sees) {
+		if (!game.heroes.on() || now < powerAt || !sees || far > 14) return false;
+		powerAt = now + 30 + random.nextInt(level == 0 ? 160 : 60);
+		looks = middle(who);
+		boolean big = random.nextInt(3) == 0;
+		me.setShiftKeyDown(big);
+		game.heroes.use(me);
+		me.setShiftKeyDown(false);
+		return false;
+	}
+
+	/** Bows, crossbows, tridents and things to throw. True while it's busy with that. */
+	private boolean shoots(LivingEntity who, double far, boolean sees) {
+		ItemStack held = me.getMainHandItem();
+		boolean drawing = me.isUsingItem() && me.getUsedItemHand() == InteractionHand.MAIN_HAND && (held.is(Items.BOW) || held.is(Items.CROSSBOW) || held.is(Items.TRIDENT));
+		if (!drawing) {
+			boolean close = weapon() >= 0;
+			if (!sees || far < (close ? 7 : 2.5) || far > 48 || me.isUsingItem()) return false;
+			int slot = held.is(Items.CROSSBOW) && CrossbowItem.isCharged(held) ? me.getInventory().getSelectedSlot() : gun();
+			if (slot < 0) return throwsAt(who, far);
+			hold(slot);
+			held = me.getMainHandItem();
+			off = scatter(far);
+			if (!(held.is(Items.CROSSBOW) && CrossbowItem.isCharged(held))) me.gameMode.useItem(me, me.level(), held, InteractionHand.MAIN_HAND);
+		}
+		double speed = held.is(Items.TRIDENT) ? 2.5 : held.is(Items.CROSSBOW) ? 3.15 : 3;
+		looks = lead(who, speed, 0.05).add(off);
+		// Never standing still for it.
+		if (now >= turnAt) {
+			circles = random.nextBoolean() ? 1 : -1;
+			turnAt = now + 12 + random.nextInt(20);
+		}
+		Vec3 to = flat(who.position().subtract(me.position()));
+		if (level > 0) move(new Vec3(-to.z, 0, to.x).scale(circles).add(to.scale(far > 26 ? 0.8 : far < 9 ? -0.8 : 0)), false);
+		if (held.is(Items.CROSSBOW)) {
+			if (CrossbowItem.isCharged(held)) {
+				if (me.isUsingItem()) me.releaseUsingItem();
+				else if (aims(6)) me.gameMode.useItem(me, me.level(), held, InteractionHand.MAIN_HAND);
+			} else if (me.getTicksUsingItem() > 26) me.releaseUsingItem();
+			return true;
+		}
+		int full = held.is(Items.TRIDENT) ? 12 : far < 12 ? 14 : 21;
+		if (me.getTicksUsingItem() < full) return true;
+		if (!sees && now - sawAt > 25) {
+			me.stopUsingItem();
+			return false;
+		}
+		if (sees && aims(5) || me.getTicksUsingItem() > full + 25) me.releaseUsingItem();
+		return true;
+	}
+
+	/** Something in the hand that flies when it's used. */
+	private boolean throwsAt(LivingEntity who, double far) {
+		if (now < throwAt || far > 22) return false;
+		int slot = find(s -> s.is(Items.SNOWBALL) || s.is(Items.EGG) || s.is(Items.WIND_CHARGE) || bad(s));
+		if (slot < 0) return false;
+		hold(slot);
+		ItemStack held = me.getMainHandItem();
+		boolean potion = bad(held);
+		if (potion && far > 10) return false;
+		looks = lead(who, potion ? 0.6 : 1.5, held.is(Items.WIND_CHARGE) ? 0 : potion ? 0.05 : 0.03);
+		if (far > 9) chase(who, far);
+		if (!aims(9)) return true;
+		me.gameMode.useItem(me, me.level(), held, InteractionHand.MAIN_HAND);
+		throwAt = now + (potion ? 60 : 9 + level(12, 8, 4, 1) + random.nextInt(8));
+		return true;
+	}
+
+	/** Throws or shoots whatever is in this slot at someone, once it's aimed. For the games that are all about that. */
+	boolean fling(int slot, LivingEntity who, double speed, double fall) {
+		hold(slot);
+		looks = lead(who, speed, fall).add(off);
+		if (now < throwAt || !aims(level(7, 5, 4, 3))) return false;
+		me.gameMode.useItem(me, me.level(), me.getMainHandItem(), InteractionHand.MAIN_HAND);
+		off = scatter(me.distanceTo(who));
+		throwAt = now + level(16, 10, 6, 3) + random.nextInt(6);
+		return true;
+	}
+
+	private int level(int easy, int normal, int hard, int insane) {
+		return level == 0 ? easy : level == 1 ? normal : level == 2 ? hard : insane;
+	}
+
+	/** How far off this shot will be. */
+	private Vec3 scatter(double far) {
+		double by = far * SCATTER[level] / 100.0;
+		return new Vec3(random.nextGaussian() * by * 0.6, random.nextGaussian() * by * 0.4, random.nextGaussian() * by * 0.6);
+	}
+
+	/** Where to look to hit someone with something that flies this fast and falls this much. */
+	private Vec3 lead(LivingEntity who, double speed, double fall) {
+		Vec3 at = who.position().add(0, who.getBbHeight() * 0.6, 0), goes = who instanceof ServerPlayer p ? bots.pace(p) : who.getDeltaMovement();
+		double time = at.distanceTo(me.getEyePosition()) / speed * 1.04;
+		at = at.add(goes.multiply(1, 0.25, 1).scale(time * LEAD[level]));
+		return at.add(0, 0.5 * fall * time * time, 0);
+	}
+
+	/** Whether it already looks where it wants to, give or take this many degrees. */
+	boolean aims(double most) {
+		if (looks == null) return true;
+		Vec3 to = looks.subtract(me.getEyePosition());
+		return to.lengthSqr() < 0.01 || Math.toDegrees(Math.acos(Math.clamp(to.normalize().dot(me.getLookAngle()), -1, 1))) < most;
+	}
+
+	void look(Vec3 at) {
+		looks = at;
+	}
+
+	// Looking after itself
+
+	/** Runs when it's going badly and there's something to eat. Gives back whether that keeps it busy. */
+	private boolean flees(LivingEntity who) {
+		if (now < runUntil && who != null) return false;
+		if (level == 0 || who == null || health() > 0.32f || cure() < 0) return false;
+		double far = me.distanceTo(who);
+		if (far > 5 && mend()) {
+			looks = who.getEyePosition();
+			move(away(who.position()), false);
+			return true;
+		}
+		if (far > 11) return false;
+		run(who.position());
+		return true;
+	}
+
+	/** Gets away from a spot, without running into a corner or off an edge. */
+	void run(Vec3 from) {
+		if (spot == null || now >= until || flat(spot.subtract(me.position())).lengthSqr() < 0.001 || me.position().distanceToSqr(spot) < 4) {
+			until = now + 40;
+			spot = farthest(from, 13);
+		}
+		go(spot, 1.5);
+	}
+
+	/** Somewhere to stand about this far away, as far as possible from a spot and not at the very edge. */
+	Vec3 farthest(Vec3 from, double reach) {
+		Walk walk = walk();
+		Vec3 best = me.position();
+		double most = -1e9;
+		for (int i = 0; i < 12; i++) {
+			double turn = Math.PI * i / 6 + random.nextDouble() * 0.4, out = reach * (0.6 + random.nextDouble() * 0.5);
+			BlockPos at = walk.ground(BlockPos.containing(me.getX() + Math.cos(turn) * out, me.getY(), me.getZ() + Math.sin(turn) * out), 4, 5);
+			if (at == null) continue;
+			double worth = Math.sqrt(at.distToCenterSqr(from)) - Math.max(0, Math.sqrt(at.distSqr(game.center)) - game.reach() * 0.75) * 1.5;
+			if (worth > most) {
+				most = worth;
+				best = Vec3.atBottomCenterOf(at);
+			}
+		}
+		return best;
+	}
+
+	private boolean eating() {
+		return me.isUsingItem() && (me.getUseItem().has(DataComponents.FOOD) || me.getUseItem().is(Items.POTION));
+	}
+
+	/** Eats or drinks something when that helps. True while it does. */
+	boolean mend() {
+		if (eating()) return true;
+		if (now < eatAt || me.isUsingItem()) return false;
+		int slot = health() < 0.75f ? cure() : -1;
+		if (slot < 0 && (me.getFoodData().getFoodLevel() < 14 || health() < 0.8f && me.getFoodData().needsFood())) slot = find(s -> s.has(DataComponents.FOOD) && !s.is(Items.GOLDEN_APPLE) && !s.is(Items.ENCHANTED_GOLDEN_APPLE) && !odd(s));
+		if (slot < 0 && now >= drinkAt) {
+			drinkAt = now + 200;
+			slot = find(s -> s.is(Items.POTION) && good(s) && !has(s));
+		}
+		if (slot < 0) return false;
+		hold(slot);
+		ItemStack held = me.getMainHandItem();
+		if (held.is(Items.SPLASH_POTION)) {
+			looks = me.position().add(0, -1, 0);
+			if (me.getXRot() > 70) {
+				me.gameMode.useItem(me, me.level(), held, InteractionHand.MAIN_HAND);
+				eatAt = now + 15;
+			}
+			return true;
+		}
+		me.gameMode.useItem(me, me.level(), held, InteractionHand.MAIN_HAND);
+		eatAt = now + (me.isUsingItem() ? 0 : 60);
+		return me.isUsingItem();
+	}
+
+	/** Something that heals, or -1. */
+	private int cure() {
+		int apple = find(s -> s.is(Items.GOLDEN_APPLE) || s.is(Items.ENCHANTED_GOLDEN_APPLE));
+		if (apple >= 0 && !me.getCooldowns().isOnCooldown(me.getInventory().getItem(apple))) return apple;
+		return find(s -> s.is(Items.SPLASH_POTION) && good(s));
+	}
+
+	private static boolean odd(ItemStack s) {
+		return s.is(Items.ROTTEN_FLESH) || s.is(Items.SPIDER_EYE) || s.is(Items.POISONOUS_POTATO) || s.is(Items.PUFFERFISH) || s.is(Items.CHORUS_FRUIT) || s.is(Items.CHICKEN) || s.is(Items.SUSPICIOUS_STEW);
+	}
+
+	private static boolean good(ItemStack potion) {
+		PotionContents inside = potion.get(DataComponents.POTION_CONTENTS);
+		if (inside == null) return false;
+		boolean any = false;
+		for (MobEffectInstance e : inside.getAllEffects()) {
+			if (!e.getEffect().value().isBeneficial()) return false;
+			any = true;
+		}
+		return any;
+	}
+
+	private static boolean bad(ItemStack potion) {
+		PotionContents inside = potion.is(Items.SPLASH_POTION) ? potion.get(DataComponents.POTION_CONTENTS) : null;
+		if (inside == null) return false;
+		for (MobEffectInstance e : inside.getAllEffects()) if (!e.getEffect().value().isBeneficial()) return true;
+		return false;
+	}
+
+	private boolean has(ItemStack potion) {
+		for (MobEffectInstance e : potion.get(DataComponents.POTION_CONTENTS).getAllEffects()) if (!me.hasEffect(e.getEffect())) return false;
+		return true;
+	}
+
+	/** Falling into nothing: whatever it has to get back is worth a try. */
+	private boolean saves() {
+		if (me.onGround() || me.getDeltaMovement().y > -0.35 || me.isInWater() || me.getAbilities().flying || me.isFallFlying()) return false;
+		if (next < way.size() && way.get(next).by() == Walk.By.LEAP && me.getY() > way.get(next).feet() - 0.6) return false;
+		for (int d = 0; d < 14; d++) if (solid(me.getX(), me.getY() - d - 0.5, me.getZ())) return false;
+		if (level > 0 && me.getAbilities().mayfly && !me.getAbilities().flying) {
+			me.getAbilities().flying = true;
+			return false;
+		}
+		BlockPos near = null;
+		double least = 900;
+		Walk walk = new Walk(me.level());
+		for (int i = 0; i < 16; i++) {
+			double turn = Math.PI * i / 8, out = 2 + (i % 4) * 3;
+			BlockPos at = walk.ground(BlockPos.containing(me.getX() + Math.cos(turn) * out, me.getY() + 3, me.getZ() + Math.sin(turn) * out), 6, 8);
+			if (at != null && at.distToCenterSqr(me.position()) < least) {
+				least = at.distToCenterSqr(me.position());
+				near = at;
+			}
+		}
+		if (near == null) return false;
+		Vec3 to = Vec3.atBottomCenterOf(near);
+		heads = flat(to.subtract(me.position()));
+		int rocket = find(s -> s.is(Items.FIREWORK_ROCKET) && Goals.marked(s, "tool"));
+		if (rocket >= 0 && level > 0) use(rocket);
+		int pearl = find(s -> s.is(Items.ENDER_PEARL));
+		if (level < 2 || pearl < 0 || me.isUsingItem() || now < throwAt) return true;
+		throwAt = now + 40;
+		hold(pearl);
+		double far = to.distanceTo(me.position());
+		looks = to.add(0, 1 + far * 0.12, 0);
+		face(looks, 90);
+		me.gameMode.useItem(me, me.level(), me.getMainHandItem(), InteractionHand.MAIN_HAND);
+		return true;
+	}
+
+	// Things
+
+	Inventory bag() {
+		return me.getInventory();
+	}
+
+	/** The first slot with something like this, the hotbar first, or -1. */
+	int find(Predicate<ItemStack> what) {
+		for (int i = 0; i < 36; i++) {
+			ItemStack s = bag().getItem(i);
+			if (!s.isEmpty() && what.test(s)) return i;
+		}
+		return -1;
+	}
+
+	/** Takes what's in this slot in its hand. */
+	void hold(int slot) {
+		if (slot < 0) return;
+		if (slot >= 9) {
+			int to = bag().getSelectedSlot();
+			for (int i = 0; i < 9; i++) if (bag().getItem(i).isEmpty()) {
+				to = i;
+				break;
+			}
+			ItemStack was = bag().getItem(to);
+			bag().setItem(to, bag().getItem(slot));
+			bag().setItem(slot, was);
+			slot = to;
+		}
+		if (bag().getSelectedSlot() == slot) return;
+		if (me.isUsingItem() && me.getUsedItemHand() == InteractionHand.MAIN_HAND) me.stopUsingItem();
+		bag().setSelectedSlot(slot);
+	}
+
+	/** Uses what's in its hand, or in this slot, once. */
+	void use(int slot) {
+		if (slot < 0 || me.isUsingItem()) return;
+		hold(slot);
+		me.gameMode.useItem(me, me.level(), me.getMainHandItem(), InteractionHand.MAIN_HAND);
+	}
+
+	/** How hard something hits up close. Not exact, but it always knows which of two is better. */
+	static double might(ItemStack s) {
+		if (s.isEmpty()) return 0;
+		String id = Recaps.itemId(s);
+		double tier = tier(id);
+		if (id.endsWith("_sword")) return 4 + tier;
+		if (id.endsWith("_axe")) return 3.4 + tier;
+		return switch (id) {
+			case "mace" -> 6;
+			case "trident" -> 5.5;
+			default -> id.endsWith("_spear") ? 3 + tier : id.endsWith("_pickaxe") || id.endsWith("_shovel") ? 1.5 + tier * 0.5 : id.equals("stick") || id.endsWith("_rod") ? 0.5 : 0;
+		};
+	}
+
+	private static double tier(String id) {
+		return id.startsWith("netherite") ? 4 : id.startsWith("diamond") ? 3 : id.startsWith("iron") ? 2 : id.startsWith("stone") || id.startsWith("copper") || id.startsWith("chainmail") ? 1 : id.startsWith("golden") || id.startsWith("wooden") ? 0.2 : 0;
+	}
+
+	/** Its best weapon for up close, or -1. */
+	private int weapon() {
+		int best = -1;
+		double most = 0;
+		for (int i = 0; i < 36; i++) {
+			double might = might(bag().getItem(i));
+			if (might > most) {
+				most = might;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	void wield() {
+		int rather = arms == null ? -1 : find(arms);
+		if (rather >= 0) {
+			hold(rather);
+			return;
+		}
+		int best = weapon();
+		if (best >= 0 && might(me.getMainHandItem()) < might(bag().getItem(best))) hold(best);
+	}
+
+	/** Something that shoots, with what it needs to shoot. */
+	private int gun() {
+		boolean arrows = find(s -> s.is(Items.ARROW) || s.is(Items.SPECTRAL_ARROW) || s.is(Items.TIPPED_ARROW)) >= 0 || me.getOffhandItem().is(Items.ARROW);
+		return find(s -> arrows && (s.is(Items.BOW) || s.is(Items.CROSSBOW)) || s.is(Items.CROSSBOW) && CrossbowItem.isCharged(s) || s.is(Items.TRIDENT) && s.getCount() > 0 && weapon() != slotOf(s));
+	}
+
+	private int slotOf(ItemStack s) {
+		for (int i = 0; i < 36; i++) if (bag().getItem(i) == s) return i;
+		return -1;
+	}
+
+	private static double plate(ItemStack s) {
+		String id = s.isEmpty() ? "" : Recaps.itemId(s);
+		return id.endsWith("_helmet") || id.endsWith("_chestplate") || id.endsWith("_leggings") || id.endsWith("_boots") ? 1 + (id.startsWith("golden") ? 0.8 : tier(id)) : 0;
+	}
+
+	/** Puts on what's better than what it wears, and keeps something useful in the other hand. */
+	private void dress() {
+		if (game.settings.goal.ownGear()) return;
+		for (int i = 0; i < 36; i++) {
+			ItemStack s = bag().getItem(i);
+			double plate = plate(s);
+			if (plate == 0) continue;
+			var slot = s.get(DataComponents.EQUIPPABLE).slot();
+			ItemStack worn = me.getItemBySlot(slot);
+			if (Goals.isPartOfGoal(worn) || !worn.isEmpty() && plate(worn) >= plate) continue;
+			me.setItemSlot(slot, s.copy());
+			bag().setItem(i, worn.copy());
+			return;
+		}
+		if (me.isUsingItem() || !me.getOffhandItem().isEmpty() && (me.getOffhandItem().is(Items.SHIELD) || me.getOffhandItem().is(Items.TOTEM_OF_UNDYING))) return;
+		int other = find(s -> s.is(Items.TOTEM_OF_UNDYING));
+		if (other < 0) other = find(s -> s.is(Items.SHIELD));
+		if (other < 0) return;
+		ItemStack was = me.getOffhandItem().copy();
+		me.setItemInHand(InteractionHand.OFF_HAND, bag().getItem(other).copy());
+		bag().setItem(other, was);
+	}
+
+	/** Whether it could use this more than what it has. */
+	boolean wants(ItemStack s) {
+		if (s.isEmpty()) return false;
+		if (might(s) > 1.5) {
+			int have = weapon();
+			return have < 0 || might(bag().getItem(have)) < might(s);
+		}
+		if (plate(s) > 0) return plate(me.getItemBySlot(s.get(DataComponents.EQUIPPABLE).slot())) < plate(s);
+		if (s.is(Items.GOLDEN_APPLE) || s.is(Items.ENCHANTED_GOLDEN_APPLE) || s.is(Items.TOTEM_OF_UNDYING) || s.is(Items.ENDER_PEARL)) return true;
+		if (s.is(Items.SHIELD)) return !me.getOffhandItem().is(Items.SHIELD);
+		if (s.is(Items.BOW) || s.is(Items.CROSSBOW)) return find(o -> o.is(s.getItem())) < 0;
+		if (s.is(Items.ARROW)) return find(o -> o.is(Items.ARROW) && o.getCount() > 20) < 0;
+		if (s.has(DataComponents.FOOD)) return !odd(s) && find(o -> o.has(DataComponents.FOOD) && o.getCount() > 4) < 0;
+		return s.is(Items.POTION) || s.is(Items.SPLASH_POTION) || s.is(Items.SNOWBALL) || s.getItem() instanceof BlockItem && builds() && blocks() < 24 && brick(s);
+	}
+
+	/** Chests to empty and things on the ground, as long as nobody is on its heels. */
+	private boolean takes(LivingEntity who) {
+		double danger = who == null ? 99 : me.distanceTo(who);
+		if (danger < 7) return false;
+		boolean armed = weapon() >= 0 && might(bag().getItem(weapon())) >= 5;
+		if (now % 12 == 0 || block == null && now % 4 == 0) {
+			Vec3 best = null;
+			block = null;
+			double near = Math.min(danger * 0.8, armed ? 12 : 40);
+			for (ItemEntity item : me.level().getEntitiesOfClass(ItemEntity.class, me.getBoundingBox().inflate(Math.min(near, 14), 4, Math.min(near, 14)))) {
+				double far = me.distanceTo(item);
+				if (far < near && !item.hasPickUpDelay() && wants(item.getItem())) {
+					near = far;
+					best = item.position();
+				}
+			}
+			for (BlockPos at : game.treasure.chests()) {
+				double far = Math.sqrt(at.distToCenterSqr(me.position()));
+				if (far < near && me.level().getBlockEntity(at) instanceof ChestBlockEntity chest && !chest.isEmpty() && holds(chest)) {
+					near = far;
+					best = Vec3.atBottomCenterOf(at);
+					block = at;
+				}
+			}
+			mark = null;
+			spot = best;
+			step = 0;
+		}
+		if (spot == null) return false;
+		if (block != null) return empties(block);
+		if (go(spot, 0.6)) spot = null;
+		return true;
+	}
+
+	private boolean holds(ChestBlockEntity chest) {
+		for (int i = 0; i < chest.getContainerSize(); i++) if (wants(chest.getItem(i))) return true;
+		return false;
+	}
+
+	/** Takes what it can use out of a chest, one thing at a time like anyone would. */
+	boolean empties(BlockPos at) {
+		if (!(me.level().getBlockEntity(at) instanceof ChestBlockEntity chest)) return false;
+		Vec3 middle = Vec3.atCenterOf(at);
+		if (!go(middle.add(0, -0.5, 0), 2.4)) return true;
+		looks = middle;
+		if (++step < 8 || step % level(9, 6, 4, 2) != 0) return true;
+		if (step == 8 || step == 9) me.level().playSound(null, at, net.minecraft.sounds.SoundEvents.CHEST_OPEN, net.minecraft.sounds.SoundSource.BLOCKS, 0.5f, 1);
+		for (int i = 0; i < chest.getContainerSize(); i++) {
+			ItemStack s = chest.getItem(i);
+			if (!wants(s)) continue;
+			ItemStack taken = s.copy();
+			chest.setItem(i, ItemStack.EMPTY);
+			if (!bag().add(taken)) me.drop(taken, false);
+			return true;
+		}
+		block = null;
+		return false;
+	}
+
+	// Building
+
+	/** Whether it may place and break things here. */
+	boolean builds() {
+		return me.getAbilities().mayBuild && !me.gameMode.getGameModeForPlayer().isBlockPlacingRestricted();
+	}
+
+	/** Something to stand on. */
+	private static boolean brick(ItemStack s) {
+		return s.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().isSolidRender() && !s.is(Items.TNT) && !s.has(DataComponents.FOOD);
+	}
+
+	int blocks() {
+		int count = 0;
+		for (int i = 0; i < 36; i++) if (brick(bag().getItem(i))) count += bag().getItem(i).getCount();
+		return count;
+	}
+
+	private boolean soft(BlockPos at) {
+		return me.level().getBlockState(at).canBeReplaced();
+	}
+
+	boolean solid(double x, double y, double z) {
+		BlockPos at = BlockPos.containing(x, y, z);
+		return !me.level().getBlockState(at).getCollisionShape(me.level(), at).isEmpty();
+	}
+
+	/** Puts a block there, against whatever is next to it. True once something is there. */
+	boolean lay(BlockPos at) {
+		if (!soft(at)) return true;
+		int slot = find(Brain::brick);
+		if (slot < 0 || now < strikeAt || me.isUsingItem()) return false;
+		return lay(at, slot);
+	}
+
+	boolean lay(BlockPos at, int slot) {
+		if (me.getEyePosition().distanceToSqr(Vec3.atCenterOf(at)) > 25) return false;
+		for (Direction side : new Direction[] {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP}) {
+			BlockPos by = at.relative(side);
+			if (soft(by)) continue;
+			hold(slot);
+			Vec3 touch = Vec3.atCenterOf(by).add(Vec3.atLowerCornerOf(side.getOpposite().getUnitVec3i()).scale(0.5));
+			looks = touch;
+			me.setShiftKeyDown(true);
+			var done = me.gameMode.useItemOn(me, me.level(), me.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(touch, side.getOpposite(), by, false));
+			strikeAt = now + level(9, 6, 4, 2);
+			if (done.consumesAction()) {
+				swing();
+				return true;
+			}
+			return false;
+		}
+		return false;
+	}
+
+	/** Uses what it holds on a block, or presses it. */
+	void press(BlockPos at, Direction side) {
+		Vec3 touch = Vec3.atCenterOf(at).add(Vec3.atLowerCornerOf(side.getUnitVec3i()).scale(0.5));
+		looks = touch;
+		me.gameMode.useItemOn(me, me.level(), me.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(touch, side, at, false));
+		swing();
+	}
+
+	/** Punches a block once, for the games where that already does something. */
+	void punch(BlockPos at) {
+		looks = Vec3.atCenterOf(at);
+		me.gameMode.handleBlockBreakAction(at, Action.START_DESTROY_BLOCK, Direction.UP, me.level().getMaxY(), -1);
+		me.gameMode.handleBlockBreakAction(at, Action.ABORT_DESTROY_BLOCK, Direction.UP, me.level().getMaxY(), -1);
+		swing();
+	}
+
+	/** Breaks a block, with the best tool it has. True while there's still something there. */
+	boolean mine(BlockPos at) {
+		ServerLevel level = me.level();
+		BlockState state = level.getBlockState(at);
+		if (state.isAir() || state.getDestroySpeed(level, at) < 0) {
+			digs = null;
+			return false;
+		}
+		looks = Vec3.atCenterOf(at);
+		if (me.getEyePosition().distanceToSqr(looks) > 26) return true;
+		int best = -1;
+		float fast = me.getMainHandItem().getDestroySpeed(state);
+		for (int i = 0; i < 36; i++) {
+			float speed = bag().getItem(i).getDestroySpeed(state);
+			if (speed > fast) {
+				fast = speed;
+				best = i;
+			}
+		}
+		if (best >= 0) hold(best);
+		if (!at.equals(digs)) {
+			if (digs != null) me.gameMode.handleBlockBreakAction(digs, Action.ABORT_DESTROY_BLOCK, Direction.UP, level.getMaxY(), -1);
+			if (!aims(40)) return true;
+			digs = at;
+			dug = 0;
+			me.gameMode.handleBlockBreakAction(at, Action.START_DESTROY_BLOCK, Direction.UP, level.getMaxY(), -1);
+			swing();
+			return !level.getBlockState(at).isAir();
+		}
+		dug += state.getDestroyProgress(me, level, at);
+		if (now % 5 == 0) swing();
+		if (dug < 1.05f) return true;
+		me.gameMode.handleBlockBreakAction(at, Action.STOP_DESTROY_BLOCK, Direction.UP, level.getMaxY(), -1);
+		digs = null;
+		return !level.getBlockState(at).isAir();
+	}
+
+	// Getting around
+
+	static Vec3 flat(Vec3 v) {
+		double length = Math.hypot(v.x, v.z);
+		return length < 0.001 ? Vec3.ZERO : new Vec3(v.x / length, 0, v.z / length);
+	}
+
+	Vec3 away(Vec3 from) {
+		return flat(me.position().subtract(from));
+	}
+
+	Walk walk() {
+		boolean builds = builds();
+		return new Walk(me.level()).lays(builds ? Math.min(blocks(), 64) : 0).digs(builds && (stuck > 1 || eager && stuck > 0)).tall(me.getBbHeight()).eager(eager && builds && blocks() > 0).keeps(at -> game.play != null && game.play.firm(at))
+			.drops((int) me.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) + (health() > 0.7f && stuck > 0 ? 3 : 0)).avoids(this::shuns);
+	}
+
+	private double shuns(BlockPos at) {
+		return (me.level().getWorldBorder().isWithinBounds(at) ? 0 : 60) + (game.play == null ? 0 : game.play.risk(at));
+	}
+
+	/** Walks to a spot. True once it's close enough. */
+	boolean go(Vec3 to, double close) {
+		Vec3 at = me.position();
+		double far = Math.hypot(to.x - at.x, to.z - at.z);
+		if (far <= close && Math.abs(to.y - at.y) < 2.3) {
+			way = List.of();
+			return true;
+		}
+		if (now < dodgeUntil) {
+			move(dodge, false);
+			if (me.onGround() && me.horizontalCollision) jumps = true;
+			return false;
+		}
+		boolean lost = next >= way.size(), moved = wayTo == null || wayTo.distanceTo(to) > Math.max(1, far * 0.2), old = now - wayAt > (wayWhole ? 90 : 30), strayed = !lost && strays();
+		if ((lost || moved || old || strayed) && now - searchedAt > (lost ? 5 : 8) && (me.onGround() || me.isInWater() || me.onClimbable()) && bots.maySearch()) {
+			searchedAt = now;
+			finds++;
+			Walk walk = walk();
+			List<Walk.Step> found = walk.find(at, to, close, far > 40 ? 1500 : 900);
+			way = walk.smooth(at, found);
+			next = 0;
+			wayAt = now;
+			wayTo = to;
+			wayWhole = walk.whole();
+		}
+		if (next < way.size()) follow();
+		else if (far < 6 && safe(flat(to.subtract(at)))) move(to.subtract(at), false);
+		unstick();
+		return false;
+	}
+
+	/** Whether the last way it looked for went all the way. */
+	boolean gets() {
+		return wayWhole;
+	}
+
+	private boolean strays() {
+		Walk.Step s = way.get(next);
+		Vec3 from = next == 0 ? me.position() : way.get(next - 1).spot(), to = s.spot(), at = me.position();
+		if (at.y < Math.min(from.y, to.y) - 1.6) return true;
+		double length = Math.hypot(to.x - from.x, to.z - from.z), along = length < 0.01 ? 0 : Math.clamp(((at.x - from.x) * (to.x - from.x) + (at.z - from.z) * (to.z - from.z)) / (length * length), 0, 1);
+		return Math.hypot(at.x - from.x - (to.x - from.x) * along, at.z - from.z - (to.z - from.z) * along) > 2.4;
+	}
+
+	private void follow() {
+		Vec3 at = me.position();
+		Walk.Step s = way.get(next);
+		Vec3 to = s.spot();
+		double far = Math.hypot(to.x - at.x, to.z - at.z);
+		boolean last = next == way.size() - 1;
+		if (far < (last || s.by() == Walk.By.LEAP ? 0.3 : 0.5) && Math.abs(at.y - to.y) < 0.9 && (s.by() != Walk.By.LAY || me.onGround()) && (s.by() != Walk.By.LEAP || me.onGround()) && (s.by() != Walk.By.PILE || at.y >= to.y - 0.1)) {
+			if (++next >= way.size()) return;
+			s = way.get(next);
+			to = s.spot();
+			far = Math.hypot(to.x - at.x, to.z - at.z);
+		}
+		Vec3 dir = flat(to.subtract(at));
+		boolean long_ = far > 2.5 || way.size() - next > 3;
+		switch (s.by()) {
+			case WALK, DROP -> {
+				heads = dir;
+				runs = long_ && s.by() == Walk.By.WALK;
+				if (me.horizontalCollision && me.onGround() && to.y > at.y + 0.1) jumps = true;
+			}
+			case JUMP -> {
+				heads = dir;
+				if (me.onGround() && to.y - at.y > 0.45 && far < 1.45) jumps = true;
+				if (me.onGround() && me.horizontalCollision) jumps = true;
+			}
+			case SWIM -> {
+				heads = dir;
+				jumps = to.y >= at.y - 0.4;
+			}
+			case CLIMB -> {
+				heads = far > 0.15 ? dir : null;
+				jumps = to.y > at.y;
+			}
+			case LEAP -> {
+				heads = far > 0.25 || me.onGround() ? dir : null;
+				runs = true;
+				if (me.onGround() && far > 1.1 && !solid(at.x + dir.x * 0.32, at.y - 0.4, at.z + dir.z * 0.32)) jumps = true;
+			}
+			case LAY -> {
+				BlockPos under = s.at().below();
+				if (soft(under)) {
+					// To the edge, crouching, and the next one goes in front.
+					sneaks = true;
+					heads = far > 0.85 ? dir : null;
+					looks = Vec3.atCenterOf(under);
+					if (far < 1.35 && me.onGround() && !lay(under) && blocks() == 0) way = List.of();
+				} else {
+					sneaks = way.size() - next > 1 && way.get(next + 1).by() == Walk.By.LAY;
+					heads = dir;
+				}
+			}
+			case PILE -> {
+				BlockPos under = s.at().below();
+				heads = far > 0.2 ? dir : null;
+				looks = Vec3.atCenterOf(under).add(0, -0.4, 0);
+				if (me.onGround()) jumps = far < 0.35;
+				if (at.y > to.y - 0.02 && soft(under)) {
+					strikeAt = 0;
+					if (!lay(under) && blocks() == 0) way = List.of();
+				}
+			}
+			case DIG -> {
+				boolean busy = false;
+				for (int h = 1; h >= 0 && !busy; h--) if (!me.level().getBlockState(s.at().above(h)).getCollisionShape(me.level(), s.at().above(h)).isEmpty()) busy = mine(s.at().above(h));
+				if (!busy) heads = dir;
+			}
+		}
+	}
+
+	/** When it wants to move and doesn't, it tries something else. */
+	private void unstick() {
+		if (now % 25 != 0) return;
+		boolean wants = heads != null || !way.isEmpty();
+		if (wants && me.position().distanceToSqr(wasAt) < 0.35) {
+			stuck++;
+			stucks++;
+			way = List.of();
+			wayTo = null;
+			double turn = random.nextDouble() * Math.PI * 2;
+			dodge = new Vec3(Math.cos(turn), 0, Math.sin(turn));
+			dodgeUntil = now + 8 + random.nextInt(8);
+			if (me.onGround()) jumps = true;
+		} else if (stuck > 0 && now % 100 == 0) stuck--;
+		wasAt = me.position();
+	}
+
+	/** Goes this way for now, unless there's nothing to stand on. */
+	void move(Vec3 where, boolean fast) {
+		Vec3 dir = flat(where);
+		if (dir == Vec3.ZERO) return;
+		if (me.onGround() && !safe(dir)) {
+			Vec3 found = null;
+			for (int i = 1; i <= 6 && found == null; i++) {
+				double turn = Math.toRadians((i + 1) / 2 * 45 * (i % 2 == 0 ? 1 : -1));
+				Vec3 other = new Vec3(dir.x * Math.cos(turn) - dir.z * Math.sin(turn), 0, dir.x * Math.sin(turn) + dir.z * Math.cos(turn));
+				if (safe(other)) found = other;
+			}
+			circles = -circles;
+			if (found == null) return;
+			dir = found;
+			fast = false;
+		}
+		heads = dir;
+		runs = fast;
+		if (me.onGround() && me.horizontalCollision && headroom()) jumps = true;
+	}
+
+	/** Whether there's a floor that way, and it isn't fire. */
+	boolean safe(Vec3 dir) {
+		double drift = Math.hypot(me.getDeltaMovement().x, me.getDeltaMovement().z);
+		for (double d = 0.5; d <= 1.2 + drift * 2; d += 0.6) if (!floor(me.getX() + dir.x * d, me.getZ() + dir.z * d)) return false;
+		return true;
+	}
+
+	private boolean floor(double x, double z) {
+		int y = (int) Math.floor(me.getY() + 0.01);
+		for (int d = -1; d <= 3; d++) {
+			BlockPos at = BlockPos.containing(x, y - d, z);
+			BlockState state = me.level().getBlockState(at);
+			if (state.getFluidState().is(FluidTags.LAVA) || state.is(net.minecraft.tags.BlockTags.FIRE)) return false;
+			if (state.getFluidState().is(FluidTags.WATER)) return true;
+			if (!state.getCollisionShape(me.level(), at).isEmpty()) return game.play == null || game.play.risk(at.above()) < 5;
+		}
+		return false;
+	}
+
+	void jump() {
+		jumps = true;
+	}
+
+	void sneak() {
+		sneaks = true;
+	}
+
+	/** From one place to the next, with nothing in mind. */
+	void wander() {
+		if (spot == null || now >= until) {
+			until = now + 200 + random.nextInt(200);
+			BlockPos at = game.supplySpot(me.level());
+			spot = at == null ? me.position() : Vec3.atBottomCenterOf(at);
+		}
+		if (go(spot, 2)) until = Math.min(until, now + random.nextInt(40));
+	}
+
+	// When there's nothing to play
+
+	private void glance() {
+		if (spot == null || now >= until) {
+			until = now + 20 + random.nextInt(50);
+			List<ServerPlayer> near = me.level().getPlayers(p -> p != me && p.distanceToSqr(me) < 1600);
+			spot = near.isEmpty() || random.nextInt(3) == 0 ? me.getEyePosition().add(random.nextGaussian() * 8, random.nextGaussian(), random.nextGaussian() * 8) : near.get(random.nextInt(near.size())).getEyePosition();
+		}
+		looks = spot;
+	}
+
+	/** Out of the round: it floats along with whoever is still in it. */
+	private void hover() {
+		if (now % 80 == 1 || spot == null) {
+			List<ServerPlayer> still = new ArrayList<>();
+			game.eachFighter((o, p) -> still.add(p));
+			ServerPlayer who = still.isEmpty() ? null : still.get(random.nextInt(still.size()));
+			mark = who == null ? null : who.getUUID();
+			double turn = random.nextDouble() * Math.PI * 2;
+			spot = new Vec3(Math.cos(turn) * 5, 2.5 + random.nextDouble() * 2, Math.sin(turn) * 5);
+		}
+		ServerPlayer who = mark == null ? null : game.server.getPlayerList().getPlayer(mark);
+		Vec3 at = who != null && who.level() == me.level() ? who.position() : Vec3.atBottomCenterOf(game.center), to = at.add(spot).subtract(me.position());
+		looks = at.add(0, 1, 0);
+		if (to.length() > 60) me.setPos(at.add(spot));
+		else if (to.length() > 0.3) me.setPos(me.position().add(to.scale(Math.min(0.12, 0.9 / to.length()))));
+		me.setDeltaMovement(Vec3.ZERO);
+	}
+
+	/** On the island between two games: a stroll, and a snowball now and then. */
+	private void lobby() {
+		if (game.night == null) return;
+		if (spot == null || now >= until) {
+			until = now + 80 + random.nextInt(160);
+			BlockPos island = game.night.island;
+			BlockPos at = walk().ground(island.offset(random.nextInt(21) - 10, 1, random.nextInt(21) - 10), 4, 5);
+			spot = Vec3.atBottomCenterOf(at == null ? island : at);
+		}
+		go(spot, 1.2);
+		snowballs(9);
+	}
+
+	private void snowballs(double most) {
+		int ball = find(s -> s.is(Items.SNOWBALL));
+		if (ball < 0 || now % 160 > 40 + level * 20) return;
+		ServerPlayer near = nearest(most);
+		if (near != null && me.hasLineOfSight(near)) fling(ball, near, 1.5, 0.03);
+	}
+
+	private ServerPlayer nearest(double most) {
+		ServerPlayer best = null;
+		for (ServerPlayer p : me.level().players()) {
+			double far = p == me || p.isSpectator() || !p.isAlive() ? 99 : me.distanceTo(p);
+			if (far < most) {
+				most = far;
+				best = p;
+			}
+		}
+		return best;
+	}
+
+	/** After a round: whoever won jumps for joy, and in the break everyone throws snowballs. */
+	private void rest() {
+		if (game.isBetweenRounds() && game.settings.breakSnow && game.settings.goal.arena == null && game.breakLeft() > 40) {
+			ServerPlayer who = nearest(18);
+			if (who != null) {
+				looks = lead(who, 1.5, 0.03).add(off);
+				move(new Vec3(-flat(who.position().subtract(me.position())).z, 0, flat(who.position().subtract(me.position())).x).scale(circles), false);
+				if (now >= turnAt) {
+					circles = random.nextBoolean() ? 1 : -1;
+					turnAt = now + 15 + random.nextInt(25);
+				}
+				if (now >= throwAt && aims(8) && me.hasLineOfSight(who)) {
+					throwAt = now + level(30, 20, 12, 8) + random.nextInt(14);
+					off = scatter(me.distanceTo(who));
+					swing();
+				}
+				return;
+			}
+		}
+		glance();
+		if (c != null && c.lives > 0) {
+			if (now % 22 < 2) jumps = true;
+			sneaks = now % 11 < 4 && (now / 60 + name.length()) % 3 == 0;
+			if (now % 34 == 0) swing();
+		}
+	}
+
+	// All of it comes together
+
+	private void move() {
+		if (now >= offAt) {
+			offAt = now + 6 + random.nextInt(9);
+			offYaw = (float) random.nextGaussian() * WOBBLE[level] * 0.55f;
+			offPitch = (float) random.nextGaussian() * WOBBLE[level] * 0.35f;
+		}
+		if (looks != null) face(looks, TURN[level]);
+		else if (heads != null) face(me.getEyePosition().add(heads.x * 4, -0.5, heads.z * 4), TURN[level]);
+		me.setShiftKeyDown(sneaks);
+		me.setJumping(jumps);
+		if (heads == null) {
+			me.zza = me.xxa = 0;
+			me.setSprinting(false);
+			return;
+		}
+		double yaw = Math.toRadians(me.getYRot());
+		float ahead = (float) (-heads.x * Math.sin(yaw) + heads.z * Math.cos(yaw)), left = (float) (heads.x * Math.cos(yaw) + heads.z * Math.sin(yaw)), much = sneaks ? 0.3f : me.isUsingItem() ? 0.2f : 1;
+		me.zza = ahead * much;
+		me.xxa = left * much;
+		me.setSprinting(runs && ahead > 0.7f && !sneaks && !me.isUsingItem() && (me.getFoodData().getFoodLevel() > 6 || me.getAbilities().mayfly));
+	}
+
+	/** Turns towards a spot, as fast as it can and not quite steady. */
+	private void face(Vec3 at, float most) {
+		Vec3 to = at.subtract(me.getEyePosition());
+		float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)) + (most < 90 ? offYaw : 0), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))) + (most < 90 ? offPitch : 0);
+		float turn = net.minecraft.util.Mth.wrapDegrees(yaw - me.getYRot()), tilt = Math.clamp(pitch, -90, 90) - me.getXRot();
+		// The last bit goes slower, the way a hand does it.
+		me.setYRot(me.getYRot() + Math.clamp(turn * 0.7f, -most, most));
+		me.setXRot(me.getXRot() + Math.clamp(tilt * 0.7f, -most, most));
+		me.setYHeadRot(me.getYRot());
+	}
+}

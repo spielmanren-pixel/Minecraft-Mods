@@ -121,10 +121,10 @@ final class Recaps {
 
 	/** Someone went down. */
 	void down(Contestant c, ServerPlayer killer, ItemStack weapon) {
-		downs.add(new Down(game.clock / 20, c.id.toString(), killer == null || killer.getUUID().equals(c.id) ? "" : killer.getStringUUID(), weapon == null || weapon.isEmpty() ? "" : id(weapon), c.lives <= 0));
+		downs.add(new Down(game.clock / 20, c.id.toString(), killer == null || killer.getUUID().equals(c.id) ? "" : killer.getStringUUID(), weapon == null || weapon.isEmpty() ? "" : itemId(weapon), c.lives <= 0));
 	}
 
-	private static String id(ItemStack stack) {
+	static String itemId(ItemStack stack) {
 		return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
 	}
 

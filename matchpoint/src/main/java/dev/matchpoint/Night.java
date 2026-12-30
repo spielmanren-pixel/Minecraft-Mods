@@ -278,7 +278,7 @@ final class Night {
 			return;
 		}
 		if (now % 4 == 0) tickPads();
-		if (!rang) for (ServerPlayer p : all()) if (p.blockPosition().equals(island.offset(BELL[0], BELL[1], BELL[2])) || p.position().distanceTo(Vec3.atBottomCenterOf(island).add(BELL[0], BELL[1], BELL[2])) < 1.1) {
+		if (!rang) for (ServerPlayer p : game.bots.people()) if (p.blockPosition().equals(island.offset(BELL[0], BELL[1], BELL[2])) || p.position().distanceTo(Vec3.atBottomCenterOf(island).add(BELL[0], BELL[1], BELL[2])) < 1.1) {
 			rang = true;
 			give(p.getUUID(), 1);
 			game.broadcast(Component.literal(p.getPlainTextName() + " rang the bell first and gets a star!").withStyle(ChatFormatting.YELLOW));
@@ -286,7 +286,7 @@ final class Night {
 			Flair.burst(p.level(), p.position().add(0, 1, 0), "Confetti", 40);
 			break;
 		}
-		long voters = all().stream().filter(game::plays).count(), standing = java.util.Arrays.stream(counts).filter(c -> c > 0).sum();
+		long voters = game.bots.people().stream().filter(game::plays).count(), standing = java.util.Arrays.stream(counts).filter(c -> c > 0).sum();
 		if (voters > 0 && standing >= voters && closesAt - now > 60) closesAt = now + 60;
 		int left = closesAt - now;
 		if (now % 10 == 0) {
@@ -303,7 +303,7 @@ final class Night {
 	private void tickPads() {
 		int[] seen = new int[3];
 		for (ServerPlayer p : all()) {
-			if (!game.plays(p)) continue;
+			if (!game.plays(p) || Bots.is(p)) continue;
 			int pad = padOf(p);
 			if (pad >= 0) seen[pad]++;
 		}

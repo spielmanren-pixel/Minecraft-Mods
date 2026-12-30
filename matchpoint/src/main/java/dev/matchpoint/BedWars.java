@@ -359,7 +359,7 @@ final class BedWars extends Play {
 	@Override
 	void settle(Settings s) {
 		int players = (int) game.contestantsHere();
-		s.teams = teams(s, players);
+		s.teams = s.againstBots() && s.bedLineup.teams == 0 ? 2 : teams(s, players);
 		s.pvp = true;
 		s.building = true;
 		s.hunger = false;
@@ -412,7 +412,7 @@ final class BedWars extends Play {
 		for (long pos : blocks) ours.add(pos);
 	}
 
-	private Vec3 spot(Team t, int[] on) {
+	Vec3 spot(Team t, int[] on) {
 		return Vec3.atBottomCenterOf(game.center.offset(t.base.atX(on[0], on[1]), 0, t.base.atZ(on[0], on[1])));
 	}
 
@@ -639,6 +639,20 @@ final class BedWars extends Play {
 
 	// The round
 
+	private final Map<UUID, BedBrain> bots = new HashMap<>();
+
+	@Override
+	boolean bot(Brain b) {
+		bots.computeIfAbsent(b.id, id -> new BedBrain(this, b)).play();
+		return true;
+	}
+
+	/** What was there from the start can't be broken, so there's no way through it. */
+	@Override
+	boolean firm(BlockPos at) {
+		return ours.contains(at.asLong());
+	}
+
 	@Override
 	GameType mode() {
 		return GameType.SURVIVAL;
@@ -707,7 +721,7 @@ final class BedWars extends Play {
 		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
 	}
 
-	private long standing(Team t) {
+	long standing(Team t) {
 		return game.contestants.values().stream().filter(c -> c.team == t.index && c.lives > 0).count();
 	}
 

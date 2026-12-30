@@ -462,6 +462,11 @@ public class MatchpointScreen extends Screen {
 		}).icon("water_bucket")));
 		rows.wide(top);
 
+		if (mayChange()) {
+			rows.label("Bots");
+			for (Options.Option option : Options.all()) if (List.of("bots", "botSkill").contains(option.key) && option.shown(s)) add(rows, option);
+		}
+
 		rows.label("My presets");
 		List<Presets.Shown> presets = MatchpointClient.presets;
 		for (Presets.Shown preset : everyPreset ? presets : presets.subList(0, Math.min(QUICK_PRESETS, presets.size()))) {
@@ -1186,7 +1191,8 @@ public class MatchpointScreen extends Screen {
 
 	private String summary() {
 		long playing = MatchpointClient.state.players.stream().filter(p -> !s().spectators.contains(p.id())).count();
-		return playing + (playing == 1 ? " player" : " players") + "  -  " + s().summary();
+		int bots = s().bots;
+		return playing + (playing == 1 ? " player" : " players") + (bots > 0 ? " and " + (s().botsMakeRoom ? Math.max(0, bots - Math.max(0, playing - 1)) : bots) + (bots == 1 ? " bot" : " bots") : "") + "  -  " + s().summary();
 	}
 
 	/** Everything the pages show that can change by itself. */

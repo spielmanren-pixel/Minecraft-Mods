@@ -114,7 +114,7 @@ class Goals {
 					ServerPlayer player = game.player(king);
 					game.applyRole(king, player);
 					player.setHealth(player.getMaxHealth());
-					game.broadcast(Component.literal(king.name + " is the " + Game.TEAM_NAMES.get(t) + " king!").withStyle(Game.TEAM_CHAT.get(t)));
+					game.broadcast(Component.literal(king.name + " is king of the " + game.teamNames.of(t) + "!").withStyle(Game.TEAM_CHAT.get(t)));
 				}
 			}
 			case SIEGE -> nextWave = Math.max(60, settings().graceSeconds * 20);
@@ -357,6 +357,158 @@ class Goals {
 			giveBack(flag);
 			game.broadcast(Component.literal("The " + Game.TEAM_NAMES.get(flag.team) + " flag is back home").withStyle(Game.TEAM_CHAT.get(flag.team)));
 		}
+	}
+
+	// Bots
+
+	/** What a bot does in the goals that live here. False leaves it to the usual. */
+	boolean bot(Brain b) {
+		switch (settings().goal) {
+			case HILL -> {
+				b.guard(Vec3.atBottomCenterOf(game.hill()), settings().hillRadius);
+				return true;
+			}
+			case JUGGERNAUT -> {
+				Contestant j = contestant(game.juggernaut());
+				ServerPlayer p = j == null || j == b.c ? null : game.player(j);
+				if (p == null || !b.fair(p)) return false;
+				if (b.foe() != null && b.far(b.foe()) < 4 && b.level < 2) return false;
+				b.fight(p);
+				return true;
+			}
+			case INFECTION -> {
+				if (b.c.camp != Contestant.Camp.SURVIVORS || b.foe() == null || b.far(b.foe()) > 12) return b.c.camp == Contestant.Camp.SURVIVORS && b.foe() != null && runsOrShoots(b);
+				if (b.far(b.foe()) < 4 && b.health() > 0.5f) return false;
+				b.run(b.foe().position());
+				return true;
+			}
+			case KINGS -> {
+				return king(b);
+			}
+			case FLAG -> {
+				return flag(b);
+			}
+			case GEMS -> {
+				ItemEntity near = gems.stream().filter(i -> i.isAlive() && i.level() == b.me.level()).min(java.util.Comparator.comparingDouble(b::far)).orElse(null);
+				if (near == null || b.foe() != null && b.far(b.foe()) < Math.min(6, b.far(near))) return false;
+				b.go(near.position(), 0.4);
+				b.swat();
+				return true;
+			}
+			case ASSASSINS -> {
+				Contestant t = contestant(b.c.target);
+				ServerPlayer p = t == null ? null : game.player(t);
+				if (p == null || !b.fair(p) || b.foe() != null && b.foe() != p && b.far(b.foe()) < 3.5 && b.me.hurtTime > 0) return false;
+				b.fight(p);
+				return true;
+			}
+			case HOT_POTATO -> {
+				ServerPlayer hot = potato == null ? null : contestant(potato) == null ? null : game.player(contestant(potato));
+				if (hot == b.me) {
+					if (b.foe() == null) return false;
+					// Never back to whoever it came from, as long as there's someone else.
+					ServerPlayer to = game.fighters().stream().filter(o -> b.fair(game.player(o)) && (!o.id.equals(potatoFrom) || game.fighters().size() < 3)).map(game::player).min(java.util.Comparator.comparingDouble(b::far)).orElse(null);
+					if (to != null) b.fight(to);
+				} else if (hot != null && b.far(hot) < 9 + b.level * 2) b.run(hot.position());
+				else b.wander();
+				return true;
+			}
+			case SIEGE -> {
+				Mob near = monsters.stream().filter(m -> m.isAlive() && m.level() == b.me.level()).min(java.util.Comparator.comparingDouble(b::far)).orElse(null);
+				if (near == null) {
+					if (!b.mend()) b.roam(Vec3.atBottomCenterOf(game.center), 10);
+					return true;
+				}
+				if (b.health() < 0.35f && b.far(near) > 4 && b.mend()) return true;
+				if (b.health() < 0.25f && b.far(near) < 8 && b.level > 0) b.run(near.position());
+				else b.fight(near);
+				return true;
+			}
+			default -> {
+				return false;
+			}
+		}
+	}
+
+	private boolean runsOrShoots(Brain b) {
+		if (b.shoot(b.foe())) return true;
+		if (b.mend()) return true;
+		b.wander();
+		return true;
+	}
+
+	/** The king keeps out of trouble. The others look after theirs first, and then go for somebody else's. */
+	private boolean king(Brain b) {
+		if (b.c.king) {
+			if (b.foe() != null && b.far(b.foe()) < 9 && b.health() < 0.6f && b.level > 0) {
+				b.run(b.foe().position());
+				return true;
+			}
+			if (b.foe() != null && b.far(b.foe()) < 7) return false;
+			if (b.c.spot != null) b.guard(b.c.spot, 5);
+			return b.c.spot != null;
+		}
+		ServerPlayer mine = null, theirs = null;
+		for (Contestant o : game.contestants.values()) {
+			ServerPlayer p = o.king && o.lives > 0 ? game.player(o) : null;
+			if (p == null) continue;
+			if (o.team == b.c.team) mine = p;
+			else if (b.fair(p) && (theirs == null || b.far(p) < b.far(theirs))) theirs = p;
+		}
+		if (mine != null) {
+			ServerPlayer king = mine;
+			ServerPlayer danger = game.fighters().stream().map(game::player).filter(p -> b.fair(p) && p.distanceTo(king) < 9).min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(king))).orElse(null);
+			if (danger != null && b.far(danger) < 30) {
+				b.fight(danger);
+				return true;
+			}
+		}
+		if (theirs == null || b.foe() != null && b.far(b.foe()) < 5) return false;
+		b.fight(theirs);
+		return true;
+	}
+
+	/** One of every three stays home. The others go and get a flag, and everyone gets their own back. */
+	private boolean flag(Brain b) {
+		Flag own = null, other = null;
+		for (Flag f : flags) {
+			if (f.team == b.c.team) {
+				own = f;
+				continue;
+			}
+			if (f.carrier != null && !f.carrier.equals(b.id)) continue;
+			if (other == null || b.id.equals(f.carrier) || at(f).distanceToSqr(b.me.position()) < at(other).distanceToSqr(b.me.position()) && !b.id.equals(other.carrier)) other = f;
+		}
+		if (own == null) return false;
+		boolean gone = own.carrier != null || own.fallen != null;
+		if (other != null && b.id.equals(other.carrier)) {
+			Vec3 home = Vec3.atBottomCenterOf(own.home);
+			if (gone && settings().flagHome && b.me.position().distanceTo(home) < 8) b.guard(home, 5);
+			else {
+				b.go(home, 0.8);
+				b.swat();
+			}
+			return true;
+		}
+		if (own.fallen != null && b.me.position().distanceTo(own.fallen) < 40) {
+			b.go(own.fallen, 0.7);
+			b.swat();
+			return true;
+		}
+		ServerPlayer thief = own.carrier == null || contestant(own.carrier) == null ? null : game.player(contestant(own.carrier));
+		if (thief != null && b.fair(thief) && b.far(thief) < 45) {
+			b.fight(thief);
+			return true;
+		}
+		if (b.foe() != null && b.far(b.foe()) < 5 && b.me.hasLineOfSight(b.foe())) return false;
+		long before = game.contestants.values().stream().filter(o -> o.team == b.c.team).takeWhile(o -> o != b.c).count();
+		if (before % 3 == 2 || other == null) b.guard(Vec3.atBottomCenterOf(own.home), 7);
+		else b.go(at(other), 0.8);
+		return true;
+	}
+
+	private static Vec3 at(Flag f) {
+		return f.fallen != null ? f.fallen : Vec3.atBottomCenterOf(f.home);
 	}
 
 	// Kings

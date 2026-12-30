@@ -4,6 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"BoomMixin",
+		"BotAwardMixin",
+		"BotMixin",
+		"BotPushMixin",
 		"ChunkSendMixin",
 		"CustomClickMixin",
 		"HandsMixin",

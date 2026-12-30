@@ -165,6 +165,11 @@ final class Perks {
 			}
 			if (!three.isEmpty()) offered.put(c.id, three);
 		}
+		// Bots take what they like at once, so nobody waits for them.
+		for (UUID id : List.copyOf(offered.keySet())) {
+			ServerPlayer p = Bots.is(id) ? game.server.getPlayerList().getPlayer(id) : null;
+			if (p != null) take(p, offered.get(id).get(game.random().nextInt(offered.get(id).size())), false);
+		}
 		// The results come first, the cards a moment later.
 		opensAt = 50;
 	}

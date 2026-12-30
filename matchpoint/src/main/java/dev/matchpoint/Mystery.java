@@ -303,6 +303,82 @@ final class Mystery extends Play {
 		else if (!living) over(Camp.MURDERERS);
 	}
 
+	/** What a bot in this game has seen someone do. */
+	private boolean sees(Brain b, ServerPlayer who) {
+		return b.far(who) < 18 && b.me.getLookAngle().dot(who.position().subtract(b.me.position()).normalize()) > 0.2 && b.me.hasLineOfSight(who);
+	}
+
+	/**
+	 * The murderer waits until someone is alone. Everyone else picks up gold, and only knows who it is once they've
+	 * seen the knife. Then they shoot, or run and tell the others.
+	 */
+	@Override
+	boolean bot(Brain b) {
+		if (murderers.contains(b.id)) {
+			murders(b);
+			return true;
+		}
+		if (b.now % 5 == 0) for (UUID id : murderers) {
+			Contestant m = game.contestants.get(id);
+			ServerPlayer p = m == null ? null : game.player(m);
+			if (p == null || !Game.fighting(m, p) || id.equals(b.mark) || !p.getMainHandItem().is(Items.IRON_SWORD) || !sees(b, p) || b.random.nextInt(4) > b.level) continue;
+			b.mark = id;
+			if (b.random.nextInt(3) == 0) b.bots.say(b, List.of("It's " + m.name + "!", m.name + " has a knife!", "I saw " + m.name + " do it!").get(b.random.nextInt(3)));
+		}
+		Contestant known = b.mark == null ? null : game.contestants.get(b.mark);
+		ServerPlayer who = known == null ? null : game.player(known);
+		if (who != null && Game.fighting(known, who)) {
+			boolean armed = b.find(s -> s.is(Items.BOW)) >= 0 && b.find(s -> s.is(Items.ARROW)) >= 0;
+			if (armed && b.far(who) < 30 && b.shoot(who)) return true;
+			if (b.far(who) < 14) {
+				b.run(who.position());
+				return true;
+			}
+		}
+		if (bow != null && bow.isAlive() && b.far(bow) < 30) {
+			b.go(bow.position(), 0.8);
+			return true;
+		}
+		if (b.now >= b.actAt || b.spot == null) {
+			b.actAt = b.now + 60;
+			b.until = b.now + 60;
+			b.spot = gold.stream().filter(i -> i.isAlive() && b.far(i) < 40).min(java.util.Comparator.comparingDouble(b::far)).map(Entity::position).orElse(null);
+		}
+		if (b.spot == null) b.wander();
+		else if (b.go(b.spot, 0.6)) b.actAt = b.now;
+		return true;
+	}
+
+	private void murders(Brain b) {
+		ServerPlayer victim = null;
+		double best = 99;
+		if (game.clock > CALM + 60 && b.now >= b.step) for (Contestant o : game.fighters()) {
+			ServerPlayer p = game.player(o);
+			if (murderers.contains(o.id) || b.far(p) > 40) continue;
+			long others = game.fighters().stream().filter(w -> w != o && !murderers.contains(w.id) && game.player(w).distanceTo(p) < 14).count();
+			double worth = b.far(p) + others * (3 + b.level * 5);
+			if (worth < best) {
+				best = worth;
+				victim = p;
+			}
+		}
+		int knife = b.find(s -> s.is(Items.IRON_SWORD));
+		if (victim == null || knife < 0) {
+			b.hold(0);
+			b.wander();
+			return;
+		}
+		double far = b.far(victim);
+		boolean throwing = b.level > 0 && far > 4 && far < 13 && b.me.hasLineOfSight(victim) && thrown.getOrDefault(b.id, -THROWS) + THROWS < game.clock;
+		b.hold(far < 4.5 || throwing ? knife : 0);
+		b.go(victim.position(), 1.4);
+		if (far > 6 && !throwing) return;
+		b.look(Brain.middle(victim));
+		if (throwing && b.aims(4)) b.use(knife);
+		// Someone is dead: walk away as if nothing happened.
+		if (b.hit(victim) || throwing && !victim.isAlive()) b.step = b.now + 100 + b.random.nextInt(120);
+	}
+
 	private void over(Camp winner) {
 		tellAll();
 		game.finish(Optional.of(winner));

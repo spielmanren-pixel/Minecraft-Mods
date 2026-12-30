@@ -338,16 +338,19 @@ public final class Stats {
 	void round(Game game, Collection<Contestant> all, Predicate<Contestant> won) {
 		earned.clear();
 		news.clear();
+		// Bots have no numbers of their own, and beating them counts half. It also stays here: the world only ranks real games.
+		boolean bots = all.stream().anyMatch(c -> Bots.is(c.id));
 		if (all.isEmpty()) return;
 		String goal = game.settings.goal.name(), map = game.settings.map == ArenaMap.MY_WORLD || game.settings.goal.arena != null ? null : game.settings.map.name();
 		int seconds = game.clock / 20;
 		List<Online.Played> played = new ArrayList<>();
 		for (Contestant c : all) {
+			if (Bots.is(c.id)) continue;
 			Line l = line(c.id.toString(), c.name);
 			boolean yes = won.test(c);
 			int level = l.level();
 			int[] tiers = tiers(l);
-			int lasted = c.outAt >= 0 ? c.outAt / 20 : seconds, worth = worth(c, yes, seconds);
+			int lasted = c.outAt >= 0 ? c.outAt / 20 : seconds, worth = worth(c, yes, seconds) / (bots ? 2 : 1);
 			earned.put(l.id, new int[] {l.xp, worth});
 			l.xp += worth;
 			l.rounds++;
@@ -395,7 +398,7 @@ public final class Stats {
 			badges(game, l, tiers);
 		}
 		save();
-		game.online.round(goal, played);
+		if (!bots) game.online.round(goal, played);
 		// Whoever only watched and was right.
 		bets.forEach((id, worth) -> game.online.extra(id, of(id).name, worth, false));
 		bets.clear();
@@ -465,21 +468,22 @@ public final class Stats {
 	void match(Game game, Collection<Contestant> all, List<String> champions) {
 		boolean any = false;
 		for (Contestant c : all) {
-			if (!champions.contains(c.name)) continue;
+			if (!champions.contains(c.name) || Bots.is(c.id)) continue;
 			Line l = line(c.id.toString(), c.name);
 			l.matches++;
 			l.xp += 60;
-			game.online.extra(l.id, l.name, 60, false);
+			if (all.stream().noneMatch(o -> Bots.is(o.id))) game.online.extra(l.id, l.name, 60, false);
 			any = true;
 		}
 		if (any) save();
 	}
 
 	void night(Game game, String id, String name) {
+		if (Bots.is(java.util.UUID.fromString(id))) return;
 		Line l = line(id, name);
 		l.nights++;
 		l.xp += 150;
 		save();
-		game.online.extra(id, name, 150, true);
+		if (game.bots.all().isEmpty()) game.online.extra(id, name, 150, true);
 	}
 }

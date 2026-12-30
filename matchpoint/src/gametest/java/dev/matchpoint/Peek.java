@@ -62,6 +62,39 @@ public final class Peek {
 		return wrong;
 	}
 
+	public static boolean isBot(ServerPlayer p) {
+		return Bots.is(p);
+	}
+
+	/** Everything there is to know about how the bots are doing, for the log. */
+	public static List<String> bots() {
+		Game game = Matchpoint.game();
+		List<String> all = new ArrayList<>();
+		for (Brain b : game.bots.all()) {
+			Contestant c = game.contestants.get(b.id);
+			ServerPlayer p = game.server.getPlayerList().getPlayer(b.id);
+			all.add(b.name + " (" + b.level + "): " + (c == null ? "not in" : c.kills + " kills, " + c.deaths + " deaths, " + Math.round(c.dealt) + " dealt, " + Math.round(c.walked) + " blocks, " + c.beds + " beds, " + (c.lives > 0 ? "in" : "out at " + c.outAt) + (c.camp == null ? "" : ", " + c.camp))
+				+ ", stuck " + b.stucks + ", ways " + b.finds + (p == null ? ", gone" : ", at " + p.blockPosition().subtract(game.center).toShortString() + " with " + p.getMainHandItem()));
+		}
+		all.add("thinking " + Math.round(game.bots.thought / 1000.0 / Math.max(1, game.bots.ticks)) + " us a tick over " + game.bots.ticks + " ticks, clock " + game.clock + ", trouble " + game.bots.trouble);
+		return all;
+	}
+
+	public static List<String> botTrouble() {
+		return Matchpoint.game().bots.trouble;
+	}
+
+	/** How far they all walked, and how often they hurt someone. */
+	public static double[] botWork() {
+		Game game = Matchpoint.game();
+		double walked = 0, dealt = 0;
+		for (Brain b : game.bots.all()) if (game.contestants.get(b.id) != null) {
+			walked += game.contestants.get(b.id).walked;
+			dealt += game.contestants.get(b.id).dealt;
+		}
+		return new double[] {walked, dealt};
+	}
+
 	private static BedWars beds() {
 		return (BedWars) Matchpoint.game().play;
 	}

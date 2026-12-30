@@ -297,6 +297,112 @@ final class Build extends Play {
 		next = game.clock + 30;
 	}
 
+	/** A few things a bot knows how to build: every block with where it goes, from the bottom up. */
+	private static List<Piece> design(java.util.Random random) {
+		List<Piece> all = new ArrayList<>();
+		String[] woods = {"oak", "birch", "spruce", "cherry", "acacia"}, bright = {"red", "orange", "yellow", "lime", "light_blue", "purple", "magenta", "pink"};
+		String wood = woods[random.nextInt(woods.length)], color = bright[random.nextInt(bright.length)];
+		switch (random.nextInt(8)) {
+			case 0 -> {
+				// A little house.
+				for (int y = 0; y < 3; y++) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+					if (Math.abs(x) < 2 && Math.abs(z) < 2 || x == 0 && z == 2 && y < 2) continue;
+					boolean corner = Math.abs(x) == 2 && Math.abs(z) == 2;
+					all.add(new Piece(x, y, z, corner ? wood + "_log" : y == 1 && (x == 0 || z == 0) ? "glass" : wood + "_planks"));
+				}
+				for (int y = 0; y < 3; y++) for (int x = -3 + y; x <= 3 - y; x++) for (int z = -3 + y; z <= 3 - y; z++) all.add(new Piece(x, 3 + y, z, color + "_terracotta"));
+			}
+			case 1 -> {
+				// A tree.
+				for (int y = 0; y < 5; y++) all.add(new Piece(0, y, 0, wood + "_log"));
+				for (int y = 3; y < 8; y++) for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) if (x * x + z * z + (y - 5) * (y - 5) * 1.6 <= 9.5 && (x != 0 || z != 0 || y > 4)) all.add(new Piece(x, y, z, wood + "_leaves"));
+			}
+			case 2 -> {
+				// A heart that stands up.
+				String[] rows = {"   #   ", "  ###  ", " ##### ", "#######", "#######", "### ###", " #   # "};
+				for (int y = 0; y < rows.length; y++) for (int x = 0; x < 7; x++) if (rows[y].charAt(x) == '#') all.add(new Piece(x - 3, y, 0, x == 1 && y == 5 ? "white_concrete" : "red_concrete"));
+			}
+			case 3 -> {
+				// A tower with a light on top.
+				for (int y = 0; y < 8; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if ((x != 0 || z != 0) && (y != 5 || x != 0 && z != 0)) all.add(new Piece(x, y, z, random.nextInt(4) == 0 ? "cracked_stone_bricks" : "stone_bricks"));
+				for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) all.add(new Piece(x, 8, z, "stone_bricks"));
+				for (int x = -2; x <= 2; x += 2) for (int z = -2; z <= 2; z += 2) if (x != 0 || z != 0) all.add(new Piece(x, 9, z, "stone_bricks"));
+				all.add(new Piece(0, 9, 0, "sea_lantern"));
+			}
+			case 4 -> {
+				// A snowman.
+				for (int[] ball : new int[][] {{1, 2}, {4, 1}}) for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) if (x * x + y * y + z * z <= ball[1] * ball[1] + 1 && ball[0] + y >= 0) all.add(new Piece(x, ball[0] + y, z, "snow_block"));
+				all.add(new Piece(0, 4, 2, "orange_concrete"));
+				all.add(new Piece(-1, 5, 1, "coal_block"));
+				all.add(new Piece(1, 5, 1, "coal_block"));
+				for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) all.add(new Piece(x, 6, z, "black_concrete"));
+				all.add(new Piece(0, 7, 0, "black_concrete"));
+			}
+			case 5 -> {
+				// A rainbow.
+				String[] bow = {"red", "orange", "yellow", "lime", "light_blue", "purple"};
+				for (int x = -7; x <= 7; x++) for (int y = 0; y <= 7; y++) {
+					int r = (int) Math.round(Math.sqrt(x * x + y * y));
+					if (r >= 2 && r <= 7) all.add(new Piece(x, y, 0, bow[7 - r] + "_concrete"));
+				}
+			}
+			case 6 -> {
+				// A mushroom.
+				for (int y = 0; y < 4; y++) all.add(new Piece(0, y, 0, "mushroom_stem"));
+				for (int y = 4; y < 6; y++) for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) if (x * x + z * z <= (y == 4 ? 10 : 5)) all.add(new Piece(x, y, z, (x * 2 + z * 3 + y) % 5 == 0 ? "white_concrete" : "red_concrete"));
+			}
+			default -> {
+				// A pyramid.
+				for (int y = 0; y < 6; y++) for (int x = -5 + y; x <= 5 - y; x++) for (int z = -5 + y; z <= 5 - y; z++) if (Math.max(Math.abs(x), Math.abs(z)) == 5 - y) all.add(new Piece(x, y, z, y == 5 ? "gold_block" : random.nextInt(5) == 0 ? "chiseled_sandstone" : "sandstone"));
+			}
+		}
+		return all;
+	}
+
+	private record Piece(int x, int y, int z, String block) {
+	}
+
+	private final java.util.Map<java.util.UUID, List<Piece>> plans = new java.util.HashMap<>();
+
+	/** Builds something small, one block at a time, and gives everyone a fair number of stars. */
+	@Override
+	boolean bot(Brain b) {
+		if (visiting >= 0) {
+			if (visiting >= order.size() || shown) return true;
+			if (b.step != visiting + 1) {
+				b.step = visiting + 1;
+				b.actAt = b.now + 20 + b.random.nextInt(60);
+			}
+			BlockPos middle = plot(order.get(visiting));
+			b.look(Vec3.atCenterOf(middle).add(0, 1, 0));
+			if (b.now != b.actAt) return true;
+			int blocks = 0;
+			for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-HALF, 0, -HALF), middle.offset(HALF, 12, HALF))) if (!game.arenaLevel().getBlockState(pos).isAir()) blocks++;
+			int stars = Math.clamp((blocks < 5 ? 1 : blocks < 40 ? 2 : blocks < 110 ? 3 : 4) + b.random.nextInt(3) - 1, 1, 5);
+			b.hold(stars + 1);
+			return true;
+		}
+		BlockPos middle = plot(sides.indexOf(b.c.side()));
+		List<Piece> plan = plans.computeIfAbsent(b.id, id -> design(b.random));
+		if (b.step >= plan.size()) {
+			b.roam(Vec3.atBottomCenterOf(middle).add(0, 0, HALF - 3), 3);
+			return true;
+		}
+		Piece next = plan.get(b.step);
+		BlockPos at = middle.offset(next.x, next.y, next.z);
+		b.look(Vec3.atCenterOf(at));
+		// From a step back, so it isn't in its own way.
+		if (!b.go(Vec3.atBottomCenterOf(middle).add(0, 0, 7.5), 1.5) || b.now < b.actAt) return true;
+		b.look(Vec3.atCenterOf(at));
+		// It takes most of the time there is, so there's always something going on next door.
+		b.actAt = b.now + Math.clamp((ends - game.clock - 200) / Math.max(1, plan.size() - b.step), 2, 24);
+		set(at, block(next.block));
+		noise(Vec3.atCenterOf(at), "block.stone.place", 0.5f, 1);
+		b.swing();
+		b.step++;
+		return true;
+	}
+
 	private static String text(double average) {
 		return String.format(java.util.Locale.ROOT, "%.1f \u2605", average);
 	}

@@ -143,6 +143,19 @@ final class Zones extends Play {
 		}
 	}
 
+	/** Takes the nearest one that isn't theirs yet, and stays in the last one it took when they're all taken. */
+	@Override
+	boolean bot(Brain b) {
+		if (b.block == null || b.now >= b.actAt) {
+			b.actAt = b.now + 30 + b.random.nextInt(30);
+			Vec3 at = b.me.position();
+			zones.stream().min(Comparator.comparingDouble(z -> Math.sqrt(z.at.distToCenterSqr(at)) + (b.c.side().equals(z.owner) ? z.contested ? 5 : 60 : 0) + (z.at.equals(b.block) ? -8 : 0) + b.random.nextDouble() * 8)).ifPresent(z -> b.block = z.at);
+		}
+		if (b.block == null) return false;
+		b.guard(Vec3.atBottomCenterOf(b.block), settings().zoneRadius);
+		return true;
+	}
+
 	private void tell(Contestant c, ServerPlayer p) {
 		int mine = (int) zones.stream().filter(z -> c.side().equals(z.owner)).count();
 		Zone here = zones.stream().filter(z -> in(p, z)).findFirst().orElse(null);

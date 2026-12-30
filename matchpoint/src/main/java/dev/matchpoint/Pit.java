@@ -85,6 +85,13 @@ final class Pit {
 		return a != null && (!alive.contains(a.side()) || !alive.contains(b.side()));
 	}
 
+	/** Who this one is up against right now, or null. */
+	ServerPlayer against(UUID id) {
+		Contestant c = game.contestants.get(id);
+		Contestant o = c == null ? null : other(c);
+		return o == null ? null : game.player(o);
+	}
+
 	/** The other one up there. */
 	private Contestant other(Contestant c) {
 		return c == a ? b : a;

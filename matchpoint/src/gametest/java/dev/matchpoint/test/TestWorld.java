@@ -55,7 +55,7 @@ public final class TestWorld {
 	}
 
 	static ServerPlayer host(MinecraftServer server) {
-		return server.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().startsWith("Friend")).findFirst().orElseThrow();
+		return server.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().startsWith("Friend") && !dev.matchpoint.Peek.isBot(p)).findFirst().orElseThrow();
 	}
 
 	private static boolean answering;

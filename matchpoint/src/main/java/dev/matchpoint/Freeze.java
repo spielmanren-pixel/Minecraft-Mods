@@ -189,6 +189,30 @@ final class Freeze extends Play {
 		return game.fighters().stream().filter(who).map(game::player).filter(o -> o != from && o.level() == from.level()).min(java.util.Comparator.comparingDouble(from::distanceToSqr)).orElse(null);
 	}
 
+	/** Taggers go for whoever is nearest. Runners run, and free their friends while nobody is looking. */
+	@Override
+	boolean bot(Brain b) {
+		if (frozen.containsKey(b.id)) return true;
+		if (b.c.camp == Camp.TAGGERS) {
+			ServerPlayer who = game.clock < HEAD_START ? null : nearest(b.me, o -> o.camp == Camp.RUNNERS && !frozen.containsKey(o.id) && game.clock >= o.safeUntil);
+			if (who != null) b.fight(who);
+			return true;
+		}
+		ServerPlayer tagger = nearest(b.me, o -> o.camp == Camp.TAGGERS), help = nearest(b.me, o -> frozen.containsKey(o.id));
+		double danger = tagger == null ? 99 : b.far(tagger);
+		if (danger < 6 + b.level * 2) {
+			b.run(tagger.position());
+			return true;
+		}
+		if (help != null && (tagger == null || tagger.distanceTo(help) > 7 || b.level == 0)) {
+			b.go(help.position(), 1.4);
+			return true;
+		}
+		if (danger < 18) b.run(tagger.position());
+		else b.wander();
+		return true;
+	}
+
 	boolean isFrozen(UUID id) {
 		return frozen.containsKey(id);
 	}

@@ -319,6 +319,50 @@ final class Boss extends Play {
 		}
 	}
 
+	/** Jumps over what can be jumped, runs from the rest, and fights in between. */
+	@Override
+	boolean bot(Brain b) {
+		if (boss == null || !boss.isAlive()) return true;
+		Vec3 me = b.me.position();
+		boolean awake = b.level > 0 || b.name.length() % 2 == 0;
+		for (Landing landing : landings) {
+			if (!awake || Math.hypot(me.x - landing.at.x, me.z - landing.at.z) > landing.reach + 1) continue;
+			b.move(me.subtract(landing.at).add(0.01, 0, 0), true);
+			return true;
+		}
+		if (doing != null && awake) {
+			int in = doesAt - game.clock;
+			double near = Math.hypot(me.x - boss.getX(), me.z - boss.getZ());
+			if (doing == Attack.SLAM && near < 7.5) {
+				if (in == 4) b.jump();
+				if (near > 4.5) b.move(me.subtract(boss.position()), true);
+				b.look(Brain.middle(boss));
+				b.hit(boss);
+				return true;
+			}
+			if (doing == Attack.LEAP && Math.hypot(me.x - aim.x, me.z - aim.z) < 6.5) {
+				b.move(me.subtract(aim).add(0.01, 0, 0), true);
+				return true;
+			}
+			if (doing == Attack.CHARGE && in < 16) {
+				Vec3 way = away(boss.position(), aim), to = me.subtract(boss.position());
+				double off = to.x * -way.z + to.z * way.x;
+				if (Math.abs(off) < 3.5 && to.x * way.x + to.z * way.z > 0) {
+					b.move(new Vec3(-way.z, 0, way.x).scale(off < 0 ? -1 : 1), true);
+					return true;
+				}
+			}
+		}
+		if (flying && Math.hypot(me.x - boss.getX(), me.z - boss.getZ()) < 6 && awake && boss.getDeltaMovement().y < -0.3) b.jump();
+		if (b.health() < 0.35f && b.far(boss) < 12 && b.mend()) {
+			b.move(me.subtract(boss.position()), false);
+			return true;
+		}
+		Mob guard = guards.stream().filter(m -> m.isAlive() && b.far(m) < 7).min(Comparator.comparingDouble(b::far)).orElse(null);
+		b.fight(guard != null ? guard : boss);
+		return true;
+	}
+
 	private Vec3 ground(ServerLevel level, Vec3 at) {
 		BlockPos.MutableBlockPos pos = BlockPos.containing(at).above(3).mutable();
 		for (int i = 0; i < 12 && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty(); i++) pos.move(0, -1, 0);

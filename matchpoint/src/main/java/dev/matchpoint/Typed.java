@@ -87,6 +87,7 @@ final class Typed {
 		word(Kind.PLAY, "mode", "name...", false, "Pick a game, like Bed Wars.", (g, p, t) -> g.menus.pickMode(p, t));
 		word(Kind.PLAY, "preset", "?name...", false, "Load a preset.", (g, p, t) -> g.menus.presetCommand(p, t));
 		word(Kind.PLAY, "savepreset", "?name...", false, "Save your settings as a preset.", (g, p, t) -> g.menus.saveCommand(p, t));
+		word(Kind.PLAY, "bots", "?number...", false, "Play with bots, like /mp bots 5 hard.", (g, p, t) -> g.menus.botsCommand(p, t));
 		word(Kind.PLAY, "poll", null, false, "Let everyone vote on the next game.", (g, p, t) -> g.poll.start(p));
 		word(Kind.PLAY, "find", "?word...", false, "Search for a map, game, twist or setting.", (g, p, t) -> g.menus.find(p, t));
 		word(Kind.PLAY, "saveloadout", "?name...", false, "Save what you're carrying as a loadout.", (g, p, t) -> g.menus.addLoadout(p, t, false));
@@ -300,6 +301,10 @@ final class Typed {
 			case "crowd" -> count(fits, game.events.ballot().stream().map(Events.Event::label).toList());
 			case "night" -> {
 				for (int games : new int[] {3, 5, 7, 10}) fits.put(String.valueOf(games), games + " games in a row");
+			}
+			case "bots" -> {
+				for (int bots : new int[] {0, 3, 5, 7, 11}) fits.put(String.valueOf(bots), bots == 0 ? "No bots" : bots + " bots");
+				for (Settings.BotSkill skill : Settings.BotSkill.values()) if (skill != Settings.BotSkill.MIXED) fits.put(skill.label.toLowerCase(java.util.Locale.ROOT), skill.help);
 			}
 			case "again" -> fits.put("now", "Start it now (owner only)");
 			case "help" -> {

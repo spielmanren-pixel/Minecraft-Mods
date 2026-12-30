@@ -110,6 +110,47 @@ final class Paint extends Play {
 		}
 	}
 
+	/** Runs to wherever there's most left to paint, and splats whoever gets in the way. */
+	@Override
+	boolean bot(Brain b) {
+		var foe = b.foe();
+		if (foe != null && b.far(foe) < 5 && b.level > 0) {
+			b.fight(foe);
+			return true;
+		}
+		Block mine = paintOf(b.c.side());
+		if (b.spot == null || b.now >= b.until) {
+			b.until = b.now + 60;
+			int most = -1;
+			Walk walk = b.walk();
+			for (int i = 0; i < 10 + b.level * 5; i++) {
+				double turn = b.random.nextDouble() * Math.TAU, out = 4 + b.random.nextDouble() * 9;
+				BlockPos at = walk.ground(BlockPos.containing(b.me.getX() + Math.cos(turn) * out, b.me.getY(), b.me.getZ() + Math.sin(turn) * out), 3, 4);
+				if (at == null) continue;
+				int left = 0;
+				for (BlockPos pos : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, -1, 2))) {
+					Block there = game.arenaLevel().getBlockState(pos).getBlock();
+					if (there != mine && takes.contains(there)) left++;
+				}
+				if (left <= most) continue;
+				most = left;
+				b.spot = Vec3.atBottomCenterOf(at);
+			}
+			if (b.spot == null) return false;
+			int roller = b.find(s -> s.is(Items.BLAZE_ROD));
+			if (roller >= 0 && most > 8 && !b.me.getCooldowns().isOnCooldown(b.bag().getItem(roller))) b.step = 1;
+		}
+		if (b.step == 1) {
+			b.look(b.spot.add(0, 1, 0));
+			if (b.aims(20)) {
+				b.use(b.find(s -> s.is(Items.BLAZE_ROD)));
+				b.step = 0;
+			}
+		}
+		if (b.go(b.spot, 1)) b.until = b.now;
+		return true;
+	}
+
 	@Override
 	boolean uses(Contestant c, ServerPlayer p, ItemStack held) {
 		if (!held.is(Items.BLAZE_ROD) || p.getCooldowns().isOnCooldown(held)) return false;

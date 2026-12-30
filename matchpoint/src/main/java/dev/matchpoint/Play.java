@@ -252,6 +252,21 @@ abstract class Play {
 
 	// Tools
 
+	/** What a bot does this tick. False leaves it to the usual: find someone, and fight them. */
+	boolean bot(Brain b) {
+		return false;
+	}
+
+	/** How much a bot would rather stay away from a place. */
+	double risk(BlockPos at) {
+		return 0;
+	}
+
+	/** Blocks that nobody can break, so a bot doesn't try. */
+	boolean firm(BlockPos at) {
+		return false;
+	}
+
 	Settings settings() {
 		return game.settings;
 	}

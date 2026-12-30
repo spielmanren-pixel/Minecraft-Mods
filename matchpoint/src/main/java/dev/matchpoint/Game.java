@@ -209,6 +209,8 @@ public class Game {
 	/** What everyone said they'd like to play. */
 	final Map<UUID, Settings.Goal> wishes = new LinkedHashMap<>();
 	final Poll poll = new Poll(this);
+	/** Players the computer plays. */
+	final Bots bots = new Bots(this);
 	final Snow snow = new Snow(this);
 	/** Who bet on whom this round, by player id. */
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
@@ -615,7 +617,7 @@ public class Game {
 			by.sendSystemMessage(Component.literal("Matchpoint: a replay is on. Stop it first.").withStyle(ChatFormatting.RED));
 			return;
 		}
-		long playing = server.getPlayerList().getPlayers().stream().filter(p -> !chosen.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).count();
+		long playing = bots.people().stream().filter(p -> !chosen.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).count() + bots.wanted(chosen);
 		if (playing == 0) {
 			boolean out = server.getPlayerList().getPlayers().stream().anyMatch(p -> sittingOut.contains(p.getUUID()));
 			by.sendSystemMessage(Component.literal(out ? "Matchpoint: everyone is sitting out. " : "Matchpoint: nobody is playing. Check the Players page.").withStyle(ChatFormatting.RED)
@@ -626,6 +628,8 @@ public class Game {
 			by.sendSystemMessage(Component.literal("Matchpoint: make a loadout on the Items page first.").withStyle(ChatFormatting.RED));
 			return;
 		}
+		// The bots come before anyone is counted.
+		bots.fill(chosen);
 		chosen.teams = chosen.teamCount();
 		if (chosen.goal.together()) chosen.matchMode = Settings.MatchMode.SINGLE;
 		boolean knockout = chosen.matchMode == Settings.MatchMode.KNOCKOUT;
@@ -680,7 +684,7 @@ public class Game {
 	private Bracket bracket(Settings chosen) {
 		List<UUID> players = new ArrayList<>(server.getPlayerList().getPlayers().stream().filter(p -> !chosen.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).map(ServerPlayer::getUUID).toList());
 		Collections.shuffle(players);
-		if (chosen.bracketSeeded) players.sort(Comparator.comparingDouble(id -> -stats.skill(id.toString())));
+		if (chosen.bracketSeeded) players.sort(Comparator.comparingDouble(id -> -skill(id)));
 		return new Bracket(Bracket.pair(players, this::nameOf, chosen.duelSize), chosen.duelWins, chosen.bracketThird);
 	}
 
@@ -759,7 +763,7 @@ public class Game {
 		// Whoever started it left during the break: the owner carries on, if they're here.
 		if (host == null) host = server.getPlayerList().getPlayers().stream().filter(this::mayControl).findFirst().orElse(null);
 		// On a game night it doesn't matter who started it.
-		if (host == null && night != null) host = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+		if (host == null && night != null) host = bots.people().stream().findFirst().orElse(null);
 		if (host == null) {
 			cancelMatch();
 			broadcast(Component.literal("The match ended because the player who started it left.").withStyle(ChatFormatting.GRAY));
@@ -767,6 +771,8 @@ public class Game {
 		}
 		// The round puts everyone where they belong, the owner too.
 		if (owner.watched() != null) owner.stopWatching();
+		// Someone may have come or gone since the last round. In a tournament everyone keeps their place.
+		if (bracket() == null) bots.fill(chosen);
 		settings = chosen;
 		if (bracket() != null && !nextTie()) return;
 		match.round++;
@@ -912,6 +918,7 @@ public class Game {
 	}
 
 	private void backUp(ServerPlayer player) {
+		if (Bots.is(player)) return;
 		backups.computeIfAbsent(player.getUUID(), id -> PlayerBackup.save(player));
 	}
 
@@ -1063,13 +1070,19 @@ public class Game {
 		return phase == Phase.FIGHT ? Math.max(0, 15 - clock / 20) : -1;
 	}
 
+	/** How good someone is, going by all of their games. For a bot it's known. */
+	private double skill(UUID id) {
+		Brain bot = bots.brain(id);
+		return bot != null ? new double[] {0.35, 0.6, 0.85, 1.15}[bot.level] : stats.skill(id.toString());
+	}
+
 	/** How likely someone's side is to win, in percent, going by what everyone did in all their games so far. */
 	int chance(Contestant c) {
 		double mine = 0, all = 0;
 		for (Contestant o : contestants.values()) {
 			// Two camps would give away who is what, so there everyone is on their own.
 			boolean with = c.camp != null || o.camp != null ? c == o : c.side().equals(o.side());
-			double skill = 0.1 + stats.skill(o.id.toString());
+			double skill = 0.1 + skill(o.id);
 			all += skill;
 			if (with) mine += skill;
 		}
@@ -1114,14 +1127,13 @@ public class Game {
 	private void offerRematch() {
 		rematchVotes.clear();
 		rematchOpen = true;
-		String same = settings.summary();
 		broadcast(Component.literal("Play again? ").withStyle(ChatFormatting.AQUA).append(Component.literal("[Play again]")
 			.withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")))).append(Component.literal(" Starts when everyone clicks it.").withStyle(ChatFormatting.GRAY)));
 	}
 
 	/** Who has to agree to a rematch: everyone here who played or would play. */
 	private List<ServerPlayer> rematchVoters() {
-		return server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).toList();
+		return bots.people().stream().filter(p -> !settings.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).toList();
 	}
 
 	/** For /again now: the owner starts the rematch without waiting for everyone. */
@@ -1325,7 +1337,10 @@ public class Game {
 		setPhase(Phase.GATHER);
 		eachContestant((c, p) -> {
 			p.setGameMode(GameType.ADVENTURE);
-			offerLoadouts(p);
+			if (Bots.is(p)) {
+				c.loadout = settings.loadoutPicks.getOrDefault(c.id.toString(), settings.loadouts.get(random().nextInt(settings.loadouts.size())).id);
+				c.ready = true;
+			} else offerLoadouts(p);
 		});
 		title(Component.literal("Pick a loadout").withStyle(ChatFormatting.AQUA), Component.literal("Click the one you like"), 60);
 		bar.setVisible(true);
@@ -1456,6 +1471,7 @@ public class Game {
 		});
 		ownerButtons(button("[+1 minute]", "/mp more", null, true), button("[Fight now]", "/mp skip", null, true));
 		bannedNote().ifPresent(note -> eachContestant((c, p) -> p.sendSystemMessage(note)));
+		bots.gather();
 		bar.setVisible(true);
 		offerVote();
 	}
@@ -1522,7 +1538,7 @@ public class Game {
 				stillAt.put(c.id, new long[] {here, clock});
 				return;
 			}
-			if (c.ready || clock - seen[1] < 1200 || !awayNoted.add(c.id)) return;
+			if (c.ready || Bots.is(p) || clock - seen[1] < 1200 || !awayNoted.add(c.id)) return;
 			p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
 			p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Everyone's gathering").withStyle(ChatFormatting.GRAY)));
 			p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Still there?").withStyle(ChatFormatting.YELLOW)));
@@ -1530,8 +1546,10 @@ public class Game {
 			for (ServerPlayer o : server.getPlayerList().getPlayers()) if (mayControl(o) && o != p) o.sendSystemMessage(Component.literal(c.name + " hasn't moved for a minute. ").withStyle(ChatFormatting.GRAY)
 				.append(Component.literal("[Sit them out]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mp sitout " + c.name)))));
 		});
-		long online = contestants.values().stream().filter(c -> player(c) != null).count();
-		long ready = contestants.values().stream().filter(c -> player(c) != null && c.ready).count();
+		// The bots are always done, so only people count. When they only watch, there's nobody to wait for.
+		boolean onlyBots = contestants.values().stream().filter(c -> player(c) != null).allMatch(c -> Bots.is(player(c))) && !contestants.isEmpty() && !bots.people().isEmpty();
+		long online = contestants.values().stream().filter(c -> player(c) != null && (onlyBots || !Bots.is(player(c)))).count();
+		long ready = contestants.values().stream().filter(c -> player(c) != null && (onlyBots || !Bots.is(player(c))) && (c.ready || onlyBots)).count();
 		int limit = gatherLimit() == 0 ? 0 : gatherLimit() * 20 + extraTicks;
 		int left = limit - clock;
 		if (clock % 10 == 0) {
@@ -1583,7 +1601,7 @@ public class Game {
 			UUID me = player.getUUID();
 			boolean now = breakReady.add(me);
 			if (!now) breakReady.remove(me);
-			List<UUID> next = waitsFor().stream().filter(id -> server.getPlayerList().getPlayer(id) != null).toList();
+			List<UUID> next = waitsFor().stream().filter(id -> server.getPlayerList().getPlayer(id) != null && !Bots.is(id)).toList();
 			long here = next.size(), set = next.stream().filter(breakReady::contains).count();
 			broadcast(Component.literal(player.getPlainTextName() + (now ? " is ready for the next round" : " isn't ready yet") + " (" + set + "/" + here + ")").withStyle(now ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 			soundFor(player, now ? SoundEvents.NOTE_BLOCK_CHIME.value() : SoundEvents.NOTE_BLOCK_BASS.value(), now ? 1.8f : 0.9f);
@@ -1810,6 +1828,7 @@ public class Game {
 		journal.begin(server);
 		worldBackup = saveWorldState();
 		owner.trolls.undo(null);
+		bots.fill(chosen);
 		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
 		save();
 		arena = host.level().dimension();
@@ -2015,6 +2034,7 @@ public class Game {
 
 	/** Whether this player's game has every chunk this close to the spot, sent and not waiting to be. */
 	static boolean hasChunksAround(ServerPlayer player, BlockPos at, int radius) {
+		if (Bots.is(player)) return true;
 		int cx = at.getX() >> 4, cz = at.getZ() >> 4;
 		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) if (!hasChunk(player, cx + dx, cz + dz)) return false;
 		return true;
@@ -2125,6 +2145,7 @@ public class Game {
 		hill = ground == null ? center : ground.heart();
 		lastHit = 0;
 		setPhase(Phase.FIGHT);
+		bots.newRound();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!contestants.containsKey(p.getUUID()) && p.isSpectator()) offerWatching(p);
 		ownerButtons(button("[Pause]", "/mp pause", null, true), button("[End the round]", "/mp stop", null, false));
 		if (settings.goal == Settings.Goal.INFECTION && contested) startInfection();
@@ -2371,6 +2392,14 @@ public class Game {
 	}
 
 	/** Match score first, then kills this round. */
+	BlockPos hill() {
+		return hill == null ? center : hill;
+	}
+
+	UUID juggernaut() {
+		return juggernaut;
+	}
+
 	private int lead(Contestant c) {
 		return (matchRunning ? match.score(match.byTeam() && c.team >= 0 ? c.team : c.id) * 1000 : 0) + c.kills;
 	}
@@ -3099,6 +3128,7 @@ public class Game {
 			sendResults(winner);
 			List<String> firsts = new ArrayList<>();
 			contestants.values().forEach(c -> {
+				if (Bots.is(c.id)) return;
 				String best = records.add(c.id.toString(), c.name, won(c, winner), c.kills, c.deaths, c.bestStreak);
 				ServerPlayer p = player(c);
 				if (best != null && p != null) p.sendSystemMessage(Component.literal(best).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
@@ -3107,6 +3137,7 @@ public class Game {
 			records.save();
 			shoutOuts(winner);
 			stats.round(this, contestants.values(), c -> won(c, winner));
+			bots.over(id -> contestants.containsKey(id) && won(contestants.get(id), winner));
 			recaps.round(winner, winner.isPresent() ? sideName(winner.get()) + (through && match.bracket.champion() == null ? many(winner.get()) ? " go on!" : " goes on!" : wins(winner.get())) : "It's a draw!", winner.isPresent() ? colorOf(winner.get()) : 0xFFE66B, false);
 			firsts.forEach(recaps::news);
 			if (settings.fireworks) celebrate(winner);
@@ -3497,7 +3528,7 @@ public class Game {
 		perks.tickBreak();
 		snow.tick();
 		// Once everyone says they're ready, the break is cut short.
-		List<UUID> next = waitsFor().stream().filter(id -> server.getPlayerList().getPlayer(id) != null).toList();
+		List<UUID> next = waitsFor().stream().filter(id -> server.getPlayerList().getPlayer(id) != null && !Bots.is(id)).toList();
 		long here = next.size();
 		long set = next.stream().filter(id -> breakReady.contains(id) && !perks.waiting(id)).count();
 		if (here > 0 && set == here && nextRoundIn > 60) {
@@ -3621,6 +3652,8 @@ public class Game {
 		if (owner.isSafe(victim) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
 		// On the island nothing hurts, but a snowball still pushes.
 		if (phase == Phase.LOBBY || night != null && phase == Phase.BUILDING) return source.is(DamageTypes.GENERIC_KILL) || source.getDirectEntity() != null && source.getDirectEntity().getType() == EntityTypes.SNOWBALL;
+		// Bots don't get hurt while there's nothing to play.
+		if (phase != Phase.FIGHT && Bots.is(victim)) return source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
 		if (phase == Phase.COUNTDOWN || phase == Phase.BUILDING || phase == Phase.RESTORING || paused) return !contestants.containsKey(victim.getUUID());
 		boolean byPlayer = source.getEntity() instanceof ServerPlayer attacker && attacker != victim;
 		if (phase == Phase.ENDED) return !byPlayer && !source.is(DamageTypes.FIREWORKS) && (!snow.protects(victim) || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY));
@@ -3747,8 +3780,8 @@ public class Game {
 		if (c.takenFrom.size() > 1) more.add("Damage you took: " + String.join(", ", c.takenFrom.entrySet().stream().sorted(Map.Entry.<UUID, Float>comparingByValue().reversed()).limit(4)
 			.map(e -> (contestants.containsKey(e.getKey()) ? contestants.get(e.getKey()).name : "?") + " " + hearts(e.getValue())).toList()));
 		// Old rivals: how it stands between these two in this world, counting this one.
-		records.addTakedown(killer.getStringUUID(), player.getStringUUID());
-		stats.took(killer.getStringUUID(), killer.getPlainTextName(), player.getStringUUID());
+		if (!Bots.is(killer) && !Bots.is(player)) records.addTakedown(killer.getStringUUID(), player.getStringUUID());
+		if (!Bots.is(killer) && !Bots.is(player)) stats.took(killer.getStringUUID(), killer.getPlainTextName(), player.getStringUUID());
 		int[] between = records.between(killer.getStringUUID(), player.getStringUUID());
 		if (between[0] + between[1] >= 3) more.add("They've killed you " + between[0] + (between[0] == 1 ? " time" : " times") + ", you've killed them " + between[1]);
 		MutableComponent line = Component.literal(killer.getPlainTextName() + " killed you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left.").withStyle(ChatFormatting.GRAY);
@@ -3844,6 +3877,7 @@ public class Game {
 		});
 		c.hurtBy.clear();
 		c.takenFrom.clear();
+		if (!secret()) bots.died(c.id, gotIt);
 		// They come back with full health, so what anyone did to them before doesn't count for the recap any more.
 		contestants.values().forEach(o -> o.dealtTo.remove(c.id));
 		if (c.camp == Camp.SURVIVORS) infect(c, clock);
@@ -3862,7 +3896,7 @@ public class Game {
 				flash(player, Component.literal("You came " + ordinal((int) left + 1) + " of " + contestants.size()).withStyle(ChatFormatting.GOLD));
 			if (settings.followKiller && player.getKillCredit() instanceof ServerPlayer killer && killer != player) follow.put(c.id, new Follow(killer.getUUID(), clock + 30));
 			offerWatching(player);
-			if (c.king) broadcast(Component.literal("The " + TEAM_NAMES.get(c.team) + " king is dead! Their team can't respawn any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
+			if (c.king) broadcast(Component.literal("The king of the " + teamNames.of(c.team) + " is dead! They can't respawn any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 			if (settings.bigMoments && !again && !pit.running()) bigMoment(c);
 		}
 		// Teammates hear it right away, above the hotbar, so they know they're a player down.
@@ -5177,6 +5211,7 @@ public class Game {
 	}
 
 	public void onJoin(ServerPlayer player) {
+		if (Bots.is(player)) return;
 		if (greeted.add(player.getUUID()) && !mayControl(player)) player.sendSystemMessage(Component.literal("This world has Matchpoint. ").withStyle(ChatFormatting.GOLD)
 			.append(Component.literal("[Your page]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp me"))))
 			.append(" ").append(Component.literal("[Commands]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/matchpoint help")))));
@@ -5229,7 +5264,11 @@ public class Game {
 		} else if (phase == Phase.ENDED && rematchOpen && settings.rematch) {
 			player.sendSystemMessage(Component.literal("They may play again. ").withStyle(ChatFormatting.AQUA).append(Component.literal("[Play again]")
 				.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")))));
-		} else if (mayControl(player)) {
+		} else if (isBetweenRounds()) {
+			// It would only be told that the world isn't reset yet, with buttons that don't work now.
+			boolean in = plays(player) && bracket() == null;
+			player.sendSystemMessage(Component.literal(in ? "The next round starts soon, and you're in!" : "The next round starts soon.").withStyle(in ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+		} else if (mayControl(player) && night == null) {
 			player.sendSystemMessage(Component.literal("The world isn't reset yet.").withStyle(ChatFormatting.GRAY));
 			offerWhatsNext();
 		}
@@ -5466,6 +5505,9 @@ public class Game {
 		online.tick();
 		pace.part("replays");
 		play();
+		// They decide now what they do in the next tick.
+		pace.part("bots");
+		bots.tick();
 		// Last, so everything that happened this tick is in it.
 		pace.part("hud");
 		hud.tick();
@@ -5809,25 +5851,26 @@ public class Game {
 		double[] strength = new double[settings.teams];
 		for (int i = 0; i < shuffled.size(); i++) {
 			Contestant c = shuffled.get(i);
-			Integer pick = settings.teamPicks.get(c.id.toString());
+			// People on the first team, bots on the rest.
+			Integer pick = settings.againstBots() ? Bots.is(c.id) ? 1 + i % (settings.teams - 1) : 0 : settings.teamPicks.get(c.id.toString());
 			if (pick == null && match.byTeam()) pick = match.teams.get(c.id);
 			// What they asked for, as long as there's room, so nobody ends up alone against everyone.
 			if (pick == null && settings.pickTeams && teamWish(c.id) >= 0 && teamWish(c.id) < settings.teams && sizes[teamWish(c.id)] < Math.ceilDiv(shuffled.size(), settings.teams)) pick = teamWish(c.id);
 			c.team = pick != null && pick >= 0 && pick < settings.teams ? pick : -1;
 			if (c.team >= 0) {
 				sizes[c.team]++;
-				strength[c.team] += stats.skill(c.id.toString());
+				strength[c.team] += skill(c.id);
 			}
 		}
 		// The best go first, each to the weakest of the smallest teams.
 		List<Contestant> open = new ArrayList<>(shuffled.stream().filter(c -> c.team < 0).toList());
-		if (settings.fairTeams) open.sort(Comparator.comparingDouble((Contestant c) -> -stats.skill(c.id.toString())));
+		if (settings.fairTeams) open.sort(Comparator.comparingDouble((Contestant c) -> -skill(c.id)));
 		for (Contestant c : open) {
 			int best = 0;
 			for (int t = 1; t < sizes.length; t++) if (sizes[t] < sizes[best] || sizes[t] == sizes[best] && settings.fairTeams && strength[t] < strength[best]) best = t;
 			c.team = best;
 			sizes[best]++;
-			strength[best] += stats.skill(c.id.toString());
+			strength[best] += skill(c.id);
 		}
 		if (settings.fairTeams && !open.isEmpty()) broadcast(Component.literal("The teams are made fair by skill.").withStyle(ChatFormatting.GRAY));
 		for (Contestant c : shuffled) {

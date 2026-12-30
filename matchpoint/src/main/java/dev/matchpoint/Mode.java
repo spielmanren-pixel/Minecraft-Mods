@@ -97,7 +97,7 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 	/** Its most important settings, as far as they do something now. */
 	public List<Options.Option> options(Settings s) {
 		List<Options.Option> shown = new ArrayList<>();
-		for (String k : tune) for (Options.Option o : Options.all()) if (o.key.equals(k) && o.shown(s) && !shown.contains(o)) shown.add(o);
+		for (String k : java.util.stream.Stream.concat(java.util.stream.Stream.of("bots", "botSkill", "botsTogether"), tune.stream()).toList()) for (Options.Option o : Options.all()) if (o.key.equals(k) && o.shown(s) && !shown.contains(o)) shown.add(o);
 		return shown;
 	}
 

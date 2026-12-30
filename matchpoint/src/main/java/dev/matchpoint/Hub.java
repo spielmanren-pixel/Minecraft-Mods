@@ -132,6 +132,7 @@ final class Hub {
 				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
 			});
 			if (menus.mayChange(p)) page.put(17, Chest.picture("spyglass", Chest.text("Find...", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
+			if (tab >= 0 || turned.getOrDefault(id, 0) == 0) bots(p, page, 18);
 			if (tab < 0) presets(p, page, presets);
 			else {
 				List<Mode> shown = Mode.in(Mode.GROUPS.get(tab));
@@ -150,6 +151,14 @@ final class Hub {
 			});
 			bottom(p, page, false);
 		});
+	}
+
+	/** More or fewer bots with one click, right where a game is picked. */
+	private void bots(ServerPlayer p, Chest page, int slot) {
+		if (!menus.mayChange(p)) return;
+		int now = settings(p).bots;
+		ItemStack icon = Chest.picture("armor_stand", Chest.text("Bots: " + (now == 0 ? "none" : now), now == 0 ? ChatFormatting.WHITE : ChatFormatting.GREEN), lines(Chest.hint("Players that the computer plays"), now > 0 ? Chest.text("Right-click for less", ChatFormatting.DARK_GRAY) : List.of()));
+		page.put(slot, tabbed(icon, now > 0), (right, shift) -> menus.change(p, s -> s.bots = Math.clamp(s.bots + (right ? -1 : 1) * (shift ? 5 : 1), 0, Bots.MOST)));
 	}
 
 	/** Everyone's own, with room for the one that's still to be made. */
@@ -256,8 +265,9 @@ final class Hub {
 		return tabbed(Chest.picture(mode.icon(), Component.literal(mode.label() + (who.isEmpty() ? "" : " \u2665")).withStyle(now ? ChatFormatting.GREEN : ChatFormatting.AQUA, ChatFormatting.BOLD), about), now);
 	}
 
+	/** Everyone who'd play this, the bots that would come too. */
 	private int playing(Settings s) {
-		return (int) game.server.getPlayerList().getPlayers().stream().filter(o -> !s.spectators.contains(o.getStringUUID())).count();
+		return (int) game.bots.people().stream().filter(o -> !s.spectators.contains(o.getStringUUID())).count() + game.bots.wanted(s);
 	}
 
 	/** The last two rows, the same on every page: what's chosen, and everything you can do with it. */

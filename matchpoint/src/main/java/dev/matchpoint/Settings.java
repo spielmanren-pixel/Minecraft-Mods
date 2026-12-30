@@ -640,6 +640,32 @@ public class Settings {
 		}
 	}
 
+	/** How good the bots are. */
+	public enum BotSkill implements Named {
+		EASY("Easy", "They miss a lot and turn slowly."),
+		NORMAL("Normal", "About as good as most people."),
+		HARD("Hard", "They block, combo and hardly miss."),
+		INSANE("Insane", "As good as they get. Good luck!"),
+		MIXED("A bit of everything", "Every bot is as good as it is.");
+
+		public final String label, help;
+
+		BotSkill(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
 	/** Which fighting it is: the one from before 1.9, or today's. */
 	public enum Pvp implements Named {
 		FITS("What fits", "1.8.9 in Bed Wars, modern in everything else."),
@@ -1123,6 +1149,13 @@ public class Settings {
 	public int lives = 1;
 	public int teams = 0;
 	public boolean friendlyFire = false;
+	/** Players the computer plays, how good they are, and whether every friend takes the place of one. */
+	public int bots = 0;
+	public BotSkill botSkill = BotSkill.NORMAL;
+	public boolean botsMakeRoom = true;
+	/** All of the people on one team, all of the bots on the other. */
+	public boolean botsTogether = false;
+	public boolean botChat = true;
 	public int graceSeconds = 0;
 	public int hearts = 10;
 	public int borderMinutes = 0;
@@ -1493,6 +1526,10 @@ public class Settings {
 	/** Takes over how fights feel, and everything that's only about what people see and hear. */
 	void tasteFrom(Settings s) {
 		summariesFrom(s);
+		bots = s.bots;
+		botSkill = s.botSkill;
+		botsMakeRoom = s.botsMakeRoom;
+		botChat = s.botChat;
 		combat = s.combat;
 		knockback = s.knockback;
 		meleePercent = s.meleePercent;
@@ -1581,8 +1618,14 @@ public class Settings {
 
 	/** The number of teams there really are, whatever was chosen. */
 	public int teamCount() {
+		if (againstBots() && (goal != Goal.BEDWARS || bedLineup.teams == 0)) return 2;
 		if (goal == Goal.BEDWARS && bedLineup.teams > 0) return bedLineup.teams;
 		return goal.noTeams() ? 0 : goal.needsTeams() ? Math.max(2, teams) : teams;
+	}
+
+	/** People on one side, bots on the other. */
+	public boolean againstBots() {
+		return bots > 0 && botsTogether && !goal.noTeams();
 	}
 
 	/** What a side has to collect to win, for goals that count something. */

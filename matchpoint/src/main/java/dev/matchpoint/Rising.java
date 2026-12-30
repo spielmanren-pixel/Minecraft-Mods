@@ -13,6 +13,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /** Lava that comes up from below, one layer at a time. */
 final class Rising extends Play {
@@ -66,6 +67,24 @@ final class Rising extends Play {
 	}
 
 	private int risesAt = HEAD_START;
+
+	/** Always a few blocks above the lava, and only then the others. */
+	@Override
+	boolean bot(Brain b) {
+		double above = b.me.getY() - level, wants = 4 + b.level * 2;
+		if (level < first - 1 && game.clock < 60) return false;
+		if (above > wants || b.blocks() == 0 && above > 2) return false;
+		if (above < 3 || b.foe() == null || b.far(b.foe()) > 4) {
+			if (!b.go(new Vec3(b.me.getX(), level + wants + 4, b.me.getZ()), 1.5)) return true;
+			return false;
+		}
+		return false;
+	}
+
+	@Override
+	double risk(BlockPos at) {
+		return at.getY() <= level + 1 ? 60 : at.getY() <= level + 3 ? 4 : 0;
+	}
 
 	@Override
 	void tick() {

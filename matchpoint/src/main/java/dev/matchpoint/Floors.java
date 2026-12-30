@@ -110,6 +110,28 @@ abstract class Floors extends Play {
 			put(p, 0, enchanted(p, tool(Items.DIAMOND_SHOVEL, "Snow shovel", ChatFormatting.AQUA), Enchantments.EFFICIENCY, 5));
 		}
 
+		/** Gets close to someone on its floor and digs away what they stand on, or are about to. */
+		@Override
+		boolean bot(Brain b) {
+			ServerPlayer near = game.fighters().stream().filter(o -> !o.id.equals(b.id) && b.c.against(o)).map(game::player).filter(p -> floor(p) == floor(b.me)).min(java.util.Comparator.comparingDouble(b::far)).orElse(null);
+			if (near == null) {
+				b.roam(Vec3.atBottomCenterOf(game.center), reach() - 3);
+				return true;
+			}
+			double far = b.far(near);
+			if (far > 3.4) b.go(near.position(), 2.8);
+			else b.move(new Vec3(near.getZ() - b.me.getZ(), 0, b.me.getX() - near.getX()).scale(b.now / 40 % 2 == 0 ? 1 : -1), true);
+			if (far > 5 || b.now < b.actAt) return true;
+			Vec3 at = near.position().add(b.bots.pace(near).scale(b.level * 2));
+			BlockPos under = BlockPos.containing(at.x, near.getY() - 0.5, at.z);
+			if (!game.arenaLevel().getBlockState(under).is(Blocks.SNOW_BLOCK) || under.closerToCenterThan(b.me.position(), 1.2)) return true;
+			b.look(Vec3.atCenterOf(under));
+			if (!b.aims(30)) return true;
+			b.mine(under);
+			b.actAt = b.now + 2 + (3 - b.level) * 4 + b.random.nextInt(4);
+			return true;
+		}
+
 		@Override
 		boolean breaks(Contestant c, ServerPlayer p, BlockPos pos, BlockState state) {
 			if (!state.is(Blocks.SNOW_BLOCK)) return false;
@@ -165,6 +187,52 @@ abstract class Floors extends Play {
 			ItemStack feather = tool(Items.FEATHER, "Leap", ChatFormatting.AQUA);
 			feather.setCount(3);
 			put(p, 0, feather);
+		}
+
+		/** Whether the floor is still whole there. */
+		private boolean whole(double x, int y, double z) {
+			BlockPos at = BlockPos.containing(x, y, z);
+			BlockState state = game.arenaLevel().getBlockState(at);
+			return !state.isAir() && !state.is(Blocks.BARRIER) && !going.containsKey(at);
+		}
+
+		/** Runs to wherever there's most floor left, and leaps when there's none in front of it. */
+		@Override
+		boolean bot(Brain b) {
+			int y = (int) Math.floor(b.me.getY() + 0.01) - 1;
+			if (b.spot == null || b.now >= b.actAt) {
+				b.actAt = b.now + 2 + (3 - b.level) * 3;
+				Vec3 best = null;
+				double most = -99;
+				for (int i = 0; i < 16; i++) {
+					Vec3 dir = new Vec3(Math.cos(Math.TAU * i / 16), 0, Math.sin(Math.TAU * i / 16));
+					double worth = b.spot == null ? 0 : dir.dot(b.spot) * 1.2;
+					int gap = 0;
+					for (double d = 0.9; d < 9 && gap < 3; d += 0.9) {
+						boolean there = whole(b.me.getX() + dir.x * d, y, b.me.getZ() + dir.z * d);
+						worth += there ? 1 : 0;
+						gap = there ? 0 : gap + 1;
+						if (!there && d < 1) worth -= 1.5;
+					}
+					worth += b.random.nextDouble() * (4 - b.level);
+					if (worth > most) {
+						most = worth;
+						best = dir;
+					}
+				}
+				b.spot = best;
+				b.step = most < 3 ? 1 : 0;
+			}
+			Vec3 dir = b.spot, at = b.me.position();
+			b.steer(dir, true);
+			boolean hole = !whole(at.x + dir.x * 0.7, y, at.z + dir.z * 0.7);
+			if (!hole || !b.me.onGround()) return true;
+			if (whole(at.x + dir.x * 2, y, at.z + dir.z * 2) || whole(at.x + dir.x * 3, y, at.z + dir.z * 3)) b.jump();
+			else if (b.level > 0 && b.find(s -> s.is(Items.FEATHER)) >= 0) {
+				b.look(b.me.getEyePosition().add(dir.scale(5)).add(0, 1, 0));
+				if (b.aims(40)) b.use(b.find(s -> s.is(Items.FEATHER)));
+			}
+			return true;
 		}
 
 		@Override
@@ -277,6 +345,30 @@ abstract class Floors extends Play {
 		/** How long there is to get there this time. */
 		private int ticks() {
 			return Math.max(24, (int) (settings().colorSeconds * 20 * Math.pow(0.9, Math.max(0, round - 1))));
+		}
+
+		/** Runs to the nearest tile of the right color. The easy ones need a moment to see which. */
+		@Override
+		boolean bot(Brain b) {
+			if (goesAt == 0 || goesAt - game.clock > ticks() - (3 - b.level) * 5) {
+				if (goesAt == 0 && round > 0 && game.clock < backAt) return true;
+				b.roam(Vec3.atBottomCenterOf(game.center), 7);
+				return true;
+			}
+			if (b.step != round || b.block == null) {
+				b.step = round;
+				double near = 999;
+				for (int x = 0; x < ACROSS; x++) for (int z = 0; z < ACROSS; z++) {
+					if (tiles[x][z] != called) continue;
+					BlockPos at = corner(x, z).offset(1 + b.random.nextInt(2), 1, 1 + b.random.nextInt(2));
+					double far = Math.sqrt(at.distToCenterSqr(b.me.position())) + b.random.nextDouble() * (3 - b.level) * 3;
+					if (far >= near) continue;
+					near = far;
+					b.block = at;
+				}
+			}
+			if (b.block != null && b.go(Vec3.atBottomCenterOf(b.block), 0.9) && round >= 5 && b.level > 1) b.swat();
+			return true;
 		}
 
 		private BlockPos corner(int x, int z) {
