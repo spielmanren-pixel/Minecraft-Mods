@@ -24,4 +24,4 @@ jobs:
           echo "$JARS"
           for j in $JARS; do unzip -l "$j" | awk '{print $4}' | grep -E '^net/minecraft/client/gui/|^net/minecraft/client/renderer/state/gui|^net/minecraft/client/renderer/texture|^net/minecraft/client/gui/font|^assets/minecraft/(shaders|font)/' | grep -v '\$[0-9]' ; done | sort -u | sed 's/^/LIST /'
           CP=$(find ~/.gradle .gradle -name "*.jar" | grep -v sources | paste -sd:)
-          for c in $(cat ../api.txt); do echo "CLASS $c"; javap -protected -cp "$CP" "$c" 2>&1 | grep -v "^Compiled\|^Warning"; done
+          for c in $(cat ../api.txt); do P=-protected; case $c in *!) P=-p; c=${c%!};; esac; echo "CLASS $c"; javap $P -cp "$CP" "$c" 2>&1 | grep -v "^Compiled\|^Warning"; done
