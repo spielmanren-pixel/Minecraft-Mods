@@ -116,43 +116,22 @@ public final class Events {
 		event("lottery", "Size lottery", "One player gets huge, and one gets tiny.", true, g -> g.fighters().size() > 2, Events::lottery);
 		event("next", "Next kill", "The next kill gives you full health and 2 golden apples.", false, g -> g.settings.usesItems(), e -> e.prize = true);
 		event("trade", "Health swap", "Everyone gets someone else's health.", false, g -> g.fighters().size() > 1, e -> e.game.twists.swapHealth());
-		event("nothing", "Absolutely nothing", "Nothing happens. Or does it?", true, null, e -> {
-			if (e.game.random().nextInt(3) > 0) e.later(100, () -> e.game.broadcast(Component.literal("See? Nothing.").withStyle(ChatFormatting.GRAY)));
-			else e.later(80, () -> {
-				List<Event> all = new ArrayList<>(e.possible());
-				all.removeIf(other -> other.key.equals("nothing"));
-				if (!all.isEmpty()) e.launch(all.getFirst(), "");
-			});
 		});
 
 		twist(Twist.MOON, 30, true);
 		twist(Twist.SPEED, 25, true);
 		twist(Twist.BOUNCY, 25, false);
 		twist(Twist.SLIPPERY, 25, true);
-		twist(Twist.DASH, 30, true);
 		twist(Twist.DOUBLE_JUMP, 30, true);
 		twist(Twist.TINY, 30, true);
 		twist(Twist.GIANT, 30, true);
 		twist(Twist.KNOCKBACK, 25, true);
 		twist(Twist.VAMPIRE, 30, false);
-		twist(Twist.FIRE, 30, false);
-		twist(Twist.UPPERCUT, 25, true);
 		twist(Twist.EXPLOSIVE, 45, false);
-		twist(Twist.HEAVY, 25, false);
-		twist(Twist.BLACKOUT, 20, true);
-		twist(Twist.HOT_FEET, 25, false);
 		twist(Twist.TNT_RAIN, 16, false);
-		twist(Twist.ARROW_RAIN, 16, false);
-		twist(Twist.ANVILS, 20, false);
-		twist(Twist.STORM, 25, false);
-		twist(Twist.PRESENTS, 32, false);
 		twist(Twist.CLIMB, 30, true);
-		twist(Twist.SHRINK, 30, false);
-		twist(Twist.JACKPOT, 30, false);
-		twist(Twist.CHAIN, 30, false);
 		twist(Twist.SWITCHEROO, 30, false);
 		twist(Twist.POTATO, 40, false);
-		twist(Twist.WIND, 30, true);
 
 		// Every map has something of its own up its sleeve.
 		onMap(ArenaMap.VOLCANO, "eruption", "Eruption", "Lava bombs are falling everywhere!", e -> {
@@ -178,7 +157,7 @@ public final class Events {
 			if (e.game.clock % 40 == 0 && e.game.speed(p).horizontalDistance() < 0.03) p.addEffect(new MobEffectInstance(MobEffects.POISON, 45, 0, false, false));
 		}));
 		onMap(ArenaMap.MAZE, "walls", "The lights go out", "Something is in here with you.", e -> {
-			e.game.twists.borrow(Twist.BLACKOUT, 300);
+			e.game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 300, 0, false, false)));
 			if (e.game.settings.difficulty != Settings.Difficulty.PEACEFUL) e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CAVE_SPIDER, p, 8));
 		});
 		onMap(ArenaMap.CANYON, "stampede", "Stampede", "Get out of the way!", e -> {
@@ -231,7 +210,9 @@ public final class Events {
 				e.meteors(2);
 			});
 		});
-		onMap(ArenaMap.CASTLE, "siege", "Under siege", "Arrows are raining down! Find a roof.", e -> e.game.twists.borrow(Twist.ARROW_RAIN, 260));
+		onMap(ArenaMap.CASTLE, "siege", "Under siege", "Arrows are raining down! Find a roof.", e -> e.weather(260, null, p -> {
+			if (e.game.clock % 60 == 0) e.game.twists.arrows(p);
+		}));
 		onMap(ArenaMap.SWAMP, "witches", "The witch is back", "Witches attack!", e -> {
 			for (int i = 0; i < 1 + e.game.fighters().size() / 2; i++) e.spawnAt(EntityTypes.WITCH, Vec3.atBottomCenterOf(e.game.supplySpot(e.game.arenaLevel())));
 			e.weather(200, ParticleTypes.WITCH, p -> {
@@ -436,7 +417,7 @@ public final class Events {
 				Weather now = weather;
 				game.eachFighter((c, p) -> {
 					now.does.accept(p);
-					if (game.clock % 2 == 0) p.level().sendParticles(p, now.looks, false, false, p.getX(), p.getY() + 2, p.getZ(), 14, 6, 3, 6, 0.05);
+					if (now.looks != null && game.clock % 2 == 0) p.level().sendParticles(p, now.looks, false, false, p.getX(), p.getY() + 2, p.getZ(), 14, 6, 3, 6, 0.05);
 				});
 			}
 		}

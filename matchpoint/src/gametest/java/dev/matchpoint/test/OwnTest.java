@@ -111,7 +111,7 @@ public class OwnTest implements FabricClientGameTest {
 			context.takeScreenshot("own-vote");
 			int number = ballot.indexOf("Brick Yard") + 1;
 			server.runOnServer(s -> {
-				for (ServerPlayer p : s.getPlayerList().getPlayers()) Peek.vote(p, number);
+				for (ServerPlayer p : s.getPlayerList().getPlayers()) Peek.voteMap(p, number);
 			});
 			waitFor(server, Phase.FIGHT, 2400);
 			server.runOnServer(s -> {

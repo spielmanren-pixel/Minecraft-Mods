@@ -70,9 +70,7 @@ public final class Icons {
 		maps[6] = "oak_leaves";
 		for (int i = 0; i < maps.length; i++) MAPS.put(ArenaMap.values()[i], maps[i]);
 
-		String[] twists = {"feather", "iron_boots", "sugar", "slime_block", "ice", "lead", "elytra", "rabbit_foot", "blaze_powder", "poppy", "sunflower", "snowball", "chorus_fruit", "iron_axe", "stick", "piston", "ghast_tear", "glass", "blaze_rod", "flint_and_steel", "blue_ice", "glass_bottle",
-			"wither_rose", "totem_of_undying", "spectral_arrow", "netherite_axe", "lightning_rod", "creeper_head", "golden_apple", "arrow", "white_stained_glass", "ink_sac", "glowstone", "tnt", "arrow", "anvil", "trident", "chest", "music_disc_cat", "rabbit_foot", "potion", "phantom_membrane", "glistering_melon_slice",
-			"spyglass", "bundle", "iron_ingot", "redstone_lamp", "ladder", "red_mushroom", "blaze_powder", "gold_nugget", "copper_ingot", "crossbow", "ender_eye", "tnt_minecart", "fire_charge", "creeper_head", "wind_charge", "red_dye", "yellow_shulker_box"};
+		String[] twists = {"feather", "sugar", "slime_block", "ice", "rabbit_foot", "ladder", "poppy", "sunflower", "piston", "ghast_tear", "glass_bottle", "creeper_head", "ender_eye", "tnt_minecart", "white_stained_glass", "tnt", "fire_charge", "music_disc_cat", "redstone_lamp", "yellow_shulker_box"};
 		for (Twist t : Twist.values()) TWISTS.put(t, t.ordinal() < twists.length ? twists[t.ordinal()] : "firework_star");
 
 		for (Mode m : Mode.ALL) GOALS.put(m.goal(), m.icon());

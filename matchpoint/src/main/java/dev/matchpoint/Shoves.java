@@ -174,7 +174,6 @@ abstract class Shoves extends Play {
 		void settle(Settings s) {
 			super.settle(s);
 			// Getting back to the edge is half the fun.
-			s.twists.remove(Twist.GROUNDED);
 			s.twists.add(Twist.DOUBLE_JUMP);
 			if (s.lives == 1) s.lives = 3;
 		}

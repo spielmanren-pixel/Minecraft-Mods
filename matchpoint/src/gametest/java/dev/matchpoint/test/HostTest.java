@@ -73,7 +73,6 @@ public class HostTest implements FabricClientGameTest {
 			if (wanted("moretwists")) {
 				stacked(context, server);
 				falling(context, server);
-				clock(context, server);
 			}
 			if (wanted("rewards")) {
 				rewards(context, server);
@@ -328,7 +327,7 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Choose twists");
 			one.click("Size");
 			one.click("Fighting", Map.of("twist_GIANT", ByteTag.valueOf(true)));
-			one.click("Save", Map.of("twist_FIRE", ByteTag.valueOf(true)));
+			one.click("Save", Map.of("twist_VAMPIRE", ByteTag.valueOf(true)));
 			check(one.asks("power_GIANT"), "Friends can pick several twists and their strength");
 			// Anything can come from someone else's computer.
 			var bad = new net.minecraft.nbt.CompoundTag();
@@ -343,7 +342,7 @@ public class HostTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		Settings now = context.computeOnClient(c -> Saving.settings());
-		check(now.healing == Settings.Healing.FULL && now.killItem == Settings.KillItem.PICKED && now.killItems.size() == 2 && now.goal == Settings.Goal.GEMS && now.twists.equals(Set.of(Twist.GIANT, Twist.FIRE)), "What friends change shows up in the owner's panel");
+		check(now.healing == Settings.Healing.FULL && now.killItem == Settings.KillItem.PICKED && now.killItems.size() == 2 && now.goal == Settings.Goal.GEMS && now.twists.equals(Set.of(Twist.GIANT, Twist.VAMPIRE)), "What friends change shows up in the owner's panel");
 		check(now.friendsMenu && !now.askFirst && now.startersStop && now.loadout.equals("Knight"), "Nothing else changes, and friends can't give themselves more rights");
 
 		// The owner sees the same screens.
@@ -714,10 +713,6 @@ public class HostTest implements FabricClientGameTest {
 		settings.lives = 2;
 		settings.safeSeconds = 0;
 		fight(context, server, settings);
-		server.runOnServer(s -> {
-			check(Matchpoint.game().bet(friend(s, "Friend2"), "Friend3") == null, "Anyone can bet on who wins early in the fight");
-			check(Matchpoint.game().bet(friend(s, "Friend2"), "Nobody") != null, "But only on someone who plays");
-		});
 		owner(server, "protect", "Friend1", null);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1");
@@ -1029,76 +1024,43 @@ public class HostTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.safeSeconds = 0;
 		settings.lives = 5;
-		settings.twists.addAll(List.of(Twist.GIANT, Twist.SPEED, Twist.FIRE, Twist.FROST, Twist.MIRROR, Twist.SLIPPERY, Twist.BOUNCY));
+		settings.twists.addAll(List.of(Twist.GIANT, Twist.SPEED, Twist.VAMPIRE, Twist.SLIPPERY, Twist.BOUNCY));
 		settings.twistPower.put(Twist.GIANT, 300);
-		settings.twistPower.put(Twist.MIRROR, 100);
+		settings.twistPower.put(Twist.VAMPIRE, 100);
 		fight(context, server, settings);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
 			check(a.getScale() == 3 && a.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0.15 && a.getAttributeValue(Attributes.FRICTION_MODIFIER) < 0.5 && a.getAttributeValue(Attributes.BOUNCINESS) > 0.5, "Several twists work at the same time, as strong as you like");
+			a.setHealth(10);
 			hit(s, "Friend2", "Friend1", 4);
-			check(b.isOnFire() && b.hasEffect(MobEffects.SLOWNESS), "Fire fists and frostbite work together");
-			check(a.getHealth() == 16, "Mirror hurts you as much: " + a.getHealth());
+			check(b.getHealth() < 20 && a.getHealth() == 14, "Vampires get back what they take: " + a.getHealth());
 		});
 		context.takeScreenshot("many-twists");
 		reset(server);
 
 		settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.LEAD, Twist.RAGE, Twist.GROUNDED));
+		settings.twists.addAll(List.of(Twist.TINY, Twist.GLASS, Twist.CLIMB));
 		settings.randomTwists = 3;
 		fight(context, server, settings);
 		List<Twist> on = server.computeOnServer(s -> Peek.twists());
-		check(on.size() == 6 && on.containsAll(settings.twists) && !on.contains(Twist.MOON), "Surprise twists come on top " + on);
+		check(on.size() == 6 && on.containsAll(settings.twists) && !on.contains(Twist.GIANT), "Surprise twists come on top " + on);
 		server.runOnServer(s -> {
-			check(friend(s, "Friend1").getAttributeValue(Attributes.JUMP_STRENGTH) == 0 && friend(s, "Friend1").getAttributeValue(Attributes.GRAVITY) > 0.1, "No jumping and lead boots work");
+			check(friend(s, "Friend1").getScale() < 1 && friend(s, "Friend1").getMaxHealth() == 2, "Tiny, with one heart");
 		});
-		reset(server);
-
-		settings = withLoadouts(server);
-		settings.twists.add(Twist.SNOWBALL);
-		fight(context, server, settings);
-		float size = server.computeOnServer(s -> friend(s, "Friend1").getScale());
-		slay(server, "Friend2", "Friend1");
-		context.waitTicks(3);
-		server.runOnServer(s -> check(friend(s, "Friend1").getScale() > size * 1.1f, "A kill makes you grow: " + friend(s, "Friend1").getScale()));
 		reset(server);
 	}
 
 	private static void falling(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.ARROW_RAIN, Twist.ANVILS, Twist.STORM));
+		settings.twists.addAll(List.of(Twist.TNT_RAIN, Twist.METEORS));
 		for (Twist twist : settings.twists) settings.twistPower.put(twist, 1);
 		settings.lives = 50;
 		fight(context, server, settings);
-		until(server, s -> !s.overworld().getEntities(EntityTypes.ARROW, e -> true).isEmpty(), 60);
-		until(server, s -> !s.overworld().getEntities(EntityTypes.FALLING_BLOCK, e -> true).isEmpty(), 60);
-		until(server, s -> !s.overworld().getEntities(EntityTypes.LIGHTNING_BOLT, e -> true).isEmpty(), 60);
+		until(server, s -> !s.overworld().getEntities(EntityTypes.TNT, e -> true).isEmpty(), 60);
 		context.waitTicks(20);
 		context.takeScreenshot("falling-things");
-		check(true, "Arrows, anvils and lightning come down");
+		check(true, "TNT and burning rocks come down");
 		context.waitTicks(60);
-		reset(server);
-	}
-
-	private static void clock(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.REGEN, Twist.FLOATY));
-		settings.twistPower.put(Twist.REGEN, 1);
-		settings.twistPower.put(Twist.FLOATY, 5);
-		settings.naturalRegen = false;
-		fight(context, server, settings);
-		server.runOnServer(s -> friend(s, "Friend1").setHealth(5));
-		until(server, s -> friend(s, "Friend1").getHealth() >= 9, 60);
-		check(true, "Fast healing works");
-		until(server, s -> friend(s, "Friend1").hasEffect(MobEffects.LEVITATION), 120);
-		check(true, "Everyone floats up");
-		reset(server);
-		settings = withLoadouts(server);
-		settings.twists.add(Twist.ROULETTE);
-		settings.twistPower.put(Twist.ROULETTE, 5);
-		fight(context, server, settings);
-		until(server, s -> EVERYONE.stream().anyMatch(n -> !friend(s, n).getActiveEffects().isEmpty()), 130);
-		check(true, "Potion roulette works");
 		reset(server);
 	}
 

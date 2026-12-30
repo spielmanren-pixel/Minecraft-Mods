@@ -1128,7 +1128,7 @@ public final class Peek {
 				} else if (name.endsWith("Parts") || name.equals("summaryColumns")) {
 					((List<?>) value).removeFirst();
 					java.util.Collections.reverse((List<?>) value);
-				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.FIRE));
+				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.VAMPIRE));
 				else if (name.equals("mapsOut")) s.mapsOut.add(ArenaMap.MOON);
 				else if (value instanceof Set set) set.add("minecraft:mace");
 				else if (name.equals("loadouts")) {
@@ -1274,7 +1274,7 @@ public final class Peek {
 		return Matchpoint.game().ballot().stream().map(Place::label).toList();
 	}
 
-	public static void vote(ServerPlayer p, int number) {
+	public static void voteMap(ServerPlayer p, int number) {
 		Matchpoint.game().vote(p, number);
 	}
 

@@ -284,7 +284,7 @@ public class FiveTest implements FabricClientGameTest {
 		Settings settings = fight();
 		settings.lives = 30;
 		settings.starterGear = Settings.StarterGear.NONE;
-		settings.twists.addAll(List.of(Twist.SHRINK, Twist.CHAIN, Twist.SWITCHEROO));
+		settings.twists.addAll(List.of(Twist.SWITCHEROO));
 		start(context, server, settings);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2"), c = friend(s, "Friend3");
@@ -294,9 +294,6 @@ public class FiveTest implements FabricClientGameTest {
 			b.teleportTo(middle.x + 2, middle.y, middle.z);
 			c.teleportTo(middle.x + 4, middle.y, middle.z);
 			for (ServerPlayer p : List.of(a, b, c)) p.setHealth(20);
-			hit(a, b, 6);
-			check(b.getScale() < 1, "A hit makes them smaller: " + b.getScale());
-			check(c.getHealth() < 20 && c.getHealth() >= 16.5, "And jumps to whoever is next to them: " + c.getHealth());
 			b.teleportTo(middle.x + 12, middle.y, middle.z + 2);
 			hit(a, b, 2);
 			check(a.getX() > middle.x + 10 && b.getX() < middle.x + 2, "From far away they swap places: " + a.getX() + ", " + b.getX());
@@ -307,10 +304,8 @@ public class FiveTest implements FabricClientGameTest {
 		settings = fight();
 		settings.lives = 30;
 		settings.starterGear = Settings.StarterGear.NONE;
-		settings.twists.addAll(List.of(Twist.POTATO, Twist.HEARTS, Twist.DISARM));
+		settings.twists.addAll(List.of(Twist.POTATO));
 		settings.twistPower.put(Twist.POTATO, 8);
-		settings.twistPower.put(Twist.HEARTS, 10);
-		settings.twistPower.put(Twist.DISARM, 2);
 		start(context, server, settings);
 		until(server, s -> s.getPlayerList().getPlayers().stream().anyMatch(p -> p.hasEffect(MobEffects.GLOWING)), 200);
 		// Nobody can give it right back.
@@ -319,13 +314,7 @@ public class FiveTest implements FabricClientGameTest {
 			ServerPlayer has = s.getPlayerList().getPlayers().stream().filter(p -> p.hasEffect(MobEffects.GLOWING)).findFirst().orElseThrow();
 			ServerPlayer next = s.getPlayerList().getPlayers().stream().filter(p -> p != has).findFirst().orElseThrow();
 			has.removeAllEffects();
-			next.getInventory().setSelectedSlot(0);
-			next.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SWORD));
-			for (int i = 0; i < 12 && next.getMainHandItem().is(Items.DIAMOND_SWORD); i++) {
-				next.setHealth(20);
-				hit(has, next, 1);
-			}
-			check(!next.getMainHandItem().is(Items.DIAMOND_SWORD) && next.getInventory().countItem(Items.DIAMOND_SWORD) == 1, "Disarmed, but the sword is still theirs");
+			hit(has, next, 1);
 			check(Peek.potato().equals(next.getPlainTextName()), "A hit passes the bomb on: " + Peek.potato());
 		});
 		until(server, s -> Peek.potato().isEmpty(), 200);

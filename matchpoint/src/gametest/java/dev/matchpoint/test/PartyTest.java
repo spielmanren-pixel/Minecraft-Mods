@@ -260,7 +260,7 @@ public class PartyTest implements FabricClientGameTest {
 		Friend friend = server.computeOnServer(s -> new Friend(s, "Friend1").look());
 		server.runOnServer(s -> {
 			check(friend.hasMenu(), "Someone without the mod gets the list too");
-			for (String name : List.of("Player0", "Friend1", "Friend2", "Friend3")) Peek.click(name.equals("Player0") ? host(s) : friend(s, name), "hero:" + (name.equals("Friend1") ? "TITAN" : "ANGEL"));
+			for (String name : List.of("Player0", "Friend1", "Friend2", "Friend3")) Peek.click(name.equals("Player0") ? host(s) : friend(s, name), "hero:" + (name.equals("Friend1") ? "TITAN" : "KNIGHT"));
 		});
 		waitFor(server, Phase.FIGHT, 200);
 		check(true, "Once everyone has chosen, nobody waits any longer");
@@ -303,8 +303,6 @@ public class PartyTest implements FabricClientGameTest {
 						case "SHADOW big" -> check(p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "Nobody sees a shadow");
 						case "TITAN big" -> check(p.getMaxHealth() == 48, "A colossus has 24 hearts: " + p.getMaxHealth());
 						case "MEDIC small" -> check(p.getHealth() == 16, "A bandage is three hearts: " + p.getHealth());
-						case "TRICKSTER small" -> check(p.position().distanceTo(was) > 4, "They trade places");
-						case "ANGEL big" -> check(p.getAbilities().flying, "Wings are for flying");
 						case "FROST small" -> check(iceNear(s) >= 9, "There's a wall of ice: " + iceNear(s));
 						default -> {
 						}

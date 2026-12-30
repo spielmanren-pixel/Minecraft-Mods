@@ -104,9 +104,10 @@ final class Night {
 			s.starterGear = Settings.StarterGear.IRON;
 			s.lives = 2;
 		}),
-		idea("Moon snipers", "Low gravity and endless arrows.", 2, Settings.Goal.MOST_KILLS, s -> {
+		idea("Moon snipers", "Low gravity and lots of arrows.", 2, Settings.Goal.MOST_KILLS, s -> {
 			s.twists.add(Twist.MOON);
-			s.twists.add(Twist.ENDLESS_ARROWS);
+			s.starterItems = new ArrayList<>(List.of(Stacks.of("bow", 1), Stacks.of("arrow", 64), Stacks.of("arrow", 64), Stacks.of("cooked_beef", 16)));
+			s.starterGear = Settings.StarterGear.CUSTOM;
 			s.killTarget = 8;
 		}),
 		idea("Tiny chaos", "Everyone's tiny, with a surprise every 20 seconds.", 2, Settings.Goal.LAST_STANDING, s -> {

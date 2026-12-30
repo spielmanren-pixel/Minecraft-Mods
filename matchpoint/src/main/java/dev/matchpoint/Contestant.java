@@ -32,8 +32,6 @@ final class Contestant {
 	int team = -1;
 	int lives;
 	int kills;
-	/** Hearts taken with the heart steal twist this life. */
-	int stolenHearts;
 	int streak;
 	/** Tick they were knocked out, or -1 while still in. */
 	int outAt = -1;
@@ -53,12 +51,6 @@ final class Contestant {
 	int level;
 	/** Kills with the current weapon in an arms race. */
 	int levelKills;
-	/** Kills since coming back, for the twist that makes you grow. */
-	int grown;
-	/** Hits taken since coming back, for the twist that makes you shrink. */
-	int shrunk;
-	/** When they last got golden hearts from the twist. */
-	int lastGold;
 	/** How many lucky blocks they've had this round. */
 	int lucky;
 	boolean king;

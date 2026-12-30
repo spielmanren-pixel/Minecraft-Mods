@@ -291,34 +291,21 @@ public class FreshTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.lives = 50;
 		settings.safeSeconds = 0;
-		settings.twists.addAll(List.of(Twist.DASH, Twist.DOUBLE_JUMP, Twist.SHAPESHIFT, Twist.UPPERCUT, Twist.BERSERK, Twist.GOLDEN, Twist.ENDLESS_ARROWS, Twist.SPOTLIGHT, Twist.PRESENTS, Twist.SHUFFLE, Twist.MAGNET, Twist.EXPLOSIVE, Twist.LONG_SHOTS));
-		for (Twist twist : List.of(Twist.SHAPESHIFT, Twist.PRESENTS, Twist.SHUFFLE, Twist.MAGNET, Twist.SPOTLIGHT)) settings.twistPower.put(twist, 5);
-		settings.twistPower.put(Twist.GOLDEN, 3);
+		settings.twists.addAll(List.of(Twist.DOUBLE_JUMP, Twist.EXPLOSIVE));
 		fight(context, server, settings);
 		server.runOnServer(s -> check(friend(s, "Friend1").getAbilities().mayfly, "Everyone can jump twice"));
-		until(server, s -> has(friend(s, "Friend1"), Items.BOW) && has(friend(s, "Friend1"), Items.ARROW), 100);
-		until(server, s -> friend(s, "Friend1").getAbsorptionAmount() == 4, 160);
-		check(true, "Golden hearts for staying out of trouble, and arrows that never run out");
-		until(server, s -> friend(s, "Friend1").getScale() != 1, 160);
-		until(server, s -> EVERYONE.stream().anyMatch(n -> s.getPlayerList().getPlayer(n).hasEffect(MobEffects.GLOWING)), 200);
-		check(true, "Shapeshifters change size and the spotlight finds someone");
 		slay(server, "Friend2", "Friend1");
-		context.waitTicks(3);
-		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.ATTACK_SPEED) > friend(s, "Friend3").getAttributeValue(Attributes.ATTACK_SPEED), "A kill makes you faster"));
 		context.waitTicks(30);
 		context.takeScreenshot("fresh-twists");
 		action(server, "stop", null);
 		reset(server);
 
 		settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.HOT_FEET, Twist.RED_LIGHT));
-		settings.twistPower.put(Twist.HOT_FEET, 2);
+		settings.twists.addAll(List.of(Twist.RED_LIGHT));
 		settings.twistPower.put(Twist.RED_LIGHT, 10);
 		settings.graceSeconds = 0;
 		settings.lives = 50;
 		fight(context, server, settings);
-		until(server, s -> friend(s, "Friend1").isOnFire(), 120);
-		check(true, "Standing still gets hot");
 		until(server, s -> Peek.redLight(), 260);
 		context.waitTicks(30);
 		float health = server.computeOnServer(s -> {

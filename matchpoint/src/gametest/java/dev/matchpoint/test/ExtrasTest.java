@@ -268,10 +268,9 @@ public class ExtrasTest implements FabricClientGameTest {
 	}
 
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
-		for (Twist twist : List.of(Twist.GLASS, Twist.GHOSTS, Twist.TNT_RAIN, Twist.LUCKY, Twist.LAST_STAND, Twist.RADAR, Twist.BLACKOUT)) {
+		for (Twist twist : List.of(Twist.GLASS, Twist.GHOSTS, Twist.TNT_RAIN)) {
 			Settings settings = withLoadouts(server);
 			settings.twists.add(twist);
-			if (twist == Twist.RADAR) settings.twistPower.put(Twist.RADAR, 5);
 			settings.supplyMinutes = 1;
 			settings.supplyAnywhere = true;
 			fight(context, server, settings);
@@ -282,31 +281,12 @@ public class ExtrasTest implements FabricClientGameTest {
 					context.waitTicks(6);
 					server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.INVISIBILITY) && !friend(s, "Friend2").hasEffect(MobEffects.INVISIBILITY), "Only sneaking makes you invisible"));
 				}
-				case TNT_RAIN -> {
+				default -> {
 					until(server, s -> s.overworld().getEntities(EntityTypes.TNT, e -> true).size() >= 4, 100);
 					context.waitTicks(15);
 					context.takeScreenshot("tnt-rain");
-					context.waitTicks(60);
-				}
-				case LAST_STAND -> {
-					server.runOnServer(s -> friend(s, "Friend1").setHealth(1));
-					context.waitTicks(4);
-					server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.STRENGTH) && !friend(s, "Friend2").hasEffect(MobEffects.STRENGTH), "Last stand kicks in at the last heart, only for them"));
-				}
-				case RADAR -> {
-					until(server, s -> friend(s, "Friend1").hasEffect(MobEffects.GLOWING) && friend(s, "Friend2").hasEffect(MobEffects.GLOWING), 140);
-					check(true, "Radar lights everyone up");
-				}
-				case LUCKY -> {
-					int items = server.computeOnServer(s -> count(friend(s, "Friend1")));
-					until(server, s -> count(friend(s, "Friend1")) > items || !s.overworld().getEntities(EntityTypes.ITEM, e -> true).isEmpty(), 620);
-					check(true, "Everyone gets a random item");
-				}
-				default -> {
-					context.waitTicks(20);
-					server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.DARKNESS), "Blackout is dark"));
-					context.takeScreenshot("blackout");
 					server.runOnServer(s -> Matchpoint.game().dropSupplies());
+					context.waitTicks(60);
 				}
 			}
 			action(server, "stop", null);

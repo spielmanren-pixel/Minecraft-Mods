@@ -75,19 +75,8 @@ final class Heroes {
 		STORM("Storm", ChatFormatting.YELLOW, "You jump higher.", 7, "Lightning", "Strikes where you're looking.", "Thunderstorm", "Lightning hits your enemies for 5 seconds.", times(Attributes.JUMP_STRENGTH, 0.15)),
 		RANGER("Ranger", ChatFormatting.DARK_GREEN, "You always have arrows.", 6, "Volley", "Shoots 5 arrows at once.", "Arrow rain", "Arrows rain where you're looking, and you see everyone through walls."),
 		ENGINEER("Engineer", ChatFormatting.GRAY, "You start every life with 2 golden hearts.", 16, "Turret", "Shoots enemies nearby for 12 seconds.", "Rocket barrage", "Drops 8 rockets where you're looking."),
-		TRICKSTER("Trickster", ChatFormatting.LIGHT_PURPLE, "Falling never hurts you.", 10, "Switcheroo", "Swaps you with the player you're looking at.", "Decoys", "Makes 6 copies of you while you turn invisible.", times(Attributes.FALL_DAMAGE_MULTIPLIER, -1)),
 		GRAVITY("Gravity", ChatFormatting.BLUE, "You fall slowly and jump further.", 9, "Pull", "Pulls everyone near you closer.", "Black hole", "Sucks everyone in for 5 seconds.", times(Attributes.GRAVITY, -0.25)),
-		BERSERKER("Berserker", ChatFormatting.DARK_RED, "The lower your health, the harder you hit.", 7, "Charge", "Dash forward and hurt anyone in the way.", "Rage", "Faster, stronger, and hits heal you for 8 seconds."),
-		BEASTMASTER("Beastmaster", ChatFormatting.WHITE, "You hit a bit harder.", 16, "Wolves", "2 wolves hunt the nearest enemy for 15 seconds.", "Guardian", "An iron golem fights for you for 20 seconds.", plus(Attributes.ATTACK_DAMAGE, 1)),
-		BOMBER("Bomber", ChatFormatting.DARK_GRAY, "Explosions hardly push you.", 7, "Bomb", "Throws a bomb that explodes when it lands.", "Carpet", "A line of explosions in front of you.", plus(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, 0.7)),
-		ANGEL("Angel", ChatFormatting.WHITE, "Falling never hurts you.", 8, "Updraft", "Throws you and teammates near you into the air.", "Wings", "You can fly for 6 seconds.", times(Attributes.FALL_DAMAGE_MULTIPLIER, -1)),
-		PIRATE("Pirate", ChatFormatting.DARK_AQUA, "You swim fast, and kills heal you 2 hearts.", 7, "Hook", "Pulls in whoever you look at, or you to a wall.", "Broadside", "Three rows of cannonballs.", plus(Attributes.WATER_MOVEMENT_EFFICIENCY, 1), plus(Attributes.OXYGEN_BONUS, 20)),
-		TIMEKEEPER("Timekeeper", ChatFormatting.YELLOW, "You swing a bit faster.", 12, "Rewind", "Back to where you were 4 seconds ago, with the health you had.", "Slow time", "Enemies near you are slow for 6 seconds. Their shots too.", times(Attributes.ATTACK_SPEED, 0.1)),
-		NECROMANCER("Necromancer", ChatFormatting.DARK_GREEN, "Kills heal you 3 hearts.", 15, "Bones", "2 skeletons fight for you for 12 seconds.", "Army of the dead", "6 zombies fight for you for 15 seconds."),
-		KNIGHT("Knight", ChatFormatting.GRAY, "Hits hardly push you.", 11, "Shield up", "Almost nothing hurts you for 3 seconds.", "Warhorse", "Ride down your enemies for 12 seconds.", plus(Attributes.KNOCKBACK_RESISTANCE, 0.6)),
-		SPIDER("Spider", ChatFormatting.DARK_RED, "Run into a wall to climb it.", 8, "Web shot", "Catches them in a web for 5 seconds.", "Brood", "4 spiders hunt for you for 15 seconds."),
-		ALCHEMIST("Alchemist", ChatFormatting.LIGHT_PURPLE, "Bad effects don't work on you.", 7, "Flask", "Hurts enemies in a random way, and heals your team.", "Master brew", "Speed, strength, armor and healing for 10 seconds."),
-		GAMBLER("Gambler", ChatFormatting.GREEN, "1 in 3 times your power is free.", 7, "Roll", "A power of a random other hero.", "Jackpot", "The big power of a random other hero.");
+		KNIGHT("Knight", ChatFormatting.GRAY, "Hits hardly push you.", 11, "Shield up", "Almost nothing hurts you for 3 seconds.", "Warhorse", "Ride down your enemies for 12 seconds.", plus(Attributes.KNOCKBACK_RESISTANCE, 0.6));
 
 		final String label;
 		final ChatFormatting color;
@@ -308,7 +297,6 @@ final class Heroes {
 		for (UUID id : List.copyOf(hidden)) reappear(id);
 		raging.clear();
 		winged.clear();
-		past.clear();
 		next.clear();
 		charges.clear();
 		// The bar shows how full the big one is. Everyone gets their own experience back.
@@ -316,7 +304,6 @@ final class Heroes {
 	}
 
 	void onDeath(Contestant c) {
-		past.remove(c.id);
 		reappear(c.id);
 		raging.remove(c.id);
 		winged.remove(c.id);
@@ -336,8 +323,6 @@ final class Heroes {
 		Hero hero = of(c.id);
 		ServerPlayer p = game.player(c);
 		if (p == null || !p.isAlive()) return;
-		if (hero == Hero.NECROMANCER) p.heal(6);
-		if (hero == Hero.PIRATE) p.heal(4);
 	}
 
 	/** A hit on a monster counts as well. */
@@ -369,20 +354,11 @@ final class Heroes {
 			} else g.does.accept(game.clock - g.from);
 			if (game.phase() != Phase.FIGHT) return;
 		}
-		if (heroes.containsValue(Hero.SPIDER)) game.eachFighter((c, p) -> {
-			if (of(c.id) == Hero.SPIDER) Play.climb(p);
-		});
 		if (game.clock % 5 != 0) return;
 		game.eachFighter((c, p) -> {
 			Hero hero = of(c.id);
 			Charge charge = charges.get(c.id);
 			if (hero == null || charge == null) return;
-			if (hero == Hero.TIMEKEEPER) {
-				java.util.ArrayDeque<Past> mine = past.computeIfAbsent(c.id, id -> new java.util.ArrayDeque<>());
-				mine.addLast(new Past(p.position(), p.getHealth()));
-				while (mine.size() > 17) mine.removeFirst();
-			}
-			if (hero == Hero.ALCHEMIST) for (Holder<MobEffect> bad : BAD) if (p.hasEffect(bad)) p.removeEffect(bad);
 			if (game.clock % 20 == 0) {
 				fill(c, 1);
 				if (hero == Hero.MEDIC && p.isAlive()) p.heal(0.4f);
@@ -392,8 +368,6 @@ final class Heroes {
 				}
 				if (hero == Hero.RANGER && Play.count(p, s -> s.is(Items.ARROW)) < 8) Game.hand(p, new ItemStack(Items.ARROW, 4));
 			}
-			if (hero == Hero.ANGEL && game.speed(p).y < -0.5 && !p.onGround()) p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, false, false));
-			if (hero == Hero.BERSERKER) Game.setModifier(p, Attributes.ATTACK_DAMAGE, PASSIVE, 0.4 * (1 - Math.clamp(p.getHealth() / p.getMaxHealth(), 0f, 1f)), Operation.ADD_MULTIPLIED_TOTAL);
 			int wait = Math.max(0, charge.readyAt - game.clock + 19) / 20;
 			p.connection.send(new ClientboundSetExperiencePacket(Math.min(0.999f, charge.full / FULL), p.totalExperience, wait));
 			if (charge.readyAt > 0 && charge.readyAt <= game.clock && charge.readyAt > game.clock - 5) Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 2);
@@ -425,12 +399,7 @@ final class Heroes {
 			return true;
 		}
 		if (!cast(() -> small(hero, c, p))) return true;
-		boolean free = hero == Hero.GAMBLER && game.random().nextInt(3) == 0;
-		charge.readyAt = game.clock + (free ? 10 : hero.seconds * 20);
-		if (free) {
-			game.flash(p, Component.literal("Lucky! Roll again").withStyle(ChatFormatting.GREEN));
-			Game.soundFor(p, SoundEvents.NOTE_BLOCK_BELL.value(), 1.8f);
-		}
+		charge.readyAt = game.clock + hero.seconds * 20;
 		return true;
 	}
 
@@ -489,14 +458,6 @@ final class Heroes {
 	private Vec3 aim(ServerPlayer p, double reach) {
 		var hit = p.pick(reach, 1, false);
 		return hit.getLocation();
-	}
-
-	private LivingEntity looksAt(Contestant c, ServerPlayer p, double reach) {
-		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
-		return foes(c, p.position(), reach).stream().filter(e -> {
-			Vec3 to = e.position().add(0, e.getBbHeight() / 2, 0).subtract(eye);
-			return to.normalize().dot(look) > 0.97;
-		}).findFirst().orElse(null);
 	}
 
 	private static void noise(ServerLevel level, Vec3 at, String sound, float pitch) {
@@ -590,18 +551,6 @@ final class Heroes {
 				turret(c, Vec3.atBottomCenterOf(at));
 				noise(p, "block.anvil.place", 1.4f);
 			}
-			case TRICKSTER -> {
-				LivingEntity e = looksAt(c, p, 30);
-				if (e == null) return miss(p, "Look at a player first");
-				Vec3 there = e.position(), here = p.position();
-				if (e instanceof ServerPlayer o) {
-					game.moveTo(o, here, o.getYRot());
-					game.flash(o, Component.literal(c.name + " swapped places with you!").withStyle(ChatFormatting.LIGHT_PURPLE));
-				} else e.snapTo(here);
-				game.moveTo(p, there, p.getYRot());
-				p.resetFallDistance();
-				noise(p, "entity.illusioner.mirror_move", 1);
-			}
 			case GRAVITY -> {
 				List<LivingEntity> all = foes(c, p.position(), 12);
 				if (all.isEmpty()) return miss(p, "Nobody is close enough");
@@ -614,83 +563,6 @@ final class Heroes {
 				Flair.ring(level, ParticleTypes.WITCH, p.position().add(0, 0.3, 0), 6, 40);
 				noise(p, "entity.breeze.inhale", 0.8f);
 			}
-			case BERSERKER -> {
-				Play.push(p, look.x * 1.9, 0.25, look.z * 1.9);
-				Set<LivingEntity> done = new HashSet<>();
-				keep(12, t -> {
-					ServerPlayer now = standing(c);
-					if (now == null) return;
-					cast(() -> {
-						for (LivingEntity e : foes(c, now.position(), 2.2)) if (done.add(e)) {
-							hurt(c, e, 6);
-							shove(e, look.x * 0.9, 0.5, look.z * 0.9);
-						}
-						return true;
-					});
-					Flair.send(now.level(), ParticleTypes.CLOUD, now.position().add(0, 0.3, 0), 4, 0.2, 0.1, 0.02);
-				}, () -> {
-				});
-				noise(p, "entity.ravager.roar", 1.4f);
-			}
-			case BEASTMASTER -> {
-				for (int i = 0; i < 2; i++) call(c, p, EntityTypes.WOLF, 300, 1.6);
-				noise(p, "entity.wolf.ambient", 0.8f);
-			}
-			case BOMBER -> {
-				shots.add(new Shot(c, eye.add(look.scale(0.6)), look.scale(1.1).add(0, 0.2, 0), 0.06, 2.4f, ParticleTypes.SMOKE, game.clock + 80));
-				noise(p, "entity.tnt.primed", 1.3f);
-			}
-			case ANGEL -> {
-				for (ServerPlayer f : friends(c, p.position(), 5)) {
-					game.lift(f, 1.25);
-					f.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, false, false));
-				}
-				Flair.ring(level, ParticleTypes.CLOUD, p.position().add(0, 0.2, 0), 2, 24);
-				noise(p, "entity.breeze.jump", 1.2f);
-			}
-			case PIRATE -> {
-				LivingEntity e = looksAt(c, p, 22);
-				if (e != null && level.clip(new net.minecraft.world.level.ClipContext(eye, e.getEyePosition(), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
-					Flair.line(level, ParticleTypes.CRIT, eye.subtract(0, 0.3, 0), e.position().add(0, 1, 0), 0.4);
-					Vec3 way = Play.away(e.position(), p.position());
-					double far = Math.min(2.4, 0.5 + e.position().distanceTo(p.position()) * 0.13);
-					hurt(c, e, 2);
-					shove(e, way.x * far, 0.45, way.z * far);
-					if (e instanceof ServerPlayer o) game.flash(o, Component.literal(c.name + " hooked you!").withStyle(ChatFormatting.DARK_AQUA));
-				} else {
-					Vec3 to = aim(p, 24);
-					if (to.distanceTo(eye) > 23) return miss(p, "Nothing to hook");
-					Flair.line(level, ParticleTypes.CRIT, eye.subtract(0, 0.3, 0), to, 0.4);
-					Vec3 way = to.subtract(eye);
-					double far = Math.min(2.2, 0.5 + way.length() * 0.1);
-					way = way.normalize().scale(far);
-					Play.push(p, way.x, way.y * 0.8 + 0.35, way.z);
-					p.resetFallDistance();
-					p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 30, 0, false, false));
-				}
-				noise(p, "entity.fishing_bobber.throw", 0.6f);
-				noise(p, "block.chain.place", 1.2f);
-			}
-			case TIMEKEEPER -> {
-				java.util.ArrayDeque<Past> mine = past.get(c.id);
-				if (mine == null || mine.size() < 4) return miss(p, "Too soon");
-				Past then = mine.stream().filter(b -> level.getBlockState(BlockPos.containing(b.at)).getCollisionShape(level, BlockPos.containing(b.at)).isEmpty()).findFirst().orElse(null);
-				if (then == null) return miss(p, "There's no way back");
-				Vec3 was = p.position().add(0, 1, 0);
-				for (Past b : mine) Flair.send(level, ParticleTypes.END_ROD, b.at.add(0, 1, 0), 2, 0.1, 0.2, 0);
-				Flair.send(level, ParticleTypes.REVERSE_PORTAL, was, 30, 0.3, 0.6, 0.05);
-				game.moveTo(p, then.at, p.getYRot());
-				p.resetFallDistance();
-				if (then.health > p.getHealth()) p.setHealth(Math.min(p.getMaxHealth(), then.health));
-				p.clearFire();
-				mine.clear();
-				noise(p, "block.bell.resonate", 1.8f);
-			}
-			case NECROMANCER -> {
-				for (int i = 0; i < 2; i++) undead(call(c, p, peaceful() ? EntityTypes.WOLF : EntityTypes.SKELETON, 240, 1.8));
-				Flair.ring(level, ParticleTypes.SOUL, p.position().add(0, 0.2, 0), 2, 20);
-				noise(p, "entity.skeleton.ambient", 0.7f);
-			}
 			case KNIGHT -> {
 				p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 3, false, false));
 				keep(60, t -> {
@@ -702,64 +574,11 @@ final class Heroes {
 				noise(p, "item.shield.block", 0.8f);
 				noise(p, "block.anvil.land", 1.6f);
 			}
-			case SPIDER -> {
-				Shot web = new Shot(c, eye.add(look.scale(0.6)), look.scale(1.5).add(0, 0.05, 0), 0.02, 0, ParticleTypes.CLOUD, game.clock + 50);
-				web.lands = at -> {
-					web(at);
-					for (LivingEntity e : foes(c, at, 2.2)) hurt(c, e, 2);
-				};
-				shots.add(web);
-				noise(p, "entity.spider.ambient", 1.5f);
-			}
-			case ALCHEMIST -> {
-				Shot flask = new Shot(c, eye.add(look.scale(0.6)), look.scale(1).add(0, 0.2, 0), 0.06, 0, ParticleTypes.WITCH, game.clock + 70);
-				flask.lands = at -> {
-					Holder<MobEffect> bad = List.of(MobEffects.POISON, MobEffects.SLOWNESS, MobEffects.WEAKNESS, MobEffects.LEVITATION).get(game.random().nextInt(4));
-					boolean up = bad == MobEffects.LEVITATION;
-					for (LivingEntity e : foes(c, at, 4)) {
-						hurt(c, e, 4);
-						e.addEffect(new MobEffectInstance(bad, up ? 30 : 100, up ? 2 : 1));
-					}
-					for (ServerPlayer f : friends(c, at, 4)) f.heal(6);
-					Flair.send(level, ParticleTypes.WITCH, at.add(0, 0.5, 0), 60, 1.4, 0.6, 0.1);
-					Flair.ring(level, ParticleTypes.WITCH, at.add(0, 0.2, 0), 3.6, 40);
-					noise(level, at, "block.glass.break", 1.2f);
-				};
-				shots.add(flask);
-				noise(p, "entity.splash_potion.throw", 0.8f);
-			}
-			case GAMBLER -> {
-				for (int i = 0; i < 12; i++) {
-					Hero other = roll(hero);
-					if (!small(other, c, p)) continue;
-					game.flash(p, Component.literal("You rolled " + other.power + "!").withStyle(other.color));
-					return true;
-				}
-				return false;
-			}
 		}
 		return true;
 	}
 
 	private final Set<UUID> slams = new HashSet<>();
-	private static final List<Holder<MobEffect>> BAD = List.of(MobEffects.POISON, MobEffects.WITHER, MobEffects.SLOWNESS, MobEffects.WEAKNESS, MobEffects.BLINDNESS, MobEffects.NAUSEA, MobEffects.MINING_FATIGUE);
-
-	/** Where someone was a moment ago, and how they were. */
-	private record Past(Vec3 at, float health) {
-	}
-
-	private final Map<UUID, java.util.ArrayDeque<Past>> past = new HashMap<>();
-
-	/** Nobody rolls themselves, or what only works with someone in sight. */
-	private Hero roll(Hero not) {
-		List<Hero> all = new ArrayList<>(List.of(Hero.values()));
-		all.removeAll(List.of(Hero.GAMBLER, Hero.TIMEKEEPER, not));
-		return all.get(game.random().nextInt(all.size()));
-	}
-
-	private boolean peaceful() {
-		return game.settings.difficulty == Settings.Difficulty.PEACEFUL;
-	}
 
 	/** Whoever started something that goes on for a while. Null once they're down, so it doesn't go on around someone who only watches. */
 	private ServerPlayer standing(Contestant c) {
@@ -867,18 +686,6 @@ final class Heroes {
 				Flair.ring(level, ParticleTypes.FLAME, at.add(0, 0.3, 0), 4.5, 40);
 				noise(p, "entity.firework_rocket.launch", 0.7f);
 			}
-			case TRICKSTER -> {
-				List<Entity> copies = new ArrayList<>();
-				for (int i = 0; i < 6; i++) {
-					double a = Math.TAU * i / 6;
-					Vec3 at = p.position().add(Math.cos(a) * 3, 0, Math.sin(a) * 3);
-					if (level.getBlockState(BlockPos.containing(at)).getCollisionShape(level, BlockPos.containing(at)).isEmpty()) copies.add(Displays.statue(level, at, p.getYRot() + i * 60, p, 1));
-				}
-				Flair.send(level, ParticleTypes.POOF, p.position().add(0, 1, 0), 60, 2, 0.8, 0.03);
-				vanish(c, p, 80);
-				keep(120, t -> {
-				}, () -> copies.forEach(Displays::remove));
-			}
 			case GRAVITY -> {
 				Vec3 at = aim(p, 30).add(0, 1.5, 0);
 				noise(p, "block.portal.trigger", 1.6f);
@@ -897,90 +704,6 @@ final class Heroes {
 						return true;
 					});
 				}, () -> boom(c, at, 2));
-			}
-			case BERSERKER -> {
-				raging.add(c.id);
-				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 160, 1));
-				Game.setModifier(p, Attributes.ATTACK_DAMAGE, RAGE, 0.5, Operation.ADD_MULTIPLIED_TOTAL);
-				noise(p, "entity.ravager.roar", 0.8f);
-				keep(160, t -> {
-					ServerPlayer now = standing(c);
-					if (now != null && t % 4 == 0) Flair.send(now.level(), ParticleTypes.ANGRY_VILLAGER, now.position().add(0, 1.8, 0), 1, 0.4, 0.3, 0);
-				}, () -> {
-					raging.remove(c.id);
-					ServerPlayer now = game.player(c);
-					if (now != null) Game.setModifier(now, Attributes.ATTACK_DAMAGE, RAGE, 0, Operation.ADD_MULTIPLIED_TOTAL);
-				});
-			}
-			case BEASTMASTER -> {
-				call(c, p, EntityTypes.IRON_GOLEM, 400, 2.5);
-				noise(p, "entity.iron_golem.repair", 0.7f);
-			}
-			case BOMBER -> {
-				Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
-				Vec3 from = p.position();
-				for (int i = 1; i <= 8; i++) {
-					int when = i * 4;
-					Vec3 at = ground(from.add(flat.scale(1.5 + i * 2.2)));
-					keep(when + 1, t -> {
-						if (t == 1) Flair.ring(level, ParticleTypes.FLAME, at.add(0, 0.2, 0), 1.6, 14);
-						if (t == when) boom(c, at.add(0, 0.6, 0), 2.6f);
-					}, () -> {
-					});
-				}
-				noise(p, "entity.tnt.primed", 0.8f);
-			}
-			case ANGEL -> {
-				if (p.isCreative()) return false;
-				winged.add(c.id);
-				p.getAbilities().mayfly = true;
-				p.getAbilities().flying = true;
-				p.onUpdateAbilities();
-				Play.push(p, 0, 0.6, 0);
-				noise(p, "entity.phantom.flap", 0.8f);
-				keep(120, t -> {
-					ServerPlayer now = game.player(c);
-					if (now != null && t % 3 == 0) Flair.send(now.level(), ParticleTypes.CLOUD, now.position().add(0, 1, 0), 3, 0.5, 0.2, 0);
-				}, () -> land(c));
-			}
-			case PIRATE -> {
-				for (int row = 0; row < 3; row++) {
-					int when = 1 + row * 12;
-					keep(when + 1, t -> {
-						ServerPlayer now = t == when ? standing(c) : null;
-						if (now == null) return;
-						Vec3 way = now.getLookAngle();
-						for (int i = -2; i <= 2; i++) shots.add(new Shot(c, now.getEyePosition().add(way), way.yRot(i * 0.14f).scale(1.25).add(0, 0.12, 0), 0.04, 2.1f, ParticleTypes.SMOKE, game.clock + 60));
-						noise(now, "entity.generic.explode", 1.4f);
-						Flair.send(now.level(), ParticleTypes.CLOUD, now.getEyePosition().add(way.scale(1.5)), 14, 0.5, 0.2, 0.03);
-					}, () -> {
-					});
-				}
-			}
-			case TIMEKEEPER -> {
-				noise(p, "block.beacon.deactivate", 0.6f);
-				keep(120, t -> {
-					ServerPlayer now = standing(c);
-					if (now == null) return;
-					if (t % 10 == 0) {
-						Flair.ring(now.level(), ParticleTypes.END_ROD, now.position().add(0, 0.2, 0), 13, 60);
-						noise(now, "block.note_block.hat", t % 20 == 0 ? 0.6f : 0.8f);
-						for (LivingEntity e : foes(c, now.position(), 13)) {
-							e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 15, 3, false, false));
-							e.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 15, 2, false, false));
-							e.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 15, 0, false, false));
-						}
-					}
-					for (var shot : now.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class, now.getBoundingBox().inflate(13), s -> s.getOwner() != now)) {
-						if (shot.getDeltaMovement().lengthSqr() > 0.05) shot.setDeltaMovement(shot.getDeltaMovement().scale(0.6));
-					}
-				}, () -> {
-				});
-			}
-			case NECROMANCER -> {
-				for (int i = 0; i < 6; i++) undead(call(c, p, peaceful() ? EntityTypes.WOLF : EntityTypes.ZOMBIE, 300, 2.6));
-				Flair.ring(level, ParticleTypes.SOUL_FIRE_FLAME, p.position().add(0, 0.2, 0), 3, 40);
-				noise(p, "entity.zombie_villager.converted", 0.8f);
 			}
 			case KNIGHT -> {
 				Mob horse = call(c, p, EntityTypes.HORSE, 240, 0.5);
@@ -1013,29 +736,6 @@ final class Heroes {
 					if (t % 6 == 0) Flair.send(now.level(), ParticleTypes.CLOUD, horse.position().add(0, 0.2, 0), 3, 0.4, 0.05, 0.01);
 				}, () -> {
 				});
-			}
-			case SPIDER -> {
-				for (int i = 0; i < 4; i++) call(c, p, peaceful() ? EntityTypes.WOLF : EntityTypes.SPIDER, 300, 2);
-				noise(p, "entity.spider.death", 0.7f);
-			}
-			case ALCHEMIST -> {
-				for (ServerPlayer f : friends(c, p.position(), 6)) {
-					f.addEffect(new MobEffectInstance(MobEffects.SPEED, 200, 1));
-					f.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 200, 0));
-					f.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 0));
-					f.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1));
-					Flair.send(level, ParticleTypes.WITCH, f.position().add(0, 1, 0), 40, 0.4, 0.8, 0.1);
-				}
-				noise(p, "block.brewing_stand.brew", 1);
-			}
-			case GAMBLER -> {
-				for (int i = 0; i < 12; i++) {
-					Hero other = roll(hero);
-					if (!big(other, c, p)) continue;
-					game.broadcast(Component.literal(c.name + " rolled " + other.big + "!").withStyle(other.color));
-					return true;
-				}
-				return false;
 			}
 		}
 		noise(p, "item.totem.use", 1.4f);
@@ -1182,11 +882,6 @@ final class Heroes {
 		Contestant c = mine.get(by);
 		ServerPlayer owner = c == null ? null : game.player(c);
 		if (owner != null && owner != victim) game.blame(victim, owner);
-	}
-
-	/** The sun doesn't bother the ones who rise for someone. */
-	private static void undead(Mob mob) {
-		if (mob != null && mob.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && mob.getType() != EntityTypes.WOLF) mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
 	}
 
 	private Mob call(Contestant c, ServerPlayer p, net.minecraft.world.entity.EntityType<? extends Mob> type, int ticks, double away) {

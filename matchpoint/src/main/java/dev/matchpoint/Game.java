@@ -3757,7 +3757,6 @@ public class Game {
 		c.kills++;
 		showBoard();
 		if (fighting(c, killer)) {
-			twists.onKill(c, killer);
 			reward(c, killer);
 		}
 	}
@@ -4650,7 +4649,6 @@ public class Game {
 			}
 		}
 		if (!fighting(c, killer)) return shouts;
-		twists.onKill(c, killer);
 		perks.onKill(c, victim, killer);
 		heroes.onKill(c);
 		if (settings.bounty && victim.streak >= settings.bountyStreak) {
