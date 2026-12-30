@@ -122,6 +122,12 @@ final class Night {
 			s.starterGear = Settings.StarterGear.IRON;
 			s.lives = 2;
 		}),
+		idea("Lucky brawl", "Open lucky blocks and use what's inside.", 2, Settings.Goal.MOST_KILLS, s -> {
+			s.twists.add(Twist.BLOCKS);
+			s.twistPower.put(Twist.BLOCKS, 10);
+			s.starterGear = Settings.StarterGear.IRON;
+			s.killTarget = 8;
+		}),
 		idea("Arms race", "Every kill gives you a worse weapon.", 2, Settings.Goal.ARMS_RACE, s -> s.weapons = 6),
 		idea("Capture the flag", "Bring their flag to your base.", 4, Settings.Goal.FLAG, s -> {
 			s.starterGear = Settings.StarterGear.IRON;
@@ -160,6 +166,8 @@ final class Night {
 	private final List<Entity> shown = new ArrayList<>();
 	private int closesAt;
 	private boolean rang;
+	/** Which circle keeps its game a secret, or -1. Whoever stands there anyway gets a star. */
+	private int secret = -1;
 	private Idea next;
 	private int startsAt;
 	/** Ticks since a game ended. */
@@ -238,13 +246,23 @@ final class Night {
 		if (choices.size() < 3) choices = new ArrayList<>(IDEAS.stream().filter(i -> i.players <= Math.max(1, here)).toList());
 		Collections.shuffle(choices);
 		offered = List.copyOf(choices.subList(0, Math.min(3, choices.size())));
+		secret = offered.size() == 3 && number > 0 && game.random().nextInt(3) == 0 ? game.random().nextInt(3) : -1;
 		closesAt = CHOOSING;
-		game.title(Component.literal(number == 0 ? "Game Night" : "Game " + (number + 1) + " of " + games).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal("Stand on the game you want to play").withStyle(ChatFormatting.GRAY), 60);
+		game.title(Component.literal(number == 0 ? "Game Night" : "Game " + (number + 1) + " of " + games).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), last() ? Component.literal("The last one counts double!").withStyle(ChatFormatting.YELLOW) : Component.literal("Stand on the game you want to play").withStyle(ChatFormatting.GRAY), 60);
 		MutableComponent line = Component.literal("Pick the next game: ").withStyle(ChatFormatting.GOLD);
-		for (int i = 0; i < offered.size(); i++) line.append(Component.literal(i > 0 ? "  or  " : "").withStyle(ChatFormatting.DARK_GRAY)).append(Component.literal(offered.get(i).name).withStyle(COLORS.get(i)));
+		for (int i = 0; i < offered.size(); i++) line.append(Component.literal(i > 0 ? "  or  " : "").withStyle(ChatFormatting.DARK_GRAY)).append(Component.literal(name(i)).withStyle(COLORS.get(i)));
 		game.broadcast(line);
 		game.broadcast(Component.literal("Stand on its circle. The first to ring the bell up the stairs gets a star.").withStyle(ChatFormatting.GRAY));
 		game.nightButtons();
+	}
+
+	/** The last game counts double, so nobody's out of it until the end. */
+	private boolean last() {
+		return games > 1 && number >= games - 1;
+	}
+
+	private String name(int i) {
+		return i == secret ? "???" : offered.get(i).name;
 	}
 
 	private List<ServerPlayer> all() {
@@ -337,8 +355,8 @@ final class Night {
 			for (int i = 0; i < offered.size(); i++) {
 				Idea idea = offered.get(i);
 				int on = seen[i];
-				Component words = Component.literal(idea.name).withStyle(COLORS.get(i), ChatFormatting.BOLD)
-					.append(Component.literal("\n" + idea.about).withStyle(s -> s.withColor(ChatFormatting.WHITE).withBold(false)))
+				Component words = Component.literal(name(i)).withStyle(COLORS.get(i), ChatFormatting.BOLD)
+					.append(Component.literal("\n" + (i == secret ? "A secret. Brave it for a star." : idea.about)).withStyle(s -> s.withColor(ChatFormatting.WHITE).withBold(false)))
 					.append(Component.literal("\n" + (on == 0 ? "Nobody yet" : on == 1 ? "1 player" : on + " players")).withStyle(s -> s.withColor(on == 0 ? ChatFormatting.DARK_GRAY : ChatFormatting.GOLD).withBold(false)));
 				if (there) Displays.say(labels.get(i), words);
 				else labels.add(Displays.text(level, at(PADS[i], 3), words, 1));
@@ -362,7 +380,12 @@ final class Night {
 		int most = java.util.Arrays.stream(counts).max().orElse(0);
 		List<Idea> tied = new ArrayList<>();
 		for (int i = 0; i < offered.size(); i++) if (counts[i] == most) tied.add(offered.get(i));
-		play(tied.get(game.random().nextInt(tied.size())));
+		Idea picked = tied.get(game.random().nextInt(tied.size()));
+		if (secret >= 0 && picked == offered.get(secret)) for (ServerPlayer p : all()) if (game.plays(p) && padOf(p) == secret) {
+			give(p.getUUID(), 1);
+			p.sendSystemMessage(Component.literal("+1 \u2605").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal("  For being brave").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
+		}
+		play(picked);
 	}
 
 	/** This is the next one. It starts as soon as the last one is cleaned up. */
@@ -427,11 +450,12 @@ final class Night {
 		stars.merge(id, more, Integer::sum);
 	}
 
-	/** A game is over: three stars for winning, two and one for whoever came closest. */
+	/** A game is over: three stars for winning, two and one for whoever came closest. Twice that in the last one. */
 	void finished(Map<UUID, Integer> places, boolean together, boolean sides) {
 		List<String> lines = new ArrayList<>();
+		int worth = games > 1 && number >= games ? 2 : 1;
 		places.forEach((id, place) -> {
-			int got = together ? place == 0 ? 2 : 0 : sides ? place == 0 ? 3 : place == 1 ? 1 : 0 : Math.max(0, 3 - place);
+			int got = worth * (together ? place == 0 ? 2 : 0 : sides ? place == 0 ? 3 : place == 1 ? 1 : 0 : Math.max(0, 3 - place));
 			Contestant c = game.contestants.get(id);
 			if (c != null) names.put(id, c.name);
 			if (got == 0) return;
