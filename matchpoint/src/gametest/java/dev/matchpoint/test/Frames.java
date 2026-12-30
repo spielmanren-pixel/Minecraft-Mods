@@ -7,7 +7,7 @@ package dev.matchpoint.test;
  */
 public final class Frames {
 	/** One in so many is painted. */
-	static int each = 1;
+	public static int each = 1;
 	private static int count;
 	private static boolean inFrame, skip;
 
