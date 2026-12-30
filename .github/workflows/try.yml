@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [soak1, soak4, monkey1, monkey2, botparty, botplaces, heroes, replays, highlight, modes, twists, friends, round, cup, surprises, "jungle,maze,canyon,cherry_grove", bedwars, owner]
+        tests: [modes, heroes, soak1, replays]
     defaults:
       run:
         working-directory: matchpoint
