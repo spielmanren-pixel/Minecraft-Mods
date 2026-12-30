@@ -20,23 +20,12 @@ jobs:
       - run: ./gradlew help > /dev/null 2>&1 || true
       - name: Compile
         run: ./gradlew -I ../more.gradle compileJava compileClientJava --continue --console=plain 2>&1 | tail -n 4000
-      - name: Names
-        run: |
-          J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
-          C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
-          G=$(find ~/.gradle . -name 'fabric-client-gametest-api-v1*.jar' | grep -v sources | head -1)
-          P="$G:$J:$C"
-          javap -p -cp "$P" net.minecraft.util.Util | grep -i "time\|millis\|nanos"
-          javap -p -cp "$P" 'net.minecraft.client.DeltaTracker$Timer'
-          javap -p -cp "$P" net.minecraft.server.MinecraftServer | grep -i "tick\|wait\|time" | head -60
-          for c in lifecycle.MinecraftMixin threading.MinecraftMixin threading.MinecraftServerMixin threading.IntegratedServerMixin; do echo "CLASS $c"; javap -p -v -cp "$P" net.fabricmc.fabric.mixin.client.gametest.$c | grep -E "^  (public|private|protected|static)|value=|method=|target=" | cut -c1-240 | head -60; done
-          javap -p -c -cp "$P" net.minecraft.server.MinecraftServer | awk "/ (runServer|waitUntilNextTick|haveTime)\\(/{f=1} f&&/^$/{f=0} f" | grep -E "Method|Field|ldc|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-150 | head -120
   play-test:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        tests: [nothing]
+        tests: [soak1, soak4, monkey1, monkey2, botparty, botplaces, heroes, replays, highlight, modes, twists, friends, round, cup, surprises, "jungle,maze,canyon,cherry_grove", bedwars, owner]
     defaults:
       run:
         working-directory: matchpoint

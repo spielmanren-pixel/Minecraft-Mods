@@ -43,7 +43,12 @@ public final class TestWorld {
 		// These look at the picture, or measure how long it takes. The others only need one now and then.
 		boolean looks = false;
 		for (String group : List.of("quick", "display", "panel", "newmenus", "tour", "fly", "speed", "summary", "feel")) looks |= wanted(group);
-		Frames.each = looks ? 1 : 10;
+		if (!looks) {
+			Frames.each = 4;
+			// The game does twenty steps a second, however quick the computer is. With a clock that runs faster it does more.
+			long from = System.nanoTime();
+			net.minecraft.util.Util.setTimeSource(() -> from + (System.nanoTime() - from) * 8);
+		}
 	}
 
 	private TestWorld() {
