@@ -19,7 +19,7 @@ jobs:
           cache: gradle
       - run: ./gradlew help > /dev/null 2>&1 || true
       - run: pip install --break-system-packages zopfli
-      - run: G=-g:none ./gradlew jar where > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt; wc -l /tmp/cp.txt
+      - run: G=-g:none ./gradlew jar where --no-configuration-cache > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt; wc -l /tmp/cp.txt
       - name: R8
         run: |
           B=https://dl.google.com/android/maven2/com/android/tools/r8

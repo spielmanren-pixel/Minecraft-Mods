@@ -65,6 +65,7 @@ jar {
 	}
 }
 
+def where = files(sourceSets.client.compileClasspath, sourceSets.main.compileClasspath)
 tasks.register('where') {
-	doLast { new File('/tmp/cp.txt').text = (sourceSets.client.compileClasspath + sourceSets.main.compileClasspath).files.findAll { it.name.endsWith('.jar') }.join('\n') }
+	doLast { new File('/tmp/cp.txt').text = where.files.findAll { it.name.endsWith('.jar') }.join('\n') + '\n' }
 }
