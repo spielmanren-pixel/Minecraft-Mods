@@ -19,7 +19,9 @@ public final class BedPlan {
 		RUINS("Jungle ruins", "Mossy stone, vines and an old temple."),
 		EMBER("Ember keep", "Black stone and basalt over glowing lava."),
 		ENDLESS("The end", "Pale stone, purple towers and crystals."),
-		CANDY("Candy land", "Lollipops, frosting and a giant cake.");
+		CANDY("Candy land", "Lollipops, frosting and a giant cake."),
+		PUMPKIN("Pumpkin hollow", "Crooked houses, bare trees and a pumpkin as big as a house."),
+		NEON("Neon city", "Dark towers with glowing edges, high above the clouds.");
 
 		final String label, help;
 

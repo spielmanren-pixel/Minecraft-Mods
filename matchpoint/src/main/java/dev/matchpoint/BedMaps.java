@@ -2,7 +2,7 @@ package dev.matchpoint;
 
 import dev.matchpoint.BedPlan.Base;
 
-/** The islands for Bed Wars, in seven looks. Every team gets the same one, in its own color. */
+/** The islands for Bed Wars, in nine looks. Every team gets the same one, in its own color. */
 final class BedMaps extends Craft {
 	/** The colors of the teams, in the order of their names, as the game calls them on wool and beds. */
 	static final String[] COLORS = {"red", "blue", "lime", "yellow", "light_blue", "pink", "orange", "white", "gray", "purple"};
@@ -63,6 +63,10 @@ final class BedMaps extends Craft {
 				new String[] {"purpur_block", "purpur_block", "purpur_pillar"}, "purpur_pillar", "purpur_pillar", "end_rod", new String[] {});
 			case CANDY -> new Kit("pink_concrete", new String[] {"pink_wool", "pink_terracotta"}, "pink_concrete", "brown_terracotta", new String[] {},
 				new String[] {"honeycomb_block"}, "quartz_pillar", "white_concrete", "lantern", new String[] {});
+			case PUMPKIN -> new Kit("grass_block", new String[] {"podzol", "coarse_dirt", "podzol"}, "rooted_dirt", "dirt", new String[] {"stone", "tuff", "cobbled_deepslate", "tuff", "deepslate"},
+				new String[] {"cobblestone", "mossy_cobblestone", "stone_bricks", "cobblestone"}, "stripped_dark_oak_log", "polished_deepslate", "lantern", new String[] {"short_grass", "fern", "short_grass", "dead_bush", "closed_eyeblossom", "brown_mushroom"});
+			case NEON -> new Kit("gray_concrete", new String[] {"gray_concrete", "polished_andesite"}, "black_concrete", "gray_concrete", new String[] {},
+				new String[] {"polished_andesite", "smooth_stone", "polished_andesite"}, "black_concrete", "sea_lantern", "lantern", new String[] {});
 			default -> new Kit("grass_block", new String[] {"moss_block", "grass_block"}, "grass_block", "dirt", new String[] {"stone", "andesite", "stone", "tuff", "deepslate"},
 				new String[] {"smooth_stone", "polished_andesite", "stone_bricks"}, "stripped_dark_oak_log", "polished_blackstone", "lantern", new String[] {"pink_petals[flower_amount=4]", "pink_petals[flower_amount=3]", "short_grass", "pink_petals[flower_amount=2]", "pink_tulip"});
 		};
@@ -89,6 +93,11 @@ final class BedMaps extends Craft {
 			// A layer cake: chocolate, cream, sponge, jam.
 			int layer = Math.floorMod(k - 2 + (int) Math.round(s.noise(x, z, 5, 15)), 9);
 			return layer < 3 ? "brown_terracotta" : layer == 3 ? "white_concrete" : layer < 7 ? "orange_terracotta" : layer == 7 ? "red_concrete" : "white_concrete";
+		}
+		if (is(BedPlan.Theme.NEON)) {
+			// Floors full of windows, with a glowing line between some of them.
+			if (k % 6 == 5) return k % 12 == 5 ? "cyan_concrete" : "magenta_concrete";
+			return k % 6 != 4 && Math.floorMod(x + z, 3) != 0 && s.noise(x * 7, z * 7 + k * 5, 2, 16) > -0.1 ? s.noise(x * 5, z * 5 - k * 9, 2, 17) > 0.2 ? "sea_lantern" : "light_blue_stained_glass" : "black_concrete";
 		}
 		return fade(t + s.cloud(x, -k, z, 3.4, 12) * 0.22, kit.rock);
 	}
@@ -241,11 +250,13 @@ final class BedMaps extends Craft {
 			case EMBER -> smithy(p, color);
 			case ENDLESS -> outpost(p, color);
 			case CANDY -> gingerbread(p, color);
+			case PUMPKIN -> cottage(p, color);
+			case NEON -> station(p, color);
 			default -> dojo(p, color);
 		}
 		// A big flag, to find the way home.
 		int fx = p.atX(-7, -9), fz = p.atZ(-7, -9);
-		if (s.solid(fx, -1, fz) && s.empty(fx, 0, fz)) flag(fx, 0, fz, 11, 4, is(BedPlan.Theme.ENDLESS) ? "end_stone_brick_wall" : is(BedPlan.Theme.EMBER) ? "blackstone_wall" : is(BedPlan.Theme.CANDY) ? "birch_fence" : "dark_oak_fence", color, color, color);
+		if (s.solid(fx, -1, fz) && s.empty(fx, 0, fz)) flag(fx, 0, fz, 11, 4, is(BedPlan.Theme.ENDLESS) ? "end_stone_brick_wall" : is(BedPlan.Theme.EMBER) ? "blackstone_wall" : is(BedPlan.Theme.CANDY) ? "birch_fence" : is(BedPlan.Theme.NEON) ? "iron_bars" : "dark_oak_fence", color, color, color);
 	}
 
 	private void dojo(Place p, String color) {
@@ -417,6 +428,46 @@ final class BedMaps extends Craft {
 		p.set(-3, 13, -12, "smooth_quartz_slab");
 	}
 
+	/** A crooked house with a roof like a witch's hat, and pumpkins that watch the door. */
+	private void cottage(Place p, String color) {
+		Block wood = (x, y, z) -> mix(x, y, z, "pale_oak_planks", "stripped_pale_oak_wood", "pale_oak_planks");
+		hall(p, color, 5, (x, y, z) -> y == 0 ? mix(x, y, z, "cobbled_deepslate", "mossy_cobblestone", "cobblestone") : y == 4 ? "stripped_dark_oak_wood" : wood.at(x, y, z), "dark_oak_log", "dark_oak");
+		windows(p, color, 1);
+		roof(p, -4, -13, 4, -7, 5, 1, "deepslate_tile", "dark_oak", (x, y, z) -> x == 0 && y == 7 ? "orange_stained_glass" : y == 5 ? color + "_terracotta" : wood.at(p.atX(x, z), y, p.atZ(x, z)));
+		// The hat on top leans to one side.
+		for (int up = 0; up < 6; up++) {
+			double w = 2.4 * (1 - up / 6.0) + 0.3, lean = up * up * 0.06;
+			int fy = 9 + up;
+			for (int x = -3; x <= 4; x++) for (int z = -13; z <= -7; z++) if (Math.hypot(x - lean, z + 10) <= w) p.set(x, fy, z, "deepslate_tiles");
+		}
+		p.set(2, 15, -10, "lightning_rod[facing=up]");
+		p.column(-3, 7, 11, -12, "bricks");
+		p.set(-3, 12, -12, "campfire");
+		for (int side : new int[] {-1, 1}) {
+			p.set(side * 5, 0, -6, "jack_o_lantern[facing=south]");
+			if (side > 0) p.set(side * 5, 1, -6, "jack_o_lantern[facing=south]");
+			p.set(side * 3, 4, -6, "soul_lantern[hanging=true]");
+			p.set(side * 3, 5, -6, under("dark_oak", "north"));
+		}
+		banners(p, color, 3);
+	}
+
+	/** A small power station with edges that glow in the team's color. */
+	private void station(Place p, String color) {
+		hall(p, color, 5, (x, y, z) -> y == 0 || y == 4 ? color + "_concrete" : "black_concrete", "sea_lantern", "polished_blackstone");
+		windows(p, color, 1);
+		p.box(-5, 5, -14, 5, 5, -6, (x, y, z) -> Math.abs(x) == 5 || z == -14 || z == -6 ? "black_concrete" : "gray_concrete");
+		for (int x = -5; x <= 5; x++) for (int z = -14; z <= -6; z++) if ((Math.abs(x) == 5 || z == -14 || z == -6) && (x + z & 1) == 0) p.set(x, 6, z, color + "_stained_glass_pane");
+		// A landing place, a dish and a mast.
+		for (int x = -2; x <= 2; x++) for (int z = -12; z <= -8; z++) if (Math.abs(x) == 1 && z > -12 && z < -8 || x == 0 && z == -10) p.set(x, 5, z, "white_concrete");
+		p.column(-4, 6, 13, -13, "iron_bars");
+		p.set(-4, 14, -13, "redstone_lamp[lit=true]");
+		p.set(-4, 10, -12, color + "_concrete");
+		p.box(2, 6, -13, 4, 7, -12, (x, y, z) -> y == 7 ? "smooth_stone_slab" : "light_gray_concrete");
+		p.box(-3, 7, -6, 3, 10, -6, (x, y, z) -> y == 7 || y == 10 || Math.abs(x) == 3 ? "black_concrete" : (x + y & 1) == 0 ? color + "_concrete" : color + "_stained_glass");
+		banners(p, color, 3);
+	}
+
 	/** A cane with stripes that bends towards dx, dz at the top. */
 	private void cane(int x, int z, int tall, String color, int dx, int dz) {
 		for (int y = 0; y <= tall; y++) s.set(x, y, z, y % 2 == 0 ? "white_concrete" : color + "_concrete");
@@ -437,6 +488,8 @@ final class BedMaps extends Craft {
 			case EMBER -> new String[] {"barrel[facing=up]", "gilded_blackstone", "crying_obsidian", "bone_block", "barrel[facing=up]"};
 			case ENDLESS -> new String[] {"magenta_shulker_box", "purple_shulker_box", "barrel[facing=up]", "amethyst_block", "crying_obsidian"};
 			case CANDY -> new String[] {"cake", "red_concrete", "lime_concrete", "honey_block", "light_blue_concrete", "cake"};
+			case PUMPKIN -> new String[] {"pumpkin", "carved_pumpkin[facing=south]", "hay_block", "barrel[facing=up]", "jack_o_lantern[facing=south]"};
+			case NEON -> new String[] {"iron_block", "redstone_lamp[lit=true]", "barrel[facing=up]", "light_blue_concrete", "jukebox"};
 			default -> new String[] {"barrel[facing=up]", "melon", "hay_block", "decorated_pot", "pumpkin"};
 		};
 		for (int pz = -7; pz <= -1; pz++) for (int step = 5; step <= 9; step++) {
@@ -550,6 +603,32 @@ final class BedMaps extends Craft {
 					}
 				}
 			}
+			case PUMPKIN -> {
+				for (int side : new int[] {-3, 3}) {
+					p.set(side, 0, z, "polished_deepslate");
+					p.column(side, 1, 4, z, "dark_oak_log");
+					p.set(side, 5, z, "jack_o_lantern[facing=south]");
+					p.set(side, 6, z, "dark_oak_slab");
+					p.add(side + Integer.signum(side), 0, z, s.pick("pumpkin", "orange_candle[candles=3,lit=true]"));
+				}
+				// Two branches that meet over the way.
+				for (int side : new int[] {-1, 1}) {
+					p.set(side * 2, 5, z, "dark_oak_wood");
+					p.set(side * 2, 6, z, "dark_oak_fence");
+					p.set(side, 6, z, "dark_oak_wood");
+				}
+				p.set(0, 6, z, color + "_concrete");
+				p.set(0, 5, z, "soul_lantern[hanging=true]");
+			}
+			case NEON -> {
+				for (int side : new int[] {-3, 3}) {
+					p.column(side, 0, 5, z, "black_concrete");
+					p.set(side, 1, z, color + "_concrete");
+					p.set(side, 3, z, color + "_concrete");
+					p.set(side, 6, z, "sea_lantern");
+				}
+				for (int x = -2; x <= 2; x++) p.set(x, 6, z, x == 0 ? "sea_lantern" : color + "_stained_glass");
+			}
 			case CANDY -> {
 				for (int side : new int[] {-1, 1}) cane(p.atX(side * 3, z), p.atZ(side * 3, z), 5, side < 0 ? "red" : "lime", p.atX(0, z) - p.atX(side, z), p.atZ(0, z) - p.atZ(side, z));
 			}
@@ -611,6 +690,31 @@ final class BedMaps extends Craft {
 				else cottonCandy(x, z, 7, 2.8, "light_blue_wool", "pink_wool");
 				gumdrop(p.atX(side * 6, 6), p.atZ(side * 6, 6), s.pick("lime", "yellow", "orange", "magenta"));
 				if (standing(bx, bz)) lollipop(bx, bz, 5, 2, side < 0 ? "lime_concrete" : "orange_concrete", p.turn % 2 == 0);
+			}
+			case PUMPKIN -> {
+				bareTree(x, 0, z, side < 0 ? "dark_oak" : "pale_oak", side < 0 ? 9 : 7);
+				if (side < 0) for (int i = 0; i < 6; i++) stand(p.atX(-5 - i % 3, 5 + i / 3), p.atZ(-5 - i % 3, 5 + i / 3), chance(0.3) ? "jack_o_lantern[facing=" + facing(-x, -z) + "]" : "pumpkin");
+				else {
+					// Someone made of straw.
+					int hx = p.atX(6, 6), hz = p.atZ(6, 6);
+					if (standing(hx, hz)) {
+						s.set(hx, 0, hz, "dark_oak_fence");
+						s.set(hx, 1, hz, "hay_block");
+						s.set(hx, 2, hz, "carved_pumpkin[facing=" + facing(-x, -z) + "]");
+						p.add(5, 1, 6, "dark_oak_fence");
+						p.add(7, 1, 6, "dark_oak_fence");
+					}
+				}
+				if (standing(bx, bz)) bareTree(bx, 0, bz, "dark_oak", 6);
+			}
+			case NEON -> {
+				neonPalm(x, z, side < 0 ? 9 : 7, side < 0 ? "magenta" : "cyan");
+				if (side < 0) {
+					// A machine with cold drinks.
+					for (int up = 0; up < 2; up++) p.add(-6, up, 6, up == 0 ? "iron_block" : "redstone_lamp[lit=true]");
+					p.add(-6, 2, 6, color + "_carpet");
+				} else for (int i = 0; i < 3; i++) stand(p.atX(5 + i, 6), p.atZ(5 + i, 6), i == 1 ? "sea_lantern" : "polished_andesite_slab");
+				if (standing(bx, bz)) neonPalm(bx, bz, 5, "light_blue");
 			}
 			default -> {
 			}
@@ -851,6 +955,25 @@ final class BedMaps extends Craft {
 				chorus(p.atX(-3, -3), 0, p.atZ(-3, -3), 6);
 				chorus(p.atX(3, 3), 0, p.atZ(3, 3), 3);
 			}
+			case PUMPKIN -> {
+				for (int x : new int[] {-3, 3}) for (int z : new int[] {-3, 3}) {
+					if (!s.solid(p.atX(x, z), -1, p.atZ(x, z))) p.set(x, -1, z, "cobbled_deepslate");
+					p.set(x, 0, z, "polished_deepslate");
+					p.column(x, 1, 3, z, "cobbled_deepslate_wall");
+					p.set(x, 4, z, "jack_o_lantern[facing=" + (z > 0 ? "south" : "north") + "]");
+				}
+				for (int a = -2; a <= 2; a++) for (int side : new int[] {-3, 3}) p.set(a, Math.abs(a) == 2 ? 5 : 4, side, "iron_chain[axis=x]");
+				bareTree(p.atX(-4, -1), 0, p.atZ(-4, -1), "dark_oak", 7);
+			}
+			case NEON -> {
+				// A ring of light, standing up.
+				for (int k = 0; k < 40; k++) {
+					double a = Math.TAU * k / 40;
+					int up = (int) Math.round(3.2 + Math.sin(a) * 4.4);
+					if (up >= 0) p.set((int) Math.round(Math.cos(a) * 4.2), up, 0, k % 5 == 0 ? "sea_lantern" : "light_blue_concrete");
+				}
+				neonPalm(p.atX(-3, -3), p.atZ(-3, -3), 6, "magenta");
+			}
 			case CANDY -> {
 				for (int k = 0; k < 4; k++) {
 					Place q = new Place(cx, 0, cz, k);
@@ -886,6 +1009,8 @@ final class BedMaps extends Craft {
 			case EMBER -> keep();
 			case ENDLESS -> city();
 			case CANDY -> cake();
+			case PUMPKIN -> pumpkin();
+			case NEON -> skyscraper();
 			default -> {
 			}
 		}
@@ -1221,6 +1346,132 @@ final class BedMaps extends Craft {
 		}
 	}
 
+	/** A pumpkin as big as a house. Its mouth is the door, on every side, and there's a way up inside. */
+	private void pumpkin() {
+		double wide = Math.min(7.2, core + 0.2), high = wide * 0.74, up = high - 0.6;
+		int top = (int) Math.round(up + high);
+		for (int x = (int) -wide - 2; x <= wide + 2; x++) for (int z = (int) -wide - 2; z <= wide + 2; z++) for (int y = 0; y <= top; y++) {
+			double a = Math.atan2(z, x), d = Math.hypot(x, z), rib = 1 - 0.07 * Math.abs(Math.sin(a * 5)), flat = Math.sqrt(Math.max(0, 1 - Math.pow((y - up) / high, 2)));
+			double w = wide * rib * Math.pow(flat, 0.75) - Math.max(0, 1.6 - d * 0.5) * (y > up ? 0.6 : 0);
+			if (d > w) continue;
+			boolean skin = d > w - 1.25 || y >= top - 1;
+			if (y == 0 && d < wide - 1) s.set(x, -1, z, (x + z & 1) == 0 ? "dark_oak_planks" : "spruce_planks");
+			s.set(x, y, z, skin ? Math.abs(Math.sin(a * 5)) > 0.9 ? "orange_terracotta" : mix(x, y, z, "orange_concrete", "orange_wool", "orange_concrete") : null);
+			if (!skin) s.clear(x, y, z);
+		}
+		// Two eyes and a mouth with teeth, cut out on four sides.
+		for (int turn = 0; turn < 4; turn++) {
+			Place p = new Place(0, 0, 0, turn);
+			int far = (int) wide + 1;
+			for (int out = 2; out <= far; out++) for (int x = -3; x <= 3; x++) for (int y = 0; y < 3; y++) if (Math.abs(x) <= 2 || y == 2) if (!(y == 2 && Math.abs(x) == 1)) p.clear(x, y, out);
+			for (int out = (int) wide - 3; out <= far; out++) {
+				for (int side : new int[] {-1, 1}) for (int y = 5; y <= 6; y++) for (int x = 1; x <= 3 - (y - 5); x++) if (!p.empty(side * x, y, out)) p.set(side * x, y, out, "shroomlight");
+				if (!p.empty(0, 4, out)) p.set(0, 4, out, "shroomlight");
+			}
+		}
+		// A floor inside, and vines and a ladder to it and out on top.
+		int mid = 4;
+		s.disc(wide - 1.6, (x, z, d) -> {
+			if (s.empty(x, mid, z) && !(x == 0 && z == 0)) s.set(x, mid, z, "dark_oak_planks");
+		});
+		for (int y = 0; y <= top + 1; y++) {
+			s.set(0, y, 0, "dark_oak_log");
+			s.set(1, y, 0, "ladder[facing=east]");
+			if (y > mid) s.clear(2, y, 0);
+		}
+		s.clear(2, mid, 0);
+		// The stem.
+		limb(new double[][] {{0, top, 0}, {0.4, top + 2, 0.3}, {2, top + 3.6, 1}}, 1.05, 0.5, "dark_oak_wood");
+		s.set(1, top, 0, "ladder[facing=east]");
+		s.clear(1, top + 1, 0);
+		s.clear(2, top, 0);
+		for (int[] c : SIDES) s.set(c[0] * 3, 3, c[1] * 3, "soul_lantern[hanging=true]");
+		s.light(0, 6, 3, 13);
+		for (int i = 0; i < 26; i++) {
+			int[] at = s.polar(Math.TAU * i / 26 + 0.12, plan.middle - 2);
+			if (!clear(at[0], at[1])) continue;
+			switch (i % 4) {
+				case 0, 2 -> bareTree(at[0], 0, at[1], i % 8 == 0 ? "pale_oak" : "dark_oak", between(5, 8));
+				case 1 -> {
+					s.set(at[0], 0, at[1], "jack_o_lantern[facing=" + facing(-at[0], -at[1]) + "]");
+					stand(at[0] + 1, at[1], "pumpkin");
+				}
+				default -> {
+					s.set(at[0], 0, at[1], "stone_bricks");
+					s.set(at[0], 1, at[1], "stone_brick_wall");
+				}
+			}
+			s.take(at[0], at[1], 1.6);
+		}
+	}
+
+	/** A trunk and long leaves made of light. */
+	private void neonPalm(int x, int z, int tall, String color) {
+		if (!s.solid(x, -1, z)) return;
+		double way = between(0, Math.TAU);
+		int tx = (int) Math.round(x + Math.cos(way) * tall * 0.2), tz = (int) Math.round(z + Math.sin(way) * tall * 0.2);
+		limb(new double[][] {{x, -1, z}, {x + (tx - x) * 0.2, tall * 0.5, z + (tz - z) * 0.2}, {tx, tall, tz}}, 0.5, 0.5, "white_concrete");
+		s.set(tx, tall + 1, tz, "sea_lantern");
+		for (int i = 0; i < 6; i++) {
+			double a = way + Math.TAU * i / 6;
+			for (double t = 0.2; t <= 1; t += 0.12) s.add((int) Math.round(tx + Math.cos(a) * 3.6 * t), (int) Math.round(tall + 1 + Math.sin(t * 2.5) * 1.3 - t * t * 2.8), (int) Math.round(tz + Math.sin(a) * 3.6 * t), color + "_stained_glass");
+		}
+	}
+
+	/** A tower that gets thinner twice, with signs, terraces to stand on, and pads that throw you up. */
+	private void skyscraper() {
+		int half = Math.max(3, Math.min(6, (int) core - 1)), y = 0;
+		String[] lines = {"cyan_concrete", "magenta_concrete", "light_blue_concrete"};
+		for (int part = 0; part < 3; part++) {
+			int w = half - part * (half > 4 ? 2 : 1), tall = part == 0 ? 6 : 5, from = y, k = part;
+			if (w < 1) break;
+			s.box(-w, y, -w, w, y + tall, w, (x, b, z) -> {
+				int ax = Math.abs(x), az = Math.abs(z), up = b - from;
+				if (up == tall) return ax == w || az == w ? lines[k] : "gray_concrete";
+				if (ax != w && az != w) return null;
+				if (ax == w && az == w) return up % 2 == 0 ? lines[k] : "black_concrete";
+				int along = ax == w ? az : ax;
+				// Doors on every side, and windows above.
+				if (up < 3 && along <= 1) return null;
+				return up == 0 ? "black_concrete" : along % 2 == 1 ? "black_concrete" : up % 3 == 2 ? "sea_lantern" : "light_blue_stained_glass";
+			});
+			// Bouncy pads on the corners of every terrace, and a hole inside for a ladder.
+			if (part > 0) for (int sx : new int[] {-1, 1}) for (int sz : new int[] {-1, 1}) {
+				int out = w + 1;
+				if (out <= half - (part - 1) * (half > 4 ? 2 : 1)) s.set(sx * out, y - 1, sz * out, "slime_block");
+			}
+			for (int b = y; b <= y + tall; b++) {
+				s.set(0, b, 0, "iron_block");
+				s.set(0, b, 1, "ladder[facing=south]");
+				if (b == y + tall && w > 1) s.clear(0, b, 2);
+			}
+			y += tall + 1;
+		}
+		s.clear(0, y, 1);
+		// Its floor glows, and a mast blinks on top.
+		s.box(-half, -1, -half, half, -1, half, (x, b, z) -> (x & 1) == 0 && (z & 1) == 0 ? "sea_lantern" : "black_concrete");
+		for (int up = 0; up < 5; up++) s.set(0, y + up, 0, up == 4 ? "redstone_lamp[lit=true]" : "iron_bars");
+		// Signs on two sides.
+		for (int turn = 0; turn < 4; turn++) {
+			Place p = new Place(0, 0, 0, turn);
+			String color = turn % 2 == 0 ? "magenta" : "cyan";
+			for (int b = 4; b < 10; b++) for (int x = 0; x < 2; x++) if (half > 3) p.set(half - 1 + x, b, half + 1, b == 4 || b == 9 ? "black_concrete" : (b + x & 1) == 0 ? color + "_concrete" : "sea_lantern");
+		}
+		s.light(2, 2, 2, 13);
+		for (int i = 0; i < 26; i++) {
+			int[] at = s.polar(Math.TAU * i / 26 + 0.12, plan.middle - 2.2);
+			if (!clear(at[0], at[1])) continue;
+			if (i % 3 == 0) neonPalm(at[0], at[1], 5 + s.random.nextInt(4), s.pick("magenta", "cyan", "light_blue"));
+			else {
+				int high = 3 + s.random.nextInt(5);
+				String color = s.pick("magenta", "cyan", "light_blue", "purple");
+				for (int b = 0; b < high; b++) s.set(at[0], b, at[1], b % 3 == 2 ? color + "_concrete" : "black_concrete");
+				s.set(at[0], high, at[1], "sea_lantern");
+			}
+			s.take(at[0], at[1], 1.6);
+		}
+	}
+
 	// Everything around it
 
 	/** For a quick game: a way to the middle that's already there. */
@@ -1232,6 +1483,8 @@ final class BedMaps extends Craft {
 			case RUINS -> "jungle";
 			case EMBER -> "crimson";
 			case ENDLESS -> "birch";
+			case PUMPKIN -> "dark_oak";
+			case NEON -> "warped";
 			default -> "oak";
 		};
 		for (Base b : plan.bases) {
@@ -1277,6 +1530,7 @@ final class BedMaps extends Craft {
 						case EMBER -> "weeping_vines_plant";
 						case ENDLESS -> i == 1 ? "end_rod[facing=down]" : null;
 						case CANDY -> i < 3 ? "white_concrete" : null;
+						case NEON -> i < 4 ? "iron_chain" : i == 4 ? "lantern[hanging=true]" : null;
 						case RUINS -> "cave_vines_plant[berries=" + chance(0.4) + "]";
 						default -> i == 1 ? "hanging_roots" : null;
 					};
@@ -1296,13 +1550,13 @@ final class BedMaps extends Craft {
 
 	/** Nobody sees where it comes from, but no corner is too dark to fight in. */
 	private void lights() {
-		int bright = is(BedPlan.Theme.EMBER) || is(BedPlan.Theme.ENDLESS) ? 13 : 10;
+		int bright = is(BedPlan.Theme.EMBER) || is(BedPlan.Theme.ENDLESS) || is(BedPlan.Theme.PUMPKIN) || is(BedPlan.Theme.NEON) ? 13 : 10;
 		for (int x = -r; x <= r; x += 5) for (int z = -r; z <= r; z += 5) if (s.solid(x, -1, z) && s.floor(x, z) == 0) s.light(x, 3, z, bright);
 	}
 
 	/** Water, or lava, that comes out of the rock under every island and falls until nobody sees it any more. */
 	private void falls() {
-		if (is(BedPlan.Theme.ENDLESS) || is(BedPlan.Theme.OASIS)) return;
+		if (is(BedPlan.Theme.ENDLESS) || is(BedPlan.Theme.OASIS) || is(BedPlan.Theme.NEON)) return;
 		String fluid = is(BedPlan.Theme.EMBER) ? "lava" : "water";
 		if (is(BedPlan.Theme.FROST) || is(BedPlan.Theme.CANDY)) fluid = is(BedPlan.Theme.FROST) ? "packed_ice" : "brown_concrete";
 		for (Base b : plan.bases) for (int side : new int[] {-1, 1}) {
@@ -1347,7 +1601,7 @@ final class BedMaps extends Craft {
 			islet(at[0], y, at[1], wide);
 		}
 		if (is(BedPlan.Theme.EMBER) || is(BedPlan.Theme.ENDLESS)) return;
-		String cloud = is(BedPlan.Theme.CANDY) ? "pink_stained_glass" : "white_stained_glass";
+		String cloud = is(BedPlan.Theme.CANDY) ? "pink_stained_glass" : is(BedPlan.Theme.NEON) ? "purple_stained_glass" : is(BedPlan.Theme.PUMPKIN) ? "light_gray_stained_glass" : "white_stained_glass";
 		for (int i = 0; i < r / 3; i++) {
 			double a = s.random.nextDouble() * Math.TAU, d = Math.sqrt(s.random.nextDouble()) * (r + 4), cx = Math.cos(a) * d, cz = Math.sin(a) * d, cy = -24;
 			for (int k = 0; k < 3; k++) {
@@ -1380,6 +1634,13 @@ final class BedMaps extends Craft {
 			case RUINS -> tree(cx, y, cz, "jungle", 5.5, 2.8, 0.5, 4, 3, "jungle", "azalea");
 			case EMBER -> limb(new double[][] {{cx, y - 1, cz}, {cx + 1, y + 2.5, cz}, {cx, y + 5, cz}}, 1.1, 0.4, "magma_block");
 			case ENDLESS -> chorus(cx, y, cz, 4);
+			case PUMPKIN -> {
+				if (chance(0.5)) bareTree(cx, y, cz, "dark_oak", 6);
+				else s.set(cx, y, cz, "jack_o_lantern[facing=" + facing(-cx, -cz) + "]");
+			}
+			case NEON -> {
+				for (int b = 0; b < 7; b++) s.set(cx, y + b, cz, b == 6 ? "sea_lantern" : b % 2 == 0 ? "black_concrete" : "cyan_concrete");
+			}
 			default -> {
 			}
 		}

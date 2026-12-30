@@ -145,6 +145,8 @@ public final class Icons {
 				case EMBER -> "magma_block";
 				case ENDLESS -> "end_stone";
 				case CANDY -> "cake";
+				case PUMPKIN -> "jack_o_lantern";
+				case NEON -> "sea_lantern";
 				default -> "ender_eye";
 			};
 			default -> "paper";

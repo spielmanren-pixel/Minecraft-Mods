@@ -403,6 +403,8 @@ final class BedWars extends Play {
 			case EMBER -> ArenaMap.LAVA_BRIDGES;
 			case ENDLESS -> ArenaMap.MOON;
 			case CANDY -> ArenaMap.SKY_ISLANDS;
+			case PUMPKIN -> ArenaMap.HAUNTED_MANOR;
+			case NEON -> ArenaMap.ROOFTOPS;
 			default -> ArenaMap.CHERRY_GROVE;
 		};
 	}
