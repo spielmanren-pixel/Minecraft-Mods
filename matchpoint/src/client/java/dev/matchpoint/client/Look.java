@@ -95,8 +95,12 @@ final class Look {
 		return net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), shown);
 	}
 
+	/** Of any item, with or without the part before the colon. */
 	static ItemStack picture(String item) {
-		return PICTURES.computeIfAbsent(item, id -> new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id))));
+		return PICTURES.computeIfAbsent(item, id -> {
+			Identifier from = Identifier.tryParse(id);
+			return from == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.getValue(from));
+		});
 	}
 
 	private static final Map<String, ItemStack> HEADS = new HashMap<>();

@@ -46,7 +46,7 @@ import org.apache.logging.log4j.core.config.Property;
  */
 public class SoakTest implements FabricClientGameTest {
 	private static final int REACH = 76, DOWN = 14, UP = 62;
-	private static final List<String> TROUBLE = new CopyOnWriteArrayList<>();
+	static final List<String> TROUBLE = new CopyOnWriteArrayList<>();
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -100,7 +100,7 @@ public class SoakTest implements FabricClientGameTest {
 	}
 
 	/** Everything that's logged as a mistake, or comes with one. */
-	private static void listen() {
+	static void listen() {
 		AbstractAppender ear = new AbstractAppender("matchpoint-soak", null, null, false, Property.EMPTY_ARRAY) {
 			@Override
 			public void append(LogEvent event) {

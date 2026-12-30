@@ -5,6 +5,7 @@ import static dev.matchpoint.test.TestWorld.*;
 
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Guard;
+import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
@@ -36,6 +37,7 @@ public class GuardTest implements FabricClientGameTest {
 			});
 			context.waitTicks(20);
 			lives(context, server);
+			anyway(context, server);
 			try {
 				Guard.strict = false;
 				mistake(context, server, ArenaMap.TOWN, Phase.FIGHT, false);
@@ -107,6 +109,20 @@ public class GuardTest implements FabricClientGameTest {
 			c.gui.setScreen(null);
 		});
 		context.waitTicks(5);
+	}
+
+	/** Someone who presses Go! again and then changes their mind gets no new game. */
+	private static void anyway(ClientGameTestContext context, TestServerContext server) {
+		start(server, game(ArenaMap.JUNGLE), Phase.FIGHT);
+		context.waitTicks(10);
+		server.runOnServer(s -> {
+			Matchpoint.game().onAction(host(s), "start", game(ArenaMap.TOWN).toJson());
+			check(Matchpoint.game().phase() == Phase.RESTORING, "The world is put back before the next game");
+			Matchpoint.game().onAction(host(s), "stop", "");
+		});
+		waitFor(server, Phase.IDLE, 1200);
+		context.waitTicks(10);
+		check(server.computeOnServer(s -> Matchpoint.game().phase()) == Phase.IDLE, "No new game after Stop");
 	}
 
 	/** Three anvils for every life. */

@@ -34,7 +34,7 @@ The smoothening update. Hardly anything new to play, and nearly everything feels
 - **Let friends in**: one click on the Players page opens your world to LAN.
 - **What you wear comes back.** Armor and what you held in your other hand used to be gone after a game. That's fixed, and so is what was on your crafting squares.
 - **A safety net.** If something does go wrong in the mod, that game ends and everything comes back. Your world stays open.
-- **Tested harder**: random games full of bots, one after another, with a check of every block, chest and pocket after each.
+- **Tested harder**: random games full of bots, one after another, with a check of every block, chest and pocket after each, and thousands of clicks on every button in no order at all.
 
 ## New in 5.0
 

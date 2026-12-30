@@ -561,6 +561,12 @@ public class Game {
 			player.sendSystemMessage(Component.literal("A replay is on. Stop it first.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
+		// While the world is put back for the next round, both mean that there shouldn't be one.
+		if (phase == Phase.RESTORING && afterReset != null && (action.equals("stop") || action.equals("reset"))) {
+			cancelMatch();
+			afterReset = null;
+			return;
+		}
 		switch (action) {
 			case "stop" -> {
 				if (night != null && phase != Phase.FIGHT && phase != Phase.COUNTDOWN && phase != Phase.GATHER) stopNight();
@@ -5875,6 +5881,9 @@ public class Game {
 
 	// Resetting
 
+	/** What comes as soon as the world is back. */
+	private Runnable afterReset;
+
 	private void reset(Runnable then) {
 		rematchOpen = false;
 		forgetHighlight();
@@ -5887,10 +5896,13 @@ public class Game {
 		broadcast(Component.literal("Resetting the world...").withStyle(ChatFormatting.GRAY));
 		restoringWhat = "Resetting the world";
 		setPhase(Phase.RESTORING);
+		afterReset = then;
 		journal.startRestore(server, false, () -> {
 			putPlayersAndRulesBack();
 			broadcast(Component.literal("The world is back to how it was.").withStyle(ChatFormatting.GREEN));
-			if (then != null) then.run();
+			Runnable next = afterReset;
+			afterReset = null;
+			if (next != null) next.run();
 		});
 	}
 

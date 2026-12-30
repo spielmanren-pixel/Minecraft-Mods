@@ -151,4 +151,23 @@ final class Friend {
 	void click(String button) {
 		click(button, Map.of());
 	}
+
+	/** Clicks something, whatever it is. Says what it was. */
+	String poke(java.util.Random random) {
+		Map<Integer, String> pictures = pictures();
+		if (!pictures.isEmpty()) {
+			List<Integer> slots = List.copyOf(pictures.keySet());
+			int slot = random.nextInt(8) == 0 ? random.nextInt(90) - 1 : slots.get(random.nextInt(slots.size()));
+			Peek.poke(player(), slot, random.nextInt(3));
+			look();
+			return "picture " + slot + " " + pictures.getOrDefault(slot, "nothing").lines().findFirst().orElse("");
+		}
+		if (dialog == null) return "nothing";
+		List<ActionButton> all = buttons().toList();
+		if (all.isEmpty()) return "no button";
+		String label = all.get(random.nextInt(all.size())).button().label().getString();
+		if (all.stream().filter(b -> b.button().label().getString().startsWith(label)).findFirst().orElseThrow().action().orElse(null) instanceof CustomAll) click(label, Map.of());
+		else dialog = null;
+		return "button " + label;
+	}
 }

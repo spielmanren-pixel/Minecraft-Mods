@@ -670,6 +670,23 @@ public final class Peek {
 		((Chest) p.containerMenu).clicked(slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
 	}
 
+	/** Clicks anywhere on a page, in any way there is. */
+	public static void poke(ServerPlayer p, int slot, int how) {
+		if (!(p.containerMenu instanceof Chest page)) return;
+		if (slot >= page.slots.size()) return;
+		page.clicked(slot, how == 1 ? 1 : 0, how == 2 ? net.minecraft.world.inventory.ContainerInput.QUICK_MOVE : net.minecraft.world.inventory.ContainerInput.PICKUP, p);
+	}
+
+	/** Every word that can come after /mp. */
+	public static List<String> commands() {
+		return Typed.WORDS.stream().map(w -> w.name()).distinct().sorted().toList();
+	}
+
+	/** The menu for people without the mod, also for whoever has it. */
+	public static void hub(ServerPlayer p) {
+		Matchpoint.game().menus.hub.open(p);
+	}
+
 	public static boolean replaying() {
 		return Matchpoint.game().replays.playing();
 	}

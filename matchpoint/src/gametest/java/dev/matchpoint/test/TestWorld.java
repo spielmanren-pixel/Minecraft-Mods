@@ -159,6 +159,10 @@ public final class TestWorld {
 		if (!wrong.isEmpty()) throw new AssertionError(screen.getClass().getSimpleName() + " isn't tidy: " + wrong.stream().limit(6).toList());
 	}
 
+	static void reach(ContainerEventHandler parent, AbstractWidget widget) {
+		scrollTo(parent, widget);
+	}
+
 	/** Scrolls until a button can really be clicked, the way a person would. */
 	private static void scrollTo(ContainerEventHandler parent, AbstractWidget widget) {
 		for (GuiEventListener child : parent.children()) {
