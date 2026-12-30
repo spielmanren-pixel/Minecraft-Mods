@@ -9,6 +9,8 @@ final class SportMaps extends PartyMaps {
 		super(s, 1);
 	}
 
+	private static final String[] NEON = {"cyan", "magenta", "lime", "orange"};
+
 	/** Draws it, if it's one of these. */
 	static boolean draws(String map, Sketch s) {
 		SportMaps m = new SportMaps(s);
