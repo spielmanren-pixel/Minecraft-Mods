@@ -23,7 +23,7 @@ final class Scenery {
 	/** The picture for a map or a kind of Bed Wars islands, or null. */
 	static String file(Object what) {
 		if (what == ArenaMap.BED_ISLANDS) return "bed_blossom";
-		if (what instanceof ArenaMap map) return ArenaMap.BUILT.contains(map) || map.special() && map != ArenaMap.LOBBY ? map.name().toLowerCase(Locale.ROOT) : null;
+		if (what instanceof ArenaMap map) return ArenaMap.BUILT.contains(map) || map == ArenaMap.MY_WORLD || map.special() && map != ArenaMap.LOBBY ? map.name().toLowerCase(Locale.ROOT) : null;
 		return what instanceof BedPlan.Theme theme && theme != BedPlan.Theme.RANDOM ? "bed_" + theme.name().toLowerCase(Locale.ROOT) : null;
 	}
 

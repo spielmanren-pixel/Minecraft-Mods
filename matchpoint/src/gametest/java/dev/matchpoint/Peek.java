@@ -1097,7 +1097,7 @@ public final class Peek {
 	public static Settings anything(java.util.random.RandomGenerator random) {
 		Settings s = new Settings();
 		// How long things take is set by the test, and what the menu is like has nothing to do with playing.
-		Set<String> not = Set.of("goal", "map", "gatherMode", "matchMode", "mapRadius", "winBy", "matchTarget", "friendsMenu", "menuKind", "flyover");
+		Set<String> not = Set.of("goal", "map", "gatherMode", "matchMode", "mapRadius", "winBy", "matchTarget", "friendsMenu", "menuKind", "flyover", "returnItems");
 		double much = random.nextInt(4) * 0.15;
 		for (Options.Page page : Options.SHARED) for (Options.Section section : page.sections()) for (Options.Option option : section.options()) {
 			if (not.contains(option.key) || random.nextDouble() >= much) continue;

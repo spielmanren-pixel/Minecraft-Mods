@@ -312,7 +312,7 @@ final class Hub {
 		Settings s = settings(p);
 		Mode now = Mode.of(s.goal);
 		boolean few = playing(s) < now.least();
-		page.put(53, tabbed(Chest.picture("lime_concrete", Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), lines(few ? hint("Better with " + now.least() + " or more") : List.of(), menus.asksFirst(p) ? Chest.hint("The owner has to say yes") : List.of())), step(p) == 4), () -> {
+		page.put(53, tabbed(Chest.picture("lime_concrete", Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), lines(few ? hint("Better with " + now.least() + " or more") : List.of(), s.returnItems ? List.of() : List.of(Chest.text("Nobody gets their items back", ChatFormatting.RED)), menus.asksFirst(p) ? Chest.hint("The owner has to say yes") : List.of())), step(p) == 4), () -> {
 			if (step(p) == 4) p.sendSystemMessage(Component.literal("You're all set! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("/mp opens this again.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY))));
 			steps.remove(p.getUUID());
 			p.closeContainer();

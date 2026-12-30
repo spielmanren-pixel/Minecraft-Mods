@@ -16,7 +16,10 @@ import net.minecraft.util.FormattedCharSequence;
  * the game that's chosen. A click opens the page about it.
  */
 final class Poster extends Piece {
-	private record Fact(String icon, String text) {
+	private record Fact(String icon, String text, boolean careful) {
+		Fact(String icon, String text) {
+			this(icon, text, false);
+		}
 	}
 
 	private final Settings settings;
@@ -89,6 +92,8 @@ final class Poster extends Piece {
 		}));
 		int odd = s.twists.size() + s.randomTwists;
 		if (odd > 0) facts.add(new Fact(Glyph.SPARKLES, s.twists.size() == 1 && odd == 1 ? s.twists.iterator().next().label : odd + (odd == 1 ? " twist" : " twists")));
+		// Nobody should find out about this one afterwards.
+		if (!s.returnItems) facts.add(new Fact(Glyph.TRIANGLE_ALERT, "Nobody gets their items back", true));
 		return facts;
 	}
 
@@ -122,8 +127,8 @@ final class Poster extends Piece {
 		at += n * 10 + 7;
 		for (Fact fact : facts) {
 			if (at + 6 > end) break;
-			Type.BODY.icon(g, fact.icon, x + 16, at, Look.accent());
-			Type.BODY.left(g, fact.text, x + 26, at, width - 34, 0xFFD5DCE8);
+			Type.BODY.icon(g, fact.icon, x + 16, at, fact.careful ? Look.BAD : Look.accent());
+			Type.BODY.left(g, fact.text, x + 26, at, width - 34, fact.careful ? Look.BAD : 0xFFD5DCE8);
 			at += 14;
 		}
 		botsAt = 0;

@@ -119,7 +119,8 @@ final class Glyph {
 		COMPASS = "\ue09b",
 		MONITOR = "\ue11d",
 		MOUSE_POINTER_2 = "\ue1c3",
-		CIRCLE_DOT = "\ue345";
+		CIRCLE_DOT = "\ue345",
+		TRIANGLE_ALERT = "\ue193";
 
 	private Glyph() {
 	}

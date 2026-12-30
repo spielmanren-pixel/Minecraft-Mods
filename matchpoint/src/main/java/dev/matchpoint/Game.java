@@ -811,13 +811,14 @@ public class Game {
 		twists.choose();
 		itemRules = new ItemRules(settings);
 		returnItems = settings.returnItems;
+		// A pumpkin head or anything else that's only a joke isn't something to give back later.
+		owner.trolls.undo(null);
+		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
+		// Only now, so whatever didn't fit in anyone's pockets is on the ground when everything comes back.
 		if (!journal.isActive()) {
 			journal.begin(server);
 			worldBackup = saveWorldState();
 		}
-		// A pumpkin head or anything else that's only a joke isn't something to give back later.
-		owner.trolls.undo(null);
-		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
 		save();
 		if (night == null) {
 			arena = keeping ? standing.where : host.level().dimension();
@@ -1953,11 +1954,11 @@ public class Game {
 		settings.spectators.addAll(chosen.spectators);
 		play = null;
 		contestants.clear();
+		owner.trolls.undo(null);
+		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
 		journal.begin(server);
 		worldBackup = saveWorldState();
-		owner.trolls.undo(null);
 		bots.fill(chosen);
-		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
 		save();
 		arena = host.level().dimension();
 		center = host.blockPosition();

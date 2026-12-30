@@ -148,15 +148,23 @@ final class PowersScreen extends Stage {
 		List<Tab> tabs = List.of(Tab.values()).stream().filter(t -> groups.stream().anyMatch(g -> Tab.of(g.name) == t)).toList();
 		if (!tabs.isEmpty() && !tabs.contains(tab)) tab = tabs.getFirst();
 		if (tabs.size() > 1) {
-			int each = (room - GAP * (tabs.size() - 1)) / tabs.size();
+			// Each as wide as its name needs, and what's left is shared. Without the pictures when it's tight.
+			float words = 0;
+			for (Tab one : tabs) words += Type.STRONG.width(one.label);
+			float free = room - GAP * (tabs.size() - 1) - words;
+			boolean pictures = free >= 27 * tabs.size();
+			float from = x;
 			for (int i = 0; i < tabs.size(); i++) {
 				Tab to = tabs.get(i);
+				float until = from + Type.STRONG.width(to.label) + free / tabs.size();
+				int left = Math.round(from), each = Math.round(until) - left;
+				from = until + GAP;
 				Flat chip = put(Flat.builder(Component.literal(to.label), b -> {
 					tab = to;
 					find = "";
 					box.setValue("");
 					fill();
-				}).bounds(x + i * (each + GAP), y, each, 20).icon(to.icon).build());
+				}).bounds(left, y, each, 20).icon(pictures ? to.icon : null).build());
 				chip.chosen = find.isBlank() && to == tab;
 			}
 			y += 26;

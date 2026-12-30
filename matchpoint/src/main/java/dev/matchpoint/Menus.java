@@ -1267,6 +1267,7 @@ public class Menus {
 		body.add(text(game.replaying() ? "A replay is on. You can start a game after it." : game.isBetweenRounds() ? live.isEmpty() ? "The next round starts in a moment." : live : busy ? (game.isPaused() ? "Paused" : game.phase().label) + (live.isEmpty() || game.isPaused() ? "" : ", " + live) : playing + (playing == 1 ? " player" : " players") + ", " + settings.summary(), ChatFormatting.WHITE));
 		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These are your own settings." : "Everyone changes these settings together.", ChatFormatting.GRAY));
 		if (previewing.contains(player.getUUID())) body.add(text("This is what your friends see.", ChatFormatting.GRAY));
+		if (!settingsOf(player).returnItems) body.add(text("Nobody gets their items back after this game.", ChatFormatting.RED));
 	}
 
 	/** The same buttons as at the bottom of the owner's panel. */

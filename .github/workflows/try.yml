@@ -20,12 +20,19 @@ jobs:
       - run: ./gradlew help > /dev/null 2>&1 || true
       - name: Compile
         run: ./gradlew -I ../more.gradle compileJava compileClientJava --continue --console=plain 2>&1 | tail -n 4000
+      - name: Names
+        run: |
+          J=$(find ~/.gradle . -name '*.jar' -size +15M 2>/dev/null | while read f; do unzip -l "$f" 2>/dev/null | grep -q 'net/minecraft/server/level/ServerPlayer.class' && echo "$f" && break; done)
+          echo "jar $J"
+          javap -p -cp "$J" net.minecraft.server.level.ServerPlayer | grep -i "shoulder\|sleep\|vehicle\|selected"
+          javap -p -cp "$J" net.minecraft.world.entity.player.Player | grep -i "shoulder\|sleep\|absorb"
+          javap -p -cp "$J" net.minecraft.world.entity.player.Inventory | head -80
   play-test:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        tests: [round, soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8]
+        tests: [owner, soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8, soak9, soak10]
     defaults:
       run:
         working-directory: matchpoint
