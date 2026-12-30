@@ -123,6 +123,9 @@ final class BedWars extends Play {
 		int trapReady;
 		/** When someone was last told their bed is under attack. */
 		int warned;
+		/** What someone on it said to do, and whether a bot has answered. */
+		BedCompass.Told told;
+		boolean answered;
 
 		Team(int index, BedPlan.Base base) {
 			this.index = index;
@@ -150,6 +153,8 @@ final class BedWars extends Play {
 		int pick, axe;
 		int kills, finals, beds;
 		int milkUntil;
+		/** The team their compass looks for, or -1 for their own bed. */
+		int tracks = -1;
 		int lastThrow = -20;
 		final Map<Coin, Integer> spent = new EnumMap<>(Coin.class);
 	}
@@ -675,7 +680,10 @@ final class BedWars extends Play {
 			tickDead();
 		}
 		tickDragons();
-		if (every(20)) game.showBoard();
+		if (every(20)) {
+			BedCompass.tick(this);
+			game.showBoard();
+		}
 	}
 
 	private void tickStages() {
@@ -897,6 +905,7 @@ final class BedWars extends Play {
 		if (k.pick > 0) give(p, tool(p, true, k.pick));
 		if (k.axe > 0) give(p, tool(p, false, k.axe));
 		if (k.shears) give(p, own(new ItemStack(Items.SHEARS)));
+		put(p, 8, BedCompass.make(p, team(c), this));
 		dress(c, p);
 	}
 
@@ -918,12 +927,15 @@ final class BedWars extends Play {
 		}
 		Inventory bag = p.getInventory();
 		ItemStack held = p.containerMenu.getCarried();
-		boolean sword = isSword(held), better = false, pick = held.is(net.minecraft.tags.ItemTags.PICKAXES), axe = held.is(net.minecraft.tags.ItemTags.AXES), shears = held.is(Items.SHEARS);
+		boolean compass = BedCompass.is(held), sword = isSword(held), better = false, pick = held.is(net.minecraft.tags.ItemTags.PICKAXES), axe = held.is(net.minecraft.tags.ItemTags.AXES), shears = held.is(Items.SHEARS);
 		for (int i = 0; i < 36; i++) {
 			ItemStack s = bag.getItem(i);
 			if (s.isEmpty()) continue;
 			boolean mine = Goals.marked(s, "bedkit");
-			if (isSword(s)) {
+			if (mine && s.is(Items.COMPASS)) {
+				if (compass) bag.setItem(i, ItemStack.EMPTY);
+				compass = true;
+			} else if (isSword(s)) {
 				sword = true;
 				better |= !s.is(Items.WOODEN_SWORD);
 				if (t.sharp && level(p, s, Enchantments.SHARPNESS) < 1) enchanted(p, s, Enchantments.SHARPNESS, 1);
@@ -941,6 +953,7 @@ final class BedWars extends Play {
 		}
 		if (better) for (int i = 0; i < 36; i++) if (bag.getItem(i).is(Items.WOODEN_SWORD)) bag.setItem(i, ItemStack.EMPTY);
 		if (!sword) give(p, own(new ItemStack(Items.WOODEN_SWORD)));
+		if (!compass) give(p, BedCompass.make(p, t, this));
 		if (!pick && k.pick > 0) give(p, tool(p, true, k.pick));
 		if (!axe && k.axe > 0) give(p, tool(p, false, k.axe));
 		if (!shears && k.shears) give(p, own(new ItemStack(Items.SHEARS)));
@@ -1169,6 +1182,10 @@ final class BedWars extends Play {
 			if (no == null) return false;
 			game.flash(p, Component.literal(no).withStyle(ChatFormatting.RED));
 			p.containerMenu.sendAllDataToRemote();
+			return true;
+		}
+		if (BedCompass.is(held)) {
+			BedCompass.open(this, p);
 			return true;
 		}
 		String what = held.is(Items.FIRE_CHARGE) ? "fireball" : Goals.marked(held, "bridge") ? "bridge" : Goals.marked(held, "bug") ? "bug" : Goals.marked(held, "golem") ? "golem" : Goals.marked(held, "milk") ? "milk" : null;

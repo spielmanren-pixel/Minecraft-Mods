@@ -1147,4 +1147,15 @@ public final class Peek {
 		for (Tunes.Tune t : Tunes.Tune.values()) if (Matchpoint.game().tunes.hears(p, t)) return t.name();
 		return "";
 	}
+
+	/** What the bots on someone's team do: how far each of them is from their own bed. */
+	public static List<Double> botsFromBed(ServerPlayer p) {
+		BedWars war = beds();
+		return war.game.fighters().stream().filter(c -> c.team == war.team(p).index).map(war.game::player).filter(b -> b != null && Bots.is(b)).mapToDouble(b -> b.position().distanceTo(war.spot(war.team(p), BedPlan.HEAD))).boxed().toList();
+	}
+
+	/** Which team their compass looks for, or -1. */
+	public static int tracks(ServerPlayer p) {
+		return beds().kit(p).tracks;
+	}
 }

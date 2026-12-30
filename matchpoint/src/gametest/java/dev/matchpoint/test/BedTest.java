@@ -51,6 +51,7 @@ public class BedTest implements FabricClientGameTest {
 			}
 			if (wanted("bedteams")) {
 				teams(context, server);
+				listens(context, server);
 				looks(context, server);
 			}
 			if (wanted("combat")) combat(context, server);
@@ -258,11 +259,28 @@ public class BedTest implements FabricClientGameTest {
 		context.takeScreenshot("bed-trap");
 		server.runOnServer(s -> {
 			check(true, "The trap caught someone");
+			// Everyone has a compass with words for their team.
+			ServerPlayer p = friend(s, "Friend1");
+			check(p.getInventory().getItem(8).is(Items.COMPASS), "There's a compass on the last slot: " + p.getInventory().getItem(8));
+			Friend one = new Friend(s, "Friend1").look();
+			check(dev.matchpoint.Matchpoint.game().onUse(p, p.getInventory().getItem(8)) && one.title().equals("Compass"), "A right-click opens it: " + one.title());
+			check(one.shows("Defend our bed!") && one.shows("Find a team"), "with words for the team and a way to find the others: " + one.says());
+			one.click("Defend our bed!");
+			check(p.containerMenu == p.inventoryMenu, "Saying something closes it");
+			dev.matchpoint.Matchpoint.game().onUse(p, p.getInventory().getItem(8));
+			one.click(color(Peek.bedTeam(sides[1])));
+			check(Peek.tracks(p) == -1, "Nobody can be tracked while there are beds");
 			Peek.bedClock(1799);
 		});
 		server.waitFor(s -> !Peek.hasBed(0) && !Peek.hasBed(1), 100);
 		server.runOnServer(s -> {
 			check(true, "All beds break after half an hour");
+			ServerPlayer p = friend(s, "Friend1");
+			int had = many(p, Items.EMERALD);
+			Friend one = new Friend(s, "Friend1").look();
+			dev.matchpoint.Matchpoint.game().onUse(p, p.getInventory().getItem(8));
+			one.click(color(Peek.bedTeam(sides[1])));
+			check(Peek.tracks(p) == Peek.bedTeam(sides[1]) && many(p, Items.EMERALD) == had - 2, "Without beds, 2 emeralds show where they are");
 			check(Peek.bedMapBroken().isEmpty(), "The islands are still whole: " + Peek.bedMapBroken());
 			Peek.bedClock(2399);
 		});
@@ -277,6 +295,43 @@ public class BedTest implements FabricClientGameTest {
 		});
 		waitFor(server, Phase.ENDED, 100);
 		reset(server);
+	}
+
+	/** Bots on your team do what you say. */
+	private static void listens(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = beds();
+		settings.bedLineup = Settings.BedLineup.P2;
+		settings.bots = 6;
+		settings.bedStart = Settings.BedStart.RICH;
+		settings.bedSpeed = Settings.BedSpeed.CRAZY;
+		start(context, server, settings, "bed-bots");
+		String boss = server.computeOnServer(s -> EVERYONE.stream().filter(n -> n.startsWith("Friend") && !Peek.botsFromBed(friend(s, n)).isEmpty()).findFirst().orElseThrow());
+		say(server, boss, "Defend our bed!");
+		context.waitTicks(240);
+		server.runOnServer(s -> check(Peek.botsFromBed(friend(s, boss)).stream().allMatch(far -> far < 18), "They stay with the bed: " + Peek.botsFromBed(friend(s, boss))));
+		context.takeScreenshot("bed-defend");
+		String enemy = server.computeOnServer(s -> color(1 - Peek.bedTeam(boss)));
+		say(server, boss, "Attack " + enemy + "!");
+		server.waitFor(s -> friend(s, boss) != null && Peek.botsFromBed(friend(s, boss)).stream().anyMatch(far -> far > 24), 1600);
+		check(true, "And they go where they're told");
+		action(server, "stop", null);
+		reset(server);
+	}
+
+	private static String color(int team) {
+		return Peek.teamName(team).split(" ")[0];
+	}
+
+	private static void say(TestServerContext server, String who, String what) {
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, who);
+			Friend one = new Friend(s, who).look();
+			for (int i = 0; i < 36; i++) if (p.getInventory().getItem(i).is(Items.COMPASS)) {
+				dev.matchpoint.Matchpoint.game().onUse(p, p.getInventory().getItem(i));
+				break;
+			}
+			one.click(what);
+		});
 	}
 
 	/** Every look, with more and more teams than there are players. */

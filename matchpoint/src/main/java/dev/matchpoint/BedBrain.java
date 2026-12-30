@@ -28,6 +28,8 @@ final class BedBrain {
 	private int since, deaths, buyAt, tries;
 	private Team target;
 	private Gen trip;
+	/** What it was last told, so it only sets off once. */
+	private BedCompass.Told heard;
 
 	BedBrain(BedWars war, Brain b) {
 		this.war = war;
@@ -61,8 +63,46 @@ final class BedBrain {
 			return;
 		}
 		if (far > 9 && b.mend()) return;
-		if (away) goOut(mine);
+		if (mine.told != null && mine.told != heard) hear(mine);
+		if (mine.told != null && mine.told.counts(war) && mine.told.order() == BedCompass.Order.DEFEND && mine.bed) guard(mine);
+		else if (away) goOut(mine);
 		else stayHome(mine);
+	}
+
+	/** Someone on their team said what to do. */
+	private void hear(Team mine) {
+		heard = mine.told;
+		if (!heard.counts(war)) return;
+		switch (heard.order()) {
+			case ATTACK -> {
+				if (b.blocks() < 12) return;
+				away = true;
+				trip = null;
+				target = heard.at();
+				since = war.game.clock;
+			}
+			case DIAMONDS, EMERALDS -> {
+				Coin coin = heard.order() == BedCompass.Order.DIAMONDS ? Coin.DIAMOND : Coin.EMERALD;
+				Gen near = war.gens.stream().filter(g -> g.team == null && g.coin == coin).min(Comparator.comparingDouble(g -> g.at.distanceTo(b.me.position()) - g.have * 3)).orElse(null);
+				if (near == null || b.blocks() < 8) return;
+				away = true;
+				trip = near;
+				since = war.game.clock;
+			}
+			case HOME, DEFEND -> goHome();
+		}
+	}
+
+	/** Stays by the bed, makes its cover whole, and keeps an eye on the edge. */
+	private void guard(Team mine) {
+		Vec3 bed = war.spot(mine, BedPlan.HEAD);
+		if (b.me.position().distanceTo(bed) > 9) {
+			b.eager = true;
+			b.go(bed, 4);
+			return;
+		}
+		if (b.blocks() >= 4 && !covers(mine)) return;
+		b.roam(bed, 5);
 	}
 
 	private void goHome() {
