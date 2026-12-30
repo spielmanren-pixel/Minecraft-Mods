@@ -142,7 +142,7 @@ public class TourTest implements FabricClientGameTest {
 			check(two.title().startsWith("4/4") && Peek.presets().size() == 2, "Keep it");
 			two.click("Go!");
 		});
-		server.waitFor(s -> Matchpoint.game().phase().running(), 200);
+		until(server, s -> Matchpoint.game().phase().running(), 200);
 		check(true, "And play");
 		action(server, "stop", null);
 		reset(server);

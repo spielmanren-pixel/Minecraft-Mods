@@ -89,7 +89,7 @@ public class PartyTest implements FabricClientGameTest {
 		context.waitTicks(420);
 		server.runOnServer(s -> check(Peek.ballot().isEmpty() && Peek.happened() == 0, "With nobody watching, nothing happens"));
 		slay(server, "Friend3", "Friend1");
-		server.waitFor(s -> !Peek.ballot().isEmpty(), 200);
+		until(server, s -> !Peek.ballot().isEmpty(), 200);
 		server.runOnServer(s -> {
 			check(Peek.ballot().size() == 3, "Three things to choose from: " + Peek.ballot());
 			check(!Peek.typed(friend(s, "Friend1"), "2"), "Someone who fights has no say in it");
@@ -98,7 +98,7 @@ public class PartyTest implements FabricClientGameTest {
 			check(Peek.typed(friend(s, "Friend3"), "2"), "Whoever is out votes by typing a number");
 		});
 		context.takeScreenshot("crowd-decides");
-		server.waitFor(s -> Peek.happened() == 1, 300);
+		until(server, s -> Peek.happened() == 1, 300);
 		context.waitTicks(10);
 		context.takeScreenshot("crowd-decided");
 		context.waitTicks(60);
@@ -109,7 +109,7 @@ public class PartyTest implements FabricClientGameTest {
 		settings.chaos = Settings.Chaos.RANDOM;
 		settings.chaosSeconds = 20;
 		start(context, server, settings);
-		server.waitFor(s -> Peek.happened() == 1, 500);
+		until(server, s -> Peek.happened() == 1, 500);
 		check(true, "By chance, something happens by itself");
 		action(server, "stop", null);
 		reset(server);
@@ -200,7 +200,7 @@ public class PartyTest implements FabricClientGameTest {
 			});
 			waitFor(server, Phase.ENDED, 60);
 			Map<String, BlockPos> was = server.computeOnServer(s -> s.getPlayerList().getPlayers().stream().collect(java.util.stream.Collectors.toMap(ServerPlayer::getPlainTextName, ServerPlayer::blockPosition)));
-			server.waitFor(s -> Peek.highlighting(), 100);
+			until(server, s -> Peek.highlighting(), 100);
 			int kept = server.computeOnServer(s -> Peek.recorded()[0]);
 			context.waitTicks(60);
 			context.takeScreenshot("highlight-" + turn);
@@ -213,7 +213,7 @@ public class PartyTest implements FabricClientGameTest {
 				context.waitTicks(70);
 				context.takeScreenshot("highlight-hit");
 			}
-			server.waitFor(s -> !Peek.highlighting(), skip ? 30 : 500);
+			until(server, s -> !Peek.highlighting(), skip ? 30 : 500);
 			context.waitTicks(3);
 			server.runOnServer(s -> {
 				ServerPlayer winner = friend(s, "Friend1");
@@ -227,10 +227,10 @@ public class PartyTest implements FabricClientGameTest {
 		List<String> reel = server.computeOnServer(s -> Peek.reel());
 		check(reel.size() == 2 && reel.getFirst().equals("Clip by Friend3: Friend3"), "The best moments begin with what people clipped: " + reel);
 		server.runOnServer(s -> s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "replay best"));
-		server.waitFor(s -> Peek.replaying(), 200);
+		until(server, s -> Peek.replaying(), 200);
 		context.waitTicks(80);
 		context.takeScreenshot("clip");
-		server.waitFor(s -> !Peek.replaying(), 1200);
+		until(server, s -> !Peek.replaying(), 1200);
 		context.waitTicks(20);
 	}
 
@@ -410,7 +410,7 @@ public class PartyTest implements FabricClientGameTest {
 			if (p.isSpectator() || Matchpoint.game().phase() != Phase.FIGHT) return;
 			p.teleportTo(p.getX(), p.getY() - 60, p.getZ());
 		});
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT || friend(s, name).isSpectator() || friend(s, name).isDeadOrDying(), 60);
+		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT || friend(s, name).isSpectator() || friend(s, name).isDeadOrDying(), 60);
 	}
 
 	/** Everyone but the winner picks a card, keeps it, and loses it with the match. */

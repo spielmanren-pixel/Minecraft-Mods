@@ -137,7 +137,7 @@ public class ReplayTest implements FabricClientGameTest {
 
 	private static void watch(ClientGameTestContext context, TestServerContext server) {
 		server.runOnServer(s -> Peek.replay(host(s), "watch"));
-		server.waitFor(s -> Peek.replayStarted(), 400);
+		until(server, s -> Peek.replayStarted(), 400);
 		context.waitTicks(50);
 		context.takeScreenshot("replay-begins");
 		server.runOnServer(s -> {
@@ -188,7 +188,7 @@ public class ReplayTest implements FabricClientGameTest {
 			context.waitTicks(8);
 		}
 		context.takeScreenshot("replay-fast");
-		server.waitFor(s -> Peek.replayPaused(), 600);
+		until(server, s -> Peek.replayPaused(), 600);
 		server.runOnServer(s -> {
 			check(true, "It stops at the end by itself");
 			Peek.replay(host(s), "normal");
@@ -256,7 +256,7 @@ public class ReplayTest implements FabricClientGameTest {
 
 		// The same from the disk.
 		server.runOnServer(s -> Peek.replay(host(s), "open:" + Peek.savedReplays().getFirst()));
-		server.waitFor(s -> Peek.replayStarted(), 400);
+		until(server, s -> Peek.replayStarted(), 400);
 		context.waitTicks(50);
 		server.runOnServer(s -> {
 			check(Peek.puppets() == 4, "A saved replay has everyone in it");
@@ -266,10 +266,10 @@ public class ReplayTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		sees(context, server, "From the disk");
 		server.runOnServer(s -> Peek.replay(host(s), "best"));
-		server.waitFor(s -> Peek.replayStarted(), 400);
+		until(server, s -> Peek.replayStarted(), 400);
 		context.waitTicks(90);
 		context.takeScreenshot("replay-best");
-		server.waitFor(s -> !Matchpoint.game().replaying(), 900);
+		until(server, s -> !Matchpoint.game().replaying(), 900);
 		server.runOnServer(s -> {
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.gameMode() != GameType.SPECTATOR, p.getPlainTextName() + " is back after the best moment");
 			Peek.replay(host(s), "delete:" + Peek.savedReplays().getFirst());

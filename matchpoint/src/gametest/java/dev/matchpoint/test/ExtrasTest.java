@@ -162,7 +162,7 @@ public class ExtrasTest implements FabricClientGameTest {
 		settings.goal = Settings.Goal.JUGGERNAUT;
 		settings.hillSeconds = 15;
 		fight(context, server, settings);
-		server.waitFor(s -> EVERYONE.stream().anyMatch(n -> friend(s, n).getMaxHealth() == 40), 40);
+		until(server, s -> EVERYONE.stream().anyMatch(n -> friend(s, n).getMaxHealth() == 40), 40);
 		String first = server.computeOnServer(s -> EVERYONE.stream().filter(n -> friend(s, n).getMaxHealth() == 40).findFirst().orElseThrow());
 		String killer = first.equals("Friend1") ? "Friend2" : "Friend1";
 		slay(server, first, killer);
@@ -246,7 +246,7 @@ public class ExtrasTest implements FabricClientGameTest {
 			slay(server, "Friend1", "Friend2");
 			respawn(server, context, "Friend1");
 			server.runOnServer(s -> check(friend(s, "Friend1").gameMode() == GameType.SPECTATOR, "You watch before you come back"));
-			server.waitFor(s -> friend(s, "Friend1").gameMode() == GameType.SURVIVAL, 80);
+			until(server, s -> friend(s, "Friend1").gameMode() == GameType.SURVIVAL, 80);
 			context.waitTicks(65);
 		}
 		slay(server, "Friend2", "Friend3");
@@ -255,12 +255,12 @@ public class ExtrasTest implements FabricClientGameTest {
 			check(!s.overworld().getEntities(EntityTypes.ITEM, e -> e.getItem().is(Items.PLAYER_HEAD)).isEmpty(), "Killed players drop their head");
 		});
 		respawn(server, context, "Friend2");
-		server.waitFor(s -> friend(s, "Friend2").gameMode() == GameType.SURVIVAL, 80);
+		until(server, s -> friend(s, "Friend2").gameMode() == GameType.SURVIVAL, 80);
 		waitFor(server, Phase.ENDED, 1300);
 		// slay leaves the killer hurt and handicaps just ended, so start from full health to see what the fireworks do.
 		server.runOnServer(s -> s.getPlayerList().getPlayers().forEach(p -> p.setHealth(p.getMaxHealth())));
-		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 5);
-		server.waitFor(s -> s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 80);
+		until(server, s -> !s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 5);
+		until(server, s -> s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 80);
 		context.takeScreenshot("fireworks");
 		server.runOnServer(s -> {
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.getHealth() == p.getMaxHealth() && !p.hurtServer(p.level(), p.damageSources().source(net.minecraft.world.damagesource.DamageTypes.FIREWORKS), 5), "Fireworks don't hurt " + p.getPlainTextName() + ": " + p.getHealth() + " of " + p.getMaxHealth() + ", last hurt by " + p.getLastDamageSource());
@@ -287,7 +287,7 @@ public class ExtrasTest implements FabricClientGameTest {
 					server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.INVISIBILITY) && !friend(s, "Friend2").hasEffect(MobEffects.INVISIBILITY), "Only sneaking makes you invisible"));
 				}
 				case TNT_RAIN -> {
-					server.waitFor(s -> s.overworld().getEntities(EntityTypes.TNT, e -> true).size() >= 4, 100);
+					until(server, s -> s.overworld().getEntities(EntityTypes.TNT, e -> true).size() >= 4, 100);
 					context.waitTicks(15);
 					context.takeScreenshot("tnt-rain");
 					context.waitTicks(60);
@@ -298,12 +298,12 @@ public class ExtrasTest implements FabricClientGameTest {
 					server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.STRENGTH) && !friend(s, "Friend2").hasEffect(MobEffects.STRENGTH), "Last stand kicks in at the last heart, only for them"));
 				}
 				case RADAR -> {
-					server.waitFor(s -> friend(s, "Friend1").hasEffect(MobEffects.GLOWING) && friend(s, "Friend2").hasEffect(MobEffects.GLOWING), 140);
+					until(server, s -> friend(s, "Friend1").hasEffect(MobEffects.GLOWING) && friend(s, "Friend2").hasEffect(MobEffects.GLOWING), 140);
 					check(true, "Radar lights everyone up");
 				}
 				case LUCKY -> {
 					int items = server.computeOnServer(s -> count(friend(s, "Friend1")));
-					server.waitFor(s -> count(friend(s, "Friend1")) > items || !s.overworld().getEntities(EntityTypes.ITEM, e -> true).isEmpty(), 620);
+					until(server, s -> count(friend(s, "Friend1")) > items || !s.overworld().getEntities(EntityTypes.ITEM, e -> true).isEmpty(), 620);
 					check(true, "Everyone gets a random item");
 				}
 				default -> {
@@ -330,7 +330,7 @@ public class ExtrasTest implements FabricClientGameTest {
 		settings.fightMinutes = 5;
 		settings.passiveMobs = false;
 		fight(context, server, settings);
-		server.waitFor(s -> s.overworld().getEntities(EntityTypes.HUSK, e -> true).size() + s.overworld().getEntities(EntityTypes.SPIDER, e -> true).size() >= 6, 230);
+		until(server, s -> s.overworld().getEntities(EntityTypes.HUSK, e -> true).size() + s.overworld().getEntities(EntityTypes.SPIDER, e -> true).size() >= 6, 230);
 		context.waitTicks(20);
 		context.takeScreenshot("wave");
 		check(true, "A monster wave arrives");

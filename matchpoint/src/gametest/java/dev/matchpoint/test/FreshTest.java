@@ -232,7 +232,7 @@ public class FreshTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		check(server.computeOnServer(s -> s.tickRateManager().isFrozen()), "/mp pause pauses");
 		type(server, null, "mp pause");
-		server.waitFor(s -> !s.tickRateManager().isFrozen(), 200);
+		until(server, s -> !s.tickRateManager().isFrozen(), 200);
 		owner(server, "lesslife", "Friend1", null);
 		check(Peek.lives("Friend1") == 2, "The owner can take a life");
 		owner(server, "lesslife", "Friend1", null);
@@ -296,11 +296,11 @@ public class FreshTest implements FabricClientGameTest {
 		settings.twistPower.put(Twist.GOLDEN, 3);
 		fight(context, server, settings);
 		server.runOnServer(s -> check(friend(s, "Friend1").getAbilities().mayfly, "Everyone can jump twice"));
-		server.waitFor(s -> has(friend(s, "Friend1"), Items.BOW) && has(friend(s, "Friend1"), Items.ARROW), 100);
-		server.waitFor(s -> friend(s, "Friend1").getAbsorptionAmount() == 4, 160);
+		until(server, s -> has(friend(s, "Friend1"), Items.BOW) && has(friend(s, "Friend1"), Items.ARROW), 100);
+		until(server, s -> friend(s, "Friend1").getAbsorptionAmount() == 4, 160);
 		check(true, "Golden hearts for staying out of trouble, and arrows that never run out");
-		server.waitFor(s -> friend(s, "Friend1").getScale() != 1, 160);
-		server.waitFor(s -> EVERYONE.stream().anyMatch(n -> s.getPlayerList().getPlayer(n).hasEffect(MobEffects.GLOWING)), 200);
+		until(server, s -> friend(s, "Friend1").getScale() != 1, 160);
+		until(server, s -> EVERYONE.stream().anyMatch(n -> s.getPlayerList().getPlayer(n).hasEffect(MobEffects.GLOWING)), 200);
 		check(true, "Shapeshifters change size and the spotlight finds someone");
 		slay(server, "Friend2", "Friend1");
 		context.waitTicks(3);
@@ -317,9 +317,9 @@ public class FreshTest implements FabricClientGameTest {
 		settings.graceSeconds = 0;
 		settings.lives = 50;
 		fight(context, server, settings);
-		server.waitFor(s -> friend(s, "Friend1").isOnFire(), 120);
+		until(server, s -> friend(s, "Friend1").isOnFire(), 120);
 		check(true, "Standing still gets hot");
-		server.waitFor(s -> Peek.redLight(), 260);
+		until(server, s -> Peek.redLight(), 260);
 		context.waitTicks(30);
 		float health = server.computeOnServer(s -> {
 			ServerPlayer p = friend(s, "Friend2");

@@ -14,6 +14,6 @@ abstract class LimitMixin {
 
 	@Inject(method = "getFramerateLimit", at = @At("HEAD"), cancellable = true)
 	private void matchpoint$never(CallbackInfoReturnable<Integer> info) {
-		info.setReturnValue(UNLIMITED);
+		if (dev.matchpoint.test.Frames.each > 1) info.setReturnValue(UNLIMITED);
 	}
 }

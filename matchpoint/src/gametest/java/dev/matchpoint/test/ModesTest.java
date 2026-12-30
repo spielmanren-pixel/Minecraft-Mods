@@ -107,7 +107,7 @@ public class ModesTest implements FabricClientGameTest {
 		server.runOnServer(s -> settings.loadoutPicks.put(friend(s, "Friend1").getStringUUID(), "Archer"));
 		action(server, "start", settings);
 		waitFor(server, Phase.FIGHT, 400);
-		server.waitFor(s -> s.getTickCount() % 10 == 0, 20);
+		until(server, s -> s.getTickCount() % 10 == 0, 20);
 		server.runOnServer(s -> {
 			check(friend(s, "Friend1").getInventory().getItem(0).is(Items.BOW) && friend(s, "Friend1").getInventory().getItem(1).getCount() == 48, "One player gets their own loadout");
 			for (String name : List.of("Friend2", "Friend3", "Player0")) {
@@ -171,10 +171,10 @@ public class ModesTest implements FabricClientGameTest {
 					s.getPlayerList().getPlayers().forEach(p -> places.put(p.getPlainTextName(), p.position()));
 					return places;
 				});
-				server.waitFor(s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.position().distanceTo(at.get(p.getPlainTextName())) > 5), 950);
+				until(server, s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.position().distanceTo(at.get(p.getPlainTextName())) > 5), 950);
 				check(true, "Everyone swaps places");
 				// From here to the first minute, then watch for three flashes.
-				server.waitFor(s -> host(s).hasEffect(MobEffects.GLOWING), 400);
+				until(server, s -> host(s).hasEffect(MobEffects.GLOWING), 400);
 				int flashes = 1;
 				boolean lit = true;
 				for (int i = 0; i < 100; i++) {
@@ -318,7 +318,7 @@ public class ModesTest implements FabricClientGameTest {
 		settings.fightMinutes = 1;
 		action(server, "start", settings);
 		waitFor(server, Phase.FIGHT, 400);
-		server.waitFor(s -> friend(s, "Friend1").hasEffect(MobEffects.GLOWING), 1300);
+		until(server, s -> friend(s, "Friend1").hasEffect(MobEffects.GLOWING), 1300);
 		context.waitTicks(20);
 		context.takeScreenshot("sudden-death");
 		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT && s.overworld().getWorldBorder().getSize() < 100, "Time up starts sudden death"));

@@ -164,7 +164,7 @@ public class SpeedTest implements FabricClientGameTest {
 	private static void replay(ClientGameTestContext context, TestServerContext server) {
 		long from = System.nanoTime();
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "replay", "watch"));
-		server.waitFor(s -> Peek.replaying(), 600);
+		until(server, s -> Peek.replaying(), 600);
 		say(String.format(Locale.ROOT, "A replay is ready after %d ms", (System.nanoTime() - from) / 1_000_000));
 		measure(context, server, "A replay", 200);
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "replay", "stop"));

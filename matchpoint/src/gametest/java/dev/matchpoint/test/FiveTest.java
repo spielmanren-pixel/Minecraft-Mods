@@ -107,10 +107,10 @@ public class FiveTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(!Peek.slowed() && s.tickRateManager().tickrate() == 20, "Nothing slows down while the round goes on"));
 		String me = server.computeOnServer(s -> host(s).getPlainTextName());
 		slay(server, me, "Friend1");
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT, 40);
+		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 40);
 		server.runOnServer(s -> check(Peek.slowed() && s.tickRateManager().tickrate() < 10, "The last blow is in slow motion: " + s.tickRateManager().tickrate()));
 		context.takeScreenshot("slow-motion");
-		server.waitFor(s -> !Peek.slowed(), 60);
+		until(server, s -> !Peek.slowed(), 60);
 		server.runOnServer(s -> check(s.tickRateManager().tickrate() == 20, "And then everything goes on as before"));
 		reset(server);
 	}
@@ -156,7 +156,7 @@ public class FiveTest implements FabricClientGameTest {
 		start(context, server, fight());
 		String me = server.computeOnServer(s -> host(s).getPlainTextName());
 		for (String name : List.of("Friend2", "Friend3", me)) slay(server, name, "Friend1");
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
+		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
 		context.waitTicks(20);
 		context.takeScreenshot("winner-dances");
 		server.runOnServer(s -> check(friend.look().chat.stream().anyMatch(l -> l.contains("Friend1 the Brave wins")), "Everyone reads the winner's title: " + friend.chat));
@@ -231,11 +231,11 @@ public class FiveTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		context.takeScreenshot("spin");
 		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("What's next?"), "Everyone sees it spin: " + c.gui.screen()));
-		server.waitFor(s -> Peek.spinStopped(), 300);
+		until(server, s -> Peek.spinStopped(), 300);
 		context.waitTicks(4);
 		context.takeScreenshot("spin-stopped");
 		String luck = server.computeOnServer(s -> Peek.spinned());
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.IDLE && Matchpoint.game().phase() != Phase.ENDED, 200);
+		until(server, s -> Matchpoint.game().phase() != Phase.IDLE && Matchpoint.game().phase() != Phase.ENDED, 200);
 		check(server.computeOnServer(s -> Peek.settings().goal.label).equals(luck), "And what it stops at starts by itself: " + luck);
 		reset(server);
 	}
@@ -262,7 +262,7 @@ public class FiveTest implements FabricClientGameTest {
 			ServerPlayer p = friend(s, "Friend1");
 			p.snapTo(p.getX(), p.getY(), p.getZ(), p.getYRot() + 180, 0);
 		});
-		server.waitFor(s -> statues(s).isEmpty(), 160);
+		until(server, s -> statues(s).isEmpty(), 160);
 		Friend other = server.computeOnServer(s -> new Friend(s, "Friend2").look());
 		prank(server, "troll", "Friend1", "conga");
 		prank(server, "troll", "Friend1", "boss");
@@ -322,7 +322,7 @@ public class FiveTest implements FabricClientGameTest {
 		slay(server, "Friend2", "Friend1");
 		TestWorld.respawn(server);
 		context.waitTicks(10);
-		server.waitFor(s -> friend(s, "Friend2").isAlive() && !friend(s, "Friend2").isSpectator(), 300);
+		until(server, s -> friend(s, "Friend2").isAlive() && !friend(s, "Friend2").isSpectator(), 300);
 		context.waitTicks(70);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2"), c = friend(s, "Friend3");
@@ -395,7 +395,7 @@ public class FiveTest implements FabricClientGameTest {
 		settings.twistPower.put(Twist.HEARTS, 10);
 		settings.twistPower.put(Twist.DISARM, 2);
 		start(context, server, settings);
-		server.waitFor(s -> s.getPlayerList().getPlayers().stream().anyMatch(p -> p.hasEffect(MobEffects.GLOWING)), 200);
+		until(server, s -> s.getPlayerList().getPlayers().stream().anyMatch(p -> p.hasEffect(MobEffects.GLOWING)), 200);
 		// Nobody can give it right back.
 		context.waitTicks(14);
 		server.runOnServer(s -> {
@@ -411,7 +411,7 @@ public class FiveTest implements FabricClientGameTest {
 			check(!next.getMainHandItem().is(Items.DIAMOND_SWORD) && next.getInventory().countItem(Items.DIAMOND_SWORD) == 1, "Disarmed, but the sword is still theirs");
 			check(Peek.potato().equals(next.getPlainTextName()), "A hit passes the bomb on: " + Peek.potato());
 		});
-		server.waitFor(s -> Peek.potato().isEmpty(), 200);
+		until(server, s -> Peek.potato().isEmpty(), 200);
 		check(true, "And it goes off");
 		action(server, "stop", null);
 		reset(server);
@@ -450,13 +450,13 @@ public class FiveTest implements FabricClientGameTest {
 		settings.respawnSeconds = 1;
 		settings.twists.add(Twist.BLOCKS);
 		start(context, server, settings);
-		server.waitFor(s -> Peek.luckyBlocks(friend(s, "Friend1")) == 1, 200);
+		until(server, s -> Peek.luckyBlocks(friend(s, "Friend1")) == 1, 200);
 		server.runOnServer(s -> {
 			check(Peek.luckyBlocks(host(s)) == 1, "Everyone gets a lucky block");
 			check(Peek.openLucky(friend(s, "Friend1")) && Peek.luckyBlocks(friend(s, "Friend1")) == 0, "A right-click opens it");
 		});
 		for (String luck : server.computeOnServer(s -> Peek.lucks())) {
-			server.waitFor(s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.isAlive() && !p.isSpectator()), 200);
+			until(server, s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.isAlive() && !p.isSpectator()), 200);
 			server.runOnServer(s -> {
 				for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setHealth(p.getMaxHealth());
 				// Someone who's invisible already can't get the cloak, and the first block could have been that.

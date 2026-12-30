@@ -25,7 +25,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [quick, display, guard, monkey1, monkey2, soak1, soak2, soak3, soak4, sports, races, isles, feel, wardrobe, pairs, jokes, newmenus, bots, botfights, botplaces, botteams, bottogether, botparty, botsecrets, botbeds, botbuild, botballs, botraces, botislands, botrain, round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists,heads", fly, partygames, floorgames, "paintbuild,hidebluff", bossfight, bedwars, bedteams, bedlooks, combat, surprises, cards, heroes, night, highlight, replays, stats, summary, speed, cup, hunt, tour, fun, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano", "desert,harbor,castle", "swamp,crystal_cavern,sunken_city", "rooftops,moon,giants_room", "carnival,winter_village", "haunted_manor,candy_island"]
+        # Every line is one computer that starts the game once. Its groups run one after the other. The first five are
+        # painted in full and run at the game's own speed, because they're about how things look and how long they
+        # take. The others run faster than time: see TestWorld.
+        tests:
+          - "speed"
+          - "panel,feel"
+          - "summary,quick"
+          - "fly,newmenus"
+          - "display,tour,heads"
+          - "soak3,cards,twists,moretwists"
+          - "soak2,fun,pairs,bots"
+          - "surprises,newgoals,night,owner"
+          - "soak4,partygames,swamp,crystal_cavern,sunken_city,replays,isles"
+          - "monkey1,jungle,maze,canyon,cherry_grove,modes,races,bossfight"
+          - "soak1,carnival,winter_village,tools,freshtwists,bedlooks,bedteams,sologoals"
+          - "botfights,botsecrets,extras,rejoin,cup"
+          - "botballs,paintbuild,hidebluff,botbeds,teamgoals,hunt,sports"
+          - "monkey2,desert,harbor,castle,botbuild,wardrobe,bedwars,rewards"
+          - "botparty,botislands,goals,match,stats,jokes"
+          - "colosseum,frozen_lake,sky_islands,lava_bridges,heroes,rooftops,moon,giants_room,friends,guard"
+          - "bottogether,botplaces,haunted_manor,candy_island,botrain,highlight"
+          - "botteams,town,mushrooms,volcano,round,botraces,floorgames,combat"
     defaults:
       run:
         working-directory: matchpoint

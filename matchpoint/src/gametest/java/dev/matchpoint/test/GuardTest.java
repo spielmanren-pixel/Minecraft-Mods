@@ -145,7 +145,7 @@ public class GuardTest implements FabricClientGameTest {
 				check(Peek.lives("Friend1") == now - 1, "The third one costs a life: " + Peek.lives("Friend1"));
 			});
 			respawn(server);
-			server.waitFor(m -> Peek.marks("Friend1").length() == 3, 200);
+			until(server, m -> Peek.marks("Friend1").length() == 3, 200);
 			context.waitTicks(3);
 		}
 		reset(server);
