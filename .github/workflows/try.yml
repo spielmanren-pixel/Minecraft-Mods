@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [guard, panel, owner, replays, summary, stats, round, sports, botrain, soak23, soak25, soak26, soak27, soak28, soak29, soak30]
+        tests: [monkey1, monkey2, monkey3, monkey4, monkey5, monkey6]
     defaults:
       run:
         working-directory: matchpoint
