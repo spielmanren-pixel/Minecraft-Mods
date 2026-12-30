@@ -50,6 +50,8 @@ public class SpeedTest implements FabricClientGameTest {
 			fight(context, server, "A fight with heroes and six twists", settings, false);
 			settings = settings(Settings.Goal.MOST_KILLS, ArenaMap.HAUNTED_MANOR);
 			settings.bots = 8;
+			// On top of the ten who are here already.
+			settings.botsMakeRoom = false;
 			fight(context, server, "A fight with eight bots in a big house", settings, false);
 			fight(context, server, "Bed Wars with ten islands", beds(), false);
 			fight(context, server, "Paint war", settings(Settings.Goal.PAINT, ArenaMap.RANDOM), false);

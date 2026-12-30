@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
@@ -110,6 +111,22 @@ public class BotTest implements FabricClientGameTest {
 			check(p.getDeltaMovement().horizontalDistance() > 0.1, "A hit pushes a bot: " + p.getDeltaMovement() + " from " + before);
 		});
 		context.takeScreenshot("bots");
+		// Walled in, with nothing to break it with.
+		BlockPos cell = server.computeOnServer(x -> {
+			ServerPlayer p = friend(x, "Waffles");
+			p.getInventory().clearContent();
+			p.setInvulnerable(true);
+			BlockPos at = p.blockPosition();
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == 2) p.level().setBlock(at.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState(), 3);
+			p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+			host(x).teleportTo(host(x).getX(), at.getY() + 30, host(x).getZ());
+			return at;
+		});
+		server.waitFor(x -> !friend(x, "Waffles").blockPosition().closerThan(cell, 1.5), 800);
+		server.runOnServer(x -> {
+			check(true, "A bot that's really stuck gets out");
+			friend(x, "Waffles").setInvulnerable(false);
+		});
 		kill(server, "Nugget", false);
 		server.waitFor(x -> !friend(x, "Nugget").isDeadOrDying() && friend(x, "Nugget").isAlive(), 100);
 		server.runOnServer(x -> check(Peek.isBot(friend(x, "Nugget")), "A bot that died comes back as one"));

@@ -70,6 +70,8 @@ class Goals {
 	/** Monsters of a siege. They are part of the goal, so the mob settings leave them alone. */
 	private final List<Mob> monsters = new ArrayList<>();
 	private int nextWave;
+	/** When a monster was last hurt, or there was none to hurt. */
+	private int quietSince;
 	boolean summoning;
 	/** Mobs that came with a surprise. The mob settings leave them alone, and they are nobody's points. */
 	final java.util.Set<Mob> guests = new java.util.HashSet<>();
@@ -756,6 +758,8 @@ class Goals {
 				nextWave = game.clock + 40;
 			}
 		}
+		if (monsters.isEmpty() || monsters.size() != before || monsters.stream().anyMatch(m -> m.hurtTime > 0)) quietSince = game.clock;
+		if (game.clock - quietSince >= 400) comeCloser();
 		if (game.clock % 40 != 0) return;
 		List<Contestant> fighters = game.fighters();
 		if (fighters.isEmpty()) return;
@@ -764,6 +768,26 @@ class Goals {
 			if (monsters.size() <= 5) mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false));
 			if (mob.getTarget() == null) mob.setTarget(game.player(Collections.min(fighters, java.util.Comparator.comparingDouble(c -> game.player(c).distanceToSqr(mob)))));
 		}
+	}
+
+	/** Spiders end up on roofs and others get lost. When nobody finds one for a while, they all come to whoever is left. */
+	private void comeCloser() {
+		quietSince = game.clock;
+		List<Contestant> fighters = game.fighters();
+		List<Vec3> spots = game.contestants.values().stream().map(c -> c.spot).filter(java.util.Objects::nonNull).toList();
+		if (fighters.isEmpty()) return;
+		for (Mob mob : monsters) {
+			ServerPlayer p = game.player(fighters.get(game.random().nextInt(fighters.size())));
+			// Close by, but not in anyone's face.
+			Vec3 to = spots.stream().filter(s -> s.distanceTo(p.position()) > 5).min(java.util.Comparator.comparingDouble(s -> s.distanceToSqr(p.position()))).orElse(null);
+			if (to == null) continue;
+			game.arenaLevel().sendParticles(ParticleTypes.LARGE_SMOKE, mob.getX(), mob.getY() + 0.8, mob.getZ(), 10, 0.3, 0.5, 0.3, 0.02);
+			mob.teleportTo(to.x + game.random().nextDouble() - 0.5, to.y, to.z + game.random().nextDouble() - 0.5);
+			game.arenaLevel().sendParticles(ParticleTypes.LARGE_SMOKE, mob.getX(), mob.getY() + 0.8, mob.getZ(), 10, 0.3, 0.5, 0.3, 0.02);
+			mob.setTarget(p);
+		}
+		game.broadcast(Component.literal(monsters.size() == 1 ? "The last monster found you!" : "The monsters found you!").withStyle(ChatFormatting.RED));
+		game.sound(SoundEvents.PLAYER_TELEPORT, 0.6f);
 	}
 
 	// Whatever the goal

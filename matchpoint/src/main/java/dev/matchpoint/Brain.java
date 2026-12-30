@@ -77,6 +77,9 @@ final class Brain {
 	private boolean wayWhole;
 	private Vec3 wasAt = Vec3.ZERO;
 	private int stuck, dodgeUntil;
+	/** For how long it has wanted to go somewhere without getting away from here. */
+	private int tries;
+	private Vec3 here;
 	/** How often it got stuck and how often it looked for a way, for the tests. */
 	int stucks, finds;
 	private Vec3 dodge = Vec3.ZERO;
@@ -130,7 +133,7 @@ final class Brain {
 		spot = null;
 		block = null;
 		mark = null;
-		until = step = stuck = actAt = 0;
+		until = step = stuck = tries = actAt = 0;
 		dodgeUntil = runUntil = blockUntil = foeAt = strikeAt = 0;
 		sawAt = -1000;
 	}
@@ -1017,6 +1020,7 @@ final class Brain {
 		double far = Math.hypot(to.x - at.x, to.z - at.z);
 		if (far <= close && Math.abs(to.y - at.y) < 2.3) {
 			way = List.of();
+			tries = 0;
 			return true;
 		}
 		if (now < dodgeUntil) {
@@ -1126,6 +1130,10 @@ final class Brain {
 
 	/** When it wants to move and doesn't, it tries something else. */
 	private void unstick() {
+		if (here == null || me.position().distanceTo(here) > 3.5) {
+			here = me.position();
+			tries = 0;
+		} else if (++tries >= 300 && tries % 50 == 0 && free()) return;
 		if (now % 25 != 0) return;
 		boolean wants = heads != null || !way.isEmpty();
 		if (wants && me.position().distanceToSqr(wasAt) < 0.35) {
@@ -1139,6 +1147,27 @@ final class Brain {
 			if (me.onGround()) jumps = true;
 		} else if (stuck > 0 && now % 100 == 0) stuck--;
 		wasAt = me.position();
+	}
+
+	/** Really stuck, like under a pier. It gets put on dry ground close by, though nobody should see that happen. */
+	private boolean free() {
+		if (game.settings.goal.arena != null || game.settings.goal.ownGear() || foe != null && far(foe) < 5) return false;
+		boolean seen = bots.people().stream().anyMatch(p -> p.level() == me.level() && p.distanceTo(me) < 14);
+		if (seen && (tries < 500 || !me.isInWater())) return false;
+		Walk walk = walk();
+		for (int i = 0; i < 16; i++) {
+			double turn = random.nextDouble() * Math.PI * 2, out = 3 + random.nextInt(6);
+			BlockPos at = walk.ground(BlockPos.containing(me.getX() + Math.cos(turn) * out, me.getY(), me.getZ() + Math.sin(turn) * out), 4, 4);
+			if (at == null || !me.level().getFluidState(at).isEmpty()) continue;
+			game.moveTo(me, Vec3.atBottomCenterOf(at), me.getYRot());
+			stuck = tries = 0;
+			here = null;
+			way = List.of();
+			wayTo = null;
+			wasAt = me.position();
+			return true;
+		}
+		return false;
 	}
 
 	/** Goes this way for now, unless there's nothing to stand on. */

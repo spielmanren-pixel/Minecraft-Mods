@@ -865,6 +865,16 @@ public class HostTest implements FabricClientGameTest {
 			check(true, "Wave " + wave + " has " + size + " monsters");
 			context.waitTicks(10);
 			if (wave == 2) context.takeScreenshot("siege");
+			if (wave == 1) {
+				// As if they got lost on a roof.
+				server.runOnServer(s -> monsters(s).forEach(m -> {
+					m.setNoAi(true);
+					m.setNoGravity(true);
+					m.teleportTo(m.getX(), m.getY() + 40, m.getZ());
+				}));
+				server.waitFor(s -> monsters(s).size() == size && monsters(s).stream().allMatch(m -> m.getY() < Peek.center().getY() + 8), 500);
+				check(true, "Monsters nobody can find come to the players");
+			}
 			server.runOnServer(s -> monsters(s).forEach(m -> m.hurtServer(s.overworld(), m.damageSources().playerAttack(friend(s, "Friend1")), 1000)));
 		}
 		waitFor(server, Phase.ENDED, 60);
