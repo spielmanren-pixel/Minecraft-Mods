@@ -1,0 +1,92 @@
+package dev.matchpoint.test;
+
+import static dev.matchpoint.test.TestWorld.*;
+
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
+import dev.matchpoint.Phase;
+import dev.matchpoint.Settings;
+import dev.matchpoint.client.MatchpointScreen;
+import dev.matchpoint.client.Saving;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+
+/** Playing once more, with every button there is for it, and everything as it is for someone who just installed the mod. */
+public class AgainTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!wanted("again")) return;
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			if (!overlay) Matchpoint.LOGGER.info("CHAT {}", message.getString());
+		});
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			Settings settings = new Settings();
+			settings.bots = 3;
+			settings.gatherMode = Settings.GatherMode.NOTHING;
+			settings.starterGear = Settings.StarterGear.IRON;
+			settings.map = ArenaMap.COLOSSEUM;
+			settings.mapSize = Settings.MapSize.SMALL;
+			context.runOnClient(c -> {
+				Saving.use(settings);
+				c.gui.setScreen(new MatchpointScreen(null));
+			});
+			context.waitTicks(5);
+			click(context, "Go!");
+			win(context, server);
+
+			click(context, "Play again");
+			plays(server, "The button on the summary");
+			win(context, server);
+
+			click(context, "Close");
+			context.waitTicks(3);
+			context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
+			context.waitTicks(5);
+			click(context, context.computeOnClient(c -> find(c.gui.screen(), "Play again") != null) ? "Play again" : "Go!");
+			plays(server, "The button of the panel");
+			win(context, server);
+
+			context.runOnClient(c -> {
+				c.gui.setScreen(null);
+				c.player.connection.sendCommand("again");
+			});
+			plays(server, "The button in chat");
+			win(context, server);
+
+			// The world is back already, and the summary is still open.
+			server.runOnServer(s -> Matchpoint.game().onAction(host(s), "reset", ""));
+			waitFor(server, Phase.IDLE, 2400);
+			context.waitTicks(10);
+			click(context, "Play again");
+			plays(server, "The button on the summary, after the world was put back");
+		}
+	}
+
+	private static void plays(TestServerContext server, String what) {
+		until(server, s -> Matchpoint.game().phase() == Phase.FIGHT, 1200);
+		check(true, what + " starts the game once more");
+	}
+
+	/** Takes out every bot, and waits for the summary that comes by itself. */
+	private static void win(ClientGameTestContext context, TestServerContext server) {
+		waitFor(server, Phase.FIGHT, 2400);
+		context.waitTicks(10);
+		check(server.computeOnServer(s -> Peek.bots().size()) == 3, "Three bots play along");
+		for (int i = 0; i < 20 && server.computeOnServer(s -> Matchpoint.game().phase()) == Phase.FIGHT; i++) {
+			server.runOnServer(s -> {
+				host(s).setHealth(host(s).getMaxHealth());
+				for (String name : Peek.bots()) if (friend(s, name) != null && !friend(s, name).isSpectator()) friend(s, name).hurtServer(friend(s, name).level(), friend(s, name).damageSources().playerAttack(host(s)), 10_000);
+			});
+			context.waitTicks(5);
+		}
+		waitFor(server, Phase.ENDED, 200);
+		context.waitFor(c -> c.gui.screen() != null && c.gui.screen().getClass().getSimpleName().equals("SummaryScreen"), 2400);
+		context.waitTicks(20);
+	}
+}

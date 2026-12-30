@@ -4,9 +4,11 @@ import com.mojang.blaze3d.platform.Window;
 import dev.matchpoint.Guard;
 import dev.matchpoint.Matchpoint;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -105,6 +107,14 @@ abstract class Stage extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** What's drawn last lies on top, so that's what gets the click. The game would ask what was added first. */
+	@Override
+	public Optional<GuiEventListener> getChildAt(double x, double y) {
+		List<? extends GuiEventListener> all = children();
+		for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).isMouseOver(x, y)) return Optional.of(all.get(i));
+		return Optional.empty();
 	}
 
 	// Drawing

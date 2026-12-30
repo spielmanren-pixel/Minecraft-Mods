@@ -1248,7 +1248,7 @@ public class MatchpointScreen extends Stage {
 	}
 
 	private void close() {
-		minecraft.gui.setScreen(null);
+		leave();
 	}
 
 	/** What the status line's tooltip says, so it's only replaced when it changes. */
@@ -1423,6 +1423,7 @@ public class MatchpointScreen extends Stage {
 
 	@Override
 	public void removed() {
+		super.removed();
 		if (page != null) scrolledTo.put(at, page.scroll.getScrollAmount());
 		MatchpointClient.saveSettings();
 	}
@@ -1433,6 +1434,6 @@ public class MatchpointScreen extends Stage {
 	@Override
 	public void onClose() {
 		Tour.stop();
-		minecraft.gui.setScreen(parent);
+		super.onClose();
 	}
 }

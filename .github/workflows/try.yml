@@ -29,6 +29,9 @@ jobs:
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
           - "icons"
+          - "again"
+          - "panel"
+          - "newmenus"
     defaults:
       run:
         working-directory: matchpoint
