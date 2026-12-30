@@ -28,7 +28,6 @@ public class FunTest implements FabricClientGameTest {
 			world.getConnection().waitForChunksRender();
 			server.runOnServer(s -> {
 				for (int i = 1; i <= 4; i++) join(s, "Friend" + i);
-				Peek.dayWith("Play ");
 			});
 			context.waitTicks(20);
 			chance(context, server);
