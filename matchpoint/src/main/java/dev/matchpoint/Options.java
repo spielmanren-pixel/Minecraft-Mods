@@ -795,7 +795,7 @@ public final class Options {
 	}
 
 	/** Every option there is, shown or not. */
-	static List<Option> all() {
+	public static List<Option> all() {
 		return PAGES.stream().flatMap(p -> p.sections().stream()).flatMap(s -> s.options().stream()).toList();
 	}
 
