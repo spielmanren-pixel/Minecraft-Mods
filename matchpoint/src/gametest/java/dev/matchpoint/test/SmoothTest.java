@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -32,6 +33,7 @@ public class SmoothTest implements FabricClientGameTest {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
+			if (wanted("quick")) letIn(context, server);
 			server.runOnServer(s -> {
 				for (int i = 1; i <= 3; i++) join(s, "Friend" + i);
 			});
@@ -45,6 +47,25 @@ public class SmoothTest implements FabricClientGameTest {
 				display(context, server);
 			}
 		}
+	}
+
+	/** One click opens the world, for whoever is alone in it. */
+	private static void letIn(ClientGameTestContext context, TestServerContext server) {
+		context.runOnClient(c -> c.gui.setScreen(new dev.matchpoint.client.MatchpointScreen(null)));
+		context.waitTicks(30);
+		click(context, "Players");
+		context.waitTicks(10);
+		check(!server.computeOnServer(MinecraftServer::isPublished), "The world is closed at first");
+		click(context, "Let friends in");
+		context.waitTicks(5);
+		check(server.computeOnServer(MinecraftServer::isPublished), "One click opens it");
+		context.takeScreenshot("let-friends-in");
+		context.runOnClient(c -> {
+			check(c.gui.screen() instanceof dev.matchpoint.client.MatchpointScreen, "And the panel is still there: " + c.gui.screen());
+			c.getSingleplayerServer().unpublishServer();
+			c.gui.setScreen(null);
+		});
+		context.waitTicks(5);
 	}
 
 	private static Settings fight(ArenaMap map) {

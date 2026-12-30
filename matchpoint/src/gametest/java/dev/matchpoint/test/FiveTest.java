@@ -459,6 +459,8 @@ public class FiveTest implements FabricClientGameTest {
 			server.waitFor(s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.isAlive() && !p.isSpectator()), 200);
 			server.runOnServer(s -> {
 				for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setHealth(p.getMaxHealth());
+				// Someone who's invisible already can't get the cloak, and the first block could have been that.
+				friend(s, "Friend1").removeAllEffects();
 				check(Peek.luck(friend(s, "Friend1"), luck), "Inside: " + luck);
 			});
 			context.waitTicks(3);
