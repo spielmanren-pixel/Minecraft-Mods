@@ -14,6 +14,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
@@ -61,7 +63,7 @@ public class HeadsTest implements FabricClientGameTest {
 				for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) me.level().setBlockAndUpdate(at.offset(x, -1, z), Blocks.STONE.defaultBlockState());
 				me.teleportTo(me.level(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, Set.of(), 0, 0, true);
 				friend(s, "Friend2").teleportTo(me.level(), at.getX() + 0.5, at.getY(), at.getZ() - 40.5, Set.of(), 0, 0, true);
-				wall(me, Blocks.WHITE_CONCRETE);
+				wall(me, concrete("white"));
 			});
 			place(server, 180, 0);
 			context.waitTicks(100);
@@ -85,6 +87,10 @@ public class HeadsTest implements FabricClientGameTest {
 		return stage;
 	}
 
+	private static Block concrete(String color) {
+		return BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(color + "_concrete"));
+	}
+
 	private static void wall(ServerPlayer me, Block block) {
 		BlockPos at = stage(me);
 		for (int x = -14; x <= 14; x++) for (int y = -9; y <= 11; y++) me.level().setBlockAndUpdate(at.offset(x, y, 7), block.defaultBlockState());
@@ -104,16 +110,16 @@ public class HeadsTest implements FabricClientGameTest {
 	private static void solid(ClientGameTestContext context, TestServerContext server, boolean watching) {
 		String who = watching ? "for whoever watches too" : "for whoever plays";
 		server.runOnServer(s -> {
-			wall(host(s), Blocks.WHITE_CONCRETE);
+			wall(host(s), concrete("white"));
 			check(Peek.heads() > 0, "There's a head");
 		});
 		context.waitTicks(30);
 		BufferedImage white = Shots.bare(context, "head-white" + (watching ? "-watching" : ""));
-		server.runOnServer(s -> wall(host(s), Blocks.BLACK_CONCRETE));
+		server.runOnServer(s -> wall(host(s), concrete("black")));
 		context.waitTicks(30);
 		BufferedImage black = Shots.bare(context, "head-black" + (watching ? "-watching" : ""));
 		server.runOnServer(s -> {
-			wall(host(s), Blocks.WHITE_CONCRETE);
+			wall(host(s), concrete("white"));
 			friend(s, "Friend1").teleportTo(host(s).level(), stage(host(s)).getX(), UP, stage(host(s)).getZ() - 60, Set.of(), 0, 0, true);
 		});
 		context.waitTicks(30);
