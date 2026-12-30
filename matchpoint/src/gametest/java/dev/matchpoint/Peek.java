@@ -1092,6 +1092,48 @@ public final class Peek {
 
 	/** Settings in which every single thing is different from normal. */
 	@SuppressWarnings({"unchecked", "rawtypes"})
+	/** Settings nobody would think of: some of them anywhere they can be, the rest as they are. */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static Settings anything(java.util.random.RandomGenerator random) {
+		Settings s = new Settings();
+		// How long things take is set by the test, and what the menu is like has nothing to do with playing.
+		Set<String> not = Set.of("goal", "map", "gatherMode", "matchMode", "mapRadius", "winBy", "matchTarget", "friendsMenu", "menuKind", "flyover");
+		double much = random.nextInt(4) * 0.15;
+		for (Options.Page page : Options.SHARED) for (Options.Section section : page.sections()) for (Options.Option option : section.options()) {
+			if (not.contains(option.key) || random.nextDouble() >= much) continue;
+			switch (option) {
+				case Options.TwistPower power -> {
+				}
+				case Options.Toggle toggle -> toggle.set(s, random.nextBoolean());
+				case Options.Number number -> {
+					List<Integer> stops = number.stops(s);
+					if (!stops.isEmpty()) number.set(s, stops.get(random.nextInt(stops.size())));
+				}
+				case Options.Choice choice -> choice.set(s, choice.values.get(random.nextInt(choice.values.size())));
+				default -> {
+				}
+			}
+		}
+		for (int i = random.nextInt(4); i > 0; i--) {
+			Twist twist = Twist.values()[random.nextInt(Twist.values().length)];
+			if (!s.twists.contains(twist)) Twist.toggle(s.twists, twist);
+			if (twist.power != null && random.nextBoolean()) s.twistPower.put(twist, random.nextInt(twist.power.min(), twist.power.max() + 1));
+		}
+		return s;
+	}
+
+	/** Everything the game keeps while it's played that has to be gone after it. Empty when it is. */
+	public static List<String> leftovers() {
+		Game game = Matchpoint.game();
+		List<String> wrong = new ArrayList<>();
+		if (!game.contestants.isEmpty() && game.phase() == Phase.IDLE && game.contestants.values().stream().anyMatch(c -> c.lives < 0)) wrong.add("someone with less than no lives");
+		if (game.builder != null) wrong.add("a map that's still being built");
+		if (game.isPaused()) wrong.add("a pause");
+		if (!game.bots.all().isEmpty()) wrong.add("bots: " + game.bots.all().size());
+		if (!game.bots.trouble.isEmpty()) wrong.add("trouble in a bot's head: " + game.bots.trouble);
+		return wrong;
+	}
+
 	public static Settings allDifferent() {
 		Settings s = new Settings();
 		try {
@@ -1148,6 +1190,13 @@ public final class Peek {
 		var a = Settings.GSON.fromJson(new Settings().toJson(), com.google.gson.JsonObject.class);
 		var b = Settings.GSON.fromJson(s.toJson(), com.google.gson.JsonObject.class);
 		return a.keySet().stream().filter(k -> !k.equals("version") && a.get(k).equals(b.get(k))).toList();
+	}
+
+	/** Everything about these settings that isn't as it starts out. */
+	public static String unusual(Settings s) {
+		var a = Settings.GSON.fromJson(new Settings().toJson(), com.google.gson.JsonObject.class);
+		var b = Settings.GSON.fromJson(s.toJson(), com.google.gson.JsonObject.class);
+		return b.entrySet().stream().filter(e -> !e.getValue().equals(a.get(e.getKey()))).map(e -> e.getKey() + "=" + e.getValue()).toList().toString();
 	}
 
 	/** How many bots have this player in mind. */

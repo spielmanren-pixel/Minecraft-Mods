@@ -166,14 +166,14 @@ public class HostTest implements FabricClientGameTest {
 		check(one.shows("Fall damage: Off") && !Peek.menuSettings(p).fallDamage, "One click turns something off");
 		one.click("Fall damage: Off");
 		one.click("Players");
-		one.click("Who's playing");
+		one.click("Who's playing...");
 		one.click("Friend2");
 		check(Peek.menuSettings(p).spectators.contains(friend(p.level().getServer(), "Friend2").getStringUUID()) && one.shows("Friend2: Watching"), "A click on someone changes what they do");
 		one.click("Friend2");
 		check(one.shows("Friend2: Playing"), "And another one changes it back");
 		one.click("Back");
 		one.click("Items");
-		one.click("Banned items");
+		one.click("Banned items...");
 		one.click("Shields: Fine");
 		check(one.shows("Shields: Banned") && Peek.menuSettings(p).items.contains("minecraft:shield"), "Whole kinds of items are one click");
 		one.click("Shields: Banned");

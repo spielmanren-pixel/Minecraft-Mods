@@ -41,7 +41,9 @@ final class PauseCard extends Piece {
 		int x = getX(), y = getY(), accent = Look.accent();
 		Draw.shadow(g, x + 1, y + 2, width - 2, height - 2, 8 + 4 * over, Look.fade(over > 0 ? Look.mix(0xFF000000, accent, over * 0.6f) : 0xFF000000, 0.45f));
 		Scenery.round(g, on && map(state.map) != null ? map(state.map) : Scenery.next(s), x, y, width, height, round(), Draw.ALL, 1.04f + 0.08f * over, -1);
-		Draw.down(g, x + 1, y + height * 0.25f, width - 2, height * 0.75f - 1, 0x00080B12, 0xF2080B12);
+		float end = height - round();
+		Draw.down(g, x, y + height * 0.25f, width, end - height * 0.25f, 0x00080B12, 0xE6080B12);
+		Draw.round(g, x, y + end, width, round(), round(), 0xE6080B12, Draw.BOTTOM);
 		Draw.ring(g, x, y, width, height, round(), Look.fade(over > 0 ? accent : 0xFFFFFFFF, 0.22f + 0.6f * over));
 		String how = on ? state.phase == Phase.FIGHT && state.paused ? "Paused" : state.live.isEmpty() ? state.phase.label : state.live : MatchpointClient.state.allowed || MatchpointClient.friendMode() ? "Next: " + Mode.of(s.goal).label() : "Your own page";
 		float room = width - 16;

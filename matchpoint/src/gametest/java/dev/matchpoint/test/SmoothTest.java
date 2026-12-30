@@ -165,6 +165,7 @@ public class SmoothTest implements FabricClientGameTest {
 			Peek.click(p, "me:prefs");
 			Peek.pressNamed(p, "Moving menus");
 			Peek.click(p, "me");
+			Peek.click(p, "me:prefs");
 			check(Peek.pref(p, "MOTION").equals("Off") && Peek.grown(p) == Peek.pictures(p).size(), "Who turns that off has every page at once");
 			Peek.pressNamed(p, "Moving menus");
 			p.closeContainer();
