@@ -1091,7 +1091,7 @@ public final class Peek {
 	}
 
 	/** Settings in which every single thing is different from normal. */
-	@SuppressWarnings({"unchecked", "rawtypes"})
+
 	/** Settings nobody would think of: some of them anywhere they can be, the rest as they are. */
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	public static Settings anything(java.util.random.RandomGenerator random) {
@@ -1122,6 +1122,14 @@ public final class Peek {
 		return s;
 	}
 
+	public static boolean between() {
+		return Matchpoint.game().isBetweenRounds();
+	}
+
+	public static boolean paused() {
+		return Matchpoint.game().isPaused();
+	}
+
 	/** Everything the game keeps while it's played that has to be gone after it. Empty when it is. */
 	public static List<String> leftovers() {
 		Game game = Matchpoint.game();
@@ -1134,6 +1142,7 @@ public final class Peek {
 		return wrong;
 	}
 
+	@SuppressWarnings({"unchecked", "rawtypes"})
 	public static Settings allDifferent() {
 		Settings s = new Settings();
 		try {

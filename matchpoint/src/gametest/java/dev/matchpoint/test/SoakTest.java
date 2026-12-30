@@ -87,7 +87,8 @@ public class SoakTest implements FabricClientGameTest {
 				Settings settings = game(random);
 				String what = "soak" + seed + " game " + games + ": " + settings.goal + " on " + settings.map + " with " + settings.bots + " bots and " + settings.twists + ", " + settings.gatherMode + ", teams " + settings.teams + ", " + settings.matchMode;
 				Matchpoint.LOGGER.info("SOAK: {}", what);
-				Matchpoint.LOGGER.info("SOAK settings: {}", server.computeOnServer(s -> Peek.unusual(settings)));
+				String odd = Peek.unusual(settings);
+				Matchpoint.LOGGER.info("SOAK settings: {}", odd);
 				ticks += play(context, server, settings, random, what);
 				server.runOnServer(s -> back(s, here, before, people, what, settings));
 				if (!TROUBLE.isEmpty()) throw new AssertionError(what + " went wrong: " + TROUBLE.stream().limit(5).toList());
@@ -127,7 +128,7 @@ public class SoakTest implements FabricClientGameTest {
 		s.gatherMode = ways[random.nextInt(ways.length)];
 		if (s.gatherMode == Settings.GatherMode.LOADOUT) s.gatherMode = Settings.GatherMode.KIT;
 		s.gatherSeconds = 10;
-		s.mapSize = random.nextInt(3) == 0 ? Settings.MapSize.NORMAL : Settings.MapSize.SMALL;
+		s.mapSize = random.nextInt(3) == 0 ? Settings.MapSize.MEDIUM : Settings.MapSize.SMALL;
 		s.bots = 1 + random.nextInt(6);
 		s.countdown = 1;
 		s.fightMinutes = 1;
@@ -152,7 +153,7 @@ public class SoakTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			ticks += 10;
 			Phase phase = server.computeOnServer(s -> Matchpoint.game().phase());
-			boolean between = server.computeOnServer(s -> Matchpoint.game().isBetweenRounds());
+			boolean between = server.computeOnServer(s -> Peek.between());
 			if (phase != last) still = 0;
 			last = phase;
 			still += 10;
@@ -186,7 +187,7 @@ public class SoakTest implements FabricClientGameTest {
 			respawn(server);
 			server.runOnServer(s -> {
 				ServerPlayer host = host(s);
-				if (dice > 40 && Matchpoint.game().isPaused()) Matchpoint.game().onAction(host, "pause", "");
+				if (dice > 40 && Peek.paused()) Matchpoint.game().onAction(host, "pause", "");
 			});
 			context.runOnClient(c -> {
 				if (c.player != null && c.player.isDeadOrDying()) c.player.respawn();
