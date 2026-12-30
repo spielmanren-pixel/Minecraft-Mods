@@ -79,6 +79,8 @@ final class Contestant {
 	float taken;
 	/** Beds they broke, and players they took out for good, in Bed Wars. */
 	int beds, finals;
+	/** Goals in soccer, points on the bridge. */
+	int goals;
 	/** The furthest kill, in blocks, when it was from far. */
 	int longest;
 	/** When they last hit someone, or were hit. */

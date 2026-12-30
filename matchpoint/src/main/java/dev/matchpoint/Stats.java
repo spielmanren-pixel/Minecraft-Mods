@@ -31,7 +31,7 @@ public final class Stats {
 		public String id = "", name = "";
 		/** When they were first and last here, in milliseconds. */
 		public long first, seen;
-		public int xp, rounds, wins, matches, nights, kills, deaths, assists, finals, beds, firsts, doubles, triples, close;
+		public int xp, rounds, wins, matches, nights, kills, deaths, assists, finals, beds, scored, firsts, doubles, triples, close;
 		/** Most kills in a row, furthest kill in blocks, wins in a row now and the most ever, wins without going down. */
 		public int streak, shot, row, bestRow, perfect;
 		/** Bets on who wins: how many, how many were right, and right in a row now. */
@@ -153,7 +153,7 @@ public final class Stats {
 
 	/** What a round was worth. */
 	private static int worth(Contestant c, boolean won, int seconds) {
-		return 10 + Math.min(40, seconds / 15) + (won ? 40 : 0) + c.kills * 8 + c.assists * 3 + c.finals * 10 + c.beds * 25 + c.firsts * 5;
+		return 10 + Math.min(40, seconds / 15) + (won ? 40 : 0) + c.kills * 8 + c.assists * 3 + c.finals * 10 + c.beds * 25 + c.goals * 15 + c.firsts * 5;
 	}
 
 	static String oneDecimal(double n) {
@@ -214,14 +214,16 @@ public final class Stats {
 		new Badge("beds", "Bed breaker", "red_bed", "Break % beds", l -> l.beds, 3, 25, 150),
 		new Badge("finals", "Final word", "netherite_sword", "Get % final kills in Bed Wars", l -> l.finals, 5, 50, 300),
 		new Badge("bedwars", "Sleeps well", "white_bed", "Win % games of Bed Wars", l -> won(l, "BEDWARS"), 1, 15, 75),
-		new Badge("party", "Life of the party", "slime_ball", "Win % party games", l -> won(l, "SMASH", "SPLEEF", "SUMO", "CRUMBLE", "COLORS", "LAVA", "PAINT", "BUILD"), 5, 40, 200),
+		new Badge("party", "Life of the party", "slime_ball", "Win % party games", l -> won(l, "SMASH", "SPLEEF", "SUMO", "CRUMBLE", "COLORS", "RISING", "PAINT", "BUILD", "ANVILS", "SIMON", "GLASS", "HOT_POTATO"), 5, 40, 200),
+		new Badge("sport", "Good sport", "rabbit_foot", "Win % sports", l -> won(l, "SOCCER", "DODGEBALL", "BOATS", "LASER"), 3, 25, 120),
+		new Badge("scorer", "Top scorer", "slime_block", "Score % goals", l -> l.scored, 3, 30, 200),
 		new Badge("daily", "Every day", "sunflower", "Finish % daily challenges", l -> l.dailies, 3, 30, 200),
 		new Badge("bluff", "Good liar", "spyglass", "Win % rounds of hide and bluff", l -> won(l, "MYSTERY", "DISGUISE", "FREEZE", "INFECTION", "TAG"), 3, 25, 100),
 		new Badge("boss", "Monster hunter", "wither_skeleton_skull", "Beat the boss or a siege % times", l -> won(l, "BOSS", "SIEGE"), 1, 10, 50),
 		new Badge("night", "Night owl", "nether_star", "Win % game nights", l -> l.nights, 1, 5, 25),
 		new Badge("match", "Match winner", "gold_ingot", "Win % matches", l -> l.matches, 3, 25, 100),
 		new Badge("bets", "Crystal ball", "amethyst_shard", "Guess % winners right", l -> l.called, 3, 25, 150),
-		new Badge("goals", "Tries everything", "compass", "Play % different games", l -> l.goals.size(), 5, 15, 25),
+		new Badge("goals", "Tries everything", "compass", "Play % different games", l -> l.goals.size(), 5, 18, 34),
 		new Badge("maps", "Traveler", "filled_map", "Play on % different maps", l -> l.maps.size(), 5, 12, 20),
 		new Badge("weapons", "Whatever works", "wooden_axe", "Kill with % different things", l -> l.weapons.size(), 5, 15, 40),
 		new Badge("time", "One more round", "jukebox", "Play for % hours", l -> l.seconds / 3600.0, 1, 10, 50));
@@ -360,6 +362,7 @@ public final class Stats {
 			l.assists += c.assists;
 			l.finals += c.finals;
 			l.beds += c.beds;
+			l.scored += c.goals;
 			l.firsts += c.firsts;
 			l.doubles += c.doubles;
 			l.triples += c.triples;

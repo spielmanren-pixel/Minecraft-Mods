@@ -65,6 +65,25 @@ final class Night {
 		idea("Color call", "Get to the right color in time.", 1, Settings.Goal.COLORS, s -> {
 		}),
 		idea("Paint war", "Paint the most floor to win.", 2, Settings.Goal.PAINT, s -> s.fightMinutes = 2),
+		idea("Slime soccer", "First to 3 goals.", 2, Settings.Goal.SOCCER, s -> s.fightMinutes = 4),
+		idea("Dodgeball", "One hit and you're out.", 2, Settings.Goal.DODGEBALL, s -> {
+		}),
+		idea("Boat race", "2 laps on ice, with nasty surprises.", 1, Settings.Goal.BOATS, s -> s.raceLaps = 2),
+		idea("Laser tag", "Lasers bounce off mirrors.", 2, Settings.Goal.LASER, s -> {
+			s.laserTarget = 10;
+			s.fightMinutes = 3;
+		}),
+		idea("Anvil rain", "Stay off the red.", 1, Settings.Goal.ANVILS, s -> {
+		}),
+		idea("Simon says", "Only do it when Simon says it.", 2, Settings.Goal.SIMON, s -> {
+		}),
+		idea("Glass bridge", "One pane in each row breaks.", 1, Settings.Goal.GLASS, s -> s.fightMinutes = 3),
+		idea("Bridge battle", "Jump into their hole. First to 3.", 2, Settings.Goal.BRIDGE, s -> {
+			s.bridgeTarget = 3;
+			s.fightMinutes = 5;
+		}),
+		idea("Sky wars", "Loot your island, then everyone else.", 2, Settings.Goal.SKYWARS, s -> {
+		}),
 		idea("Rising lava", "Climb faster than the lava.", 1, Settings.Goal.RISING, s -> {
 		}),
 		idea("One in the chamber", "One arrow, one kill.", 2, Settings.Goal.ONE_SHOT, s -> s.shotTarget = 8),
@@ -112,6 +131,7 @@ final class Night {
 			s.teams = 2;
 			s.starterGear = Settings.StarterGear.IRON;
 			s.zoneTarget = 100;
+			s.goalTarget = 3;
 		}),
 		idea("Boss battle", "All of you against one giant boss.", 1, Settings.Goal.BOSS, s -> {
 			s.starterGear = Settings.StarterGear.DIAMOND;

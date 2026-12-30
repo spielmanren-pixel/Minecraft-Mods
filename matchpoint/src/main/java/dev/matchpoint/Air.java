@@ -39,8 +39,9 @@ public final class Air {
 	/** The place in the game that has the colors and the air this map should have. */
 	private static String biome(ArenaMap map) {
 		return switch (map) {
-			case FROZEN_LAKE, SNOW_TOWER -> "ice_spikes";
-			case SKY_ISLANDS, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE -> "cherry_grove";
+			case FROZEN_LAKE, SNOW_TOWER, ICE_TRACK -> "ice_spikes";
+			case STADIUM, COURT -> "flower_forest";
+			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE -> "cherry_grove";
 			case LAVA_BRIDGES -> "crimson_forest";
 			case JUNGLE -> "jungle";
 			case COLOSSEUM, MAZE, TOWN, CASTLE, PLOTS -> "flower_forest";
@@ -58,12 +59,12 @@ public final class Air {
 	/** What floats around in it. */
 	private static ParticleOptions dust(ArenaMap map) {
 		return switch (map) {
-			case FROZEN_LAKE, SNOW_TOWER -> ParticleTypes.SNOWFLAKE;
-			case VOLCANO, LAVA_BRIDGES -> ParticleTypes.WHITE_ASH;
+			case FROZEN_LAKE, SNOW_TOWER, ICE_TRACK -> ParticleTypes.SNOWFLAKE;
+			case ANVIL_YARD, VOLCANO, LAVA_BRIDGES -> ParticleTypes.WHITE_ASH;
 			case MUSHROOMS -> ParticleTypes.MYCELIUM;
 			case JUNGLE, SWAMP -> ParticleTypes.FIREFLY;
 			case CRYSTAL_CAVERN -> ParticleTypes.END_ROD;
-			case CHERRY_GROVE, RING -> ParticleTypes.CHERRY_LEAVES;
+			case CHERRY_GROVE, RING, SKY_RING -> ParticleTypes.CHERRY_LEAVES;
 			default -> null;
 		};
 	}

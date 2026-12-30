@@ -28,7 +28,7 @@ final class Hub {
 	/** Which of the four steps someone is at who's being shown around. */
 	private final Map<UUID, Integer> steps = new HashMap<>();
 	private static final List<String> STEPS = List.of("1/4  Pick a game", "2/4  Change what you like", "3/4  Click the book to save it", "4/4  Friends here? Press Go!");
-	private static final String[] GROUP_ICONS = {"iron_sword", "red_bed", "slime_ball", "spyglass", "wither_skeleton_skull"};
+	private static final String[] GROUP_ICONS = {"iron_sword", "red_bed", "cake", "slime_block", "spyglass", "wither_skeleton_skull"};
 
 	Hub(Game game, Menus menus) {
 		this.game = game;
@@ -122,8 +122,8 @@ final class Hub {
 				page.put(i + 1, tabbed(Chest.picture(GROUP_ICONS[i], Chest.text(Mode.GROUPS.get(i).label, ChatFormatting.AQUA), List.of()), tab == i), () -> tabs.put(id, at));
 			}
 			Mode surprise = Mode.of(Settings.Goal.RANDOM);
-			page.put(6, Chest.picture(surprise.icon(), Chest.text(surprise.label(), ChatFormatting.LIGHT_PURPLE), Chest.hint(surprise.line())), () -> choose(p, surprise));
-			page.put(7, Chest.picture("water_bucket", Chest.text("Start over", ChatFormatting.WHITE), lines(Chest.hint("Resets all settings"), hint("Shift-click to do it"))), (right, shift) -> {
+			page.put(7, Chest.picture(surprise.icon(), Chest.text(surprise.label(), ChatFormatting.LIGHT_PURPLE), Chest.hint(surprise.line())), () -> choose(p, surprise));
+			page.put(26, Chest.picture("water_bucket", Chest.text("Start over", ChatFormatting.WHITE), lines(Chest.hint("Resets all settings"), hint("Shift-click to do it"))), (right, shift) -> {
 				if (shift && may(p)) menus.replace(p, Mode.fresh(settings(p)));
 			});
 			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), Chest.hint("Party games in a row, one winner"))), () -> menus.click(p, "night"));

@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Bots play every game from beginning to end while the host watches, so everything in them really happens. */
 public class BotTest implements FabricClientGameTest {
-	private static final Map<String, List<Goal>> PARTS = Map.of(
+	private static final Map<String, List<Goal>> PARTS = new java.util.TreeMap<>(Map.of(
 		"botfights", List.of(Goal.LAST_STANDING, Goal.MOST_KILLS, Goal.ARMS_RACE, Goal.JUGGERNAUT),
 		"botplaces", List.of(Goal.HILL, Goal.ZONES, Goal.GEMS, Goal.ASSASSINS),
 		"botteams", List.of(Goal.FLAG, Goal.KINGS, Goal.INFECTION, Goal.HOT_POTATO),
@@ -28,7 +28,15 @@ public class BotTest implements FabricClientGameTest {
 		"botparty", List.of(Goal.SUMO, Goal.SMASH, Goal.SPLEEF, Goal.CRUMBLE, Goal.COLORS),
 		"botsecrets", List.of(Goal.DISGUISE, Goal.MYSTERY, Goal.FREEZE, Goal.ONE_SHOT),
 		"botbeds", List.of(Goal.BEDWARS),
-		"botbuild", List.of(Goal.BUILD));
+		"botbuild", List.of(Goal.BUILD),
+		"botballs", List.of(Goal.SOCCER, Goal.DODGEBALL, Goal.LASER)));
+
+	static {
+		PARTS.put("botraces", List.of(Goal.BOATS, Goal.GLASS));
+		PARTS.put("botislands", List.of(Goal.SKYWARS, Goal.BRIDGE));
+		PARTS.put("botrain", List.of(Goal.ANVILS, Goal.SIMON));
+	}
+
 	private static final List<ArenaMap> MAPS = List.of(ArenaMap.COLOSSEUM, ArenaMap.JUNGLE, ArenaMap.CASTLE, ArenaMap.ROOFTOPS, ArenaMap.CANYON, ArenaMap.TOWN, ArenaMap.SWAMP, ArenaMap.HARBOR);
 
 	@Override
@@ -118,6 +126,8 @@ public class BotTest implements FabricClientGameTest {
 		int most = 4000;
 		switch (goal) {
 			case MOST_KILLS, ONE_SHOT, JUGGERNAUT, ARMS_RACE, INFECTION, ASSASSINS, PAINT, FREEZE, MYSTERY, DISGUISE -> s.fightMinutes = 2;
+			case LASER, SOCCER, GLASS -> s.fightMinutes = 2;
+			case BRIDGE -> s.fightMinutes = 3;
 			case FLAG, KINGS, GEMS, HILL, ZONES, HOT_POTATO, SIEGE, BOSS -> s.fightMinutes = 3;
 			case BUILD -> {
 				s.fightMinutes = 1;

@@ -5,19 +5,20 @@ package dev.matchpoint;
  * paint, building plots and the island between the games of a Game Night. What people play on is always the same from
  * every side. Everything beautiful stands where nobody gets.
  */
-final class PartyMaps extends Craft {
-	private static final String[] RAINBOW = {"red", "orange", "yellow", "lime", "light_blue", "blue", "purple", "magenta"};
+class PartyMaps extends Craft {
+	static final String[] RAINBOW = {"red", "orange", "yellow", "lime", "light_blue", "blue", "purple", "magenta"};
 
 	private final int floors;
 
-	private PartyMaps(Sketch s, int floors) {
+	PartyMaps(Sketch s, int floors) {
 		super(s);
 		this.floors = floors;
 	}
 
 	static void draw(String map, Sketch s, int floors) {
-		PartyMaps m = new PartyMaps(s, floors);
 		s.bottom = -26;
+		if (SportMaps.draws(map, s)) return;
+		PartyMaps m = new PartyMaps(s, floors);
 		switch (map) {
 			case "STAGE" -> m.stage();
 			case "RING" -> m.ring();
@@ -41,19 +42,21 @@ final class PartyMaps extends Craft {
 			} else if (map.equals("PLOTS")) {
 				int columns = Build.columns(players), rows = (players + columns - 1) / columns;
 				starts[i] = new int[] {(int) Math.round((i % columns - (columns - 1) / 2.0) * Build.SPACING), (int) Math.round((i / columns - (rows - 1) / 2.0) * Build.SPACING)};
-			} else return null;
+			} else if (map.equals("SKY_RING")) starts[i] = SportMaps.isle(i, players);
+			else if (map.equals("ICE_TRACK")) starts[i] = Boats.grid(i);
+			else return null;
 		}
 		return starts;
 	}
 
 	// What hangs in the air around them
 
-	private String stone(int x, int y, int z) {
+	String stone(int x, int y, int z) {
 		return mix(x, y, z, "stone", "andesite", "stone", "mossy_cobblestone", "tuff");
 	}
 
 	/** A rock that hangs in the air, with grass on top. Its first open air is at this height. */
-	private void isle(double cx, int y, double cz, double wide, double deep, String top, String soil, Block rock) {
+	void isle(double cx, int y, double cz, double wide, double deep, String top, String soil, Block rock) {
 		int reach = (int) Math.ceil(wide * 1.3) + 1;
 		for (int x = (int) Math.floor(cx) - reach; x <= cx + reach; x++) for (int z = (int) Math.floor(cz) - reach; z <= cz + reach; z++) {
 			double t = Math.hypot(x - cx, z - cz) / (wide * (1 + 0.22 * s.noise(x, z, 3, 61)));
@@ -65,12 +68,12 @@ final class PartyMaps extends Craft {
 		}
 	}
 
-	private void grassy(double cx, int y, double cz, double wide, double deep) {
+	void grassy(double cx, int y, double cz, double wide, double deep) {
 		isle(cx, y, cz, wide, deep, "grass_block", "dirt", this::stone);
 	}
 
 	/** Water off the side of a rock, away from the middle. */
-	private void fall(double cx, int y, double cz, double wide, double turn, int far) {
+	void fall(double cx, int y, double cz, double wide, double turn, int far) {
 		double a = Math.atan2(cz, cx) + turn, dx = Math.cos(a), dz = Math.sin(a);
 		for (int side = -1; side <= 1; side++) {
 			int px = 0, pz = 0;
@@ -84,14 +87,14 @@ final class PartyMaps extends Craft {
 		}
 	}
 
-	private void petals(double cx, int y, double cz, double wide) {
+	void petals(double cx, int y, double cz, double wide) {
 		s.around((int) Math.round(cx), (int) Math.round(cz), -1, wide, (x, z, d) -> {
 			if (chance(0.45) && s.empty(x, y, z) && "grass_block".equals(s.get(x, y - 1, z))) s.set(x, y, z, "pink_petals[flower_amount=" + (1 + s.random.nextInt(4)) + ",facing=" + s.pick(NAMES) + "]");
 		});
 	}
 
 	/** Clouds far below. Whoever sees them from close by is out already. */
-	private void clouds(double wide, int y, String glass) {
+	void clouds(double wide, int y, String glass) {
 		for (int i = 0; i < wide / 2.5; i++) {
 			double a = s.random.nextDouble() * Math.TAU, d = Math.sqrt(s.random.nextDouble()) * wide, cx = Math.cos(a) * d, cz = Math.sin(a) * d;
 			for (int k = 0; k < 3; k++) {
@@ -102,7 +105,7 @@ final class PartyMaps extends Craft {
 	}
 
 	/** A hot-air balloon with stripes and a basket. */
-	private void balloon(double x, int y, double z, double w, String one, String two) {
+	void balloon(double x, int y, double z, double w, String one, String two) {
 		int bx = (int) Math.round(x), bz = (int) Math.round(z);
 		double cy = y + w * 1.35 + 2;
 		shape(bx - w - 1, cy - w * 1.4, bz - w - 1, bx + w + 1, cy + w + 1, bz + w + 1, (a, b, c) -> {
@@ -118,7 +121,7 @@ final class PartyMaps extends Craft {
 	}
 
 	/** One big chain, straight down. */
-	private void bigChain(double cx, double cz, int from, int to, String block) {
+	void bigChain(double cx, double cz, int from, int to, String block) {
 		int link = 0;
 		for (double y = from; y > to; y -= 4.2, link++) for (double a = 0; a < Math.TAU; a += 0.2) {
 			double out = Math.sin(a) * 1.5, up = Math.cos(a) * 2.7;
@@ -127,7 +130,7 @@ final class PartyMaps extends Craft {
 	}
 
 	/** Lights on a string. */
-	private void lights(double x0, double y0, double z0, double x1, double y1, double z1, double sag, int every, String... kinds) {
+	void lights(double x0, double y0, double z0, double x1, double y1, double z1, double sag, int every, String... kinds) {
 		int[] i = {0};
 		cord(x0, y0, z0, x1, y1, z1, sag, (x, y, z) -> {
 			if (i[0]++ % every != 0) return;
@@ -137,7 +140,7 @@ final class PartyMaps extends Craft {
 	}
 
 	/** A red gate that looks at the middle of the map. */
-	private void torii(double x, int y, double z, int half, int tall) {
+	void torii(double x, int y, double z, int half, int tall) {
 		double a = Math.atan2(z, x), dx = -Math.sin(a), dz = Math.cos(a);
 		for (int side : new int[] {-1, 1}) for (int up = -1; up <= tall; up++) for (double thick = 0; thick < 1; thick += 0.5) {
 			double out = half * side + thick * side;
@@ -186,13 +189,13 @@ final class PartyMaps extends Craft {
 	}
 
 	/** Nobody flies further than this, so whatever stands behind it can be as big as it likes. */
-	private void wall() {
+	void wall() {
 		s.ring(r + 5, r + 6.5, (x, z, d) -> {
 			for (int y = -16; y < Sketch.CEILING; y++) s.add(x, y, z, "barrier");
 		});
 	}
 
-	private void light(double x, int y, double z) {
+	void light(double x, int y, double z) {
 		s.light((int) Math.round(x), y, (int) Math.round(z), 14);
 	}
 

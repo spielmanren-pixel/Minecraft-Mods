@@ -32,12 +32,14 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 	public static final List<Mode> ALL = List.of(
 		of(Goal.LAST_STANDING, "Be the last one alive", "iron_sword", 2, "map", "lives", "teams", "gatherMode", "gatherSeconds", "itemSlots", "loadout", "randomItems", "starterGear", "matchMode", "matchTarget", "secondChance", "passItOn", "lootChests", "borderMinutes", "heroes", "combat"),
 		of(Goal.MOST_KILLS, "Most kills wins", "diamond_sword", 2, "map", "killTarget", "fightMinutes"),
+		small(Goal.SKYWARS, "Loot your island, then everyone else", "ender_pearl", 2, "teams", "lives", "combat", "borderMinutes", "secondChance"),
 		of(Goal.ONE_SHOT, "One arrow, one hit, one kill", "arrow", 2, "shotTarget", "map", "teams", "fightMinutes"),
 		of(Goal.ARMS_RACE, "Every kill gives you a worse weapon", "wooden_sword", 2, "weapons", "killsPerWeapon", "armsArmor", "map"),
 		of(Goal.JUGGERNAUT, "One giant against everyone", "netherite_chestplate", 3, "hillSeconds", "juggernautHearts", "juggernautDamage", "juggernautSize", "map", "fightMinutes"),
 		of(Goal.ASSASSINS, "Hunt your target. Someone is hunting you", "compass", 3, "assassinTarget", "map", "fightMinutes"),
 
 		small(Goal.BEDWARS, "Guard your bed and break theirs", "red_bed", 2, "bedLineup", "bedTheme", "combat", "bedSpeed", "bedPace", "bedStart", "bedCover", "bedDistance", "bedRespawn", "bedSale", "bedBridges"),
+		small(Goal.BRIDGE, "Jump into their hole to score", "red_terracotta", 2, "bridgeTarget", "combat", "fightMinutes"),
 		of(Goal.FLAG, "Bring their flag to your base", "red_banner", 2, "flagTarget", "flagGround", "flagHome", "map", "teams", "fightMinutes"),
 		of(Goal.HILL, "Hold the ring the longest", "golden_helmet", 2, "hillSeconds", "hillRadius", "hillMoveSeconds", "map", "teams", "fightMinutes"),
 		of(Goal.ZONES, "Take zones and keep them", "beacon", 2, "zoneTarget", "zoneRadius", "map", "teams", "fightMinutes"),
@@ -54,6 +56,15 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 		small(Goal.HOT_POTATO, "Pass it on before it explodes", "baked_potato", 3, "fuseSeconds", "potatoSpeed", "map"),
 		small(Goal.BUILD, "Build, then rate each other", "bricks", 2, "fightMinutes"),
 
+		small(Goal.ANVILS, "Stay off the red", "anvil", 2, "lives"),
+		small(Goal.SIMON, "Only do it when Simon says it", "goat_horn", 2),
+		small(Goal.GLASS, "One pane in each row breaks", "light_blue_stained_glass", 2, "fightMinutes"),
+
+		small(Goal.SOCCER, "A big ball of slime and two goals", "slime_block", 2, "goalTarget", "fightMinutes"),
+		small(Goal.BOATS, "Laps on ice, with nasty surprises", "oak_boat", 1, "raceLaps"),
+		small(Goal.LASER, "Lasers that bounce off mirrors", "breeze_rod", 2, "laserTarget", "teams", "fightMinutes"),
+		small(Goal.DODGEBALL, "One hit and you're out", "snowball", 2, "lives"),
+
 		small(Goal.MYSTERY, "One of you is the murderer", "spyglass", 3, "hunters", "goldForBow", "map", "fightMinutes"),
 		small(Goal.DISGUISE, "Hide as a block", "barrel", 3, "hideSeconds", "hunters", "map", "fightMinutes"),
 		of(Goal.INFECTION, "If they catch you, you join them", "zombie_head", 3, "firstInfected", "infectedSpeed", "map", "fightMinutes"),
@@ -64,13 +75,14 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 		of(Goal.RANDOM, "A different game every round", "ender_eye", 2, "matchMode", "matchTarget", "randomTwists", "map"));
 
 	/** What they're grouped by on the first page. The last one, a surprise, has a button of its own. */
-	public static final List<Goal.Kind> GROUPS = List.of(Goal.Kind.FIGHTS, Goal.Kind.TAKE, Goal.Kind.PARTY, Goal.Kind.SECRETS, Goal.Kind.TOGETHER);
+	public static final List<Goal.Kind> GROUPS = List.of(Goal.Kind.FIGHTS, Goal.Kind.TAKE, Goal.Kind.PARTY, Goal.Kind.SPORT, Goal.Kind.SECRETS, Goal.Kind.TOGETHER);
 
 	public static String about(Goal.Kind kind) {
 		return switch (kind) {
 			case FIGHTS -> "Fight each other";
 			case TAKE -> "Good with teams";
 			case PARTY -> "Quick and silly";
+			case SPORT -> "Balls, boats and lasers";
 			case SECRETS -> "Someone is hiding something";
 			case TOGETHER -> "You against monsters, also alone";
 			case ANY -> "Something random";

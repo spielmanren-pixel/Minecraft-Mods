@@ -90,6 +90,7 @@ public class Settings {
 	public enum Goal implements Named {
 		LAST_STANDING(Kind.FIGHTS, "Last one standing", "Be the last player or team alive.", Rule.LIVES),
 		MOST_KILLS(Kind.FIGHTS, "Most kills", "Get the most kills before time runs out. You always respawn.", Rule.ENDLESS),
+		SKYWARS(Kind.FIGHTS, "Sky wars", "Everyone has an island with chests. Loot it, build across and be the last one alive.", ArenaMap.SKY_RING, 0, Rule.LIVES, Rule.NO_ITEMS),
 		ONE_SHOT(Kind.FIGHTS, "One in the chamber", "Your one arrow kills with a single hit. Every kill gives you a new one.", Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
 		ARMS_RACE(Kind.FIGHTS, "Arms race", "Every kill gives you the next, worse weapon. Get a kill with the last one to win.", Rule.ENDLESS, Rule.NO_ITEMS),
 		JUGGERNAUT(Kind.FIGHTS, "Juggernaut", "One player is huge and strong. Kill them to become the juggernaut, and stay it long enough to win.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
@@ -99,6 +100,7 @@ public class Settings {
 		FLAG(Kind.TAKE, "Capture the flag", "Grab the other team's flag and run it back to your base.", Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS),
 		KINGS(Kind.TAKE, "Protect the king", "You respawn as long as your king is alive. Kill the other king, then finish the team.", Rule.TEAMS),
 		BEDWARS(Kind.TAKE, "Bed Wars", "You respawn as long as your bed stands. Buy gear, cross the void and break every other bed.", ArenaMap.BED_ISLANDS, 0, Rule.TEAMS, Rule.NO_ITEMS),
+		BRIDGE(Kind.TAKE, "Bridge battle", "Cross the bridge and jump into their hole to score.", ArenaMap.BRIDGE_ISLES, 10, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
 		GEMS(Kind.TAKE, "Emerald rush", "Collect enough emeralds to win. If you die, you drop them all.", Rule.ENDLESS, Rule.COUNTED),
 		HOT_POTATO(Kind.PARTY, "Hot potato", "Hit someone to pass on the potato before it explodes. Last one left wins.", Rule.NO_ITEMS),
 		SMASH(Kind.PARTY, "Knock-off", "Knock everyone off the edge. The more hits you take, the further you fly.", ArenaMap.STAGE, 0, Rule.LIVES, Rule.NO_ITEMS),
@@ -109,6 +111,13 @@ public class Settings {
 		PAINT(Kind.PARTY, "Paint war", "Every block you walk on turns your color. Paint the most to win.", ArenaMap.WHITE_HALL, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
 		RISING(Kind.PARTY, "Rising lava", "The lava keeps rising. Climb, build and knock the others in."),
 		BUILD(Kind.PARTY, "Build battle", "Everyone builds the same thing. Then you visit every plot and give stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		SOCCER(Kind.SPORT, "Slime soccer", "Walk into the ball to dribble, and swing at it to shoot.", ArenaMap.STADIUM, 5, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
+		DODGEBALL(Kind.SPORT, "Dodgeball", "One hit and you're out. Catch the ball, and whoever threw it is out.", ArenaMap.COURT, 0, Rule.LIVES, Rule.TEAMS, Rule.NO_ITEMS),
+		BOATS(Kind.SPORT, "Boat race", "Race over the ice. The boxes help you, or hurt someone else.", ArenaMap.ICE_TRACK, 6, Rule.ENDLESS, Rule.NO_ITEMS),
+		LASER(Kind.SPORT, "Laser tag", "Lasers hit at once and bounce off mirrors. Three hits is a tag.", ArenaMap.LASER_HALL, 4, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		ANVILS(Kind.PARTY, "Anvil rain", "Anvils fall wherever the floor turns red. Shove the others under one.", ArenaMap.ANVIL_YARD, 0, Rule.LIVES, Rule.NO_ITEMS),
+		SIMON(Kind.PARTY, "Simon says", "Do what Simon says, and nothing else. Three mistakes and you're out.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
+		GLASS(Kind.PARTY, "Glass bridge", "Only one pane in each row holds. Be the first one across.", ArenaMap.GLASS_BRIDGE, 4, Rule.ENDLESS, Rule.NO_ITEMS),
 		INFECTION(Kind.SECRETS, "Infection", "One player starts infected. Whoever dies joins them. Survive until time runs out.", null, 5, Rule.ENDLESS, Rule.SIDES),
 		FREEZE(Kind.SECRETS, "Freeze tag", "Taggers freeze whoever they hit. Stand next to a frozen friend to free them.", null, 4, Rule.ENDLESS, Rule.SIDES, Rule.NO_ITEMS),
 		DISGUISE(Kind.SECRETS, "Prop hunt", "Hiders turn into blocks. Seekers have to find them all.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
@@ -119,7 +128,7 @@ public class Settings {
 
 		/** What the list of goals is grouped by. */
 		public enum Kind {
-			FIGHTS("Fights"), TAKE("Take and hold"), PARTY("Party games"), SECRETS("Hide and bluff"), TOGETHER("All together"), ANY("Anything");
+			FIGHTS("Fights"), TAKE("Take and hold"), PARTY("Party games"), SPORT("Sports"), SECRETS("Hide and bluff"), TOGETHER("All together"), ANY("Anything");
 
 			public final String label;
 
@@ -1070,6 +1079,10 @@ public class Settings {
 	public int firstInfected = 0;
 	public int infectedSpeed = 15;
 	public int zoneTarget = 100;
+	public int goalTarget = 3;
+	public int laserTarget = 15;
+	public int bridgeTarget = 5;
+	public int raceLaps = 3;
 	public int zoneRadius = 3;
 	/** Kills to win one in the chamber. */
 	public int shotTarget = 10;
@@ -1637,6 +1650,9 @@ public class Settings {
 			case ASSASSINS -> assassinTarget;
 			case MOST_KILLS -> killTarget;
 			case ZONES -> zoneTarget;
+			case SOCCER -> goalTarget;
+			case LASER -> laserTarget;
+			case BRIDGE -> bridgeTarget;
 			case ONE_SHOT -> shotTarget;
 			default -> 0;
 		};

@@ -13,6 +13,10 @@ import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 /** Floating words, blocks and statues. They're the game's own, so everyone sees them without the mod. Nothing can hit them. */
 final class Displays {
@@ -56,6 +60,73 @@ final class Displays {
 		return add(level, tag);
 	}
 
+	/** A block that rolls. It turns around its own middle, the way it goes. */
+	static final class Ball {
+		final Entity shown;
+		private final float size;
+		private final Quaternionf turned = new Quaternionf().rotateX(0.4f).rotateZ(0.3f);
+
+		private Ball(Entity shown, float size) {
+			this.shown = shown;
+			this.size = size;
+		}
+
+		/** A step further, turned as far as it rolled. */
+		void move(Vec3 at, Vec3 goes) {
+			shown.setPos(at.x, at.y, at.z);
+			double flat = Math.hypot(goes.x, goes.z);
+			if (flat < 0.004) return;
+			turned.premul(new Quaternionf().rotationAxis((float) (flat / Soccer.BALL), (float) (goes.z / flat), 0, (float) (-goes.x / flat)));
+			var values = shown.getEntityData().getNonDefaultValues();
+			if (values == null) return;
+			// Turning is around a corner, so that corner moves along to keep the middle where it is.
+			Vector3f corner = turned.transform(new Vector3f(-size / 2, -size / 2, -size / 2));
+			for (var value : values) {
+				if (value.value() instanceof Quaternionfc) put(shown, value, new Quaternionf(turned));
+				else if (value.value() instanceof Vector3fc v && Math.abs(v.x() - v.y()) + Math.abs(v.y() - v.z()) > 1e-4) put(shown, value, corner);
+			}
+		}
+
+		void gone() {
+			remove(shown);
+		}
+	}
+
+	/** Its middle is at this spot. Null when the game won't make it. */
+	static Ball ball(ServerLevel level, Vec3 at, BlockState state, float size) {
+		CompoundTag tag = tag("block_display", at);
+		tag.store("block_state", BlockState.CODEC, state);
+		tag.putInt("teleport_duration", 1);
+		tag.putFloat("view_range", 2);
+		// Turned a bit from the start, so there's a turn to change.
+		tag.put("transformation", around(size, new Quaternionf().rotateX(0.4f).rotateZ(0.3f)));
+		Entity made = add(level, tag);
+		return made == null ? null : new Ball(made, size);
+	}
+
+	/** A straight line of light from here to there. */
+	static Entity beam(ServerLevel level, Vec3 from, Vec3 to, BlockState state, float thick) {
+		Vec3 way = to.subtract(from);
+		CompoundTag tag = tag("block_display", from);
+		tag.store("block_state", BlockState.CODEC, state);
+		tag.put("transformation", shape(-thick / 2, -thick / 2, 0, thick, thick, (float) way.length()));
+		CompoundTag light = new CompoundTag();
+		light.putInt("sky", 15);
+		light.putInt("block", 15);
+		tag.put("brightness", light);
+		tag.putFloat("view_range", 2);
+		tag.put("Rotation", floats((float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z)))));
+		return add(level, tag);
+	}
+
+	/** A cube of this size that turns around its middle. */
+	private static CompoundTag around(float size, Quaternionf turn) {
+		Vector3f corner = turn.transform(new Vector3f(-size / 2, -size / 2, -size / 2));
+		CompoundTag shape = shape(corner.x, corner.y, corner.z, size, size, size);
+		shape.put("left_rotation", floats(turn.x, turn.y, turn.z, turn.w));
+		return shape;
+	}
+
 	/** Something someone threw, always seen from the front. */
 	static Entity item(ServerLevel level, Vec3 at, net.minecraft.world.item.ItemStack stack, float size) {
 		CompoundTag tag = tag("item_display", at);
@@ -63,6 +134,14 @@ final class Displays {
 		tag.putInt("teleport_duration", 1);
 		tag.putString("billboard", "center");
 		tag.put("transformation", shape(0, 0, 0, size, size, size));
+		return add(level, tag);
+	}
+
+	/** A real boat, that nothing breaks. */
+	static Entity boat(ServerLevel level, Vec3 at, float yaw, String wood) {
+		CompoundTag tag = tag(wood + "_boat", at);
+		tag.putBoolean("Invulnerable", true);
+		tag.put("Rotation", floats(yaw, 0));
 		return add(level, tag);
 	}
 

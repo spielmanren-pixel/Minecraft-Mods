@@ -35,7 +35,7 @@ public final class Icons {
 		options("mossy_stone_brick_wall", "gravestones");
 		options("beetroot", "cheers");
 		options("snowball", "breakSnow");
-		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
+		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "goalTarget", "laserTarget", "bridgeTarget", "raceLaps", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("elytra", "flyover");
 		options("nether_star", "heroes", "highlights", "summaryAwards");
 		options("paper", "roundSummary", "resultsInChat");

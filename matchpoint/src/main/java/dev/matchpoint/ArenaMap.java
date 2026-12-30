@@ -35,6 +35,14 @@ public enum ArenaMap implements Settings.Named {
 	WHITE_HALL("The white hall", "White until you walk on it.", 0.75),
 	PLOTS("The building site", "A plot for each of you.", 0.8),
 	BED_ISLANDS("Bed Wars islands", "An island with a bed for every team.", 0.7),
+	COURT("The court", "Two halves, a line and a few balls.", 0.7),
+	STADIUM("The stadium", "Grass, two goals and full stands.", 0.5),
+	LASER_HALL("The laser hall", "Dark walls, bright edges and mirrors.", 0.8),
+	ICE_TRACK("The ice track", "A track of ice through snowy hills.", 0.7),
+	ANVIL_YARD("The anvil yard", "Cranes, chimneys and a floor to stay off.", 0.6),
+	GLASS_BRIDGE("The glass bridge", "Two panes in every row.", 0.9),
+	BRIDGE_ISLES("Two islands", "Two islands with a bridge between them.", 0.6),
+	SKY_RING("Sky wars islands", "An island with chests for each of you.", 0.7),
 	LOBBY("The lobby", "Where you wait between games.", 0.5);
 
 	/** The maps that get built in the sky. */
@@ -75,12 +83,15 @@ public enum ArenaMap implements Settings.Named {
 	/** The time of day it looks best in. Never so late that it's hard to see. */
 	int time() {
 		return switch (this) {
-			case MOON, COLOR_FLOOR -> 18000;
+			case MOON, COLOR_FLOOR, LASER_HALL -> 18000;
+			case GLASS_BRIDGE -> 14000;
+			case ANVIL_YARD -> 12300;
+			case ICE_TRACK, COURT -> 9000;
 			case ROOFTOPS, LAVA_BRIDGES -> 13000;
 			case SWAMP -> 12200;
 			case VOLCANO -> 12500;
 			case HARBOR, DESERT, CASTLE -> 11000;
-			case CHERRY_GROVE, SKY_ISLANDS, STAGE, RING, LOBBY -> 1500;
+			case CHERRY_GROVE, SKY_ISLANDS, STAGE, RING, LOBBY, SKY_RING, BRIDGE_ISLES -> 1500;
 			case SAND_TOWER -> 11000;
 			case MUSHROOMS -> 12000;
 			default -> 6000;

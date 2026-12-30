@@ -3916,7 +3916,7 @@ public class Game {
 
 	/** Whether the round is simply about being the last one in. */
 	private boolean lastOneWins() {
-		return settings.goal == Settings.Goal.LAST_STANDING || settings.goal.kind == Settings.Goal.Kind.PARTY && !settings.endless();
+		return settings.goal == Settings.Goal.LAST_STANDING || settings.goal == Settings.Goal.SKYWARS || settings.goal.kind == Settings.Goal.Kind.PARTY && !settings.endless();
 	}
 
 	/** The final two get a title, and whoever is the last one left on a team hears it. */
@@ -4186,6 +4186,18 @@ public class Game {
 	public void onProjectile(net.minecraft.world.entity.projectile.Projectile what, net.minecraft.world.phys.HitResult hit) {
 		combat.onProjectile(what, hit);
 		snow.lands(what, hit);
+		if (play != null && phase == Phase.FIGHT) play.lands(what, hit);
+	}
+
+	/** Whether what someone types belongs to the game itself. */
+	public boolean typed(ServerPlayer p, String text) {
+		Contestant c = play == null || phase != Phase.FIGHT ? null : contestants.get(p.getUUID());
+		return c != null && fighting(c, p) && play.says(c, p, text);
+	}
+
+	/** This side has won, as soon as everything that happens now is over. */
+	void champion(Object side) {
+		pendingWinner = Optional.of(side);
 	}
 
 	/** Someone broke a bed. */

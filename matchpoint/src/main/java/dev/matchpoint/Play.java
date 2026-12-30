@@ -57,6 +57,15 @@ abstract class Play {
 			case MYSTERY -> new Mystery(game);
 			case BOSS -> new Boss(game);
 			case BEDWARS -> new BedWars(game);
+			case SKYWARS -> new SkyWars(game);
+			case BRIDGE -> new Bridges(game);
+			case SOCCER -> new Soccer(game);
+			case DODGEBALL -> new Dodge(game);
+			case BOATS -> new Boats(game);
+			case LASER -> new Lasers(game);
+			case ANVILS -> new Anvils(game);
+			case SIMON -> new Simon(game);
+			case GLASS -> new Glass(game);
 			default -> null;
 		};
 	}
@@ -207,6 +216,15 @@ abstract class Play {
 
 	/** Someone hits a block. */
 	void knocks(Contestant c, ServerPlayer p, BlockPos pos) {
+	}
+
+	/** Something someone threw reaches something. */
+	void lands(net.minecraft.world.entity.projectile.Projectile what, net.minecraft.world.phys.HitResult hit) {
+	}
+
+	/** Someone says something in the chat. True when it was meant for the game, so nobody else has to read it. */
+	boolean says(Contestant c, ServerPlayer p, String text) {
+		return false;
 	}
 
 	/** Said instead of who took out whom, or null for the usual line. */
