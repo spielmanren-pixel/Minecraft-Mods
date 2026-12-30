@@ -90,6 +90,7 @@ public class MatchpointClient implements ClientModInitializer {
 				if (ReplayHud.info != null) client.gui.setScreen(new ReplayScreen());
 				else if (state.allowed && state.replaying) send("replay", "");
 				else if (state.allowed || friendMode()) client.gui.setScreen(new MatchpointScreen(null));
+				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE) && ClientPlayNetworking.canSend(Net.OLD_ACTION)) client.player.sendSystemMessage(Component.literal("The Matchpoint on this server is older than yours. Its own menu opens with /mp.").withStyle(ChatFormatting.GRAY));
 				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("Matchpoint isn't on this server, so there's no menu here.").withStyle(ChatFormatting.GRAY));
 				else {
 					// Right after joining the server may not have said yet that this is the owner. It answers either way.

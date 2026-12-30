@@ -4,7 +4,7 @@
 
 A game night in your own Minecraft world. 27 ways to play, 20 maps, Bed Wars, heroes, tournaments and replays, and when it's over your world and everyone's items go back to exactly how they were.
 
-For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends join with plain Minecraft and get the same menus, made of chests and chat. With the mod on their side too, everything looks a little nicer.
+For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends join with plain Minecraft and get the same menus, made of chests and chat. With the mod on their side too, everything looks a little nicer. If someone has an older version, nothing breaks: they get the same pages as someone without it.
 
 - [Install](#install)
 - [Your first game](#your-first-game)

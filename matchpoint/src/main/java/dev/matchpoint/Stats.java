@@ -382,7 +382,8 @@ public final class Stats {
 			List<String> done = Daily.add(l, new Daily.Round(c, yes, game.settings, all.size()));
 			worth += l.xp - points;
 			earned.put(l.id, new int[] {l.xp - worth, worth});
-			played.add(new Online.Played(l.id, l.name, yes, worth, c, seconds));
+			Integer bet = bets.remove(l.id);
+			played.add(new Online.Played(l.id, l.name, yes, worth + (bet == null ? 0 : bet), c, seconds));
 			ServerPlayer p = game.server.getPlayerList().getPlayer(c.id);
 			for (String what : done) news.add(l.name + " did a daily challenge: " + what);
 			if (p != null && !done.isEmpty()) {
@@ -395,6 +396,9 @@ public final class Stats {
 		}
 		save();
 		game.online.round(goal, played);
+		// Whoever only watched and was right.
+		bets.forEach((id, worth) -> game.online.extra(id, of(id).name, worth, false));
+		bets.clear();
 	}
 
 	/** Says so when someone is on a higher level than before. */
@@ -432,6 +436,9 @@ public final class Stats {
 		}
 	}
 
+	/** Points for bets that were right, which go out to the world together with the round. */
+	private final Map<String, Integer> bets = new HashMap<>();
+
 	/** Someone bet on who wins. Gives back how many they had right in a row. Saved with the round. */
 	int guess(Game game, String id, String name, boolean right, int worth) {
 		Line l = line(id, name);
@@ -441,7 +448,7 @@ public final class Stats {
 		if (right) {
 			l.called++;
 			l.xp += worth;
-			game.online.extra(id, l.name, worth, false);
+			bets.merge(id, worth, Integer::sum);
 			rose(game, l, level);
 		}
 		badges(game, l, tiers);

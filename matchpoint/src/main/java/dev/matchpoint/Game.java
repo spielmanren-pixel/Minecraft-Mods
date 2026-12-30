@@ -5102,6 +5102,21 @@ public class Game {
 		});
 	}
 
+	/** Who came in a moment ago, and when. What their mod can do isn't known right away. */
+	private final Map<UUID, Integer> cameAt = new HashMap<>();
+
+	/** Someone with an older Matchpoint gets the pages like anyone without it, and hears why their key does nothing. */
+	private void tickOldVersions() {
+		cameAt.entrySet().removeIf(e -> {
+			if (server.getTickCount() - e.getValue() < 100) return false;
+			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+			if (p != null && !ServerPlayNetworking.canSend(p, Net.StateMessage.TYPE) && ServerPlayNetworking.canSend(p, Net.OLD_STATE)) {
+				p.sendSystemMessage(Component.literal("Your Matchpoint is older than the one here. ").withStyle(ChatFormatting.YELLOW).append(Component.literal("Everything still works with /mp. With the same version you'd get the new menu on your key.").withStyle(ChatFormatting.GRAY)));
+			}
+			return true;
+		});
+	}
+
 	public void onJoin(ServerPlayer player) {
 		if (greeted.add(player.getUUID()) && !mayControl(player)) player.sendSystemMessage(Component.literal("Matchpoint is on here. ").withStyle(ChatFormatting.GOLD)
 			.append(Component.literal("[Your page]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp me"))))
@@ -5110,6 +5125,7 @@ public class Game {
 		menus.invite(player);
 		tours.onJoin(player);
 		online.greet(player);
+		cameAt.put(player.getUUID(), server.getTickCount());
 		if (!journal.isActive()) {
 			CompoundTag backup = backups.remove(player.getUUID());
 			if (backup != null) {
@@ -5405,6 +5421,7 @@ public class Game {
 		pings.tick();
 		tours.tick();
 		poll.tick();
+		if (!cameAt.isEmpty()) tickOldVersions();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
