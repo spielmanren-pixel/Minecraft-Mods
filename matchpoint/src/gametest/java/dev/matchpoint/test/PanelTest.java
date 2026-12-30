@@ -263,8 +263,8 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Delete");
 		click(context, "Sure?");
 		context.waitTicks(25);
-		check(!shows(context, "saturday 2") && shows(context, "Bring back saturday 2"), "One can be thrown away");
-		click(context, "Bring back saturday 2");
+		check(!shows(context, "saturday 2") && shows(context, "Undo delete: saturday 2"), "One can be thrown away");
+		click(context, "Undo delete: saturday 2");
 		context.waitTicks(25);
 		check(shows(context, "saturday 2"), "And brought back");
 		server.runOnServer(s -> Peek.noPresets());

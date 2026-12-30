@@ -247,8 +247,8 @@ public class HostTest implements FabricClientGameTest {
 			one.visit("main");
 			one.click("Find...");
 			check(one.asks("word"), "Without typing a command it asks for the word");
-			one.click("Find", Map.of("word", StringTag.valueOf("pvp")));
-			check(one.title().equals("Found for: pvp") && one.shows("Fighting"), "Words that people use find what's called something else");
+			one.click("Find", Map.of("word", StringTag.valueOf("cps")));
+			check(one.title().equals("Found for: cps") && one.shows("PvP style"), "Words that people use find what's called something else");
 			Peek.noPresets();
 			one.visit("main");
 			one.click("Fights");

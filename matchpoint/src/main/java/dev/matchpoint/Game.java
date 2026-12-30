@@ -1723,10 +1723,10 @@ public class Game {
 			return;
 		}
 		// It may have been voted for only just now.
-		if (settings.time == Settings.Time.FITS) setTime(settings.map.time());
+		if (settings.time == Settings.Time.FITS) setTime(look().time());
 		bar.setName(Component.literal("Building the map"));
 		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null);
-		air.begin(arenaLevel(), builder.center, mapRadius(), settings.map);
+		air.begin(arenaLevel(), builder.center, mapRadius(), look());
 		setPhase(Phase.BUILDING);
 		tellVote();
 	}
@@ -5639,13 +5639,18 @@ public class Game {
 		server.setDifficulty(Difficulty.byName(settings.difficulty.name().toLowerCase(java.util.Locale.ROOT)), true);
 		if (settings.time != Settings.Time.KEEP) {
 			rule(GameRules.ADVANCE_TIME, settings.time == Settings.Time.CYCLE);
-			setTime(settings.time == Settings.Time.NIGHT ? 18000 : settings.time == Settings.Time.FITS ? settings.map.time() : 6000);
+			setTime(settings.time == Settings.Time.NIGHT ? 18000 : settings.time == Settings.Time.FITS ? look().time() : 6000);
 		}
 		if (settings.weather != Settings.Weather.KEEP) {
 			rule(GameRules.ADVANCE_WEATHER, false);
 			boolean rain = settings.weather != Settings.Weather.CLEAR;
 			server.setWeatherParameters(rain ? 0 : 1_000_000, rain ? 1_000_000 : 0, rain, settings.weather == Settings.Weather.THUNDER);
 		}
+	}
+
+	/** Whose sky and colors this round has. In Bed Wars that depends on the islands. */
+	private ArenaMap look() {
+		return play instanceof BedWars war && war.plan != null ? war.look() : settings.map;
 	}
 
 	void setTime(long ticks) {

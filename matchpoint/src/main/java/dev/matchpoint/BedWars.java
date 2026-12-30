@@ -389,6 +389,19 @@ final class BedWars extends Play {
 		for (int i = 0; i < plan.teams; i++) teams.add(new Team(i, plan.bases.get(i)));
 	}
 
+	/** The map whose sky, colors and time of day fit these islands. */
+	ArenaMap look() {
+		return switch (plan.theme) {
+			case OASIS -> ArenaMap.DESERT;
+			case FROST -> ArenaMap.FROZEN_LAKE;
+			case RUINS -> ArenaMap.JUNGLE;
+			case EMBER -> ArenaMap.LAVA_BRIDGES;
+			case ENDLESS -> ArenaMap.MOON;
+			case CANDY -> ArenaMap.SKY_ISLANDS;
+			default -> ArenaMap.CHERRY_GROVE;
+		};
+	}
+
 	@Override
 	int radius(int players) {
 		return plan.radius();
