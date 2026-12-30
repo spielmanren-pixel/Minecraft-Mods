@@ -154,7 +154,7 @@ class LoadoutView extends AbstractWidget {
 			Draw.round(graphics, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, Look.ROUND, Look.CARD);
 			if (stack.isEmpty() && i >= Loadout.FIRST_ARMOR) Look.empty(graphics, i == Loadout.OFF_HAND ? "shield" : List.of("boots", "leggings", "chestplate", "helmet").get(i - 36), x + CELL / 2 - 8, y + CELL / 2 - 8);
 			Look.slot(graphics, stack, x, y, CELL, i == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, i == selected ? Look.accent() : 0);
-			if (!stack.isEmpty()) graphics.itemDecorations(Type.LABEL.font, stack, x + CELL / 2 - 8, y + CELL / 2 - 8);
+			if (!stack.isEmpty()) graphics.itemDecorations(Type.font(), stack, x + CELL / 2 - 8, y + CELL / 2 - 8);
 		}
 		if (hovered < 0) return;
 		List<Component> help = new ArrayList<>();

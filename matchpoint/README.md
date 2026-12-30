@@ -308,10 +308,3 @@ Needs Java 25.
 ```
 
 The jar ends up in `build/libs`. The second command plays full games in a real game window.
-
-## Credits
-
-- Letters: [Rubik](https://github.com/googlefonts/rubik) and signs from [Noto Sans Symbols 2](https://github.com/notofonts/symbols), both under the SIL Open Font License 1.1.
-- Icons: [Lucide](https://lucide.dev), under the ISC License.
-
-Their licenses are in the jar, in the folder `licenses/matchpoint`.

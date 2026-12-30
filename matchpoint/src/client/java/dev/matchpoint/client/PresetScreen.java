@@ -96,7 +96,7 @@ final class PresetScreen extends Sheet {
 		if (preset != null) {
 			int third = (room - GAP * 2) / 3;
 			addRenderableWidget(able(Sure.button("Save changes", null, third, () -> does("update", false)).place(left, top), mine()));
-			addRenderableWidget(Flat.builder("Copy as text", b -> {
+			addRenderableWidget(Flat.builder("Copy text", b -> {
 				MatchpointClient.preset("text", preset.id, "", "", "");
 				b.setMessage(Component.literal("Copied!").withStyle(ChatFormatting.GREEN));
 			}).bounds(left + third + GAP, top, third, 20).icon("paper").build());

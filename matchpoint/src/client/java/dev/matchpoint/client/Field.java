@@ -12,7 +12,7 @@ final class Field extends EditBox {
 
 	/** @param icon one of those in {@link Glyph}, or null */
 	Field(int x, int y, int width, int height, String name, String hint, String icon) {
-		super(Type.BODY.font, x, y, width, height, Component.literal(name));
+		super(Type.font(), x, y, width, height, Component.literal(name));
 		this.icon = icon;
 		setBordered(false);
 		setTextShadow(false);

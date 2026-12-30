@@ -29,7 +29,7 @@ abstract class Stage extends Screen {
 	private boolean done;
 
 	Stage(Screen parent, Component title) {
-		super(Minecraft.getInstance(), Type.BODY.font, title);
+		super(Minecraft.getInstance(), Type.font(), title);
 		this.parent = parent;
 	}
 

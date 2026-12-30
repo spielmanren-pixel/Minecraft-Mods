@@ -162,12 +162,21 @@ public final class TestWorld {
 	}
 
 	/** Goes to a page of the panel. The ones with settings are behind the last one on the left. */
+	/** Opens a page of the panel, with everything on it. */
 	static void page(ClientGameTestContext context, String name) {
+		open(context, name, true);
+	}
+
+	/** The same, as it is before someone clicks More. */
+	static void open(ClientGameTestContext context, String name, boolean everything) {
 		if (!List.of("Home", "This game", "Stats", "Settings").contains(name)) {
 			click(context, "Settings");
 			context.waitTicks(3);
 		}
 		click(context, name);
+		context.waitTicks(3);
+		if (!everything || !shows(context, "More")) return;
+		click(context, "More");
 		context.waitTicks(3);
 	}
 

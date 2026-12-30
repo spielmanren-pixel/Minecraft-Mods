@@ -5,11 +5,13 @@ import static dev.matchpoint.test.TestWorld.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.ItemGroups;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Options;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Twist;
+import dev.matchpoint.client.Neat;
 import dev.matchpoint.client.MatchpointScreen;
 import dev.matchpoint.client.Saving;
 import java.nio.file.Files;
@@ -242,7 +244,7 @@ public class PanelTest implements FabricClientGameTest {
 		rightClick(context, "Friday night");
 		context.waitTicks(3);
 		context.takeScreenshot("preset");
-		click(context, "Copy as text");
+		click(context, "Copy text");
 		check(shows(context, "Copied!"), "Copying says so");
 		context.waitTicks(10);
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Saturday"));
@@ -361,6 +363,17 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void tabs(ClientGameTestContext context) {
+		// Ten settings on a page, and the rest behind one button.
+		for (Options.Page page : Options.PAGES) {
+			open(context, page.title(), false);
+			int few = context.computeOnClient(c -> Neat.settings(c.gui.screen()));
+			check(few <= Options.FIRST + 1, page.title() + " starts with ten settings at most: " + few);
+			if (!shows(context, "More")) continue;
+			click(context, "More");
+			context.waitTicks(3);
+			int all = context.computeOnClient(c -> Neat.settings(c.gui.screen()));
+			check(all > few && !shows(context, "More"), "More shows the rest of " + page.title() + ": " + few + " became " + all);
+		}
 		pages(context, "normal");
 		// Everything on at once, to see that it all fits and nothing overlaps.
 		Settings all = Peek.allDifferent();
@@ -453,7 +466,7 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Friends' menu: OFF");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-on");
-		check(shows(context, "Settings: Shared with everyone") && shows(context, "New friends can: Start games and change settings") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
+		check(shows(context, "Settings: Shared") && shows(context, "New friends can: Start games and change settings") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
 		use(context, new Settings());
 	}
 

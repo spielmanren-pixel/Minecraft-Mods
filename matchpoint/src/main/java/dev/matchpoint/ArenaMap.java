@@ -14,7 +14,7 @@ public enum ArenaMap implements Settings.Named {
 	MUSHROOMS("Mushrooms", "Giant mushrooms to climb and bounce on.", 0.7),
 	VOLCANO("Volcano Island", "A beach, a jungle and a volcano.", 0.8),
 	CHERRY_GROVE("Cherry Grove", "Pink trees, red gates and a temple.", 0.72),
-	DESERT("Desert Battleground", "A pyramid, an oasis and a market.", 0.75),
+	DESERT("Desert", "A pyramid, an oasis and a market.", 0.75),
 	HARBOR("Pirate Harbor", "Pirate ships, piers and a cave.", 0.78),
 	CASTLE("Castle Siege", "A castle. Everyone starts outside.", 0.82),
 	SWAMP("Misty Swamp", "Dark water, trees and a witch's house.", 0.72),

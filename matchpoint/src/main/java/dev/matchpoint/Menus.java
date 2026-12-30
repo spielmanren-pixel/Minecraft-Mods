@@ -859,6 +859,7 @@ public class Menus {
 				}
 			}
 			to = save.length > 2 ? save[2] : "tab:" + p;
+			if (to.startsWith("tab:") && !to.equals("tab:" + p)) everything.remove(player.getUUID());
 			// Only say so when something really changed.
 			if (to.equals("tab:" + p) && mayChange(player) && !was.equals(Settings.GSON.toJson(settingsOf(player)))) message = "Saved";
 			parts = to.split(":", -1);
@@ -937,7 +938,7 @@ public class Menus {
 				}
 			}
 			case "every" -> every.open(player, parts.length > 1 ? Math.max(0, number(parts[1])) : 0);
-			case "tab", "help", "twists", "settwists", "pick", "choose" -> {
+			case "tab", "more", "help", "twists", "settwists", "pick", "choose" -> {
 				int p = parts.length > 1 ? number(parts[1]) : -1;
 				if (!mayChange(player)) main(player, "You can start games, but not change the settings.");
 				else if (p < 0 || p >= pages(player).size()) main(player, null);
@@ -950,6 +951,10 @@ public class Menus {
 	private void tabClick(ServerPlayer player, int p, String[] parts, CompoundTag data, String message) {
 		switch (parts[0]) {
 			case "help" -> help(player, p);
+			case "more" -> {
+				if (!everything.remove(player.getUUID())) everything.add(player.getUUID());
+				tab(player, p, message);
+			}
 			case "twists" -> twists(player, p);
 			case "settwists" -> {
 				Settings before = settingsOf(player);
@@ -1406,6 +1411,19 @@ public class Menus {
 		hub.open(player);
 	}
 
+	/** Who wants to see everything on a page of settings, and not only what matters most. */
+	final Set<UUID> everything = new HashSet<>();
+
+	/** Everything friends can see on a page. */
+	static List<Option> shown(Page page, Settings settings) {
+		return page.sections().stream().flatMap(section -> options(section, settings).stream()).toList();
+	}
+
+	/** What a page shows before someone clicks More. */
+	static List<Option> first(Page page, Settings settings) {
+		return Options.first(shown(page, settings), Options.FIRST);
+	}
+
 	/** What friends can see of a section. Some things only make sense in the owner's panel. */
 	static List<Option> options(Section section, Settings settings) {
 		return section.shown(settings).stream().filter(o -> !(o instanceof Options.Special) || Set.of("loadout", "players", "handicaps", "items", "twists", "access", "powers", "replays", "seeMenu", "summary").contains(o.key)).toList();
@@ -1425,25 +1443,26 @@ public class Menus {
 		List<Input> inputs = new ArrayList<>();
 		List<ActionButton> extras = new ArrayList<>();
 		boolean explained = false;
-		for (Section section : page.sections()) {
-			for (Option option : options(section, settings)) {
-				String label = option.label(settings);
-				explained |= option.help() != null || option instanceof Options.Choice<?>;
-				switch (option) {
-					case Options.Note note -> body.add(text(label, ChatFormatting.GRAY));
-					case Options.Special special -> special(special.key, settings, inputs, extras, p);
-					case Options.Toggle toggle -> inputs.add(new Input(option.key, new BooleanInput(Component.literal(label), toggle.on(settings), "true", "false")));
-					case Options.Number number -> inputs.add(new Input(option.key, number(label, number, number.get(settings), number.stops(settings))));
-					case Options.Choice<?> choice -> {
-						if (choice.list) extras.add(action(label + ": " + choice.value(settings) + "...", Hints.of(choice, settings), save + "pick:" + p + ":" + option.key));
-						else inputs.add(new Input(option.key, choice(label, choice, settings)));
-					}
-					case Options.Items items -> {
-						String text = Stacks.text(items.get(settings));
-						inputs.add(new Input(option.key, new TextInput(WIDTH, Component.literal(label + " (such as 2 golden apple, 16 arrow)"), true, text, Math.max(LONGEST_LIST, text.length()), Optional.empty())));
-					}
-					default -> {
-					}
+		List<Option> all = shown(page, settings), first = first(page, settings), rest = new ArrayList<>(first);
+		boolean whole = everything.contains(player.getUUID());
+		if (whole) all.stream().filter(o -> !first.contains(o)).forEach(rest::add);
+		for (Option option : rest) {
+			String label = option.label(settings);
+			explained |= option.help() != null || option instanceof Options.Choice<?>;
+			switch (option) {
+				case Options.Note note -> body.add(text(label, ChatFormatting.GRAY));
+				case Options.Special special -> special(special.key, settings, inputs, extras, p);
+				case Options.Toggle toggle -> inputs.add(new Input(option.key, new BooleanInput(Component.literal(label), toggle.on(settings), "true", "false")));
+				case Options.Number number -> inputs.add(new Input(option.key, number(label, number, number.get(settings), number.stops(settings))));
+				case Options.Choice<?> choice -> {
+					if (choice.list) extras.add(action(label + ": " + choice.value(settings) + "...", Hints.of(choice, settings), save + "pick:" + p + ":" + option.key));
+					else inputs.add(new Input(option.key, choice(label, choice, settings)));
+				}
+				case Options.Items items -> {
+					String text = Stacks.text(items.get(settings));
+					inputs.add(new Input(option.key, new TextInput(WIDTH, Component.literal(label + " (such as 2 golden apple, 16 arrow)"), true, text, Math.max(LONGEST_LIST, text.length()), Optional.empty())));
+				}
+				default -> {
 				}
 			}
 		}
@@ -1460,6 +1479,7 @@ public class Menus {
 		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), null, BUTTON, save + "me"));
 		actions.addAll(extras);
 		actions.add(action(Component.literal("In pictures").withStyle(ChatFormatting.GREEN), "One click for each change", BUTTON, save + "every:" + p));
+		if (first.size() < all.size()) actions.add(action(whole ? "Less" : "More", null, save + "more:" + p));
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this page", null, save + "resettab:" + p));
 		controls(player, save, actions);

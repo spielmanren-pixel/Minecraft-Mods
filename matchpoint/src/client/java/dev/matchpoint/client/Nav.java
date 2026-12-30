@@ -39,6 +39,6 @@ final class Nav extends Piece {
 		boolean words = width > 40;
 		int shade = Look.mix(Look.mix(Look.QUIET, Look.TEXT, over), Look.mix(accent, 0xFFFFFFFF, 0.35f), on);
 		Type.icon(g, icon, words ? getX() + 15 : getX() + width / 2f, middle, shade);
-		if (words) Type.STRONG.left(g, getMessage(), getX() + 29, middle, width - 34, Look.mix(shade, Look.TEXT, on * 0.7f));
+		if (words) Type.STRONG.left(g, getMessage(), getX() + 29, middle, width - 31, Look.mix(shade, Look.TEXT, on * 0.7f));
 	}
 }

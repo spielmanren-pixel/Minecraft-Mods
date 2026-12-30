@@ -21,6 +21,16 @@ public final class Neat {
 		return wrong;
 	}
 
+	/** How many settings there are on a page. */
+	public static int settings(ContainerEventHandler in) {
+		int n = 0;
+		for (GuiEventListener child : in.children()) {
+			if (child instanceof Cell) n++;
+			if (child instanceof Scroller inner) n += settings(inner);
+		}
+		return n;
+	}
+
 	/** Every button that's only an icon: its name, and where it is. */
 	public static Map<String, int[]> icons(Screen screen) {
 		Map<String, int[]> all = new LinkedHashMap<>();

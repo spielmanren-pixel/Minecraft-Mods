@@ -85,6 +85,10 @@ public class MatchpointScreen extends Stage {
 	private Flat back;
 	/** For the bots, on the card on the right. */
 	private Flat more, fewer;
+	/** How many of someone's own settings show before More. */
+	private static final int OWN = 4;
+	/** Whether someone clicked More on this page. */
+	private static boolean everything;
 	private Poster poster;
 	private Still.Words status;
 	private Page page;
@@ -412,6 +416,7 @@ public class MatchpointScreen extends Stage {
 
 	void openPage(int to) {
 		if (page != null) scrolledTo.put(at, page.scroll.getScrollAmount());
+		if (at != page(to)) everything = false;
 		at = page(to);
 		rebuildWidgets();
 	}
@@ -419,13 +424,23 @@ public class MatchpointScreen extends Stage {
 	/** Opens the page a setting is on and picks it out, for Find. */
 	void jumpTo(int to, String... labels) {
 		openPage(FIRST + to);
+		AbstractWidget hit = find(labels);
+		if (hit == null && !everything) {
+			everything = true;
+			rebuildWidgets();
+			hit = find(labels);
+		}
+		if (hit == null) return;
+		page.scroll.setScrollAmount(Math.max(0, hit.getY() - page.scroll.getY() - 30));
+		setFocused(hit);
+	}
+
+	private AbstractWidget find(String... labels) {
 		AbstractWidget[] hit = new AbstractWidget[1];
 		for (String label : labels) page.content.visitWidgets(w -> {
 			if (hit[0] == null && w.getMessage().getString().startsWith(label)) hit[0] = w;
 		});
-		if (hit[0] == null) return;
-		page.scroll.setScrollAmount(Math.max(0, hit[0].getY() - page.scroll.getY() - 30));
-		setFocused(hit[0]);
+		return hit[0];
 	}
 
 	/** Opens the page with stats, wherever this is now. */
@@ -657,11 +672,27 @@ public class MatchpointScreen extends Stage {
 		Page page = new Page();
 		Rows rows = page.rows;
 		addTabs(rows);
-		List<Cell> own = from == Options.DISPLAY ? taste(rows) : List.of();
-		if (guest()) return page;
-		if (!own.isEmpty()) rows.label("For everyone");
-		for (Options.Section section : from.sections()) {
-			List<Options.Option> shown = section.shown(s());
+		List<Cell> own = from == Options.DISPLAY ? taste() : List.of();
+		int few = guest() ? own.size() : Math.min(OWN, own.size());
+		if (!own.isEmpty()) {
+			rows.label("Only for you");
+			own.subList(0, few).forEach(rows::add);
+			if (guest()) return page;
+			rows.label("For everyone");
+		}
+		List<Options.Option> first = Options.first(from, s(), Options.FIRST - few);
+		boolean all = from.sections().stream().mapToInt(section -> section.shown(s()).size()).sum() == first.size();
+		if (!all) for (Options.Option option : first) add(rows, option);
+		if (!all && !everything) rows.wide(Flat.builder("More", b -> {
+			everything = true;
+			refresh();
+		}).width(full()).icon(Glyph.CHEVRON_DOWN).build());
+		if (everything && few < own.size()) {
+			rows.label("Only for you");
+			own.subList(few, own.size()).forEach(rows::add);
+		}
+		if (all || everything) for (Options.Section section : from.sections()) {
+			List<Options.Option> shown = section.shown(s()).stream().filter(o -> all || !first.contains(o)).toList();
 			if (shown.isEmpty()) continue;
 			rows.label(section.title());
 			for (Options.Option option : shown) add(rows, option);
@@ -674,23 +705,22 @@ public class MatchpointScreen extends Stage {
 	}
 
 	/** What everyone has for themselves: how it looks on this computer, and what the server remembers about them. */
-	private List<Cell> taste(Rows rows) {
+	private List<Cell> taste() {
 		Taste taste = Taste.get();
-		rows.label("Only for you");
 		List<Cell> own = new ArrayList<>(List.of(
 			new Cell.Switch("Matchpoint's own display", "painting", column, taste.display, true, on -> {
 				taste.display = on;
 				taste.keep();
 			}).tip("Off: Minecraft's own score and titles"),
-			new Cell.Switch("Animations", "feather", column, taste.motion, true, on -> {
-				taste.motion = on;
-				taste.keep();
-				pref("MOTION", on ? "On" : "Off");
-			}),
 			new Cell.Cycle<>("Menu size", "spyglass", column, List.of(-1, 0, 1), taste.size, 0, size -> size < 0 ? "Smaller" : size > 0 ? "Bigger" : "Normal", size -> null, size -> {
 				taste.size = size;
 				taste.keep();
 				refreshSoon();
+			}),
+			new Cell.Switch("Animations", "feather", column, taste.motion, true, on -> {
+				taste.motion = on;
+				taste.keep();
+				pref("MOTION", on ? "On" : "Off");
 			}),
 			new Cell.Switch("Click sounds", "note_block", column, taste.clicks, true, on -> {
 				taste.clicks = on;
@@ -702,7 +732,6 @@ public class MatchpointScreen extends Stage {
 			if (pref.choices.size() == 2) own.add(new Cell.Switch(pref.label, icon, column, now.equals("On"), true, on -> pref(pref.name(), on ? "On" : "Off")).tip(Hints.value(pref)));
 			else own.add(new Cell.Cycle<>(pref.label, icon, column, pref.choices, now, pref.choices.getFirst(), v -> v, v -> Hints.value(pref), v -> pref(pref.name(), v)));
 		}
-		own.forEach(rows::add);
 		return own;
 	}
 

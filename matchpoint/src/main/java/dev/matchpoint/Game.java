@@ -1096,7 +1096,7 @@ public class Game {
 		List<Place> in = Stream.concat(s.mapsIn().stream().map(Place::of), ownMaps.all().stream().filter(m -> !s.ownOut.contains(m.name)).map(Place::of)).toList(), fresh = new ArrayList<>(in);
 		for (Place map : played) {
 			if (fresh.size() <= Math.max(Math.max(atLeast, 1), in.size() / 3)) break;
-			fresh.remove(map);
+			if (map.map() != ArenaMap.OWN) fresh.remove(map);
 		}
 		return fresh;
 	}
@@ -1189,8 +1189,6 @@ public class Game {
 		if (!voteOnly) message.append(Component.literal("[See them]").withStyle(s -> s.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mapvote"))));
 		return message;
 	}
-
-	// Bets
 
 	// Rematch
 

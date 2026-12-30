@@ -1050,7 +1050,7 @@ public final class Peek {
 		Options.all().forEach(o -> missing.remove(o.key));
 		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "preset",
 			// These three have a page of their own.
-			"roundParts", "matchParts", "summaryColumns", "mapsOut"));
+			"roundParts", "matchParts", "summaryColumns", "mapsOut", "ownMap", "ownOut"));
 		return missing;
 	}
 
@@ -1144,6 +1144,7 @@ public final class Peek {
 		} catch (IllegalAccessException e) {
 			throw new AssertionError(e);
 		}
+		s.map = ArenaMap.OWN;
 		return s.clamp();
 	}
 

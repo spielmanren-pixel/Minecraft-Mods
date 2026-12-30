@@ -33,7 +33,7 @@ final class TabView {
 
 	private static List<FormattedCharSequence> lines(Component text) {
 		if (text == null || text.getString().isBlank()) return List.of();
-		return Type.BODY.font.split(text, 330).stream().map(line -> (FormattedCharSequence) new Words(line)).toList();
+		return Type.font().split(text, 330).stream().map(line -> (FormattedCharSequence) new Words(line)).toList();
 	}
 
 	void close() {

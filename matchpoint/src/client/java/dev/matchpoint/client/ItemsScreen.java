@@ -115,7 +115,7 @@ class ItemsScreen extends Sheet {
 				Draw.round(g, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, Look.ROUND, Look.CARD);
 				if (i >= chosen.size()) continue;
 				Look.slot(g, chosen.get(i), x, y, CELL, i == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, 0);
-				g.itemDecorations(Type.LABEL.font, chosen.get(i), x + 2, y + 2);
+				g.itemDecorations(Type.font(), chosen.get(i), x + 2, y + 2);
 			}
 			if (chosen.isEmpty()) Type.BODY.mid(g, "Empty", getX() + width / 2f, getY() + CELL / 2f, width, Look.QUIET);
 			if (hovered < 0) return;

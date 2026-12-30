@@ -627,8 +627,8 @@ public class Settings {
 
 	/** Whose settings friends change. */
 	public enum MenuKind implements Named {
-		SHARED("Shared with everyone", "Friends change the same settings as you."),
-		OWN("Everyone has their own", "Friends start from a copy of yours. Yours never change.");
+		SHARED("Shared", "Friends change the same settings as you."),
+		OWN("One for each", "Friends start from a copy of yours. Yours never change.");
 
 		public final String label;
 		public final String help;
@@ -941,7 +941,7 @@ public class Settings {
 
 	public enum Cards implements Named {
 		OFF("Off", null),
-		LOSERS("Everyone but the winner", "Everyone except the winner picks 1 of 3 cards after a round. Cards make you stronger for the match."),
+		LOSERS("All but the winner", "Everyone except the winner picks 1 of 3 cards after a round. Cards make you stronger for the match."),
 		EVERYONE("Everyone", "Everyone picks 1 of 3 cards after a round. Cards make you stronger for the match.");
 
 		public final String label;

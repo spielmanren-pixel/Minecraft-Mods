@@ -26,7 +26,7 @@ final class Words implements FormattedCharSequence {
 
 	Words(FormattedCharSequence text) {
 		Style[] last = new Style[2];
-		Type.sharp(text).accept((i, style, c) -> {
+		text.accept((i, style, c) -> {
 			if (style != last[0]) {
 				last[0] = style;
 				last[1] = style.getColor() == null ? style : style.withColor(TextColor.fromRgb(soft(style.getColor().getValue()) & 0xFFFFFF));
@@ -37,7 +37,7 @@ final class Words implements FormattedCharSequence {
 		});
 	}
 
-	/** The game's bright colors are made for its own letters. These are the same ones, a little calmer. */
+	/** The game's bright colors, a little calmer. */
 	static int soft(int color) {
 		for (int[] pair : SOFT) if (pair[0] == (color & 0xFFFFFF)) return 0xFF000000 | pair[1];
 		return 0xFF000000 | color;

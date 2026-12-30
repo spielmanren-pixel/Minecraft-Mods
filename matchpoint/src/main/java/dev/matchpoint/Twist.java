@@ -21,14 +21,14 @@ public enum Twist implements Settings.Named {
 	KNOCKBACK(Group.FIGHTING, "Big knockback", "Every hit sends people flying.", new Power("Strength", 1, 20, 1, 3, v -> "" + v), plus(Attributes.ATTACK_KNOCKBACK, 1)),
 	VAMPIRE(Group.FIGHTING, "Vampires", "Hurting someone heals you.", percent("Heals", 10, 300, 10, 50)),
 	GLASS(Group.FIGHTING, "Glass hearts", "Everyone has almost no health.", new Power("Hearts", 1, 5, 1, 1, v -> "" + v)),
-	EXPLOSIVE(Group.FIGHTING, "Going out with a bang", "Whoever dies blows up a second later.", new Power("Blast", 1, 6, 1, 3, v -> "" + v)),
+	EXPLOSIVE(Group.FIGHTING, "Exploding deaths", "Whoever dies blows up a second later.", new Power("Blast", 1, 6, 1, 3, v -> "" + v)),
 	SWITCHEROO(Group.FIGHTING, "Switcheroo", "Hit someone from far away and you swap places.", null),
 	POTATO(Group.FIGHTING, "Hot potato", "One player has a bomb. Hit someone to pass it on.", seconds("Goes off after", 5, 60, 15)),
 	GHOSTS(Group.HIDING, "Ghosts", "Sneak to turn invisible. Armor and held items still show.", null),
 	TNT_RAIN(Group.SKY, "TNT rain", "TNT keeps falling near everyone.", seconds("Every", 1, 60, 4)),
 	METEORS(Group.SKY, "Meteors", "Burning rocks fall. Get off the marked ground!", seconds("Every", 2, 60, 6)),
 	SWAP(Group.CLOCK, "Musical chairs", "Everyone swaps places.", seconds("Every", 5, 300, 45)),
-	RED_LIGHT(Group.CLOCK, "Red light, green light", "Move on a red light and you lose a heart.", seconds("Every", 10, 300, 30)),
+	RED_LIGHT(Group.CLOCK, "Red light", "Move on a red light and you lose a heart.", seconds("Every", 10, 300, 30)),
 	BLOCKS(Group.CLOCK, "Lucky blocks", "Everyone gets a block with a surprise inside, good or bad.", seconds("Every", 5, 300, 25));
 
 	public enum Group {

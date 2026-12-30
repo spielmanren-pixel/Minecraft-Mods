@@ -26,7 +26,7 @@ final class Look {
 	}
 
 	static Font font() {
-		return Type.BODY.font;
+		return Type.font();
 	}
 
 	/** The one color of everything that's chosen, on, or good to press. */

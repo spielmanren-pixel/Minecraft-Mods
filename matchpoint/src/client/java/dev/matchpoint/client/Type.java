@@ -1,94 +1,39 @@
 package dev.matchpoint.client;
 
-import dev.matchpoint.client.mixin.FontAccess;
-import java.util.BitSet;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.font.glyphs.BakedGlyph;
-import net.minecraft.client.gui.font.glyphs.EffectGlyph;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.RandomSource;
 
 /**
- * The letters on the mod's screens. There's a file for each of them at each size of the interface, so a letter is
- * always made exactly as big as it's shown, and stays sharp. Whatever they don't have, like Chinese, comes from the
- * game's own letters.
+ * The game's own letters, in the sizes the mod's screens use. A dot of a letter always covers whole pixels of the
+ * window, so they stay as sharp as they are everywhere else in the game.
  */
 enum Type {
-	SMALL(8), LABEL(8), BODY(9), STRONG(9), TITLE(12), HEAD(18), HERO(30), HUGE(48);
+	SMALL(9, 1), LABEL(9, 1), BODY(9, 1), STRONG(9, 1), TITLE(11, 1.25f), HEAD(16, 1.8f), HERO(27, 3), HUGE(43, 4.8f);
 
 	/** How many pixels of the screen one of the interface's is right now. */
 	static int scale = 2;
-	private static final int MOST = 8;
-	private static final BitSet HAS = new BitSet();
-	/** Stands for the thicker letters inside a line. */
-	private static final FontDescription THICK = new FontDescription.Resource(Identifier.fromNamespaceAndPath("matchpoint", "thick"));
 
-	static {
-		HAS.set(0x20, 0x7F);
-		HAS.set(0xA0, 0x180);
-		for (int c : new int[] {0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20AC, 0x2122, 0x2605, 0x2606, 0x2764, 0x2665, 0x2714, 0x2718, 0x2620, 0x25BC, 0x25B2, 0x25B6, 0x25A0, 0x25CE, 0x25C6, 0x25CF, 0x2744, 0x2726, 0x26A1, 0x265A, 0x2694, 0x2691}) HAS.set(c);
-	}
-
-	/** How high it is, in pixels of the interface. */
+	/** How high a line of it is, in pixels of the interface. */
 	final int size;
-	/** For anything of the game's that wants letters of its own. */
-	final Font font;
-	private final GlyphSource[] sources = new GlyphSource[MOST + 1];
+	private final float times;
 
-	Type(int size) {
+	Type(int size, float times) {
 		this.size = size;
-		for (int i = 1; i <= MOST; i++) sources[i] = new Source(new FontDescription.Resource(Identifier.fromNamespaceAndPath("matchpoint", name().toLowerCase(java.util.Locale.ROOT) + "_" + i)));
-		font = new Font(new Font.Provider() {
-			@Override
-			public GlyphSource glyphs(FontDescription from) {
-				Type type = from == THICK ? thick() : from.equals(FontDescription.DEFAULT) ? Type.this : null;
-				// On the smallest interface there aren't enough pixels for round letters. The game's own are made for that.
-				return type == null ? game().glyphs(from) : scale < 2 && size < 12 ? game().glyphs(FontDescription.DEFAULT) : type.sources[Math.clamp(scale, 1, MOST)];
-			}
-
-			@Override
-			public EffectGlyph effect() {
-				return game().effect();
-			}
-		});
+		this.times = times;
 	}
 
-	private static Font.Provider game() {
-		return ((FontAccess) Minecraft.getInstance().font).matchpoint$provider();
+	static Font font() {
+		return Minecraft.getInstance().font;
 	}
 
-	private Type thick() {
-		return this == SMALL ? LABEL : this == BODY ? STRONG : this;
-	}
-
-	/** Letters from one of the files, and from the game for whatever isn't in it. */
-	private record Source(FontDescription from) implements GlyphSource {
-		@Override
-		public BakedGlyph getGlyph(int c) {
-			return game().glyphs(HAS.get(c) ? from : FontDescription.DEFAULT).getGlyph(c);
-		}
-
-		@Override
-		public BakedGlyph getRandomGlyph(RandomSource random, int width) {
-			return game().glyphs(FontDescription.DEFAULT).getRandomGlyph(random, width);
-		}
-	}
-
-	/** Bold text gets letters that are really thicker, instead of the same ones drawn twice. */
-	static FormattedCharSequence sharp(FormattedCharSequence text) {
-		return sink -> text.accept((i, style, c) -> sink.accept(i, style.isBold() ? style.withBold(false).withFont(THICK) : style, c));
-	}
-
-	static FormattedCharSequence sharp(Component text) {
-		return sharp(text.getVisualOrderText());
+	/** How many pixels of the interface a dot of these letters is. */
+	float dot() {
+		return times == 1 ? 1 : Math.max(scale, Math.round(scale * times)) / (float) scale;
 	}
 
 	/** The biggest letters that still fit, from these down. */
@@ -108,14 +53,12 @@ enum Type {
 			case HERO -> HEAD;
 			case HEAD -> TITLE;
 			case TITLE -> STRONG;
-			case STRONG -> LABEL;
-			case BODY -> SMALL;
 			default -> this;
 		};
 	}
 
 	float width(FormattedCharSequence text) {
-		return font.getSplitter().stringWidth(sharp(text));
+		return font().getSplitter().stringWidth(text) * dot();
 	}
 
 	float width(Component text) {
@@ -123,12 +66,12 @@ enum Type {
 	}
 
 	float width(String text) {
-		return font.getSplitter().stringWidth(FormattedCharSequence.forward(text, Style.EMPTY));
+		return width(FormattedCharSequence.forward(text, Style.EMPTY));
 	}
 
 	/** How high its capitals are. */
 	float caps() {
-		return size * 0.7f;
+		return 7 * dot();
 	}
 
 	/** Hears about every text that didn't fit, so the tests can find them. */
@@ -138,7 +81,7 @@ enum Type {
 	String cut(String text, float room) {
 		if (width(text) <= room) return text;
 		if (missed != null) missed.accept(text);
-		return font.plainSubstrByWidth(text, (int) Math.max(0, room - width("\u2026"))).stripTrailing() + "\u2026";
+		return font().plainSubstrByWidth(text, (int) (Math.max(0, room - width("\u2026")) / dot())).stripTrailing() + "\u2026";
 	}
 
 	Component cut(Component text, float room) {
@@ -146,7 +89,7 @@ enum Type {
 	}
 
 	List<FormattedCharSequence> lines(Component text, float room) {
-		return font.split(text, (int) room).stream().map(Type::sharp).toList();
+		return font().split(text, (int) (room / dot()));
 	}
 
 	List<FormattedCharSequence> lines(String text, float room) {
@@ -158,13 +101,14 @@ enum Type {
 		int shown = Draw.faded(color);
 		if (shown >>> 24 < 6) return;
 		g.pose().pushMatrix();
-		g.pose().translate(Draw.snap(x), Draw.snap(y) - 7);
-		g.text(font, text, 0, 0, shown, false);
+		g.pose().translate(Draw.snap(x), Draw.snap(y - caps()));
+		if (dot() != 1) g.pose().scale(dot(), dot());
+		g.text(font(), text, 0, 0, shown, false);
 		g.pose().popMatrix();
 	}
 
 	void at(GuiGraphicsExtractor g, Component text, float x, float y, int color) {
-		at(g, sharp(text), x, y, color);
+		at(g, text.getVisualOrderText(), x, y, color);
 	}
 
 	void at(GuiGraphicsExtractor g, String text, float x, float y, int color) {
@@ -191,7 +135,7 @@ enum Type {
 		FormattedCharSequence cut = sink -> {
 			used[0] = width("\u2026");
 			boolean all = text.accept((i, style, c) -> {
-				used[0] += font.getSplitter().stringWidth(FormattedCharSequence.codepoint(c, style));
+				used[0] += width(FormattedCharSequence.codepoint(c, style));
 				last[0] = style;
 				return used[0] <= room && sink.accept(i, style, c);
 			});
