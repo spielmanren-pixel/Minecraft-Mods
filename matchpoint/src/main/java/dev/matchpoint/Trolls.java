@@ -172,11 +172,15 @@ public final class Trolls {
 		});
 	}
 
-	/** The ground near a height, for something that walks. */
+	/** The ground near a height, for something that walks, also over water. Over a hole it just keeps going. */
 	private static Vec3 floor(ServerLevel level, Vec3 at, double near) {
 		BlockPos.MutableBlockPos pos = BlockPos.containing(at.x, near + 1.5, at.z).mutable();
-		for (int i = 0; i < 5 && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty(); i++) pos.move(0, -1, 0);
-		return new Vec3(at.x, pos.getY(), at.z);
+		for (int i = 0; i < 4; i++) {
+			BlockPos under = pos.below();
+			if (!level.getFluidState(under).isEmpty() || !level.getBlockState(under).getCollisionShape(level, under).isEmpty()) return new Vec3(at.x, pos.getY(), at.z);
+			pos.move(0, -1, 0);
+		}
+		return new Vec3(at.x, near, at.z);
 	}
 
 	private ServerPlayer find(UUID id) {
@@ -332,7 +336,7 @@ public final class Trolls {
 					if (p.getLookAngle().dot(twin.getEyePosition().subtract(p.getEyePosition()).normalize()) > 0.35) return;
 					if (to.length() > 1.7) {
 						Vec3 next = twin.position().add(to.multiply(1, 0, 1).normalize().scale(0.19));
-						twin.snapTo(floor(level, next, twin.getY()), yaw, 0);
+						twin.snapTo(floor(level, next, to.horizontalDistance() < 4 ? p.getY() : twin.getY()), yaw, 0);
 						if (++step[0] % 6 == 0) hear(p, "block.stone.step", 0.25f, 0.8f, twin.position());
 						return;
 					}
