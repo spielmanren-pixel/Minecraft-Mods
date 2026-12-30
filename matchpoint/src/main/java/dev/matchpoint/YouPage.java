@@ -137,7 +137,7 @@ final class YouPage {
 			UUID on = game.betOf(id);
 			for (Contestant o : game.contestants.values()) {
 				boolean mine = o.id.equals(on);
-				now.add(Chest.picture(head(game.player(o)), choice(mine, "Bet: ", mine ? "Bet: " + o.name : o.name, ChatFormatting.LIGHT_PURPLE), List.of(Chest.text(game.chance(o) + "% likely to win", ChatFormatting.GRAY), Chest.text("+" + game.worth(o) + " points if you're right", ChatFormatting.GOLD))), does(p, "bet:" + o.name));
+				now.add(Chest.picture(face(game.player(o)), choice(mine, "Bet: ", mine ? "Bet: " + o.name : o.name, ChatFormatting.LIGHT_PURPLE), List.of(Chest.text(game.chance(o) + "% likely to win", ChatFormatting.GRAY), Chest.text("+" + game.worth(o) + " points if you're right", ChatFormatting.GOLD))), does(p, "bet:" + o.name));
 			}
 		}
 		page.line(4, "cyan");

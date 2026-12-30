@@ -479,6 +479,7 @@ public class Game {
 			state.canExtend = canExtend();
 			state.paused = paused;
 			state.match = matchRunning ? match.label() : "";
+			state.map = phase.running() || nextRoundIn > 0 ? settings.map.name() : "";
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
 			state.live = liveLine();
@@ -514,6 +515,7 @@ public class Game {
 			state.canExtend = canExtend();
 			state.paused = paused;
 			state.match = matchRunning ? match.label() : "";
+			state.map = phase.running() || nextRoundIn > 0 ? settings.map.name() : "";
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
 			state.again = owner.lastLabel();

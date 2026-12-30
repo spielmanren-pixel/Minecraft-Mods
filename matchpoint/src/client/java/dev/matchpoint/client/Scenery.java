@@ -40,13 +40,14 @@ final class Scenery {
 	}
 
 	/** Which one belongs to these settings. When it's a surprise, a different one every few seconds. */
+	static Object next(Settings s) {
+		if (s.goal == Settings.Goal.BEDWARS) return has(s.bedTheme) ? s.bedTheme : some(java.util.Arrays.stream(BedPlan.Theme.values()).filter(t -> t != BedPlan.Theme.RANDOM).toList());
+		Object own = s.goal.arena != null ? s.goal.arena : s.map;
+		return has(own) ? own : some(ArenaMap.BUILT);
+	}
+
 	private static String of(Settings s) {
-		if (s.goal == Settings.Goal.BEDWARS) {
-			String one = file(s.bedTheme);
-			return one != null ? one : file(some(java.util.Arrays.stream(BedPlan.Theme.values()).filter(t -> t != BedPlan.Theme.RANDOM).toList()));
-		}
-		String own = file(s.goal.arena != null ? s.goal.arena : s.map);
-		return own != null ? own : file(some(ArenaMap.BUILT));
+		return file(next(s));
 	}
 
 	private static <T> T some(List<T> all) {

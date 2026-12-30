@@ -78,7 +78,9 @@ public class RoundTest implements FabricClientGameTest {
 		context.setScreen(() -> new PauseScreen(true));
 		context.waitTicks(3);
 		context.takeScreenshot("pause-menu");
-		context.clickScreenButton("Matchpoint");
+		context.waitTicks(3);
+		context.takeScreenshot("pause-menu");
+		click(context, "Matchpoint");
 		context.waitForScreen(MatchpointScreen.class);
 		context.waitTicks(3);
 		context.setScreen(() -> null);

@@ -99,7 +99,7 @@ final class Moves {
 	/** How the first letters look. */
 	private static Style first(Component text) {
 		Style[] found = {Style.EMPTY};
-		text.visit((style, part) -> {
+		text.visitUnbounded((style, part) -> {
 			if (part.isBlank()) return java.util.Optional.empty();
 			found[0] = style.withInsertion(null);
 			return java.util.Optional.of(true);

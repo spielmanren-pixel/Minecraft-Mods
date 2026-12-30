@@ -492,7 +492,7 @@ final class Recaps {
 			page.put(27 + i, Chest.picture(a.icon, Chest.text(a.title, a.id.equals(info.me) ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE), List.of(Chest.text(a.who, ChatFormatting.WHITE), gray(a.why))), (Chest.Click) null);
 		}
 		int at = 36;
-		if (parts.contains(Part.YOU) && me != null) page.put(at++, Chest.shining(Chest.picture(game.menus.you.head(p), Chest.text("Your own round", ChatFormatting.GREEN), mine(r, me))), () -> game.openStats(p, p.getStringUUID(), "you"));
+		if (parts.contains(Part.YOU) && me != null) page.put(at++, Chest.shining(Chest.picture(YouPage.face(p), Chest.text("Your own round", ChatFormatting.GREEN), mine(r, me))), () -> game.openStats(p, p.getStringUUID(), "you"));
 		if (parts.contains(Part.BRACKET) && !r.ties.isEmpty()) page.put(at++, Chest.picture("oak_sapling", Chest.text("Tournament tree", ChatFormatting.AQUA), tree(r)), () -> {
 			String problem = game.showBracket(p);
 			if (problem != null) p.sendSystemMessage(gray(problem));
@@ -545,7 +545,7 @@ final class Recaps {
 		for (Column column : info.columns) if (!(column == Column.SCORE && (r.whole || o.score.isEmpty()))) lines.add(value(column.label, column.text(o)));
 		for (Recap.Award a : info.awards) if (a.id.equals(o.id)) lines.add(Chest.text("\u2605 " + a.title, ChatFormatting.LIGHT_PURPLE));
 		ServerPlayer here = game.server.getPlayerList().getPlayer(UUID.fromString(o.id));
-		ItemStack head = game.menus.you.head(here);
+		ItemStack head = YouPage.face(here);
 		String place = o.place > 0 ? o.place + ".  " : o.won ? "\u2605 " : "";
 		ItemStack picture = Chest.picture(head, Component.literal(place + o.name).withStyle(o.place == 1 || o.won ? ChatFormatting.GOLD : o.id.equals(info.me) ? ChatFormatting.GREEN : ChatFormatting.WHITE), lines);
 		return o.id.equals(info.me) ? Chest.shining(picture) : picture;
