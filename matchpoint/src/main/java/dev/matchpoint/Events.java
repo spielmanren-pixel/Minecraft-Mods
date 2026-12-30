@@ -116,7 +116,6 @@ public final class Events {
 		event("lottery", "Size lottery", "One player gets huge, and one gets tiny.", true, g -> g.fighters().size() > 2, Events::lottery);
 		event("next", "Next kill", "The next kill gives you full health and 2 golden apples.", false, g -> g.settings.usesItems(), e -> e.prize = true);
 		event("trade", "Health swap", "Everyone gets someone else's health.", false, g -> g.fighters().size() > 1, e -> e.game.twists.swapHealth());
-		});
 
 		twist(Twist.MOON, 30, true);
 		twist(Twist.SPEED, 25, true);
