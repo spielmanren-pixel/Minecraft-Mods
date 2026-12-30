@@ -571,9 +571,9 @@ public final class Peek {
 		for (Presets.Preset p : List.copyOf(Matchpoint.game().presets.all())) Matchpoint.game().presets.remove(p);
 	}
 
-	/** Who said they'd like to play this. */
-	public static String wanted(Settings.Goal goal) {
-		return Matchpoint.game().whoWants(goal);
+	/** Whether typing /mp opens the page for people without the mod, also here. */
+	public static void plain(boolean on) {
+		Game.plain = on;
 	}
 
 	public static int graves() {
@@ -582,10 +582,6 @@ public final class Peek {
 
 	public static int numbers() {
 		return Matchpoint.game().numbers.count();
-	}
-
-	public static String cheer(ServerPlayer from, String to, boolean tomato) {
-		return Matchpoint.game().cheer(from, to, tomato);
 	}
 
 	/** Whether someone still has to be shown around. */
@@ -639,16 +635,6 @@ public final class Peek {
 
 	public static String teamName(int team) {
 		return Matchpoint.game().teamNames.of(team);
-	}
-
-	/** How far someone is with each of today's challenges. */
-	public static List<String> daily(String name) {
-		Stats.Line line = Matchpoint.game().stats.named(name);
-		int[] now = Daily.progress(line);
-		List<Daily.Shown> all = Daily.shown();
-		List<String> said = new ArrayList<>();
-		for (int i = 0; i < all.size(); i++) said.add(all.get(i).text + ": " + now[i] + "/" + all.get(i).amount);
-		return said;
 	}
 
 	public static List<net.minecraft.core.BlockPos> treasure() {
@@ -1028,23 +1014,12 @@ public final class Peek {
 		return play(Bridges.class).middle().add(side(ofWhom) * Bridges.HOLE, -2, 0);
 	}
 
-	// The wardrobe
-
 	public static List<String> looks(String page) {
 		return Prefs.Pref.valueOf(page).choices;
 	}
 
 	public static void look(ServerPlayer p, String page, String choice) {
 		Matchpoint.game().prefs.set(p.getUUID(), Prefs.Pref.valueOf(page), choice);
-	}
-
-	public static boolean mayLook(ServerPlayer p, String page, String choice) {
-		return Matchpoint.game().wardrobe.may(p.getUUID(), Prefs.Pref.valueOf(page), choice);
-	}
-
-	/** Shows a look, whether they have it or not. */
-	public static void show(ServerPlayer p, String page, String choice) {
-		Matchpoint.game().wardrobe.preview(p, Prefs.Pref.valueOf(page), choice);
 	}
 
 	/** Every card, however they got it. */
@@ -1055,19 +1030,6 @@ public final class Peek {
 	/** Who has the bomb, or nothing. */
 	public static String potato() {
 		return Matchpoint.game().twists.potato();
-	}
-
-	public static void wardrobe(ServerPlayer p) {
-		Matchpoint.game().wardrobe.open(p, Prefs.Pref.KILL);
-	}
-
-	public static List<String> wardrobePictures() {
-		List<String> wrong = new ArrayList<>();
-		for (Prefs.Pref pref : Wardrobe.ALL) for (String choice : pref.choices) {
-			String icon = Wardrobe.icon(choice);
-			if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(icon)).isEmpty()) wrong.add(choice + ": " + icon);
-		}
-		return wrong;
 	}
 
 	public static boolean slowed() {
@@ -1228,22 +1190,6 @@ public final class Peek {
 	/** How many bots have this player in mind. */
 	public static int after(String name) {
 		return Matchpoint.game().bots.after(Matchpoint.game().server.getPlayerList().getPlayerByName(name).getUUID(), null);
-	}
-
-	public static List<String> lately() {
-		return Matchpoint.game().presets.lately().stream().map(p -> p.name).toList();
-	}
-
-	public static List<String> news() {
-		return News.names();
-	}
-
-	public static boolean spinStopped() {
-		return Matchpoint.game().wheel.stopped();
-	}
-
-	public static String spinned() {
-		return Matchpoint.game().wheel.won().label();
 	}
 
 	/** Clips for this player, and what's wrong with it. */

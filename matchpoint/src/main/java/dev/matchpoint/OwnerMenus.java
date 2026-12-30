@@ -73,7 +73,6 @@ class OwnerMenus {
 	void list(ServerPlayer me, String message) {
 		List<DialogBody> body = new ArrayList<>();
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
-		body.add(Menus.text("Pick a player, or everyone at once.", ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
 		List<String> recent = owner.recentLabels();
 		for (int i = 0; i < recent.size(); i++) actions.add(Menus.action(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), null, Menus.WIDE_BUTTON, "powers:again:" + i));
@@ -106,7 +105,6 @@ class OwnerMenus {
 	private void group(ServerPlayer me, String where, String title, Group group, String message, String back) {
 		List<DialogBody> body = new ArrayList<>();
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
-		body.add(Menus.text(group.help(), ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
 		for (Power power : group.powers()) {
 			String to = where + ":" + (power.sure() ? "sure:" : "do:") + group.name() + ":" + power.what() + ":" + power.text();
@@ -245,9 +243,9 @@ class OwnerMenus {
 				new Power("Sudden death", "No healing, everyone glows, and the border closes in.", "sudden", "", true),
 				new Power("End round", "Whoever is ahead wins.", "finish", "", true))));
 			List<Power> sudden = new ArrayList<>();
-			sudden.add(new Power("Surprise me", "Picks one for you.", "event", "random", false));
+			sudden.add(new Power("Random one", "", "event", "random", false));
 			for (Events.Event e : Events.ALL) if (game.events.can(e)) sudden.add(new Power(e.label(), e.about(), "event", e.key(), false));
-			if (sudden.size() > 1) groups.add(new Group("Make something happen", "Meteors, swaps and other surprises.", sudden));
+			if (sudden.size() > 1) groups.add(new Group("Events", "", sudden));
 		}
 		groups.add(new Group("On the big screen", "A countdown, a coin flip, a random name and more.", List.of(
 			new Power("Count down from 3", "Big numbers for everyone, then GO!", "countdown", "3", false),
@@ -270,7 +268,7 @@ class OwnerMenus {
 		}
 		List<Power> quick = new ArrayList<>(List.of(new Power("Random prank", "Picks a small one for you.", "troll", "random", false)));
 		if (who.size() > 1) quick.add(Power.of("Prank machine: " + (owner.machine() ? "On" : "Off"), "A small prank on a random friend every few minutes. You hear who got it.", "machine"));
-		groups.add(new Group("Surprise pranks", "One now, or one every few minutes.", quick));
+		groups.add(new Group("Random pranks", "", quick));
 		groups.add(new Group("Slow burn", "Small pranks that keep going until you turn them off.", slow));
 		for (String name : Trolls.GROUPS) {
 			List<Power> powers = Trolls.ALL.stream().filter(t -> t.group().equals(name)).map(t -> new Power(t.name(), t.help(), "troll", t.key(), false)).toList();

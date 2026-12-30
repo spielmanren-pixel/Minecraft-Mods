@@ -15,10 +15,12 @@ import net.minecraft.world.item.ItemStack;
 
 /** How everything of the mod looks: its colors, and a few ways to draw that all of its screens share. */
 final class Look {
-	static final int WINDOW = 0xFF10141D, SIDE = 0xFF0C0F16;
-	static final int CARD = 0xFF1A202D, CARD_OVER = 0xFF252D3F, DEEP = 0xFF131823, EDGE = 0xFF2A3345, EDGE_OVER = 0xFF4C5C7A;
-	static final int TEXT = 0xFFF2F5FA, QUIET = 0xFF9CA8BC, FAINT = 0xFF606D84;
-	static final int GOOD = 0xFF3DD68C, GOLD = 0xFFFFC857, BAD = 0xFFFF6470, PINK = 0xFFF08CFF, SKY = 0xFF4CC2FF;
+	static final int WINDOW = 0xFF18191B, SIDE = 0xFF121314;
+	static final int CARD = 0xFF242528, CARD_OVER = 0xFF313338, DEEP = 0xFF1C1D1F, EDGE = 0xFF36383C, EDGE_OVER = 0xFF62656B;
+	static final int TEXT = 0xFFF2F2F2, QUIET = 0xFFA9ABAE, FAINT = 0xFF707276;
+	static final int GOOD = 0xFF5BB858, GOLD = 0xFFEDB73E, BAD = 0xFFE5554D;
+	/** How round the corners of everything on a page are, and those of the window itself. */
+	static final float ROUND = 3, WINDOW_ROUND = 5;
 
 	private Look() {
 	}
@@ -27,21 +29,9 @@ final class Look {
 		return Type.BODY.font;
 	}
 
-	// The color of whatever game is chosen, which the whole panel takes on
-
-	private static int tint = SKY, tintFrom = SKY;
-	private static double tinted;
-
-	static void tint(int color) {
-		if (color == tint) return;
-		tintFrom = accent();
-		tint = color;
-		tinted = Motion.now();
-	}
-
+	/** The one color of everything that's chosen, on, or good to press. */
 	static int accent() {
-		float t = Motion.smooth(Motion.since(tinted, 0.35));
-		return t >= 1 ? tint : mix(tintFrom, tint, t);
+		return GOOD;
 	}
 
 	/** Something between two colors. */
@@ -64,8 +54,8 @@ final class Look {
 
 	/** A card with round corners and a thin edge. */
 	static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int edge) {
-		Draw.round(g, x, y, w, h, 4, fill);
-		Draw.ring(g, x, y, w, h, 4, edge);
+		Draw.round(g, x, y, w, h, Look.ROUND, fill);
+		Draw.ring(g, x, y, w, h, Look.ROUND, edge);
 	}
 
 	/** Cut off with dots when it doesn't fit, in its own color. */
@@ -145,12 +135,17 @@ final class Look {
 		return lines.stream().flatMap(line -> Type.SMALL.lines(line, 210).stream()).toList();
 	}
 
+	/** The outline of what belongs in an empty place for armor, as in the game's own inventory. */
+	static void empty(GuiGraphicsExtractor g, String what, int x, int y) {
+		g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("container/slot/" + what), x, y, 16, 16, Draw.faded(0x90FFFFFF));
+	}
+
 	/** An item in its place, with how many there are. It gets a little bigger under the mouse. */
 	static void slot(GuiGraphicsExtractor g, ItemStack stack, int x, int y, int cell, float over, int mark) {
 		if (mark != 0) {
-			Draw.round(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, 4, mix(DEEP, mark, 0.28f + 0.1f * over));
-			Draw.ring(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, 4, fade(mark, 0.8f));
-		} else if (over > 0) Draw.round(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, 4, fade(EDGE_OVER, 0.75f * over));
+			Draw.round(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, ROUND, mix(DEEP, mark, 0.28f + 0.1f * over));
+			Draw.ring(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, ROUND, fade(mark, 0.8f));
+		} else if (over > 0) Draw.round(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, ROUND, fade(EDGE_OVER, 0.75f * over));
 		if (stack.isEmpty()) return;
 		float size = 1 + 0.14f * over;
 		item(g, stack, x + cell / 2f - 8 * size, y + cell / 2f - 8 * size, size);
@@ -193,8 +188,8 @@ final class Look {
 	/** @param solid below 1 for one that whatever is behind it shines through */
 	static void window(GuiGraphicsExtractor g, float x, float y, float w, float h, float solid) {
 		Draw.shadow(g, x, y + 5, w, h, 24, 0xC0000000);
-		Draw.round(g, x, y, w, h, 9, fade(WINDOW, solid));
-		Draw.ring(g, x, y, w, h, 9, 0xFF2C3548);
+		Draw.round(g, x, y, w, h, WINDOW_ROUND, fade(WINDOW, solid));
+		Draw.ring(g, x, y, w, h, Look.WINDOW_ROUND, 0xFF333539);
 	}
 
 	/** The same as something on a screen. It only draws, so clicks go right through it. */
@@ -217,7 +212,7 @@ final class Look {
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
 			window(g, getX(), getY(), width, height);
-			if (side > 0) Draw.round(g, getX() + 1, getY() + 1, side, height - 2, 8, SIDE, Draw.LEFT);
+			if (side > 0) Draw.round(g, getX() + 1, getY() + 1, side, height - 2, WINDOW_ROUND, SIDE, Draw.LEFT);
 			if (bar > 0) Draw.rect(g, getX() + 1, getBottom() - bar, width - 2, 0.5f, EDGE);
 		}
 

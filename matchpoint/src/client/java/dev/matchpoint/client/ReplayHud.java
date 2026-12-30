@@ -116,10 +116,10 @@ final class ReplayHud {
 			Overlay.glass(g, x, y, w, 36, 9);
 			String title = info.rounds.isEmpty() ? "Replay" : info.rounds.get(Math.clamp(info.round, 0, info.rounds.size() - 1)), state = speed() + ", " + camera().toLowerCase(java.util.Locale.ROOT);
 			Type.STRONG.left(g, title, x + 12, y + 11, w / 2 - 16, Look.TEXT);
-			Type.BODY.right(g, state, x + w - 12, y + 11, w / 2 - 16, info.paused ? Look.GOLD : 0xFFC3CDDD);
+			Type.BODY.right(g, state, x + w - 12, y + 11, w / 2 - 16, info.paused ? Look.GOLD : 0xFFCACDD0);
 			double at = now();
 			Type.STRONG.clock(g, clock(at), x + 12, y + 28.5f, Look.TEXT);
-			Type.BODY.right(g, clock(info.length), x + w - 12, y + 25.5f, 40, 0xFFC3CDDD);
+			Type.BODY.right(g, clock(info.length), x + w - 12, y + 25.5f, 40, 0xFFCACDD0);
 			line(g, x + 44, y + 25.5f, w - 88, 4, at, 0.4f);
 			String help = MatchpointClient.OPEN.getTranslatedKeyMessage().getString() + (info.controls ? ": controls     Arrows: time and speed     Enter: pause     C: camera" : ": cameras     C: next camera");
 			Type.SMALL.mid(g, help, wide / 2f, y - 8, w, 0xB0FFFFFF);

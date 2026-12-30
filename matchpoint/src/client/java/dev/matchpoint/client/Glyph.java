@@ -1,127 +1,80 @@
 package dev.matchpoint.client;
 
-/** The icons in the mod's own letters. Made by tools/make_look.py. */
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/** The few signs that no item says better, such as the X that closes a window. Drawn dot by dot, like the rest of the game. */
 final class Glyph {
-	static final String HOUSE = "\ue0f5",
-		SWORDS = "\ue2b4",
-		SPARKLES = "\ue412",
-		TROPHY = "\ue373",
-		USERS = "\ue1a4",
-		MAP = "\ue110",
-		SETTINGS_2 = "\ue245",
-		SLIDERS_HORIZONTAL = "\ue29a",
-		CROWN = "\ue1d6",
-		SEARCH = "\ue151",
-		X = "\ue1b2",
-		CHECK = "\ue06c",
-		CHEVRON_RIGHT = "\ue06f",
-		CHEVRON_LEFT = "\ue06e",
-		CHEVRON_DOWN = "\ue06d",
-		CHEVRON_UP = "\ue070",
-		PLAY = "\ue13c",
-		PAUSE = "\ue12e",
-		SQUARE = "\ue167",
-		ROTATE_CCW = "\ue148",
-		UNDO_2 = "\ue2a1",
-		PLUS = "\ue13d",
-		MINUS = "\ue11c",
-		PENCIL = "\ue1f9",
-		TRASH_2 = "\ue18e",
-		COPY = "\ue09e",
-		CLIPBOARD_PASTE = "\ue3e8",
-		HEART = "\ue0f2",
-		STAR = "\ue176",
-		CLOCK = "\ue087",
-		TIMER = "\ue1e0",
-		EYE = "\ue0ba",
-		EYE_OFF = "\ue0bb",
-		SHIELD = "\ue158",
-		ZAP = "\ue1b4",
-		FLAME = "\ue0d2",
-		GIFT = "\ue0e1",
-		DICE_5 = "\ue28b",
-		VOTE = "\ue3ad",
-		PARTY_POPPER = "\ue343",
-		BOT = "\ue1bb",
-		BED = "\ue2c1",
-		PACKAGE = "\ue129",
-		SHIRT = "\ue1ca",
-		VOLUME_2 = "\ue1ab",
-		VOLUME_X = "\ue1ac",
-		PALETTE = "\ue1dd",
-		KEYBOARD = "\ue284",
-		BELL = "\ue059",
-		INFO = "\ue0f9",
-		LOCK = "\ue10b",
-		MEDAL = "\ue36f",
-		TARGET = "\ue180",
-		SKULL = "\ue221",
-		FLAG = "\ue0d1",
-		MAP_PIN = "\ue111",
-		REFRESH_CW = "\ue145",
-		SKIP_FORWARD = "\ue160",
-		SKIP_BACK = "\ue15f",
-		FAST_FORWARD = "\ue0bd",
-		REWIND = "\ue147",
-		CAMERA = "\ue064",
-		VIDEO = "\ue1a5",
-		BOOKMARK = "\ue060",
-		SAVE = "\ue14d",
-		SHARE_2 = "\ue156",
-		SUN = "\ue178",
-		MOON = "\ue11e",
-		CLOUD = "\ue088",
-		WAND_SPARKLES = "\ue357",
-		USER = "\ue19f",
-		MESSAGE_CIRCLE = "\ue116",
-		CHART_NO_AXES_COLUMN = "\ue068",
-		SHUFFLE = "\ue15e",
-		WIND = "\ue1b0",
-		CIRCLE_QUESTION_MARK = "\ue082",
-		ARROW_RIGHT = "\ue049",
-		ARROW_LEFT = "\ue048",
-		HAND = "\ue1d7",
-		FOOTPRINTS = "\ue3b9",
-		COINS = "\ue097",
-		GEM = "\ue242",
-		LIST = "\ue106",
-		GLOBE = "\ue0e8",
-		BAN = "\ue051",
-		BACKPACK = "\ue2c8",
-		HOURGLASS = "\ue296",
-		FILM = "\ue0d0",
-		CHEVRONS_LEFT = "\ue072",
-		USER_PLUS = "\ue1a2",
-		DOOR_OPEN = "\ue3d6",
-		LOG_OUT = "\ue10e",
-		CROSSHAIR = "\ue0ac",
-		SWORD = "\ue2b3",
-		SCROLL_TEXT = "\ue45f",
-		BADGE_CHECK = "\ue241",
-		CALENDAR = "\ue063",
-		ROCKET = "\ue286",
-		GAMEPAD_2 = "\ue0df",
-		PAW_PRINT = "\ue4f5",
-		LAYERS = "\ue529",
-		MOUSE_POINTER_CLICK = "\ue120",
-		CIRCLE = "\ue076",
-		GAUGE = "\ue1bf",
-		ACTIVITY = "\ue038",
-		TAG = "\ue17f",
-		GHOST = "\ue20e",
-		HARD_HAT = "\ue0ee",
-		IMAGE = "\ue0f6",
-		REPEAT = "\ue146",
-		TRENDING_UP = "\ue191",
-		TRENDING_DOWN = "\ue190",
-		THUMBS_UP = "\ue18a",
-		THUMBS_DOWN = "\ue189",
-		COMPASS = "\ue09b",
-		MONITOR = "\ue11d",
-		MOUSE_POINTER_2 = "\ue1c3",
-		CIRCLE_DOT = "\ue345",
-		TRIANGLE_ALERT = "\ue193";
+	static final String X = "\ue000";
+	static final String CHECK = "\ue001";
+	static final String PLUS = "\ue002";
+	static final String MINUS = "\ue003";
+	static final String CHEVRON_RIGHT = "\ue004";
+	static final String CHEVRON_LEFT = "\ue005";
+	static final String CHEVRON_DOWN = "\ue006";
+	static final String CHEVRON_UP = "\ue007";
+	static final String CHEVRONS_LEFT = "\ue008";
+	static final String ARROW_LEFT = "\ue009";
+	static final String ARROW_RIGHT = "\ue00a";
+	static final String PLAY = "\ue00b";
+	static final String PAUSE = "\ue00c";
+	static final String SQUARE = "\ue00d";
+	static final String SKIP_FORWARD = "\ue00e";
+	static final String SKIP_BACK = "\ue00f";
+	static final String FAST_FORWARD = "\ue010";
+	static final String REWIND = "\ue011";
+	static final String UNDO_2 = "\ue012";
+	static final String TRIANGLE_ALERT = "\ue013";
+	static final String PENCIL = "\ue014";
+	static final String HEART = "\ue015";
+	static final String SKULL = "\ue016";
+	static final String EYE = "\ue017";
+	static final String CROWN = "\ue018";
+	static final String LIST = "\ue019";
+
+	/** Line by line, with a # for every dot. In the same order as the ones above. */
+	private static final String[] DOTS = {
+		"#.....#|##...##|.##.##.|..###..|.##.##.|##...##|#.....#",
+		"......#|.....##|#...##.|##.##..|.###...|..#....",
+		"...#...|...#...|...#...|#######|...#...|...#...|...#...",
+		"#######",
+		"#...|##..|.##.|..##|.##.|##..|#...",
+		"...#|..##|.##.|##..|.##.|..##|...#",
+		"#.....#|##...##|.##.##.|..###..|...#...",
+		"...#...|..###..|.##.##.|##...##|#.....#",
+		"...#..#|..#..#.|.#..#..|#..#...|.#..#..|..#..#.|...#..#",
+		"..#....|.##....|#######|.##....|..#....",
+		"....#..|....##.|#######|....##.|....#..",
+		"##...|###..|####.|#####|####.|###..|##...",
+		"##.##|##.##|##.##|##.##|##.##|##.##|##.##",
+		"######|######|######|######|######|######",
+		"#...##|##..##|###.##|######|###.##|##..##|#...##",
+		"##...#|##..##|##.###|######|##.###|##..##|##...#",
+		"#...#..|##..##.|###.###|##..##.|#...#..",
+		"..#...#|.##..##|###.###|.##..##|..#...#",
+		"..#.....|.#......|######..|.#....#.|..#....#|.......#|......#.|..####..",
+		"##|##|##|##|..|##|##",
+		".....##.|....####|...###.#|..###.#.|.###.#..|###.#...|##.#....|####....",
+		".##.##.|#######|#######|.#####.|..###..|...#...",
+		".#####.|#######|#..#..#|#..#..#|###.###|.#####.|.#.#.#.",
+		"..#####..|.#.....#.|#..###..#|.#.....#.|..#####..",
+		"#..#..#|##.#.##|#######|#######|.......|#######",
+		"#.#####|.......|#.#####|.......|#.#####"
+	};
 
 	private Glyph() {
+	}
+
+	/** With its middle there. */
+	static void draw(GuiGraphicsExtractor g, String icon, float x, float y, int color) {
+		String dots = DOTS[icon.charAt(0) - 0xE000];
+		int wide = dots.indexOf('|') < 0 ? dots.length() : dots.indexOf('|'), high = (dots.length() + 1) / (wide + 1);
+		float left = Draw.snap(x - wide / 2f), top = Draw.snap(y - high / 2f);
+		for (int row = 0; row < high; row++) for (int from = 0; from < wide; from++) {
+			if (dots.charAt(row * (wide + 1) + from) != '#') continue;
+			int to = from + 1;
+			while (to < wide && dots.charAt(row * (wide + 1) + to) == '#') to++;
+			Draw.rect(g, left + from, top + row, to - from, 1, color);
+			from = to;
+		}
 	}
 }

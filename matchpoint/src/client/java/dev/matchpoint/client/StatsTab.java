@@ -30,7 +30,7 @@ final class StatsTab {
 	static String tab = YOU;
 	/** Whose stats are open. Empty for your own. */
 	static String who = "";
-	private static Stats.Sort sort = Stats.Sort.LEVEL;
+	private static Stats.Sort sort = Stats.Sort.WINS;
 	/** Only one kind of game, or empty for all of them. */
 	private static String goal = "";
 
@@ -72,10 +72,6 @@ final class StatsTab {
 		return l == null ? "Your stats" : l.name;
 	}
 
-	static String about() {
-		return tab.equals(HERE) ? "Everyone who played here" : tab.equals(WORLD) ? "Everyone who plays Matchpoint" : "Your stats from every world";
-	}
-
 	// The page
 
 	static void fill(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int columns, int column, MatchpointScreen screen) {
@@ -85,9 +81,8 @@ final class StatsTab {
 			Flat button = Flat.builder(Component.literal(to.equals(YOU) ? "My stats" : to.equals(HERE) ? "Leaderboard" : "Worldwide"), b -> {
 				tab = to;
 				who = "";
-				if (to.equals(WORLD) && sort == Stats.Sort.WEEK) sort = Stats.Sort.LEVEL;
 				screen.again();
-			}).width(third).height(22).icon(to.equals(YOU) ? Glyph.USER : to.equals(HERE) ? Glyph.TROPHY : Glyph.GLOBE).build();
+			}).width(third).height(22).icon(to.equals(YOU) ? "player_head" : to.equals(HERE) ? "nether_star" : "grass_block").build();
 			button.chosen = tab.equals(to) && (!to.equals(YOU) || who.isEmpty() || info != null && who.equals(info.me));
 			tabs.addChild(button);
 		}
@@ -104,13 +99,11 @@ final class StatsTab {
 		Stats.Line l = line(who.isEmpty() ? info.me : who);
 		boolean mine = who.isEmpty() || who.equals(info.me);
 		if (l == null || l.rounds == 0) {
-			wide.accept(new Words(full, "No stats yet. Play a round first."));
-			if (mine) challenges(wide, l, full);
+			wide.accept(new Words(full, "No rounds yet"));
 			return;
 		}
 		int place = place(l.id);
 		wide.accept(new Person(full, l, place));
-		if (mine) challenges(wide, l, full);
 		Stats.Line me = mine ? null : line(info.me);
 		if (me != null && me.rounds > 0) wide.accept(new Against(full, me, l));
 		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "Most in a row: " + l.bestRow, columnOf(full, columns)));
@@ -124,13 +117,6 @@ final class StatsTab {
 		add.accept(new Fact("clock", Stats.time(l.seconds), "played", null, columnOf(full, columns)));
 		// Someone from another leaderboard: that's all there is to know about them.
 		if (l.goals.isEmpty() && l.weapons.isEmpty() && info.players.stream().noneMatch(o -> o.id.equals(l.id))) return;
-		int gold = 0, any = 0;
-		for (Stats.Badge badge : Stats.BADGES) {
-			if (badge.tier(l) == 3) gold++;
-			if (badge.tier(l) > 0) any++;
-		}
-		wide.accept(new Still.Heading(full, "Badges: " + any + " of " + Stats.BADGES.size() + (gold > 0 ? ", " + gold + " gold" : "")));
-		for (Stats.Badge badge : Stats.BADGES) add.accept(new Medal(badge, l, columnOf(full, columns)));
 		if (!l.goals.isEmpty()) {
 			wide.accept(new Still.Heading(full, "Games"));
 			top(l.goals).forEach(e -> add.accept(new Share(goalIcon(e.getKey()), goalName(e.getKey()), e.getValue(), columnOf(full, columns))));
@@ -143,54 +129,6 @@ final class StatsTab {
 			.sorted(Comparator.comparingInt(o -> -(l.took.getOrDefault(o.id, 0) + o.took.getOrDefault(l.id, 0)))).limit(12).toList();
 		if (!rivals.isEmpty()) wide.accept(new Still.Heading(full, "Rivals"));
 		for (Stats.Line o : rivals) add.accept(new Rival(o, l.took.getOrDefault(o.id, 0), o.took.getOrDefault(l.id, 0), columnOf(full, columns), () -> show(o.id, screen)));
-	}
-
-	/** Today's three, the same for everyone. */
-	private static void challenges(Consumer<LayoutElement> wide, Stats.Line l, int full) {
-		if (info.today.isEmpty()) return;
-		int left = info.minutes;
-		wide.accept(new Still.Heading(full, "Today's challenges   " + (left >= 60 ? left / 60 + "h" : left + " min") + " left"));
-		LinearLayout line = LinearLayout.horizontal().spacing(GAP);
-		int[] now = l != null && l.day == info.day && l.daily != null && l.daily.length == 3 ? l.daily : new int[3];
-		for (int i = 0; i < Math.min(3, info.today.size()); i++) line.addChild(new Challenge(info.today.get(i), now[i], i < 2 ? third(full) : full - (third(full) + GAP) * 2));
-		wide.accept(line);
-		wide.accept(new Still.Gap(full, 2));
-	}
-
-	/** One small thing to go for today, with a bar that fills up. */
-	private static final class Challenge extends Piece {
-		private final dev.matchpoint.Daily.Shown what;
-		private final int now;
-
-		Challenge(dev.matchpoint.Daily.Shown what, int now, int width) {
-			super(width, 50, Component.literal(what.text + ", " + now + " of " + what.amount));
-			this.what = what;
-			this.now = now;
-			tip("+" + dev.matchpoint.Daily.EACH + " points");
-		}
-
-		@Override
-		boolean takes(int button) {
-			return false;
-		}
-
-		@Override
-		void press(int button) {
-		}
-
-		@Override
-		void paint(GuiGraphicsExtractor g, float over) {
-			boolean done = now >= what.amount;
-			Draw.round(g, getX(), getY(), width, height, 7, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.GOOD, done ? 0.16f : 0));
-			Draw.round(g, getX() + 6, getY() + 7, 22, 22, 6, Look.mix(Look.DEEP, done ? Look.GOOD : Look.GOLD, 0.16f));
-			Look.item(g, Look.picture(what.icon), getX() + 9, getY() + 10, 1);
-			var lines = Type.STRONG.lines(what.text, width - 40);
-			for (int i = 0; i < Math.min(2, lines.size()); i++) Type.STRONG.at(g, lines.get(i), getX() + 34, getY() + (lines.size() == 1 ? 21 : 15.5f) + i * 11, Look.TEXT);
-			String count = done ? "Done" : now + "/" + what.amount;
-			float wide = Type.SMALL.width(count);
-			bar(g, getX() + 8, getY() + 38, width - 24 - wide, now / (double) what.amount, done ? Look.GOOD : Look.GOLD);
-			Type.SMALL.right(g, count, getRight() - 8, getY() + 40, wide + 2, done ? Look.GOOD : Look.QUIET);
-		}
 	}
 
 	private static int third(int full) {
@@ -206,7 +144,7 @@ final class StatsTab {
 	}
 
 	private static int place(String id) {
-		List<Stats.Line> all = Stats.sorted(info.players, Stats.Sort.LEVEL);
+		List<Stats.Line> all = Stats.sorted(info.players, Stats.Sort.WINS);
 		for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(id)) return i + 1;
 		return 0;
 	}
@@ -229,12 +167,11 @@ final class StatsTab {
 	private static void board(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int column, MatchpointScreen screen) {
 		boolean world = tab.equals(WORLD);
 		if (world && info.canReturn) {
-			wide.accept(new Words(full, "The worldwide leaderboard is off." + (MatchpointClient.state.allowed ? " Type /mp leaderboard on to turn it back on." : "")));
+			wide.accept(new Words(full, "The worldwide leaderboard is off." + (MatchpointClient.state.allowed ? " /mp leaderboard on turns it on." : "")));
 			return;
 		}
 		if (world && !info.online) {
 			wide.accept(new Words(full, "There's no worldwide leaderboard yet."));
-			if (MatchpointClient.state.allowed) wide.accept(new Words(full, "To set one up for free, follow the steps in the leaderboard folder on the mod's page."));
 			return;
 		}
 		List<String> goals = new ArrayList<>(List.of(""));
@@ -242,19 +179,19 @@ final class StatsTab {
 		int half = (full - GAP) / 2;
 		LinearLayout choose = LinearLayout.horizontal().spacing(GAP);
 		Cell.Pick games = new Cell.Pick("Games", goal.isEmpty() ? "compass" : goalIcon(goal), half, goal.isEmpty() ? "All of them" : goalName(goal), !goal.isEmpty(),
-			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Which games?", goals, goal, g -> g.isEmpty() ? "All of them" : goalName(g), g -> g.isEmpty() ? "All games" : Settings.Goal.valueOf(g).help, g -> {
+			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Which games?", goals, goal, g -> g.isEmpty() ? "All of them" : goalName(g), g -> "", g -> {
 				goal = g;
 				ask();
 			})), () -> {
 				goal = "";
 				screen.again();
 			});
-		Cell.Pick best = new Cell.Pick("Best by", "hopper", half, goal.isEmpty() ? sort.label : "Wins", goal.isEmpty() && sort != Stats.Sort.LEVEL,
-			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Sort by", Stats.Sort.all(tab.equals(WORLD)), sort, s -> s.label, s -> s == Stats.Sort.RATE || s == Stats.Sort.RATIO ? "Only players with 5 or more rounds" : "", s -> {
+		Cell.Pick best = new Cell.Pick("Best by", "hopper", half, goal.isEmpty() ? sort.label : "Wins", goal.isEmpty() && sort != Stats.Sort.WINS,
+			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Sort by", List.of(Stats.Sort.values()), sort, s -> s.label, s -> s == Stats.Sort.RATE || s == Stats.Sort.RATIO ? "Needs 5 rounds or more" : "", s -> {
 				sort = s;
 				ask();
 			})), () -> {
-				sort = Stats.Sort.LEVEL;
+				sort = Stats.Sort.WINS;
 				screen.again();
 			});
 		best.active = goal.isEmpty();
@@ -264,7 +201,7 @@ final class StatsTab {
 		List<Stats.Line> lines = world ? info.world == null ? List.of() : info.world.players : goal.isEmpty() ? Stats.sorted(info.players, sort)
 			: info.players.stream().filter(l -> l.goals.containsKey(goal)).sorted(Comparator.comparingInt((Stats.Line l) -> -l.goals.get(goal).wins).thenComparingInt(l -> -l.goals.get(goal).kills)).toList();
 		if (world && info.world != null && info.world.problem != null) wide.accept(new Words(full, info.world.problem));
-		if (lines.isEmpty()) wide.accept(new Words(full, world && (info.world == null || info.world.problem == null) ? "Loading..." : world ? "" : goal.isEmpty() ? "Nobody has played a round yet." : "Nobody has played this yet."));
+		if (lines.isEmpty()) wide.accept(new Words(full, world && (info.world == null || info.world.problem == null) ? "Loading..." : world ? "" : goal.isEmpty() ? "No rounds yet" : "No rounds of this yet"));
 		else {
 			// The best in the middle, with the next two beside them.
 			LinearLayout podium = LinearLayout.horizontal().spacing(GAP);
@@ -280,11 +217,11 @@ final class StatsTab {
 				Stats.Line l = lines.get(i);
 				wide.accept(new Row(full, i + 1, l, value(l), l.id.equals(info.me), () -> show(l.id, screen)));
 			}
-			if (world && info.world.total > lines.size()) wide.accept(new Words(full, "And " + number(info.world.total - lines.size()) + " more players."));
+			if (world && info.world.total > lines.size()) wide.accept(new Words(full, number(info.world.total - lines.size()) + " more players"));
 		}
 		if (!world) return;
 		wide.accept(new Still.Heading(full, "Settings"));
-		add.accept(new Cell.Switch("Show me on it", "name_tag", column, !info.hidden, true, on -> MatchpointClient.send("stats", on ? "show" : "hide")).tip("Everyone can see your name and scores"));
+		add.accept(new Cell.Switch("Show me on it", "name_tag", column, !info.hidden, true, on -> MatchpointClient.send("stats", on ? "show" : "hide")).tip("Your name and scores"));
 		if (MatchpointClient.state.allowed) add.accept(new Cell.Switch("Games here count", "ender_eye", column, info.shares, true, on -> MatchpointClient.send("stats", on ? "share" : "alone")).tip("On the worldwide leaderboard"));
 		if (info.waiting > 0) wide.accept(new Words(full, info.waiting + (info.waiting == 1 ? " round is" : " rounds are") + " still being sent."));
 	}
@@ -332,13 +269,13 @@ final class StatsTab {
 
 	/** It fills up the first time it's seen. */
 	private static void bar(GuiGraphicsExtractor g, float x, float y, float width, double done, int color) {
-		Draw.round(g, x, y, width, 4, 2, 0xFF2B364C);
+		Draw.round(g, x, y, width, 4, 2, 0xFF34363B);
 		float full = width * (float) Math.clamp(done, 0, 1);
 		if (full > 0.5f) Draw.round(g, x, y, Math.max(4, full), 4, 2, color);
 	}
 
 	private static void card(GuiGraphicsExtractor g, AbstractWidget of, float over, int tone, float strength) {
-		Draw.round(g, of.getX(), of.getY(), of.getWidth(), of.getHeight(), 7, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), tone, strength));
+		Draw.round(g, of.getX(), of.getY(), of.getWidth(), of.getHeight(), Look.ROUND, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), tone, strength));
 	}
 
 	/** A few quiet words, on as many lines as they need. */
@@ -368,35 +305,27 @@ final class StatsTab {
 		return seenSince;
 	}
 
-	/** Who it is: their head, level and how the last rounds went. */
+	/** Who it is: their head, and how the last rounds went. */
 	private static final class Person extends Still {
 		private final Stats.Line l;
 		private final int place;
 
 		Person(int width, Stats.Line l, int place) {
-			super(width, 70, Component.literal(l.name + ", level " + l.level() + ", " + l.title()));
+			super(width, 54, Component.literal(l.name));
 			this.l = l;
 			this.place = place;
 		}
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			int accent = Look.accent();
-			card(g, this, 0, accent, 0.10f);
-			Draw.only(g, getX(), getY(), width, height);
-			Draw.glow(g, getX() + 36, getY() + 30, 120, 80, Look.fade(accent, 0.28f));
-			g.disableScissor();
-			Draw.cut(g, getX(), getY(), width, height, 7, Look.WINDOW, Draw.LEFT);
-			Look.item(g, Look.head(l.id), getX() + 13, getY() + 11, 3);
-			float x = getX() + 76, end = getRight() - 14;
+			card(g, this, 0, 0, 0);
+			Look.item(g, Look.head(l.id), getX() + 9, getY() + 7, 2.5f);
+			float x = getX() + 60, end = getRight() - 14, middle = getY() + height / 2f;
 			String text = place > 0 ? "Number " + place + " here" : "";
-			Type.HEAD.at(g, Type.HEAD.cut(l.name, end - x - Type.STRONG.width(text) - 10), x, getY() + 25, Look.TEXT);
-			Type.STRONG.right(g, text, end, getY() + 19, 120, medal(place));
-			int level = l.level();
-			Type.STRONG.at(g, "Level " + level + ", " + l.title(), x, getY() + 39, Look.GOLD);
-			bar(g, x, getY() + 45, end - x, l.toNext() * Motion.out(Motion.since(first(l), 0.8)), accent);
-			Type.SMALL.at(g, number(Stats.needed(level + 1) - l.xp) + " points to level " + (level + 1), x, getY() + 60, Look.QUIET);
-			for (int i = 0; i < l.form.length(); i++) Draw.circle(g, end - (l.form.length() - 1 - i) * 8 - 3, getY() + 36, 2.5f, l.form.charAt(i) == 'W' ? Look.GOOD : 0xFF46556F);
+			float side = Math.max(Type.STRONG.width(text), l.form.length() * 8);
+			Type.HEAD.left(g, l.name, x, middle, end - x - side - 10, Look.TEXT);
+			Type.STRONG.right(g, text, end, middle - (l.form.isEmpty() ? 0 : 7), 120, medal(place));
+			for (int i = 0; i < l.form.length(); i++) Draw.rect(g, end - (l.form.length() - i) * 8 + 2, middle + 5, 6, 6, l.form.charAt(i) == 'W' ? Look.GOOD : 0xFF51555A);
 		}
 	}
 
@@ -457,50 +386,11 @@ final class StatsTab {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			card(g, this, over, 0, 0);
-			Draw.round(g, getX() + 7, getY() + 7, 22, 22, 6, Look.DEEP);
+			Draw.round(g, getX() + 7, getY() + 7, 22, 22, Look.ROUND, Look.DEEP);
 			Look.item(g, icon, getX() + 10, getY() + 10, 1);
 			Type big = Type.HEAD.width(value) <= width - 44 ? Type.HEAD : Type.TITLE;
 			big.at(g, big.cut(value, width - 42), getX() + 36, getY() + 18.5f, Look.TEXT);
 			Type.SMALL.at(g, Type.SMALL.cut(label, width - 42), getX() + 36, getY() + 30, Look.QUIET);
-		}
-	}
-
-	private static final class Medal extends Piece {
-		private final ItemStack icon;
-		private final int tier;
-		private final double done;
-
-		Medal(Stats.Badge badge, Stats.Line l, int width) {
-			super(width, 32, Component.literal(badge.name() + ": " + Stats.tierName(badge.tier(l))));
-			icon = Look.picture(badge.icon());
-			tier = badge.tier(l);
-			int now = badge.now(l), next = badge.next(l);
-			done = tier == 3 ? 1 : now / (double) next;
-			name = badge.name();
-			tip(tier == 3 ? badge.text(badge.gold()) : badge.text(next) + ": " + number(now) + " of " + number(next));
-		}
-
-		private final String name;
-
-		@Override
-		void press(int button) {
-		}
-
-		@Override
-		boolean takes(int button) {
-			return false;
-		}
-
-		@Override
-		void paint(GuiGraphicsExtractor g, float over) {
-			int color = tier == 0 ? Look.FAINT : medal(4 - tier);
-			card(g, this, over * 0.7f, color, tier == 0 ? 0 : 0.10f);
-			Draw.round(g, getX() + 5, getY() + 5, 22, 22, 11, Look.mix(Look.DEEP, color, tier == 0 ? 0 : 0.3f));
-			if (tier > 0) Draw.ring(g, getX() + 5, getY() + 5, 22, 22, 11, color);
-			Look.item(g, icon, getX() + 8, getY() + 8, 1);
-			if (tier == 0) Draw.circle(g, getX() + 16, getY() + 16, 11, 0xA0131823);
-			Type.STRONG.at(g, Type.STRONG.cut(name, width - 42), getX() + 33, getY() + 14, tier == 0 ? Look.QUIET : color);
-			bar(g, getX() + 33, getY() + 20, width - 42, done, color);
 		}
 	}
 
@@ -607,8 +497,7 @@ final class StatsTab {
 		void paint(GuiGraphicsExtractor g, float over) {
 			int color = medal(place);
 			float t = Motion.out(Motion.since(podium() + (3 - place) * 0.12, 0.4)), step = (place == 1 ? 38 : place == 2 ? 26 : 17) * t, floor = getBottom(), top = floor - step, mid = getX() + width / 2f;
-			if (place == 1) Draw.glow(g, mid, top - 26, width * 0.6f, 50, Look.fade(Look.GOLD, 0.2f * t));
-			Draw.round(g, getX(), top, width, step, 7, Look.mix(Look.WINDOW, color, 0.17f + over * 0.12f), Draw.TOP);
+			Draw.round(g, getX(), top, width, step, Look.ROUND, Look.mix(Look.WINDOW, color, 0.17f + over * 0.12f), Draw.TOP);
 			if (step > 12) (place == 1 ? Type.HEAD : Type.TITLE).mid(g, String.valueOf(place), mid, top + step / 2, width, color);
 			Look.item(g, Look.head(l.id), mid - 17, top - 60 - over * 2, 2.1f);
 			Type.STRONG.mid(g, l.name, mid, top - 19, width - 6, l.id.equals(info.me) ? Look.GOOD : Look.TEXT);
@@ -645,7 +534,7 @@ final class StatsTab {
 			Look.face(g, l.id, getX() + 30, getY() + 4, 16);
 			Type.STRONG.right(g, value, getRight() - 10, middle, width / 2f, Look.accent());
 			Type.STRONG.left(g, l.name, x, middle, end - x - 6, own ? Look.GOOD : Look.TEXT);
-			String more = "Level " + l.level() + " " + l.title() + ", " + l.wins + (l.wins == 1 ? " win" : " wins") + ", " + l.kills + (l.kills == 1 ? " kill" : " kills");
+			String more = l.wins + (l.wins == 1 ? " win" : " wins") + ", " + l.kills + (l.kills == 1 ? " kill" : " kills");
 			float from = x + Math.max(96, Type.STRONG.width(l.name) + 12);
 			if (from + Type.SMALL.width(more) < end - 10) Type.SMALL.left(g, more, from, middle, end - from, Look.FAINT);
 		}

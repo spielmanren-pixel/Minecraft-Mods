@@ -100,7 +100,6 @@ public final class Hints {
 			"goldenHearts", "They don't heal back",
 			"rejoinSeconds", "When someone's connection drops",
 			"teamChatDefault", "Start with ! to talk to everyone",
-			"teamTitles", "Such as the Red Rascals",
 			"fairTeams", "Spreads the best players out",
 			"newTeams", "Off: the same teams all match",
 			"useHandicaps", "More or fewer hearts for one player",
@@ -208,9 +207,7 @@ public final class Hints {
 			Prefs.Pref.HEARTBEAT, "At 3 hearts",
 			Prefs.Pref.REFILL, "More of the same, from your bag",
 			Prefs.Pref.SUMMARY, "Off: one click in chat",
-			Prefs.Pref.TITLES, "The countdown always shows",
-			Prefs.Pref.KILL, "What everyone sees when you get someone",
-			Prefs.Pref.WIN, "What everyone sees when you win");
+			Prefs.Pref.TITLES, "The countdown always shows");
 
 		powers(
 			"watch", "Through their eyes",

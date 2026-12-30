@@ -22,10 +22,10 @@ final class Tour {
 	}
 
 	private static final List<Step> STEPS = List.of(
-		new Step("Pick a game", "Click one that sounds fun.", Glyph.GAMEPAD_2),
-		new Step("Change it", "Click anything to change it.", Glyph.SLIDERS_HORIZONTAL),
-		new Step("Save it", "Next time it's one click away.", Glyph.BOOKMARK),
-		new Step("Press Go!", "Friends don't need the mod. Your world resets after the game.", Glyph.PLAY));
+		new Step("Pick a game", "", "diamond_sword"),
+		new Step("Change something", "", "comparator"),
+		new Step("Save it", "", "writable_book"),
+		new Step("Press Go!", "Your world goes back to normal afterwards.", Glyph.PLAY));
 
 	/** From 0 to 3, or -1 when nobody is being shown around. */
 	private static int step = -1;
@@ -35,7 +35,7 @@ final class Tour {
 	}
 
 	private static final List<Spark> SPARKS = new ArrayList<>();
-	private static final int[] COLORS = {Look.GOLD, Look.GOOD, Look.PINK, Look.accent(), 0xFFFFFFFF};
+	private static final int[] COLORS = {Look.GOLD, Look.GOOD, 0xFF55A5DF, 0xFFD07FD6, 0xFFFFFFFF};
 	private static final Random RANDOM = new Random();
 
 	private Tour() {
@@ -163,31 +163,31 @@ final class Tour {
 			// It breathes, and wobbles when someone clicks next to it.
 			float breath = Motion.wave(1.6), wobble = Math.max(0, 1 - (now - bumped) / 350f), grow = 3 + breath * 1.5f + wobble * 5, in = Motion.out((now - since) / 260f);
 			float x0 = LEFT.to(on[0]) - grow, y0 = TOP.to(on[1]) - grow, x1 = RIGHT.to(on[2]) + grow, y1 = BOTTOM.to(on[3]) + grow;
-			int dark = 0xC805070C, edge = Look.mix(Look.accent(), 0xFFFFFFFF, wobble > 0 ? wobble : breath * 0.4f);
+			int dark = 0xC8070708, edge = Look.mix(Look.accent(), 0xFFFFFFFF, wobble > 0 ? wobble : breath * 0.4f);
 			Draw.rect(g, 0, 0, width, y0, dark);
 			Draw.rect(g, 0, y1, width, height - y1, dark);
 			Draw.rect(g, 0, y0, x0, y1 - y0, dark);
 			Draw.rect(g, x1, y0, width - x1, y1 - y0, dark);
-			Draw.cut(g, x0, y0, x1 - x0, y1 - y0, 7, dark, Draw.ALL);
-			Draw.ring(g, x0, y0, x1 - x0, y1 - y0, 7, 3, edge);
+			Draw.cut(g, x0, y0, x1 - x0, y1 - y0, Look.ROUND, dark, Draw.ALL);
+			Draw.ring(g, x0, y0, x1 - x0, y1 - y0, Look.ROUND, 3, edge);
 
 			Step s = STEPS.get(step);
 			float x = X.to(cardX), y = Y.to(cardY), whole = Draw.alpha;
 			Draw.shadow(g, x, y + 4, CARD, HIGH, 18, 0xC0000000);
-			Draw.round(g, x, y, CARD, HIGH, 10, Look.mix(Look.CARD_OVER, Look.accent(), 0.14f));
-			Draw.ring(g, x, y, CARD, HIGH, 10, Look.fade(Look.accent(), 0.7f));
-			Draw.round(g, x + 10, y + 10, 36, 36, 10, Look.accent());
-			Type.HEAD.icon(g, s.icon, x + 28, y + 28 - breath * 1.5f, 0xFF0B1420);
+			Draw.round(g, x, y, CARD, HIGH, Look.ROUND, Look.mix(Look.CARD_OVER, Look.accent(), 0.14f));
+			Draw.ring(g, x, y, CARD, HIGH, Look.ROUND, Look.fade(Look.accent(), 0.7f));
+			Draw.round(g, x + 10, y + 10, 36, 36, Look.ROUND, Look.accent());
+			Type.icon(g, s.icon, x + 28, y + 28 - breath * 1.5f, 0xFF0B1420);
 			Draw.alpha = whole * in;
-			Type.TITLE.at(g, s.title, x + 56 + (1 - in) * 8, y + 21, Look.TEXT);
+			Type.TITLE.at(g, s.title, x + 56 + (1 - in) * 8, y + (s.line.isEmpty() ? 29 : 21), Look.TEXT);
 			List<FormattedCharSequence> lines = Type.BODY.lines(s.line, CARD - 68);
-			for (int i = 0; i < Math.min(2, lines.size()); i++) Type.BODY.at(g, lines.get(i), x + 56 + (1 - in) * 8, y + 34 + i * 11, 0xFFC4D0E0);
+			for (int i = 0; i < Math.min(2, lines.size()); i++) Type.BODY.at(g, lines.get(i), x + 56 + (1 - in) * 8, y + 34 + i * 11, 0xFFCCCFD3);
 			Draw.alpha = whole;
 			// How far along it is.
 			float dot = x + 56;
 			for (int i = 0; i < STEPS.size(); i++) {
 				float wide = i == step ? 14 : 5;
-				Draw.round(g, dot, y + HIGH - 9, wide, 3, 1.5f, i < step ? Look.GOOD : i == step ? Look.accent() : 0xFF46536A);
+				Draw.round(g, dot, y + HIGH - 9, wide, 3, 1.5f, i < step ? Look.GOOD : i == step ? Look.accent() : 0xFF505358);
 				dot += wide + 3;
 			}
 			Type.SMALL.at(g, "Skip", x + CARD - 28, y + 15, onSkip(g.mouseX(), g.mouseY()) ? Look.TEXT : Look.QUIET);

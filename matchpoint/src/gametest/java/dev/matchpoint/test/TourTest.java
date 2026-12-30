@@ -45,33 +45,12 @@ public class TourTest implements FabricClientGameTest {
 		}
 	}
 
-	/** Someone who only comes to play. */
+	/** Someone who only comes to play isn't shown anything. */
 	private static void visitor(ClientGameTestContext context, TestServerContext server) {
 		server.runOnServer(s -> join(s, "Friend1"));
 		Friend one = server.computeOnServer(s -> new Friend(s, "Friend1"));
 		context.waitTicks(100);
-		server.runOnServer(s -> {
-			one.look();
-			check(one.hasMenu() && one.title().startsWith("1/3"), "Someone new gets to pick how their wins look");
-			check(!one.shows("Done"), "There's nothing to skip past before they tried one");
-			one.click("Hearts");
-			check(Peek.pref(friend(s, "Friend1"), "WIN").equals("Hearts") && one.shows("Done"), "One click tries one, and it's theirs");
-			one.click("Done");
-			check(one.title().startsWith("2/3"), "Then their kills");
-			one.click("Snow");
-			one.click("Done");
-			check(one.title().startsWith("3/3") && one.shows("Sumo"), "Then what they'd like to play");
-			one.click("Sumo");
-			check(friend(s, "Friend1").containerMenu == friend(s, "Friend1").inventoryMenu && Peek.pref(friend(s, "Friend1"), "KILL").equals("Snow"), "And that's it");
-			check(Peek.wanted(Settings.Goal.SUMO).equals("Friend1 wants this"), "Whoever sets up the games sees what they'd like to play");
-			check(one.chat.stream().anyMatch(m -> m.contains("You're all set")), "They hear the few things worth knowing");
-			check(!Peek.newcomer(friend(s, "Friend1")), "It never comes back");
-			one.visit("me");
-			one.click("Suggest a game");
-			one.click("Bed Wars");
-			check(Peek.wanted(Settings.Goal.SUMO).isEmpty() && Peek.wanted(Settings.Goal.BEDWARS).contains("Friend1"), "They can say something else any time");
-			friend(s, "Friend1").closeContainer();
-		});
+		server.runOnServer(s -> check(!one.look().hasMenu(), "Nothing pops up for whoever only plays along"));
 	}
 
 	/** The panel, one click after another. */
@@ -81,21 +60,21 @@ public class TourTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		context.takeScreenshot("tour-1");
 		check(shows(context, "The tutorial is on") && Saving.tour() == 0, "The first time, the panel shows how it works");
-		click(context, "Game Night...");
+		click(context, "Stats");
 		context.waitTicks(3);
-		check(shows(context, "The tutorial is on") && shows(context, "Game Night..."), "Only what's lit up can be clicked");
+		check(shows(context, "The tutorial is on") && shows(context, "Last one standing"), "Only what's lit up can be clicked");
 		click(context, "Last one standing");
 		context.waitTicks(10);
 		context.takeScreenshot("tour-2");
 		check(Saving.tour() == 1 && shows(context, "Lives: 1"), "One click picks a game");
-		click(context, "Save as a preset...");
+		click(context, "Save this game");
 		context.waitTicks(3);
 		check(Saving.tour() == 1 && shows(context, "Lives: 1"), "One thing at a time");
 		click(context, "Lives: 1");
 		context.waitTicks(10);
 		context.takeScreenshot("tour-3");
 		check(Saving.tour() == 2 && Saving.settings().lives > 1, "Changing anything goes on to the next one: step " + Saving.tour() + ", " + Saving.settings().lives + " lives");
-		click(context, "Save as a preset...");
+		click(context, "Save this game");
 		context.waitTicks(5);
 		context.takeScreenshot("tour-3-name");
 		click(context, "Save");

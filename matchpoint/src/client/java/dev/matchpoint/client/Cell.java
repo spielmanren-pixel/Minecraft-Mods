@@ -45,10 +45,10 @@ abstract class Cell extends Piece {
 	}
 
 	void frame(GuiGraphicsExtractor g, float over) {
-		Draw.round(g, getX(), getY(), width, height, 5, active ? Look.mix(Look.CARD, Look.CARD_OVER, over) : Look.fade(Look.CARD, 0x90));
-		if (over > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(Look.EDGE_OVER, over * 0.8f));
+		Draw.round(g, getX(), getY(), width, height, Look.ROUND, active ? Look.mix(Look.CARD, Look.CARD_OVER, over) : Look.fade(Look.CARD, 0x90));
+		if (over > 0) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, Look.fade(Look.EDGE_OVER, over * 0.8f));
 		if (icon == null) return;
-		Draw.round(g, getX() + 5, getY() + 5, 20, 20, 5, Look.mix(Look.DEEP, Look.WINDOW, over * 0.5f));
+		Draw.round(g, getX() + 5, getY() + 5, 20, 20, Look.ROUND, Look.mix(Look.DEEP, Look.WINDOW, over * 0.5f));
 		Look.item(g, icon, getX() + 7, getY() + 7, 1);
 	}
 
@@ -102,7 +102,7 @@ abstract class Cell extends Piece {
 			float at = slid.to(on ? 1 : 0);
 			pill(g, getRight() - 32, getY() + height / 2f - 6.5f, at, over, active);
 			List<net.minecraft.util.FormattedCharSequence> lines = Type.STRONG.lines(label, getRight() - 38 - left());
-			int color = active ? Look.mix(0xFFC9D2E0, Look.TEXT, Math.max(at, over)) : Look.QUIET;
+			int color = active ? Look.mix(0xFFD0D2D5, Look.TEXT, Math.max(at, over)) : Look.QUIET;
 			if (lines.size() == 1) Type.STRONG.at(g, lines.getFirst(), left(), getY() + height / 2f + Type.STRONG.caps() / 2, color);
 			else for (int i = 0; i < 2; i++) Type.STRONG.at(g, lines.get(i), left(), getY() + 13 + i * 10, color);
 		}
@@ -110,9 +110,9 @@ abstract class Cell extends Piece {
 		/** The switch itself. Its knob gets wider on its way, like something that's really pushed. */
 		static void pill(GuiGraphicsExtractor g, float x, float y, float at, float over, boolean active) {
 			int full = active ? Look.accent() : Look.mix(Look.CARD, Look.accent(), 0.4f);
-			Draw.round(g, x, y, 24, 13, 6.5f, Look.mix(Look.mix(0xFF343F55, 0xFF445270, over), full, at));
+			Draw.round(g, x, y, 24, 13, 6.5f, Look.mix(Look.mix(0xFF3D3F44, 0xFF4F5259, over), full, at));
 			float stretch = 4 * (0.25f - (at - 0.5f) * (at - 0.5f)) * 4, wide = 9 + stretch;
-			Draw.round(g, x + 2 + at * (24 - 4 - wide), y + 2, wide, 9, 4.5f, active ? 0xFFFFFFFF : 0xFF97A3B8);
+			Draw.round(g, x + 2 + at * (24 - 4 - wide), y + 2, wide, 9, 4.5f, active ? 0xFFFFFFFF : 0xFFA0A3A7);
 		}
 	}
 
@@ -179,11 +179,11 @@ abstract class Cell extends Piece {
 			}
 			Type.STRONG.at(g, Type.STRONG.cut(value(), room), x + way * 9 * (1 - t), getY() + 23, shade);
 			Draw.alpha = whole;
-			Type.BODY.icon(g, Glyph.CHEVRON_RIGHT, getRight() - 10 + over, getY() + height / 2f, Look.mix(Look.FAINT, Look.TEXT, over));
+			Type.icon(g, Glyph.CHEVRON_RIGHT, getRight() - 10 + over, getY() + height / 2f, Look.mix(Look.FAINT, Look.TEXT, over));
 			// One dot for every choice, so it's clear how many there are.
 			if (n > 8 || n < 2) return;
 			float dx = x + 0.5f, y = getY() + height - 3.5f, here = dot.to(values.indexOf(now));
-			for (int i = 0; i < n; i++) Draw.rect(g, dx + i * 5, y, 3.5f, 1, 0xFF344056);
+			for (int i = 0; i < n; i++) Draw.rect(g, dx + i * 5, y, 3.5f, 1, 0xFF3D4045);
 			Draw.rect(g, dx + here * 5, y, 3.5f, 1, active ? Look.accent() : Look.FAINT);
 		}
 	}
@@ -217,7 +217,7 @@ abstract class Cell extends Piece {
 		void paint(GuiGraphicsExtractor g, float over) {
 			frame(g, over);
 			words(g, value, getRight() - left() - 20);
-			Type.BODY.icon(g, Glyph.LAYERS, getRight() - 11, getY() + height / 2f, Look.mix(Look.FAINT, Look.TEXT, over));
+			Type.icon(g, Glyph.CHEVRON_RIGHT, getRight() - 11, getY() + height / 2f, Look.mix(Look.FAINT, Look.TEXT, over));
 		}
 	}
 }

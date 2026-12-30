@@ -124,7 +124,7 @@ public class Settings {
 		MYSTERY(Kind.SECRETS, "Murder mystery", "One of you is secretly the murderer. Collect gold for a bow and work out who it is.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
 		SIEGE(Kind.TOGETHER, "Monster siege", "All of you against waves of monsters. Survive them all.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
 		BOSS(Kind.TOGETHER, "Boss battle", "All of you against one giant boss. It gets angrier as it loses health.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
-		RANDOM(Kind.ANY, "Surprise me", "A different game every round.", null, 5, Rule.LIVES);
+		RANDOM(Kind.ANY, "Random game", "A different game every round.", null, 5, Rule.LIVES);
 
 		/** What the list of goals is grouped by. */
 		public enum Kind {
@@ -576,7 +576,7 @@ public class Settings {
 
 	/** Who you fight in a boss battle. */
 	public enum BossKind implements Named {
-		RANDOM("Surprise me", null),
+		RANDOM("Random", null),
 		COLOSSUS("The Colossus", "A giant of iron. Slow, but its slams shake the ground."),
 		BROODMOTHER("The Broodmother", "A giant spider that leaps far and calls her young."),
 		WARLORD("The Warlord", "A huge brute that charges at you and brings guards."),
@@ -1136,8 +1136,6 @@ public class Settings {
 	public boolean showWatchers = true;
 	/** A small stone with last words where someone went down. */
 	public boolean gravestones = true;
-	/** Whoever watches can cheer, or throw tomatoes that do nothing. */
-	public boolean cheers = true;
 	/** Every swing throws a harmless snowball in the break between two rounds. */
 	public boolean breakSnow = true;
 	/** What someone picks while gathering goes to someone else. */
@@ -1168,7 +1166,6 @@ public class Settings {
 	public boolean botsMakeRoom = true;
 	/** All of the people on one team, all of the bots on the other. */
 	public boolean botsTogether = false;
-	public boolean botChat = true;
 	public int graceSeconds = 0;
 	public int hearts = 10;
 	public int borderMinutes = 0;
@@ -1231,12 +1228,9 @@ public class Settings {
 	public boolean hitInfo = true;
 	public boolean hitSound = true;
 	public boolean watcherNightVision = true;
-	public boolean explainGoal = true;
 	public boolean bigMoments = true;
 	/** The last blow of a round in slow motion. */
 	public boolean slowFinish = true;
-	/** Everything in the wardrobe is there for everyone, whatever their level. */
-	public boolean allLooks;
 	/** Fire at the feet of whoever is on a streak. */
 	public boolean streakFlames = true;
 	public boolean safeTimer = true;
@@ -1250,7 +1244,6 @@ public class Settings {
 	public boolean headsUp = true;
 	public boolean pointTheWay = true;
 	public boolean autoArmor = true;
-	public boolean tips = true;
 	public boolean naturalRegen = true;
 	public boolean hunger = true;
 	public boolean fallDamage = true;
@@ -1304,10 +1297,8 @@ public class Settings {
 	public List<Recap.Part> matchParts = new ArrayList<>(Recap.MATCH);
 	/** The numbers in everyone's line, in this order. */
 	public List<Recap.Column> summaryColumns = new ArrayList<>(Recap.COLUMNS);
-	/** The most awards there are, whether some of them are jokes, and whether everyone gets one. */
+	/** The most awards there are. */
 	public int summaryAwards = 6;
-	public boolean sillyAwards = true;
-	public boolean awardForAll = true;
 	/** How everyone did, in chat too. */
 	public boolean resultsInChat = true;
 	/** Which of someone's own presets these settings came from, or nothing. */
@@ -1354,8 +1345,6 @@ public class Settings {
 	public boolean bedDragons = true;
 	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
 	public boolean fairTeams = false;
-	/** Teams have names, such as the Red Rascals, and can choose their own. */
-	public boolean teamTitles = true;
 	/** Everyone can say which team they want to be on. */
 	public boolean pickTeams = true;
 
@@ -1525,7 +1514,7 @@ public class Settings {
 	/** Whether the summaries come and look the same with these. */
 	public boolean sameSummaries(Settings s) {
 		return roundSummary == s.roundSummary && matchSummary == s.matchSummary && summarySeconds == s.summarySeconds && roundParts.equals(s.roundParts) && matchParts.equals(s.matchParts) && summaryColumns.equals(s.summaryColumns)
-			&& summaryAwards == s.summaryAwards && sillyAwards == s.sillyAwards && awardForAll == s.awardForAll;
+			&& summaryAwards == s.summaryAwards;
 	}
 
 	/** Takes over how the summaries look. */
@@ -1537,8 +1526,6 @@ public class Settings {
 		matchParts = s.matchParts;
 		summaryColumns = s.summaryColumns;
 		summaryAwards = s.summaryAwards;
-		sillyAwards = s.sillyAwards;
-		awardForAll = s.awardForAll;
 		resultsInChat = s.resultsInChat;
 	}
 
@@ -1548,7 +1535,6 @@ public class Settings {
 		bots = s.bots;
 		botSkill = s.botSkill;
 		botsMakeRoom = s.botsMakeRoom;
-		botChat = s.botChat;
 		combat = s.combat;
 		knockback = s.knockback;
 		meleePercent = s.meleePercent;
@@ -1558,7 +1544,6 @@ public class Settings {
 		mapsOut.addAll(s.mapsOut);
 		showWatchers = s.showWatchers;
 		gravestones = s.gravestones;
-		cheers = s.cheers;
 		breakSnow = s.breakSnow;
 		fireworks = s.fireworks;
 		lightning = s.lightning;
@@ -1568,10 +1553,8 @@ public class Settings {
 		hitSound = s.hitSound;
 		showHealth = s.showHealth;
 		watcherNightVision = s.watcherNightVision;
-		explainGoal = s.explainGoal;
 		bigMoments = s.bigMoments;
 		slowFinish = s.slowFinish;
-		allLooks = s.allLooks;
 		streakFlames = s.streakFlames;
 		killFeed = s.killFeed;
 		warnings = s.warnings;
@@ -1581,7 +1564,6 @@ public class Settings {
 		headsUp = s.headsUp;
 		pointTheWay = s.pointTheWay;
 		autoArmor = s.autoArmor;
-		tips = s.tips;
 		locatorBar = s.locatorBar;
 		scoreboard = s.scoreboard;
 		boardTeams = s.boardTeams;
@@ -1681,7 +1663,7 @@ public class Settings {
 			case RANDOM -> "random loot";
 			case NOTHING -> "starter gear";
 		};
-		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "surprise goal" : goal.label.toLowerCase(java.util.Locale.ROOT);
+		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "random games" : goal.label.toLowerCase(java.util.Locale.ROOT);
 		String match = goal.together() ? "" : switch (matchMode) {
 			case SINGLE -> "";
 			case ROUNDS -> ", " + matchTarget + " rounds";

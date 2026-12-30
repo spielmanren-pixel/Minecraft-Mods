@@ -28,22 +28,18 @@ public final class Icons {
 		options("golden_apple", "goldenHearts", "appleSeconds", "killItem", "killItems", "bountyItems");
 		options("armor_stand", "bots", "botsMakeRoom", "botsTogether");
 		options("target", "botSkill");
-		options("oak_sign", "botChat");
-		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "teamTitles", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagGround", "flagHome", "flagOutline", "boardTeams");
+		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagGround", "flagHome", "flagOutline", "boardTeams");
 		options("bookshelf", "matchMode", "winBy");
 		options("bundle", "passItOn");
 		options("mossy_stone_brick_wall", "gravestones");
-		options("beetroot", "cheers");
 		options("snowball", "breakSnow");
 		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "goalTarget", "laserTarget", "bridgeTarget", "raceLaps", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("elytra", "flyover");
-		options("leather_chestplate", "allLooks");
 		options("nether_star", "heroes", "highlights", "summaryAwards", "slowFinish");
 		options("paper", "roundSummary", "resultsInChat");
 		options("golden_helmet", "matchSummary", "bracketThird");
 		options("player_head", "duelSize");
 		options("compass", "bracketSeeded");
-		options("cookie", "awardForAll", "sillyAwards");
 		options("diamond_sword", "combat", "meleePercent", "noCooldown", "pvp", "useDamageHandicaps", "juggernautDamage", "weapons", "killsPerWeapon", "hitInfo", "hitSound");
 		options("bow", "arrowPercent", "headshots");
 		options("shield", "shields", "safeSeconds", "graceSeconds", "safeTimer");
@@ -66,7 +62,7 @@ public final class Icons {
 		options("zombie_head", "firstInfected", "infectedSpeed", "maxMobs", "hostileMobs", "waveMonsters", "waveSize", "waveGrowth", "siegeWaves", "boss");
 		options("porkchop", "passiveMobs", "hunger");
 		options("barrier", "borderSize");
-		options("oak_sign", "killFeed", "tips", "explainGoal", "shoutOuts", "bigMoments", "headsUp", "warnings", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardNext", "boardDeaths", "tabInfo");
+		options("oak_sign", "killFeed", "shoutOuts", "bigMoments", "headsUp", "warnings", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardNext", "boardDeaths", "tabInfo");
 		options("paper", "cards");
 
 		String[] maps = {"grass_block", "chiseled_sandstone", "packed_ice", "feather", "lava_bucket", "jungle_sapling", "hedge", "red_sandstone", "bell", "red_mushroom", "magma_block", "cherry_sapling", "cactus", "oak_boat", "stone_bricks", "lily_pad", "amethyst_cluster", "prismarine",
@@ -151,5 +147,10 @@ public final class Icons {
 			};
 			default -> "paper";
 		};
+	}
+
+	/** What stands for something a player sets for themselves. */
+	public static String pref(Prefs.Pref pref) {
+		return YouPage.icon(pref);
 	}
 }

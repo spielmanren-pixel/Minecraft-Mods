@@ -92,7 +92,7 @@ final class BarView {
 				words(g, one, x + 13, middle, room, false);
 				float right = x + w - 13 - one.sideWide, pulse = one.bar.hurry ? Motion.wave(1) : 0;
 				Draw.rect(g, right - 9.5f, middle - 4, 1 / (float) Type.scale, 8, 0x50FFFFFF);
-				Type.STRONG.clock(g, one.bar.side, right, middle + Type.STRONG.caps() / 2, one.bar.hurry ? Look.mix(Look.BAD, 0xFFFFFFFF, pulse * 0.55f) : 0xFFDCE4F0);
+				Type.STRONG.clock(g, one.bar.side, right, middle + Type.STRONG.caps() / 2, one.bar.hurry ? Look.mix(Look.BAD, 0xFFFFFFFF, pulse * 0.55f) : 0xFFE2E4E6);
 			} else words(g, one, x + w / 2, middle, room, true);
 			float lx = x + 12, lw = w - 24, ly = at + HIGH - 5.5f, full = Math.clamp(one.full.to(one.bar.full), 0, 1);
 			Draw.round(g, lx, ly, lw, 2, 1, 0x38FFFFFF);

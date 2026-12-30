@@ -140,8 +140,8 @@ final class ScoreView {
 			return;
 		}
 		float lit = 1 - Motion.since(row.lit, 0.9), middle = y + ROW / 2;
-		if (row.line.mine) Draw.round(g, x + 4, y, w - 8, ROW, 4, Look.fade(Look.accent(), 0.22f));
-		if (lit > 0) Draw.round(g, x + 4, y, w - 8, ROW, 4, Look.fade(0xFFFFFFFF, 0.28f * lit * lit));
+		if (row.line.mine) Draw.round(g, x + 4, y, w - 8, ROW, Look.ROUND, Look.fade(Look.accent(), 0.22f));
+		if (lit > 0) Draw.round(g, x + 4, y, w - 8, ROW, Look.ROUND, Look.fade(0xFFFFFFFF, 0.28f * lit * lit));
 		float at = x + PAD, in = indent(row);
 		if (in > 0) Look.face(g, row.line.face, at, middle - 4.5f, 9);
 		boolean side = key.startsWith("~side");

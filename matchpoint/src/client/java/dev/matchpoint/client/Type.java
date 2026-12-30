@@ -35,7 +35,6 @@ enum Type {
 		HAS.set(0x20, 0x7F);
 		HAS.set(0xA0, 0x180);
 		for (int c : new int[] {0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20AC, 0x2122, 0x2605, 0x2606, 0x2764, 0x2665, 0x2714, 0x2718, 0x2620, 0x25BC, 0x25B2, 0x25B6, 0x25A0, 0x25CE, 0x25C6, 0x25CF, 0x2744, 0x2726, 0x26A1, 0x265A, 0x2694, 0x2691}) HAS.set(c);
-		HAS.set(0xE000, 0xF900);
 	}
 
 	/** How high it is, in pixels of the interface. */
@@ -223,9 +222,10 @@ enum Type {
 		at(g, shown, x - width(shown) / 2, middle + caps() / 2, color);
 	}
 
-	/** One of the icons, with its middle there. */
-	void icon(GuiGraphicsExtractor g, String icon, float x, float y, int color) {
-		at(g, icon, x - size / 2f, y + size / 2f, color);
+	/** One of the signs in {@link Glyph}, or an item, with its middle there. */
+	static void icon(GuiGraphicsExtractor g, String icon, float x, float y, int color) {
+		if (icon.length() == 1) Glyph.draw(g, icon, x, y, color);
+		else Look.item(g, Look.picture(icon), Math.round(x - 8), Math.round(y - 8), 1);
 	}
 
 	/** Digits are all as wide as each other this way, so a clock doesn't wobble. */

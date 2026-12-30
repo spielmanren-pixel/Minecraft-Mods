@@ -53,7 +53,7 @@ class GroupList extends AbstractScrollArea {
 		Settings settings = MatchpointClient.settings();
 		int color = settings.listMode == Settings.ListMode.BAN ? Look.BAD : Look.GOOD;
 		float scroll = at.to((float) scrollAmount());
-		Draw.round(graphics, getX(), getY(), width, height, 6, Look.DEEP);
+		Draw.round(graphics, getX(), getY(), width, height, Look.ROUND, Look.DEEP);
 		graphics.enableScissor(getX(), getY() + 1, getRight(), getBottom() - 1);
 		Row hovered = isHovered() ? rowAt(graphics.mouseX(), graphics.mouseY()) : null;
 		int x = getX() + 3, wide = width - 6 - Scroller.BAR;
@@ -66,8 +66,8 @@ class GroupList extends AbstractScrollArea {
 			boolean whole = marked == row.ids.size();
 			float lit = row.lit.to(whole ? 1 : marked > 0 ? 0.35f : 0), over = row.over.to(row == hovered ? 1 : 0);
 			if (y + ROW < getY() + scroll || y > getBottom() + scroll) continue;
-			if (lit > 0) Draw.round(graphics, x, y, wide, ROW - 1, 5, Look.mix(Look.DEEP, color, 0.24f * lit));
-			if (over > 0) Draw.round(graphics, x, y, wide, ROW - 1, 5, Look.fade(0xFFFFFF, 0.07f * over));
+			if (lit > 0) Draw.round(graphics, x, y, wide, ROW - 1, Look.ROUND, Look.mix(Look.DEEP, color, 0.24f * lit));
+			if (over > 0) Draw.round(graphics, x, y, wide, ROW - 1, Look.ROUND, Look.fade(0xFFFFFF, 0.07f * over));
 			// A strip on the left shows that some, but not all, are marked.
 			if (marked > 0) Draw.round(graphics, x, y + 5, 2, ROW - 11, 1, color);
 			Look.item(graphics, row.icon, x + 5, y + (ROW - 17) / 2f, 1);

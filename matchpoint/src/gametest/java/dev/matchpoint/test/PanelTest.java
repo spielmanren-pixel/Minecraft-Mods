@@ -101,7 +101,7 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void looking(ClientGameTestContext context, String text) {
-		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Search for")).setValue(text));
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Find")).setValue(text));
 		context.waitTicks(2);
 	}
 
@@ -158,7 +158,7 @@ public class PanelTest implements FabricClientGameTest {
 		use(context, mine);
 		nav(context, "Home");
 		context.takeScreenshot("home");
-		check(shows(context, "Chosen: Last one standing") && shows(context, "Game Night...") && shows(context, "Assassins"), "The first page has every kind of game to pick from");
+		check(shows(context, "Chosen: Last one standing") && shows(context, "Assassins"), "The first page has every kind of game to pick from");
 		check(!shows(context, "Quick fight") && !shows(context, "Hero brawl"), "And no presets that nobody made");
 		click(context, "Take and hold");
 		context.waitTicks(3);
@@ -177,7 +177,6 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Spleef");
 		context.waitTicks(3);
 		check(Saving.settings().goal == Settings.Goal.SPLEEF && shows(context, "Floors: 3"), "Another game has its own settings");
-		nav(context, "Home");
 		click(context, "Start over");
 		click(context, "Sure?");
 		context.waitTicks(3);
@@ -187,8 +186,7 @@ public class PanelTest implements FabricClientGameTest {
 
 	/** Goes to a page in the strip on the left. */
 	private static void nav(ClientGameTestContext context, String page) {
-		click(context, page);
-		context.waitTicks(3);
+		page(context, page);
 	}
 
 	/** Clicks a spot inside something, counted from its corner. */
@@ -215,7 +213,7 @@ public class PanelTest implements FabricClientGameTest {
 		// Presets are only ever the ones people make.
 		nav(context, "Home");
 		check(shows(context, "From 3.5"), "What was saved before 4.0 is still there");
-		click(context, "Save as a preset...");
+		click(context, "Save this game...");
 		context.waitTicks(3);
 		context.takeScreenshot("preset-new");
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Friday night"));
@@ -252,7 +250,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(25);
 		check(shows(context, "Saturday") && !shows(context, "Friday night"), "It can have another name: " + labels(context));
 		use(context, new Settings());
-		click(context, "Paste one...");
+		click(context, "Paste...");
 		context.waitTicks(3);
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("saturday"));
 		click(context, "Save");
@@ -343,7 +341,7 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void tab(ClientGameTestContext context, String label, String name) {
-		click(context, label);
+		page(context, label);
 		context.getInput().setCursorPos(5, 200);
 		context.waitTicks(3);
 		context.takeScreenshot("tab-" + name);
@@ -393,8 +391,8 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(200, 150);
 		context.waitTicks(10);
 		context.takeScreenshot("maps");
-		String moon = dev.matchpoint.ArenaMap.MOON.label + ". " + dev.matchpoint.ArenaMap.MOON.description;
-		String most = dev.matchpoint.ArenaMap.BUILT.size() - 1 + " of " + dev.matchpoint.ArenaMap.BUILT.size() + " can come up. Allow all";
+		String moon = dev.matchpoint.ArenaMap.MOON.label;
+		String most = "1 left out. Add all";
 		click(context, moon, InputConstants.MOUSE_BUTTON_RIGHT);
 		context.waitTicks(3);
 		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.MOON)) && Saving.settings().mapsIn().size() == dev.matchpoint.ArenaMap.BUILT.size() - 1 && shows(context, most), "A right-click keeps a map out of votes and surprises");
@@ -490,7 +488,7 @@ public class PanelTest implements FabricClientGameTest {
 		inside(context, "Items", 9, 9);
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-filled");
-		click(context, "Use loadouts in the next round");
+		click(context, "Use it in the next round");
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-in-use");
 		check(readLoadouts().contains("diamond_helmet") && readLoadouts().contains("healing"), "Loadouts are saved to disk right away");
@@ -521,7 +519,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		click(context, "Delete");
 		context.waitTicks(3);
-		click(context, "Surprise me");
+		click(context, "Random items");
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-surprise");
 		check(Saving.kits().size() == 1 && Saving.kits().getFirst() > 5, "One made up on the spot has everything it takes: " + Saving.kits());

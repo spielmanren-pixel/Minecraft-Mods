@@ -22,9 +22,9 @@ abstract class Sheet extends Stage {
 		return 420;
 	}
 
-	/** What's under the name, in a few words, or null. */
-	String about() {
-		return null;
+	/** Whether its name stands at the top. */
+	boolean named() {
+		return true;
 	}
 
 	/** How much room there is at the bottom for buttons. */
@@ -36,7 +36,7 @@ abstract class Sheet extends Stage {
 
 	@Override
 	void build() {
-		// On a small window there's no room to waste around it, and what it's about goes next to its name.
+		// On a small window there's no room to waste around it.
 		boolean small = height < 270;
 		int around = small ? 8 : 24;
 		wide = Math.min(width - around, most());
@@ -45,15 +45,9 @@ abstract class Sheet extends Stage {
 		y0 = (height - high) / 2;
 		left = x0 + 14;
 		room = wide - 28;
-		boolean under = about() != null && !small;
-		top = y0 + (under ? 46 : 34);
+		top = y0 + (named() ? 38 : 10);
 		tall = y0 + high - bar() - 4 - top;
-		addRenderableWidget(new Still.Words(left, y0 + 10, room - 24, 18, title, Look.TEXT).type(Type.HEAD.width(title) <= room - 24 ? Type.HEAD : Type.TITLE));
-		if (under) addRenderableWidget(new Still.Words(left, y0 + 29, room, 10, Component.literal(about()), Look.QUIET).type(Type.SMALL));
-		else if (about() != null) {
-			int after = (int) Type.HEAD.width(title) + 10;
-			if (Type.SMALL.width(about()) <= room - after - 24) addRenderableWidget(new Still.Words(left + after, y0 + 14, room - after - 24, 10, Component.literal(about()), Look.QUIET).type(Type.SMALL));
-		}
+		if (named()) addRenderableWidget(new Still.Words(left, y0 + 10, room - 24, 18, title, Look.TEXT).type(Type.HEAD.width(title) <= room - 24 ? Type.HEAD : Type.TITLE));
 		addRenderableWidget(Flat.builder("Close", b -> onClose()).bounds(x0 + wide - 32, y0 + 10, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
 		fill();
 	}
@@ -61,9 +55,6 @@ abstract class Sheet extends Stage {
 	@Override
 	void ground(GuiGraphicsExtractor g) {
 		Look.window(g, x0, y0, wide, high);
-		Draw.only(g, x0 + 1, y0 + 1, wide - 2, high - 2);
-		Draw.glow(g, x0 + wide * 0.3f, y0 - 8, wide * 0.45f, 70, Look.fade(Look.accent(), 0.09f));
-		g.disableScissor();
 	}
 
 	/** A button in the bar at the bottom, counted from the right. */

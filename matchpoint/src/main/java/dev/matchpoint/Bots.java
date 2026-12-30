@@ -33,15 +33,13 @@ public final class Bots {
 	/** Always in this order, so the same ones come back and people get to know them. */
 	static final List<String> NAMES = List.of("Nugget", "Waffles", "Pickle", "Gizmo", "Noodle", "Turbo", "Muffin", "Rusty", "Pixel", "Zappy", "Tofu", "Widget", "Biscuit", "Sprocket", "Mango", "Bonkers", "Dumpling", "Rocket", "Pancake", "Clanky");
 	public static final int MOST = NAMES.size();
-	private static final List<String> WINS = List.of("gg", "gg everyone", "that was close", "I'm on fire", "beep boop, I win", "again?"), LOSES = List.of("gg", "gg wp", "next one's mine", "I was so close", "good game", "my batteries were low"),
-		DIES = List.of("ouch", "nooo", "how?", "nice one", "I'll be back", "didn't see that coming", "worth it", "lag. definitely lag"), KILLS = List.of("got you!", "sorry not sorry", "too easy", "boop", "next!", "nothing personal");
 
 	/** Above 0 while one of them comes or goes, and nobody has to read about it. */
 	private static int hush;
 
 	private final Game game;
 	private final Map<UUID, Brain> brains = new LinkedHashMap<>();
-	private int searches, idle, saidAt;
+	private int searches, idle;
 	/** How long they thought, in how many ticks, for the tests. */
 	long thought;
 	int ticks;
@@ -237,30 +235,6 @@ public final class Bots {
 	/** A new round: none of them has anything in mind yet. */
 	void newRound() {
 		brains.values().forEach(Brain::fresh);
-	}
-
-	// Things to say
-
-	void say(Brain b, String text) {
-		if (!game.settings.botChat || game.server.getTickCount() - saidAt < 60) return;
-		saidAt = game.server.getTickCount();
-		game.broadcast(Component.literal(b.name + ": ").withStyle(ChatFormatting.GRAY).append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
-	}
-
-	private void perhaps(UUID id, List<String> lines, int percent) {
-		Brain b = brains.get(id);
-		if (b != null && b.random.nextInt(100) < percent) say(b, lines.get(b.random.nextInt(lines.size())));
-	}
-
-	void died(UUID who, UUID by) {
-		if (is(who)) perhaps(who, DIES, 9);
-		else if (by != null) perhaps(by, KILLS, 14);
-	}
-
-	void over(Predicate<UUID> won) {
-		List<Brain> order = new ArrayList<>(brains.values());
-		java.util.Collections.shuffle(order);
-		order.stream().limit(1).forEach(b -> perhaps(b.id, won.test(b.id) ? WINS : LOSES, 60));
 	}
 
 	// What they fight with

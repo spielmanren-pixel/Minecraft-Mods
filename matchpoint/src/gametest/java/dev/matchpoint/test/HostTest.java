@@ -192,7 +192,7 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			one.look();
 			one.visit("main");
-			check(!one.hasMenu() || one.title().equals("Matchpoint: You") && !one.shows("Go!") && !one.shows("Rules"), "Friends have no menu until the owner turns it on, only their own page");
+			check(!one.hasMenu() || one.title().equals("Matchpoint") && !one.shows("Go!") && !one.shows("Rules"), "Friends have no menu until the owner turns it on, only their own page");
 			Matchpoint.game().onAction(friend(s, "Friend1"), "start", new Settings().toJson());
 			Matchpoint.game().onAction(friend(s, "Friend1"), "sync", Peek.allDifferent().toJson());
 			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", power(s, "kick", "Friend2", null));
@@ -204,16 +204,16 @@ public class HostTest implements FabricClientGameTest {
 			ServerPlayer p = friend(s, "Friend1");
 			one.visit("me");
 			var page = p.containerMenu;
-			check(one.title().equals("Matchpoint: You") && one.shows("My stats") && one.shows("Sit out"), "Everyone has a page of their own");
+			check(one.title().equals("Matchpoint") && one.shows("My stats") && one.shows("Playing: Yes"), "Everyone has a page of their own");
 			one.click("My settings");
 			boolean on = one.shows("Hit info: On");
-			check(one.title().equals("Matchpoint: My settings") && one.shows("Wardrobe..."), "With their own settings");
+			check(one.title().equals("My settings"), "With their own settings");
 			one.click("Hit info");
 			check(one.shows(on ? "Hit info: Off" : "Hit info: On"), "One click changes one");
 			one.click("Hit info");
 			one.click("Back");
 			one.click("More info");
-			check(one.title().equals("Matchpoint: More info") && one.says().contains("Friend2"), "The answers are right on the page");
+			check(one.title().equals("More info") && one.says().contains("Friend2"), "The answers are right on the page");
 			check(p.containerMenu == page, "The mouse stays where it is from page to page");
 			one.click("Who's here");
 			check(one.chat.stream().anyMatch(m -> m.contains("players here")) && p.containerMenu == p.inventoryMenu, "A click puts one in chat");
@@ -221,11 +221,11 @@ public class HostTest implements FabricClientGameTest {
 		// The same on a real screen, also coming from the other kind of menu.
 		server.runOnServer(s -> Peek.click(host(s), "me"));
 		context.waitTicks(5);
-		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint: You"), "It shows as a page of pictures"));
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint"), "It shows as a page of pictures"));
 		context.takeScreenshot("page-you");
 		server.runOnServer(s -> Peek.click(host(s), "me:prefs"));
 		context.waitTicks(5);
-		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint: My settings"), "And turns to the next one"));
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("My settings"), "And turns to the next one"));
 		context.takeScreenshot("page-settings");
 		server.runOnServer(s -> Peek.click(host(s), "powers"));
 		context.waitTicks(5);
@@ -349,7 +349,7 @@ public class HostTest implements FabricClientGameTest {
 		// The owner sees the same screens.
 		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
 		context.waitTicks(3);
-		click(context, "Owner");
+		page(context, "Owner");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-tab");
 		click(context, "See their menu");
@@ -444,7 +444,7 @@ public class HostTest implements FabricClientGameTest {
 			one.forget();
 			one.visit("start");
 			one.visit("main");
-			check((!one.hasMenu() || one.title().equals("Matchpoint: You") && !one.shows("Go!")) && Matchpoint.game().phase() == Phase.IDLE, "Turning it off takes the menu away again");
+			check((!one.hasMenu() || one.title().equals("Matchpoint") && !one.shows("Go!")) && Matchpoint.game().phase() == Phase.IDLE, "Turning it off takes the menu away again");
 		});
 	}
 
@@ -453,7 +453,7 @@ public class HostTest implements FabricClientGameTest {
 	private static void gear(ClientGameTestContext context, TestServerContext server) {
 		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
 		context.waitTicks(3);
-		click(context, "Owner");
+		page(context, "Owner");
 		context.waitTicks(3);
 		click(context, "Make my first gear...");
 		context.waitTicks(3);
@@ -732,7 +732,7 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(!Peek.plays("Friend1") && friend(s, "Friend1").gameMode() == GameType.SPECTATOR && Matchpoint.game().phase() == Phase.FIGHT, "Take out works"));
 		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
 		context.waitTicks(3);
-		click(context, "Owner");
+		page(context, "Owner");
 		context.waitTicks(25);
 		check(shows(context, "Everyone at once..."), "The Owner page lists everyone, one line each");
 		context.takeScreenshot("owner-players");

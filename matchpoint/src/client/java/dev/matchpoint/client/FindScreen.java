@@ -39,12 +39,24 @@ final class FindScreen extends Sheet {
 	private final List<Row> rows = new ArrayList<>();
 	private List<Entry> found = List.of();
 	private int chosen, first, fit;
-	private Still.Words note;
+	/** For when there is nothing to show. */
+	private Still.Words none;
 	private final Motion.Glide light = new Motion.Glide(0.1);
 
 	FindScreen(MatchpointScreen panel) {
-		super(panel, "Find anything");
+		super(panel, "Find");
 		this.panel = panel;
+	}
+
+	/** What it's for is clear from the box at the top. */
+	@Override
+	boolean named() {
+		return false;
+	}
+
+	@Override
+	int bar() {
+		return 10;
 	}
 
 	@Override
@@ -54,7 +66,7 @@ final class FindScreen extends Sheet {
 
 	@Override
 	void fill() {
-		Field box = addRenderableWidget(new Field(left, top, room, 24, "Search for", "Maps, games, twists, settings, friends", Glyph.SEARCH));
+		Field box = addRenderableWidget(new Field(left - 4, top - 2, room - 20, 24, "Find", null, "spyglass"));
 		box.setMaxLength(40);
 		box.setValue(typed);
 		box.setResponder(text -> {
@@ -66,8 +78,7 @@ final class FindScreen extends Sheet {
 		rows.clear();
 		fit = Math.max(1, (tall - 30) / ROW);
 		for (int i = 0; i < fit; i++) rows.add(addRenderableWidget(new Row(left, top + 30 + i * ROW, room, i)));
-		note = addRenderableWidget(new Still.Words(left, y0 + high - BAR + 12, room - 90, 10, Component.empty(), Look.QUIET));
-		bar("Done", 0, 80, null, b -> onClose());
+		none = addRenderableWidget(new Still.Words(left + 8, top + 34, room - 16, 14, Component.empty(), Look.QUIET));
 		search();
 	}
 
@@ -130,11 +141,11 @@ final class FindScreen extends Sheet {
 				else all.add(new Entry(label, page.title(), Icons.option(option), value == null ? "" : value, words, dev.matchpoint.Hints.of(option, s), false, () -> back(() -> panel.jumpTo(tab, label, section.title()))));
 			}
 		}
-		all.add(new Entry("Stats and leaderboards", "Page", "golden_helmet", "", "records level badges wins kills challenges", null, false, () -> back(() -> panel.openPage(MatchpointScreen.STATS))));
+		all.add(new Entry("Stats and leaderboards", "Page", "golden_helmet", "", "records level wins kills", null, false, () -> back(() -> panel.openPage(MatchpointScreen.STATS))));
 		if (MatchpointClient.state.allowed) {
-			all.add(new Entry("Loadouts", "Page", "armor_stand", "", "kits gear make", "Make sets of items to fight with", false, () -> minecraft.gui.setScreen(new LoadoutsScreen(panel))));
-			all.add(new Entry("My gear", "Page", "netherite_chestplate", "", "op items give", "Gear only for you", false, () -> minecraft.gui.setScreen(new GearScreen(panel))));
-			for (State.PlayerInfo p : MatchpointClient.state.players) all.add(new Entry(p.name, "Player", "player_head", "", "powers friend freeze heal prank", "Your powers on them", false, () -> minecraft.gui.setScreen(new PowersScreen(panel, p.id))));
+			all.add(new Entry("Loadouts", "Page", "armor_stand", "", "kits gear make", null, false, () -> minecraft.gui.setScreen(new LoadoutsScreen(panel))));
+			all.add(new Entry("My gear", "Page", "netherite_chestplate", "", "op items give", null, false, () -> minecraft.gui.setScreen(new GearScreen(panel))));
+			for (State.PlayerInfo p : MatchpointClient.state.players) all.add(new Entry(p.name, "Player", "player_head", "", "powers friend freeze heal prank", null, false, () -> minecraft.gui.setScreen(new PowersScreen(panel, p.id))));
 		}
 		return all;
 	}
@@ -143,15 +154,14 @@ final class FindScreen extends Sheet {
 		List<Entry> all = all();
 		if (typed.isBlank()) {
 			found = RECENT.stream().flatMap(key -> all.stream().filter(e -> e.key().equals(key)).limit(1)).toList();
-			note.setMessage(Component.literal("Type anything, such as volcano, pvp or tournament"));
 			// Below what they looked for last, a few of everything there is.
 			List<Entry> ideas = new ArrayList<>(found);
 			for (String kind : List.of("Game", "Map", "Twist")) all.stream().filter(e -> e.kind().equals(kind) && e.value().isEmpty() && !ideas.contains(e)).skip(day(kind)).limit(3).forEach(ideas::add);
 			found = ideas;
 		} else {
 			found = all.stream().filter(e -> place(e) < 9).sorted(Comparator.comparingInt(FindScreen::place)).toList();
-			note.setMessage(Component.literal(found.isEmpty() ? "Nothing found" : found.size() + " found"));
 		}
+		none.setMessage(Component.literal(found.isEmpty() ? "Nothing found" : ""));
 		chosen = Math.clamp(chosen, 0, Math.max(0, found.size() - 1));
 		show();
 	}
@@ -237,9 +247,9 @@ final class FindScreen extends Sheet {
 			// The light behind the chosen one glides from row to row.
 			if (first + index == chosen) {
 				float at = light.to(getY());
-				Draw.round(g, getX(), at, width, height, 5, Look.mix(Look.CARD, Look.accent(), 0.24f));
+				Draw.round(g, getX(), at, width, height, Look.ROUND, Look.mix(Look.CARD, Look.accent(), 0.24f));
 				Draw.round(g, getX(), at + height / 2f - 6, 2, 12, 1, Look.accent());
-			} else if (over > 0) Draw.round(g, getX(), getY(), width, height, 5, Look.fade(Look.CARD_OVER, over));
+			} else if (over > 0) Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.fade(Look.CARD_OVER, over));
 			Look.item(g, icon, getX() + 7, getY() + 3, 1);
 			float middle = getY() + height / 2f, right = getRight() - 9, kind = Type.SMALL.width(entry.kind), value = Math.min(120, Type.STRONG.width(entry.value));
 			Type.SMALL.at(g, entry.kind, right - kind, middle + 3, Look.FAINT);

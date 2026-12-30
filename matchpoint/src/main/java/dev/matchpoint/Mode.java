@@ -61,7 +61,7 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 		small(Goal.GLASS, "One pane in each row breaks", "light_blue_stained_glass", 2, "fightMinutes"),
 
 		small(Goal.SOCCER, "A big ball of slime and two goals", "slime_block", 2, "goalTarget", "fightMinutes"),
-		small(Goal.BOATS, "Laps on ice, with nasty surprises", "oak_boat", 1, "raceLaps"),
+		small(Goal.BOATS, "Laps on an ice track", "oak_boat", 1, "raceLaps"),
 		small(Goal.LASER, "Lasers that bounce off mirrors", "breeze_rod", 2, "laserTarget", "teams", "fightMinutes"),
 		small(Goal.DODGEBALL, "One hit and you're out", "snowball", 2, "lives"),
 
@@ -86,24 +86,6 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 			case SECRETS -> "Someone is hiding something";
 			case TOGETHER -> "You against monsters, also alone";
 			case ANY -> "Something random";
-		};
-	}
-
-	/** Its own color, for its picture, its lights and everything around it. */
-	public static int tint(Goal goal) {
-		return 0xFF000000 | switch (goal) {
-			case LAST_STANDING, DODGEBALL, ANVILS -> 0xFF7A66;
-			case MOST_KILLS, BEDWARS, MYSTERY -> 0xFF5D73;
-			case ARMS_RACE, HOT_POTATO, RISING -> 0xFF9F45;
-			case ONE_SHOT, HILL, KINGS, CRUMBLE, SIMON -> 0xFFC857;
-			case SUMO, SOCCER, INFECTION, SIEGE -> 0xA8E05F;
-			case GEMS, DISGUISE -> 0x4FD68B;
-			case ZONES, BUILD, GLASS -> 0x35D6C4;
-			case SKYWARS, SPLEEF, BOATS, FREEZE -> 0x4CC2FF;
-			case FLAG, BRIDGE -> 0x7AA2FF;
-			case JUGGERNAUT, SMASH, BOSS -> 0xA98BFF;
-			case ASSASSINS, PAINT, RANDOM -> 0xE383FF;
-			case COLORS, LASER -> 0xFF7EB6;
 		};
 	}
 

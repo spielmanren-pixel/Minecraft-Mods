@@ -13,64 +13,27 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 
 /** What each player set just for themselves. It's kept in the world, so nobody has to set it twice. */
-final class Prefs {
+public final class Prefs {
 	/** Something to set, with its choices. The first one is what everyone starts with. */
-	enum Pref {
+	public enum Pref {
 		SOUNDS("Sounds", "Sounds from Matchpoint, like the countdown.", "On", "Quiet", "Off"),
 		MUSIC("Tunes", "Short tunes when a round gets close or ends.", "On", "Off"),
 		HITS("Hit info", "Your damage and their hearts after a hit.", "On", "Off"),
 		NUMBERS("Damage numbers", "A number floats up when you hit someone.", "On", "Off"),
 		TICK("Hit sound", "A soft tick when you hit someone.", "On", "Off"),
 		HEARTBEAT("Low health warning", "A heartbeat and red edges at 3 hearts.", "On", "Off"),
-		TIPS("Tips and hints", "Tips, and warnings about hunger, arrows and gear.", "On", "Off"),
 		REFILL("Refill my hand", "Refills your hand from your bag.", "On", "Off"),
 		SUMMARY("Summary after a round", "Opens the scores and awards by itself.", "On", "Off"),
 		TITLES("Big titles", "Big words in the middle of your screen.", "On", "Off"),
-		MOTION("Moving menus", "Pages, titles and the score move a little.", "On", "Off"),
-		// How they look to everyone. The number is the level that brings it.
-		KILL(true, "Kill effect", "soul_lantern", "What everyone sees when you get a kill.", "Souls", "Sparks", "Hearts", "Confetti", "Notes", "Petals", "Embers", "Magic", "Snow", "Lightning@2", "Gold@3", "Bubbles@4", "Rainbow@5", "Ghost@7", "Black hole@8", "Fireworks@10", "Falling anvil@12", "Off"),
-		WIN(true, "Win effect", "firework_rocket", "What everyone sees when you win.", "Fireworks", "Confetti", "Hearts", "Notes", "Petals", "Lightning", "Gold@3", "Rainbow@5", "Thunder@7", "Volcano@9", "Big show@12", "Off"),
-		DANCE(true, "Win dance", "music_disc_cat", "What you do when you win.", "Off", "Dancers@2", "Crown@4", "Statue@6", "Chickens@9"),
-		TRAIL(true, "Trail", "leather_boots", "What you leave behind when you run.", "Off", "Sparks@2", "Petals@3", "Notes@4", "Flames@5", "Snow@6", "Hearts@7", "Magic@8", "Gold@10", "Rainbow@11", "Stars@13"),
-		SOUND(true, "Kill sound", "bell", "What you hear when you get a kill.", "Pling", "Bell@2", "Crystal@3", "Meow@4", "Anvil@5", "Level up@6", "Goat@8", "Villager@9", "Wither@11", "Dragon@13", "Off"),
-		TITLE(true, "Title", "name_tag", "Behind your name when you win.", "Off", "the Brave@2", "the Quick@3", "the Lucky@4", "the Sneaky@5", "the Loud@6", "the Unlucky@7", "the Chosen@8", "the Wise@10", "the Unstoppable@11", "the Great@13", "the Legend@15");
+		MOTION("Moving menus", "Pages, titles and the score move a little.", "On", "Off");
 
-		final String label;
-		final String help;
-		final List<String> choices;
-		/** For the ones in the wardrobe: their picture, and what one of them is called in a sentence. */
-		final String icon, one;
-		private final Map<String, Integer> levels = new HashMap<>();
+		public final String label, help;
+		public final List<String> choices;
 
 		Pref(String label, String help, String... choices) {
 			this.label = label;
 			this.help = help;
 			this.choices = List.of(choices);
-			icon = one = null;
-		}
-
-		Pref(boolean looks, String label, String icon, String help, String first, String... others) {
-			this.label = label;
-			this.help = help;
-			this.icon = icon;
-			one = label.toLowerCase(java.util.Locale.ROOT);
-			List<String> all = new java.util.ArrayList<>(List.of(first));
-			for (String other : others) {
-				String[] parts = other.split("@");
-				all.add(parts[0]);
-				if (parts.length > 1) levels.put(parts[0], Integer.parseInt(parts[1]));
-			}
-			choices = List.copyOf(all);
-		}
-
-		/** Whether it's in the wardrobe, and not in the settings. */
-		boolean looks() {
-			return icon != null;
-		}
-
-		/** The level someone needs for it. */
-		int level(String choice) {
-			return levels.getOrDefault(choice, 1);
 		}
 	}
 
@@ -166,6 +129,11 @@ final class Prefs {
 			else Game.QUIET.remove(id);
 		}
 		changed = true;
+	}
+
+	/** One choice for one thing. Both come from their computer, so they may be anything. */
+	void choose(UUID id, String name, String choice) {
+		for (Pref pref : Pref.values()) if (pref.name().equals(name)) set(id, pref, choice);
 	}
 
 	/** On to the next choice. The name comes from their computer, so it may be anything. */

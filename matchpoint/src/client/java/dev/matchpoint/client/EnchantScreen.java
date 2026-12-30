@@ -42,11 +42,6 @@ final class EnchantScreen extends Sheet {
 		return 560;
 	}
 
-	@Override
-	String about() {
-		return "Drag to set a level, or right-click to type it.";
-	}
-
 	private void keep() {
 		view.set(slot, stack);
 	}

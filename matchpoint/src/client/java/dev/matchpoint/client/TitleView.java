@@ -146,7 +146,7 @@ final class TitleView {
 		float wide = type == Type.TITLE ? smallWide : type.width(small), w = wide + 26, at = y + (1 - in) * 7;
 		if (alone) Overlay.glass(g, x - w / 2, at - 11, w, 22, 9);
 		else Draw.glow(g, x, at, wide * 0.62f + 24, 16, 0x9A000000);
-		type.at(g, small, x - wide / 2, at + type.caps() / 2, 0xFFE8EDF5);
+		type.at(g, small, x - wide / 2, at + type.caps() / 2, 0xFFECEDEF);
 	}
 
 	/** Words around a middle, a bit bigger or smaller. */

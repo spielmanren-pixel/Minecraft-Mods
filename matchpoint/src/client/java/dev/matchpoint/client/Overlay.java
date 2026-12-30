@@ -28,7 +28,7 @@ final class Overlay {
 	/** Dark glass: the game shines through a little. */
 	static void glass(GuiGraphicsExtractor g, float x, float y, float w, float h, float r) {
 		Draw.shadow(g, x, y + 2, w, h, 8, 0x60000000);
-		Draw.round(g, x, y, w, h, r, 0xB80C1018);
+		Draw.round(g, x, y, w, h, r, 0xB80F1012);
 		Draw.ring(g, x, y, w, h, r, 0x28FFFFFF);
 	}
 }

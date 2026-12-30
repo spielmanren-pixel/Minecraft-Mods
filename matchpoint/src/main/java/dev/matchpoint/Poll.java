@@ -53,15 +53,12 @@ final class Poll {
 		}
 		if (game.phase() != Phase.IDLE && game.phase() != Phase.ENDED || game.night != null || game.isBetweenRounds() || game.replaying()) return "You can do that after this game.";
 		game.menus.begin(p);
-		if (!game.menus.mayChange(p) || !game.menus.mayStart(p)) return "Only players who can start games can do that. Tell everyone what you want with /mp wish.";
+		if (!game.menus.mayChange(p) || !game.menus.mayStart(p)) return "Only players who can start games can do that.";
 		int here = (int) players().count();
 		List<Choice> all = new ArrayList<>();
-		// What people said they'd like comes first, then the presets that are played most, then whatever fits this many.
-		Map<Settings.Goal, Integer> wanted = new HashMap<>();
-		game.wishes.forEach((id, goal) -> wanted.merge(goal, 1, Integer::sum));
-		wanted.entrySet().stream().sorted(Comparator.comparingInt(e -> -e.getValue())).limit(4).forEach(e -> all.add(of(Mode.of(e.getKey()))));
+		// The presets that are played most come first, then whatever fits this many.
 		game.presets.all().stream().filter(x -> x.played > 0).sorted(Comparator.comparingInt(x -> -x.played)).limit(2).forEach(x -> all.add(new Choice(null, x.id, x.name, x.picture(), x.look().summary())));
-		List<Mode> others = new ArrayList<>(Mode.ALL.stream().filter(m -> m.goal() != Settings.Goal.RANDOM && m.least() <= Math.max(2, here) && !wanted.containsKey(m.goal())).toList());
+		List<Mode> others = new ArrayList<>(Mode.ALL.stream().filter(m -> m.goal() != Settings.Goal.RANDOM && m.least() <= Math.max(2, here)).toList());
 		Collections.shuffle(others);
 		for (Mode m : others) if (all.size() < MOST) all.add(of(m));
 		choices = List.copyOf(all.subList(0, Math.min(MOST, all.size())));
@@ -123,8 +120,8 @@ final class Poll {
 					Chest.text(who.isEmpty() ? "No votes yet" : who.size() == 1 ? "1 vote" : who.size() + " votes", who.isEmpty() ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN), List.of()), () -> vote(p, number));
 			}
 			if (!p.getUUID().equals(by) && !game.mayControl(p)) return;
-			page.put(48, Chest.picture("lime_dye", Chest.text("End the vote", ChatFormatting.GREEN), Chest.hint("Starts the winner")), () -> left = Math.min(left, 1));
-			page.put(50, Chest.picture("barrier", Chest.text("Cancel", ChatFormatting.RED), Chest.hint("No game starts")), () -> {
+			page.put(48, Chest.picture("lime_dye", Chest.text("End the vote", ChatFormatting.GREEN), List.of()), () -> left = Math.min(left, 1));
+			page.put(50, Chest.picture("barrier", Chest.text("Cancel", ChatFormatting.RED), List.of()), () -> {
 				close();
 				game.broadcast(Component.literal(p.getPlainTextName() + " ended the vote").withStyle(ChatFormatting.GRAY));
 			});

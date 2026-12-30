@@ -555,7 +555,7 @@ public final class Events {
 
 	/** For /mp event: what the owner can make happen now, a click away. */
 	void list(ServerPlayer p) {
-		p.sendSystemMessage(Component.literal("Make something happen").withStyle(ChatFormatting.GOLD));
+		p.sendSystemMessage(Component.literal("Events").withStyle(ChatFormatting.GOLD));
 		MutableComponent line = Component.literal(" ");
 		int i = 0;
 		for (Event e : ALL) {

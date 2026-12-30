@@ -63,6 +63,8 @@ final class Recaps {
 		int id;
 		/** The server tick it closes at by itself, or 0. */
 		int until;
+		/** Everything there is to know about it, and not only who won. */
+		boolean everything;
 		Consumer<Chest> page;
 	}
 
@@ -189,16 +191,6 @@ final class Recaps {
 			p.dealt = c.dealt;
 			p.taken = c.taken;
 			p.weapon = c.weapons.entrySet().stream().filter(e -> !e.getKey().isEmpty()).max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("");
-			int[] earned = game.stats.earned.get(p.id);
-			if (earned != null) {
-				p.before = earned[0];
-				p.points = earned[1];
-			}
-			Stats.Line life = game.stats.of(p.id);
-			if (life != null && life.rounds >= 4) {
-				p.usualKills = (life.kills - c.kills) / (double) (life.rounds - 1);
-				p.usualDamage = (life.damage - c.dealt / 2) / (life.rounds - 1);
-			}
 			p.total = game.totalOf(c);
 			r.people.add(p);
 		}
@@ -206,7 +198,6 @@ final class Recaps {
 		if (r.sides && !siege && winner.isPresent()) r.winner = r.people.stream().filter(p -> p.won && !p.side.isEmpty()).map(p -> p.side).findFirst().orElse(r.winner);
 		if (game.bracket() != null) r.ties.addAll(game.bracket().told());
 		r.downs.addAll(downs);
-		r.news.addAll(game.stats.news);
 		downs.clear();
 		fresh = r;
 	}
@@ -386,6 +377,7 @@ final class Recaps {
 		View view = views.computeIfAbsent(p.getUUID(), i -> new View());
 		view.tab = tab;
 		view.id = r.id;
+		view.everything = false;
 		int seconds = byItself ? settings().summarySeconds : 0;
 		if (ServerPlayNetworking.canSend(p, Net.RecapMessage.TYPE)) {
 			view.page = null;
@@ -412,7 +404,6 @@ final class Recaps {
 		} catch (NumberFormatException e) {
 			return;
 		}
-		if (parts[0].equals("gg")) game.sayGg(p);
 		if (!List.of(ROUND, MATCH, ALL).contains(parts[0])) return;
 		String problem = open(p, parts[0], id, false);
 		if (problem != null) p.sendSystemMessage(gray(problem));
@@ -420,7 +411,7 @@ final class Recaps {
 
 	private List<Recap.Award> awards(Recap r) {
 		Settings s = settings();
-		return Recap.awards(r, s.summaryAwards, s.sillyAwards, s.awardForAll);
+		return Recap.awards(r, s.summaryAwards);
 	}
 
 	private RecapInfo info(ServerPlayer p, Recap r, String tab) {
@@ -440,7 +431,6 @@ final class Recaps {
 		info.next = game.breakLeft();
 		info.ready = latest && info.next > 60 && game.waitsFor(p.getUUID()) && !game.readyForNext(p.getUUID());
 		info.again = latest && game.mayVoteAgain(p);
-		info.gg = latest && game.maySayGg(p);
 		info.now = game.mayControl(p) && info.next > 60;
 		info.watch = game.mayControl(p) && latest && info.next == 0 && game.phase() == Phase.ENDED && !r.moment.isEmpty() && !game.replaying();
 		info.ids = data.rounds.stream().map(o -> o.id).toList();
@@ -469,24 +459,32 @@ final class Recaps {
 		RecapInfo info = info(p, r, view.tab);
 		List<Part> parts = info.parts;
 		Person me = r.of(info.me);
-		// Which one this is, and the ones around it.
-		tab(p, view, page, 0, "paper", "Round", ROUND, true);
-		if (info.match) tab(p, view, page, 1, "golden_helmet", "Match", MATCH, true);
-		if (info.all) tab(p, view, page, 2, "clock", "This evening", ALL, true);
-		if (view.tab.equals(ROUND)) {
-			int at = info.index;
-			if (at > 0) page.put(6, Chest.picture("arrow", Chest.text("The round before", ChatFormatting.WHITE), List.of(gray(data.rounds.get(at - 1).title))), () -> go(p, view, data.rounds.get(at - 1).id));
-			if (at < data.rounds.size() - 1) page.put(7, Chest.picture("spectral_arrow", Chest.text("The round after", ChatFormatting.WHITE), List.of(gray(data.rounds.get(at + 1).title))), () -> go(p, view, data.rounds.get(at + 1).id));
-		}
 		List<Component> about = new ArrayList<>(List.of(gray(r.line), gray((r.label.isEmpty() ? "" : r.label + ", ") + Recap.time(r.seconds) + " long")));
-		if (parts.contains(Part.MOMENT) && !r.moment.isEmpty()) {
+		if (view.everything && parts.contains(Part.MOMENT) && !r.moment.isEmpty()) {
 			about.add(Component.empty());
 			about.add(value("Best moment", r.star));
 			about.add(Chest.text(r.moment, ChatFormatting.LIGHT_PURPLE));
 		}
 		page.put(4, Chest.shining(Chest.picture(r.icon, Component.literal(r.title).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), about)), (Chest.Click) null);
 		// Everyone, best first.
-		if (parts.contains(Part.TABLE) || parts.contains(Part.PODIUM)) for (int i = 0; i < Math.min(r.people.size(), 18); i++) page.put(9 + i, person(r, r.people.get(i), info), (Chest.Click) null);
+		if (!view.everything || parts.contains(Part.TABLE) || parts.contains(Part.PODIUM)) for (int i = 0; i < Math.min(r.people.size(), 18); i++) page.put(9 + i, person(r, r.people.get(i), info), (Chest.Click) null);
+		next(p, page, info);
+		if (!view.everything) {
+			page.put(46, Chest.picture("spyglass", Chest.text("Details", ChatFormatting.AQUA), List.of()), () -> {
+				view.everything = true;
+				view.until = 0;
+			});
+			return;
+		}
+		// Which one this is, and the ones around it.
+		tab(p, view, page, 0, "paper", "Round", ROUND, true);
+		if (info.match) tab(p, view, page, 1, "golden_helmet", "Match", MATCH, true);
+		if (info.all) tab(p, view, page, 2, "clock", "All games", ALL, true);
+		if (view.tab.equals(ROUND)) {
+			int at = info.index;
+			if (at > 0) page.put(6, Chest.picture("arrow", Chest.text("The round before", ChatFormatting.WHITE), List.of(gray(data.rounds.get(at - 1).title))), () -> go(p, view, data.rounds.get(at - 1).id));
+			if (at < data.rounds.size() - 1) page.put(7, Chest.picture("spectral_arrow", Chest.text("The round after", ChatFormatting.WHITE), List.of(gray(data.rounds.get(at + 1).title))), () -> go(p, view, data.rounds.get(at + 1).id));
+		}
 		if (parts.contains(Part.AWARDS)) for (int i = 0; i < Math.min(9, info.awards.size()); i++) {
 			Recap.Award a = info.awards.get(i);
 			page.put(27 + i, Chest.picture(a.icon, Chest.text(a.title, a.id.equals(info.me) ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE), List.of(Chest.text(a.who, ChatFormatting.WHITE), gray(a.why))), (Chest.Click) null);
@@ -503,22 +501,24 @@ final class Recaps {
 			.append(Component.literal(d.won() + " to " + d.lost()).withStyle(ChatFormatting.YELLOW)).append(Component.literal("  " + d.b().name).withStyle(ChatFormatting.WHITE))).toList()), (Chest.Click) null);
 		if (parts.contains(Part.TEAMS) && !r.teams().isEmpty()) page.put(at++, Chest.picture("white_banner", Chest.text("Teams", ChatFormatting.AQUA), r.teams().stream().map(t -> (Component) Component.literal(t.name + (t.won ? " \u2605" : "") + "  ").withStyle(st -> st.withColor(t.color))
 			.append(gray(Recap.many(t.kills, "kill") + ", " + Recap.half(t.dealt) + " hearts of damage"))).toList()), (Chest.Click) null);
-		if (parts.contains(Part.NEWS) && !r.news.isEmpty()) page.put(at++, Chest.picture("experience_bottle", Chest.text("New records and badges", ChatFormatting.AQUA), r.news.stream().limit(12).map(Recaps::gray).toList()), (Chest.Click) null);
-		page.put(44, Chest.picture("writable_book", Chest.text("Copy it", ChatFormatting.AQUA), Chest.hint("Copies it as text")), () -> {
+		if (parts.contains(Part.NEWS) && !r.news.isEmpty()) page.put(at++, Chest.picture("experience_bottle", Chest.text("New records", ChatFormatting.AQUA), r.news.stream().limit(12).map(Recaps::gray).toList()), (Chest.Click) null);
+		page.put(44, Chest.picture("writable_book", Chest.text("Copy it", ChatFormatting.AQUA), List.of()), () -> {
 			p.closeContainer();
 			p.sendSystemMessage(copied(r));
 		});
-		// What's next.
-		int slot = 45;
-		page.put(slot++, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), () -> p.closeContainer());
-		if (info.gg) page.put(slot++, Chest.picture("cake", Chest.text("Say gg", ChatFormatting.AQUA), List.of()), () -> game.sayGg(p));
-		if (game.mayControl(p) || game.menus.mayOpen(p) && game.menus.mayChange(p)) page.put(slot, Chest.picture("comparator", Chest.text("What's on this page", ChatFormatting.AQUA), List.of()), () -> arrange(p, r.whole));
-		page.put(8, Chest.picture("bell", Chest.text(game.prefs.on(p.getUUID(), Prefs.Pref.SUMMARY) ? "Opens by itself" : "Only when you ask", ChatFormatting.WHITE), Chest.hint("After a round, just for you")), () -> game.prefs.click(p, "SUMMARY", 1));
+		if (game.mayControl(p) || game.menus.mayOpen(p) && game.menus.mayChange(p)) page.put(46, Chest.picture("comparator", Chest.text("What's on this page", ChatFormatting.AQUA), List.of()), () -> arrange(p, r.whole));
+		page.put(8, Chest.picture("bell", Chest.text(game.prefs.on(p.getUUID(), Prefs.Pref.SUMMARY) ? "Opens by itself" : "Only when you ask", ChatFormatting.WHITE), List.of()), () -> game.prefs.click(p, "SUMMARY", 1));
 		if (info.now) page.put(52, Chest.picture("respawn_anchor", Chest.text("Next round now", ChatFormatting.GOLD), List.of()), () -> game.control(p, "skip"));
+	}
+
+	/** Closing it, and what comes after this. */
+	private void next(ServerPlayer p, Chest page, RecapInfo info) {
+		page.put(45, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), () -> p.closeContainer());
 		if (info.next > 0) page.put(53, Chest.picture(info.ready ? "lime_concrete" : "clock", Chest.text(info.ready ? "I'm ready" : "Next round in " + Game.clockText(info.next), ChatFormatting.GREEN), info.ready ? List.of(gray("Or in " + Game.clockText(info.next))) : List.of()), info.ready ? () -> game.markReady(p) : null);
-		else if (info.again) page.put(53, Chest.picture("lime_concrete", Chest.text("Play again", ChatFormatting.GREEN), List.of(gray("Starts when everyone clicks it"))), () -> {
+		else if (info.again) page.put(53, Chest.picture("lime_concrete", Chest.text("Play again", ChatFormatting.GREEN), List.of()), () -> {
 			p.closeContainer();
-			game.rematch(p);
+			String problem = game.rematch(p);
+			if (problem != null) p.sendSystemMessage(gray(problem));
 		});
 	}
 
@@ -555,13 +555,7 @@ final class Recaps {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Chest.text(me.won ? r.whole ? "You won it!" : "You won this round!" : me.place > 0 ? "You came " + Game.ordinal(me.place) + " of " + r.people.size() : "Not this time", me.won ? ChatFormatting.GOLD : ChatFormatting.WHITE));
 		lines.add(gray(Recap.many(me.kills, "kill") + ", " + Recap.many(me.deaths, "death") + ", " + Recap.half(me.dealt) + " hearts of damage"));
-		if (me.usualKills >= 0) lines.add(gray("You usually get " + Stats.oneDecimal(me.usualKills) + (me.usualKills == 1 ? " kill" : " kills")));
 		if (!me.weapon.isEmpty()) lines.add(value("Used most", new ItemStack(Play.item(me.weapon)).getHoverName().getString()));
-		if (me.points > 0) {
-			int level = Stats.levelAt(me.before + me.points);
-			lines.add(Component.empty());
-			lines.add(Component.literal("Level " + level + "  ").withStyle(ChatFormatting.AQUA).append(StatsPage.progress((me.before + me.points - Stats.needed(level)) / (double) (Stats.needed(level + 1) - Stats.needed(level)))).append(Component.literal("  +" + me.points).withStyle(ChatFormatting.GREEN)));
-		}
 		lines.add(Component.empty());
 		return lines;
 	}

@@ -95,7 +95,7 @@ abstract class ItemGrid extends AbstractScrollArea {
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-		Draw.round(graphics, getX(), getY(), width, height, 6, Look.DEEP);
+		Draw.round(graphics, getX(), getY(), width, height, Look.ROUND, Look.DEEP);
 		graphics.enableScissor(getX(), getY() + 1, getRight(), getBottom() - 1);
 		float scroll = at.to((float) scrollAmount());
 		int columns = columns(), first = Math.max(0, (int) (scroll - 3) / CELL * columns), last = Math.min(shown.size(), first + (height / CELL + 2) * columns);

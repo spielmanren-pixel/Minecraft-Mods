@@ -80,7 +80,7 @@ final class SettingsPage {
 		for (int i = 0; i < pages.size(); i++) {
 			int at = i;
 			Options.Page one = pages.get(i);
-			ItemStack picture = Chest.picture(one.icon(), Chest.text(one.title(), i == tab ? ChatFormatting.GREEN : i >= Options.SHARED.size() ? ChatFormatting.GOLD : ChatFormatting.AQUA), List.of(Chest.text(one.about(), ChatFormatting.GRAY)));
+			ItemStack picture = Chest.picture(one.icon(), Chest.text(one.title(), i == tab ? ChatFormatting.GREEN : i >= Options.SHARED.size() ? ChatFormatting.GOLD : ChatFormatting.AQUA), List.of());
 			page.put(i, i == tab ? Chest.shining(picture) : picture, () -> open(p, at));
 		}
 		page.put(8, Chest.picture("spyglass", Chest.text("Find...", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
@@ -99,10 +99,11 @@ final class SettingsPage {
 			}
 		}
 		page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> menus.hub.open(p));
-		page.put(46, Chest.picture("writable_book", Chest.text("Type exact numbers", ChatFormatting.AQUA), Chest.hint("This tab as a form")), () -> menus.click(p, "tab:" + tab));
+		page.put(46, Chest.picture("writable_book", Chest.text("Type exact numbers", ChatFormatting.AQUA), List.of()), () -> menus.click(p, "tab:" + tab));
 		page.put(47, Chest.picture("water_bucket", Chest.text("Reset this page", ChatFormatting.WHITE), List.of(Chest.text("Shift-click to do it", ChatFormatting.YELLOW))), (right, shift) -> {
 			if (shift) menus.resetTab(p, tab);
 		});
+		if (pages.get(tab).title().equals("Players") && menus.mayChange(p) && menus.mayStart(p)) page.put(48, Chest.picture("bell", Chest.text("Let everyone vote on the game", ChatFormatting.AQUA), List.of()), () -> menus.startPoll(p));
 		if (from > 0) page.put(49, Chest.picture("arrow", Chest.text("Further up", ChatFormatting.WHITE), List.of()), () -> down.put(id, Math.max(0, from - LINES + 1)));
 		if (from < most) page.put(50, Chest.shining(Chest.picture("arrow", Chest.text("Further down", ChatFormatting.WHITE), List.of(Chest.text(most - from == 1 ? "1 more line" : most - from + " more lines", ChatFormatting.GRAY)))), () -> down.put(id, Math.min(most, from + LINES - 1)));
 		menus.hub.go(p, page);

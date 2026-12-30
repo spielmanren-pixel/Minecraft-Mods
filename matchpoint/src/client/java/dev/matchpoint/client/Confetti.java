@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Paper in many colors that flies up from both sides and comes down again. Where each piece is only depends on the time. */
 final class Confetti {
-	private static final int[] COLORS = {Look.GOLD, Look.GOOD, Look.SKY, Look.PINK, Look.BAD, 0xFFFFFFFF};
+	private static final int[] COLORS = {Look.GOLD, Look.GOOD, 0xFF55A5DF, 0xFFD07FD6, Look.BAD, 0xFFFFFFFF};
 	private static final double LASTS = 4.2;
 	private final double began;
 	private final int pieces;

@@ -161,6 +161,16 @@ public final class TestWorld {
 		context.getInput().pressMouse(button);
 	}
 
+	/** Goes to a page of the panel. The ones with settings are behind the last one on the left. */
+	static void page(ClientGameTestContext context, String name) {
+		if (!List.of("Home", "This game", "Stats", "Settings").contains(name)) {
+			click(context, "Settings");
+			context.waitTicks(3);
+		}
+		click(context, name);
+		context.waitTicks(3);
+	}
+
 	/** Every screen a test comes by has to be laid out well: nothing sticks out, and nothing lies on something else. */
 	private static void tidy(net.minecraft.client.gui.screens.Screen screen) {
 		if (!screen.getClass().getName().startsWith("dev.matchpoint")) return;
@@ -209,8 +219,7 @@ public final class TestWorld {
 
 	static AbstractWidget find(ContainerEventHandler parent, String label) {
 		for (GuiEventListener child : parent.children()) {
-			// A tab with changed settings carries a dot after its name.
-			if (child instanceof AbstractWidget widget && (widget.getMessage().getString().equals(label) || widget.getMessage().getString().equals(label + " \u2022"))) return widget;
+			if (child instanceof AbstractWidget widget && widget.getMessage().getString().equals(label)) return widget;
 			if (child instanceof ContainerEventHandler inner && find(inner, label) instanceof AbstractWidget found) return found;
 		}
 		return null;

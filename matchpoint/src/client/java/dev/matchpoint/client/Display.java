@@ -179,14 +179,14 @@ final class Display {
 
 	private static int tone(BossEvent.BossBarColor color) {
 		return switch (color) {
-			case PINK -> Look.PINK;
-			case BLUE -> Look.SKY;
+			case PINK -> 0xFFD07FD6;
+			case BLUE -> 0xFF55A5DF;
 			// A fight is always red for the game. Here it has the color of what's being played.
 			case RED -> MatchpointClient.state.phase == Phase.FIGHT ? Look.accent() : Look.BAD;
 			case GREEN -> Look.GOOD;
 			case YELLOW -> Look.GOLD;
 			case PURPLE -> 0xFFB48CFF;
-			default -> 0xFFDCE4F0;
+			default -> 0xFFE2E4E6;
 		};
 	}
 

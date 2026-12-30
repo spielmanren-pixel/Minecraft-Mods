@@ -115,7 +115,7 @@ final class FeedView {
 			Type.SMALL.at(g, kill.shout, x - s - 7, middle + Type.SMALL.caps() / 2, Look.GOLD);
 		}
 		Overlay.glass(g, x, y, w, ROW, 7);
-		if (kill.mine) Draw.ring(g, x, y, w, ROW, 7, Look.fade(Look.accent(), 0.95f));
+		if (kill.mine) Draw.ring(g, x, y, w, ROW, Look.ROUND, Look.fade(Look.accent(), 0.95f));
 		float at = x + 7;
 		if (by) {
 			Look.face(g, kill.killerId, at, middle - 5.5f, 11);
@@ -123,7 +123,7 @@ final class FeedView {
 			Type.STRONG.at(g, kill.killer, at, middle + Type.STRONG.caps() / 2, kill.killerColor);
 			at += killer + 6;
 			if (kill.weapon.isEmpty()) {
-				Type.BODY.icon(g, Glyph.HAND, at + 4.5f, middle, Look.QUIET);
+				Type.icon(g, Glyph.CHEVRON_RIGHT, at + 4.5f, middle, Look.QUIET);
 				at += 9;
 			} else {
 				Look.item(g, kill.weapon, at - 0.5f, middle - 7, 14 / 16f);
@@ -135,9 +135,9 @@ final class FeedView {
 		Look.face(g, kill.victimId, at, middle - 5.5f, 11);
 		at += 14;
 		if (by) Type.STRONG.at(g, kill.victim, at, middle + Type.STRONG.caps() / 2, kill.victimColor);
-		else Type.BODY.at(g, note(kill), at, middle + Type.BODY.caps() / 2, 0xFFC3CDDD);
+		else Type.BODY.at(g, note(kill), at, middle + Type.BODY.caps() / 2, 0xFFCACDD0);
 		at += by ? victim : note;
-		if (kill.out) Type.BODY.icon(g, Glyph.SKULL, at + 9, middle, Look.BAD);
+		if (kill.out) Type.icon(g, Glyph.SKULL, at + 9, middle, Look.BAD);
 	}
 
 	/** How much room it needs, once, when it comes. */

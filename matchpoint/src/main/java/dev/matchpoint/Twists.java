@@ -95,23 +95,6 @@ class Twists {
 		return game.settings.power(twist);
 	}
 
-	void announce() {
-		if (active.isEmpty()) return;
-		if (active.size() <= 2) {
-			for (Twist twist : active) game.broadcast(line(active.size() == 1 ? "This round's twist: " : "Twist: ", twist));
-			return;
-		}
-		// With more, they fit in one line. Hovering over one says what it does.
-		net.minecraft.network.chat.MutableComponent all = Component.literal(active.size() + " twists: ").withStyle(ChatFormatting.LIGHT_PURPLE);
-		int i = 0;
-		for (Twist twist : active) {
-			if (i++ > 0) all.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
-			all.append(Component.literal(twist.label).withStyle(st -> Hints.hover(st.withColor(ChatFormatting.WHITE), Hints.value(twist))));
-		}
-		all.append(Component.literal("  [What they do]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp twists"))));
-		game.broadcast(all);
-	}
-
 	private static Component line(String before, Twist twist) {
 		return Component.literal(before + twist.label + ". ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(twist.description).withStyle(ChatFormatting.GRAY));
 	}

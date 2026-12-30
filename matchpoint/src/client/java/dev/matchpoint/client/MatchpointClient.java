@@ -33,8 +33,6 @@ public class MatchpointClient implements ClientModInitializer {
 	private static final Component OPTIONS = Component.translatable("menu.options");
 	private static final Path OLD_FILE = FILE.resolveSibling("scramble.json");
 	static final KeyMapping OPEN = new KeyMapping("key.matchpoint.open", InputConstants.KEY_K, KeyMapping.Category.MULTIPLAYER);
-	/** Your own page, for everyone: how to play, sounds, getting ready, watching. Unbound until someone picks a key. */
-	static final KeyMapping YOU = new KeyMapping("key.matchpoint.you", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
 	/** Once you're out: the next player to watch. */
 	static final KeyMapping NEXT = new KeyMapping("key.matchpoint.next", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
 	/** Done gathering, or ready for the next round. */
@@ -81,7 +79,6 @@ public class MatchpointClient implements ClientModInitializer {
 			Display.forget();
 		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
-		KeyMappingHelper.registerKeyMapping(YOU);
 		KeyMappingHelper.registerKeyMapping(NEXT);
 		KeyMappingHelper.registerKeyMapping(READY);
 		KeyMappingHelper.registerKeyMapping(PING);
@@ -94,15 +91,14 @@ public class MatchpointClient implements ClientModInitializer {
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			Sure.forget();
-			// Everyone on a Matchpoint server gets the button: the panel, the menu, or at least their own page.
-			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu || ClientPlayNetworking.canSend(Net.Action.TYPE))) Stage.safely(() -> addButton(client, pause));
+			// Everyone on a Matchpoint server gets the button.
+			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || ClientPlayNetworking.canSend(Net.Action.TYPE))) Stage.safely(() -> addButton(client, pause));
 		});
 	}
 
 	private static void tick(Minecraft client) {
 		while (OPEN.consumeClick()) {
 			if (client.gui.screen() != null) continue;
-			// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
 			// During a replay the key opens its controls, or for friends their own camera.
 			if (ReplayHud.info != null) client.gui.setScreen(new ReplayScreen());
 			else if (state.allowed && state.replaying) send("replay", "");
@@ -114,9 +110,6 @@ public class MatchpointClient implements ClientModInitializer {
 				wantsPanel = true;
 				send("panel", "");
 			}
-		}
-		while (YOU.consumeClick()) {
-			if (client.gui.screen() == null && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("me", "");
 		}
 		while (READY.consumeClick()) {
 			if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("ready");
@@ -165,8 +158,6 @@ public class MatchpointClient implements ClientModInitializer {
 
 	/** Everyone's own presets, as the server last told them. */
 	static List<dev.matchpoint.Presets.Shown> presets = List.of();
-	/** The last few games, newest first. */
-	static List<dev.matchpoint.Presets.Shown> lately = List.of();
 	private static boolean brought;
 
 	/** Does something with a preset. The server knows what's chosen now before it hears this. */
@@ -189,14 +180,13 @@ public class MatchpointClient implements ClientModInitializer {
 	}
 
 	private static void receive(State received) {
-		boolean changedBefore = state.presetChanged;
+		State before = state;
 		state = received;
-		if (changedBefore != state.presetChanged && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+		// What someone may do can change while they have it open.
+		if ((before.presetChanged != state.presetChanged || before.menu != state.menu || before.mayChange != state.mayChange || before.mayStart != state.mayStart) && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
 		if (state.presets != null) {
-			if (state.lately == null) state.lately = List.of();
-			boolean same = Settings.GSON.toJson(presets).equals(Settings.GSON.toJson(state.presets)) && Settings.GSON.toJson(lately).equals(Settings.GSON.toJson(state.lately));
+			boolean same = Settings.GSON.toJson(presets).equals(Settings.GSON.toJson(state.presets));
 			presets = state.presets;
-			lately = state.lately;
 			// The owner's own ones come along to a server somewhere else that has none.
 			if (state.allowed && presets.isEmpty() && !brought && !Minecraft.getInstance().hasSingleplayerServer()) {
 				brought = true;
@@ -214,18 +204,24 @@ public class MatchpointClient implements ClientModInitializer {
 		}
 		// Once per game, a small note in the corner says which key opens what, so nobody has to look it up.
 		Minecraft mc = Minecraft.getInstance();
-		if (!toastShown && mc.player != null && (state.allowed || state.menu)) {
+		if (!toastShown && mc.player != null) {
 			toastShown = true;
-			mc.player.sendSystemMessage(Component.literal("Matchpoint: press ").withStyle(ChatFormatting.GRAY).append(OPEN.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW))
-				.append(Component.literal(" for " + (state.allowed ? "the panel" : "the menu") + ", or click its button in the Esc menu.").withStyle(ChatFormatting.GRAY)));
+			mc.player.sendSystemMessage(Component.literal("Press ").withStyle(ChatFormatting.GRAY).append(OPEN.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW)).append(Component.literal(" for Matchpoint").withStyle(ChatFormatting.GRAY)));
 		}
-		if (!state.menu) friendView = null;
+		if (state.allowed) friendView = null;
 		MapScreen.voting(state.vote);
 		if (state.settings != null) {
 			boolean changed = !state.settings.equals(friendSent);
 			friendView = Settings.fromJson(state.settings);
 			friendSent = state.settings;
 			if (changed && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+		}
+		if (state.open != null && (state.allowed || friendMode())) {
+			if (ReplayHud.info != null) mc.gui.setScreen(new ReplayScreen());
+			else {
+				MatchpointScreen.go(state.open.equals("game") ? MatchpointScreen.GAME : MatchpointScreen.HOME);
+				mc.gui.setScreen(new MatchpointScreen(null));
+			}
 		}
 		if (wantsPanel) {
 			Minecraft client = Minecraft.getInstance();
@@ -251,9 +247,9 @@ public class MatchpointClient implements ClientModInitializer {
 	/** The worldwide leaderboard this heard about already. */
 	private static String learned = "";
 
-	/** A friend with the mod, whom the owner lets use the menu. Their panel is the owner's, without the Owner tab. */
+	/** A friend with the mod. Their panel is the owner's, without the Owner tab, and with only their own things in it when the owner doesn't let them use the menu. */
 	static boolean friendMode() {
-		return !state.allowed && state.menu && friendView != null;
+		return !state.allowed && friendView != null;
 	}
 
 	/** A friend's changes go to the server, which keeps only what they may change. */

@@ -73,54 +73,6 @@ public final class Presets {
 		return version;
 	}
 
-	// The last few games, to play again just like that
-
-	private static final int LATELY = 6;
-	private List<Preset> lately;
-
-	List<Preset> lately() {
-		if (lately != null) return lately;
-		lately = new ArrayList<>();
-		try {
-			Path from = file.resolveSibling("lately.json");
-			Preset[] saved = Files.exists(from) ? Settings.GSON.fromJson(Files.readString(from), Preset[].class) : null;
-			if (saved != null) for (Preset p : saved) if (p != null && p.name != null && p.settings != null && lately.size() < LATELY) lately.add(whole(p));
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read the last games", e);
-		}
-		return lately;
-	}
-
-	/** A game begins. The same one only counts once, as the newest. */
-	private void keep(Settings s) {
-		Preset from = of(s), now = whole(new Preset());
-		now.settings = tree(s);
-		now.name = from != null ? from.name : suggest(s, List.of());
-		now.icon = from != null ? from.icon : "";
-		JsonObject plain = bare(now.settings);
-		lately().removeIf(p -> bare(p.settings).equals(plain));
-		lately().addFirst(now);
-		while (lately().size() > LATELY) lately().removeLast();
-		version++;
-		try {
-			Files.createDirectories(file.getParent());
-			Files.writeString(file.resolveSibling("lately.json"), Settings.GSON.toJson(lately()));
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save the last games", e);
-		}
-	}
-
-	/** Only what makes it this game, without who plays and who may do what. */
-	private static JsonObject bare(JsonObject settings) {
-		JsonObject plain = settings.deepCopy();
-		for (String key : List.copyOf(plain.keySet())) if (LOOSE.contains(key) || Settings.OWNER_ONLY.contains(key)) plain.remove(key);
-		return plain;
-	}
-
-	Preset played(String id) {
-		return lately().stream().filter(p -> p.id.equals(id)).findFirst().orElse(null);
-	}
-
 	List<Preset> all() {
 		if (all == null) all = load();
 		return all;
@@ -311,7 +263,6 @@ public final class Presets {
 
 	/** Someone is really playing it. */
 	void played(Settings s) {
-		keep(s);
 		Preset p = of(s);
 		if (p == null) return;
 		p.played++;

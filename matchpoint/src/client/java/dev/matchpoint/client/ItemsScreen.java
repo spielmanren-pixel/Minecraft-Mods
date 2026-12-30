@@ -19,15 +19,13 @@ import net.minecraft.world.item.ItemStack;
 class ItemsScreen extends Sheet {
 	private static final int CELL = 20;
 
-	private final String help;
 	private final List<ItemStack> all;
 	private final List<ItemStack> chosen;
 	private final Consumer<List<JsonElement>> onChange;
 	private String search = "";
 
-	ItemsScreen(Screen parent, String title, String help, List<ItemStack> all, List<JsonElement> now, Consumer<List<JsonElement>> onChange) {
+	ItemsScreen(Screen parent, String title, List<ItemStack> all, List<JsonElement> now, Consumer<List<JsonElement>> onChange) {
 		super(parent, title);
-		this.help = help;
 		this.all = all;
 		this.chosen = new ArrayList<>(Stacks.read(now, Minecraft.getInstance().level.registryAccess()));
 		this.onChange = onChange;
@@ -39,16 +37,11 @@ class ItemsScreen extends Sheet {
 	}
 
 	@Override
-	String about() {
-		return help == null || help.isBlank() ? "Click items to add them. Shift-click adds a stack." : help;
-	}
-
-	@Override
 	void fill() {
 		int perRow = room / CELL, rows = (Stacks.MOST + perRow - 1) / perRow;
 		addRenderableWidget(new Chosen(left + (room - perRow * CELL) / 2, top, perRow, rows));
 		int y = top + rows * CELL + 6;
-		Field find = addRenderableWidget(new Field(left, y, room, 20, "Search", "Search items", Glyph.SEARCH));
+		Field find = addRenderableWidget(new Field(left, y, room, 20, "Search", "Search items", "spyglass"));
 		find.setValue(search);
 		ItemGrid grid = addRenderableWidget(new ItemGrid(room, tall - rows * CELL - 32, all) {
 			@Override
@@ -76,7 +69,7 @@ class ItemsScreen extends Sheet {
 		addRenderableWidget(Flat.builder("Clear", b -> {
 			chosen.clear();
 			changed();
-		}).bounds(x0 + 12, y0 + high - BAR + 7, 80, 20).icon(Glyph.TRASH_2).build());
+		}).bounds(x0 + 12, y0 + high - BAR + 7, 80, 20).icon("lava_bucket").build());
 	}
 
 	private void add(ItemStack stack, int count) {
@@ -119,12 +112,12 @@ class ItemsScreen extends Sheet {
 			on = hovered;
 			for (int i = 0; i < Stacks.MOST; i++) {
 				int x = getX() + i % perRow * CELL, y = getY() + i / perRow * CELL;
-				Draw.round(g, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, 4, Look.CARD);
+				Draw.round(g, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, Look.ROUND, Look.CARD);
 				if (i >= chosen.size()) continue;
 				Look.slot(g, chosen.get(i), x, y, CELL, i == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, 0);
 				g.itemDecorations(Type.LABEL.font, chosen.get(i), x + 2, y + 2);
 			}
-			if (chosen.isEmpty()) Type.BODY.mid(g, "Nothing yet. Click items below to add them.", getX() + width / 2f, getY() + CELL / 2f, width, Look.QUIET);
+			if (chosen.isEmpty()) Type.BODY.mid(g, "Empty", getX() + width / 2f, getY() + CELL / 2f, width, Look.QUIET);
 			if (hovered < 0) return;
 			List<Component> lines = new ArrayList<>(Look.about(chosen.get(hovered)));
 			lines.add(Component.literal("Right-click to remove, scroll for the amount").withStyle(ChatFormatting.GRAY));

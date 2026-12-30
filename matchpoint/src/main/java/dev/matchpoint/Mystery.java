@@ -323,7 +323,6 @@ final class Mystery extends Play {
 			ServerPlayer p = m == null ? null : game.player(m);
 			if (p == null || !Game.fighting(m, p) || id.equals(b.mark) || !p.getMainHandItem().is(Items.IRON_SWORD) || !sees(b, p) || b.random.nextInt(4) > b.level) continue;
 			b.mark = id;
-			if (b.random.nextInt(3) == 0) b.bots.say(b, List.of("It's " + m.name + "!", m.name + " has a knife!", "I saw " + m.name + " do it!").get(b.random.nextInt(3)));
 		}
 		Contestant known = b.mark == null ? null : game.contestants.get(b.mark);
 		ServerPlayer who = known == null ? null : game.player(known);

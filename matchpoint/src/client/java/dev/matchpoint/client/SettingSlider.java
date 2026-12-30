@@ -110,8 +110,8 @@ final class SettingSlider extends Cell {
 		Type.STRONG.right(g, value, right, getY() + 11, wide + 1, shade());
 		Type.SMALL.at(g, Type.SMALL.cut(label, right - x - wide - 5), x, getY() + 14, active ? Look.QUIET : Look.FAINT);
 		float at = full.to(stops.size() < 2 ? 0 : nearest() / (float) (stops.size() - 1)), knob = grown.to(dragging ? 1 : over * 0.7f);
-		Draw.round(g, x, y - 1, right - x, 2, 1, 0xFF344056);
-		Draw.round(g, x, y - 1, Math.max(2, (right - x) * at), 2, 1, active ? Look.accent() : 0xFF56637B);
+		Draw.round(g, x, y - 1, right - x, 2, 1, 0xFF3D4045);
+		Draw.round(g, x, y - 1, Math.max(2, (right - x) * at), 2, 1, active ? Look.accent() : 0xFF606368);
 		if (!active) return;
 		float r = 2.6f + 1.3f * knob, kx = x + (right - x) * at;
 		if (knob > 0) Draw.circle(g, kx, y, r + 2.5f * knob, Look.fade(Look.accent(), 0.25f * knob));

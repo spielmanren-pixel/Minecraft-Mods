@@ -16,7 +16,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 
 /** Every map with its picture: to choose one, or for everyone to vote on. */
 final class MapScreen extends Stage {
@@ -113,7 +112,7 @@ final class MapScreen extends Stage {
 		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(x0 + wide - 32, y0 + 10, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
 		// The three that aren't a map of their own.
 		for (ArenaMap map : List.of(ArenaMap.RANDOM, ArenaMap.VOTE, ArenaMap.MY_WORLD)) {
-			Flat button = addRenderableWidget(Flat.builder(map.label, b -> pick(map)).bounds(x, y0 + 10, small ? (int) Type.STRONG.width(map.label) + 13 : each, 20).icon(small ? null : map == ArenaMap.RANDOM ? Glyph.DICE_5 : map == ArenaMap.VOTE ? Glyph.VOTE : Glyph.GLOBE).tip(Hints.value(map)).build());
+			Flat button = addRenderableWidget(Flat.builder(map.label, b -> pick(map)).bounds(x, y0 + 10, small ? (int) Type.STRONG.width(map.label) + 13 : each, 20).icon(small ? null : map == ArenaMap.RANDOM ? "blaze_powder" : map == ArenaMap.VOTE ? "paper" : "grass_block").tip(Hints.value(map)).build());
 			button.chosen = settings.get().map == map;
 			x += (small ? (int) Type.STRONG.width(map.label) + 13 : each) + GAP;
 		}
@@ -122,13 +121,13 @@ final class MapScreen extends Stage {
 		GridLayout.RowHelper rows = grid.createRowHelper(columns);
 		for (ArenaMap map : ArenaMap.BUILT) rows.addChild(new Card(map, card, card * TALL / WIDE));
 		scroll = addRenderableWidget(new Scroller(grid, x0 + 14, top, room + Scroller.BAR + 3, high - 38 - BAR));
-		if (big) addRenderableWidget(new Preview(side, high - 38 - BAR + 2)).setPosition(x0 + wide - side - 14, top);
+		if (big) addRenderableWidget(new Preview(side, Math.min(high - 38 - BAR + 2, side * 5 / 6 + 34))).setPosition(x0 + wide - side - 14, top);
 		int out = settings.get().mapsOut.size();
-		Flat back = addRenderableWidget(Flat.builder(out == 0 ? "All " + ArenaMap.BUILT.size() + " can come up" : (ArenaMap.BUILT.size() - out) + " of " + ArenaMap.BUILT.size() + " can come up. Allow all", b -> {
+		Flat back = addRenderableWidget(Flat.builder(out == 0 ? "All maps included" : out + " left out. Add all", b -> {
 			settings.get().mapsOut.clear();
 			changed.run();
 			again();
-		}).bounds(x0 + 12, y0 + high - BAR + 8, Math.min(220, wide / 2), 20).icon(Glyph.SHUFFLE).tip("Right-click a map to keep it out of votes").build());
+		}).bounds(x0 + 12, y0 + high - BAR + 8, Math.min(220, wide / 2), 20).icon("ender_pearl").tip("For votes and random maps").build());
 		back.active = out > 0;
 		if (scrolled >= 0) scroll.jump(scrolled);
 		else {
@@ -158,9 +157,8 @@ final class MapScreen extends Stage {
 				columns = c;
 			}
 		}
-		int card = Math.clamp(best, 44, 250), in = card - (card < 90 ? 12 : 18);
-		// On a small window what a map is like needs a second line.
-		int under = VoteCard.UNDER + (maps.stream().anyMatch(map -> Type.SMALL.width(map.style()) > in) ? 9 : 0);
+		int card = Math.clamp(best, 44, 250);
+		int under = VoteCard.UNDER;
 		int tall = card * TALL / WIDE + under, lines = Math.ceilDiv(n, columns);
 		wide = columns * card + (columns - 1) * 10;
 		int whole = 52 + lines * tall + (lines - 1) * 10;
@@ -219,7 +217,7 @@ final class MapScreen extends Stage {
 
 	/** Its name on the picture, on a shade that comes up from below. */
 	private static void caption(GuiGraphicsExtractor g, String text, Type type, float x, float bottom, float w, int color) {
-		Draw.down(g, x, bottom - type.size - 16, w, type.size + 16, 0x00080B12, 0xE0080B12);
+		Draw.down(g, x, bottom - type.size - 16, w, type.size + 16, 0x000A0B0D, 0xE00A0B0D);
 		Type fits = type.fit(text, w - 14);
 		fits.at(g, fits.cut(text, w - 14), x + 7, bottom - 7, color);
 	}
@@ -266,14 +264,14 @@ final class MapScreen extends Stage {
 			float gone = dark.to(out() ? 1 : 0);
 			if (gone > 0) Draw.rect(g, getX(), getY(), width, height, Look.fade(0x0C1018, 0.68f * gone));
 			caption(g, map.label, Type.STRONG, getX(), getBottom(), width, chosen ? Look.mix(Look.GOOD, 0xFFFFFFFF, 0.3f) : Look.mix(0xFFFFFFFF, Look.QUIET, gone));
-			Draw.cut(g, getX(), getY(), width, height, 7, Look.WINDOW, Draw.ALL);
-			if (chosen) Draw.ring(g, getX(), getY(), width, height, 7, 3, Look.GOOD);
-			else if (over > 0) Draw.ring(g, getX(), getY(), width, height, 7, 2, Look.fade(Look.accent(), over));
+			Draw.cut(g, getX(), getY(), width, height, Look.ROUND, Look.WINDOW, Draw.ALL);
+			if (chosen) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, 3, Look.GOOD);
+			else if (over > 0) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, 2, Look.fade(Look.accent(), over));
 			// The tick: whether it can come up by itself.
 			if (!out() && over == 0) return;
 			float seen = out() ? 1 : over;
 			Draw.round(g, getRight() - 17, getY() + 4, 13, 13, 6.5f, Look.fade(onTick ? Look.CARD_OVER : 0x0C1018, 0.9f * seen));
-			Type.SMALL.icon(g, out() ? Glyph.X : Glyph.CHECK, getRight() - 10.5f, getY() + 10.5f, Look.fade(out() ? Look.BAD : Look.GOOD, seen));
+			Type.icon(g, out() ? Glyph.X : Glyph.CHECK, getRight() - 10.5f, getY() + 10.5f, Look.fade(out() ? Look.BAD : Look.GOOD, seen));
 			if (onTick) Stage.tip(this, out() ? "Won't come up in votes" : "Can come up in votes");
 		}
 	}
@@ -295,30 +293,23 @@ final class MapScreen extends Stage {
 				since = before == null ? -10 : Motion.now();
 			}
 			float t = Motion.out(Motion.since(since, 0.3)), whole = Draw.alpha;
-			int x = getX(), y = getY(), tall = Math.min(width * TALL / WIDE, height - 74);
-			Draw.round(g, x, y, width, height, 9, Look.CARD);
+			int x = getX(), y = getY(), tall = height - 34;
+			Draw.round(g, x, y, width, height, Look.WINDOW_ROUND, Look.CARD);
 			if (t < 1 && before != null) Scenery.moving(g, before, x, y, width, tall, before.ordinal() * 7);
 			Draw.alpha = whole * t;
 			Scenery.moving(g, now, x, y, width, tall, now.ordinal() * 7);
 			Draw.alpha = whole;
-			Draw.cut(g, x, y, width, tall, 9, Look.WINDOW, Draw.TOP);
+			Draw.cut(g, x, y, width, tall, Look.WINDOW_ROUND, Look.WINDOW, Draw.TOP);
 			float at = y + tall + 22, in = (1 - t) * 8;
 			Draw.alpha = whole * t;
 			Type.HEAD.at(g, Type.HEAD.cut(now.label, width - 24), x + 12 + in, at, Look.TEXT);
-			Type.STRONG.at(g, Type.STRONG.cut(now.style(), width - 24), x + 12 + in, at + 14, Look.GOLD);
-			at += 29;
-			for (FormattedCharSequence line : Type.BODY.lines(now.description, width - 24)) {
-				if (at > getBottom() - 6) break;
-				Type.BODY.at(g, line, x + 12 + in, at, Look.QUIET);
-				at += 12;
-			}
 			Draw.alpha = whole;
 		}
 	}
 
 	/** One map to vote for, and who did. */
 	private final class VoteCard extends Piece {
-		static final int UNDER = 42;
+		static final int UNDER = 25;
 		/** How much room there is under the picture. */
 		private final int under;
 		private final ArenaMap map;
@@ -334,7 +325,7 @@ final class MapScreen extends Stage {
 			this.index = index;
 			ahead = Motion.kept("ahead " + index, 0.25);
 			share = Motion.kept("share " + index, 0.3);
-			tip(map.description);
+			tip(Hints.value(map));
 		}
 
 		@Override
@@ -358,14 +349,12 @@ final class MapScreen extends Stage {
 			if (voters.size() > count) voted = Motion.now();
 			count = voters.size();
 			int x = getX(), y = getY(), tall = height - under;
-			// Whatever is ahead glows.
-			if (first > 0) Draw.shadow(g, x + 2, y + 2, width - 4, height - 4, 12, Look.fade(Look.GOLD, 0.35f * first));
-			Draw.round(g, x, y, width, height, 9, Look.mix(Look.CARD, Look.CARD_OVER, over));
-			Scenery.round(g, map, x, y, width, tall, 9, Draw.TOP, 1.02f + 0.07f * over, -1);
+			Draw.round(g, x, y, width, height, Look.ROUND, Look.mix(Look.CARD, Look.CARD_OVER, over));
+			Scenery.round(g, map, x, y, width, tall, Look.ROUND, Draw.TOP, 1.02f + 0.07f * over, -1);
 			Draw.rect(g, x, y + tall, width * part, 2, Look.mix(Look.accent(), Look.GOLD, first));
 			// The number key for it, like on the hotbar.
 			if (index < 9) {
-				Draw.round(g, x + 6, y + 6, 15, 15, 5, 0xD00C1018);
+				Draw.round(g, x + 6, y + 6, 15, 15, Look.ROUND, 0xD00F1012);
 				Type.STRONG.mid(g, String.valueOf(index + 1), x + 13.5f, y + 13.5f, 14, Look.TEXT);
 			}
 			if (!voters.isEmpty()) {
@@ -373,18 +362,18 @@ final class MapScreen extends Stage {
 				g.pose().pushMatrix();
 				g.pose().translate(getRight() - 17, y + 17);
 				g.pose().scale(pop, pop);
-				Draw.circle(g, 0, 0, 10, Look.mix(0xF00C1018, Look.GOLD, first));
+				Draw.circle(g, 0, 0, 10, Look.mix(0xF00F1012, Look.GOLD, first));
 				Type.TITLE.mid(g, String.valueOf(voters.size()), 0, 0, 18, Look.mix(Look.TEXT, 0xFF1C1503, first));
 				g.pose().popMatrix();
 			}
 			float in = width < 90 ? 6 : 9;
 			Type name = Type.TITLE.fit(map.label, width - in * 2);
 			name.at(g, name.cut(map.label, width - in * 2), x + in, y + tall + 17, mine ? Look.GOOD : Look.TEXT);
-			if (voters.isEmpty()) {
-				List<FormattedCharSequence> style = Type.SMALL.lines(map.style(), width - in * 2);
-				for (int i = 0; i < Math.min(2, style.size()); i++) Type.SMALL.at(g, style.get(i), x + in, y + tall + 31 + i * 9, Look.QUIET);
-			} else voters(g, voters, x + in, y + tall + 21, width - in * 2);
-			Draw.ring(g, x, y, width, height, 9, mine ? 3 : 2, mine ? Look.GOOD : Look.fade(Look.accent(), over));
+			if (!voters.isEmpty()) {
+				Draw.down(g, x, y + tall - 26, width, 26, 0x000A0B0D, 0xD00A0B0D);
+				voters(g, voters, x + in, y + tall - 19, width - in * 2);
+			}
+			Draw.ring(g, x, y, width, height, Look.ROUND, mine ? 3 : 2, mine ? Look.GOOD : Look.fade(Look.accent(), over));
 		}
 
 		/** Their faces, and names when there's room for them. */
@@ -402,7 +391,7 @@ final class MapScreen extends Stage {
 			}
 			String text = rest.isEmpty() ? names.size() <= 2 ? String.join(", ", names) : "" : (rest.size() < names.size() ? "+" : "") + (rest.size() < names.size() && rest.size() > 1 ? rest.size() : String.join(", ", rest));
 			// Half a name says nothing, the face does.
-			if (!text.isEmpty() && (rest.size() == names.size() || Type.SMALL.width(text) <= room - 2)) Type.SMALL.left(g, text, x + 2, y + 8, room - 2, Look.QUIET);
+			if (!text.isEmpty() && (rest.size() == names.size() || Type.SMALL.width(text) <= room - 2)) Type.SMALL.left(g, text, x + 2, y + 8, room - 2, Look.TEXT);
 		}
 	}
 
@@ -417,7 +406,7 @@ final class MapScreen extends Stage {
 			State.MapVote vote = vote();
 			if (vote == null) return;
 			long left = Math.max(0, until - System.currentTimeMillis());
-			String text = vote.mine < 0 ? "Where to next?" : "You voted for " + map(vote.maps.get(vote.mine)).label;
+			String text = vote.mine < 0 ? "Vote for a map" : "You voted for " + map(vote.maps.get(vote.mine)).label;
 			Type big = Type.HERO.width(text) <= width ? Type.HERO : Type.HEAD;
 			float x = getX() + width / 2f;
 			big.at(g, text, x - big.width(text) / 2, getY() + 26, Look.TEXT);

@@ -46,7 +46,7 @@ abstract class Piece extends AbstractWidget {
 
 	/** How round its corners are. */
 	float round() {
-		return 5;
+		return Look.ROUND;
 	}
 
 	/** How much smaller it gets for a moment when it's pressed. */

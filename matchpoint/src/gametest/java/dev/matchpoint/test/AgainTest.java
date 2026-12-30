@@ -46,7 +46,7 @@ public class AgainTest implements FabricClientGameTest {
 			plays(server, "The button on the summary");
 			win(context, server);
 
-			click(context, "Close");
+			context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
 			context.waitTicks(3);
 			context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
 			context.waitTicks(5);
@@ -64,9 +64,17 @@ public class AgainTest implements FabricClientGameTest {
 			// The world is back already, and the summary is still open.
 			server.runOnServer(s -> Matchpoint.game().onAction(host(s), "reset", ""));
 			waitFor(server, Phase.IDLE, 2400);
-			context.waitTicks(10);
+			context.runOnClient(c -> c.player.connection.sendCommand("mp summary"));
+			context.waitTicks(20);
 			click(context, "Play again");
 			plays(server, "The button on the summary, after the world was put back");
+			win(context, server);
+
+			// A friend who isn't at their computer doesn't hold anyone up.
+			server.runOnServer(s -> join(s, "Friend1"));
+			context.waitTicks(20);
+			click(context, "Play again");
+			plays(server, "The button on the summary, with a friend who doesn't click anything");
 		}
 	}
 

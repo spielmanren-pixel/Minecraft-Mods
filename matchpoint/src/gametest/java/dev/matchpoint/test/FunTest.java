@@ -78,7 +78,6 @@ public class FunTest implements FabricClientGameTest {
 	}
 
 	private static void chance(ClientGameTestContext context, TestServerContext server) {
-		String before = server.computeOnServer(s -> String.join(", ", Peek.daily("Friend1")));
 		Settings settings = settings();
 		settings.secondChance = true;
 		action(server, "start", settings);
@@ -116,16 +115,8 @@ public class FunTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			check(Peek.graves() == 1, "A gravestone stands where someone went down");
 			check(Peek.pit().isEmpty() && Matchpoint.game().phase() == Phase.FIGHT, "The first one waits for the next");
-			ServerPlayer from = friend(s, "Friend1");
-			check(Peek.cheer(from, "Friend3", false) == null, "Whoever watches can cheer");
-			check(Peek.cheer(from, "Friend3", true) != null, "Not without end");
 		});
 		context.waitTicks(55);
-		server.runOnServer(s -> {
-			float health = friend(s, "Friend3").getHealth();
-			check(Peek.cheer(friend(s, "Friend1"), "Friend3", true) == null && friend(s, "Friend3").getHealth() == health, "And throw a tomato that does nothing");
-			check(Peek.cheer(friend(s, "Friend3"), "Friend4", true) != null, "Nobody throws them while they fight");
-		});
 		slay(server, "Friend2", "Friend3");
 		respawn(server);
 		until(server, s -> Peek.pit().size() == 2, 100);
@@ -156,8 +147,6 @@ public class FunTest implements FabricClientGameTest {
 		});
 		waitFor(server, Phase.ENDED, 400);
 		server.runOnServer(s -> check(Peek.graves() == 0, "The gravestones go when the round is over"));
-		String after = server.computeOnServer(s -> String.join(", ", Peek.daily("Friend1")));
-		check(!before.equals(after), "The round counts for today's challenges: " + before + " became " + after);
 		reset(server);
 	}
 

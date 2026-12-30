@@ -2,7 +2,6 @@ package dev.matchpoint.client;
 
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.BedPlan;
-import dev.matchpoint.Mode;
 import dev.matchpoint.Settings;
 import java.util.List;
 import java.util.Locale;
@@ -61,16 +60,14 @@ final class Scenery {
 			now = wanted;
 			changed = Motion.now();
 		}
-		int tint = Mode.tint(s.goal);
 		Draw.only(g, x, y, w, h);
-		Draw.down(g, x, y, w, h, Look.mix(0xFF1B2740, tint, 0.32f), Look.mix(0xFF10151F, tint, 0.10f));
+		Draw.down(g, x, y, w, h, 0xFF42474E, 0xFF1B1C1F);
 		float t = Motion.smooth(Motion.since(changed, 0.7)), whole = Draw.alpha;
 		if (t < 1 && before != null) {
 			Draw.alpha = whole * (1 - t);
 			drift(g, before, x, y, w, h, 0);
 		}
 		Draw.alpha = whole * t;
-		Draw.glow(g, x + w * 0.5f, y + h * 0.55f, w * 0.6f, h * 0.6f, Look.fade(tint, 0.35f));
 		drift(g, now, x, y, w, h, 0);
 		Draw.alpha = whole;
 		g.disableScissor();
@@ -96,7 +93,7 @@ final class Scenery {
 			return;
 		}
 		Draw.only(g, x, y, w, h);
-		Draw.down(g, x, y, w, h, 0xFF31486B, 0xFF151C2B);
+		Draw.down(g, x, y, w, h, 0xFF42474E, 0xFF1B1C1F);
 		drift(g, file, x, y, w, h, offset);
 		g.disableScissor();
 	}
@@ -150,7 +147,7 @@ final class Scenery {
 	/** @param zoom how much bigger than it has to be */
 	static void still(GuiGraphicsExtractor g, Object what, float x, float y, float w, float h, float zoom) {
 		String file = file(what);
-		Draw.down(g, x, y, w, h, 0xFF31486B, 0xFF151C2B);
+		Draw.down(g, x, y, w, h, 0xFF42474E, 0xFF1B1C1F);
 		if (file == null) {
 			Look.item(g, Look.picture(dev.matchpoint.Icons.value(what)), x + w / 2 - 12, y + h / 2 - 12, 1.5f);
 			return;

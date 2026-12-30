@@ -16,7 +16,7 @@ final class Flat extends Piece {
 	private String glyph;
 	/** The color of a button that matters, or 0. */
 	private int tone;
-	/** The one button a screen is about. It's filled with its color, and light runs over it now and then. */
+	/** The one button a screen is about. It's filled with its color. */
 	private boolean main;
 	/** Only seen as a button under the mouse. */
 	private boolean quiet;
@@ -92,7 +92,7 @@ final class Flat extends Piece {
 
 	@Override
 	float round() {
-		return Math.min(6, height / 3.4f);
+		return Look.ROUND;
 	}
 
 	@Override
@@ -106,25 +106,17 @@ final class Flat extends Piece {
 			if (alive > 0.02f) {
 				float whole = Draw.alpha;
 				Draw.alpha = whole * alive;
-				Draw.shadow(g, x + 3, y + 3, width - 6, height - 3, 7 + 4 * over, Look.fade(tone, 0.30f + 0.22f * over));
 				Draw.round(g, x, y, width, height, r, to);
 				Draw.round(g, x, y, width, height - 1.5f, r, from);
 				Draw.alpha = whole;
 			}
 			if (alive < 1) Draw.round(g, x, y, width, height, r, Look.fade(Look.CARD, 1 - alive));
-			// A band of light that crosses it now and then.
-			double at = Motion.now() % 3.6 / 0.9;
-			if (active && at < 1 && !Motion.calm) {
-				Draw.only(g, x + 1, y + 1, width - 2, height - 3);
-				Draw.shine(g, x - 40 + (width + 80) * (float) at - 20, y, 40, height, 0x50FFFFFF);
-				g.disableScissor();
-			}
 			words = Look.mix(Look.FAINT, 0xFF08140D, alive);
 		} else {
 			int fill = tone != 0 ? Look.mix(Look.mix(Look.CARD, tone, 0.14f), Look.mix(Look.CARD, tone, 0.30f), over) : Look.mix(Look.CARD, Look.CARD_OVER, over);
 			fill = Look.mix(fill, Look.mix(Look.CARD, Look.accent(), 0.32f), on);
 			if (quiet) fill = Look.fade(Look.mix(Look.CARD_OVER, Look.accent(), on * 0.3f), Math.max(over, on));
-			if (glass) fill = Look.fade(Look.mix(0xFF0A0D14, Look.CARD_OVER, over), 0.62f + 0.3f * over);
+			if (glass) fill = Look.fade(Look.mix(0xFF0C0D0F, Look.CARD_OVER, over), 0.62f + 0.3f * over);
 			if (alive < 1) fill = Look.mix(Look.fade(Look.CARD, quiet ? 0 : 0x70), fill, alive);
 			Draw.round(g, x, y, width, height, r, fill);
 			if (!quiet && over + on > 0) Draw.ring(g, x, y, width, height, r, Look.fade(tone != 0 ? tone : on > 0 ? Look.accent() : Look.EDGE_OVER, Math.max(over * 0.8f, on * 0.7f) * alive));
@@ -142,7 +134,7 @@ final class Flat extends Piece {
 		wide = bare ? 0 : Math.min(room, type.width(getMessage()));
 		float at = left ? x + 8 : x + (width - wide - space) / 2, middle = y + height / 2f - (main ? 0.5f : 0);
 		if (icon != null) Look.item(g, icon, at - (bare ? 0 : 1), y + (height - 16) / 2f, 1);
-		if (glyph != null) type.icon(g, glyph, at + type.size / 2f, middle, tone != 0 && !main ? Look.mix(words, tone, 0.6f * alive) : own != null || main || tone != 0 || bare ? words : Look.mix(words, Look.accent(), 0.55f * alive));
+		if (glyph != null) Type.icon(g, glyph, at + type.size / 2f, middle, tone != 0 && !main ? Look.mix(words, tone, 0.6f * alive) : own != null || main || tone != 0 || bare ? words : Look.mix(words, Look.accent(), 0.55f * alive));
 		if (!bare) type.left(g, getMessage(), at + space, middle, room, words);
 	}
 

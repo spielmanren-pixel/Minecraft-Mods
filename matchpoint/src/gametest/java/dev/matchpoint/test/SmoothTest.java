@@ -53,7 +53,7 @@ public class SmoothTest implements FabricClientGameTest {
 	private static void letIn(ClientGameTestContext context, TestServerContext server) {
 		context.runOnClient(c -> c.gui.setScreen(new dev.matchpoint.client.MatchpointScreen(null)));
 		context.waitTicks(30);
-		click(context, "Players");
+		page(context, "Players");
 		context.waitTicks(10);
 		check(!server.computeOnServer(MinecraftServer::isPublished), "The world is closed at first");
 		click(context, "Let friends in");
@@ -207,7 +207,6 @@ public class SmoothTest implements FabricClientGameTest {
 		Settings settings = fight(ArenaMap.COLOSSEUM);
 		settings.countdown = 5;
 		settings.flyover = true;
-		settings.explainGoal = false;
 		settings.lives = 3;
 		dev.matchpoint.Flyover.off = false;
 		action(server, "start", settings);

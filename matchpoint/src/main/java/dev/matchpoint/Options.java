@@ -366,7 +366,7 @@ public final class Options {
 	}
 
 	/** @param icon the item next to its name */
-	public record Page(String title, String icon, String about, List<Section> sections) {
+	public record Page(String title, String icon, List<Section> sections) {
 	}
 
 	// Building blocks
@@ -452,10 +452,9 @@ public final class Options {
 	}
 
 	/** What you play, how a round and a match are won, and where. */
-	private static final Page GOAL = new Page("Goal", "compass", "What you play, how you win, and where", List.of(
+	private static final Page GOAL = new Page("Goal", "compass", List.of(
 		section("What you play",
 			choice("goal", "Goal", Goal.values()).grouped(g -> g.kind.label).wide(),
-			new Note(s -> s.goal.help),
 			number("lives", "Lives", Unit.PLAIN, null, 1, 20, 1).then(100, 5).help("After this many deaths, you're out.").when(Settings::usesLives),
 			choice("bedLineup", "Line-up", Settings.BedLineup.values()).wide().when(Options::beds),
 			choice("bedTheme", "Islands", BedPlan.Theme.values()).list().when(Options::beds),
@@ -536,8 +535,8 @@ public final class Options {
 			toggle("dropLoot", "Drop loot when out", "Players who are out drop their items.").when(s -> !s.endless() && s.usesItems())),
 		section("How to win the match",
 			choice("matchMode", "Play", MatchMode.values()).wide().when(s -> !s.goal.together()),
-			note("You're all on one side, so there's just one long round.").when(s -> s.goal.together()),
-			note("This goal can't be a tournament. Pick another goal, or play rounds.").when(s -> knockout(s) && !s.goal.duels()),
+			note("This game is always one long round.").when(s -> s.goal.together()),
+			note("This game can't be a tournament.").when(s -> knockout(s) && !s.goal.duels()),
 			number("duelSize", "Players per side", Unit.PLAIN, "One player", 1, 5, 1).help("With two or more, everyone gets partners.").when(s -> knockout(s) && !s.goal.noTeams()),
 			number("duelWins", "Rounds per duel", Unit.PLAIN, "One round", 1, 5, 1).when(Options::knockout),
 			toggle("bracketThird", "Play for third place", "The semifinal losers fight each other before the final.").when(Options::knockout),
@@ -557,7 +556,7 @@ public final class Options {
 			number("underdogMaxPercent", "At most", Unit.MORE_PERCENT, null, 5, 100, 5).then(500, 25).when(s -> rounds(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS))));
 
 	/** The panel has a page of its own for every single item. */
-	private static final Page ITEMS = new Page("Items", "chest", "What everyone fights with, and what's banned", List.of(
+	private static final Page ITEMS = new Page("Items", "chest", List.of(
 		section("Where items come from",
 			note("This game gives you everything you need.").when(s -> !s.usesItems()),
 			choice("gatherMode", "Items from", Settings.GatherMode.values()).when(Settings::usesItems),
@@ -577,16 +576,16 @@ public final class Options {
 			toggle("noEnchantments", "No enchantments", "Takes the enchantments off everything."),
 			SAME_ITEM)));
 
-	private static final Page EXTRAS = new Page("Extras", "firework_rocket", "Twists, heroes, surprises and rewards", List.of(
+	private static final Page EXTRAS = new Page("Extras", "firework_rocket", List.of(
 		section("Twists", twists()),
 		section("Heroes",
-			note("Heroes don't work with this goal.").when(s -> !Heroes.fits(s.goal)),
+			note("Heroes don't work with this game.").when(s -> !Heroes.fits(s.goal)),
 			choice("heroes", "Heroes", Settings.Heroes.values()).wide().when(s -> Heroes.fits(s.goal))),
 		section("Cards between rounds",
-			note("Cards need a match with more than one round. Choose that on the Goal page.").when(s -> !rounds(s)),
+			note("Cards need a match of more than one round.").when(s -> !rounds(s)),
 			choice("cards", "Cards between rounds", Settings.Cards.values()).when(Options::rounds)),
-		section("Surprises in the fight",
-			note("Surprises don't work with this goal.").when(s -> !Events.fits(s.goal)),
+		section("Events",
+			note("Events don't work with this game.").when(s -> !Events.fits(s.goal)),
 			choice("chaos", "Who decides", Settings.Chaos.values()).when(s -> Events.fits(s.goal)),
 			number("chaosSeconds", "One every", Unit.SECONDS, null, 20, 180, 5).then(600, 30).when(s -> Events.fits(s.goal) && s.chaos != Settings.Chaos.OFF)),
 		section("Supply drops",
@@ -614,7 +613,7 @@ public final class Options {
 			toggle("bountyGrows", "Growing reward", "The longer the streak, the more it pays.").when(s -> s.bounty),
 			toggle("bountyOutline", "Outline bounties", "Everyone sees them through walls.").when(s -> s.bounty))));
 
-	private static final Page PLAYERS = new Page("Players", "player_head", "Who plays, teams and hearts", List.of(
+	private static final Page PLAYERS = new Page("Players", "player_head", List.of(
 		house("Who's playing",
 			new Special("players", "Who's playing"),
 			toggle("lateJoin", "Join mid-round", "Whoever joins during a round can play right away.").when(Settings::endless),
@@ -624,19 +623,17 @@ public final class Options {
 			number("bots", "Bots", Unit.PLAIN, "None", 0, Bots.MOST, 1).help("Players that the computer plays. They know every game."),
 			choice("botSkill", "Bot skill", Settings.BotSkill.values()).when(s -> s.bots > 0),
 			toggle("botsTogether", "Everyone against the bots", "All people on one team, all bots on the other.").when(s -> s.bots > 0 && !s.goal.noTeams()),
-			toggle("botsMakeRoom", "Friends replace bots", "Every friend who plays takes the place of one bot.").when(s -> s.bots > 0),
-			toggle("botChat", "Bots talk", "They say something now and then.").when(s -> s.bots > 0)),
+			toggle("botsMakeRoom", "Friends replace bots", "Every friend who plays takes the place of one bot.").when(s -> s.bots > 0)),
 		section("Teams",
-			note("This goal makes its own teams.").when(s -> s.goal.noTeams()),
+			note("This game makes its own teams.").when(s -> s.goal.noTeams()),
 			new Choice<>("teams", s -> "Teams", TEAMS, n -> n == 0 ? "Off" : n + " teams", n -> TEAMS_HELP).when(s -> !s.goal.noTeams() && s.goal != Goal.BEDWARS),
-			note("This goal needs teams, so you'll play with two.").when(s -> s.goal.needsTeams() && s.teams == 0 && s.goal != Goal.BEDWARS),
+			note("This game needs at least two teams.").when(s -> s.goal.needsTeams() && s.teams == 0 && s.goal != Goal.BEDWARS),
 			toggle("friendlyFire", "Friendly fire", "Teammates can hurt each other.").when(s -> s.teamCount() > 0),
 			toggle("teamChatDefault", "Team chat by default", "Chat goes to your team. Start with ! to talk to everyone.").when(s -> s.teamCount() > 0),
-			toggle("teamTitles", "Teams have names", "Like Red Rascals or Blue Biscuits. Change yours with /mp teamname.").when(s -> s.teamCount() > 0 && s.goal != Goal.BEDWARS),
-			toggle("pickTeams", "Players pick teams", "With /mp team or on their You page. Teams stay even.").when(s -> s.teamCount() > 0),
+			toggle("pickTeams", "Players pick teams", "In the menu or with /mp team. Teams stay even.").when(s -> s.teamCount() > 0),
 			toggle("fairTeams", "Fair teams", "Spreads the best players over the teams.").when(s -> s.teamCount() > 0),
 			toggle("newTeams", "New teams each round", "Mixes the teams every round. Everyone scores for themselves.").when(s -> s.teamCount() > 0 && s.matchMode != MatchMode.SINGLE)),
-		section("Juggernaut health",
+		section("Health",
 			number("hearts", "Hearts", Unit.PLAIN, null, 1, 40, 1).then(200, 10).help("Normal is 10."),
 			number("goldenHearts", "Golden hearts", Unit.HEARTS, "None", 0, 20, 2).help("Extra health at the start of every life. It doesn't heal.")),
 		house("Help for weaker players",
@@ -645,7 +642,7 @@ public final class Options {
 			new Special("handicaps", "Handicaps for each player").when(s -> s.useHandicaps || s.useDamageHandicaps)),
 		new Section("Records in this world", List.of(new Special("records", "Records in this world")), true)));
 
-	private static final Page RULES = new Page("Rules", "iron_sword", "How fighting works", List.of(
+	private static final Page RULES = new Page("Rules", "iron_sword", List.of(
 		section("Fighting",
 			toggle("pvp", "PvP", "Players can hurt each other."),
 			choice("combat", "PvP style", Settings.Pvp.values()).wide(),
@@ -678,7 +675,7 @@ public final class Options {
 			number("borderSize", "Shrinks to", Unit.BLOCKS, null, 2, 60, 2).then(500, 20).when(s -> s.borderMinutes > 0),
 			number("borderDelay", "Starts after", Unit.MINUTES, "Right away", 0, 30, 1).then(120, 5).when(s -> s.borderMinutes > 0))));
 
-	private static final Page WORLD = new Page("World", "clock", "Time, weather, mobs, and putting your world back", List.of(
+	private static final Page WORLD = new Page("World", "clock", List.of(
 		section("Time and weather",
 			choice("time", "Time", Settings.Time.values()),
 			choice("weather", "Weather", Settings.Weather.values())),
@@ -703,18 +700,16 @@ public final class Options {
 			toggle("returnItems", "Give items back", "Everyone gets back the items and XP they had before the game."))));
 
 	/** The same whatever you play. */
-	public static final Page DISPLAY = new Page("Display", "painting", "What everyone sees and hears", List.of(
-		house("Fun with friends",
-			toggle("bets", "Bets", "Guess who wins before the fight, in chat or with /bet."),
+	public static final Page DISPLAY = new Page("Display", "painting", List.of(
+		house("During a game",
+			toggle("bets", "Bets", "Guess who wins, in the menu or with /bet."),
 			toggle("shoutOuts", "Shout-outs", "First blood, revenge, double kills and streaks in chat."),
 			toggle("slowFinish", "Slow motion finish", "The last blow of a round plays in slow motion."),
 			toggle("highlights", "Play of the game", "The round's best moment again, in slow motion. Sneak skips it."),
-			toggle("allLooks", "Unlock the whole wardrobe", "Effects, trails and dances for everyone, at any level."),
 			toggle("flyover", "Flight around the map", "See the map from above before the round starts."),
 			toggle("rematch", "Rematch vote", "A Play again button after a round. Starts when everyone clicked it."),
-			toggle("cheers", "Cheers and tomatoes", "Spectators can use /cheer and /tomato. It never hurts."),
 			toggle("breakSnow", "Snowballs between rounds", "Swing to throw snowballs between rounds. They don't hurt."),
-			toggle("gravestones", "Gravestones", "A stone with a few last words where someone died."),
+			toggle("gravestones", "Gravestones", "A stone with their name where someone died."),
 			toggle("quietWatchers", "Private spectator chat", "During a fight, only spectators see what spectators type.")),
 		house("After a round or a match",
 			choice("roundSummary", "Round summary", Settings.Summary.values()),
@@ -722,9 +717,7 @@ public final class Options {
 			new Special("summary", "What summaries show").when(s -> s.roundSummary != Settings.Summary.OFF || s.matchSummary != Settings.Summary.OFF),
 			number("summarySeconds", "Closes after", Unit.SECONDS, "Never", 0, 60, 5).then(180, 15).help("It stays open if you click something.").when(s -> s.roundSummary == Settings.Summary.OPEN || s.matchSummary == Settings.Summary.OPEN),
 			number("summaryAwards", "Awards", Unit.PLAIN, "None", 0, 16, 1).help("Such as most kills or longest shot.").when(s -> s.roundParts.contains(Recap.Part.AWARDS) || s.matchParts.contains(Recap.Part.AWARDS)),
-			toggle("awardForAll", "Everyone gets an award", null).when(s -> s.summaryAwards > 0),
-			toggle("sillyAwards", "Silly awards", "Such as Peace lover or Magnet.").when(s -> s.summaryAwards > 0),
-			toggle("resultsInChat", "Results in chat", "Kills, damage and highlights in chat.")),
+			toggle("resultsInChat", "Results in chat", "Kills, damage and highlights in chat.").when(s -> s.roundSummary != Settings.Summary.OPEN || s.matchSummary != Settings.Summary.OPEN)),
 		house("On screen",
 			toggle("scoreboard", "Scoreboard", "Score, lives and kills at the side of the screen."),
 			toggle("boardTeams", "Team lines", "A line per team, with its players below.").when(s -> s.scoreboard),
@@ -748,8 +741,6 @@ public final class Options {
 			toggle("hitSound", "Hit sound", "A soft tick when you hit someone. Only you hear it."),
 			toggle("watcherNightVision", "Spectator night vision", "Spectators see in the dark."),
 			toggle("followKiller", "Kill cam", "See through your killer's eyes for a moment. Sneak to fly."),
-			toggle("explainGoal", "Explain the goal", "One line on how it works, the first time you play a goal."),
-			toggle("tips", "Tips", "One short tip in chat before each round."),
 			toggle("bigMoments", "Big moments", "Big words for the final two and the last one on a team."),
 			toggle("safeTimer", "Safe timer", "Shows how long you're safe after coming back."),
 			toggle("killFeed", "Kill feed", "Who killed whom, in chat."),
@@ -757,7 +748,7 @@ public final class Options {
 		new Section("Keys", List.of(new Special("key", "Keys")), true)));
 
 	/** Only for the owner. Nobody else sees it, even with the mod, and the server refuses all of it from anyone else. */
-	private static final Page OWNER = new Page("Owner", "nether_star", "Only you can see this page", List.of(
+	private static final Page OWNER = new Page("Owner", "nether_star", List.of(
 		new Section("Players", List.of(new Special("powers", "Players and powers")), true),
 		house("Friends",
 			toggle("friendsMenu", "Friends' menu", "Friends get this menu too, even without the mod. They open it with /matchpoint, or with K if they have the mod.").wide(),

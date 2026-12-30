@@ -29,20 +29,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
-/** What came with 5.0: the last blow, the wardrobe, cards that go together, and the newer twists. */
+/** What came with 5.0: the last blow, cards that go together, and the newer twists. */
 public class FiveTest implements FabricClientGameTest {
 	private static final List<String> FRIENDS = List.of("Friend1", "Friend2", "Friend3");
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("feel", "wardrobe", "pairs", "jokes", "newmenus").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("feel", "pairs", "jokes", "newmenus").stream().noneMatch(TestWorld::wanted)) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
 			server.runOnServer(s -> FRIENDS.forEach(name -> join(s, name)));
 			context.waitTicks(20);
 			if (wanted("feel")) feel(context, server);
-			if (wanted("wardrobe")) wardrobe(context, server);
 			if (wanted("jokes")) jokes(context, server);
 			if (wanted("newmenus")) menus(context, server);
 			if (wanted("pairs")) {
@@ -116,54 +115,6 @@ public class FiveTest implements FabricClientGameTest {
 		reset(server);
 	}
 
-	private static void wardrobe(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> {
-			check(Peek.wardrobePictures().isEmpty(), "Everything in the wardrobe has a picture: " + Peek.wardrobePictures());
-			check(Peek.mayLook(host(s), "KILL", "Hearts") && !Peek.mayLook(host(s), "TRAIL", "Stars"), "Some looks come with a level");
-			Friend friend = new Friend(s, "Friend1").look();
-			Peek.wardrobe(friend(s, "Friend1"));
-			check(friend.look().title().equals("Matchpoint: Wardrobe"), "The wardrobe opens without the mod too: " + friend.title());
-			friend(s, "Friend1").closeContainer();
-			Peek.wardrobe(host(s));
-		});
-		context.waitTicks(10);
-		context.takeScreenshot("wardrobe");
-		server.runOnServer(s -> host(s).closeContainer());
-		context.waitTicks(5);
-		// Everyone wins and dies in every way there is, one after another.
-		for (String kill : server.computeOnServer(s -> Peek.looks("KILL"))) {
-			server.runOnServer(s -> {
-				Peek.look(host(s), "KILL", kill);
-				Peek.show(host(s), "KILL", kill);
-			});
-			context.waitTicks(kill.equals("Rainbow") || kill.equals("Ghost") ? 12 : 5);
-			if (List.of("Rainbow", "Ghost", "Gold", "Falling anvil").contains(kill)) context.takeScreenshot("kill-" + kill.toLowerCase().replace(' ', '-'));
-		}
-		for (String page : List.of("WIN", "DANCE")) for (String look : server.computeOnServer(s -> Peek.looks(page))) {
-			server.runOnServer(s -> Peek.show(host(s), page, look));
-			context.waitTicks(look.equals("Off") ? 1 : 30);
-			if (!look.equals("Off")) context.takeScreenshot(page.toLowerCase() + "-" + look.toLowerCase().replace(' ', '-'));
-		}
-		context.waitTicks(190);
-		server.runOnServer(s -> {
-			int left = 0;
-			for (var e : s.overworld().getAllEntities()) if (List.of("minecraft:mannequin", "minecraft:item_display", "minecraft:block_display", "minecraft:chicken").contains(e.typeHolder().getRegisteredName()) && e.distanceTo(host(s)) < 24 && !e.typeHolder().getRegisteredName().equals("minecraft:chicken")) left++;
-			check(left == 0, "Nothing of a show stays behind: " + left);
-			Peek.look(host(s), "TITLE", "the Brave");
-			Peek.look(friend(s, "Friend1"), "TITLE", "the Brave");
-			Peek.look(friend(s, "Friend1"), "DANCE", "Dancers");
-		});
-		Friend friend = server.computeOnServer(s -> new Friend(s, "Friend2").look());
-		start(context, server, fight());
-		String me = server.computeOnServer(s -> host(s).getPlainTextName());
-		for (String name : List.of("Friend2", "Friend3", me)) slay(server, name, "Friend1");
-		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
-		context.waitTicks(20);
-		context.takeScreenshot("winner-dances");
-		server.runOnServer(s -> check(friend.look().chat.stream().anyMatch(l -> l.contains("Friend1 the Brave wins")), "Everyone reads the winner's title: " + friend.chat));
-		reset(server);
-	}
-
 	private static void prank(TestServerContext server, String what, String player, String text) {
 		server.runOnServer(s -> {
 			com.google.gson.JsonObject json = new com.google.gson.JsonObject();
@@ -184,30 +135,17 @@ public class FiveTest implements FabricClientGameTest {
 		server.runOnServer(s -> s.getCommands().performPrefixedCommand(friend(s, who).createCommandSourceStack(), command));
 	}
 
-	/** The last games to play again, the spin that picks one, and the page with what's new. */
+	/** The pages with twists, for whoever doesn't have the mod. */
 	private static void menus(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = new Settings();
 		settings.friendsMenu = true;
 		context.runOnClient(c -> dev.matchpoint.client.Saving.use(settings));
 		context.waitTicks(30);
-		Settings first = fight(), second = fight();
-		first.friendsMenu = second.friendsMenu = true;
-		first.lives = 4;
-		second.goal = Settings.Goal.MOST_KILLS;
-		for (Settings one : List.of(first, second, first)) {
-			start(context, server, one);
-			reset(server);
-		}
-		check(server.computeOnServer(s -> Peek.lately()).equals(List.of("Last one standing on Colosseum", "Most kills on Colosseum")), "The last games, the newest first and none of them twice: " + server.computeOnServer(s -> Peek.lately()));
 		server.runOnServer(s -> {
 			Friend one = new Friend(s, "Friend1").look();
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp");
-			one.look().click("My presets");
-			one.click("Again: Last one standing");
-			check(one.title().equals("Last one standing") && one.shows("Lives: 4") && Peek.menuSettings(friend(s, "Friend1")).lives == 4, "One click brings back everything about it: " + one.says());
-			one.click("Back to all games");
-			one.click("Again: Most kills");
-			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.MOST_KILLS, "Also the one before");
+			one.look().click("Most kills");
+			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.MOST_KILLS, "One click picks a game: " + one.says());
 			one.click("Twists");
 			one.click("From the sky");
 			check(one.shows("Meteors") && one.shows("On now: 0"), "The twists have pages: " + one.says());
@@ -216,29 +154,7 @@ public class FiveTest implements FabricClientGameTest {
 			check(one.shows("Meteors"), "And one for those that are on");
 			one.click("Meteors");
 			one.click("Back");
-			// What's new, and everywhere it brings you.
-			for (String item : Peek.news()) {
-				s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp news");
-				check(one.look().title().equals("What's new"), "What's new has a page: " + one.title());
-				one.click(item);
-				check(!one.title().equals("What's new"), item + " goes somewhere");
-			}
 		});
-		context.runOnClient(c -> c.gui.setScreen(new dev.matchpoint.client.MatchpointScreen(null)));
-		context.waitTicks(20);
-		context.takeScreenshot("panel-lately");
-		context.runOnClient(c -> c.gui.setScreen(null));
-		type(server, "Friend1", "mp spin");
-		context.waitTicks(30);
-		context.takeScreenshot("spin");
-		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("What's next?"), "Everyone sees it spin: " + c.gui.screen()));
-		until(server, s -> Peek.spinStopped(), 300);
-		context.waitTicks(4);
-		context.takeScreenshot("spin-stopped");
-		String luck = server.computeOnServer(s -> Peek.spinned());
-		until(server, s -> Matchpoint.game().phase() != Phase.IDLE && Matchpoint.game().phase() != Phase.ENDED, 200);
-		check(server.computeOnServer(s -> Peek.settings().goal.label).equals(luck), "And what it stops at starts by itself: " + luck);
-		reset(server);
 	}
 
 	/** The newer pranks do what they say, and the bots go after whoever the owner picks. */

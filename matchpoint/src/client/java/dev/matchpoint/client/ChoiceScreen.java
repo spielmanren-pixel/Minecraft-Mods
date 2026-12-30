@@ -9,10 +9,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
-/** Things to pick from, with every one explained. For settings with too many choices to click through. */
+/** Things to pick from. For settings with too many choices to click through. */
 final class ChoiceScreen<T> extends Sheet {
 	private final List<T> values;
 	private final Predicate<T> on;
@@ -73,7 +72,7 @@ final class ChoiceScreen<T> extends Sheet {
 		boolean pictures = values.stream().anyMatch(Scenery::has);
 		int columns = values.size() > 6 && room >= 330 ? 2 : 1, column = (room - 8 - 5 * (columns - 1)) / columns, y = top;
 		if (values.size() > 14) {
-			Field box = addRenderableWidget(new Field(left, y, room - 6, 20, "Search in these", "Search", Glyph.SEARCH));
+			Field box = addRenderableWidget(new Field(left, y, room - 6, 20, "Search in these", "Search", "spyglass"));
 			box.setValue(find);
 			box.setResponder(text -> {
 				find = text;
@@ -119,12 +118,11 @@ final class ChoiceScreen<T> extends Sheet {
 
 	/** One of them. */
 	private static final class One<T> extends Piece {
-		static final int HIGH = 38;
+		static final int HIGH = 34;
 		private final ChoiceScreen<T> screen;
 		private final T value;
 		private final ItemStack icon;
 		private final boolean picture;
-		private final List<FormattedCharSequence> lines;
 		private final Motion.Glide lit = new Motion.Glide(0.16);
 
 		One(ChoiceScreen<T> screen, T value, int width, boolean pictures) {
@@ -134,12 +132,12 @@ final class ChoiceScreen<T> extends Sheet {
 			String of = dev.matchpoint.Icons.value(value);
 			picture = pictures;
 			icon = of.equals("paper") ? null : Look.picture(of);
-			lines = Type.SMALL.lines(screen.help.apply(value), width - left() - 9);
-			if (lines.size() > 2) tip(screen.help.apply(value));
+			String about = dev.matchpoint.Hints.value(value);
+			tip(about != null ? about : screen.help.apply(value).length() <= dev.matchpoint.Hints.LONGEST ? screen.help.apply(value) : null);
 		}
 
 		private int left() {
-			return picture ? 62 : icon != null ? 38 : 10;
+			return picture ? 58 : icon != null ? 34 : 10;
 		}
 
 		@Override
@@ -157,21 +155,17 @@ final class ChoiceScreen<T> extends Sheet {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			float on = lit.to(screen.on.test(value) ? 1 : 0);
-			int x = getX(), y = getY(), accent = Look.accent(), n = Math.min(2, lines.size());
+			int x = getX(), y = getY(), accent = Look.accent();
 			int fill = Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, accent, 0.24f), on);
-			Draw.round(g, x, y, width, height, 6, fill);
-			if (over + on > 0) Draw.ring(g, x, y, width, height, 6, Look.fade(on > 0 ? accent : Look.EDGE_OVER, Math.max(over * 0.7f, on * 0.8f)));
+			Draw.round(g, x, y, width, height, Look.ROUND, fill);
+			if (over + on > 0) Draw.ring(g, x, y, width, height, Look.ROUND, Look.fade(on > 0 ? accent : Look.EDGE_OVER, Math.max(over * 0.7f, on * 0.8f)));
 			if (picture) {
-				Scenery.still(g, value, x + 5, y + 5, 49, 28);
-				Draw.cut(g, x + 5, y + 5, 49, 28, 4, fill, Draw.ALL);
-			} else if (icon != null) {
-				Draw.round(g, x + 6, y + 6, 26, 26, 7, Look.mix(Look.DEEP, accent, 0.25f * on));
-				Look.item(g, icon, x + 11, y + 11, 1);
-			}
+				Scenery.still(g, value, x + 4, y + 4, 46, 26);
+				Draw.cut(g, x + 4, y + 4, 46, 26, Look.ROUND, fill, Draw.ALL);
+			} else if (icon != null) Look.item(g, icon, x + 10, y + 9, 1);
 			float at = x + left();
-			Type.STRONG.at(g, Type.STRONG.cut(getMessage(), width - left() - 18), at, y + (n > 1 ? 12 : n == 1 ? 17 : 22), Look.mix(Look.TEXT, Look.mix(accent, 0xFFFFFFFF, 0.6f), on));
-			for (int i = 0; i < n; i++) Type.SMALL.at(g, lines.get(i), at, y + (n > 1 ? 22 : 28) + i * 9.5f, Look.mix(Look.QUIET, 0xFFC4CEDD, over));
-			if (on > 0) Type.STRONG.icon(g, Glyph.CHECK, getRight() - 11, y + 10, Look.fade(Look.mix(accent, 0xFFFFFFFF, 0.3f), on));
+			Type.STRONG.left(g, getMessage(), at, y + height / 2f, width - left() - 20, Look.mix(Look.TEXT, Look.mix(accent, 0xFFFFFFFF, 0.6f), on));
+			if (on > 0) Type.icon(g, Glyph.CHECK, getRight() - 11, y + height / 2f, Look.fade(Look.mix(accent, 0xFFFFFFFF, 0.3f), on));
 		}
 	}
 }

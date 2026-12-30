@@ -12,7 +12,7 @@ import java.util.List;
 public final class BedPlan {
 	/** What the islands look like. */
 	public enum Theme implements Settings.Named {
-		RANDOM("Surprise me", "Random islands every round."),
+		RANDOM("Random", "Random islands every round."),
 		BLOSSOM("Cherry blossom", "Pink trees, red gates and paper lanterns."),
 		OASIS("Desert temple", "Sandstone, palms and a pyramid with gold on top."),
 		FROST("Frozen peaks", "Snowy pines and a spire of ice."),

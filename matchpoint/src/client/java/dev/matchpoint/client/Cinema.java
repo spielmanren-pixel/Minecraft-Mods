@@ -50,7 +50,7 @@ final class Cinema {
 		Draw.rect(g, x, y - 30, 26 * one, 2, Look.accent());
 		Type.HERO.at(g, place, x - (1 - one) * 30, y, 0xFFFFFFFF);
 		Draw.alpha = before * in * two;
-		Type.TITLE.at(g, game, x - (1 - two) * 30, y + 16, 0xFFE3E9F2);
+		Type.TITLE.at(g, game, x - (1 - two) * 30, y + 16, 0xFFE7E9EB);
 		Draw.alpha = before;
 	}
 }

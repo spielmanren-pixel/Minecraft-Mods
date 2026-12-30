@@ -290,8 +290,8 @@ abstract class Stage extends Screen {
 		Draw.alpha = in;
 		y += (1 - in) * 3;
 		Draw.shadow(g, x, y + 2, w, h, 9, 0x90000000);
-		Draw.round(g, x, y, w, h, 5, 0xFF2B3446);
-		Draw.ring(g, x, y, w, h, 5, 0xFF45526B);
+		Draw.round(g, x, y, w, h, Look.ROUND, 0xFF323438);
+		Draw.ring(g, x, y, w, h, Look.ROUND, 0xFF4F5257);
 		for (int i = 0; i < tip.size(); i++) Type.SMALL.at(g, tip.get(i), x + 7, y + 12.5f + i * 11, Look.TEXT);
 		Draw.alpha = 1;
 	}

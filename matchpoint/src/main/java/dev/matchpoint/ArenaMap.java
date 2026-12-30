@@ -28,7 +28,7 @@ public enum ArenaMap implements Settings.Named {
 	HAUNTED_MANOR("Haunted Manor", "A big old house, a graveyard, and a secret way in.", 0.8),
 	CANDY_ISLAND("Candy Island", "A gingerbread castle, donuts to run through and bouncy jelly.", 0.78),
 	VOTE("Players vote", "Everyone votes between a few random maps.", 0),
-	RANDOM("Surprise me", "A random map every round.", 0),
+	RANDOM("Random map", "A random map every round.", 0),
 
 	// Places that belong to a goal. They aren't in the list of maps.
 	STAGE("The stage", "Platforms in the sky with nothing below.", 0.55),

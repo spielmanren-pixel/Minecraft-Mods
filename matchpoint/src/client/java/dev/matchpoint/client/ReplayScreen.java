@@ -60,7 +60,7 @@ final class ReplayScreen extends Stage {
 		int left = (width - wide) / 2 + 12, room = wide - 24;
 		int each = 92, columns = Math.max(1, (room + GAP) / (each + GAP)), cameras = i.players.size() + 2, rows = (cameras + columns - 1) / columns;
 		each = (room - GAP * (columns - 1)) / columns;
-		high = 12 + (i.controls ? 24 + 32 + (tight(room) ? 25 : 0) : 0) + rows * (ROW + GAP) + 16 + 6;
+		high = 12 + (i.controls ? 24 + 32 + (tight(room) ? 25 : 0) : 0) + rows * (ROW + GAP) + 6;
 		x0 = (width - wide) / 2;
 		y0 = height - high - 10;
 		int y = y0 + 11;
@@ -75,7 +75,7 @@ final class ReplayScreen extends Stage {
 			if (n < 2) {
 				boolean free = n == 0;
 				Flat flat = addRenderableWidget(Flat.builder(free ? "Fly around" : "Auto camera", b -> MatchpointClient.send("look", free ? "free" : "director")).bounds(x, cy, each, ROW)
-					.icon(free ? Glyph.WIND : Glyph.VIDEO).tip(free ? null : "Follows the action").build());
+					.icon(free ? "feather" : "clock").build());
 				flat.chosen = i.camera.equals(free ? "FREE" : "DIRECTOR");
 				continue;
 			}
@@ -84,8 +84,6 @@ final class ReplayScreen extends Stage {
 			head.setX(x);
 			head.setY(cy);
 		}
-		y += rows * (ROW + GAP);
-		addRenderableWidget(new Still.Words(left, y, room, 10, Component.literal("Click a player to follow them. Right-click to see through their eyes."), Look.QUIET).type(Type.SMALL));
 	}
 
 	/** Not enough room for everything next to each other. */
@@ -119,11 +117,11 @@ final class ReplayScreen extends Stage {
 		addRenderableWidget(Flat.builder(x + side - at < Type.STRONG.width("Best moments") + 7 ? "Best" : many ? "Best moments" : "Best moment", f -> {
 			press("best");
 			onClose();
-		}).bounds(at, y, x + side - at, 20).icon(x + side - at < 92 ? null : Glyph.STAR).tone(Look.GOLD).tip("The best kills, in slow motion").build());
+		}).bounds(at, y, x + side - at, 20).icon(x + side - at < 92 ? null : "nether_star").tone(Look.accent()).build());
 		List<Flat> right = new ArrayList<>();
-		right.add(Flat.builder("Hearts", f -> press("hearts")).icon(Glyph.HEART).tip("Hearts next to every name").alone().build());
-		right.add(Flat.builder(many ? "Save round" : "Save it", f -> press("saveround")).icon(Glyph.SAVE).tip(many ? "Save this round" : "Save it").alone().build());
-		if (many) right.add(Flat.builder("Save match", f -> press("savematch")).icon(Glyph.FILM).tip("Save the whole match").alone().build());
+		right.add(Flat.builder("Hearts", f -> press("hearts")).icon(Glyph.HEART).tip("Hearts").alone().build());
+		right.add(Flat.builder(many ? "Save round" : "Save it", f -> press("saveround")).icon("writable_book").tip(many ? "Save this round" : "Save it").alone().build());
+		if (many) right.add(Flat.builder("Save match", f -> press("savematch")).icon("clock").tip("Save the whole match").alone().build());
 		int end = x + room - 62;
 		addRenderableWidget(Flat.builder("Stop", f -> {
 			press("stop");
@@ -184,7 +182,7 @@ final class ReplayScreen extends Stage {
 			this.chosen = chosen;
 			lit = Motion.kept("camera " + who.id, 0.15);
 			active = who.here;
-			if (!who.here) tip(who.name + " isn't there right now");
+			tip(who.here ? "Right-click: through their eyes" : who.name + " isn't there right now");
 		}
 
 		@Override
@@ -200,8 +198,8 @@ final class ReplayScreen extends Stage {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			float on = lit.to(chosen ? 1 : 0), middle = getY() + height / 2f;
-			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(active ? Look.mix(Look.CARD, Look.CARD_OVER, over) : Look.DEEP, Look.mix(Look.CARD, Look.accent(), 0.32f), on));
-			if (on > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(Look.accent(), on));
+			Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.mix(active ? Look.mix(Look.CARD, Look.CARD_OVER, over) : Look.DEEP, Look.mix(Look.CARD, Look.accent(), 0.32f), on));
+			if (on > 0) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, Look.fade(Look.accent(), on));
 			Look.face(g, who.id, getX() + 4, middle - 7, 14);
 			if (!active) Draw.rect(g, getX() + 4, middle - 7, 14, 14, Look.fade(Look.DEEP, 0.7f));
 			Type.STRONG.left(g, getMessage(), getX() + 23, middle, width - 28, active ? Look.TEXT : Look.FAINT);

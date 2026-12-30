@@ -27,7 +27,7 @@ public class IconTest implements FabricClientGameTest {
 			Map<String, int[]> icons = context.computeOnClient(c -> Neat.icons(c.gui.screen()));
 			int scale = context.computeOnClient(c -> c.getWindow().getGuiScale());
 			BufferedImage picture = Shots.take(context, "icons");
-			check(icons.size() > 2, "There are icons: " + icons.keySet());
+			check(icons.size() > 1, "There are icons: " + icons.keySet());
 			List<String> crooked = new ArrayList<>();
 			icons.forEach((name, at) -> {
 				double[] off = off(picture, at[0] * scale, at[1] * scale, at[2] * scale, at[3] * scale);

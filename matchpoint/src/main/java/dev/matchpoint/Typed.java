@@ -82,33 +82,18 @@ final class Typed {
 		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
 		word(Kind.PLAY, "ping", null, true, "Mark a spot for your team.", (g, p, t) -> g.pings.point(p));
 		word(Kind.PLAY, "bet", "?player", true, "Guess who wins.", (g, p, t) -> g.bet(p, t));
-		word(Kind.PLAY, "cheer", "?player", true, "Cheer for someone while you watch.", (g, p, t) -> g.cheer(p, t, false));
-		word(Kind.PLAY, "tomato", "?player", true, "Throw a tomato while you watch. It's harmless.", (g, p, t) -> g.cheer(p, t, true));
 		word(Kind.PLAY, "mode", "name...", false, "Pick a game, like Bed Wars.", (g, p, t) -> g.menus.pickMode(p, t));
 		word(Kind.PLAY, "preset", "?name...", false, "Load a preset.", (g, p, t) -> g.menus.presetCommand(p, t));
 		word(Kind.PLAY, "savepreset", "?name...", false, "Save your settings as a preset.", (g, p, t) -> g.menus.saveCommand(p, t));
 		word(Kind.PLAY, "bots", "?number...", false, "Play with bots, like /mp bots 5 hard.", (g, p, t) -> g.menus.botsCommand(p, t));
 		word(Kind.PLAY, "poll", null, false, "Let everyone vote on the next game.", (g, p, t) -> g.poll.start(p));
-		word(Kind.PLAY, "spin", null, false, "Let luck pick the next game.", (g, p, t) -> g.wheel.spin(p));
 		word(Kind.PLAY, "find", "?word...", false, "Search for a map, game, twist or setting.", (g, p, t) -> g.menus.find(p, t));
 		word(Kind.PLAY, "saveloadout", "?name...", false, "Save what you're carrying as a loadout.", (g, p, t) -> g.menus.addLoadout(p, t, false));
-		word(Kind.PLAY, "wish", null, false, "Tell everyone what you want to play.", (g, p, t) -> {
-			g.tours.wish(p, false);
-			return null;
-		});
-		word(Kind.YOU, "wardrobe", null, false, "Your effects, trail, dance and title.", (g, p, t) -> {
-			g.wardrobe.open(p, Prefs.Pref.KILL);
-			return null;
-		});
-		word(Kind.KNOW, "news", null, false, "What's new in Matchpoint.", (g, p, t) -> {
-			News.open(g, p);
-			return null;
-		});
 		word(Kind.YOU, "tour", null, false, "Play the tutorial again.", (g, p, t) -> {
 			g.menus.tour(p);
 			return null;
 		});
-		word(Kind.PLAY, "again", "?now", true, "Vote for a rematch.", (g, p, t) -> t.equalsIgnoreCase("now") ? g.rematchNow(p) : g.rematch(p));
+		word(Kind.PLAY, "again", null, true, "Play the last game again.", (g, p, t) -> g.rematch(p));
 		word(Kind.PLAY, "hero", "?name", false, "Pick your hero.", (g, p, t) -> g.heroes.pick(p, t));
 		word(Kind.PLAY, "card", "number", false, "Pick a card between rounds.", (g, p, t) -> g.pickCard(p, number(t)));
 		word(Kind.PLAY, "cards", null, false, "See your cards.", (g, p, t) -> {
@@ -116,7 +101,6 @@ final class Typed {
 			return null;
 		});
 		word(Kind.PLAY, "clip", null, true, "Keep what just happened for the best moments.", (g, p, t) -> g.clip(p));
-		word(Kind.PLAY, "gg", null, false, "Say good game.", (g, p, t) -> g.sayGg(p));
 
 		word(Kind.KNOW, "how", null, false, "How this game works.", (g, p, t) -> {
 			g.tellHow(p);
@@ -136,7 +120,7 @@ final class Typed {
 			g.tellWho(p);
 			return null;
 		});
-		word(Kind.KNOW, "stats", "?name", false, "Your stats, level and badges, or a friend's.", (g, p, t) -> {
+		word(Kind.KNOW, "stats", "?name", false, "Your stats, or a friend's.", (g, p, t) -> {
 			g.tellStats(p, t.isEmpty() ? p.getPlainTextName() : t);
 			return null;
 		});
@@ -168,8 +152,8 @@ final class Typed {
 			default -> g.watch(p, t);
 		});
 
-		word(Kind.YOU, "me", null, false, "Your own page.", (g, p, t) -> {
-			g.menus.me(p, new String[] {"me"});
+		word(Kind.YOU, "me", null, false, "Your options for this game.", (g, p, t) -> {
+			if (!g.openPanel(p, "game")) g.menus.me(p, new String[] {"me"});
 			return null;
 		});
 		word(Kind.YOU, "quiet", null, true, "Turn Matchpoint's sounds off or on for you.", (g, p, t) -> {
@@ -187,7 +171,7 @@ final class Typed {
 		word(Kind.OWNER, "savelast", null, false, "Save the replay of the last round.", (g, p, t) -> g.ownerCommand(p, "savelast", t));
 		word(Kind.OWNER, "keep", null, false, "Keep the world as it is now.", (g, p, t) -> g.ownerCommand(p, "keep", t));
 		word(Kind.OWNER, "wait", null, false, "Don't reset the world by itself.", (g, p, t) -> g.ownerCommand(p, "wait", t));
-		word(Kind.OWNER, "event", "?name", false, "Make something happen in the fight.", (g, p, t) -> g.ownerCommand(p, "event", t));
+		word(Kind.OWNER, "event", "?name", false, "Start an event in the fight.", (g, p, t) -> g.ownerCommand(p, "event", t));
 		word(Kind.OWNER, "putin", "player", false, "Put someone in the round.", (g, p, t) -> g.ownerCommand(p, "putin", t));
 		word(Kind.OWNER, "powers", "?player", false, "Open your owner powers.", (g, p, t) -> g.openPowers(p, t.isEmpty() ? null : t));
 		word(Kind.OWNER, "replay", "?what", true, "Watch the last match again, or a saved one.", (g, p, t) -> g.mayControl(p) ? g.replays.command(p, t) : "Only the owner can show replays.");
@@ -265,7 +249,6 @@ final class Typed {
 			case "bet" -> game.contestants.values().forEach(c -> fits.put(c.name, c.id.equals(player.getUUID()) ? "That's you" : ""));
 			case "go", "preset" -> game.presets.all().forEach(p -> fits.put(p.name, p.look().summary()));
 			case "mode" -> Mode.ALL.forEach(m -> fits.put(m.label(), m.line()));
-			case "cheer", "tomato" -> game.fighters().forEach(c -> fits.put(c.name, ""));
 			case "watch" -> {
 				for (ServerPlayer p : here) if (p != player && !p.isSpectator()) fits.put(p.getPlainTextName(), Game.hearts(p.getHealth()));
 				fits.put("next", "The next player");
@@ -275,7 +258,7 @@ final class Typed {
 			}
 			case "stats" -> {
 				here.forEach(p -> fits.put(p.getPlainTextName(), p == player ? "Your own" : ""));
-				game.stats.board(Stats.Sort.LEVEL).stream().limit(40).forEach(l -> fits.putIfAbsent(l.name, "Level " + l.level()));
+				game.stats.board(Stats.Sort.WINS).stream().limit(40).forEach(l -> fits.putIfAbsent(l.name, l.wins + (l.wins == 1 ? " win" : " wins")));
 			}
 			case "summary" -> {
 				fits.put("match", "The last match");
@@ -316,7 +299,6 @@ final class Typed {
 				for (int bots : new int[] {0, 3, 5, 7, 11}) fits.put(String.valueOf(bots), bots == 0 ? "No bots" : bots + " bots");
 				for (Settings.BotSkill skill : Settings.BotSkill.values()) if (skill != Settings.BotSkill.MIXED) fits.put(skill.label.toLowerCase(java.util.Locale.ROOT), skill.help);
 			}
-			case "again" -> fits.put("now", "Start it now (owner only)");
 			case "help" -> {
 				for (Word w : WORDS) if (w.kind != Kind.OWNER || game.mayControl(player)) fits.put(w.name, w.help);
 			}
@@ -331,7 +313,7 @@ final class Typed {
 	}
 
 	private static final Does MENU = (game, player, text) -> {
-		game.menus.open(player);
+		if (!game.openPanel(player, "home")) game.menus.open(player);
 		return null;
 	};
 

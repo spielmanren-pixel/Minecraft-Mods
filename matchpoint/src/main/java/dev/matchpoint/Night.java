@@ -68,7 +68,7 @@ final class Night {
 		idea("Slime soccer", "First to 3 goals.", 2, Settings.Goal.SOCCER, s -> s.fightMinutes = 4),
 		idea("Dodgeball", "One hit and you're out.", 2, Settings.Goal.DODGEBALL, s -> {
 		}),
-		idea("Boat race", "2 laps on ice, with nasty surprises.", 1, Settings.Goal.BOATS, s -> s.raceLaps = 2),
+		idea("Boat race", "2 laps on an ice track.", 1, Settings.Goal.BOATS, s -> s.raceLaps = 2),
 		idea("Laser tag", "Lasers bounce off mirrors.", 2, Settings.Goal.LASER, s -> {
 			s.laserTarget = 10;
 			s.fightMinutes = 3;
@@ -509,7 +509,6 @@ final class Night {
 		game.tunes.playAll(Tunes.Tune.CROWN);
 		game.records.wonNight(best.getFirst().toString(), champion);
 		game.stats.night(game, best.getFirst().toString(), champion);
-		game.wardrobe.crowned(best.getFirst());
 	}
 
 	private void tickCeremony(int now) {

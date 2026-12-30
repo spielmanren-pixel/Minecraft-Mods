@@ -58,7 +58,7 @@ public final class Online {
 
 	/** What the leaderboard answered, for one way of sorting it. */
 	public static final class Board {
-		public String by = "xp", goal = "";
+		public String by = "wins", goal = "";
 		/** Everyone on it, also those further down. */
 		public int total;
 		public List<Stats.Line> players = new ArrayList<>();
@@ -264,7 +264,7 @@ public final class Online {
 		if (!on()) return;
 		if (!saved.brought.equals(saved.address)) {
 			saved.queue.clear();
-			List<Stats.Line> all = game.stats.board(Stats.Sort.LEVEL);
+			List<Stats.Line> all = game.stats.board(Stats.Sort.WINS);
 			for (int from = 0; from < all.size(); from += 100) {
 				JsonArray players = new JsonArray();
 				for (Stats.Line l : all.subList(from, Math.min(all.size(), from + 100))) {
