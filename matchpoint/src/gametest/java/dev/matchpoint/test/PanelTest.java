@@ -14,6 +14,7 @@ import dev.matchpoint.Twist;
 import dev.matchpoint.client.Neat;
 import dev.matchpoint.client.MatchpointScreen;
 import dev.matchpoint.client.Saving;
+import dev.matchpoint.client.Seen;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -272,6 +273,25 @@ public class PanelTest implements FabricClientGameTest {
 		use(context, new Settings());
 
 		nav(context, "Display");
+		// The score and the timer go where you drag them.
+		click(context, "Score and timer: Normal...");
+		context.waitTicks(5);
+		context.takeScreenshot("move-display");
+		check(Seen.spot(true).equals("-1.0 -1.0"), "Nothing has moved yet");
+		pull(context, true, -4000, -4000);
+		check(Seen.spot(true).equals("0.0 0.0"), "The score goes into the corner: " + Seen.spot(true));
+		pull(context, false, 4000, 4000);
+		check(Seen.spot(false).equals("1.0 1.0"), "The timer goes into the other one: " + Seen.spot(false));
+		context.takeScreenshot("moved-display");
+		click(context, "Done");
+		context.waitTicks(3);
+		check(shows(context, "Score and timer: Moved..."), "The page knows it");
+		click(context, "Score and timer: Moved...");
+		context.waitTicks(3);
+		click(context, "Reset");
+		click(context, "Done");
+		context.waitTicks(3);
+		check(shows(context, "Score and timer: Normal...") && Seen.spot(false).equals("-1.0 -1.0"), "And everything goes back");
 		click(context, "Open this menu: K");
 		context.waitTicks(2);
 		context.getInput().pressKey(InputConstants.KEY_J);
@@ -312,6 +332,21 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(3);
+	}
+
+	/** Drags the score or the timer somewhere else. */
+	private static void pull(ClientGameTestContext context, boolean score, int x, int y) {
+		double[] at = context.computeOnClient(c -> Seen.middle(score));
+		int wide = context.computeOnClient(c -> c.getWindow().getWidth()), high = context.computeOnClient(c -> c.getWindow().getHeight());
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTick();
+		for (int i = 1; i <= 4; i++) {
+			context.getInput().setCursorPos(Math.clamp(at[0] + x * i / 4.0, 1, wide - 2), Math.clamp(at[1] + y * i / 4.0, 1, high - 2));
+			context.waitTick();
+		}
+		context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
 	}
 
 	private static void type(ClientGameTestContext context, String label, String number) {

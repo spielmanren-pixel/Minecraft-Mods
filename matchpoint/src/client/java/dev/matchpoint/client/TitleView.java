@@ -83,7 +83,6 @@ final class TitleView {
 		float in = Motion.calm ? 1 : Motion.out(t / 0.2f), whole = Draw.alpha, size = Motion.mix(1.9f, 1, in) * Motion.mix(0.86f, 1, leaves);
 		Draw.alpha = whole * in * leaves;
 		Draw.glow(g, x, y, 74, 74, 0xA0000000);
-		Draw.glow(g, x, y, 60, 60, Look.fade(tone, 0.28f * (1 - Math.min(1, t * 1.4f))));
 		float left = Math.clamp(1 - t, 0, 1), r = 33;
 		arc(g, x, y, r, 0, 1, 2.5f, 0x30FFFFFF);
 		arc(g, x, y, r, 0, left, 3.5f, tone);
@@ -103,7 +102,6 @@ final class TitleView {
 		Draw.alpha = whole * Math.min(1, t / 0.08f) * leaves;
 		if (Motion.calm) Draw.alpha = whole * leaves;
 		Draw.glow(g, x, y, bigWide * 0.9f + 30, 60, 0x90000000);
-		Draw.glow(g, x, y, bigWide + 40, 70, Look.fade(tone, 0.5f * (1 - Math.min(1, t / 0.5f))));
 		scaled(g, big, type, bigWide, x, y, size * Motion.mix(1.15f, 1, leaves), tone);
 		sub(g, x, y + 42, t, leaves, whole, room);
 	}
@@ -118,7 +116,6 @@ final class TitleView {
 			float shake = alarm && !Motion.calm ? (float) Math.sin(t * 60) * 4 * Math.max(0, 1 - t / 0.45f) : 0;
 			Draw.alpha = whole * in * leaves;
 			Draw.glow(g, x, y + 4, big * fits * 0.72f + 46, 44, 0xB0000000);
-			if (won || alarm) Draw.glow(g, x, y, big * fits * 0.75f + 40, 40, Look.fade(tone, won ? 0.20f + 0.12f * Motion.wave(1.6) : 0.35f * Math.max(0, 1 - t)));
 			if (won) {
 				// Two lines run outwards from the name.
 				float far = 26 + 54 * Motion.out(Math.clamp((t - 0.12f) / 0.6f, 0, 1)), side = big * fits / 2 + 12;

@@ -16,7 +16,18 @@ final class Overlay {
 	/** Draws at the size the mod's screens have, whatever the game's interface is set to. */
 	static void scaled(GuiGraphicsExtractor g, Drawing drawing) {
 		Window window = Minecraft.getInstance().getWindow();
-		int own = window.getGuiScale(), size = Stage.fitting(window.getWidth(), window.getHeight()), before = Type.scale;
+		at(g, Stage.fitting(window.getWidth(), window.getHeight()), drawing);
+	}
+
+	/** Draws at the size of the game's own interface. The panel changes that size while it's open. */
+	static void own(GuiGraphicsExtractor g, Drawing drawing) {
+		Minecraft game = Minecraft.getInstance();
+		at(g, Math.max(1, game.getWindow().calculateScale(game.options.guiScale().get(), game.options.forceUnicodeFont().get())), drawing);
+	}
+
+	private static void at(GuiGraphicsExtractor g, int size, Drawing drawing) {
+		Window window = Minecraft.getInstance().getWindow();
+		int own = window.getGuiScale(), before = Type.scale;
 		Type.scale = size;
 		g.pose().pushMatrix();
 		g.pose().scale(size / (float) own, size / (float) own);

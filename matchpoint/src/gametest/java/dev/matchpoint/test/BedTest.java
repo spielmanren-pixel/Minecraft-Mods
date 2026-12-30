@@ -442,6 +442,7 @@ public class BedTest implements FabricClientGameTest {
 
 	/** Something from the last page of the shop, used in the air. */
 	private static void use(ServerPlayer p, String key) {
+		Peek.bedReady(p);
 		p.setItemInHand(InteractionHand.MAIN_HAND, Peek.bedExtra(key));
 		check(dev.matchpoint.Matchpoint.game().onUse(p, p.getMainHandItem()) && p.getMainHandItem().isEmpty(), "Using " + key + " takes one");
 	}

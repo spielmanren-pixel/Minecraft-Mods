@@ -2946,14 +2946,14 @@ public class Game {
 	/** One line for a player: their name on the left, what counts on the right. */
 	private Board.Row boardRow(Contestant c, int order, String place) {
 		boolean out = phase == Phase.FIGHT && c.lives <= 0;
-		if (secret()) return new Board.Row(c.name, order, Component.literal(c.name).withStyle(out ? ChatFormatting.DARK_GRAY : ChatFormatting.WHITE), Component.literal(out ? "dead" : "alive").withStyle(out ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN));
+		if (secret()) return new Board.Row(c.name, order, Component.literal(c.name).withStyle(out ? ChatFormatting.GRAY : ChatFormatting.WHITE), Component.literal(out ? "dead" : "alive").withStyle(out ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN));
 		MutableComponent name = Component.literal(place + c.name);
-		name.withStyle(out ? ChatFormatting.DARK_GRAY : c.camp != null ? c.camp.color() : c.id.equals(juggernaut) ? ChatFormatting.GOLD : c.team >= 0 ? TEAM_CHAT.get(c.team) : ChatFormatting.WHITE);
+		name.withStyle(out ? ChatFormatting.GRAY : c.camp != null ? c.camp.color() : c.id.equals(juggernaut) ? ChatFormatting.GOLD : c.team >= 0 ? TEAM_CHAT.get(c.team) : ChatFormatting.WHITE);
 		MutableComponent value = Component.empty();
 		if (phase == Phase.GATHER && c.ready) value.append(Component.literal("ready ").withStyle(ChatFormatting.GREEN));
 		if (!match.single() && !match.byTeam()) value.append(Component.literal(match.score(matchKey(c)) + "\u2605 ").withStyle(ChatFormatting.YELLOW));
 		if (out) {
-			value.append(Component.literal("out ").withStyle(ChatFormatting.DARK_GRAY));
+			value.append(Component.literal("out ").withStyle(ChatFormatting.GRAY));
 		} else {
 			if (settings.livesEach() > 1 && phase != Phase.GATHER) value.append(Component.literal(c.lives + "\u2764 ").withStyle(ChatFormatting.RED));
 			if (settings.goal == Settings.Goal.ARMS_RACE && phase == Phase.FIGHT) value.append(Component.literal(Math.min(c.level + 1, ladder.size()) + "/" + ladder.size() + " ").withStyle(ChatFormatting.GREEN));
@@ -2964,7 +2964,7 @@ public class Game {
 		// On a team, the team's line already counts the goal.
 		else if (settings.goal.counted() && c.team < 0 && c.camp == null) value.append(Component.literal(held.getOrDefault(side(c), 0) + goalMark()).withStyle(ChatFormatting.GREEN));
 		value.append(Component.literal(c.kills + "\u2694").withStyle(ChatFormatting.GRAY));
-		if (settings.boardDeaths) value.append(Component.literal(" " + c.deaths + "\u2620").withStyle(ChatFormatting.DARK_GRAY));
+		if (settings.boardDeaths) value.append(Component.literal(" " + c.deaths + "\u2620").withStyle(ChatFormatting.GRAY));
 		return new Board.Row(c.name, order, name, value);
 	}
 

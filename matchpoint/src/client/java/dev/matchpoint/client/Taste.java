@@ -24,6 +24,14 @@ final class Taste {
 	/** The soft clicks. */
 	boolean clicks = true;
 
+	/** Where the score and the bar at the top are, from 0 to 1 of the room there is. Below 0 is where they belong. */
+	float scoreX = -1, scoreY = -1, barX = -1, barY = -1;
+
+	/** Something isn't where it usually is. */
+	boolean moved() {
+		return scoreX >= 0 || barX >= 0;
+	}
+
 	private Taste() {
 	}
 
@@ -52,6 +60,10 @@ final class Taste {
 
 	private void use() {
 		size = Math.clamp(size, -1, 1);
+		scoreX = Math.min(scoreX, 1);
+		scoreY = Math.min(scoreY, 1);
+		barX = Math.min(barX, 1);
+		barY = Math.min(barY, 1);
 		Motion.calm = !motion;
 	}
 

@@ -46,6 +46,17 @@ public final class Seen {
 		Motion.calm = !on;
 	}
 
+	/** Where someone dragged the score or the timer to. */
+	public static String spot(boolean score) {
+		Taste taste = Taste.get();
+		return score ? taste.scoreX + " " + taste.scoreY : taste.barX + " " + taste.barY;
+	}
+
+	/** The middle of the score or the timer on the page for moving them. */
+	public static double[] middle(boolean score) {
+		return ((MoveScreen) net.minecraft.client.Minecraft.getInstance().gui.screen()).middle(score);
+	}
+
 	/** Something goes wrong on the page that's open. */
 	public static void mistake() {
 		Stage.safely(() -> {

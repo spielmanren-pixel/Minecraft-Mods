@@ -86,7 +86,7 @@ public class MatchpointScreen extends Stage {
 	/** For the bots, on the card on the right. */
 	private Flat more, fewer;
 	/** How many of someone's own settings show before More. */
-	private static final int OWN = 4;
+	private static final int OWN = 6;
 	/** Whether someone clicked More on this page. */
 	private static boolean everything;
 	private Poster poster;
@@ -725,7 +725,16 @@ public class MatchpointScreen extends Stage {
 			new Cell.Switch("Click sounds", "note_block", column, taste.clicks, true, on -> {
 				taste.clicks = on;
 				taste.keep();
-			})));
+			}),
+			new Cell.Pick("Score and timer", "filled_map", column, taste.moved() ? "Moved" : "Normal", taste.moved(), () -> minecraft.gui.setScreen(new MoveScreen(this)), () -> {
+				taste.scoreX = taste.scoreY = taste.barX = taste.barY = -1;
+				taste.keep();
+				refreshSoon();
+			}),
+			new Cell.Pick("Hotbar", "chest", column, "Pick your slots", false, () -> {
+				minecraft.gui.setScreen(null);
+				minecraft.player.connection.sendCommand("mp hotbar");
+			}, null)));
 		for (dev.matchpoint.Prefs.Pref pref : dev.matchpoint.Prefs.Pref.values()) {
 			String now = MatchpointClient.state.prefs.getOrDefault(pref.name(), pref.choices.getFirst()), icon = Icons.pref(pref);
 			if (pref == dev.matchpoint.Prefs.Pref.MOTION) continue;

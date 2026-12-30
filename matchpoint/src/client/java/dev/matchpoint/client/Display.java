@@ -37,7 +37,9 @@ import net.minecraft.world.scores.Scoreboard;
  * all of the same, and everything that isn't the mod's still looks like the game.
  */
 final class Display {
-	private static final String BOARD = "matchpoint";
+	private static final String BOARD = "matchpoint", PLAIN = "bedwars";
+	/** Someone is moving things around, on a screen of its own. */
+	static boolean moving;
 	/** The words are read this often, in seconds. In between, things only move. */
 	private static final double READS = 0.09;
 
@@ -136,7 +138,8 @@ final class Display {
 		if (client().level == null) return false;
 		Scoreboard all = client().level.getScoreboard();
 		Objective shown = all.getDisplayObjective(DisplaySlot.SIDEBAR);
-		if (shown != null && !shown.getName().equals(BOARD)) {
+		if (moving) return true;
+		if (shown != null && !shown.getName().equals(BOARD) && !shown.getName().equals(PLAIN)) {
 			SCORE.forget();
 			return false;
 		}
@@ -144,7 +147,7 @@ final class Display {
 			scoreRead = Motion.now();
 			SCORE.show(shown == null ? null : shown.getDisplayName(), shown == null ? List.of() : lines(all, shown));
 		}
-		if (SCORE.visible()) Overlay.scaled(g, (wide, high) -> SCORE.draw(g, wide, high));
+		if (SCORE.visible()) Overlay.own(g, (wide, high) -> SCORE.draw(g, wide, high));
 		return true;
 	}
 
@@ -160,6 +163,7 @@ final class Display {
 
 	private static boolean bars(GuiGraphicsExtractor g) {
 		var bars = ((BossAccess) client().gui.hud.getBossOverlay()).matchpoint$bars().values();
+		if (moving) return true;
 		boolean ours = false;
 		for (LerpingBossEvent bar : bars) ours |= Mark.of(bar.getName()) != null;
 		if (!ours && !(bars.isEmpty() && BARS.visible())) {
@@ -255,7 +259,7 @@ final class Display {
 		if (!FEED.visible()) return true;
 		// The game shows effects up there as well.
 		boolean effects = client().player != null && client().player.getActiveEffects().stream().anyMatch(e -> e.showIcon());
-		Overlay.scaled(g, (wide, high) -> FEED.draw(g, wide, high, effects ? 8 + 27 * client().getWindow().getGuiScale() / (float) Type.scale : 8, SCORE.visible() ? SCORE.top(high) - 6 : high * 0.6f, BARS));
+		Overlay.scaled(g, (wide, high) -> FEED.draw(g, wide, high, effects ? 8 + 27 * client().getWindow().getGuiScale() / (float) Type.scale : 8, SCORE.visible() && SCORE.aside() ? SCORE.top() - 6 : high * 0.6f, BARS));
 		return true;
 	}
 

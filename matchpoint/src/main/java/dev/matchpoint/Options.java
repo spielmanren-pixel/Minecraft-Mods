@@ -31,7 +31,7 @@ public final class Options {
 	enum Unit {
 		PLAIN("", v -> "" + v), SECONDS("seconds", Settings::duration), MINUTES("minutes", v -> v + " min"), HEARTS("hearts", v -> v + (v == 1 ? " heart" : " hearts")),
 		PERCENT("%", v -> v + "%"), BLOCKS("blocks", v -> v + (v == 1 ? " block" : " blocks")),
-		MORE_HEARTS("hearts", v -> (v > 0 ? "+" : "") + v), MORE_PERCENT("%", v -> (v > 0 ? "+" : "") + v + "%");
+		MORE_HEARTS("hearts", v -> (v > 0 ? "+" : "") + v), HANDICAP_HEARTS("hearts", v -> (v > 0 ? "+" : "") + v + (Math.abs(v) == 1 ? " heart" : " hearts")), MORE_PERCENT("%", v -> (v > 0 ? "+" : "") + v + "%");
 
 		final String name;
 		final IntFunction<String> text;
@@ -438,7 +438,7 @@ public final class Options {
 	}
 
 	/** For the sliders with one line per player. */
-	public static final Number HANDICAP = number("handicaps", "", Unit.MORE_HEARTS, "None", -50, -20, 5).then(20, 1).then(100, 5);
+	public static final Number HANDICAP = number("handicaps", "", Unit.HANDICAP_HEARTS, "None", -50, -20, 5).then(20, 1).then(100, 5);
 	public static final Number DAMAGE_HANDICAP = number("damageHandicaps", "", Unit.MORE_PERCENT, "None", -90, 100, 5).then(500, 25);
 
 	public static final Number SAME_ITEM = number("maxSameItem", "Slots per item", Unit.PLAIN, "Any", 0, 36, 1);
