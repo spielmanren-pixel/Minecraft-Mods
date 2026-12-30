@@ -147,6 +147,7 @@ public class HostTest implements FabricClientGameTest {
 	private static void everySetting(Friend one, ServerPlayer p) {
 		for (int tab = 0; tab < Peek.tabs(); tab++) {
 			one.visit("every:" + tab);
+			if (one.shows("More")) one.click("More");
 			StringBuilder all = new StringBuilder(one.says());
 			for (int i = 0; i < 40 && one.shows("Further down"); i++) {
 				one.click("Further down");

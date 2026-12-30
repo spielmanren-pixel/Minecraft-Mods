@@ -25,13 +25,16 @@ jobs:
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           P="$J:$C"
-          R=net.minecraft.client.renderer.texture
-          for c in $R.TextureProvider $R.TextureHandle $R.TextureResources $R.SkinTextureDownloader '$R.TextureProvider$IntermediaryResources' net.minecraft.server.packs.resources.ReloadableResourceManager net.minecraft.server.packs.resources.Resource net.minecraft.server.packs.resources.ResourceProvider net.minecraft.server.packs.resources.IoSupplier net.minecraft.world.entity.Entity; do echo "CLASS $c"; javap -p -cp "$P" "$c" | grep -v "lambda" | head -90; done
-          javap -p -c -cp "$P" net.minecraft.client.resources.DefaultPlayerSkin | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -40
-          javap -p -c -cp "$P" $R.SkinTextureDownloader | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-240 | head -90
-          javap -p -c -cp "$P" $R.TextureManager | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-240 | head -120
-          javap -p -c -cp "$P" 'net.minecraft.server.level.ChunkMap$TrackedEntity' | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -90
-          unzip -l $J | grep "renderer/texture/" | awk '{print $4}'
+          unzip -l $C | awk '{print $4}' | grep -E "entity/projectile/|protocol/status/|entity/decoration/|world/item/component/" | grep -v '\$[0-9]'
+          for n in LargeFireball Fireball AbstractHurtingProjectile Projectile ProjectileDeflection ThrownEnderpearl ServerStatus 'ServerStatus$Players' 'ServerStatus$Version' 'ServerStatus$Favicon' ServerStatusPacketListenerImpl PlayerEnderChestContainer UseCooldown WindCharge AbstractWindCharge Snowball Mannequin ResolvableProfile ItemCooldowns; do
+            c=$(unzip -l $C | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .)
+            echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -v 'lambda' | head -80
+          done
+          echo CLASS server; javap -p -cp "$P" net.minecraft.server.MinecraftServer | grep -iE "status|motd|sample|onlinePlay|getPlayerCount|getMaxPlayers"
+          javap -p -cp "$P" net.minecraft.server.players.PlayerList | head -120
+          javap -p -cp "$P" net.minecraft.server.level.ServerPlayer | grep -iE "tab|swing|attack|ender|cooldown"
+          javap -p -cp "$P" net.minecraft.world.entity.player.Player | grep -iE "swing|attack|enderchest|cooldown|resetAttack"
+          javap -p -cp "$P" net.minecraft.world.entity.LivingEntity | grep -iE "swing|deflect"
   play-test:
     runs-on: ubuntu-24.04
     strategy:
@@ -40,17 +43,7 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "panel"
-          - "ownmaps"
-          - "quick newmenus"
-          - "friends owner"
-          - "goals"
-          - "partygames cards"
-          - "display summary"
-          - "extras hunt"
-          - "guard fun"
-          - "feel round"
-          - "jokes tour"
+          - "owner"
     defaults:
       run:
         working-directory: matchpoint
