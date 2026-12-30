@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.matchpoint.test.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"FrameMixin",
+		"PaintMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

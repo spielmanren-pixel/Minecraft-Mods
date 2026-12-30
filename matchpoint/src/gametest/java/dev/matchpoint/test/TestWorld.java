@@ -40,6 +40,10 @@ public final class TestWorld {
 		dev.matchpoint.Flyover.off = true;
 		// Every mistake counts.
 		dev.matchpoint.Guard.strict = true;
+		// These look at the picture, or measure how long it takes. The others only need one now and then.
+		boolean looks = false;
+		for (String group : List.of("quick", "display", "panel", "newmenus", "tour", "fly", "speed", "summary", "feel")) looks |= wanted(group);
+		Frames.each = looks ? 1 : 10;
 	}
 
 	private TestWorld() {
@@ -220,7 +224,16 @@ public final class TestWorld {
 	}
 
 	static void waitFor(TestServerContext server, Phase phase, int ticks) {
-		server.waitFor(s -> Matchpoint.game().phase() == phase, ticks);
+		// Maps are drawn next to the game, so waiting for one takes real time, however fast the test goes.
+		long until = System.nanoTime() + ticks * 30_000_000L;
+		while (true) {
+			try {
+				server.waitFor(s -> Matchpoint.game().phase() == phase, ticks);
+				return;
+			} catch (AssertionError e) {
+				if (System.nanoTime() > until) throw e;
+			}
+		}
 	}
 
 	/** Every block, container and entity near a spot, so before and after can be compared. */
