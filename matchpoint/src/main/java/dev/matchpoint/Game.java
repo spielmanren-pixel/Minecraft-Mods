@@ -438,6 +438,8 @@ public class Game {
 	public void sendState(ServerPlayer player) {
 		if (!ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE)) return;
 		State state = new State();
+		// Also for someone who may not open the menu: the key that marks something for a team needs it.
+		state.phase = phase;
 		state.toured = !tours.needs(player);
 		state.allowed = mayControl(player);
 		state.menu = !state.allowed && menus.mayOpen(player);
