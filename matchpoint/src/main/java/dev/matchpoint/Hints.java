@@ -219,7 +219,7 @@ public final class Hints {
 			"machine", "A small prank every few minutes",
 			"unlimit", "For everyone",
 			"event:half", "Everyone drops to 3 hearts",
-			"event:wanted", "Whoever is winning glows. Kill them for a reward",
+			"event:wanted", "The leader glows. Kill them for a reward",
 			"event:heal", "Everyone is back to full health",
 			"event:swap", "Everyone swaps places",
 			"event:unseen", "Everyone is invisible for 12 seconds",
