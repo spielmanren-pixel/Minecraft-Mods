@@ -523,7 +523,7 @@ final class Brain {
 
 	/** Where to look to hit someone with something that flies this fast and falls this much. */
 	private Vec3 lead(LivingEntity who, double speed, double fall) {
-		Vec3 at = who.position().add(0, who.getBbHeight() * 0.6, 0), goes = who instanceof ServerPlayer p ? bots.game.speed(p) : who.getDeltaMovement();
+		Vec3 at = who.position().add(0, who.getBbHeight() * 0.6, 0), goes = who instanceof ServerPlayer p ? game.speed(p) : who.getDeltaMovement();
 		double time = at.distanceTo(me.getEyePosition()) / speed * 1.04;
 		at = at.add(goes.multiply(1, 0.25, 1).scale(time * LEAD[level]));
 		return at.add(0, 0.5 * fall * time * time, 0);
