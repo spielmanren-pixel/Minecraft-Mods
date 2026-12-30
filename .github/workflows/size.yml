@@ -18,6 +18,6 @@ jobs:
           java-version: 25
           cache: gradle
       - run: ./gradlew help > /dev/null 2>&1 || true
-      - run: ./gradlew build > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt
-      - name: Sizes
-        run: python3 ../sizes.py build/libs/*.jar
+      - run: pip install --break-system-packages zopfli
+      - run: G=-g:none ./gradlew jar > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt; ls build/libs; python3 ../sizes2.py build/libs/matchpoint-5.1.0.jar
+      - run: G=-g:source,lines ./gradlew jar > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt; python3 ../sizes2.py build/libs/matchpoint-5.1.0.jar

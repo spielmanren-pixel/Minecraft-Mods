@@ -42,6 +42,8 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
+	it.options.debug = false
+	it.options.compilerArgs << (System.getenv('G') ?: '-g:none')
 }
 
 java {
