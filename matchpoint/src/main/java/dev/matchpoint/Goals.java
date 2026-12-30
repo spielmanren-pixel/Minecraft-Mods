@@ -770,6 +770,11 @@ class Goals {
 		}
 	}
 
+	/** For the play tests. */
+	String lost() {
+		return "quiet since " + quietSince + " of " + game.clock + ", " + game.fighters().size() + " fighters, " + monsters.stream().map(m -> m.getPlainTextName() + " at " + m.blockPosition().toShortString() + (m.hurtTime > 0 ? ", hurt" : "")).toList();
+	}
+
 	/** Spiders end up on roofs and others get lost. When nobody finds one for a while, they all come to whoever is left. */
 	private void comeCloser() {
 		quietSince = game.clock;

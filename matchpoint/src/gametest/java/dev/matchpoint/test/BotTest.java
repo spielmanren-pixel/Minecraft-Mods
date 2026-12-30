@@ -111,18 +111,6 @@ public class BotTest implements FabricClientGameTest {
 			check(p.getDeltaMovement().horizontalDistance() > 0.1, "A hit pushes a bot: " + p.getDeltaMovement() + " from " + before);
 		});
 		context.takeScreenshot("bots");
-		// Walled in, with nothing to break it with.
-		BlockPos cell = server.computeOnServer(x -> {
-			ServerPlayer p = friend(x, "Waffles");
-			p.getInventory().clearContent();
-			BlockPos at = p.blockPosition();
-			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == 2) p.level().setBlock(at.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState(), 3);
-			p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-			host(x).teleportTo(host(x).getX(), at.getY() + 30, host(x).getZ());
-			return at;
-		});
-		server.waitFor(x -> !friend(x, "Waffles").blockPosition().closerThan(cell, 1.5), 800);
-		check(true, "A bot that's really stuck gets out");
 		kill(server, "Nugget", false);
 		server.waitFor(x -> !friend(x, "Nugget").isDeadOrDying() && friend(x, "Nugget").isAlive(), 100);
 		server.runOnServer(x -> check(Peek.isBot(friend(x, "Nugget")), "A bot that died comes back as one"));
@@ -132,6 +120,25 @@ public class BotTest implements FabricClientGameTest {
 		reset(server);
 		server.waitFor(x -> x.getPlayerList().getPlayers().size() == 1, 100);
 		server.runOnServer(x -> check(!java.nio.file.Files.exists(x.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(java.util.UUID.nameUUIDFromBytes("matchpoint-bot:Nugget".getBytes()) + ".dat")), "They leave no files behind"));
+
+		// All alone, and walled in with nothing to break it with.
+		s.bots = 1;
+		action(server, "start", s);
+		waitFor(server, Phase.FIGHT, 2400);
+		BlockPos cell = server.computeOnServer(x -> {
+			ServerPlayer p = friend(x, "Nugget");
+			p.getInventory().clearContent();
+			BlockPos at = p.blockPosition();
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == 2) p.level().setBlock(at.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState(), 3);
+			p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+			host(x).setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+			host(x).teleportTo(host(x).getX(), at.getY() + 30, host(x).getZ());
+			return at;
+		});
+		context.waitTicks(500);
+		server.runOnServer(x -> check(!friend(x, "Nugget").blockPosition().closerThan(cell, 2), "A bot that's really stuck gets out: " + friend(x, "Nugget").blockPosition() + ", " + cell + ", " + Peek.bots()));
+		action(server, "stop", null);
+		reset(server);
 	}
 
 	private static void play(ClientGameTestContext context, TestServerContext server, Goal goal) {

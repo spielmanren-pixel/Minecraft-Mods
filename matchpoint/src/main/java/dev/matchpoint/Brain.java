@@ -1151,7 +1151,7 @@ final class Brain {
 
 	/** Really stuck, like under a pier. It gets put on dry ground close by, though nobody should see that happen. */
 	private boolean free() {
-		if (game.settings.goal.arena != null || game.settings.goal.ownGear() || foe != null && far(foe) < 5) return false;
+		if (game.settings.goal.arena != null || game.settings.goal.ownGear() || foe != null && far(foe) < 5 && me.hasLineOfSight(foe)) return false;
 		boolean seen = bots.people().stream().anyMatch(p -> p.level() == me.level() && p.distanceTo(me) < 14);
 		if (seen && (tries < 500 || !me.isInWater())) return false;
 		Walk walk = walk();

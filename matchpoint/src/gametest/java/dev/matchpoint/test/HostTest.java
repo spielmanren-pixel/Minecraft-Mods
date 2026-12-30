@@ -872,8 +872,10 @@ public class HostTest implements FabricClientGameTest {
 					m.setNoGravity(true);
 					m.teleportTo(m.getX(), m.getY() + 40, m.getZ());
 				}));
-				server.waitFor(s -> monsters(s).size() == size && monsters(s).stream().allMatch(m -> m.getY() < Peek.center().getY() + 8), 500);
-				check(true, "Monsters nobody can find come to the players");
+				context.waitTicks(200);
+				String half = server.computeOnServer(s -> Peek.lostMonsters());
+				context.waitTicks(240);
+				server.runOnServer(s -> check(monsters(s).size() == size && monsters(s).stream().allMatch(m -> m.getY() < Peek.center().getY() + 8), "Monsters nobody can find come to the players: " + Peek.lostMonsters() + ", before that " + half));
 			}
 			server.runOnServer(s -> monsters(s).forEach(m -> m.hurtServer(s.overworld(), m.damageSources().playerAttack(friend(s, "Friend1")), 1000)));
 		}

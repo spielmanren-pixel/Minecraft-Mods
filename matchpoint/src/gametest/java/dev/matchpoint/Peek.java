@@ -1147,6 +1147,10 @@ public final class Peek {
 		return Matchpoint.game().speed(p).horizontalDistance();
 	}
 
+	public static String lostMonsters() {
+		return Matchpoint.game().goals.lost();
+	}
+
 	/** The tune someone hears right now, or nothing. */
 	public static String tune(ServerPlayer p) {
 		for (Tunes.Tune t : Tunes.Tune.values()) if (Matchpoint.game().tunes.hears(p, t)) return t.name();
