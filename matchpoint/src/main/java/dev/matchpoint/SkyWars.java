@@ -88,6 +88,17 @@ final class SkyWars extends Play {
 		fill();
 	}
 
+	/** For the tests. */
+	java.util.Map<Boolean, List<List<String>>> inside() {
+		java.util.Map<Boolean, List<List<String>>> all = new java.util.HashMap<>();
+		for (BlockPos at : chests) if (game.arenaLevel().getBlockEntity(at) instanceof ChestBlockEntity chest) {
+			List<String> what = new ArrayList<>();
+			for (int i = 0; i < chest.getContainerSize(); i++) if (!chest.getItem(i).isEmpty()) what.add(chest.getItem(i).toString());
+			all.computeIfAbsent(mid(at), k -> new ArrayList<>()).add(what);
+		}
+		return all;
+	}
+
 	private boolean mid(BlockPos at) {
 		return Math.hypot(at.getX() - game.center.getX(), at.getZ() - game.center.getZ()) < ring(game.starts == null ? game.contestants.size() : game.starts.size()) - 8;
 	}

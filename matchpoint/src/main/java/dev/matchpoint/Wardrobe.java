@@ -121,7 +121,7 @@ final class Wardrobe {
 	}
 
 	/** Shows it for real. Not in a round, where it would tell others where they are. */
-	private void preview(ServerPlayer p, Prefs.Pref pref, String choice) {
+	void preview(ServerPlayer p, Prefs.Pref pref, String choice) {
 		if (choice.equals("Off")) return;
 		if (pref == Prefs.Pref.SOUND) {
 			sound(p, choice, 1);

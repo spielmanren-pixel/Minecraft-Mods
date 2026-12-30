@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
 /** Lets the tests look at things only the game itself knows. */
@@ -355,7 +356,7 @@ public final class Peek {
 	}
 
 	public static int cardsHeld(String name) {
-		return Matchpoint.game().perks.total(of(name).id);
+		return Matchpoint.game().perks.total(of(name).id) - Matchpoint.game().perks.gained.getOrDefault(of(name).id, 0);
 	}
 
 	public static void giveCard(String name, String card) {
@@ -860,6 +861,157 @@ public final class Peek {
 		for (Options.Option option : Options.all()) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(Icons.option(option))).isEmpty()) wrong.add("No picture for " + option.key + ": " + Icons.option(option));
 		for (Options.Page page : Options.PAGES) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(page.icon())).isEmpty()) wrong.add("No picture for " + page.title() + ": " + page.icon());
 		return wrong;
+	}
+
+	// The sports
+
+	private static <P> P play(Class<P> kind) {
+		return kind.cast(Matchpoint.game().play);
+	}
+
+	/** Which side someone is on: -1 or 1. */
+	public static int side(String name) {
+		return Arcade.side(of(name));
+	}
+
+	public static int goals(String name) {
+		return of(name).goals;
+	}
+
+	public static int lives(String name) {
+		return of(name).lives;
+	}
+
+	public static int combo(String name) {
+		return of(name).combo;
+	}
+
+	public static int streak(String name, int is) {
+		return of(name).streak = is;
+	}
+
+	public static void giveBall(ServerPlayer p) {
+		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Dodge.ball());
+	}
+
+	public static net.minecraft.world.phys.Vec3 ball() {
+		return play(Soccer.class).ball();
+	}
+
+	public static void ball(net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 goes) {
+		play(Soccer.class).place(at, goes);
+	}
+
+	public static void swing(ServerPlayer p) {
+		Matchpoint.game().play.swings(of(p.getPlainTextName()), p);
+	}
+
+	/** Every corner of the last laser. */
+	public static List<net.minecraft.world.phys.Vec3> laser() {
+		return play(Lasers.class).path;
+	}
+
+	/** What a mirror is made of. */
+	public static net.minecraft.world.level.block.state.BlockState mirror() {
+		return Play.block(Lasers.MIRROR).defaultBlockState();
+	}
+
+	public static void simon(String words, boolean bySimon) {
+		play(Simon.class).order(words, bySimon);
+	}
+
+	public static int simonHearts(String name) {
+		return play(Simon.class).hearts(of(name).id);
+	}
+
+	public static double turns(String name) {
+		return play(Boats.class).turns(of(name).id);
+	}
+
+	public static net.minecraft.world.entity.Entity boat(String name) {
+		return play(Boats.class).boat(of(name).id);
+	}
+
+	public static void boatItem(String name, String power) {
+		play(Boats.class).give(of(name).id, power);
+	}
+
+	/** The middle of a pane, and whether it holds. */
+	public static BlockPos pane(int row, boolean good) {
+		return play(Glass.class).rightPane(row, good);
+	}
+
+	public static int panes() {
+		return play(Glass.class).many();
+	}
+
+	/** What's in every chest of a sky wars map, by whether it's on the big island. */
+	public static Map<Boolean, List<List<String>>> skyChests() {
+		return play(SkyWars.class).inside();
+	}
+
+	/** Where their hole is in the bridge game. */
+	public static net.minecraft.world.phys.Vec3 hole(String ofWhom) {
+		return play(Bridges.class).middle().add(side(ofWhom) * Bridges.HOLE, -2, 0);
+	}
+
+	// The wardrobe
+
+	public static List<String> looks(String page) {
+		return Prefs.Pref.valueOf(page).choices;
+	}
+
+	public static void look(ServerPlayer p, String page, String choice) {
+		Matchpoint.game().prefs.set(p.getUUID(), Prefs.Pref.valueOf(page), choice);
+	}
+
+	public static boolean mayLook(ServerPlayer p, String page, String choice) {
+		return Matchpoint.game().wardrobe.may(p.getUUID(), Prefs.Pref.valueOf(page), choice);
+	}
+
+	/** Shows a look, whether they have it or not. */
+	public static void show(ServerPlayer p, String page, String choice) {
+		Matchpoint.game().wardrobe.preview(p, Prefs.Pref.valueOf(page), choice);
+	}
+
+	/** Every card, however they got it. */
+	public static int allHeld(String name) {
+		return Matchpoint.game().perks.total(of(name).id);
+	}
+
+	/** Who has the bomb, or nothing. */
+	public static String potato() {
+		return Matchpoint.game().twists.potato();
+	}
+
+	public static void wardrobe(ServerPlayer p) {
+		Matchpoint.game().wardrobe.open(p, Prefs.Pref.KILL);
+	}
+
+	public static List<String> wardrobePictures() {
+		List<String> wrong = new ArrayList<>();
+		for (Prefs.Pref pref : Wardrobe.ALL) for (String choice : pref.choices) {
+			String icon = Wardrobe.icon(choice);
+			if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(icon)).isEmpty()) wrong.add(choice + ": " + icon);
+		}
+		return wrong;
+	}
+
+	public static boolean slowed() {
+		return Matchpoint.game().feel.slowed();
+	}
+
+	/** Two cards that go together. */
+	public static List<List<String>> pairs() {
+		return java.util.Arrays.stream(Perks.Pair.values()).map(p -> List.of(p.label, p.a.name(), p.b.name())).toList();
+	}
+
+	public static List<String> allCards() {
+		return java.util.Arrays.stream(Perks.Card.values()).map(Enum::name).toList();
+	}
+
+	public static void prepare(ServerPlayer p) {
+		Matchpoint.game().perks.prepare(of(p.getPlainTextName()), p);
 	}
 
 	/** Which tab of the menu for friends: "3". */

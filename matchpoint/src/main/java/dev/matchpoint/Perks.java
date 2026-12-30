@@ -181,6 +181,7 @@ final class Perks {
 
 	/** A new match starts with nothing. */
 	void clear() {
+		gained.clear();
 		owned.clear();
 		offered.clear();
 		opensAt = -1;
@@ -337,8 +338,12 @@ final class Perks {
 		if (pair != null) paired(p, pair);
 	}
 
+	/** Cards that came by themselves, for the tests. */
+	final Map<UUID, Integer> gained = new HashMap<>();
+
 	/** One more card, without choosing. */
 	private void gain(ServerPlayer p, Card card, String how) {
+		gained.merge(p.getUUID(), 1, Integer::sum);
 		Pair pair = completes(p.getUUID(), card);
 		owned.computeIfAbsent(p.getUUID(), id -> new EnumMap<>(Card.class)).merge(card, 1, Integer::sum);
 		p.sendSystemMessage(Component.literal(how).withStyle(ChatFormatting.GRAY).append(named(card)).append(Component.literal(". " + card.about).withStyle(ChatFormatting.GRAY)));

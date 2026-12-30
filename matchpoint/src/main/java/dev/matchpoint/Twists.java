@@ -390,6 +390,12 @@ class Twists {
 		if (from != null) game.flash(from, Component.literal("You passed the bomb to " + to.getPlainTextName()).withStyle(ChatFormatting.GREEN));
 	}
 
+	/** For the tests. */
+	String potato() {
+		ServerPlayer p = potato == null ? null : game.server.getPlayerList().getPlayer(potato);
+		return p == null ? "" : p.getPlainTextName();
+	}
+
 	private void tickPotato() {
 		if (!on(Twist.POTATO)) {
 			potato = null;

@@ -75,7 +75,7 @@ final class Dodge extends Arcade {
 		return s.is(Items.SNOWBALL) && Goals.marked(s, "tool");
 	}
 
-	private static ItemStack ball() {
+	static ItemStack ball() {
 		return tool(Items.SNOWBALL, "Ball", ChatFormatting.WHITE);
 	}
 

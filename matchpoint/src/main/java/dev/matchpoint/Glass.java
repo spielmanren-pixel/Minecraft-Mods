@@ -106,6 +106,15 @@ final class Glass extends Arcade {
 		return game.center.offset(row(row, left.length), -1, isLeft ? -ASIDE : ASIDE);
 	}
 
+	/** For the tests: the pane of a row that holds, or the one that doesn't. */
+	BlockPos rightPane(int row, boolean good) {
+		return pane(row, good == left[row]);
+	}
+
+	int many() {
+		return left.length;
+	}
+
 	@Override
 	void tick() {
 		super.tick();
