@@ -76,6 +76,11 @@ final class Flat extends Piece {
 		return this;
 	}
 
+	/** Whether there's only an icon on it. */
+	boolean bare() {
+		return alone && glyph != null;
+	}
+
 	void press() {
 		if (active) press(LEFT);
 	}

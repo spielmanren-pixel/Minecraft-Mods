@@ -1,7 +1,9 @@
 package dev.matchpoint.client;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -19,6 +21,15 @@ public final class Neat {
 		return wrong;
 	}
 
+	/** Every button that's only an icon: its name, and where it is. */
+	public static Map<String, int[]> icons(Screen screen) {
+		Map<String, int[]> all = new LinkedHashMap<>();
+		for (GuiEventListener child : screen.children()) {
+			if (child instanceof Flat flat && flat.isVisible() && flat.isActive() && flat.bare()) all.put(flat.getMessage().getString(), new int[] {flat.getX(), flat.getY(), flat.getWidth(), flat.getHeight()});
+		}
+		return all;
+	}
+
 	private static void look(ContainerEventHandler in, int x0, int y0, int x1, int y1, List<String> wrong) {
 		List<AbstractWidget> all = new ArrayList<>();
 		boolean rolls = in instanceof Scroller;
@@ -26,6 +37,8 @@ public final class Neat {
 			if (!(child instanceof AbstractWidget w) || !w.isVisible() || w.getWidth() <= 0 || w.getHeight() <= 0) continue;
 			if (w.getX() < x0 || w.getRight() > x1 || !rolls && (w.getY() < y0 || w.getBottom() > y1)) wrong.add(name(w) + " sticks out of " + x0 + ", " + y0 + " to " + x1 + ", " + y1);
 			all.add(w);
+			// What can be seen has to be what a click there reaches.
+			if (w instanceof Piece && w.isActive() && in.getChildAt(w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0).orElse(null) instanceof AbstractWidget got && got != w && !got.getClass().getSimpleName().equals("Veil")) wrong.add("A click on " + name(w) + " goes to " + name(got));
 			if (w instanceof Scroller inner) look(inner, w.getX() - 4, w.getY(), w.getRight() + 2, w.getBottom(), wrong);
 		}
 		for (int i = 0; i < all.size(); i++) for (int j = i + 1; j < all.size(); j++) {
