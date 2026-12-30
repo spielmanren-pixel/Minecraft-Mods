@@ -422,11 +422,12 @@ public class FiveTest implements FabricClientGameTest {
 		settings.twists.add(Twist.CLIMB);
 		start(context, server, settings);
 		server.runOnServer(s -> {
-			for (int y = 0; y < 8; y++) for (int x = -2; x <= 2; x++) s.overworld().setBlock(Peek.center().offset(x, y, 3), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+			// Room to walk in, and a wall at the end of it.
+			for (int z = -9; z <= 3; z++) for (int y = -1; y < 8; y++) for (int x = -2; x <= 2; x++) s.overworld().setBlock(Peek.center().offset(x, y, z), (z == 3 || y < 0 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 3);
 			Vec3 middle = Vec3.atBottomCenterOf(Peek.center());
 			host(s).teleportTo(s.overworld(), middle.x, middle.y, middle.z + 1, java.util.Set.of(), 0, 0, true);
 		});
-		context.waitTicks(10);
+		context.waitTicks(20);
 		// The game knows how fast a real player goes, so a gust or a jump doesn't stop them in the middle of a run.
 		context.getInput().holdKey(o -> o.keyDown);
 		context.waitTicks(12);
@@ -435,7 +436,7 @@ public class FiveTest implements FabricClientGameTest {
 		context.waitTicks(12);
 		server.runOnServer(s -> check(Peek.speed(host(s)) < 0.02, "and standing as standing: " + Peek.speed(host(s))));
 		double low = server.computeOnServer(s -> host(s).getY());
-		context.getInput().holdKeyFor(o -> o.keyUp, 50);
+		context.getInput().holdKeyFor(o -> o.keyUp, 60);
 		double high = server.computeOnServer(s -> host(s).getY());
 		String how = server.computeOnServer(s -> host(s).position() + " of " + Peek.center() + ", " + host(s).getLastClientInput() + ", " + host(s).gameMode.getGameModeForPlayer() + ", " + Peek.twists()) + context.computeOnClient(c -> ", " + c.gui.screen() + ", " + c.player.position() + " " + c.player.getYRot());
 		check(high > low + 2, "Walking into a wall goes up it: " + low + " to " + high + ", " + how);
