@@ -128,7 +128,7 @@ final class FindScreen extends Sheet {
 					toggle.set(s(), !toggle.on(s()));
 					panel.changedElsewhere();
 				}));
-				else all.add(new Entry(label, page.title(), Icons.option(option), value == null ? "" : value, words, option.help(), false, () -> back(() -> panel.jumpTo(tab, label))));
+				else all.add(new Entry(label, page.title(), Icons.option(option), value == null ? "" : value, words, option.help(), false, () -> back(() -> panel.jumpTo(tab, label, section.title()))));
 			}
 		}
 		all.add(new Entry("Stats and leaderboards", "Page", "golden_helmet", "", "records level badges wins kills challenges", null, false, () -> back(() -> panel.openPage(MatchpointScreen.STATS))));

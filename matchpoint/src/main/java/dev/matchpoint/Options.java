@@ -343,8 +343,12 @@ public final class Options {
 
 	/** Something that depends on more than the settings, such as who is online. Each menu shows it in its own way. */
 	public static final class Special extends Option {
-		Special(String key) {
-			super(key, s -> key);
+		Special(String key, String name) {
+			this(key, s -> name);
+		}
+
+		Special(String key, java.util.function.Function<Settings, String> name) {
+			super(key, name);
 			wide();
 		}
 
@@ -440,7 +444,7 @@ public final class Options {
 	}
 
 	private static Option[] twists() {
-		List<Option> options = new ArrayList<>(List.of(new Special("twists"),
+		List<Option> options = new ArrayList<>(List.of(new Special("twists", "Twists"),
 			number("randomTwists", "Surprise twists", Unit.PLAIN, "Off", 0, 6, 1).help("This many more twists, picked at random every round. They never cancel each other out."),
 			number("twistMinutes", "Another one every", Unit.MINUTES, "Off", 0, 15, 1).help("A new twist on top, picked at random, this often during the fight. It gets wilder the longer it lasts.")));
 		for (Twist twist : Twist.values()) if (twist.power != null) options.add(new TwistPower(twist));
@@ -556,7 +560,7 @@ public final class Options {
 			number("gatherSeconds", "Time", Unit.SECONDS, null, 10, 120, 5).then(600, 15).then(3600, 60).help("How long everyone has to grab items. You can add a minute while they gather.").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.TIMER),
 			number("itemSlots", "Items each", Unit.PLAIN, null, 1, 41, 1).help("How many inventory slots each player may fill. A full stack counts as one.").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.ITEM_LIMIT),
 			number("limitSeconds", "Time cap", Unit.SECONDS, "Off", 0, 120, 10).then(600, 30).then(3600, 60).help("Start anyway after this long, even if someone isn't ready.").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.ITEM_LIMIT),
-			new Special("loadout").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.LOADOUT),
+			new Special("loadout", "Loadout").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.LOADOUT),
 			number("chooseSeconds", "Time to choose", Unit.SECONDS, null, 5, 60, 5).then(300, 15).help("How long players have to choose a loadout.").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.LOADOUT && s.loadout.equals(Settings.PLAYERS_CHOOSE)),
 			number("randomItems", "Items each", Unit.PLAIN, null, 1, 36, 1).help("How many random stacks everyone gets.").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.RANDOM),
 			toggle("sameLoot", "Same loot for all", "On: everyone gets the same random items. Off: pure luck.").when(s -> s.usesItems() && s.gatherMode == Settings.GatherMode.RANDOM),
@@ -565,7 +569,7 @@ public final class Options {
 			items("starterItems", "Starter gear").help("What everyone gets when the fight starts.").when(s -> s.usesItems() && s.starterGear == Settings.StarterGear.CUSTOM)),
 		house("What players can't take",
 			note("Marked items are the only ones allowed.").when(s -> s.listMode == Settings.ListMode.ONLY_ALLOW),
-			new Special("items"),
+			new Special("items", s -> s.listMode == Settings.ListMode.BAN ? "Banned items" : "Allowed items"),
 			toggle("noEnchantments", "No enchantments", "Removes enchantments from everything players take."),
 			SAME_ITEM)));
 
@@ -608,7 +612,7 @@ public final class Options {
 
 	private static final Page PLAYERS = new Page("Players", "player_head", "Who plays, on which team, and with how many hearts.", List.of(
 		house("Who's playing",
-			new Special("players"),
+			new Special("players", "Who's playing"),
 			toggle("lateJoin", "Join halfway", "Someone who joins or comes back during a round can play right away, with the same gear as someone else.").when(Settings::endless),
 			number("rejoinSeconds", "Keep their place", Unit.SECONDS, "No", 0, 60, 5).then(600, 30).help("When someone loses their connection, they can come back within this time and carry on where they were. Leaving in the middle of a fight still gives the kill away."),
 			toggle("showWatchers", "Heads of whoever watches", "Whoever watches, or is out, floats around as their own head, and everyone can see it. Nobody can touch, hit or bump into them.")),
@@ -628,8 +632,8 @@ public final class Options {
 		house("Help for weaker players",
 			toggle("useHandicaps", "Handicaps", "Give weaker players more hearts, or strong ones fewer."),
 			toggle("useDamageHandicaps", "Damage handicaps", "Make someone's melee hits stronger or weaker."),
-			new Special("handicaps").when(s -> s.useHandicaps || s.useDamageHandicaps)),
-		new Section("Records in this world", List.of(new Special("records")), true)));
+			new Special("handicaps", "Handicaps for each player").when(s -> s.useHandicaps || s.useDamageHandicaps)),
+		new Section("Records in this world", List.of(new Special("records", "Records in this world")), true)));
 
 	private static final Page RULES = new Page("Rules", "iron_sword", "How fighting works, and what keeps a round moving.", List.of(
 		section("Fighting",
@@ -702,7 +706,7 @@ public final class Options {
 		house("After a round or a match",
 			choice("roundSummary", "Round summary", Settings.Summary.values()),
 			choice("matchSummary", "Match summary", Settings.Summary.values()),
-			new Special("summary").when(s -> s.roundSummary != Settings.Summary.OFF || s.matchSummary != Settings.Summary.OFF),
+			new Special("summary", "What the summaries show").when(s -> s.roundSummary != Settings.Summary.OFF || s.matchSummary != Settings.Summary.OFF),
 			number("summarySeconds", "Closes by itself after", Unit.SECONDS, "Never", 0, 60, 5).then(180, 15).help("Only when it opened by itself. It stays open for whoever clicks something on it.").when(s -> s.roundSummary == Settings.Summary.OPEN || s.matchSummary == Settings.Summary.OPEN),
 			number("summaryAwards", "Awards", Unit.PLAIN, "None", 0, 16, 1).help("The most there are after a round or a match, such as most kills or the furthest shot.").when(s -> s.roundParts.contains(Recap.Part.AWARDS) || s.matchParts.contains(Recap.Part.AWARDS)),
 			toggle("awardForAll", "Everyone gets an award", "Nobody goes home with nothing.").when(s -> s.summaryAwards > 0),
@@ -736,22 +740,22 @@ public final class Options {
 			toggle("safeTimer", "Safe timer", "After coming back, you see how long nothing can hurt you."),
 			toggle("killFeed", "Kill feed", "Who took out whom, as a short grey line in chat."),
 			toggle("warnings", "Friendly warnings", "A word when your weapon or armor is about to break, your arrows run low, you're hungry, or the border is close.")),
-		new Section("Keys", List.of(new Special("key")), true)));
+		new Section("Keys", List.of(new Special("key", "Keys")), true)));
 
 	/** Only for the owner. Nobody else sees it, even with the mod, and the server refuses all of it from anyone else. */
 	private static final Page OWNER = new Page("Owner", "nether_star", "Only yours. Nobody else sees this page.", List.of(
-		new Section("Players", List.of(new Special("powers")), true),
+		new Section("Players", List.of(new Special("powers", "Players and powers")), true),
 		house("Friends",
 			toggle("friendsMenu", "Friends' menu", "Friends get a menu that looks like this panel, also without the mod. They open it with /matchpoint, the Quick Actions key (G), or K and the Esc menu button if they have the mod.").wide(),
-			new Special("access").when(s -> s.friendsMenu),
+			new Special("access", "What friends can do").when(s -> s.friendsMenu),
 			choice("menuKind", "Settings", Settings.MenuKind.values()).when(s -> s.friendsMenu),
 			toggle("askFirst", "Ask me first", "When a friend wants to start a game, you get a message to allow it.").when(s -> s.friendsMenu),
 			toggle("startersStop", "Starters can stop", "Whoever can start games can also pause, stop and reset them.").when(s -> s.friendsMenu),
-			new Special("seeMenu").when(s -> s.friendsMenu)),
+			new Special("seeMenu", "See their menu").when(s -> s.friendsMenu)),
 		house("My own gear",
-			new Special("gear")),
+			new Special("gear", "My own gear")),
 		house("Replays",
-			new Special("replays"))));
+			new Special("replays", "Watch a replay"))));
 
 	/** What friends can see. */
 	static final List<Page> SHARED = List.of(GOAL, ITEMS, EXTRAS, PLAYERS, RULES, WORLD, DISPLAY);

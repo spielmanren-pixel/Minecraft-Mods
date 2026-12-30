@@ -380,10 +380,10 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** Opens the page a setting is on and picks it out, for Find. */
-	void jumpTo(int to, String label) {
+	void jumpTo(int to, String... labels) {
 		openPage(FIRST + to);
 		AbstractWidget[] hit = new AbstractWidget[1];
-		page.content.visitWidgets(w -> {
+		for (String label : labels) page.content.visitWidgets(w -> {
 			if (hit[0] == null && w.getMessage().getString().startsWith(label)) hit[0] = w;
 		});
 		if (hit[0] == null) return;

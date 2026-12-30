@@ -469,7 +469,7 @@ final class Hub {
 			}
 			for (Options.Page tab : Options.SHARED) for (Options.Section section : tab.sections()) for (Option option : section.shown(s)) {
 				if (option instanceof Options.Note || option instanceof Options.Special && !option.key.equals("twists") && !option.key.equals("loadout")) continue;
-				String name = option instanceof Options.Special ? option.key : option.label(s);
+				String name = option.label(s);
 				hits.add(new Hit(Finder.place(name, tab.title() + " " + section.title() + " " + Finder.also(option), words), picture(option, s), (right, shift) -> {
 					if (may(p)) press(p, option, right, shift);
 				}));

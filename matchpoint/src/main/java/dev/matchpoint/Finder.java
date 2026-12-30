@@ -13,7 +13,9 @@ public final class Finder {
 		Map.entry("knockback", "kb velocity"), Map.entry("reachMore", "range distance"), Map.entry("naturalRegen", "heal regeneration saturation"), Map.entry("fightMinutes", "timer time limit length"),
 		Map.entry("graceSeconds", "peace protection invincible"), Map.entry("borderMinutes", "zone storm shrink"), Map.entry("gatherMode", "gear kit equipment items"), Map.entry("hostileMobs", "monsters zombies creepers spawn"),
 		Map.entry("scoreboard", "sidebar hud"), Map.entry("friendlyFire", "team damage"), Map.entry("teams", "2v2 3v3 sides"), Map.entry("matchMode", "best of series rounds tournament cup bracket"), Map.entry("lives", "respawn deaths"),
-		Map.entry("roundSummary", "results stats recap"), Map.entry("matchSummary", "results stats recap"), Map.entry("locatorBar", "compass tracker"), Map.entry("supplyMinutes", "airdrop chest loot"), Map.entry("showWatchers", "spectators ghost heads"));
+		Map.entry("roundSummary", "results stats recap"), Map.entry("matchSummary", "results stats recap"), Map.entry("locatorBar", "compass tracker"), Map.entry("supplyMinutes", "airdrop chest loot"), Map.entry("showWatchers", "spectators ghost heads"),
+		Map.entry("key", "hotkey shortcut bind button ping mark ready"), Map.entry("access", "permissions rights allow trust"), Map.entry("powers", "trolls pranks teleport freeze heal"), Map.entry("replays", "recording saved clip"),
+		Map.entry("items", "ban allow blacklist whitelist"), Map.entry("players", "spectate sit out who plays"), Map.entry("gear", "my kit armor"), Map.entry("boardNext", "timer countdown event next"), Map.entry("breakSnow", "snowball fight"));
 
 	private Finder() {
 	}

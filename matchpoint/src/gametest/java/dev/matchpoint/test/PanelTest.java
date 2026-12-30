@@ -86,6 +86,14 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
 		context.waitForScreen(MatchpointScreen.class);
 		check(context.computeOnClient(c -> Saving.settings().goal) == Settings.Goal.BEDWARS, "And a game opens its page");
+		click(context, "Find");
+		context.waitTicks(3);
+		looking(context, "hotkey");
+		check(shows(context, "Keys"), "Everything in it has a proper name");
+		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
+		context.waitForScreen(MatchpointScreen.class);
+		context.waitTicks(2);
+		check(shows(context, "Open this menu with: "), "And opens where it is");
 		context.runOnClient(c -> Saving.use(new Settings()));
 		context.setScreen(() -> null);
 	}
