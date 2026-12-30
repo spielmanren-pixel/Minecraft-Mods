@@ -120,6 +120,13 @@ abstract class Craft extends Drawn {
 				} else if (part > 0.75) up++;
 				else if (part > 0.3) half = slab(skin, false);
 			}
+			// Sand has no slabs. Sandstone's look the same from above, and make a dune out of a staircase.
+			String cover = skin.equals("sand") ? "smooth_sandstone_slab" : skin.equals("red_sand") ? "smooth_red_sandstone_slab" : null;
+			if (cover != null) {
+				up = (int) Math.floor(h);
+				if (h - up > 0.75) up++;
+				else if (h - up > 0.3 && s.toStart(x, z) > 2) half = cover;
+			}
 			double below = under(x, z, d, h);
 			double hidden = below;
 			for (int[] side : SIDES) hidden = Math.max(hidden, Math.min(low - 1, under(x + side[0], z + side[1], Math.hypot(x + side[0], z + side[1]), high(x + side[0], z + side[1]))));
@@ -231,6 +238,21 @@ abstract class Craft extends Drawn {
 		for (int[] at : rim) if (s.noise(at[0], at[1], 5, 46) < falls * 2 - 1) spill(at[0], at[1], level - 1, fluid);
 	}
 
+	/** Everything thin that stands in water gets water around it, the way the game does it. */
+	void soak(int level) {
+		s.disc(r + 13.9, (x, z, d) -> {
+			for (int y = -14; y < level; y++) {
+				String here = s.get(x, y, z);
+				if (here == null || Sketch.full(here) || here.contains("waterlogged")) continue;
+				String name = Sketch.name(here);
+				if (!name.matches(".*(_slab|_stairs|_fence|_wall|ladder|chain|lantern|_trapdoor|_bars|_pane|_coral|_coral_fan|sea_pickle|_rod|chest|_sign|_leaves|_roots|light)")) continue;
+				boolean wet = "water".equals(s.get(x, y + 1, z));
+				for (int[] side : SIDES) wet |= "water".equals(s.get(x + side[0], y, z + side[1]));
+				if (wet) s.set(x, y, z, Sketch.with(here, "waterlogged", "true"));
+			}
+		});
+	}
+
 	/** Water or lava that runs over the edge of the land and into the sky. */
 	void spill(int x, int z, int from, String fluid) {
 		double away = Math.hypot(x, z);
@@ -317,6 +339,35 @@ abstract class Craft extends Drawn {
 		}
 		s.lane(x - dx * 2, z - dz * 2, x + dx * (tall + 1), z + dz * (tall + 1), half + 0.5);
 		return true;
+	}
+
+	/**
+	 * A bridge of stone that rises towards its middle, half a block at a time, with a round underside.
+	 *
+	 * @param rise how much higher the middle is than a straight line
+	 * @param low how thick it is where it leaves the ground
+	 */
+	void arch(double x0, double y0, double z0, double x1, double y1, double z1, double half, double rise, double low, Block paint, String wall) {
+		double length = Math.hypot(x1 - x0, z1 - z0);
+		if (length < 1) return;
+		double dx = (x1 - x0) / length, dz = (z1 - z0) / length;
+		int reach = (int) Math.ceil(half + 1);
+		for (int x = (int) Math.floor(Math.min(x0, x1)) - reach; x <= Math.max(x0, x1) + reach; x++) for (int z = (int) Math.floor(Math.min(z0, z1)) - reach; z <= Math.max(z0, z1) + reach; z++) {
+			double along = (x - x0) * dx + (z - z0) * dz, side = Math.abs((z - z0) * dx - (x - x0) * dz);
+			if (along < -0.4 || along > length + 0.4 || side > half + 0.2) continue;
+			double t = Sketch.clamp(along / length, 0, 1), h = y0 + (y1 - y0) * t + rise * 4 * t * (1 - t);
+			int halves = (int) Math.round(h * 2), y = Math.floorDiv(halves, 2);
+			double thick = 1.2 + low * Math.pow(Math.abs(2 * t - 1), 2.4);
+			if (s.solid(x, y - 1, z) && s.floor(x, z) >= y) continue;
+			for (int b = y - 1; b >= y - thick; b--) if (s.empty(x, b, z) || !Sketch.full(s.get(x, b, z))) s.set(x, b, z, paint.at(x, b, z));
+			for (int up = y; up < y + 3; up++) if (!s.empty(x, up, z)) s.clear(x, up, z);
+			String slab = slab(paint.at(x, y, z), false);
+			boolean rim = side > half - 0.8;
+			if (rim && wall != null) s.set(x, y, z, wall);
+			else if (halves % 2 != 0 && slab != null) s.set(x, y, z, slab);
+			s.floor(x, z, y);
+		}
+		s.lane(x0, z0, x1, z1, half);
 	}
 
 	/** Where a path goes through water: x and z of both ends, a little onto the shore. */
@@ -646,7 +697,7 @@ abstract class Craft extends Drawn {
 				String t = end ? trim : tiles;
 				if (a == b) {
 					p.set(a, fy, z, t + "_slab");
-					p.set(a, fy - 1, z, end ? trim + "_planks" : trim + "_planks");
+					p.set(a, fy - 1, z, CUT.contains(trim) ? trim : trim + "_planks");
 				} else {
 					p.set(a, fy, z, stairs(t, "east"));
 					p.set(b, fy, z, stairs(t, "west"));

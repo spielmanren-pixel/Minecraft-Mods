@@ -39,12 +39,11 @@ public final class Air {
 	/** The place in the game that has the colors and the air this map should have. */
 	private static String biome(ArenaMap map) {
 		return switch (map) {
-			case COLOSSEUM -> "savanna";
 			case FROZEN_LAKE -> "ice_spikes";
 			case SKY_ISLANDS, CHERRY_GROVE, LOBBY, BED_ISLANDS -> "cherry_grove";
 			case LAVA_BRIDGES -> "crimson_forest";
 			case JUNGLE -> "jungle";
-			case MAZE, TOWN, CASTLE -> "flower_forest";
+			case COLOSSEUM, MAZE, TOWN, CASTLE -> "flower_forest";
 			case CANYON -> "badlands";
 			case MUSHROOMS -> "mushroom_fields";
 			case VOLCANO, HARBOR, SUNKEN_CITY -> "warm_ocean";

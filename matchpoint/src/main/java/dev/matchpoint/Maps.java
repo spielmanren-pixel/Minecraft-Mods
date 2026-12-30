@@ -6,15 +6,11 @@ final class Maps {
 	}
 
 	static void draw(String map, Sketch s) {
-		WildMaps wild = new WildMaps(s);
-		BuiltMaps built = new BuiltMaps(s);
-		StreetMaps street = new StreetMaps(s);
-		OddMaps odd = new OddMaps(s);
 		switch (map) {
-			case "COLOSSEUM" -> built.colosseum();
-			case "LAVA_BRIDGES" -> built.lavaBridges();
-			case "MAZE" -> built.maze();
-			case "DESERT" -> built.desert();
+			case "COLOSSEUM" -> new ColosseumMap(s).draw();
+			case "LAVA_BRIDGES" -> new LavaMap(s).draw();
+			case "MAZE" -> new MazeMap(s).draw();
+			case "DESERT" -> new DesertMap(s).draw();
 			case "FROZEN_LAKE" -> new FrozenMap(s).draw();
 			case "CHERRY_GROVE" -> new CherryMap(s).draw();
 			case "JUNGLE" -> new JungleMap(s).draw();
@@ -22,15 +18,15 @@ final class Maps {
 			case "CANYON" -> new CanyonMap(s).draw();
 			case "TOWN" -> new TownMap(s).draw();
 			case "CASTLE" -> new CastleMap(s).draw();
-			case "HARBOR" -> street.harbor();
-			case "ROOFTOPS" -> street.rooftops();
-			case "SKY_ISLANDS" -> odd.skyIslands();
-			case "MOON" -> odd.moon();
-			case "GIANTS_ROOM" -> odd.giantsRoom();
-			case "SUNKEN_CITY" -> odd.sunkenCity();
-			case "MUSHROOMS" -> wild.mushrooms();
-			case "SWAMP" -> wild.swamp();
-			case "CRYSTAL_CAVERN" -> wild.crystals();
+			case "HARBOR" -> new HarborMap(s).draw();
+			case "ROOFTOPS" -> new RoofMap(s).draw();
+			case "SKY_ISLANDS" -> new SkyMap(s).draw();
+			case "MOON" -> new MoonMap(s).draw();
+			case "GIANTS_ROOM" -> new RoomMap(s).draw();
+			case "SUNKEN_CITY" -> new SunkenMap(s).draw();
+			case "MUSHROOMS" -> new MushroomMap(s).draw();
+			case "SWAMP" -> new SwampMap(s).draw();
+			case "CRYSTAL_CAVERN" -> new CrystalMap(s).draw();
 			default -> throw new IllegalArgumentException(map + " has nothing to build");
 		}
 		// Nothing in anyone's way where they start.

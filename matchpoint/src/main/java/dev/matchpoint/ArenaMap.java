@@ -75,10 +75,13 @@ public enum ArenaMap implements Settings.Named {
 	/** The time of day it looks best in. Never so late that it's hard to see. */
 	int time() {
 		return switch (this) {
-			case ROOFTOPS, MOON, LAVA_BRIDGES -> 13000;
-			case SWAMP, VOLCANO -> 12500;
+			case MOON -> 18000;
+			case ROOFTOPS, LAVA_BRIDGES -> 13000;
+			case SWAMP -> 12200;
+			case VOLCANO -> 12500;
 			case HARBOR, DESERT, CASTLE -> 11000;
 			case CHERRY_GROVE, SKY_ISLANDS -> 1500;
+			case MUSHROOMS -> 12000;
 			default -> 6000;
 		};
 	}

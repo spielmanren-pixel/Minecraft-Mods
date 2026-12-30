@@ -55,6 +55,7 @@ final class VolcanoMap extends Craft {
 		top();
 		village();
 		green();
+		soak(SEA);
 		s.glow(9, 5, 9);
 	}
 

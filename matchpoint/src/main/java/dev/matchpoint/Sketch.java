@@ -124,11 +124,6 @@ final class Sketch {
 		return from[random.nextInt(from.length)];
 	}
 
-	/** Often the first, sometimes one of the others. */
-	String mostly(String first, int often, String... others) {
-		return random.nextInt(often + others.length) < often ? first : others[random.nextInt(others.length)];
-	}
-
 	private double lattice(int x, int z, int layer) {
 		long h = seed * 31 + x * 374761393L + z * 668265263L + layer * 2147483647L;
 		h = (h ^ h >>> 13) * 1274126177L;
@@ -219,11 +214,6 @@ final class Sketch {
 			nearest = Math.min(nearest, Math.hypot(x - s[0], z - s[1]));
 		}
 		return nearest;
-	}
-
-	/** 0 where someone starts, 1 a little further on. Hills fade out with it. */
-	double awayFromStarts(int x, int z, double flat, double far) {
-		return smooth(toStart(x, z), flat, far);
 	}
 
 	int floor(int x, int z) {
@@ -471,15 +461,6 @@ final class Sketch {
 		}
 	}
 
-	/** Bare, with crooked arms. */
-	void deadTree(int x, int y, int z, String log, int height) {
-		column(x, y - 1, y + height, z, log);
-		for (int i = 0; i < 4; i++) {
-			double angle = random.nextDouble() * Math.TAU, far = 1.5 + random.nextDouble() * 2, up = y + height * (0.5 + random.nextDouble() * 0.5);
-			line(x, up, z, x + Math.cos(angle) * far, up + 1 + random.nextDouble() * 1.5, z + Math.sin(angle) * far, 0.5, log.replace("_log", "_wood"));
-		}
-	}
-
 	/** Bent trunk, long leaves hanging down all around. */
 	void palm(int x, int y, int z, int height) {
 		double angle = random.nextDouble() * Math.TAU, lean = 1 + random.nextDouble() * 1.8;
@@ -513,14 +494,6 @@ final class Sketch {
 	}
 
 	// The edge
-
-	/** What you see behind the edge: hills or cliffs that can't be reached. */
-	void horizon(double from, double to, Height height, Paint paint) {
-		ring(from, to, (x, z, d) -> {
-			int h = (int) Math.round(height.at(x, z, d));
-			for (int y = bottom; y < h; y++) add(x, y, z, paint.at(x, y, z));
-		});
-	}
 
 	/** Nobody gets out, and nobody sees why. */
 	void fence(int from) {

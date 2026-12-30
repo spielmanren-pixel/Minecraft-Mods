@@ -1937,7 +1937,8 @@ public class Game {
 			c.help = matchRunning && settings.underdog ? help(c) : 0;
 			Vec3 own = play == null ? null : play.startAt(c);
 			c.spot = own != null ? own : spots.get(i);
-			c.yaw = yawTowards(c.spot, middle);
+			// Everyone looks at the middle. In the maze that's a wall, so there they look down the corridor.
+			c.yaw = yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0);
 			ServerPlayer player = revive(player(c));
 			moveTo(player, c.spot, c.yaw);
 			prepareFighter(c, player);

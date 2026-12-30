@@ -1,7 +1,5 @@
 package dev.matchpoint;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /** A sailing ship, from the keel to the crow's nest. Its bow points north, unless its place is turned. */
 final class Ship {
@@ -53,7 +51,7 @@ final class Ship {
 			if (!in(h, x)) continue;
 			boolean skin = y == keel || !in(half(z, y), x + (x < 0 ? -1 : 1)) || !in(half(z - 1, y), x) || z == length || !in(half(z, y - 1), x);
 			if (y == deck) {
-				p.set(x, y, z, skin ? look.trim + "_planks" : hatch(x, z) ? look.trim + "_trapdoor[facing=north,half=top,open=false]" : look.deck + "_planks");
+				p.set(x, y, z, skin ? look.trim + "_planks" : look.deck + "_planks");
 				continue;
 			}
 			if (!skin) {
@@ -116,10 +114,6 @@ final class Ship {
 		return x;
 	}
 
-	private boolean hatch(int x, int z) {
-		return Math.abs(x) <= 1 && Math.abs(z - 1) <= 1 && false;
-	}
-
 	/** The captain's cabin, with a deck on top of it and a wheel. */
 	private void cabin(int back, int high) {
 		for (int z = back; z <= length; z++) for (int x = -wide - 1; x <= wide + 1; x++) {
@@ -127,7 +121,7 @@ final class Ship {
 			boolean rim = !in(half(z, deck), x + (x < 0 ? -1 : 1)) || z == length;
 			for (int y = deck + 1; y < high; y++) {
 				if (rim) p.set(x, y, z, z == length && Math.abs(x) % 2 == 0 && y == deck + 2 || z < length && z % 3 == 0 && y == deck + 2 ? "yellow_stained_glass" : y == deck + 1 ? look.hull + "_planks" : look.trim + "_planks");
-				else if (z == back) p.set(x, y, z, Math.abs(x) <= 0 ? null == null ? look.hull + "_planks" : "" : look.hull + "_planks");
+				else if (z == back) p.set(x, y, z, look.hull + "_planks");
 			}
 			p.set(x, high, z, rim ? look.trim + "_planks" : look.deck + "_planks");
 			if (rim) {

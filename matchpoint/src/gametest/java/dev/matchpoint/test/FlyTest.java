@@ -66,7 +66,14 @@ public class FlyTest implements FabricClientGameTest {
 			check(server.computeOnServer(s -> Peek.flying()) == 3, "Everyone looks at the map from above, without the mod too");
 			long up = System.nanoTime();
 			Shots.bare(context, "fly-" + map.name().toLowerCase(Locale.ROOT));
-			context.waitFor(c -> !away(c), 2400);
+			// How tall whatever carries the camera is, all the way down.
+			float[] tall = {0};
+			context.waitFor(c -> {
+				if (away(c)) tall[0] = c.getCameraEntity().getEyeHeight();
+				return !away(c);
+			}, 2400);
+			Matchpoint.LOGGER.info("FLY: {}: the camera lands at a height of {}", map, tall[0]);
+			check(Math.abs(tall[0] - 1.62) < 0.01, "The camera lands exactly at eye height: " + tall[0]);
 			Matchpoint.LOGGER.info("FLY: {}: in the air after {} ms, for {} ms", map, (up - began) / 1_000_000, (System.nanoTime() - up) / 1_000_000);
 			check(server.computeOnServer(s -> Peek.flying()) == 0, "Then everyone has their own eyes back");
 			check(server.computeOnServer(s -> Matchpoint.game().phase()) == Phase.COUNTDOWN, "Before the numbers are over");
@@ -80,6 +87,15 @@ public class FlyTest implements FabricClientGameTest {
 		BufferedImage later = Shots.bare(context, "landed-later-" + map.name().toLowerCase(Locale.ROOT) + (flyover ? "" : "-without"));
 		double changed = Shots.changed(first, later, 45);
 		Matchpoint.LOGGER.info("FLY: {}: {} of the picture still changed after landing", map, String.format(Locale.ROOT, "%.4f", changed));
+		StringBuilder parts = new StringBuilder();
+		for (int row = 0; row < 4; row++) {
+			for (int column = 0; column < 6; column++) {
+				int w = first.getWidth() / 6, h = first.getHeight() / 4;
+				parts.append(String.format(Locale.ROOT, " %.2f", Shots.changed(first.getSubimage(column * w, row * h, w, h), later.getSubimage(column * w, row * h, w, h), 45)));
+			}
+			parts.append(" /");
+		}
+		Matchpoint.LOGGER.info("FLY: {}: where it changed:{}", map, parts);
 		if (flyover) check(changed < 0.05, "Everything is drawn the moment they stand on the map: " + changed);
 		waitFor(server, Phase.FIGHT, 1200);
 		reset(server);

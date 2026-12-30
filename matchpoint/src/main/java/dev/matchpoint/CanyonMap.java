@@ -16,7 +16,7 @@ final class CanyonMap extends Craft {
 
 	/** The color of the rock at this height. The layers go up and down a little, all of them together. */
 	private String layer(int x, int y, int z) {
-		int at = (int) Math.round(y + s.noise(x, z, 24, 85) * 2.4 + s.cloud(x, y, z, 5, 86) * 0.5);
+		int at = (int) Math.round(y + s.noise(x, z, 24, 85) * 2.4 + s.cloud(x, y, z, 5, 86) * 0.22);
 		return LAYERS[Math.floorMod(at + 5, LAYERS.length)];
 	}
 
@@ -44,12 +44,12 @@ final class CanyonMap extends Craft {
 			if (steep > 2.2) return layer(x, y, z);
 			double n = s.noise(x, z, 6, 97);
 			if (y > 3) return n > 0.35 ? "coarse_dirt" : n < -0.5 ? "grass_block" : n > 0 ? "red_sand" : layer(x, y, z);
-			return n > 0.55 ? "coarse_dirt" : n < -0.62 ? "smooth_red_sandstone" : n > 0.2 ? "red_sand" : mix(x, y, z, "red_sand", "red_sand", "orange_terracotta", "red_sand");
+			return n > 0.55 ? "coarse_dirt" : n < -0.62 ? "smooth_red_sandstone" : "red_sand";
 		}, this::layer);
 		river(streamline(butte + 5.5 + r * 0.05, 2.4), r < 30 ? 1.6 : 2.2, -1, "water", new String[] {"clay", "red_sand", "light_gray_terracotta"}, new String[] {"red_sand", "red_sandstone", "grass_block", "red_sand", "coarse_dirt"});
 		arches();
-		lips();
 		paths();
+		lips();
 		ropes();
 		town();
 		wild();
@@ -106,7 +106,7 @@ final class CanyonMap extends Craft {
 			int y = s.floor(x, z);
 			for (int[] side : SIDES) {
 				int over = s.floor(x + side[0], z + side[1]);
-				if (over < y + 4 || !chance(0.62) || s.toStart(x, z) < 3) continue;
+				if (over < y + 4 || !chance(0.62) || s.toStart(x, z) < 3 || s.toLane(x, z) < 0.5 || !s.solid(x + side[0], over - 2, z + side[1])) continue;
 				if (s.empty(x, over - 1, z) && s.solid(x + side[0], over - 1, z + side[1])) {
 					s.set(x, over - 1, z, chance(0.4) ? under("red_sandstone", facing(side[0], side[1])) : layer(x, over - 1, z));
 					return;

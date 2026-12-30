@@ -9,15 +9,20 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -40,11 +45,21 @@ public final class Flyover {
 	/** From the sky to right behind the player, the wait there, and the last bit into their eyes. */
 	private static final int DOWN = 26, WAIT = 5, PATIENCE = 40, IN = 9;
 
+	/**
+	 * How high a player's eyes are. The game slides the camera up from the feet of whoever it belongs to, so a camera
+	 * without a height ended with a jump. That's why something as tall as a player rides on it for the last part.
+	 */
+	static final double EYES = 1.62;
+	/** When it changes over: in the middle of the way down, where everything moves too fast to notice. */
+	private static final int CHANGE = 9;
+
 	/** One player's camera. */
 	private static final class View {
 		/** Someone who came back to life is someone new, whose game forgot the camera. */
 		final ServerPlayer player;
 		final Entity camera;
+		/** What rides on the camera, and is just as tall as a player up to the eyes. */
+		final Entity rider;
 		/** Where around the map the camera is, and how fast it goes on. */
 		double angle, speed = 0.0098;
 		/** Where the way down began, and where it ends: right behind the player. */
@@ -54,9 +69,12 @@ public final class Flyover {
 		View(ServerPlayer player, Entity camera, double angle) {
 			this.player = player;
 			this.camera = camera;
+			this.rider = camera.getFirstPassenger();
 			this.angle = angle;
 		}
 	}
+
+	private static final Set<Relative> STAY = Set.of(Relative.X, Relative.Y, Relative.Z, Relative.DELTA_X, Relative.DELTA_Y, Relative.DELTA_Z);
 
 	private final ServerLevel level;
 	private final Vec3 middle;
@@ -140,6 +158,13 @@ public final class Flyover {
 		CompoundTag tag = new CompoundTag();
 		tag.putString("id", "minecraft:item_display");
 		tag.putInt("teleport_duration", 3);
+		CompoundTag rider = new CompoundTag();
+		rider.putString("id", "minecraft:interaction");
+		rider.putFloat("width", 0);
+		rider.putFloat("height", (float) (EYES / 0.85));
+		ListTag riders = new ListTag();
+		riders.add(rider);
+		tag.put("Passengers", riders);
 		return EntityType.loadEntityRecursive(tag, level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), e -> e);
 	}
 
@@ -174,12 +199,22 @@ public final class Flyover {
 				double s = ease(down / (double) DOWN);
 				Vec3 at = view.from.lerp(view.shoulder, s).lerp(p.getEyePosition(), ease(in / (double) IN));
 				float turn = net.minecraft.util.Mth.wrapDegrees(p.getYRot() - view.yaw);
-				view.camera.snapTo(at.x, at.y, at.z, view.yaw + (float) (turn * s), view.pitch + (float) ((p.getXRot() - view.pitch) * s));
+				// The game raises its camera to the rider's eyes in a few ticks, half of the way each time.
+				double risen = down < CHANGE ? 0 : EYES * (1 - Math.pow(0.5, down - CHANGE));
+				view.camera.snapTo(at.x, at.y - risen, at.z, view.yaw + (float) (turn * s), view.pitch + (float) ((p.getXRot() - view.pitch) * s));
 			}
 			if (fresh) {
 				Cast.introduce(p, view.camera, 0);
+				if (view.rider != null) {
+					Cast.introduce(p, view.rider, 0);
+					p.connection.send(new ClientboundSetPassengersPacket(view.camera));
+				}
 				p.connection.send(new ClientboundSetCameraPacket(view.camera));
 			} else p.connection.send(ClientboundEntityPositionSyncPacket.of(view.camera));
+			if (view.rider == null || down < CHANGE - 3) continue;
+			// It goes wherever the camera goes, but looks around by itself.
+			p.connection.send(new ClientboundTeleportEntityPacket(view.rider.getId(), new PositionMoveRotation(Vec3.ZERO, Vec3.ZERO, view.camera.getYRot(), view.camera.getXRot()), STAY, false));
+			if (down == CHANGE) p.connection.send(new ClientboundSetCameraPacket(view.rider));
 		}
 		if (down > 0) down++;
 		if (in > 0) in++;
@@ -237,7 +272,7 @@ public final class Flyover {
 
 	private static void take(View view) {
 		view.player.connection.send(new ClientboundSetCameraPacket(view.player));
-		view.player.connection.send(new ClientboundRemoveEntitiesPacket(view.camera.getId()));
+		view.player.connection.send(view.rider == null ? new ClientboundRemoveEntitiesPacket(view.camera.getId()) : new ClientboundRemoveEntitiesPacket(view.rider.getId(), view.camera.getId()));
 	}
 
 	/** How many look through a camera now, for the tests. */

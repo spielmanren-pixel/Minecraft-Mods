@@ -253,7 +253,6 @@ final class TownMap extends Craft {
 	private void details(double square) {
 		// Lamps on both sides of the streets.
 		for (int i = 0; i < s.players; i++) {
-			int[] p = s.start(i);
 			double a = Math.TAU * i / s.players;
 			for (double d = square + 2.5; d < r * 0.75; d += 7) for (int side : new int[] {-1, 1}) {
 				int x = (int) Math.round(Math.cos(a) * d - Math.sin(a) * 4.2 * side), z = (int) Math.round(Math.sin(a) * d + Math.cos(a) * 4.2 * side);

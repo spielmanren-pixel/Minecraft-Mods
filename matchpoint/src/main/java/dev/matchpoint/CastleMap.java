@@ -151,11 +151,9 @@ final class CastleMap extends Craft {
 		spire(cx, top + 4, cz, wide + 2, 9, (x, y, z) -> s.random.nextInt(7) == 0 ? "waxed_weathered_cut_copper" : TILES, "gold_block");
 		// Doors to the walk on the wall and to the courtyard.
 		int ix = -Integer.signum(cx), iz = -Integer.signum(cz);
-		for (int y = high; y < high + 3; y++) for (int w = 0; w < 1; w++) {
-			for (int out = 2; out <= 4; out++) {
-				s.clear(cx + ix * out, y, cz - 0);
-				s.clear(cx, y, cz + iz * out);
-			}
+		for (int y = high; y < high + 3; y++) for (int out = 2; out <= 4; out++) {
+			s.clear(cx + ix * out, y, cz);
+			s.clear(cx, y, cz + iz * out);
 		}
 		for (int y = 0; y < 3; y++) for (int out = 2; out <= 4; out++) {
 			s.clear(cx + ix * out, y, cz + iz * (out - 1));
@@ -165,7 +163,6 @@ final class CastleMap extends Craft {
 		for (int y = 0; y < top; y++) {
 			s.set(cx, y, cz, "stripped_spruce_log");
 			s.set(cx - ix, y, cz, "ladder[facing=" + facing(-ix, 0) + "]");
-			if (y > 0) s.clear(cx - ix, y - 1 + 1, cz - 5 * 0 + 0 * iz + 0 == cz ? cz + 99 : cz);
 		}
 		s.set(cx, top, cz, "lantern");
 		s.set(cx + ix, high, cz + iz, "barrel[facing=up]");
@@ -210,7 +207,6 @@ final class CastleMap extends Craft {
 		p.set(0, 4, half + 1, "chiseled_stone_bricks");
 		for (int x = -1; x <= 1; x++) {
 			if (x == 0) p.set(x, 3, half, "iron_bars");
-			p.set(x, 2, half, x == 0 ? null == null ? "iron_bars" : "" : "iron_bars");
 			p.clear(x, 2, half);
 		}
 		for (int x = -2; x <= 2; x++) {
@@ -253,7 +249,7 @@ final class CastleMap extends Craft {
 		for (int a : new int[] {-2, 2}) for (int c : new int[] {z - 2, z + 2}) p.column(a, 0, high + 4, c, "stripped_spruce_log");
 		for (int y : new int[] {3, high, high + 4}) p.box(-2, y, z - 2, 2, y, z + 2, (x, b, c) -> Math.abs(x) == 2 || Math.abs(c - z) == 2 ? "stripped_dark_oak_log[axis=" + (Math.abs(x) == 2 ? "z" : "x") + "]" : x == 1 && c == z && b < high + 4 ? null : "spruce_planks");
 		p.box(-2, 1, z - 1, 2, high - 1, z + 1, (x, y, c) -> Math.abs(x) == 2 && y != 3 ? (y + c) % 4 == 0 ? "spruce_trapdoor[facing=" + (x > 0 ? "east" : "west") + ",half=top,open=true]" : "spruce_planks" : null);
-		for (int x = -1; x <= 1; x++) for (int y = 1; y < high; y++) if (y != 3) p.set(x, y, z - 2, y % 3 == 1 ? "leather_x".isEmpty() ? "" : "brown_wool" : "spruce_planks");
+		for (int x = -1; x <= 1; x++) for (int y = 1; y < high; y++) if (y != 3) p.set(x, y, z - 2, y % 3 == 1 ? "brown_wool" : "spruce_planks");
 		for (int y = 0; y <= high; y++) {
 			p.set(0, y, z, "stripped_spruce_log");
 			p.set(1, y, z, "ladder[facing=east]");
@@ -310,7 +306,7 @@ final class CastleMap extends Craft {
 			p.set(-1, 3, k, under("stone_brick", "west"));
 			p.set(1, 3, k, under("stone_brick", "east"));
 			for (int x = -1; x <= 1; x++) p.set(x, 4, k + 1, x == 0 ? "chiseled_stone_bricks" : under("stone_brick", "north"));
-			for (int y = 8; y > 5; y--) p.set(0, y, k + 1, y == 8 ? "red_wall_banner[facing=south]" : null == null && p.empty(0, y, k + 1) ? "light[level=9]" : "light[level=9]");
+			for (int y = 8; y > 5; y--) p.set(0, y, k + 1, y == 8 ? "red_wall_banner[facing=south]" : "light[level=9]");
 			for (int x : new int[] {-1, 1}) p.set(x * 3, 2, k + 1, "wall_torch[facing=south]");
 			// Battlements on brackets.
 			for (int x = -k - 1; x <= k + 1; x++) {

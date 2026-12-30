@@ -64,13 +64,6 @@ abstract class Drawn {
 		}
 	}
 
-	void brazier(int x, int y, int z, String foot, String post) {
-		s.set(x, y, z, foot);
-		s.set(x, y + 1, z, post);
-		s.set(x, y + 2, z, "campfire");
-		s.light(x, y + 3, z, 14);
-	}
-
 	interface Rock {
 		String at(int height, int y, double noise);
 	}
@@ -147,18 +140,6 @@ abstract class Drawn {
 		}
 	}
 
-	/** Small plants, thicker in some places than in others. */
-	void meadow(double chance, double from, double to, String... plants) {
-		s.sprinkle(1, from, to, (x, y, z) -> {
-			if (s.random.nextDouble() > chance * (1 + 1.4 * s.noise(x, z, 6, 33))) return;
-			String ground = Sketch.name(s.get(x, y - 1, z));
-			if (!(ground.equals("grass_block") || ground.equals("moss_block") || ground.equals("podzol") || ground.endsWith("dirt") || ground.equals("mud"))) return;
-			String plant = plants[s.random.nextInt(plants.length)];
-			if (plant.equals("tall_grass") || plant.equals("large_fern") || plant.equals("lilac") || plant.equals("peony") || plant.equals("rose_bush") || plant.equals("sunflower")) s.tall(x, y, z, plant);
-			else s.set(x, y, z, plant);
-		});
-	}
-
 	/** Whatever hangs under leaves and ledges. */
 	void hang(double chance, double size, int from, String kind, int longest) {
 		s.disc(size, (x, z, d) -> {
@@ -181,7 +162,7 @@ abstract class Drawn {
 				if (!s.empty(x, y, z) || s.random.nextDouble() >= chance) continue;
 				for (int i = 0; i < 4; i++) {
 					String wall = s.get(x + sides[i][0], y, z + sides[i][1]);
-					if (wall == null || !(Sketch.full(wall) || wall.contains("_leaves"))) continue;
+					if (wall == null || wall.contains("wool") || !(Sketch.full(wall) || wall.contains("_leaves"))) continue;
 					int far = 1 + s.random.nextInt(longest);
 					for (int down = 0; down < far && s.empty(x, y - down, z) && y - down >= s.floor(x, z); down++) s.set(x, y - down, z, "vine[" + names[i] + "=true]");
 					break;
@@ -197,24 +178,6 @@ abstract class Drawn {
 		s.set(x + 1, y, z, s.pick(kinds));
 		if (s.random.nextInt(3) > 0) s.set(x, y, z + 1, s.pick(kinds));
 		if (s.random.nextInt(3) > 0) s.set(x, y + 1, z, s.pick("barrel[facing=up]", "spruce_slab", "white_wool"));
-	}
-
-	/** A giant tree that needs four blocks of trunk, with roots to climb over. */
-	void giantTree(int x, int y, int z, String kind, int height, double crown) {
-		String log = kind + "_log", leaves = kind + "_leaves[persistent=true]";
-		s.blob(x + 0.5, y + height, z + 0.5, crown, crown * 0.5, crown, 0.4, (a, b, c) -> leaves, false);
-		for (int i = 0; i < 5; i++) {
-			double a = Math.TAU * (i + s.random.nextDouble() * 0.5) / 5, far = crown * 0.8, up = y + height - 3 + s.random.nextInt(4);
-			double bx = x + 0.5 + Math.cos(a) * far, bz = z + 0.5 + Math.sin(a) * far;
-			s.blob(bx, up, bz, crown * 0.5, crown * 0.28, crown * 0.5, 0.4, (p, q, t) -> leaves, false);
-			s.line(x + 0.5, up - 3, z + 0.5, bx, up, bz, 0.5, kind + "_wood");
-		}
-		for (int a = 0; a < 2; a++) for (int c = 0; c < 2; c++) s.column(x + a, y - 2, y + height, z + c, log);
-		for (int i = 0; i < 6; i++) {
-			double a = Math.TAU * (i + s.random.nextDouble() * 0.6) / 6, far = 2.2 + s.random.nextDouble() * 1.4;
-			double ex = x + 0.5 + Math.cos(a) * far, ez = z + 0.5 + Math.sin(a) * far;
-			s.line(x + 0.5, y + 2 + s.random.nextInt(2), z + 0.5, ex, s.floor((int) ex, (int) ez) - 0.6, ez, 0.5, kind + "_wood");
-		}
 	}
 
 	/** A piece of the map that can be turned: a house, a ship, a tower. Its own north ends up at one of the four sides. */
@@ -326,14 +289,4 @@ abstract class Drawn {
 		}
 	}
 
-	/** A table, a bed, a chest: whatever makes a room look lived in. */
-	void furnish(Place p, int x0, int z0, int x1, int z1, int y) {
-		String[][] things = {{"barrel[facing=up]"}, {"crafting_table"}, {"bookshelf", "bookshelf"}, {"chest[facing=south]"}, {"furnace[facing=south]"}, {"cartography_table"}, {"loom[facing=south]"}, {"flower_pot"}, {"smithing_table"}, {"lectern[facing=south]"}, {"composter"}};
-		int[][] corners = {{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}};
-		for (int[] c : corners) {
-			if (s.random.nextInt(4) == 0 || !p.empty(c[0], y, c[1])) continue;
-			String[] stack = things[s.random.nextInt(things.length)];
-			for (int i = 0; i < stack.length; i++) p.set(c[0], y + i, c[1], stack[i]);
-		}
-	}
 }

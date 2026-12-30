@@ -113,11 +113,11 @@ final class JungleMap extends Craft {
 			for (int side = 0; side < 4; side++) {
 				Place p = new Place(0, 0, 0, side);
 				for (int z = 0; z <= base + 1; z++) for (int x = 3; x <= 4; x++) {
-					if (base - (z > 0 ? 0 : 0) < x) continue;
+					if (base < x) continue;
 					for (int y = 0; y < 3; y++) p.clear(x, y, z);
 					if (z % 4 == 2) p.set(x == 3 ? 3 : 4, 2, z, "lantern[hanging=true]");
 				}
-				p.set(3, 2, base + 1, null == null ? "light[level=1]" : "");
+				p.set(3, 2, base + 1, "light[level=1]");
 			}
 			s.box(-2, 0, -2, 2, 2, 2, (x, y, z) -> "");
 			for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) if (Math.max(Math.abs(x), Math.abs(z)) < 5) for (int y = 0; y < 3; y++) if (Math.max(Math.abs(x), Math.abs(z)) < 3 || "".equals(s.get(x, y, z))) s.clear(x, y, z);
