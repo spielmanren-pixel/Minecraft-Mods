@@ -2259,6 +2259,7 @@ public class Game {
 		if (phase != Phase.FIGHT) return;
 		if (settings.supplyMinutes > 0 && clock % (settings.supplyMinutes * 1200) == 0) dropSupplies();
 		treasure.tick(clock);
+		if (settings.boardNext && settings.scoreboard && clock % 20 == 0 && (nextShown || next() != null)) showBoard();
 		tickAutoWatch();
 		int limit = settings.fightMinutes * 1200 + (suddenDeath ? settings.suddenSeconds * 20 : 0);
 		int left = limit - clock;
@@ -2838,6 +2839,25 @@ public class Game {
 		return new Board.Row(c.name, order, name, value);
 	}
 
+	/** Something that's about to happen in the fight, and how many ticks from now. */
+	record Coming(String what, int in) {
+	}
+
+	/** The scoreboard has a line about it now, so it also has to go again. */
+	private boolean nextShown;
+
+	/** What happens next, or null when nothing is planned. */
+	Coming next() {
+		if (phase != Phase.FIGHT) return null;
+		List<Coming> all = new ArrayList<>();
+		if (settings.borderMinutes > 0 && settings.borderDelay > 0 && !suddenDeath) all.add(new Coming("Border closes", settings.borderDelay * 1200 - clock));
+		if (settings.supplyMinutes > 0) all.add(new Coming("Supply drop", settings.supplyMinutes * 1200 - clock % (settings.supplyMinutes * 1200)));
+		if (settings.waveMinutes > 0 && settings.hostileMobs && !settings.goal.together()) all.add(new Coming("Monsters", settings.waveMinutes * 1200 - Math.floorMod(clock - 200, settings.waveMinutes * 1200)));
+		if (settings.goal == Settings.Goal.LAST_STANDING && settings.suddenDeath && contested && !suddenDeath && settings.fightMinutes > 0) all.add(new Coming("Sudden death", settings.fightMinutes * 1200 - clock));
+		all.add(new Coming("Chests refill", treasure.refillIn(clock)));
+		return all.stream().filter(n -> n.in > 0).min(Comparator.comparingInt(Coming::in)).orElse(null);
+	}
+
 	private String goalMark() {
 		return settings.goal.timed() ? "s " : settings.goal == Settings.Goal.FLAG ? "\u2691 " : settings.goal == Settings.Goal.GEMS ? "\u25C6 " : "\u25CE ";
 	}
@@ -2887,6 +2907,12 @@ public class Game {
 			}
 		} else {
 			for (int i = 0; i < all.size(); i++) rows.add(boardRow(all.get(i), order--, settings.boardPlaces && !grouped && all.size() > 1 && phase != Phase.GATHER ? (i + 1) + ". " : ""));
+		}
+		Coming next = settings.boardNext && rows.size() <= 13 ? next() : null;
+		nextShown = next != null;
+		if (next != null) {
+			rows.add(new Board.Row("~gap", order--, Component.empty(), Component.empty()));
+			rows.add(new Board.Row("~next", order--, Component.literal(next.what).withStyle(ChatFormatting.GRAY), Component.literal(clockText(next.in)).withStyle(next.in <= 200 ? ChatFormatting.RED : ChatFormatting.WHITE)));
 		}
 		String title = match.single() ? settings.goal.label : match.label();
 		board.show(Component.literal(title).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), rows);
@@ -3936,7 +3962,8 @@ public class Game {
 				double inside = border.getSize() / 2 - Math.max(Math.abs(p.getX() - border.getCenterX()), Math.abs(p.getZ() - border.getCenterZ()));
 				if (inside < 60) edge = "\nThe border is " + Math.max(0, Math.round(inside)) + " blocks away";
 			}
-			Component footer = Component.literal(time + (phase == Phase.FIGHT ? "  -  " + in + " still in" : "") + (watching > 0 ? "  -  " + watching + " watching" : "")).withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
+			Coming next = next();
+			Component footer = Component.literal((next == null ? "" : next.what + " in " + clockText(next.in) + "\n") + time + (phase == Phase.FIGHT ? "  -  " + in + " still in" : "") + (watching > 0 ? "  -  " + watching + " watching" : "")).withStyle(ChatFormatting.GRAY).append(Component.literal("\n" + you).withStyle(ChatFormatting.WHITE))
 				.append(Component.literal(edge).withStyle(ChatFormatting.RED))
 				.append(Component.literal("\n/mp me for your page").withStyle(ChatFormatting.DARK_GRAY));
 			p.connection.send(new net.minecraft.network.protocol.game.ClientboundTabListPacket(header, footer));

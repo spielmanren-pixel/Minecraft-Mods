@@ -544,6 +544,12 @@ public final class Peek {
 		return Matchpoint.game().pings.seenBy(p.getUUID());
 	}
 
+	/** What the scoreboard says happens next. */
+	public static String next() {
+		Game.Coming next = Matchpoint.game().next();
+		return next == null ? "" : next.what();
+	}
+
 	public static List<String> poll() {
 		return Matchpoint.game().poll.labels();
 	}

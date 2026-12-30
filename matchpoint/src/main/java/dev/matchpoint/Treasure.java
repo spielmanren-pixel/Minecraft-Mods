@@ -78,6 +78,12 @@ final class Treasure {
 		fill();
 	}
 
+	/** Ticks until they're filled again, or -1. */
+	int refillIn(int clock) {
+		int every = game.settings.lootRefill * 1200;
+		return chests.isEmpty() || every <= 0 ? -1 : every - clock % every;
+	}
+
 	void tick(int clock) {
 		if (chests.isEmpty()) return;
 		int every = game.settings.lootRefill * 1200;

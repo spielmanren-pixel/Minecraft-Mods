@@ -170,6 +170,7 @@ Hover over anything for an explanation, and right-click a slider to type a numbe
 - **Gravestones** with last words where someone went down.
 - **Rematch**: once everyone clicks **[Play again]**, the same game starts again.
 - **Teams** have names like the Red Rascals and the Blue Biscuits, and `/mp teamname` lets them choose their own. There's team chat with `/t`, fair teams, `/here` to show your team where you are, and `/ping` to mark what you see for them, through walls and with how far it is.
+- **The scoreboard** counts down to what's next: a supply drop, full chests, monsters, the border or sudden death. Tab shows it too, with how you're doing.
 - Someone's connection drops? Their place is kept, and they're back in where they left.
 
 ## Stats and leaderboards

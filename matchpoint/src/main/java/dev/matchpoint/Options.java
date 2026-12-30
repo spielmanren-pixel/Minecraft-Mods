@@ -713,6 +713,7 @@ public final class Options {
 			toggle("boardTeams", "Team lines", "With teams, each team gets a line with its total, and its players under it.").when(s -> s.scoreboard),
 			toggle("boardPlaces", "Number the places", "1., 2., 3. in front of the names, when everyone plays for themselves.").when(s -> s.scoreboard),
 			toggle("boardStreaks", "Show streaks", "A lightning sign and the number for whoever has 3 or more kills in a row.").when(s -> s.scoreboard),
+			toggle("boardNext", "Show what's next", "A countdown to the next supply drop, full chests, monsters, the border or sudden death. It's in Tab too.").when(s -> s.scoreboard),
 			toggle("boardDeaths", "Show deaths", "How often everyone died, next to their kills.").when(s -> s.scoreboard),
 			toggle("showHealth", "Show health", "Everyone's health under their name, and in the list of players when you hold Tab."),
 			toggle("tabInfo", "Round info in Tab", "Holding Tab shows the goal, the map, the time, how many are still in, and how you're doing."),

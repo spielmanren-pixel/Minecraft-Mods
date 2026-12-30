@@ -1232,6 +1232,8 @@ public class Settings {
 	public boolean boardTeams = true;
 	public boolean boardPlaces = true;
 	public boolean boardStreaks = true;
+	/** What happens next and when, at the bottom of the scoreboard. */
+	public boolean boardNext = true;
 	public boolean boardDeaths = false;
 	/** First blood, revenge kills and the round's best moments in chat. */
 	public boolean shoutOuts = true;
@@ -1525,6 +1527,7 @@ public class Settings {
 		boardTeams = s.boardTeams;
 		boardPlaces = s.boardPlaces;
 		boardStreaks = s.boardStreaks;
+		boardNext = s.boardNext;
 		boardDeaths = s.boardDeaths;
 		shoutOuts = s.shoutOuts;
 		highlights = s.highlights;

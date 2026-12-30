@@ -106,6 +106,7 @@ public class HuntTest implements FabricClientGameTest {
 				if (here > 0) full++;
 				things += here;
 			}
+			check(Peek.next().equals("Chests refill"), "The scoreboard counts down to what's next: " + Peek.next());
 			check(full == chests.size() && things >= chests.size() * 3, "Every one of them has something in it: " + things + " things");
 			for (int i = 1; i <= 3; i++) check(friend(s, "Friend" + i).getInventory().isEmpty(), "Everyone starts with nothing");
 			for (BlockPos at : chests) ((Container) Peek.arena().getBlockEntity(at)).clearContent();

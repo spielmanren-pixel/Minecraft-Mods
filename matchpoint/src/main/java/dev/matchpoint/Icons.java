@@ -60,7 +60,7 @@ public final class Icons {
 		options("zombie_head", "firstInfected", "infectedSpeed", "maxMobs", "hostileMobs", "waveMonsters", "waveSize", "waveGrowth", "siegeWaves", "boss");
 		options("porkchop", "passiveMobs", "hunger");
 		options("barrier", "borderSize");
-		options("oak_sign", "killFeed", "tips", "explainGoal", "shoutOuts", "bigMoments", "headsUp", "warnings", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardDeaths", "tabInfo");
+		options("oak_sign", "killFeed", "tips", "explainGoal", "shoutOuts", "bigMoments", "headsUp", "warnings", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardNext", "boardDeaths", "tabInfo");
 		options("paper", "cards");
 
 		String[] maps = {"grass_block", "chiseled_sandstone", "packed_ice", "feather", "lava_bucket", "jungle_sapling", "hedge", "red_sandstone", "bell", "red_mushroom", "magma_block", "cherry_sapling", "cactus", "oak_boat", "stone_bricks", "lily_pad", "amethyst_cluster", "prismarine",
