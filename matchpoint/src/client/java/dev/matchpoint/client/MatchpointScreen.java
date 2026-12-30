@@ -922,7 +922,17 @@ public class MatchpointScreen extends Stage {
 			}, column));
 		}
 		if (MatchpointClient.state.players.size() < 2) {
-			rows.note("Open your world to LAN so friends can join. They don't need the mod.");
+			net.minecraft.client.server.IntegratedServer own = minecraft.getSingleplayerServer();
+			if (own == null) return;
+			if (own.isPublished()) rows.note("Your world is open. Friends in the same network find it under Multiplayer. They don't need the mod.");
+			else {
+				rows.wide(Flat.builder(Component.literal("Let friends in"), b -> {
+					// If that doesn't work, the game's own page says why.
+					if (own.publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, net.minecraft.util.HttpUtil.getAvailablePort())) refresh();
+					else minecraft.gui.setScreen(new net.minecraft.client.gui.screens.WorldOptionsScreen(this, minecraft.level));
+				}).width(full()).icon(Glyph.DOOR_OPEN).tone(Look.GOOD).tip("Opens your world to LAN").build());
+				rows.note("Anyone in the same network can join then. They don't need the mod.");
+			}
 			return;
 		}
 		// One click instead of going through everyone.
