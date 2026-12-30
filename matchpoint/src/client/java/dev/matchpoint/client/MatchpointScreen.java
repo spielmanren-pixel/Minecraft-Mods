@@ -1358,7 +1358,7 @@ public class MatchpointScreen extends Stage {
 	}
 
 	@Override
-	public void tick() {
+	void step() {
 		// Someone who isn't the owner, and whom the owner doesn't let use the menu any more, can't keep it open.
 		if (!MatchpointClient.state.allowed && !friend()) {
 			onClose();

@@ -315,7 +315,7 @@ final class PowersScreen extends Stage {
 	}
 
 	@Override
-	public void tick() {
+	void step() {
 		if (!MatchpointClient.state.allowed) {
 			onClose();
 			return;

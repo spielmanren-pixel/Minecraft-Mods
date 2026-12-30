@@ -162,8 +162,7 @@ abstract class KitScreen extends Sheet {
 	}
 
 	@Override
-	public void tick() {
-		super.tick();
+	void step() {
 		look();
 	}
 

@@ -59,13 +59,13 @@ public class MatchpointClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> receive(Settings.GSON.fromJson(message.json(), State.class)));
-		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> receiveStats(message.json()));
-		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> {
+		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> Stage.safely(() -> receive(Settings.GSON.fromJson(message.json(), State.class))));
+		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> Stage.safely(() -> receiveStats(message.json())));
+		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> Stage.safely(() -> {
 			// Nothing on it means that the next round begins.
 			if (message.json().isEmpty()) SummaryScreen.over();
 			else SummaryScreen.show(Settings.GSON.fromJson(message.json(), dev.matchpoint.RecapInfo.class));
-		});
+		}));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			StatsTab.forget();
 			SummaryScreen.forget();
@@ -89,51 +89,56 @@ public class MatchpointClient implements ClientModInitializer {
 		Display.register();
 		ReplayHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
-			while (OPEN.consumeClick()) {
-				if (client.gui.screen() != null) continue;
-				// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
-				// During a replay the key opens its controls, or for friends their own camera.
-				if (ReplayHud.info != null) client.gui.setScreen(new ReplayScreen());
-				else if (state.allowed && state.replaying) send("replay", "");
-				else if (state.allowed || friendMode()) client.gui.setScreen(new MatchpointScreen(null));
-				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE) && ClientPlayNetworking.canSend(Net.OLD_ACTION)) client.player.sendSystemMessage(Component.literal("This server has an older Matchpoint. Type /mp to open its menu.").withStyle(ChatFormatting.GRAY));
-				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("This server doesn't have Matchpoint.").withStyle(ChatFormatting.GRAY));
-				else {
-					// Right after joining the server may not have said yet that this is the owner. It answers either way.
-					wantsPanel = true;
-					send("panel", "");
-				}
-			}
-			while (YOU.consumeClick()) {
-				if (client.gui.screen() == null && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("me", "");
-			}
-			while (READY.consumeClick()) {
-				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("ready");
-			}
-			while (PING.consumeClick()) {
-				// Only while there's a round, so the key does nothing the rest of the time.
-				if (client.gui.screen() == null && client.player != null && state.phase == dev.matchpoint.Phase.FIGHT) client.player.connection.sendCommand("ping");
-			}
-			while (CLIP.consumeClick()) {
-				if (client.gui.screen() == null && client.player != null && state.phase == dev.matchpoint.Phase.FIGHT) client.player.connection.sendCommand("mp clip");
-			}
-			while (NEXT.consumeClick()) {
-				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
-			}
-			ReplayHud.tick(client);
-			tickDrawn(client);
-			Sure.tick();
-			SummaryScreen.tickWaiting();
-			if (++ticks % 20 == 0) {
-				sync();
-				friendSync();
-			}
+			Stage.tidy(client);
+			Stage.safely(() -> tick(client));
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			Sure.forget();
 			// Everyone on a Matchpoint server gets the button: the panel, the menu, or at least their own page.
-			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu || ClientPlayNetworking.canSend(Net.Action.TYPE))) addButton(client, pause);
+			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu || ClientPlayNetworking.canSend(Net.Action.TYPE))) Stage.safely(() -> addButton(client, pause));
 		});
+	}
+
+	private static void tick(Minecraft client) {
+		while (OPEN.consumeClick()) {
+			if (client.gui.screen() != null) continue;
+			// Friends get the same menu as friends without the mod. The server says so if the owner hasn't turned it on.
+			// During a replay the key opens its controls, or for friends their own camera.
+			if (ReplayHud.info != null) client.gui.setScreen(new ReplayScreen());
+			else if (state.allowed && state.replaying) send("replay", "");
+			else if (state.allowed || friendMode()) client.gui.setScreen(new MatchpointScreen(null));
+			else if (!ClientPlayNetworking.canSend(Net.Action.TYPE) && ClientPlayNetworking.canSend(Net.OLD_ACTION)) client.player.sendSystemMessage(Component.literal("This server has an older Matchpoint. Type /mp to open its menu.").withStyle(ChatFormatting.GRAY));
+			else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("This server doesn't have Matchpoint.").withStyle(ChatFormatting.GRAY));
+			else {
+				// Right after joining the server may not have said yet that this is the owner. It answers either way.
+				wantsPanel = true;
+				send("panel", "");
+			}
+		}
+		while (YOU.consumeClick()) {
+			if (client.gui.screen() == null && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("me", "");
+		}
+		while (READY.consumeClick()) {
+			if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("ready");
+		}
+		while (PING.consumeClick()) {
+			// Only while there's a round, so the key does nothing the rest of the time.
+			if (client.gui.screen() == null && client.player != null && state.phase == dev.matchpoint.Phase.FIGHT) client.player.connection.sendCommand("ping");
+		}
+		while (CLIP.consumeClick()) {
+			if (client.gui.screen() == null && client.player != null && state.phase == dev.matchpoint.Phase.FIGHT) client.player.connection.sendCommand("mp clip");
+		}
+		while (NEXT.consumeClick()) {
+			if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
+		}
+		ReplayHud.tick(client);
+		tickDrawn(client);
+		Sure.tick();
+		SummaryScreen.tickWaiting();
+		if (++ticks % 20 == 0) {
+			sync();
+			friendSync();
+		}
 	}
 
 	private static int stillDrawn;

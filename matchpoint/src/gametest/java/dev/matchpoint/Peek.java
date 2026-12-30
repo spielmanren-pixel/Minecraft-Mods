@@ -1281,4 +1281,24 @@ public final class Peek {
 	public static int tracks(ServerPlayer p) {
 		return beds().kit(p).tracks;
 	}
+
+	/** Something goes wrong once, or in every step from now on. */
+	public static void mistake(boolean always) {
+		if (always) Matchpoint.game().contestants.put(java.util.UUID.randomUUID(), null);
+		else Guard.run("only a test", () -> {
+			throw new IllegalStateException("Only a test");
+		});
+	}
+
+	/** An anvil lands on someone. Says how many hearts are left. */
+	public static String squash(String name) {
+		Contestant c = of(name);
+		c.safeUntil = 0;
+		play(Anvils.class).flat(c, player(name));
+		return marks(name);
+	}
+
+	public static String marks(String name) {
+		return Matchpoint.game().play.mark(of(name));
+	}
 }

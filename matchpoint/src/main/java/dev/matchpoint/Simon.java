@@ -83,7 +83,8 @@ final class Simon extends Arcade {
 	void equip(Contestant c, ServerPlayer p) {
 		empty(p);
 		for (int i = 0; i < 9; i++) put(p, i, tool(THINGS.get(i), new ItemStack(THINGS.get(i)).getHoverName().getString(), ChatFormatting.WHITE));
-		hearts.putIfAbsent(c.id, HEARTS);
+		// Also for whoever comes back for another life.
+		hearts.put(c.id, HEARTS);
 	}
 
 	@Override

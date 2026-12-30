@@ -61,6 +61,8 @@ final class Anvils extends Arcade {
 	void equip(Contestant c, ServerPlayer p) {
 		empty(p);
 		put(p, 0, shover(p));
+		// Whoever comes back for another life has all three again.
+		squashed.remove(c.id);
 	}
 
 	@Override
@@ -85,13 +87,18 @@ final class Anvils extends Arcade {
 		victim.setHealth(healthOf(c, victim));
 	}
 
+	/** How many more they can take. */
+	private int left(Contestant c) {
+		return Math.max(0, MOST - squashed.getOrDefault(c.id, 0));
+	}
+
 	private float healthOf(Contestant c, ServerPlayer p) {
-		return p.getMaxHealth() * (MOST - squashed.getOrDefault(c.id, 0)) / MOST;
+		return p.getMaxHealth() * Math.max(1, left(c)) / MOST;
 	}
 
 	@Override
 	String mark(Contestant c) {
-		return c.lives <= 0 ? "" : "\u2764".repeat(MOST - squashed.getOrDefault(c.id, 0));
+		return c.lives <= 0 ? "" : "\u2764".repeat(left(c));
 	}
 
 	/** Ticks someone has to get away. */
@@ -145,7 +152,7 @@ final class Anvils extends Arcade {
 		}
 	}
 
-	private void flat(Contestant c, ServerPlayer p) {
+	void flat(Contestant c, ServerPlayer p) {
 		if (game.clock < c.safeUntil) return;
 		int times = squashed.merge(c.id, 1, Integer::sum);
 		if (times < MOST) {
