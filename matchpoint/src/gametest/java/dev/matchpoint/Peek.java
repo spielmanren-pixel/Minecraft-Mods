@@ -215,7 +215,7 @@ public final class Peek {
 
 	/** The surprise map that comes next. */
 	public static ArenaMap ahead() {
-		return Matchpoint.game().ahead;
+		return Matchpoint.game().ahead == null ? null : Matchpoint.game().ahead.map();
 	}
 
 	public static ArenaMap map() {
@@ -527,7 +527,7 @@ public final class Peek {
 	}
 
 	public static List<String> mapBallot() {
-		return Matchpoint.game().ballot().stream().map(m -> m.label).toList();
+		return Matchpoint.game().ballot().stream().map(Place::label).toList();
 	}
 
 	/** Who voted for the first, second or later map of a vote. */
@@ -1255,5 +1255,48 @@ public final class Peek {
 
 	public static String marks(String name) {
 		return Matchpoint.game().play.mark(of(name));
+	}
+
+	/** What there is of a map somebody built: its size, how many starts it has, how many blocks and how big its picture is. Empty when there's no such map. */
+	public static int[] own(String name) {
+		OwnMaps.Own map = Matchpoint.game().ownMaps.find(name);
+		return map == null ? new int[0] : new int[] {map.size, map.starts.length, map.keys.length, map.picture.length};
+	}
+
+	public static List<String> owns() {
+		return Matchpoint.game().ownMaps.all().stream().map(m -> m.name).toList();
+	}
+
+	/** The same as after the game was closed: read from the disk again. */
+	public static int[] fromDisk(String name) {
+		Matchpoint.game().ownMaps.settle();
+		OwnMaps again = new OwnMaps(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		OwnMaps.Own map = again.find(name);
+		return map == null ? new int[0] : new int[] {map.size, map.starts.length, map.keys.length, map.picture.length};
+	}
+
+	public static List<net.minecraft.world.phys.Vec3> starts() {
+		return Matchpoint.game().starts;
+	}
+
+	public static String place() {
+		return Matchpoint.game().settings.place().label();
+	}
+
+	public static List<String> offeredMaps() {
+		return Matchpoint.game().ballot().stream().map(Place::label).toList();
+	}
+
+	public static void vote(ServerPlayer p, int number) {
+		Matchpoint.game().vote(p, number);
+	}
+
+	/** Saves what's around someone. Null when it worked. */
+	public static String saveMap(ServerPlayer p, String name, int size) {
+		return Matchpoint.game().menus.map(p, "save", name, "", size);
+	}
+
+	public static void deleteMap(ServerPlayer p, String name) {
+		Matchpoint.game().menus.map(p, "delete", name, "", 0);
 	}
 }

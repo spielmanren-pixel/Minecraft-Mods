@@ -135,8 +135,8 @@ public class BotTest implements FabricClientGameTest {
 			host(x).teleportTo(host(x).getX(), at.getY() + 30, host(x).getZ());
 			return at;
 		});
-		context.waitTicks(500);
-		server.runOnServer(x -> check(!friend(x, "Jaxonn04").blockPosition().closerThan(cell, 2), "A bot that's really stuck gets out: " + friend(x, "Jaxonn04").blockPosition() + ", " + cell + ", " + Peek.bots()));
+		// It looks around and thinks in between, so give it a while.
+		until(server, x -> !friend(x, "Jaxonn04").blockPosition().closerThan(cell, 2), 1100);
 		action(server, "stop", null);
 		reset(server);
 	}

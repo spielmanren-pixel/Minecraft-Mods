@@ -437,7 +437,7 @@ public class WorldJournal {
 		}
 	}
 
-	private static void restoreContainer(ServerLevel level, BlockPos pos, CompoundTag tag) {
+	static void restoreContainer(ServerLevel level, BlockPos pos, CompoundTag tag) {
 		BlockState state = level.getBlockState(pos);
 		BlockEntity container = BlockEntity.loadStatic(pos, state, tag.copy(), level.registryAccess());
 		if (container == null) return;

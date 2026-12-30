@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -159,7 +160,7 @@ public class Game {
 	/** How long the break is this time. */
 	private int breakLength = 200;
 	/** The maps that were played, latest first, so the next surprise is one that hasn't been seen for a while. */
-	private final java.util.ArrayDeque<ArenaMap> played = new java.util.ArrayDeque<>();
+	private final java.util.ArrayDeque<Place> played = new java.util.ArrayDeque<>();
 	private BlockPos supplyChest;
 	/** Chests with loot all over the map. */
 	final Treasure treasure = new Treasure(this);
@@ -190,8 +191,8 @@ public class Game {
 	private int mobs;
 	boolean contested;
 	private boolean returnItems = true;
-	private List<ArenaMap> ballot = List.of();
-	private final Map<UUID, ArenaMap> votes = new HashMap<>();
+	private List<Place> ballot = List.of();
+	private final Map<UUID, Place> votes = new HashMap<>();
 	/** Gathering is skipped, but there is still a map to vote on. */
 	private boolean voteOnly;
 	private UUID juggernaut;
@@ -240,6 +241,8 @@ public class Game {
 		stats = Stats.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
 		stats.bring(file().toAbsolutePath().normalize().toString(), records);
 		presets = new Presets(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		ownMaps = new OwnMaps(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		ownMaps.changed = () -> server.getPlayerList().getPlayers().forEach(this::sendState);
 		tours = new Tours(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
 		online = new Online(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
 		menus = new Menus(this, file().resolveSibling("matchpoint-menus.json"));
@@ -367,6 +370,10 @@ public class Game {
 			menus.onPreset(player, data);
 			return;
 		}
+		if (action.equals("map")) {
+			menus.onMap(player, data);
+			return;
+		}
 		if (action.equals("poll")) {
 			String problem = poll.start(player);
 			if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
@@ -491,7 +498,7 @@ public class Game {
 			state.canExtend = canExtend();
 			state.paused = paused;
 			state.match = matchRunning ? match.label() : "";
-			state.map = phase.running() || nextRoundIn > 0 ? settings.map.name() : "";
+			state.map = phase.running() || nextRoundIn > 0 ? settings.place().key() : "";
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
 			state.live = liveLine();
@@ -529,7 +536,7 @@ public class Game {
 			state.canExtend = canExtend();
 			state.paused = paused;
 			state.match = matchRunning ? match.label() : "";
-			state.map = phase.running() || nextRoundIn > 0 ? settings.map.name() : "";
+			state.map = phase.running() || nextRoundIn > 0 ? settings.place().key() : "";
 			state.records = records.lines();
 			state.changedBlocks = journal.changedBlocks();
 			state.again = owner.lastLabel();
@@ -657,6 +664,10 @@ public class Game {
 		}
 		if (chosen.usesItems() && chosen.gatherMode == Settings.GatherMode.LOADOUT && chosen.loadouts.isEmpty()) {
 			by.sendSystemMessage(Component.literal("Matchpoint: make a loadout on the Items page first.").withStyle(ChatFormatting.RED));
+			return;
+		}
+		if (chosen.map == ArenaMap.OWN && chosen.goal.arena == null && ownMaps.find(chosen.ownMap) == null) {
+			by.sendSystemMessage(Component.literal("Matchpoint: the map " + chosen.ownMap + " isn't on this computer. Pick another one.").withStyle(ChatFormatting.RED));
 			return;
 		}
 		// The bots come before anyone is counted.
@@ -857,16 +868,19 @@ public class Game {
 			bar.addPlayer(player);
 		}
 		if (settings.map == ArenaMap.RANDOM) {
-			List<ArenaMap> choices = freshMaps(1);
-			settings.map = ahead != null && choices.contains(ahead) ? ahead : choices.get(random().nextInt(choices.size()));
+			List<Place> choices = freshMaps(settings, 1);
+			move(ahead != null && choices.contains(ahead) ? ahead : choices.get(random().nextInt(choices.size())));
 			ahead = null;
 		}
 		if (settings.map == ArenaMap.VOTE) {
-			List<ArenaMap> choices = new ArrayList<>(freshMaps(settings.voteMaps));
+			List<Place> choices = new ArrayList<>(freshMaps(settings, settings.voteMaps));
 			Collections.shuffle(choices);
-			ballot = choices.subList(0, Math.min(settings.voteMaps, choices.size()));
+			// The ones people built themselves get up to half of the places, or they'd hardly ever come up.
+			choices = new ArrayList<>(Stream.concat(choices.stream().filter(m -> m.map() == ArenaMap.OWN).limit((settings.voteMaps + 1) / 2), choices.stream().filter(m -> m.map() != ArenaMap.OWN)).limit(settings.voteMaps).toList());
+			Collections.shuffle(choices);
+			ballot = choices;
 		} else {
-			played(settings.map);
+			played(settings.place());
 		}
 		if (settings.mapSize == Settings.MapSize.AUTO) settings.mapSize = Settings.MapSize.fitting(contestants.size());
 		heroes.hand();
@@ -929,7 +943,16 @@ public class Game {
 		if (settings.goal.arena != null) settings.map = settings.goal.arena;
 		// Only for this round: what was chosen in the panel stays as it is.
 		if (play != null) play.settle(settings);
-		deathDepth = MapBuilder.depth(settings.map, settings.floors);
+		move(settings.place());
+		// Someone deleted it in the middle of a match, so it goes on somewhere else.
+		if (settings.map == ArenaMap.OWN && own == null) settings.place(Place.of(ArenaMap.RANDOM));
+	}
+
+	/** The round is here, now that it's settled. */
+	private void move(Place place) {
+		settings.place(place);
+		own = place.map() == ArenaMap.OWN ? ownMaps.find(place.own()) : null;
+		deathDepth = own != null ? own.depth() : MapBuilder.depth(settings.map, settings.floors);
 	}
 
 	/** The rules of this round's goal, or null for a goal the game knows by itself. */
@@ -939,10 +962,15 @@ public class Game {
 
 	// Ready before anyone needs it
 
+	/** The maps people built themselves. */
+	final OwnMaps ownMaps;
+	/** The one of those that this round is on, or null. */
+	private OwnMaps.Own own;
+
 	/** Maps that are drawn already. */
 	final Blueprints plans = new Blueprints();
 	/** What a surprise map is going to be. */
-	ArenaMap ahead;
+	Place ahead;
 	/** When someone who may start last had the menu open. */
 	private int lookedAt = -1000;
 
@@ -958,9 +986,12 @@ public class Game {
 	}
 
 	/** What the map of a round with these settings depends on. Null when that's not known yet, or nothing has to be drawn. */
-	private Blueprints.Key planOf(Settings next, ArenaMap map) {
-		if (next.goal == Settings.Goal.RANDOM || next.goal.arena != null || !ArenaMap.BUILT.contains(map)) return null;
+	private Blueprints.Key planOf(Settings next, Place place) {
+		ArenaMap map = place.map();
+		OwnMaps.Own own = ownMaps.find(place.own());
+		if (next.goal == Settings.Goal.RANDOM || next.goal.arena != null || own == null && !ArenaMap.BUILT.contains(map)) return null;
 		int players = expected(next);
+		if (own != null) return new Blueprints.Key(map, own.size, players, next.floors, own);
 		Settings.MapSize size = next.mapSize == Settings.MapSize.AUTO ? Settings.MapSize.fitting(players) : next.mapSize;
 		return new Blueprints.Key(map, size == Settings.MapSize.CUSTOM ? next.mapRadius : size.radius, players, next.floors);
 	}
@@ -973,16 +1004,20 @@ public class Game {
 			return;
 		}
 		if (phase == Phase.GATHER) {
-			for (ArenaMap map : ballot().isEmpty() ? List.of(settings.map) : ballot) plans.want(new Blueprints.Key(map, mapRadius(), Math.max(1, contestants.size()), settings.floors));
+			if (ballot().isEmpty()) plans.want(new Blueprints.Key(settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, own));
+			else for (Place place : ballot) {
+				OwnMaps.Own own = ownMaps.find(place.own());
+				plans.want(new Blueprints.Key(place.map(), own != null ? own.size : mapRadius(), Math.max(1, contestants.size()), settings.floors, own));
+			}
 			return;
 		}
 		Settings next = nextRoundIn > 0 ? Settings.fromJson(chosenJson) : server.getTickCount() - lookedAt < 200 ? menus.startSettings() : null;
 		if (next == null || keeps(next)) return;
 		if (next.map == ArenaMap.RANDOM) {
-			List<ArenaMap> choices = freshMaps(next.mapsIn(), 1);
+			List<Place> choices = freshMaps(next, 1);
 			if (ahead == null || !choices.contains(ahead)) ahead = choices.get(random().nextInt(choices.size()));
 		}
-		Blueprints.Key plan = planOf(next, next.map == ArenaMap.RANDOM ? ahead : next.map);
+		Blueprints.Key plan = planOf(next, next.map == ArenaMap.RANDOM ? ahead : next.place());
 		if (plan != null) plans.want(plan);
 	}
 
@@ -996,7 +1031,7 @@ public class Game {
 
 	/** Whether a round with these settings can simply use the map from the last one. */
 	private boolean keeps(Settings next) {
-		return standing != null && journal.marked() && night == null && !(next.usesItems() && next.gathering()) && standing.plan.equals(planOf(next, next.map));
+		return standing != null && journal.marked() && night == null && !(next.usesItems() && next.gathering()) && standing.plan.equals(planOf(next, next.place()));
 	}
 
 	/** Makes the map as good as new and plays on it once more. */
@@ -1028,6 +1063,7 @@ public class Game {
 
 	int mapRadius() {
 		if (settings.goal.arena != null && play != null) return play.radius(starts != null ? starts.size() : contestants.size());
+		if (own != null) return own.size;
 		return settings.mapSize == Settings.MapSize.CUSTOM ? settings.mapRadius : settings.mapSize.radius;
 	}
 
@@ -1055,19 +1091,15 @@ public class Game {
 
 	// Voting
 
-	private void played(ArenaMap map) {
+	private void played(Place map) {
 		played.remove(map);
 		played.addFirst(map);
 	}
 
 	/** Maps that can come up now. The ones that were played last stay out, as long as there's enough left to choose from. */
-	private List<ArenaMap> freshMaps(int atLeast) {
-		return freshMaps(settings.mapsIn(), atLeast);
-	}
-
-	private List<ArenaMap> freshMaps(List<ArenaMap> in, int atLeast) {
-		List<ArenaMap> fresh = new ArrayList<>(in);
-		for (ArenaMap map : played) {
+	private List<Place> freshMaps(Settings s, int atLeast) {
+		List<Place> in = Stream.concat(s.mapsIn().stream().map(Place::of), ownMaps.all().stream().filter(m -> !s.ownOut.contains(m.name)).map(Place::of)).toList(), fresh = new ArrayList<>(in);
+		for (Place map : played) {
 			if (fresh.size() <= Math.max(Math.max(atLeast, 1), in.size() / 3)) break;
 			fresh.remove(map);
 		}
@@ -1104,8 +1136,8 @@ public class Game {
 	private State.MapVote mapVote(ServerPlayer p) {
 		if (ballot().isEmpty()) return null;
 		State.MapVote vote = new State.MapVote();
-		for (ArenaMap map : ballot) {
-			vote.maps.add(map.name());
+		for (Place map : ballot) {
+			vote.maps.add(map.key());
 			vote.voters.add(voters(map));
 		}
 		Contestant c = contestants.get(p.getUUID());
@@ -1132,8 +1164,8 @@ public class Game {
 	private UUID askedForVote;
 
 	/** Who voted for a map, by name. */
-	List<String> voters(ArenaMap map) {
-		return contestants.values().stream().filter(c -> votes.get(c.id) == map).map(c -> c.name).toList();
+	List<String> voters(Place map) {
+		return contestants.values().stream().filter(c -> map.equals(votes.get(c.id))).map(c -> c.name).toList();
 	}
 
 	/** Seconds left to vote, when there's nothing else to do meanwhile. */
@@ -1157,7 +1189,7 @@ public class Game {
 		for (int i = 0; i < ballot.size(); i++) {
 			int number = i + 1;
 			String about = Hints.value(ballot.get(i));
-			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number))).withStyle(s -> Hints.hover(s, about))).append(" ");
+			message.append(Component.literal("[" + ballot.get(i).label() + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number))).withStyle(s -> Hints.hover(s, about))).append(" ");
 		}
 		if (!voteOnly) message.append(Component.literal("[See them]").withStyle(s -> s.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mapvote"))));
 		return message;
@@ -1401,15 +1433,15 @@ public class Game {
 
 	/** The maps there's a vote on, in order. */
 	List<String> mapNames() {
-		return phase == Phase.GATHER && settings.map == ArenaMap.VOTE ? ballot.stream().map(m -> m.label).toList() : List.of();
+		return phase == Phase.GATHER && settings.map == ArenaMap.VOTE ? ballot.stream().map(Place::label).toList() : List.of();
 	}
 
 	public String vote(ServerPlayer player, int number) {
 		Contestant c = contestants.get(player.getUUID());
 		if (phase != Phase.GATHER || settings.map != ArenaMap.VOTE || c == null) return "There's no vote right now.";
 		if (number < 1 || number > ballot.size()) return "Pick a number from 1 to " + ballot.size() + ".";
-		ArenaMap map = ballot.get(number - 1);
-		if (votes.put(c.id, map) != map) {
+		Place map = ballot.get(number - 1);
+		if (!map.equals(votes.put(c.id, map))) {
 			tellVote();
 		}
 		if (voteOnly) {
@@ -1421,11 +1453,11 @@ public class Game {
 
 	private void countVotes() {
 		if (settings.map != ArenaMap.VOTE) return;
-		List<ArenaMap> order = new ArrayList<>(ballot);
+		List<Place> order = new ArrayList<>(ballot);
 		// Ties are settled by luck.
 		Collections.shuffle(order);
-		settings.map = order.stream().max(Comparator.comparingLong(m -> votes.values().stream().filter(v -> v == m).count())).orElse(ArenaMap.COLOSSEUM);
-		played(settings.map);
+		move(order.stream().max(Comparator.comparingLong(m -> votes.values().stream().filter(m::equals).count())).orElse(Place.of(ArenaMap.COLOSSEUM)));
+		played(settings.place());
 	}
 
 	// Gathering
@@ -1833,7 +1865,7 @@ public class Game {
 		if (settings.time == Settings.Time.FITS) setTime(look().time());
 		if (keeping) {
 			keeping = false;
-			if (standing.plan.equals(new Blueprints.Key(settings.map, mapRadius(), contestants.size(), settings.floors))) {
+			if (standing.plan.equals(new Blueprints.Key(settings.map, mapRadius(), contestants.size(), settings.floors, own))) {
 				center = standing.center;
 				starts = standing.starts;
 				ground = standing.ground;
@@ -1852,7 +1884,7 @@ public class Game {
 			return;
 		}
 		bar.setName(Mark.bar("Building the map", ""));
-		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null, plans);
+		builder = new MapBuilder(arenaLevel(), center, new Blueprints.Key(settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, own), play instanceof BedWars war ? war.plan : null, plans);
 		flown = false;
 		air.begin(arenaLevel(), builder.center, mapRadius(), look());
 		still(true);
@@ -1867,7 +1899,7 @@ public class Game {
 	private void fly(Vec3 middle, Sketch map) {
 		if (flyover != null || flown || Flyover.off || !settings.flyover) return;
 		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, random().nextDouble() * Math.TAU);
-		title(Mark.on(Component.literal(settings.map.label).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.PLACE), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE), 50);
+		title(Mark.on(Component.literal(settings.mapLabel()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.PLACE), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE), 50);
 	}
 
 	private void tickBuilding() {
@@ -1875,7 +1907,7 @@ public class Game {
 		if (night == null && flyover == null && builder.progress() > 0) fly(Vec3.atBottomCenterOf(builder.center), builder.sketch());
 		if (!builder.tick()) {
 			if (clock % 5 == 0) {
-				bar.setName(Mark.bar("Building " + settings.map.label, Math.round(builder.progress() * 100) + "%"));
+				bar.setName(Mark.bar("Building " + settings.mapLabel(), Math.round(builder.progress() * 100) + "%"));
 				bar.setProgress(builder.progress());
 			}
 			return;
@@ -1893,8 +1925,8 @@ public class Game {
 		scenery = builder.sketch();
 		if (play instanceof BedWars war) war.built(builder.blocks());
 		standing = null;
-		if (night == null && ArenaMap.BUILT.contains(settings.map)) {
-			standing = new Standing(new Blueprints.Key(settings.map, builder.radius, builder.players, settings.floors), arena, center, starts, ground, scenery);
+		if (night == null && (own != null || ArenaMap.BUILT.contains(settings.map))) {
+			standing = new Standing(new Blueprints.Key(settings.map, builder.radius, builder.players, settings.floors, own), arena, center, starts, ground, scenery);
 			journal.mark(arenaLevel(), builder.blocks());
 		}
 		builder = null;
@@ -2106,7 +2138,7 @@ public class Game {
 		treasure.place();
 		showBoard();
 		heroes.ask();
-		bar.setName(Mark.bar((matchRunning ? match.label() : "Get ready") + ": " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.map.label), ""));
+		bar.setName(Mark.bar((matchRunning ? match.label() : "Get ready") + ": " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.mapLabel()), ""));
 		bar.setColor(BossEvent.BossBarColor.YELLOW);
 		bar.setProgress(1);
 	}
@@ -2205,7 +2237,7 @@ public class Game {
 				+ (settings.usesLives() && c.lives > 1 ? ", " + c.lives + " lives each" : "")).withStyle(ChatFormatting.AQUA)));
 			ChatFormatting color = number >= 3 ? ChatFormatting.GREEN : number == 2 ? ChatFormatting.YELLOW : ChatFormatting.RED;
 			// The first number says where and what, under it.
-			Component under = number == settings.countdown ? Component.literal(settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.map.label)).withStyle(ChatFormatting.GRAY) : Component.empty();
+			Component under = number == settings.countdown ? Component.literal(settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.mapLabel())).withStyle(ChatFormatting.GRAY) : Component.empty();
 			title(Mark.on(Component.literal(String.valueOf(number)).withStyle(color, ChatFormatting.BOLD), Mark.COUNT), under, 20);
 			sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1);
 		} else {
@@ -3219,7 +3251,7 @@ public class Game {
 		if (contested || siege) broadcast(Component.empty());
 		if (contested) broadcast((winner.isPresent() ? Component.literal(sideName(winner.get()) + wins(winner.get())).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
 			: Component.literal("It's a draw!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-			.append(Component.literal("  " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.map.label)).withStyle(st -> st.withColor(ChatFormatting.DARK_GRAY).withBold(false))));
+			.append(Component.literal("  " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.mapLabel())).withStyle(st -> st.withColor(ChatFormatting.DARK_GRAY).withBold(false))));
 		if (siege) {
 			sendResults(winner);
 			stats.round(this, contestants.values(), c -> winner.isPresent());
@@ -4131,7 +4163,7 @@ public class Game {
 	private void showTabInfo(String time) {
 		long in = contestants.values().stream().filter(c -> c.lives > 0).count();
 		Component header = Component.literal("Matchpoint").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-			.append(Component.literal("\n" + (matchRunning ? match.label() + ": " : "") + settings.goal.label + (settings.map == ArenaMap.VOTE ? ", map vote" : " on " + settings.map.label)).withStyle(ChatFormatting.AQUA))
+			.append(Component.literal("\n" + (matchRunning ? match.label() + ": " : "") + settings.goal.label + (settings.map == ArenaMap.VOTE ? ", map vote" : " on " + settings.mapLabel())).withStyle(ChatFormatting.AQUA))
 			.append(Component.literal(phase == Phase.FIGHT && !twists.title().isEmpty() ? "\n" + twists.title() : "").withStyle(ChatFormatting.LIGHT_PURPLE));
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			Contestant c = contestants.get(p.getUUID());
@@ -4185,7 +4217,7 @@ public class Game {
 			long in = contestants.values().stream().filter(c -> c.lives > 0).count();
 			return (limit > 0 ? clockText(Math.max(0, limit - clock)) + " left" : clockText(clock) + " in") + ", " + in + " still in" + (paused ? ", paused" : "");
 		}
-		if (phase == Phase.BUILDING) return "building " + settings.map.label;
+		if (phase == Phase.BUILDING) return "building " + settings.mapLabel();
 		if (phase == Phase.COUNTDOWN) return "about to start";
 		if (phase == Phase.RESTORING) return "resetting the world";
 		if (nextRoundIn > 0) return "Next round in " + clockText(nextRoundIn);
@@ -4489,11 +4521,11 @@ public class Game {
 	}
 
 	/** For the You page: the maps to vote on, who voted for what, and whether bets are open. */
-	List<ArenaMap> ballot() {
+	List<Place> ballot() {
 		return phase == Phase.GATHER && settings.map == ArenaMap.VOTE ? ballot : List.of();
 	}
 
-	ArenaMap votedFor(UUID id) {
+	Place votedFor(UUID id) {
 		return votes.get(id);
 	}
 
@@ -5598,6 +5630,7 @@ public class Game {
 		feel.tick();
 		tunes.tick();
 		tickUnseen();
+		ownMaps.tick(server);
 		if (flyover != null) {
 			if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN) flyover.tick();
 			else {
@@ -6142,6 +6175,7 @@ public class Game {
 
 	public void save() {
 		menus.saveShared();
+		ownMaps.settle();
 		prefs.save();
 		Path file = file();
 		try {

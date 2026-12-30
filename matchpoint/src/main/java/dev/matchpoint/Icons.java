@@ -66,7 +66,7 @@ public final class Icons {
 		options("paper", "cards");
 
 		String[] maps = {"grass_block", "chiseled_sandstone", "packed_ice", "feather", "lava_bucket", "jungle_sapling", "hedge", "red_sandstone", "bell", "red_mushroom", "magma_block", "cherry_sapling", "cactus", "oak_boat", "stone_bricks", "lily_pad", "amethyst_cluster", "prismarine",
-			"iron_bars", "end_stone", "brown_wool", "minecart", "snowball", "skeleton_skull", "cake", "paper", "ender_eye"};
+			"iron_bars", "end_stone", "brown_wool", "minecart", "snowball", "skeleton_skull", "cake", "paper", "ender_eye", "filled_map"};
 		maps[6] = "oak_leaves";
 		for (int i = 0; i < maps.length; i++) MAPS.put(ArenaMap.values()[i], maps[i]);
 

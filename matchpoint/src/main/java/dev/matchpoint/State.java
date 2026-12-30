@@ -24,6 +24,12 @@ public class State {
 	public boolean paused;
 	/** Everyone's own presets, only when something about them changed since the last message. */
 	public List<Presets.Shown> presets;
+	/** The maps people built themselves, only when something about them changed since the last message. */
+	public List<OwnMaps.Shown> maps;
+	/** The last map that was deleted, to bring back. */
+	public String mapGone = "";
+	/** The picture of a map that this player's panel asked for, and which map that is. */
+	public String picture, pictureOf;
 	/** Something about the game was changed since the preset was picked. */
 	public boolean presetChanged;
 	/** The last preset that was thrown away, to bring back. */

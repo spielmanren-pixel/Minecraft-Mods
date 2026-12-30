@@ -195,7 +195,7 @@ public final class Presets {
 		if (s.goal == Settings.Goal.BEDWARS && s.bedLineup != Settings.BedLineup.values()[0]) name += " " + s.bedLineup.label;
 		else if (s.matchMode == Settings.MatchMode.KNOCKOUT) name = "Tournament";
 		else if (s.heroes != Settings.Heroes.OFF) name += " with heroes";
-		else if (s.goal.arena == null && ArenaMap.BUILT.contains(s.map)) name += " on " + s.map.label;
+		else if (s.goal.arena == null && (ArenaMap.BUILT.contains(s.map) || s.map == ArenaMap.OWN)) name += " on " + s.mapLabel();
 		return free(name, taken);
 	}
 

@@ -153,7 +153,7 @@ final class Recaps {
 		r.color = color;
 		r.goal = s.goal.label;
 		r.icon = Icons.value(s.goal);
-		r.map = s.map == ArenaMap.MY_WORLD || s.goal.arena != null ? "" : s.map.label;
+		r.map = s.map == ArenaMap.MY_WORLD || s.goal.arena != null ? "" : s.mapLabel();
 		r.line = r.goal + (r.map.isEmpty() ? "" : " on " + r.map);
 		r.label = game.night != null ? game.night.label() : game.matchRunning() ? game.match.label() : "";
 		r.seconds = game.clock / 20;

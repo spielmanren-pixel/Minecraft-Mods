@@ -747,8 +747,8 @@ public class MatchpointScreen extends Stage {
 		T normal = choice.get(new Settings()), now = choice.get(s());
 		Function<T, String> about = v -> Hints.value(v) != null ? Hints.value(v) : Hints.setting(choice.key);
 		String icon = now instanceof dev.matchpoint.ArenaMap || now instanceof Settings.Goal ? Icons.value(now) : Icons.option(choice);
-		if (now instanceof dev.matchpoint.ArenaMap map) return new Cell.Pick(label, icon, width, map.label, now != normal, () -> minecraft.gui.setScreen(new MapScreen(this, MatchpointScreen::s, v -> {
-			s().map = v;
+		if (now instanceof dev.matchpoint.ArenaMap map) return new Cell.Pick(label, icon, width, s().mapLabel(), now != normal, () -> minecraft.gui.setScreen(new MapScreen(this, MatchpointScreen::s, v -> {
+			s().place(v);
 			changed();
 			refresh();
 		}, this::changed)), () -> {

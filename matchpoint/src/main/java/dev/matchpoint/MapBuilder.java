@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -48,7 +49,10 @@ final class MapBuilder {
 	private int placed;
 
 	/** A finished map, in the order it's placed: one piece of the world after the other from the middle outwards, and each from the bottom up. */
-	record Drawing(Sketch map, long[] keys, BlockState[] blocks) {
+	record Drawing(Sketch map, long[] keys, BlockState[] blocks, Map<Long, CompoundTag> more) {
+		Drawing(Sketch map, long[] keys, BlockState[] blocks) {
+			this(map, keys, blocks, Map.of());
+		}
 	}
 
 	/** How far below the middle someone has left the map. Towers have floors under each other, so there it's further. */
@@ -63,13 +67,19 @@ final class MapBuilder {
 
 	/** @param beds where everything is in Bed Wars, or null for any other map, @param ahead what's drawn already, or null */
 	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors, BedPlan beds, Blueprints ahead) {
+		this(level, near, new Blueprints.Key(map, radius, players, floors), beds, ahead);
+	}
+
+	MapBuilder(ServerLevel level, BlockPos near, Blueprints.Key key, BedPlan beds, Blueprints ahead) {
+		ArenaMap map = key.map();
+		int radius = key.radius(), players = key.players(), floors = key.floors();
 		if (map == ArenaMap.MY_WORLD || map == ArenaMap.RANDOM || map == ArenaMap.VOTE) throw new IllegalArgumentException(map + " has nothing to build");
 		this.level = level;
 		this.map = map;
 		this.radius = radius;
 		this.players = players;
 		this.startRadius = startRadius(map, radius);
-		this.center = near.atY(chooseHeight(level, near, radius + (map.special() ? ARENA_SCENERY : SCENERY), Math.max(depth(map, floors), 22)));
+		this.center = near.atY(chooseHeight(level, near, radius + (map.special() ? ARENA_SCENERY : SCENERY), Math.max(key.own() != null ? key.own().depth() : depth(map, floors), 22), key.own() != null ? key.own().high + 2 : Sketch.CEILING + 6));
 		if (beds != null) {
 			long seed = random.nextLong();
 			ownStarts = new ArrayList<>();
@@ -91,7 +101,6 @@ final class MapBuilder {
 			ownStarts = new ArrayList<>();
 			for (int[] spot : at) ownStarts.add(center.offset(spot[0], 0, spot[1]));
 		}
-		Blueprints.Key key = new Blueprints.Key(map, radius, players, floors);
 		CompletableFuture<Drawing> before = ahead == null ? null : ahead.take(key);
 		drawing = before != null ? before : drawing(key);
 	}
@@ -101,6 +110,9 @@ final class MapBuilder {
 		ArenaMap map = key.map();
 		int radius = key.radius(), players = key.players();
 		long seed = RandomSource.create().nextLong();
+		if (key.own() != null) return CompletableFuture.supplyAsync(() -> OwnMaps.drawing(key.own(), players)).whenComplete((done, e) -> {
+			if (e != null) Matchpoint.LOGGER.error("Drawing {} didn't work", key.own().name, e);
+		});
 		if (map.special()) return CompletableFuture.supplyAsync(() -> {
 			Sketch sketch = new Sketch(radius, players, startRadius(map, radius), seed);
 			sketch.ownStarts = PartyMaps.starts(map.name(), players);
@@ -133,10 +145,15 @@ final class MapBuilder {
 
 	private static Drawing inOrder(Sketch sketch) {
 		Map<Long, String> blocks = sketch.finish();
-		long[] keys = blocks.keySet().stream().sorted(java.util.Comparator.<Long>comparingInt(k -> piece(Sketch.x(k) + 512 >> 4, Sketch.z(k) + 512 >> 4)).thenComparingInt(Sketch::y)).mapToLong(Long::longValue).toArray();
+		long[] keys = inOrder(blocks.keySet());
 		BlockState[] states = new BlockState[keys.length];
 		for (int i = 0; i < keys.length; i++) states[i] = state(blocks.get(keys[i]));
 		return new Drawing(sketch, keys, states);
+	}
+
+	/** One piece of the world after the other from the middle outwards, and each from the bottom up. */
+	static long[] inOrder(java.util.Collection<Long> keys) {
+		return keys.stream().sorted(java.util.Comparator.<Long>comparingInt(k -> piece(Sketch.x(k) + 512 >> 4, Sketch.z(k) + 512 >> 4)).thenComparingInt(Sketch::y)).mapToLong(Long::longValue).toArray();
 	}
 
 	/** The number of a piece of the world. Those in the middle come first. */
@@ -164,6 +181,11 @@ final class MapBuilder {
 			placed++;
 			if (System.nanoTime() > deadline) return false;
 		}
+		// What's in the chests, on the signs and on the banners of a map that somebody built.
+		drawn.more.forEach((key, tag) -> {
+			BlockPos at = center.offset(Sketch.x(key), Sketch.y(key), Sketch.z(key));
+			WorldJournal.restoreContainer(level, at, tag);
+		});
 		return true;
 	}
 
@@ -196,11 +218,15 @@ final class MapBuilder {
 
 	private BlockPos start(int i) {
 		if (ownStarts != null) return ownStarts.get(i);
+		if (map == ArenaMap.OWN) {
+			int[] at = drawn.map.ownStarts[i % drawn.map.ownStarts.length];
+			return center.offset(at[0], at[1], at[2]);
+		}
 		double angle = Math.TAU * i / players;
 		return center.offset((int) Math.round(Math.cos(angle) * startRadius), 0, (int) Math.round(Math.sin(angle) * startRadius));
 	}
 
-	private static int chooseHeight(ServerLevel level, BlockPos near, int radius, int depth) {
+	private static int chooseHeight(ServerLevel level, BlockPos near, int radius, int depth, int above) {
 		int highest = level.getMinY();
 		for (int dx = -radius; dx <= radius; dx += 8) {
 			for (int dz = -radius; dz <= radius; dz += 8) {
@@ -209,7 +235,7 @@ final class MapBuilder {
 				highest = Math.max(highest, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, column).getY());
 			}
 		}
-		return Math.min(highest + 10 + depth, level.getMaxY() - Sketch.CEILING - 6);
+		return Math.min(highest + 10 + depth, level.getMaxY() - above);
 	}
 
 	// From words to blocks

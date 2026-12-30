@@ -1,12 +1,8 @@
 package dev.matchpoint.client;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
-import java.util.zip.CRC32;
-import java.util.zip.Deflater;
-import java.util.zip.DeflaterOutputStream;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceProvider;
@@ -16,54 +12,47 @@ public final class Made {
 	private static final String SKIN = "textures/made/skin_";
 	private static final Identifier ANY = Identifier.fromNamespaceAndPath("matchpoint", "icon.png");
 
+	private static final String OWN = "textures/made/own_";
+	/** Pictures of maps that people built, by the name of their file here, and when this last asked for one. */
+	private static final Map<String, byte[]> PICTURES = new HashMap<>();
+	private static final Map<String, Long> ASKED = new HashMap<>();
+
 	private Made() {
+	}
+
+	private static String path(String map) {
+		return OWN + Integer.toHexString(map.hashCode()) + ".png";
+	}
+
+	/** The picture of a map somebody built, or null as long as it isn't here yet. */
+	static Identifier own(String name) {
+		dev.matchpoint.OwnMaps.Shown map = MatchpointClient.maps.stream().filter(m -> m.name.equals(name)).findFirst().orElse(null);
+		if (map == null) return null;
+		String path = path(map.name + ":" + map.version);
+		if (PICTURES.containsKey(path)) return Identifier.fromNamespaceAndPath("matchpoint", path);
+		long now = System.currentTimeMillis();
+		if (now - ASKED.getOrDefault(path, 0L) > 5000) {
+			ASKED.put(path, now);
+			MatchpointClient.map("picture", map.name, "", 0);
+		}
+		return null;
+	}
+
+	/** One came from the server. */
+	static void came(String map, String picture) {
+		PICTURES.put(path(map), java.util.Base64.getDecoder().decode(picture));
 	}
 
 	/** One of ours, or null for anything that's a file. */
 	public static Resource resource(ResourceProvider from, Identifier id) {
-		if (!id.getNamespace().equals("matchpoint") || !id.getPath().startsWith(SKIN)) return null;
+		if (!id.getNamespace().equals("matchpoint") || !id.getPath().startsWith(SKIN) && !id.getPath().startsWith(OWN)) return null;
 		Resource file = from.getResource(ANY).orElse(null);
 		if (file == null) return null;
-		int which = Integer.parseInt(id.getPath().substring(SKIN.length(), id.getPath().length() - 4));
-		return new Resource(file.source(), () -> new ByteArrayInputStream(png(SkinPaint.paint(which), SkinPaint.SIZE, SkinPaint.SIZE)));
-	}
-
-	/** Colors, with their strength first, as a picture that the game can read. */
-	static byte[] png(int[] colors, int wide, int high) throws IOException {
-		ByteArrayOutputStream rows = new ByteArrayOutputStream();
-		try (DeflaterOutputStream packed = new DeflaterOutputStream(rows, new Deflater(Deflater.BEST_SPEED))) {
-			byte[] row = new byte[wide * 4 + 1];
-			for (int y = 0; y < high; y++) {
-				for (int x = 0; x < wide; x++) {
-					int c = colors[y * wide + x], at = x * 4 + 1;
-					row[at] = (byte) (c >> 16);
-					row[at + 1] = (byte) (c >> 8);
-					row[at + 2] = (byte) c;
-					row[at + 3] = (byte) (c >> 24);
-				}
-				packed.write(row);
-			}
+		if (id.getPath().startsWith(OWN)) {
+			byte[] picture = PICTURES.get(id.getPath());
+			return picture == null ? null : new Resource(file.source(), () -> new ByteArrayInputStream(picture));
 		}
-		ByteArrayOutputStream all = new ByteArrayOutputStream(), head = new ByteArrayOutputStream();
-		DataOutputStream out = new DataOutputStream(all), start = new DataOutputStream(head);
-		out.writeLong(0x89504E470D0A1A0AL);
-		start.writeInt(wide);
-		start.writeInt(high);
-		start.write(new byte[] {8, 6, 0, 0, 0});
-		part(out, "IHDR", head.toByteArray());
-		part(out, "IDAT", rows.toByteArray());
-		part(out, "IEND", new byte[0]);
-		return all.toByteArray();
-	}
-
-	private static void part(DataOutputStream out, String name, byte[] data) throws IOException {
-		byte[] letters = name.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-		CRC32 sum = new CRC32();
-		sum.update(letters);
-		sum.update(data);
-		out.writeInt(data.length);
-		out.write(letters);
-		out.write(data);
-		out.writeInt((int) sum.getValue());
+		int which = Integer.parseInt(id.getPath().substring(SKIN.length(), id.getPath().length() - 4));
+		return new Resource(file.source(), () -> new ByteArrayInputStream(dev.matchpoint.Png.of(SkinPaint.paint(which), SkinPaint.SIZE, SkinPaint.SIZE)));
 	}
 }

@@ -3,6 +3,8 @@ package dev.matchpoint.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Hints;
+import dev.matchpoint.OwnMaps;
+import dev.matchpoint.Place;
 import dev.matchpoint.Settings;
 import dev.matchpoint.State;
 import java.util.ArrayList;
@@ -25,21 +27,21 @@ final class MapScreen extends Stage {
 
 	/** What's chosen now, and what to do with another one. Null in a vote. */
 	private final Supplier<Settings> settings;
-	private final Consumer<ArenaMap> choose;
+	private final Consumer<Place> choose;
 	private final Runnable changed;
 	/** The one that's shown big: whatever the mouse was on last. */
-	private ArenaMap shown;
+	private Place shown;
 	private Scroller scroll;
 	private double scrolled = -1;
 	private int x0, y0, wide, high, side;
 
 	/** @param changed when which maps can come up by themselves was changed */
-	MapScreen(Screen parent, Supplier<Settings> settings, Consumer<ArenaMap> choose, Runnable changed) {
+	MapScreen(Screen parent, Supplier<Settings> settings, Consumer<Place> choose, Runnable changed) {
 		super(parent, Component.literal("Choose a map"));
 		this.settings = settings;
 		this.choose = choose;
 		this.changed = changed;
-		shown = ArenaMap.BUILT.contains(settings.get().map) ? settings.get().map : ArenaMap.BUILT.getFirst();
+		shown = Scenery.any(settings.get().map) ? of(ArenaMap.BUILT.getFirst()) : settings.get().place();
 	}
 
 	private MapScreen() {
@@ -82,9 +84,13 @@ final class MapScreen extends Stage {
 		return choose == null;
 	}
 
-	private static ArenaMap map(String name) {
-		for (ArenaMap map : ArenaMap.values()) if (map.name().equals(name)) return map;
-		return ArenaMap.RANDOM;
+	private static Place of(ArenaMap map) {
+		return new Place(map, "");
+	}
+
+	/** Someone saved, renamed or deleted one. */
+	void came() {
+		if (!voting()) again();
 	}
 
 	// The page
@@ -112,27 +118,32 @@ final class MapScreen extends Stage {
 		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(x0 + wide - 32, y0 + 10, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
 		// The three that aren't a map of their own.
 		for (ArenaMap map : List.of(ArenaMap.RANDOM, ArenaMap.VOTE, ArenaMap.MY_WORLD)) {
-			Flat button = addRenderableWidget(Flat.builder(map.label, b -> pick(map)).bounds(x, y0 + 10, small ? (int) Type.STRONG.width(map.label) + 13 : each, 20).icon(small ? null : map == ArenaMap.RANDOM ? "blaze_powder" : map == ArenaMap.VOTE ? "paper" : "grass_block").tip(Hints.value(map)).build());
+			Flat button = addRenderableWidget(Flat.builder(map.label, b -> pick(of(map))).bounds(x, y0 + 10, small ? (int) Type.STRONG.width(map.label) + 13 : each, 20).icon(small ? null : map == ArenaMap.RANDOM ? "blaze_powder" : map == ArenaMap.VOTE ? "paper" : "grass_block").tip(Hints.value(map)).build());
 			button.chosen = settings.get().map == map;
 			x += (small ? (int) Type.STRONG.width(map.label) + 13 : each) + GAP;
 		}
 		int top = y0 + 38, room = wide - 28 - (big ? side + 10 : 0) - Scroller.BAR, columns = Math.max(2, room / 106), card = (room - (columns - 1) * GAP) / columns;
 		GridLayout grid = new GridLayout().spacing(GAP);
 		GridLayout.RowHelper rows = grid.createRowHelper(columns);
-		for (ArenaMap map : ArenaMap.BUILT) rows.addChild(new Card(map, card, card * TALL / WIDE));
+		// The ones people built themselves come first.
+		List<Place> all = new ArrayList<>(MatchpointClient.maps.stream().map(m -> new Place(ArenaMap.OWN, m.name)).toList());
+		for (ArenaMap map : ArenaMap.BUILT) all.add(of(map));
+		for (Place map : all) rows.addChild(new Card(map, card, card * TALL / WIDE));
 		scroll = addRenderableWidget(new Scroller(grid, x0 + 14, top, room + Scroller.BAR + 3, high - 38 - BAR));
 		if (big) addRenderableWidget(new Preview(side, Math.min(high - 38 - BAR + 2, side * 5 / 6 + 34))).setPosition(x0 + wide - side - 14, top);
-		int out = settings.get().mapsOut.size();
+		int out = settings.get().mapsOut.size() + settings.get().ownOut.size();
 		Flat back = addRenderableWidget(Flat.builder(out == 0 ? "All maps included" : out + " left out. Add all", b -> {
 			settings.get().mapsOut.clear();
+			settings.get().ownOut.clear();
 			changed.run();
 			again();
 		}).bounds(x0 + 12, y0 + high - BAR + 8, Math.min(220, wide / 2), 20).icon("ender_pearl").tip("For votes and random maps").build());
 		back.active = out > 0;
+		addRenderableWidget(Flat.builder("Save a new map", b -> minecraft.gui.setScreen(new MapSheet(this, null, settings, changed))).bounds(x0 + wide - 12 - 120, y0 + high - BAR + 8, 120, 20).icon("crafting_table").build());
 		if (scrolled >= 0) scroll.jump(scrolled);
 		else {
 			// The chosen one is in view, and they all come in from below.
-			int at = ArenaMap.BUILT.indexOf(settings.get().map);
+			int at = all.indexOf(settings.get().place());
 			if (at >= 0) scroll.jump(at / columns * (card * TALL / WIDE + GAP) - 40);
 			scroll.come(1);
 		}
@@ -148,7 +159,7 @@ final class MapScreen extends Stage {
 	private void buildVote() {
 		State.MapVote vote = vote();
 		if (vote == null) return;
-		List<ArenaMap> maps = vote.maps.stream().map(MapScreen::map).toList();
+		List<Place> maps = vote.maps.stream().map(Place::read).toList();
 		int n = maps.size(), room = Math.min(width - 28, 860), space = height - 92, columns = 1, best = 0;
 		for (int c = 1; c <= Math.min(5, n); c++) {
 			int lines = Math.ceilDiv(n, c), w = Math.min((room - (c - 1) * 10) / c, (((space - (lines - 1) * 10) / lines) - VoteCard.UNDER) * WIDE / TALL);
@@ -176,14 +187,16 @@ final class MapScreen extends Stage {
 		rebuildWidgets();
 	}
 
-	private void pick(ArenaMap map) {
+	private void pick(Place map) {
 		onClose();
 		choose.accept(map);
 	}
 
 	/** Whether a map can come up in votes and surprises. */
-	private void mix(ArenaMap map) {
-		if (!settings.get().mapsOut.remove(map)) settings.get().mapsOut.add(map);
+	private void mix(Place map) {
+		if (map.map() == ArenaMap.OWN) {
+			if (!settings.get().ownOut.remove(map.own())) settings.get().ownOut.add(map.own());
+		} else if (!settings.get().mapsOut.remove(map.map())) settings.get().mapsOut.add(map.map());
 		changed.run();
 		again();
 	}
@@ -224,15 +237,15 @@ final class MapScreen extends Stage {
 
 	/** One map to choose. */
 	private final class Card extends Piece {
-		private final ArenaMap map;
+		private final Place map;
 		private final Motion.Glide dark;
 		/** The mouse is on the tick in the corner. */
 		private boolean onTick;
 
-		Card(ArenaMap map, int width, int height) {
-			super(width, height, Component.literal(map.label));
+		Card(Place map, int width, int height) {
+			super(width, height, Component.literal(map.label()));
 			this.map = map;
-			dark = Motion.kept("map " + map, 0.2);
+			dark = Motion.kept("map " + map.key(), 0.2);
 		}
 
 		@Override
@@ -241,12 +254,15 @@ final class MapScreen extends Stage {
 		}
 
 		private boolean out() {
-			return settings.get().mapsOut.contains(map);
+			return map.map() == ArenaMap.OWN ? settings.get().ownOut.contains(map.own()) : settings.get().mapsOut.contains(map.map());
 		}
 
 		@Override
 		void press(int button) {
-			if (button == RIGHT || onTick) mix(map);
+			if (button == RIGHT && map.map() == ArenaMap.OWN) {
+				OwnMaps.Shown own = MatchpointClient.maps.stream().filter(m -> m.name.equals(map.own())).findFirst().orElse(null);
+				if (own != null) minecraft.gui.setScreen(new MapSheet(MapScreen.this, own, settings, changed));
+			} else if (button == RIGHT || onTick) mix(map);
 			else pick(map);
 		}
 
@@ -258,12 +274,12 @@ final class MapScreen extends Stage {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			if (isHovered() || isFocused()) shown = map;
-			boolean chosen = settings.get().map == map;
+			boolean chosen = settings.get().place().equals(map);
 			onTick = isHovered() && g.mouseX() >= getRight() - 18 && g.mouseY() < getY() + 18;
 			Scenery.still(g, map, getX(), getY(), width, height, 1.02f + 0.08f * over);
 			float gone = dark.to(out() ? 1 : 0);
 			if (gone > 0) Draw.rect(g, getX(), getY(), width, height, Look.fade(0x0C1018, 0.68f * gone));
-			caption(g, map.label, Type.STRONG, getX(), getBottom(), width, chosen ? Look.mix(Look.GOOD, 0xFFFFFFFF, 0.3f) : Look.mix(0xFFFFFFFF, Look.QUIET, gone));
+			caption(g, map.label(), Type.STRONG, getX(), getBottom(), width, chosen ? Look.mix(Look.GOOD, 0xFFFFFFFF, 0.3f) : Look.mix(0xFFFFFFFF, Look.QUIET, gone));
 			Draw.cut(g, getX(), getY(), width, height, Look.ROUND, Look.WINDOW, Draw.ALL);
 			if (chosen) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, 3, Look.GOOD);
 			else if (over > 0) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, 2, Look.fade(Look.accent(), over));
@@ -278,7 +294,7 @@ final class MapScreen extends Stage {
 
 	/** The map under the mouse, bigger, and what it's like there. */
 	private final class Preview extends Still {
-		private ArenaMap now, before;
+		private Place now, before;
 		private double since = -10;
 
 		Preview(int width, int height) {
@@ -295,14 +311,14 @@ final class MapScreen extends Stage {
 			float t = Motion.out(Motion.since(since, 0.3)), whole = Draw.alpha;
 			int x = getX(), y = getY(), tall = height - 34;
 			Draw.round(g, x, y, width, height, Look.WINDOW_ROUND, Look.CARD);
-			if (t < 1 && before != null) Scenery.moving(g, before, x, y, width, tall, before.ordinal() * 7);
+			if (t < 1 && before != null) Scenery.moving(g, before, x, y, width, tall, before.map().ordinal() * 7);
 			Draw.alpha = whole * t;
-			Scenery.moving(g, now, x, y, width, tall, now.ordinal() * 7);
+			Scenery.moving(g, now, x, y, width, tall, now.map().ordinal() * 7);
 			Draw.alpha = whole;
 			Draw.cut(g, x, y, width, tall, Look.WINDOW_ROUND, Look.WINDOW, Draw.TOP);
 			float at = y + tall + 22, in = (1 - t) * 8;
 			Draw.alpha = whole * t;
-			Type.HEAD.at(g, Type.HEAD.cut(now.label, width - 24), x + 12 + in, at, Look.TEXT);
+			Type.HEAD.at(g, Type.HEAD.cut(now.label(), width - 24), x + 12 + in, at, Look.TEXT);
 			Draw.alpha = whole;
 		}
 	}
@@ -312,14 +328,14 @@ final class MapScreen extends Stage {
 		static final int UNDER = 25;
 		/** How much room there is under the picture. */
 		private final int under;
-		private final ArenaMap map;
+		private final Place map;
 		private final int index;
 		private final Motion.Glide ahead, share;
 		private int count;
 		private double voted = -10;
 
-		VoteCard(ArenaMap map, int index, int width, int height, int under) {
-			super(width, height, Component.literal(map.label));
+		VoteCard(Place map, int index, int width, int height, int under) {
+			super(width, height, Component.literal(map.label()));
 			this.under = under;
 			this.map = map;
 			this.index = index;
@@ -367,8 +383,8 @@ final class MapScreen extends Stage {
 				g.pose().popMatrix();
 			}
 			float in = width < 90 ? 6 : 9;
-			Type name = Type.TITLE.fit(map.label, width - in * 2);
-			name.at(g, name.cut(map.label, width - in * 2), x + in, y + tall + 17, mine ? Look.GOOD : Look.TEXT);
+			Type name = Type.TITLE.fit(map.label(), width - in * 2);
+			name.at(g, name.cut(map.label(), width - in * 2), x + in, y + tall + 17, mine ? Look.GOOD : Look.TEXT);
 			if (!voters.isEmpty()) {
 				Draw.down(g, x, y + tall - 26, width, 26, 0x000A0B0D, 0xD00A0B0D);
 				voters(g, voters, x + in, y + tall - 19, width - in * 2);
@@ -406,7 +422,7 @@ final class MapScreen extends Stage {
 			State.MapVote vote = vote();
 			if (vote == null) return;
 			long left = Math.max(0, until - System.currentTimeMillis());
-			String text = vote.mine < 0 ? "Vote for a map" : "You voted for " + map(vote.maps.get(vote.mine)).label;
+			String text = vote.mine < 0 ? "Vote for a map" : "You voted for " + Place.read(vote.maps.get(vote.mine)).label();
 			Type big = Type.HERO.width(text) <= width ? Type.HERO : Type.HEAD;
 			float x = getX() + width / 2f;
 			big.at(g, text, x - big.width(text) / 2, getY() + 26, Look.TEXT);

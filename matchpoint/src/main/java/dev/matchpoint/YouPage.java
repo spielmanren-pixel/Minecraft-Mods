@@ -91,8 +91,8 @@ final class YouPage {
 			boolean out = game.sitsOut(id);
 			all.add(new Deed("sitout", out ? "oak_stairs" : "iron_sword", "Playing").now(out ? "No, watching" : "Yes").on(!out));
 		}
-		List<ArenaMap> ballot = game.ballot();
-		if (c != null) for (int i = 0; i < ballot.size(); i++) all.add(new Deed("vote:" + i, Icons.map(ballot.get(i)), ballot.get(i).label).on(ballot.get(i) == game.votedFor(c.id)).of("map"));
+		List<Place> ballot = game.ballot();
+		if (c != null) for (int i = 0; i < ballot.size(); i++) all.add(new Deed("vote:" + i, Icons.map(ballot.get(i).map()), ballot.get(i).label()).on(ballot.get(i).equals(game.votedFor(c.id))).of("map"));
 		if (c != null && phase == Phase.GATHER && game.settings.gatherMode == Settings.GatherMode.LOADOUT) for (int i = 0; i < game.settings.loadouts.size(); i++) {
 			Loadout l = game.settings.loadouts.get(i);
 			all.add(new Deed("loadout:" + i, BuiltInRegistries.ITEM.getKey(Kits.face(l.read(game.server.registryAccess())).getItem()).getPath(), l.name).tip(game.loadoutContents(l)).on(l.id.equals(c.loadout)).of("loadout"));

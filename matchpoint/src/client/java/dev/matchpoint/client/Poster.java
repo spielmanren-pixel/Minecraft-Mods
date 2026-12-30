@@ -1,6 +1,5 @@
 package dev.matchpoint.client;
 
-import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Mode;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
@@ -74,7 +73,7 @@ final class Poster extends Piece {
 		List<Fact> facts = new ArrayList<>();
 		long playing = state.players.stream().filter(p -> !s.spectators.contains(p.id())).count();
 		facts.add(new Fact("player_head", playing + (playing == 1 ? " player" : " players")));
-		facts.add(new Fact("filled_map", s.goal.arena != null ? s.goal.arena.label : s.map.label));
+		facts.add(new Fact("filled_map", s.goal.arena != null ? s.goal.arena.label : s.mapLabel()));
 		if (s.teamCount() > 0) facts.add(new Fact("white_banner", s.teamCount() + " teams"));
 		if (s.usesItems()) facts.add(new Fact("chest", switch (s.gatherMode) {
 			case TIMER -> Settings.duration(s.gatherSeconds) + " to gather items";
@@ -147,10 +146,5 @@ final class Poster extends Piece {
 			if (settings.spectators.contains(p.id())) Draw.rect(g, x + i * 19, y, 16, 16, 0xA01F2023);
 		}
 		if (shown < n) Type.STRONG.left(g, "+" + (n - shown), x + shown * 19 + 2, y + 8, 30, Look.QUIET);
-	}
-
-	/** Places without a picture of their own get those of all maps, one after another. */
-	static boolean any(ArenaMap map) {
-		return map == ArenaMap.RANDOM || map == ArenaMap.VOTE || map == ArenaMap.MY_WORLD;
 	}
 }

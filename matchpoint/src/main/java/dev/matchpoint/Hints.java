@@ -26,7 +26,7 @@ public final class Hints {
 
 	/** About one of the choices of a setting, a twist, or a map. Null for nothing. */
 	public static String value(Object value) {
-		return value instanceof Settings.Goal goal ? Mode.of(goal).line() : VALUES.get(value);
+		return value instanceof Settings.Goal goal ? Mode.of(goal).line() : VALUES.get(value instanceof Place place ? place.map() : value);
 	}
 
 	/** About one of the owner's powers or pranks. Null for nothing. */

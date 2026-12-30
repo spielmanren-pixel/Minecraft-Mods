@@ -84,6 +84,7 @@ final class Typed {
 		word(Kind.PLAY, "bet", "?player", true, "Guess who wins.", (g, p, t) -> g.bet(p, t));
 		word(Kind.PLAY, "mode", "name...", false, "Pick a game, like Bed Wars.", (g, p, t) -> g.menus.pickMode(p, t));
 		word(Kind.PLAY, "preset", "?name...", false, "Load a preset.", (g, p, t) -> g.menus.presetCommand(p, t));
+		word(Kind.PLAY, "map", "?name...", false, "Save what you built as a map, or pick a map by its name.", (g, p, t) -> g.menus.mapCommand(p, t));
 		word(Kind.PLAY, "savepreset", "?name...", false, "Save your settings as a preset.", (g, p, t) -> g.menus.saveCommand(p, t));
 		word(Kind.PLAY, "bots", "?number...", false, "Play with bots, like /mp bots 5 hard.", (g, p, t) -> g.menus.botsCommand(p, t));
 		word(Kind.PLAY, "poll", null, false, "Let everyone vote on the next game.", (g, p, t) -> g.poll.start(p));
@@ -248,6 +249,10 @@ final class Typed {
 		switch (word) {
 			case "bet" -> game.contestants.values().forEach(c -> fits.put(c.name, c.id.equals(player.getUUID()) ? "That's you" : ""));
 			case "go", "preset" -> game.presets.all().forEach(p -> fits.put(p.name, p.look().summary()));
+			case "map" -> {
+				game.ownMaps.all().forEach(m -> fits.put(m.name, "By " + m.byName));
+				for (ArenaMap m : ArenaMap.choices()) fits.put(m.label, m.style());
+			}
 			case "mode" -> Mode.ALL.forEach(m -> fits.put(m.label(), m.line()));
 			case "watch" -> {
 				for (ServerPlayer p : here) if (p != player && !p.isSpectator()) fits.put(p.getPlainTextName(), Game.hearts(p.getHealth()));

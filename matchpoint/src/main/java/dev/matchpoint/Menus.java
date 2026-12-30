@@ -193,6 +193,7 @@ public class Menus {
 		previewing.remove(player.getUUID());
 		invited.remove(player.getUUID());
 		sentPresets.remove(player.getUUID());
+		sentMaps.remove(player.getUUID());
 		requests.remove(player.getUUID());
 		hub.forget(player);
 		every.forget(player);
@@ -381,7 +382,9 @@ public class Menus {
 	// Presets
 
 	/** Which version of the list everyone's panel has. */
-	private final Map<UUID, Integer> sentPresets = new HashMap<>();
+	private final Map<UUID, Integer> sentPresets = new HashMap<>(), sentMaps = new HashMap<>();
+	/** The map whose picture someone's panel asked for. */
+	private OwnMaps.Own pictured;
 	/** Loadouts that came with a preset, which the owner's panel doesn't have yet. */
 	private List<Loadout> brought;
 	private String copied;
@@ -392,6 +395,17 @@ public class Menus {
 		if (sentPresets.getOrDefault(player.getUUID(), 0) != presets.version()) {
 			sentPresets.put(player.getUUID(), presets.version());
 			state.presets = presets.shown(player, game.mayControl(player));
+		}
+		OwnMaps maps = game.ownMaps;
+		if (sentMaps.getOrDefault(player.getUUID(), 0) != maps.version()) {
+			sentMaps.put(player.getUUID(), maps.version());
+			state.maps = maps.shown(player, game.mayControl(player));
+		}
+		state.mapGone = game.mayControl(player) ? maps.gone() : "";
+		if (pictured != null) {
+			state.pictureOf = pictured.name + ":" + pictured.version;
+			state.picture = OwnMaps.text(pictured);
+			pictured = null;
 		}
 		state.tour = tourAsked.contains(player.getUUID());
 		if (shared == null) return;
@@ -519,6 +533,106 @@ public class Menus {
 			default -> {
 			}
 		}
+		return null;
+	}
+
+	// Maps people build themselves
+
+	/** What a panel does with them. */
+	void onMap(ServerPlayer player, String data) {
+		JsonObject json;
+		try {
+			json = Settings.GSON.fromJson(data, JsonObject.class);
+		} catch (JsonParseException e) {
+			return;
+		}
+		if (json == null) return;
+		String what = word(json, "do"), name = word(json, "name"), to = word(json, "to");
+		int size = word(json, "size").matches("[0-9]{1,3}") ? Integer.parseInt(word(json, "size")) : OwnMaps.USUAL;
+		// Anyone who sees a vote sees the pictures in it.
+		if (what.equals("picture")) {
+			pictured = game.ownMaps.find(name);
+			if (pictured != null) game.sendState(player);
+			pictured = null;
+			return;
+		}
+		String problem = map(player, what, name, to, size);
+		if (problem != null) Mark.tell(player, Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+		if (!what.equals("edge")) game.sendState(player);
+	}
+
+	/** Does something with one of them. Gives back what went wrong, or null. */
+	String map(ServerPlayer player, String what, String name, String to, int size) {
+		if (shared == null || !mayOpen(player)) return "The owner hasn't given you the menu yet.";
+		if (!mayChange(player)) return ONLY_START;
+		OwnMaps maps = game.ownMaps;
+		boolean owner = game.mayControl(player);
+		switch (what) {
+			case "edge" -> {
+				maps.edge(player, size);
+				return null;
+			}
+			case "save" -> {
+				if (game.phase().running() || game.journal().isActive()) return "There's a game on. Save your map after it.";
+				String called = OwnMaps.clean(name).isEmpty() ? maps.suggest() : OwnMaps.clean(name), problem = maps.save(player, size, called);
+				if (problem != null) return problem;
+				change(player, s -> s.place(Place.of(maps.find(called))));
+				Mark.tell(player, Component.literal("Saved " + called + ". ").withStyle(ChatFormatting.GREEN).append(mayStart(player) ? owner ? run("[Play on it]", "/mp go") : button("[Play on it]", "start", null) : Component.empty()));
+				return null;
+			}
+			case "back" -> {
+				if (owner) maps.bringBack();
+				return null;
+			}
+			default -> {
+			}
+		}
+		OwnMaps.Own map = maps.find(name);
+		if (map == null) return "That map was deleted.";
+		if (what.equals("use")) {
+			change(player, s -> s.place(Place.of(map)));
+			return null;
+		}
+		if (!owner && !map.by.equals(player.getUUID())) return "Only the owner or whoever built it can change it.";
+		boolean chosen = settingsOf(player).ownMap.equals(map.name);
+		if (what.equals("rename")) {
+			String problem = maps.rename(map, to);
+			if (problem != null) return problem;
+			if (chosen) change(player, s -> s.place(Place.of(map)));
+		} else if (what.equals("delete")) {
+			maps.delete(map);
+			if (chosen) change(player, s -> s.place(Place.of(ArenaMap.RANDOM)));
+		}
+		return null;
+	}
+
+	/** Without the mod: what a new map is called and how big it is. */
+	void newMap(ServerPlayer player, int size) {
+		show(player, "Save a new map", List.of(text("Stand in the middle of what you built.", ChatFormatting.WHITE)),
+			List.of(new Input("name", new TextInput(WIDTH, Component.literal("Name"), true, game.ownMaps.suggest(), OwnMaps.LONGEST_NAME, Optional.empty())),
+				new Input("size", new NumberRangeInput(WIDTH, Component.literal("Blocks to each side"), "options.generic_value", new NumberRangeInput.RangeInfo(OwnMaps.SMALLEST, OwnMaps.LARGEST, Optional.of((float) size), Optional.of(1f))))),
+			List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, "map:save"), action(Component.literal("Show the edge"), null, BUTTON, "map:edge")), action("Back", null, "main"));
+	}
+
+	void renameMap(ServerPlayer player, String name) {
+		show(player, "Rename " + name, List.of(), List.of(new Input("name", new TextInput(WIDTH, Component.literal("Name"), true, name, OwnMaps.LONGEST_NAME, Optional.empty()))),
+			List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, "map:rename:" + name)), action("Back", null, "main"));
+	}
+
+	/** For /mp map. */
+	String mapCommand(ServerPlayer player, String text) {
+		begin(player);
+		if (shared == null || !mayChange(player)) return ONLY_START;
+		if (text.isBlank()) {
+			newMap(player, OwnMaps.USUAL);
+			return null;
+		}
+		OwnMaps.Own map = game.ownMaps.named(text);
+		ArenaMap built = java.util.Arrays.stream(ArenaMap.choices()).filter(m -> m.label.toLowerCase(java.util.Locale.ROOT).startsWith(text.strip().toLowerCase(java.util.Locale.ROOT))).findFirst().orElse(null);
+		if (map == null && built == null) return "There's no map called " + text + ".";
+		Place place = map != null ? Place.of(map) : Place.of(built);
+		change(player, s -> s.place(place));
+		player.sendSystemMessage(Component.literal(place.label() + " it is. ").withStyle(ChatFormatting.GREEN).append(mayStart(player) ? game.mayControl(player) ? run("[Go!]", "/mp go") : button("[Go!]", "start", null) : Component.empty()));
 		return null;
 	}
 
@@ -796,6 +910,20 @@ public class Menus {
 				String problem = parts.length < 2 ? null : preset(player, parts[1], parts.length > 2 ? parts[2] : "", data.getStringOr("name", ""), "", "");
 				if (problem == null && parts.length > 1 && parts[1].equals("save")) hub.saved(player);
 				else main(player, problem);
+			}
+			case "map" -> {
+				String what = parts.length > 1 ? parts[1] : "";
+				int size = (int) data.getFloatOr("size", OwnMaps.USUAL);
+				if (what.equals("edge")) {
+					close(player);
+					map(player, "edge", "", "", size);
+					player.sendSystemMessage(button("[Save this map]", "map:new:" + size, null));
+				} else if (what.equals("new")) newMap(player, parts.length > 2 ? number(parts[2]) : size);
+				else {
+					close(player);
+					String problem = what.equals("save") ? map(player, "save", data.getStringOr("name", ""), "", size) : what.equals("rename") && parts.length > 2 ? map(player, "rename", parts[2], data.getStringOr("name", ""), 0) : null;
+					if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+				}
 			}
 			case "resettab", "sureresettab" -> {
 				int p = parts.length > 1 ? number(parts[1]) : -1;

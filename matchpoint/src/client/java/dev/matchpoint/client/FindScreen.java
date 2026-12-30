@@ -101,10 +101,14 @@ final class FindScreen extends Sheet {
 				panel.openPage(MatchpointScreen.GAME);
 			})));
 			for (Mode m : Mode.ALL) all.add(new Entry(m.label(), "Game", m.icon(), s.goal == m.goal() ? "Chosen" : "", m.line(), m.line(), false, () -> back(() -> panel.choose(m))));
+			for (dev.matchpoint.OwnMaps.Shown m : MatchpointClient.maps) all.add(new Entry(m.name, "Map", "filled_map", s.map == ArenaMap.OWN && s.ownMap.equals(m.name) ? "Chosen" : "", m.by, null, true, () -> {
+				s().place(new dev.matchpoint.Place(ArenaMap.OWN, m.name));
+				panel.changedElsewhere();
+			}));
 			for (ArenaMap m : ArenaMap.values()) {
 				if (!ArenaMap.BUILT.contains(m) && m != ArenaMap.RANDOM && m != ArenaMap.VOTE && m != ArenaMap.MY_WORLD) continue;
 				all.add(new Entry(m.label, "Map", Icons.map(m), s.map == m ? "Chosen" : "", m.style() + " " + m.description, dev.matchpoint.Hints.value(m), true, () -> {
-					s().map = m;
+					s().place(new dev.matchpoint.Place(m, ""));
 					panel.changedElsewhere();
 				}));
 			}

@@ -63,7 +63,7 @@ final class Sketch {
 
 	// Blocks
 
-	private static long key(int x, int y, int z) {
+	static long key(int x, int y, int z) {
 		return (long) (x + 512) << 40 | (long) (z + 512) << 20 | y + 512;
 	}
 
@@ -78,6 +78,10 @@ final class Sketch {
 
 	void clear(int x, int y, int z) {
 		plan.remove(key(x, y, z));
+	}
+
+	Map<Long, String> all() {
+		return plan;
 	}
 
 	String get(int x, int y, int z) {

@@ -449,7 +449,48 @@ final class Hub {
 					back(p);
 				});
 			}
+			if (choice.values.contains(ArenaMap.VOTE)) {
+				List<OwnMaps.Own> mine = game.ownMaps.all();
+				for (int i = 0; choice.values.size() + i < 45 && i < mine.size(); i++) {
+					OwnMaps.Own map = mine.get(i);
+					boolean on = settings(p).place().equals(Place.of(map));
+					page.put(choice.values.size() + i, tabbed(Chest.picture("filled_map", Chest.text(map.name, on ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.hint("By " + map.byName), settings(p).ownOut.contains(map.name) ? List.of(Chest.text("Won't come up in votes", ChatFormatting.RED)) : List.of())), on), (right, shift) -> {
+						if (right) {
+							own(p, map, false);
+							return;
+						}
+						menus.map(p, "use", map.name, "", 0);
+						next(p, 2);
+						back(p);
+					});
+				}
+				if (may(p)) page.put(49, Chest.picture("crafting_table", Chest.text("Save a new map", ChatFormatting.GREEN), List.of()), () -> menus.newMap(p, OwnMaps.USUAL));
+			}
 			if (choice.values.contains(ArenaMap.VOTE)) page.put(53, Chest.picture("spyglass", Chest.text("Right-click a map to keep it out of votes", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
+			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> back(p));
+		});
+	}
+
+	/** What there is to do with a map somebody built. */
+	private void own(ServerPlayer p, OwnMaps.Own map, boolean sure) {
+		boolean mine = game.mayControl(p) || map.by.equals(p.getUUID());
+		Chest.open(p, map.name, page -> {
+			boolean out = settings(p).ownOut.contains(map.name);
+			page.put(4, Chest.shining(Chest.picture("filled_map", Chest.text(map.name, ChatFormatting.GOLD), List.of(Chest.text("By " + map.byName, ChatFormatting.GRAY)))), (Chest.Click) null);
+			page.put(20, Chest.picture(out ? "gray_dye" : "lime_dye", Chest.text(out ? "Won't come up in votes" : "Can come up in votes", ChatFormatting.AQUA), List.of()), () -> {
+				menus.change(p, c -> {
+					if (!c.ownOut.remove(map.name)) c.ownOut.add(map.name);
+				});
+				own(p, map, false);
+			});
+			if (mine) {
+				page.put(22, Chest.picture("name_tag", Chest.text("Rename", ChatFormatting.AQUA), List.of()), () -> menus.renameMap(p, map.name));
+				page.put(24, Chest.picture("lava_bucket", Chest.text(sure ? "Really delete it?" : "Delete", ChatFormatting.RED), sure ? List.of(hint("Click once more")) : List.of()), () -> {
+					if (sure) menus.map(p, "delete", map.name, "", 0);
+					if (sure) back(p);
+					else own(p, map, true);
+				});
+			}
 			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> back(p));
 		});
 	}
@@ -473,6 +514,9 @@ final class Hub {
 				game(p);
 			}));
 			for (Mode mode : Mode.ALL) hits.add(new Hit(Finder.place(mode.label(), "game " + mode.line(), words), card(p, mode), (right, shift) -> choose(p, mode)));
+			for (OwnMaps.Own map : game.ownMaps.all()) hits.add(new Hit(Finder.place(map.name, "map " + map.byName, words), tabbed(Chest.picture("filled_map", Chest.text(map.name, ChatFormatting.AQUA), List.of(Chest.text("Map", ChatFormatting.DARK_GRAY))), s.place().equals(Place.of(map))), (right, shift) -> {
+				if (may(p)) menus.map(p, "use", map.name, "", 0);
+			}));
 			for (ArenaMap map : ArenaMap.BUILT) hits.add(new Hit(Finder.place(map.label, "map " + map.style() + " " + map.description, words), tabbed(Chest.picture(Icons.map(map), Chest.text(map.label, s.map == map ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.text("Map", ChatFormatting.DARK_GRAY), Chest.hint(Hints.value(map)))), s.map == map), (right, shift) -> {
 				if (may(p)) menus.change(p, c -> c.map = map);
 			}));

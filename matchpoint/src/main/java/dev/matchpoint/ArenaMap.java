@@ -29,6 +29,8 @@ public enum ArenaMap implements Settings.Named {
 	CANDY_ISLAND("Candy Island", "A gingerbread castle and bouncy jelly.", 0.78),
 	VOTE("Players vote", "Everyone votes on a few maps.", 0),
 	RANDOM("Random map", "A new one every round.", 0),
+	/** One that somebody built. Which one is in the settings. */
+	OWN("Your own map", "Built by one of you.", 0.7),
 
 	// Places that belong to a goal. They aren't in the list of maps.
 	STAGE("The stage", "Platforms in the sky with nothing below.", 0.55),
@@ -54,7 +56,7 @@ public enum ArenaMap implements Settings.Named {
 
 	/** What you can choose: everything but the places that belong to a goal. */
 	static ArenaMap[] choices() {
-		return java.util.Arrays.stream(values()).filter(m -> !m.special()).toArray(ArenaMap[]::new);
+		return java.util.Arrays.stream(values()).filter(m -> !m.special() && m != OWN).toArray(ArenaMap[]::new);
 	}
 
 	/** What a fight there is like, in two or three words. */
@@ -109,7 +111,7 @@ public enum ArenaMap implements Settings.Named {
 
 	/** Belongs to a goal, so it can't be chosen by itself. */
 	public boolean special() {
-		return ordinal() > RANDOM.ordinal();
+		return ordinal() > OWN.ordinal();
 	}
 
 	public final String label;

@@ -303,7 +303,8 @@ public final class Options {
 
 		@Override
 		public String value(Settings s) {
-			return name(get(s));
+			T now = get(s);
+			return now == ArenaMap.OWN ? s.ownMap : name(now);
 		}
 	}
 
@@ -522,8 +523,8 @@ public final class Options {
 		section("Where",
 			note("This game has its own arena.").when(s -> s.goal.arena != null),
 			choice("map", "Map", ArenaMap.choices()).list().when(s -> s.goal.arena == null),
-			choice("mapSize", "Map size", MapSize.values()).when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD),
-			new Number("mapRadius", s -> "Map radius", Unit.BLOCKS, null, 16, 100, 1).help("Bigger maps take longer to build.").when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.mapSize == MapSize.CUSTOM),
+			choice("mapSize", "Map size", MapSize.values()).when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.map != ArenaMap.OWN),
+			new Number("mapRadius", s -> "Map radius", Unit.BLOCKS, null, 16, 100, 1).help("Bigger maps take longer to build.").when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.map != ArenaMap.OWN && s.mapSize == MapSize.CUSTOM),
 			number("spacing", "Spacing", Unit.BLOCKS, null, 4, 60, 2).then(200, 10).then(500, 25).help("How far apart everyone starts.").when(s -> s.goal.arena == null && s.map == ArenaMap.MY_WORLD),
 			number("voteMaps", "Maps to vote on", Unit.PLAIN, null, 2, 10, 1).when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE),
 			number("voteSeconds", "Time to vote", Unit.SECONDS, null, 5, 60, 5).then(300, 15).when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE && !s.gathering())),

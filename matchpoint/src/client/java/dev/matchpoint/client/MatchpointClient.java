@@ -173,6 +173,23 @@ public class MatchpointClient implements ClientModInitializer {
 		send("preset", json.toString());
 	}
 
+	/** The maps people built themselves, as the server last told them. */
+	static List<dev.matchpoint.OwnMaps.Shown> maps = List.of();
+
+	/** Does something with one of those. The server knows what's chosen now before it hears this. */
+	static void map(String what, String name, String to, int size) {
+		if (!what.equals("edge") && !what.equals("picture")) {
+			saveSettings();
+			sync();
+		}
+		com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+		json.addProperty("do", what);
+		json.addProperty("name", name);
+		json.addProperty("to", to);
+		json.addProperty("size", "" + size);
+		send("map", json.toString());
+	}
+
 	/** The one these settings came from, or null. */
 	static dev.matchpoint.Presets.Shown presetNow() {
 		String id = settings().preset;
@@ -195,6 +212,12 @@ public class MatchpointClient implements ClientModInitializer {
 			}
 			if (!same && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
 		}
+		if (state.maps != null) {
+			maps = state.maps;
+			if (Minecraft.getInstance().gui.screen() instanceof MapScreen screen) screen.came();
+			else if (Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
+		}
+		if (state.picture != null && !state.picture.isEmpty()) Made.came(state.pictureOf, state.picture);
 		if (state.copied != null) Minecraft.getInstance().keyboardHandler.setClipboard(Setups.text(Settings.GSON.fromJson(state.copied, com.google.gson.JsonObject.class)));
 		if (state.tour && state.mayTour()) Minecraft.getInstance().gui.setScreen(MatchpointScreen.around());
 		// Someone else's world has a worldwide leaderboard: from now on the rounds hosted here count on it as well.

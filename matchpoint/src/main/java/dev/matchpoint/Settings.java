@@ -1148,6 +1148,10 @@ public class Settings {
 	/** Mix the teams again every round of a match. */
 	public boolean newTeams = false;
 	public ArenaMap map = ArenaMap.MY_WORLD;
+	/** The ones people built themselves that can't come up by themselves, by name. */
+	public Set<String> ownOut = new LinkedHashSet<>();
+	/** Which of the maps people built themselves, by its name, or nothing. */
+	public String ownMap = "";
 	public MapSize mapSize = MapSize.AUTO;
 	/** For {@link MapSize#CUSTOM}, from the middle to the wall. */
 	public int mapRadius = 40;
@@ -1448,6 +1452,21 @@ public class Settings {
 		return java.util.Arrays.stream(Settings.class.getFields()).filter(f -> !Modifier.isStatic(f.getModifiers())).toList();
 	}
 
+	/** Where a round with these settings is. */
+	public Place place() {
+		return new Place(map, map == ArenaMap.OWN ? ownMap : "");
+	}
+
+	public void place(Place place) {
+		map = place.map();
+		ownMap = place.own();
+	}
+
+	/** What the map is called. */
+	public String mapLabel() {
+		return map == ArenaMap.OWN ? ownMap : map.label;
+	}
+
 	/** The maps that can come up by themselves. When every single one was left out, they're all back. */
 	public List<ArenaMap> mapsIn() {
 		List<ArenaMap> in = ArenaMap.BUILT.stream().filter(m -> !mapsOut.contains(m)).toList();
@@ -1464,6 +1483,9 @@ public class Settings {
 		}
 		twists.removeIf(Objects::isNull);
 		mapsOut.removeIf(m -> !ArenaMap.BUILT.contains(m));
+		ownOut.removeIf(Objects::isNull);
+		ownMap = map == ArenaMap.OWN ? OwnMaps.clean(ownMap) : "";
+		if (map == ArenaMap.OWN && ownMap.isEmpty()) map = ArenaMap.MY_WORLD;
 		twistPower.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getKey().power == null);
 		twistPower.replaceAll((twist, power) -> Math.clamp(power, twist.power.min(), twist.power.max()));
 		items.removeIf(Objects::isNull);
@@ -1542,6 +1564,7 @@ public class Settings {
 		headshots = s.headshots;
 		reachMore = s.reachMore;
 		mapsOut.addAll(s.mapsOut);
+		ownOut.addAll(s.ownOut);
 		showWatchers = s.showWatchers;
 		gravestones = s.gravestones;
 		breakSnow = s.breakSnow;

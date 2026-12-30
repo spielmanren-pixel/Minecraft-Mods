@@ -243,7 +243,7 @@ public final class Stats {
 		// Bots have no numbers of their own, and beating them counts half. It also stays here: the world only ranks real games.
 		boolean bots = all.stream().anyMatch(c -> Bots.is(c.id));
 		if (all.isEmpty()) return;
-		String goal = game.settings.goal.name(), map = game.settings.map == ArenaMap.MY_WORLD || game.settings.goal.arena != null ? null : game.settings.map.name();
+		String goal = game.settings.goal.name(), map = game.settings.map == ArenaMap.MY_WORLD || game.settings.map == ArenaMap.OWN || game.settings.goal.arena != null ? null : game.settings.map.name();
 		int seconds = game.clock / 20;
 		List<Online.Played> played = new ArrayList<>();
 		for (Contestant c : all) {

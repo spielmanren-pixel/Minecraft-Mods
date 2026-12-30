@@ -1,8 +1,8 @@
 package dev.matchpoint.client;
 
-import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Mode;
 import dev.matchpoint.Phase;
+import dev.matchpoint.Place;
 import dev.matchpoint.Settings;
 import dev.matchpoint.State;
 import net.minecraft.client.Minecraft;
@@ -61,7 +61,7 @@ final class PauseCard extends Piece {
 	}
 
 	private static Object map(String name) {
-		for (ArenaMap map : ArenaMap.values()) if (map.name().equals(name) && Scenery.has(map)) return map;
-		return null;
+		Place place = Place.read(name);
+		return !name.isEmpty() && Scenery.has(place) ? place : null;
 	}
 }
