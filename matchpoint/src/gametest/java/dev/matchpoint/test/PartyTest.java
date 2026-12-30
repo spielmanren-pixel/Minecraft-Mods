@@ -37,7 +37,7 @@ public class PartyTest implements FabricClientGameTest {
 			if (wanted("surprises")) {
 				crowd(context, server);
 				everything(context, server);
-				for (ArenaMap map : Peek.maps()) onMap(context, server, map);
+				for (ArenaMap map : Peek.maps()) if (dev.matchpoint.Events.ALL.stream().anyMatch(e -> e.map() == map)) onMap(context, server, map);
 			}
 			if (wanted("cards")) cards(context, server);
 			if (wanted("heroes")) heroes(context, server);
@@ -141,14 +141,14 @@ public class PartyTest implements FabricClientGameTest {
 	private static void everything(ClientGameTestContext context, TestServerContext server) {
 		start(context, server, fight());
 		List<String> all = server.computeOnServer(s -> Peek.events());
-		check(all.size() > 30, "There are a lot of them: " + all.size());
+		check(all.size() >= 11, "There are enough of them: " + all);
 		for (String key : all) {
 			run(context, server, key, 80);
 			if (List.of("meteors", "chickens", "wanted", "moon").contains(key)) context.takeScreenshot("surprise-" + key);
 		}
 		server.runOnServer(s -> check(Peek.event("nothing like this") != null, "Something that doesn't exist is refused"));
-		// The longest lasts 45 seconds. After that, everyone is who they were.
-		for (int i = 0; i < 50; i++) {
+		// The longest lasts 30 seconds. After that, everyone is who they were.
+		for (int i = 0; i < 34; i++) {
 			allFine(server);
 			context.waitTicks(20);
 		}

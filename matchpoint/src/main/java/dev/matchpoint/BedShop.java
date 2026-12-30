@@ -66,6 +66,7 @@ final class BedShop extends ChestMenu {
 		}
 	}
 
+	private static final String FULL = "Purchase Failed! Your inventory is full!";
 	private static final Map<String, Good> GOODS = new LinkedHashMap<>();
 	/** What the first page shows until someone changes it. */
 	private static final List<String> FIRST = List.of("wool", "stone_sword", "chain", "pickaxe", "bow", "speed", "tnt", "planks", "iron_sword", "iron", "shears", "arrows", "invisibility", "water", "end_stone", "diamond_sword", "diamond", "axe", "fireball", "golden_apple", "pearl");
@@ -222,8 +223,6 @@ final class BedShop extends ChestMenu {
 			}));
 		}
 	}
-
-	private static final String FULL = "Purchase Failed! Your inventory is full!";
 
 	/** A number key puts it right there. Otherwise it goes where they like that kind of thing to be. */
 	private static void place(ServerPlayer p, ItemStack stack, int hotbar) {

@@ -49,6 +49,7 @@ jobs:
           - "owner"
           - "round stats"
           - "friends"
+          - "surprises"
     defaults:
       run:
         working-directory: matchpoint
