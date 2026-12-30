@@ -5,7 +5,6 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -13,6 +12,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -22,6 +22,8 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public final class Bot extends ServerPlayer {
 	private final MinecraftServer home;
+	/** Blocks fallen since it last stood on something. */
+	private double dropped;
 
 	Bot(MinecraftServer server, ServerLevel level, GameProfile profile) {
 		super(server, level, profile, ClientInformation.createDefault());
@@ -34,8 +36,8 @@ public final class Bot extends ServerPlayer {
 	}
 
 	/** Everything that's sent to it goes nowhere. */
-	static Connection nobody() {
-		Connection connection = new Connection(PacketFlow.SERVERBOUND) {
+	static net.minecraft.network.Connection nobody() {
+		net.minecraft.network.Connection connection = new net.minecraft.network.Connection(PacketFlow.SERVERBOUND) {
 			@Override
 			public void send(Packet<?> packet, ChannelFutureListener listener, boolean flush) {
 			}
@@ -51,18 +53,31 @@ public final class Bot extends ServerPlayer {
 			connection.resetPosition();
 			level().getChunkSource().move(this);
 		}
+		double from = getY();
 		super.tick();
 		doTick();
+		falls(from - getY());
 	}
 
-	/** Nobody else says where it goes, so the server works out everything about its moves, falls included. */
+	/** Falls hurt. A game that's played by someone tells the server about its falls, so here that's done by hand. */
+	private void falls(double down) {
+		if (isInWater() || onClimbable() || isSpectator() || isPassenger() || hasEffect(MobEffects.SLOW_FALLING) || hasEffect(MobEffects.LEVITATION) || Math.abs(down) > 12) {
+			dropped = 0;
+			return;
+		}
+		if (down > 0) dropped += down;
+		if (!onGround()) return;
+		if (dropped > 1) {
+			BlockPos at = BlockPos.containing(getX(), getY() - 0.3, getZ());
+			BlockState on = level().getBlockState(at);
+			on.getBlock().fallOn(level(), on, at, this, dropped);
+		}
+		dropped = 0;
+	}
+
+	/** Nobody else says where it goes, so the server works out all of its moves. */
 	public boolean isClientAuthoritative() {
 		return false;
-	}
-
-	@Override
-	protected void checkFallDamage(double y, boolean onGround, BlockState state, BlockPos pos) {
-		doCheckFallDamage(0, y, 0, onGround);
 	}
 
 	@Override

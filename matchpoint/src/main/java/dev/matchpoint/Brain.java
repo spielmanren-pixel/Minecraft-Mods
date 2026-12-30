@@ -863,9 +863,10 @@ final class Brain {
 		for (int i = 0; i < chest.getContainerSize(); i++) {
 			ItemStack s = chest.getItem(i);
 			if (!wants(s)) continue;
-			ItemStack taken = s.copy();
-			chest.setItem(i, ItemStack.EMPTY);
-			if (!bag().add(taken)) me.drop(taken, false);
+			// Whatever doesn't fit stays in the chest.
+			ItemStack rest = s.copy();
+			if (!bag().add(rest)) continue;
+			chest.setItem(i, rest);
 			return true;
 		}
 		block = null;

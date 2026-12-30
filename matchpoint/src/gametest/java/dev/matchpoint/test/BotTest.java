@@ -38,7 +38,10 @@ public class BotTest implements FabricClientGameTest {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
-			if (wanted("bots")) basics(context, server);
+			if (wanted("bots")) {
+				for (Class<?> type = ServerPlayer.class; type != Object.class; type = type.getSuperclass()) for (var m : type.getDeclaredMethods()) if (m.getName().matches("(?i).*(fall|authorit|knockb|control).*")) Matchpoint.LOGGER.info("KNOWN {} {}", type.getSimpleName(), m);
+				basics(context, server);
+			}
 			for (String part : parts) for (Goal goal : PARTS.get(part)) play(context, server, goal);
 		}
 	}
