@@ -41,13 +41,13 @@ final class Display {
 	/** The words are read this often, in seconds. In between, things only move. */
 	private static final double READS = 0.09;
 
-	private static final ScoreView SCORE = new ScoreView();
-	private static final BarView BARS = new BarView();
-	private static final TitleView TITLE = new TitleView();
-	private static final LineView LINE = new LineView();
-	private static final FeedView FEED = new FeedView();
-	private static final TabView TAB = new TabView();
-	private static final Cinema CINEMA = new Cinema();
+	static final ScoreView SCORE = new ScoreView();
+	static final BarView BARS = new BarView();
+	static final TitleView TITLE = new TitleView();
+	static final LineView LINE = new LineView();
+	static final FeedView FEED = new FeedView();
+	static final TabView TAB = new TabView();
+	static final Cinema CINEMA = new Cinema();
 
 	/** Something went wrong in here, so the game draws everything itself until it's started again. */
 	private static boolean broken;

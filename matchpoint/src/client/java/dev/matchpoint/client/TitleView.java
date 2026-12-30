@@ -55,6 +55,11 @@ final class TitleView {
 		return now - began < stays && (cut < 0 || now - cut < 0.15) || confetti != null && !confetti.over();
 	}
 
+	/** What it says, for the tests. */
+	String words() {
+		return title.getString() + "/" + subtitle.getString();
+	}
+
 	String kind() {
 		return kind;
 	}

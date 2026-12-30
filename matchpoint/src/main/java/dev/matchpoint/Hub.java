@@ -112,6 +112,7 @@ final class Hub {
 	// The first page
 
 	void open(ServerPlayer p) {
+		if (menus.mayStart(p)) game.looked();
 		if (step(p) == 0 && game.tours.needs(p) && menus.mayChange(p) && menus.mayStart(p)) {
 			around(p);
 			return;

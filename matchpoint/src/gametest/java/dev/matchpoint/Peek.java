@@ -203,6 +203,30 @@ public final class Peek {
 		return kind.cast(Matchpoint.game().play);
 	}
 
+	/** How many maps are drawn before they're needed, or on their way. */
+	public static int plans() {
+		return Matchpoint.game().plans.size();
+	}
+
+	/** Whether all of those are finished. */
+	public static boolean drawn() {
+		return Matchpoint.game().plans.finished();
+	}
+
+	/** The surprise map that comes next. */
+	public static ArenaMap ahead() {
+		return Matchpoint.game().ahead;
+	}
+
+	public static ArenaMap map() {
+		return Matchpoint.game().settings.map;
+	}
+
+	/** How much of the map stands, from 0 to 1. */
+	public static float built() {
+		return Matchpoint.game().builder == null ? Matchpoint.game().phase() == Phase.COUNTDOWN || Matchpoint.game().phase() == Phase.FIGHT ? 1 : 0 : Matchpoint.game().builder.progress();
+	}
+
 	public static net.minecraft.core.BlockPos center() {
 		return Matchpoint.game().center;
 	}

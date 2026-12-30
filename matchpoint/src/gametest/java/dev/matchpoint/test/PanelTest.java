@@ -250,7 +250,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Saturday"));
 		click(context, "Done");
 		context.waitTicks(25);
-		check(shows(context, "Saturday") && !shows(context, "Friday night"), "It can have another name");
+		check(shows(context, "Saturday") && !shows(context, "Friday night"), "It can have another name: " + labels(context));
 		use(context, new Settings());
 		click(context, "Paste one...");
 		context.waitTicks(3);

@@ -138,7 +138,7 @@ public class Game {
 	int clock;
 	private ResourceKey<Level> arena = Level.OVERWORLD;
 	BlockPos center = BlockPos.ZERO;
-	private MapBuilder builder;
+	MapBuilder builder;
 	/** Starting spots on a built map, or null when playing in the world itself. */
 	List<Vec3> starts;
 	/** Where people can stand on a built map, or null in someone's own world. */
@@ -343,6 +343,8 @@ public class Game {
 
 	public void onAction(ServerPlayer player, String action, String data) {
 		owner.claim(player);
+		// The panel asks how things are once a second while it's open.
+		if (action.equals("state") && (mayControl(player) || menus.mayStart(player))) looked();
 		// Everyone who watches a replay has their own camera.
 		if (action.equals("look")) {
 			String problem = replays.look(player, data);
@@ -669,9 +671,12 @@ public class Game {
 		List<ItemStack> kit = this.kit;
 		this.host = hostId;
 		chosenJson = chosen.toJson();
-		if (journal.isActive() && chosen.autoReset) {
+		if (keeps(chosen)) {
+			again(() -> begin(hostId, chosen, kit));
+		} else if (journal.isActive() && chosen.autoReset) {
 			reset(() -> begin(hostId, chosen, kit));
 		} else {
+			keeping = false;
 			begin(hostId, chosen, kit);
 		}
 	}
@@ -813,8 +818,8 @@ public class Game {
 		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
 		save();
 		if (night == null) {
-			arena = host.level().dimension();
-			center = host.blockPosition();
+			arena = keeping ? standing.where : host.level().dimension();
+			center = keeping ? standing.center : host.blockPosition();
 		} else center = night.anchor;
 		replays.roundStarted(match.round == 1, arena, center, settings.goal.label, match.round);
 		contestants.clear();
@@ -831,7 +836,8 @@ public class Game {
 		}
 		if (settings.map == ArenaMap.RANDOM) {
 			List<ArenaMap> choices = freshMaps(1);
-			settings.map = choices.get(server.overworld().getRandom().nextInt(choices.size()));
+			settings.map = ahead != null && choices.contains(ahead) ? ahead : choices.get(random().nextInt(choices.size()));
+			ahead = null;
 		}
 		if (settings.map == ArenaMap.VOTE) {
 			List<ArenaMap> choices = new ArrayList<>(freshMaps(settings.voteMaps));
@@ -911,6 +917,85 @@ public class Game {
 	/** Falling this far below the middle of the map counts as leaving it. */
 	int deathDepth = MapBuilder.DEATH_DEPTH;
 
+	// Ready before anyone needs it
+
+	/** Maps that are drawn already. */
+	final Blueprints plans = new Blueprints();
+	/** What a surprise map is going to be. */
+	ArenaMap ahead;
+	/** When someone who may start last had the menu open. */
+	private int lookedAt = -1000;
+
+	/** Someone who may start a game is looking at the menu, so the map in it could be needed any moment. */
+	void looked() {
+		lookedAt = server.getTickCount();
+	}
+
+	/** How many there will be in a round with these settings, once the bots have come or gone. */
+	private int expected(Settings next) {
+		if (bracket() != null) return bracket().upNext().size();
+		return Math.max(1, (int) bots.people().stream().filter(p -> !next.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).count() + bots.wanted(next));
+	}
+
+	/** What the map of a round with these settings depends on. Null when that's not known yet, or nothing has to be drawn. */
+	private Blueprints.Key planOf(Settings next, ArenaMap map) {
+		if (next.goal == Settings.Goal.RANDOM || next.goal.arena != null || !ArenaMap.BUILT.contains(map)) return null;
+		int players = expected(next);
+		Settings.MapSize size = next.mapSize == Settings.MapSize.AUTO ? Settings.MapSize.fitting(players) : next.mapSize;
+		return new Blueprints.Key(map, size == Settings.MapSize.CUSTOM ? next.mapRadius : size.radius, players, next.floors);
+	}
+
+	/** Draws whatever map comes next while there's time, once a second. */
+	private void drawAhead() {
+		if (night != null || phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.RESTORING) return;
+		if (phase == Phase.FIGHT) {
+			plans.clear();
+			return;
+		}
+		if (phase == Phase.GATHER) {
+			for (ArenaMap map : ballot().isEmpty() ? List.of(settings.map) : ballot) plans.want(new Blueprints.Key(map, mapRadius(), Math.max(1, contestants.size()), settings.floors));
+			return;
+		}
+		Settings next = nextRoundIn > 0 ? Settings.fromJson(chosenJson) : server.getTickCount() - lookedAt < 200 ? menus.startSettings() : null;
+		if (next == null || keeps(next)) return;
+		if (next.map == ArenaMap.RANDOM) {
+			List<ArenaMap> choices = freshMaps(next.mapsIn(), 1);
+			if (ahead == null || !choices.contains(ahead)) ahead = choices.get(random().nextInt(choices.size()));
+		}
+		Blueprints.Key plan = planOf(next, next.map == ArenaMap.RANDOM ? ahead : next.map);
+		if (plan != null) plans.want(plan);
+	}
+
+	/** A map that's still there after a round, and everything that has to be the same to play on it again. */
+	private record Standing(Blueprints.Key plan, ResourceKey<Level> where, BlockPos center, List<Vec3> starts, Ground ground, Sketch scenery) {
+	}
+
+	private Standing standing;
+	/** The next round is on the map that stands there already. */
+	private boolean keeping;
+
+	/** Whether a round with these settings can simply use the map from the last one. */
+	private boolean keeps(Settings next) {
+		return standing != null && journal.marked() && night == null && !(next.usesItems() && next.gathering()) && standing.plan.equals(planOf(next, next.map));
+	}
+
+	/** Makes the map as good as new and plays on it once more. */
+	private void again(Runnable then) {
+		rematchOpen = false;
+		forgetHighlight();
+		if (phase.running()) endRound();
+		tidyIn = 0;
+		owner.trolls.undo(null);
+		hud.clear();
+		contestants.clear();
+		removeTeams();
+		board.hide();
+		if (worldBackup != null) loadWorldState(worldBackup);
+		journal.rewind(server);
+		keeping = true;
+		then.run();
+	}
+
 	/** How many would play if the round started now. */
 	long contestantsHere() {
 		if (bracket() != null) return bracket().upNext().size();
@@ -958,7 +1043,11 @@ public class Game {
 
 	/** Maps that can come up now. The ones that were played last stay out, as long as there's enough left to choose from. */
 	private List<ArenaMap> freshMaps(int atLeast) {
-		List<ArenaMap> in = settings.mapsIn(), fresh = new ArrayList<>(in);
+		return freshMaps(settings.mapsIn(), atLeast);
+	}
+
+	private List<ArenaMap> freshMaps(List<ArenaMap> in, int atLeast) {
+		List<ArenaMap> fresh = new ArrayList<>(in);
 		for (ArenaMap map : played) {
 			if (fresh.size() <= Math.max(Math.max(atLeast, 1), in.size() / 3)) break;
 			fresh.remove(map);
@@ -1757,17 +1846,41 @@ public class Game {
 		}
 		// It may have been voted for only just now.
 		if (settings.time == Settings.Time.FITS) setTime(look().time());
+		if (keeping) {
+			keeping = false;
+			if (standing.plan.equals(new Blueprints.Key(settings.map, mapRadius(), contestants.size(), settings.floors))) {
+				center = standing.center;
+				starts = standing.starts;
+				ground = standing.ground;
+				scenery = standing.scenery;
+				still(true);
+				replays.arenaAt(center);
+				flown = true;
+				startCountdown();
+				return;
+			}
+			// Someone came or went in the very last moment, so it takes a new one after all.
+			match.round--;
+			UUID id = host;
+			List<ItemStack> items = kit;
+			reset(() -> begin(id, Settings.fromJson(chosenJson), items));
+			return;
+		}
 		bar.setName(Mark.bar("Building the map", ""));
-		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null);
+		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null, plans);
+		flown = false;
 		air.begin(arenaLevel(), builder.center, mapRadius(), look());
 		still(true);
 		setPhase(Phase.BUILDING);
 		tellVote();
 	}
 
+	/** Everyone has seen this map from above already, and it's on their screen. */
+	private boolean flown;
+
 	/** Looks at the map from above until it's there and drawn. On the island everyone keeps running around until it's built. */
 	private void fly(Vec3 middle, Sketch map) {
-		if (flyover != null || Flyover.off || !settings.flyover) return;
+		if (flyover != null || flown || Flyover.off || !settings.flyover) return;
 		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, random().nextDouble() * Math.TAU);
 		title(Mark.on(Component.literal(settings.map.label).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.PLACE), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE), 50);
 	}
@@ -1794,6 +1907,11 @@ public class Game {
 		ground = builder.ground();
 		scenery = builder.sketch();
 		if (play instanceof BedWars war) war.built(builder.blocks());
+		standing = null;
+		if (night == null && ArenaMap.BUILT.contains(settings.map)) {
+			standing = new Standing(new Blueprints.Key(settings.map, builder.radius, builder.players, settings.floors), arena, center, starts, ground, scenery);
+			journal.mark(arenaLevel(), builder.blocks());
+		}
 		builder = null;
 		startCountdown();
 	}
@@ -3573,7 +3691,9 @@ public class Game {
 		perks.settle();
 		UUID id = host;
 		List<ItemStack> items = kit;
-		reset(() -> begin(id, Settings.fromJson(chosenJson), items));
+		Settings next = Settings.fromJson(chosenJson);
+		if (keeps(next)) again(() -> begin(id, next, items));
+		else reset(() -> begin(id, Settings.fromJson(chosenJson), items));
 	}
 
 	/** Ends the round early, without a winner. */
@@ -5649,6 +5769,7 @@ public class Game {
 		tours.tick();
 		poll.tick();
 		wheel.tick();
+		if (server.getTickCount() % 20 == 7) drawAhead();
 		if (!cameAt.isEmpty()) tickOldVersions();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
@@ -5748,6 +5869,8 @@ public class Game {
 		forgetHighlight();
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
 		night = null;
+		standing = null;
+		keeping = false;
 		if (phase.running() && phase != Phase.LOBBY) endRound();
 		tidyIn = 0;
 		broadcast(Component.literal("Resetting the world...").withStyle(ChatFormatting.GRAY));
@@ -5764,6 +5887,8 @@ public class Game {
 	private void keepChanges() {
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
 		night = null;
+		standing = null;
+		keeping = false;
 		if (phase.running() && phase != Phase.LOBBY) endRound();
 		journal.forget();
 		putPlayersAndRulesBack();

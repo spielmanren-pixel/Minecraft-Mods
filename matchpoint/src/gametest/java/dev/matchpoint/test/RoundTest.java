@@ -98,7 +98,7 @@ public class RoundTest implements FabricClientGameTest {
 		click(context, "Reset");
 		context.waitTicks(3);
 		context.takeScreenshot("reset-question");
-		context.clickScreenButton("Reset world");
+		click(context, "Reset world");
 		waitFor(server, Phase.IDLE, 100);
 	}
 

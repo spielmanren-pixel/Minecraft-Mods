@@ -59,6 +59,11 @@ final class FeedView {
 		}
 	}
 
+	/** What it says, for the tests. */
+	String words() {
+		return kills.stream().map(k -> k.killer.isEmpty() ? note(k) : k.killer + ">" + k.victim).toList().toString();
+	}
+
 	boolean visible() {
 		return !kills.isEmpty() || Motion.now() - hit < 0.5;
 	}

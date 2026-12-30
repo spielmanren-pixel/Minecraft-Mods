@@ -56,6 +56,11 @@ final class LineView {
 		return text.replaceAll("[0-9]", "");
 	}
 
+	/** What it says, for the tests. */
+	String words() {
+		return pills.stream().map(p -> p.said).toList().toString();
+	}
+
 	boolean visible() {
 		return on || here.at() > 0.01f;
 	}

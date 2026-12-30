@@ -166,6 +166,24 @@ public final class TestWorld {
 		return false;
 	}
 
+	/** Everything on the screen that has words, for when something isn't there. */
+	static String labels(ClientGameTestContext context) {
+		return context.computeOnClient(c -> {
+			if (c.gui.screen() == null) return "no screen";
+			List<String> all = new java.util.ArrayList<>();
+			all.add(c.gui.screen().getClass().getSimpleName());
+			gather(c.gui.screen(), all);
+			return String.join(" | ", all);
+		});
+	}
+
+	private static void gather(ContainerEventHandler parent, List<String> all) {
+		for (GuiEventListener child : parent.children()) {
+			if (child instanceof AbstractWidget widget && !widget.getMessage().getString().isBlank()) all.add(widget.getMessage().getString());
+			if (child instanceof ContainerEventHandler inner) gather(inner, all);
+		}
+	}
+
 	static AbstractWidget find(ContainerEventHandler parent, String label) {
 		for (GuiEventListener child : parent.children()) {
 			// A tab with changed settings carries a dot after its name.

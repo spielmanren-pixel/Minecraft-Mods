@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [round, match, panel, newmenus, friends, owner, stats, summary, speed, tour, replays, highlight, night, feel, modes, bedwars, bots, fly]
+        tests: [round, match, panel, stats, speed, quick, display, fly, night, bedwars, modes, bots]
     defaults:
       run:
         working-directory: matchpoint

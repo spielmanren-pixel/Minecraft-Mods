@@ -71,6 +71,11 @@ public class WorldJournal {
 	private final Set<UUID> away = new HashSet<>();
 	/** Leftovers in unloaded chunks, removed whenever they load. Outlives the round. */
 	private final Set<UUID> purge = new HashSet<>();
+	/** What was there when a map was finished, for every block that changed since, and what else belongs to that moment. */
+	private record Marked(ServerLevel level, Long2ObjectOpenHashMap<BlockState> blocks, long[] contents, Set<UUID> there) {
+	}
+
+	private Marked marked;
 	private boolean active;
 	private boolean applying;
 	private Restore restore;
@@ -97,6 +102,7 @@ public class WorldJournal {
 
 	public void begin(MinecraftServer server) {
 		if (active) return;
+		marked = null;
 		dims.clear();
 		originals.clear();
 		originalIds.clear();
@@ -114,6 +120,7 @@ public class WorldJournal {
 	/** Stops recording and forgets everything, keeping the world as it is now. */
 	public void forget() {
 		active = false;
+		marked = null;
 		restore = null;
 		dims.clear();
 		originals.clear();
@@ -124,6 +131,7 @@ public class WorldJournal {
 
 	public void recordBlock(ServerLevel level, BlockPos pos, BlockState old) {
 		dim(level.dimension()).blocks.putIfAbsent(pos.asLong(), old);
+		if (marked != null && marked.level == level) marked.blocks.putIfAbsent(pos.asLong(), old);
 	}
 
 	public void onChunkLoad(ServerLevel level, LevelChunk chunk) {
@@ -231,6 +239,59 @@ public class WorldJournal {
 
 	// Restoring
 
+	/** From here on it also knows how to get back to how a map is right now. @param map everything that's part of it */
+	void mark(ServerLevel level, long[] map) {
+		if (!active) return;
+		long[] contents = java.util.Arrays.stream(map).filter(pos -> level.getBlockState(BlockPos.of(pos)).hasBlockEntity()).toArray();
+		marked = new Marked(level, new Long2ObjectOpenHashMap<>(), contents, new HashSet<>(spawned));
+	}
+
+	/** Whether there's such a moment to go back to. */
+	boolean marked() {
+		return active && marked != null && restore == null;
+	}
+
+	/** How many blocks that would be. */
+	int since() {
+		return marked == null ? 0 : marked.blocks.size();
+	}
+
+	/**
+	 * Back to the moment a map was finished. That's only what people did to it, so it takes a blink where putting all
+	 * of the world back and building the same map again takes seconds. The start of it all can still be put back later.
+	 */
+	void rewind(MinecraftServer server) {
+		if (!marked()) return;
+		boolean frozen = server.tickRateManager().isFrozen();
+		server.tickRateManager().setFrozen(true);
+		applying = true;
+		try {
+			for (Entity entity : com.google.common.collect.Lists.newArrayList(marked.level.getAllEntities())) {
+				if (!(entity instanceof ServerPlayer) && spawned.contains(entity.getUUID()) && !marked.there.contains(entity.getUUID())) {
+					entity.discard();
+					spawned.remove(entity.getUUID());
+				}
+			}
+			long[] positions = marked.blocks.keySet().toLongArray();
+			LongArrays.quickSort(positions, (a, b) -> Integer.compare(BlockPos.getY(b), BlockPos.getY(a)));
+			for (long pos : positions) marked.level.setBlock(BlockPos.of(pos), marked.blocks.get(pos), RESTORE_FLAGS);
+			// Nothing anyone put into a chest or a barrel of the map stays in there.
+			for (long at : marked.contents) {
+				BlockPos pos = BlockPos.of(at);
+				BlockState state = marked.level.getBlockState(pos);
+				if (!(state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock block)) continue;
+				marked.level.removeBlockEntity(pos);
+				BlockEntity fresh = block.newBlockEntity(pos, state);
+				if (fresh != null) marked.level.setBlockEntity(fresh);
+				marked.level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+			}
+			marked.blocks.clear();
+		} finally {
+			applying = false;
+			server.tickRateManager().setFrozen(frozen);
+		}
+	}
+
 	private static final class Restore {
 		final Deque<Work> work = new ArrayDeque<>();
 		boolean keepRecording;
@@ -298,6 +359,7 @@ public class WorldJournal {
 	 * @param keepRecording carry on recording against the same starting point afterwards
 	 */
 	public void startRestore(MinecraftServer server, boolean keepRecording, Runnable whenDone) {
+		marked = null;
 		restore = new Restore();
 		restore.keepRecording = keepRecording;
 		restore.whenDone = whenDone;

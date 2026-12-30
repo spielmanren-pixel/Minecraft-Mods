@@ -52,6 +52,11 @@ final class BarView {
 		return Look.mix(one.from, one.to, Motion.smooth(Motion.since(one.turned, 0.4)));
 	}
 
+	/** What they say, for the tests. */
+	String words() {
+		return all.values().stream().filter(o -> !o.gone).map(o -> o.bar.text.getString() + " " + o.bar.side).toList().toString();
+	}
+
 	boolean visible() {
 		return !all.isEmpty();
 	}
