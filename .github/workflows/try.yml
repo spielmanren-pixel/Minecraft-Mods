@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [modes, heroes, soak1, replays]
+        tests: [modes, heroes, soak1, replays, botparty, surprises]
     defaults:
       run:
         working-directory: matchpoint
