@@ -31,6 +31,7 @@ The smoothening update. Hardly anything new to play, and nearly everything feels
 - **Without the mod too.** Pages grow out of the click you made, big words move, and every setting is one click in pictures. **You > My settings > Moving menus** turns the motion off.
 - **Maps are ready when you are.** They're drawn before you press Go!, and the same map again starts right away.
 - **A real button in the Esc menu**, with a picture and how the game is going.
+- **Let friends in**: one click on the Players page opens your world to LAN.
 - **What you wear comes back.** Armor and what you held in your other hand used to be gone after a game. That's fixed, and so is what was on your crafting squares.
 - **Tested harder**: random games full of bots, one after another, with a check of every block, chest and pocket after each.
 
@@ -207,6 +208,7 @@ A loadout is a full set of items to fight with, so nobody has to gather. Give ev
 
 ## Playing with friends
 
+- **Let friends in**: when you're alone in your world, this button on the **Players** page opens it to LAN. Anyone in the same network finds it under **Multiplayer**.
 - **What to play**: everyone can say what they'd like, and it shows as a heart on that game in your menu. Or click **Let everyone vote**, and the winner starts by itself.
 - **Bets**: `/bet` shows everyone's chances. Being right about someone unlikely earns the most points. Bets never cost anything.
 - **Summaries** after every round and match: the podium, everyone's numbers, awards and rivalries. You choose what's on them. `/mp summary copy` copies one for the group chat.
