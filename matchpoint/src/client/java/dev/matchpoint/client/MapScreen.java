@@ -230,7 +230,7 @@ final class MapScreen extends Stage {
 		private boolean onTick;
 
 		Card(ArenaMap map, int width, int height) {
-			super(width, height, Component.literal(map.label + ". " + map.description));
+			super(width, height, Component.literal(map.label));
 			this.map = map;
 			dark = Motion.kept("map " + map, 0.2);
 		}
@@ -319,7 +319,7 @@ final class MapScreen extends Stage {
 		private double voted = -10;
 
 		VoteCard(ArenaMap map, int index, int width, int height, int under) {
-			super(width, height, Component.literal(map.label + ". " + map.description));
+			super(width, height, Component.literal(map.label));
 			this.under = under;
 			this.map = map;
 			this.index = index;

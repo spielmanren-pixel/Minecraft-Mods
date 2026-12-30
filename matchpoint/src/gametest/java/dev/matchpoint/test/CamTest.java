@@ -86,6 +86,11 @@ public class CamTest implements FabricClientGameTest {
 		}
 	}
 
+	private static void reset(TestServerContext server) {
+		action(server, "reset", null);
+		waitFor(server, Phase.IDLE, 2400);
+	}
+
 	/** One of the bots gets the player who sits here. */
 	private static void downed(ClientGameTestContext context, TestServerContext server) {
 		waitFor(server, Phase.FIGHT, 2400);
