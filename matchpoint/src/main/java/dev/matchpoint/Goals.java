@@ -753,6 +753,8 @@ class Goals {
 			} finally {
 				summoning = false;
 			}
+			// Far away from everyone they'd disappear after a while, and the wave would beat itself.
+			monsters.forEach(Mob::setPersistenceRequired);
 			if (monsters.isEmpty()) {
 				wave--;
 				nextWave = game.clock + 40;
