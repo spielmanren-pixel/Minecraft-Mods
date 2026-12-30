@@ -166,7 +166,7 @@ Hover over anything for an explanation, and right-click a slider to type a numbe
 - **Round and match summaries**: the podium, everyone's numbers, awards (also silly ones), how the fight went over time, and rivalries. You choose what's on them, in which order. `/mp summary copy` puts it on your clipboard for the group chat.
 - **Play of the game**: the best moment of the round plays again for everyone, and one click saves it.
 - **Cheers and tomatoes**: whoever watches can cheer for someone, or throw a tomato that does nothing at all.
-- **Snowballs in the break**: between two rounds of a match, every swing throws a snowball. They only push a little.
+- **Snowballs in the break**: between two rounds of a match, everyone is back on the ground and every swing throws a snowball. They only push a little.
 - **Gravestones** with last words where someone went down.
 - **Rematch**: once everyone clicks **[Play again]**, the same game starts again.
 - **Teams** have names like the Red Rascals and the Blue Biscuits, and `/mp teamname` lets them choose their own. There's team chat with `/t`, fair teams, `/here` to show your team where you are, and `/ping` to mark what you see for them, through walls and with how far it is.

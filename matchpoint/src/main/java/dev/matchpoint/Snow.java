@@ -16,6 +16,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -31,14 +32,37 @@ final class Snow {
 	private final Game game;
 	/** Thrown, and not landed yet. */
 	private final Set<UUID> flying = new HashSet<>();
+	/** Who's in it already. */
+	private final Set<UUID> joined = new HashSet<>();
 	private final Map<UUID, Integer> last = new HashMap<>(), hits = new HashMap<>();
 
 	Snow(Game game) {
 		this.game = game;
 	}
 
+	/** Not in the small arenas, where the floor may be gone by now, or on islands over nothing. */
 	private boolean on() {
-		return game.settings.breakSnow && game.phase() == Phase.ENDED && game.isBetweenRounds() && !game.replaying();
+		return game.settings.breakSnow && game.settings.goal.arena == null && game.settings.goal != Settings.Goal.RISING && game.phase() == Phase.ENDED && game.isBetweenRounds() && !game.replaying();
+	}
+
+	/** Nothing hurts whoever is in it. */
+	boolean protects(ServerPlayer p) {
+		return on() && game.contestants.containsKey(p.getUUID());
+	}
+
+	/** Whoever was out is back on the ground for it, so it isn't only for the winner. */
+	void tick() {
+		if (!on() || game.breakLeft() % 5 != 0) return;
+		for (Contestant c : game.contestants.values()) {
+			ServerPlayer p = game.player(c);
+			if (p == null || !p.isAlive() || !joined.add(c.id)) continue;
+			if (p.isSpectator() && c.spot != null) {
+				p.setCamera(p);
+				game.moveTo(p, c.spot, c.yaw);
+				p.setGameMode(GameType.ADVENTURE);
+			}
+			game.flash(p, Component.literal("Snowball fight! Every swing throws one").withStyle(ChatFormatting.AQUA));
+		}
 	}
 
 	/** Someone swings their arm. At a block that means something else. */
@@ -70,7 +94,7 @@ final class Snow {
 
 	/** For the message about the break. */
 	String invites() {
-		return game.settings.breakSnow ? " Until then, every swing throws a snowball." : "";
+		return game.settings.breakSnow && game.settings.goal.arena == null && game.settings.goal != Settings.Goal.RISING ? " Until then, every swing throws a snowball." : "";
 	}
 
 	/** The break is over. Whoever hit the most is named, and all of it starts again next time. */
@@ -79,6 +103,7 @@ final class Snow {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(best.getKey());
 			if (p != null) game.broadcast(Component.literal(p.getPlainTextName() + " won the snowball fight, with " + best.getValue() + " hits.").withStyle(ChatFormatting.AQUA));
 		});
+		joined.clear();
 		flying.clear();
 		last.clear();
 		hits.clear();

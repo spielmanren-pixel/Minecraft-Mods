@@ -119,6 +119,7 @@ public class SummaryTest implements FabricClientGameTest {
 		Vec3 from = server.computeOnServer(s -> friend(s, "Friend1").position()), to = server.computeOnServer(s -> friend(s, "Friend2").position());
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			check(!a.isSpectator() && !b.isSpectator(), "Whoever was out is back on the ground for the snowball fight");
 			a.teleportTo(from.x, from.y + 25, from.z);
 			b.teleportTo(from.x + 4, from.y + 25, from.z);
 			a.setYRot(-90);

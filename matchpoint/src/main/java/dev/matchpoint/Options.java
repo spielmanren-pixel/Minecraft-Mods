@@ -696,7 +696,7 @@ public final class Options {
 			toggle("highlights", "Play of the game", "After a round, everyone sees its best moment again, in slow motion and from the best side. Sneak to skip it."),
 			toggle("rematch", "Rematch vote", "After a round, everyone gets a Play again button in chat. Once everyone who plays has clicked it, the same game starts again."),
 			toggle("cheers", "Cheers and tomatoes", "Whoever watches can cheer for someone or throw a tomato at them, with /cheer and /tomato. Neither does anything to them."),
-			toggle("breakSnow", "Snowballs in the break", "Between two rounds of a match, every swing throws a snowball. They don't hurt, and nobody needs to have any."),
+			toggle("breakSnow", "Snowballs in the break", "Between two rounds of a match, everyone is back on the ground, and every swing throws a snowball. They don't hurt, and nobody needs to have any."),
 			toggle("gravestones", "Gravestones", "A small stone with a few last words where someone went down, for a minute and a half."),
 			toggle("quietWatchers", "Watchers talk among themselves", "During a fight, what players who are out type only reaches others who are out or watching, so nobody gives away where someone hides.")),
 		house("After a round or a match",

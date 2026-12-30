@@ -3432,6 +3432,7 @@ public class Game {
 
 	private void tickBetweenRounds() {
 		perks.tickBreak();
+		snow.tick();
 		// Once everyone says they're ready, the break is cut short.
 		List<UUID> next = waitsFor().stream().filter(id -> server.getPlayerList().getPlayer(id) != null).toList();
 		long here = next.size();
@@ -3561,7 +3562,7 @@ public class Game {
 		if (phase == Phase.LOBBY || night != null && phase == Phase.BUILDING) return source.is(DamageTypes.GENERIC_KILL) || source.getDirectEntity() != null && source.getDirectEntity().getType() == EntityTypes.SNOWBALL;
 		if (phase == Phase.COUNTDOWN || phase == Phase.BUILDING || phase == Phase.RESTORING || paused) return !contestants.containsKey(victim.getUUID());
 		boolean byPlayer = source.getEntity() instanceof ServerPlayer attacker && attacker != victim;
-		if (phase == Phase.ENDED) return !byPlayer && !source.is(DamageTypes.FIREWORKS);
+		if (phase == Phase.ENDED) return !byPlayer && !source.is(DamageTypes.FIREWORKS) && (!snow.protects(victim) || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY));
 		if (pit.has(victim.getUUID())) return pit.mayHurt(victim, byPlayer ? (ServerPlayer) source.getEntity() : null);
 		// Fireworks that are only for show don't hurt. A crossbow full of them does.
 		if (source.is(DamageTypes.FIREWORKS) && source.getEntity() == null) return false;
