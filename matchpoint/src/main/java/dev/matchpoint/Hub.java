@@ -155,15 +155,9 @@ final class Hub {
 					Mode mode = shown.get(i);
 					page.put(PLACES[i], card(p, mode), () -> choose(p, mode));
 				}
-				if (Mode.GROUPS.get(tab) == Settings.Goal.Kind.PARTY) more(p, page, shown.size());
 			}
 			bottom(p, page, false);
 		});
-	}
-
-	/** Many games in a row. It stands after the party games. */
-	private void more(ServerPlayer p, Chest page, int at) {
-		page.put(PLACES[at], Chest.picture("cake", Chest.text("Game Night", ChatFormatting.AQUA), Chest.hint("Party games in a row, one winner")), () -> menus.click(p, "night"));
 	}
 
 	/** More or fewer bots with one click, right where a game is picked. */
@@ -316,12 +310,12 @@ final class Hub {
 		if (menus.previews(p)) page.put(at++, Chest.picture("spectral_arrow", Chest.text("Back to my own", ChatFormatting.GOLD), Chest.hint("This is what your friends see")), () -> menus.click(p, "back"));
 		at = go(p, page) ? 52 : 53;
 		boolean stop = menus.mayStop(p);
+		if (game.mayControl(p) && !busy && !game.replaying()) page.put(at--, control("oak_door", game.phase() == Phase.LOBBY ? "Close the lobby" : "Open the lobby", null), () -> act(p, "lobby"));
 		if (stop) {
 			if (game.phase().running() || game.isBetweenRounds()) page.put(at--, control("red_concrete", "Stop", null), () -> act(p, "stop"));
 			if (game.phase() == Phase.FIGHT) page.put(at--, control(game.isPaused() ? "lime_dye" : "gray_dye", game.isPaused() ? "Resume" : "Pause", null), () -> game.control(p, "pause"));
 			if (game.phase() == Phase.GATHER) page.put(at--, control("iron_sword", "Fight now", null), () -> act(p, "skip"));
-			if (game.phase() == Phase.LOBBY && game.canExtend()) page.put(at--, control("lime_dye", "Start now", "The game with the most players"), () -> act(p, "skip"));
-			if (game.canExtend()) page.put(at--, control("clock", game.phase() == Phase.LOBBY ? "More time" : "+1 minute", null), () -> game.control(p, "more"));
+			if (game.canExtend()) page.put(at--, control("clock", "+1 minute", null), () -> game.control(p, "more"));
 			if (game.canReset()) page.put(at--, control("tnt", "Reset", "Puts the world back"), () -> act(p, "reset"));
 		}
 		if (step(p) > 0) page.put(44, Chest.picture("feather", Chest.text("Skip", ChatFormatting.GRAY), List.of()), () -> {
@@ -337,7 +331,7 @@ final class Hub {
 
 	private void act(ServerPlayer p, String what) {
 		p.closeContainer();
-		menus.click(p, "control:" + what);
+		menus.click(p, what.equals("lobby") ? what : "control:" + what);
 	}
 
 	// One game

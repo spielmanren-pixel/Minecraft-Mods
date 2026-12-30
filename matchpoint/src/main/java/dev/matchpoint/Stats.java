@@ -29,7 +29,7 @@ public final class Stats {
 		public long first, seen;
 		/** What the worldwide leaderboard wants to know as well. It isn't shown anywhere. */
 		public int xp;
-		public int rounds, wins, matches, nights, kills, deaths, assists, finals, beds, scored, firsts, doubles, triples, close;
+		public int rounds, wins, matches, kills, deaths, assists, finals, beds, scored, firsts, doubles, triples, close;
 		/** Most kills in a row, furthest kill in blocks, wins in a row now and the most ever, wins without going down. */
 		public int streak, shot, row, bestRow, perfect;
 		/** The most hits in a row ever. */
@@ -114,7 +114,7 @@ public final class Stats {
 	/** Something to rank everyone by. */
 	public enum Sort {
 		WINS("Wins", "wins", l -> l.wins), RATE("Win rate", "rate", l -> l.rounds < 5 ? -1 : l.rate()), KILLS("Kills", "kills", l -> l.kills),
-		RATIO("Kills per death", "ratio", l -> l.rounds < 5 ? -1 : l.ratio()), STREAK("Best streak", "streak", l -> l.streak), BEDS("Beds broken", "beds", l -> l.beds), NIGHTS("Game nights", "nights", l -> l.nights),
+		RATIO("Kills per death", "ratio", l -> l.rounds < 5 ? -1 : l.ratio()), STREAK("Best streak", "streak", l -> l.streak), BEDS("Beds broken", "beds", l -> l.beds),
 		SHOT("Furthest kill", "shot", l -> l.shot), TIME("Time played", "seconds", l -> l.seconds);
 
 		public final String label, key;
@@ -332,18 +332,10 @@ public final class Stats {
 			Line l = line(c.id.toString(), c.name);
 			l.matches++;
 			l.xp += 60;
-			if (all.stream().noneMatch(o -> Bots.is(o.id))) game.online.extra(l.id, l.name, 60, false);
+			if (all.stream().noneMatch(o -> Bots.is(o.id))) game.online.extra(l.id, l.name, 60);
 			any = true;
 		}
 		if (any) save();
 	}
 
-	void night(Game game, String id, String name) {
-		if (Bots.is(java.util.UUID.fromString(id))) return;
-		Line l = line(id, name);
-		l.nights++;
-		l.xp += 150;
-		save();
-		if (game.bots.all().isEmpty()) game.online.extra(id, name, 150, true);
-	}
 }

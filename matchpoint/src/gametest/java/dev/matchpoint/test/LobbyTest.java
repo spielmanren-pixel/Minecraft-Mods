@@ -1,0 +1,358 @@
+package dev.matchpoint.test;
+
+import static dev.matchpoint.test.TestWorld.*;
+
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
+import dev.matchpoint.Phase;
+import dev.matchpoint.Settings;
+import java.util.List;
+import java.util.Map;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/** The lobby: arriving, everything there is to do in it, and going from there to a game and back. */
+public class LobbyTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!wanted("lobby") && !wanted("lobbygames")) return;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			BlockPos middle = server.computeOnServer(s -> {
+				Peek.lobbyWaits(true);
+				for (int i = 1; i <= 2; i++) join(s, "Friend" + i);
+				host(s).setGameMode(GameType.SURVIVAL);
+				host(s).getInventory().setItem(3, new ItemStack(Items.DIAMOND_PICKAXE));
+				friend(s, "Friend1").getInventory().setItem(0, new ItemStack(Items.EMERALD, 7));
+				return host(s).blockPosition();
+			});
+			context.waitTicks(20);
+			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 40));
+			server.runOnServer(s -> check(Peek.partyMapProblems().isEmpty(), "Every block in the arenas exists: " + Peek.partyMapProblems()));
+			if (wanted("lobby")) {
+				arrives(context, server);
+				climbs(context, server);
+				fights(context, server);
+				practices(context, server);
+				fields(context, server);
+				close(server);
+			}
+			if (wanted("lobbygames")) games(context, server);
+			server.runOnServer(s -> {
+				same(before, snapshot(s.overworld(), middle, 40), "Everything is put back after all of that");
+				check(host(s).getInventory().getItem(3).is(Items.DIAMOND_PICKAXE) && host(s).getInventory().getItem(0).isEmpty(), "And so are their things");
+				check(friend(s, "Friend1").getInventory().getItem(0).getCount() == 7, "Everyone's");
+				check(host(s).gameMode() == GameType.SURVIVAL && host(s).blockPosition().closerThan(middle, 3), "Where they were");
+			});
+			if (wanted("lobby")) byItself(context, server);
+		} finally {
+			Peek.lobbyWaits(true);
+		}
+	}
+
+	private static void open(TestServerContext server) {
+		long from = System.currentTimeMillis();
+		int at = server.computeOnServer(MinecraftServer::getTickCount);
+		action(server, "lobby", null);
+		waitFor(server, Phase.LOBBY, 1200);
+		int took = server.computeOnServer(s -> s.getTickCount() - at);
+		Matchpoint.LOGGER.info("LOBBY open after {} ticks, {} ms", took, System.currentTimeMillis() - from);
+	}
+
+	private static void close(TestServerContext server) {
+		action(server, "lobby", null);
+		waitFor(server, Phase.IDLE, 1200);
+	}
+
+	/** Puts the host somewhere and gives their game a moment to notice. */
+	private static void put(ClientGameTestContext context, TestServerContext server, java.util.function.Supplier<Vec3> to, int wait) {
+		server.runOnServer(s -> host(s).teleportTo(to.get().x, to.get().y, to.get().z));
+		context.waitTicks(wait);
+	}
+
+	private static void arrives(ClientGameTestContext context, TestServerContext server) {
+		open(server);
+		context.waitTicks(40);
+		context.takeScreenshot("lobby-arrive");
+		server.runOnServer(s -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+				check(p.gameMode() == GameType.ADVENTURE && p.blockPosition().closerThan(Peek.island(), 30), p.getPlainTextName() + " is in the lobby");
+				check(!p.hurtServer(p.level(), p.damageSources().generic(), 5), "Nothing hurts here");
+				int things = 0;
+				for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (!p.getInventory().getItem(i).isEmpty()) things++;
+				check(things == 1 && p.getInventory().getItem(0).is(Items.NETHER_STAR), "They only carry the menu: " + things);
+			}
+			check(host(s).onGround(), "The host stands on it");
+			ServerPlayer late = join(s, "Friend3");
+			check(late.blockPosition().closerThan(Peek.island(), 30) && late.getInventory().getItem(0).is(Items.NETHER_STAR), "Whoever joins lands in the lobby");
+			late.teleportTo(late.getX(), Peek.island().getY() - 20, late.getZ());
+		});
+		context.waitTicks(3);
+		server.runOnServer(s -> check(friend(s, "Friend3").getY() > Peek.island().getY() - 2, "Whoever falls off is put back"));
+	}
+
+	private static void climbs(ClientGameTestContext context, TestServerContext server) {
+		put(context, server, () -> Peek.step(0), 6);
+		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Climb") && host(s).getInventory().getItem(8).is(Items.OAK_DOOR), "Standing on the plate starts the parkour: " + Peek.doing(host(s)) + " " + host(s).onGround()));
+		List<Integer> rests = server.computeOnServer(s -> Peek.rests());
+		put(context, server, () -> Peek.step(rests.get(1)), 6);
+		context.takeScreenshot("lobby-climb");
+		// Down into the pond.
+		put(context, server, () -> Peek.step(1).add(3, -1, 0), 8);
+		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.step(rests.get(1))) < 1.5, "Whoever falls is back on their checkpoint: " + host(s).position().subtract(Peek.step(rests.get(1)))));
+		for (int i = 2; i < rests.size(); i++) {
+			int at = rests.get(i);
+			put(context, server, () -> Peek.step(at), 6);
+			if (i == rests.size() - 1) context.takeScreenshot("lobby-top");
+		}
+		server.runOnServer(s -> {
+			check(Peek.best("parkour", host(s)) > 0, "The time counts: " + Peek.best("parkour", host(s)));
+			check(Peek.doing(host(s)).isEmpty() && host(s).getInventory().getItem(0).is(Items.NETHER_STAR), "And then it's over");
+		});
+	}
+
+	private static void fights(ClientGameTestContext context, TestServerContext server) {
+		put(context, server, Peek::ring, 6);
+		server.runOnServer(s -> {
+			check(Peek.doing(host(s)).equals("Ring") && host(s).getInventory().getItem(0).is(Items.IRON_SWORD), "Jumping in gives them a sword");
+			check(host(s).getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "And armor");
+		});
+		until(server, s -> Peek.fighters().size() == 2, 200);
+		context.waitTicks(20);
+		context.takeScreenshot("lobby-ring");
+		server.runOnServer(s -> {
+			ServerPlayer bot = s.getPlayerList().getPlayers().stream().filter(Peek::isBot).findFirst().orElseThrow();
+			check(Peek.fighters().contains(bot.getPlainTextName()), "A bot comes when nobody else does");
+			friend(s, "Friend1").teleportTo(Peek.ring().x, Peek.ring().y, Peek.ring().z);
+		});
+		context.waitTicks(40);
+		server.runOnServer(s -> {
+			check(Peek.fighters().contains("Friend1") && Peek.fighters().stream().noneMatch(n -> Peek.isBot(s.getPlayerList().getPlayer(n))), "And goes when a friend does: " + Peek.fighters());
+			ServerPlayer friend = friend(s, "Friend1"), host = host(s);
+			host.setHealth(4);
+			friend.setInvulnerableTime(0);
+			friend.damageCooldownTime = 0;
+			friend.hurtServer(friend.level(), friend.damageSources().playerAttack(host), 1000);
+			check(friend.isAlive() && friend.isSpectator(), "Nobody dies in the ring, they're only gone for a moment");
+			check(host.getHealth() == host.getMaxHealth(), "Whoever got them has all their hearts again");
+		});
+		int now = server.computeOnServer(MinecraftServer::getTickCount);
+		until(server, s -> s.getTickCount() > now + 25, 60);
+		server.runOnServer(s -> {
+			ServerPlayer friend = friend(s, "Friend1");
+			check(!friend.isSpectator() && Peek.fighters().contains("Friend1") && friend.getInventory().getItem(0).is(Items.IRON_SWORD), "And back a second later");
+			ItemStack door = ItemStack.EMPTY;
+			for (int i = 0; i < 9; i++) if (host(s).getInventory().getItem(i).is(Items.OAK_DOOR)) door = host(s).getInventory().getItem(i);
+			check(Matchpoint.game().onUse(host(s), door), "The door is there");
+			check(Peek.doing(host(s)).isEmpty() && host(s).getY() > Peek.island().getY() - 1, "And it leads out");
+			check(host(s).getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), "Without the armor");
+			Matchpoint.game().onUse(friend, door);
+		});
+		context.waitTicks(5);
+	}
+
+	private static void practices(ClientGameTestContext context, TestServerContext server) {
+		// Bridging
+		put(context, server, () -> Peek.dock("BRIDGING", false), 6);
+		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Docks") && host(s).gameMode() == GameType.SURVIVAL && host(s).getInventory().getItem(0).getCount() == 64, "A dock gives them blocks"));
+		context.takeScreenshot("lobby-dock");
+		put(context, server, () -> Peek.dock("BRIDGING", false).add(3, 0, 0), 2);
+		server.runOnServer(s -> {
+			BlockPos beside = BlockPos.containing(Peek.dock("BRIDGING", false)).offset(2, -1, 0);
+			s.overworld().setBlockAndUpdate(beside, net.minecraft.world.level.block.Blocks.LIGHT_BLUE_WOOL.defaultBlockState());
+		});
+		put(context, server, () -> Peek.dock("BRIDGING", true), 6);
+		server.runOnServer(s -> check(Peek.best("practice_bridging", host(s)) > 0, "Getting across counts: " + Peek.best("practice_bridging", host(s))));
+		int now = server.computeOnServer(MinecraftServer::getTickCount);
+		until(server, s -> s.getTickCount() > now + 45, 80);
+		server.runOnServer(s -> {
+			check(host(s).position().distanceTo(Peek.dock("BRIDGING", false)) < 2, "And it starts again");
+			check(s.overworld().getBlockState(BlockPos.containing(Peek.dock("BRIDGING", false)).offset(2, -1, 0)).isAir(), "Without the old blocks");
+		});
+		put(context, server, () -> Peek.dock("BRIDGING", false).add(8, -10, 0), 4);
+		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.dock("BRIDGING", false)) < 2, "A fall is over soon"));
+		// The door out
+		server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8)));
+		context.waitTicks(4);
+		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty() && host(s).gameMode() == GameType.ADVENTURE, "And out again"));
+
+		// Fireballs, thrown for real
+		put(context, server, () -> Peek.dock("FIREBALLS", false), 8);
+		context.runOnClient(c -> {
+			c.player.getInventory().setSelectedSlot(0);
+			c.player.setYRot(-90);
+			c.player.setXRot(74);
+			c.options.keyUp.setDown(true);
+			c.options.keySprint.setDown(true);
+		});
+		context.waitTicks(3);
+		context.runOnClient(c -> c.options.keyJump.setDown(true));
+		context.waitTicks(1);
+		context.runOnClient(c -> {
+			c.options.keyJump.setDown(false);
+			c.gameMode.useItem(c.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+		});
+		double[] far = {0};
+		for (int i = 0; i < 60; i++) {
+			context.waitTicks(1);
+			double x = server.computeOnServer(s -> host(s).getY() < Peek.island().getY() - 0.5 ? -99 : host(s).getX() - Peek.dock("FIREBALLS", false).x);
+			if (x > far[0]) far[0] = x;
+		}
+		context.runOnClient(c -> {
+			c.options.keyUp.setDown(false);
+			c.options.keySprint.setDown(false);
+		});
+		Matchpoint.LOGGER.info("LOBBY a fireball jump goes {} blocks from the plate, the goal begins at {}", far[0], server.computeOnServer(s -> Peek.dock("FIREBALLS", true).x - 3.4 - Peek.dock("FIREBALLS", false).x));
+		server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8)));
+		check(far[0] > 6, "A fireball throws them: " + far[0]);
+		context.waitTicks(6);
+
+		// The bow
+		put(context, server, () -> Peek.dock("BOW", false), 6);
+		server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(0)));
+		context.waitTicks(4);
+		for (int i = 0; i < 5; i++) {
+			int target = i;
+			server.runOnServer(s -> {
+				Vec3 at = Vec3.atCenterOf(Peek.targets().get(target)).add(-2.5, 0, 0);
+				Arrow arrow = new Arrow(s.overworld(), host(s), new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+				arrow.setPos(at);
+				arrow.setDeltaMovement(1.5, 0, 0);
+				s.overworld().addFreshEntity(arrow);
+			});
+			context.waitTicks(5);
+		}
+		server.runOnServer(s -> {
+			check(Peek.best("practice_bow", host(s)) > 0, "Hitting every target counts: " + Peek.best("practice_bow", host(s)));
+			Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8));
+			check(Peek.targets().stream().noneMatch(t -> s.overworld().getBlockState(t).isAir()), "And they're all back");
+		});
+		context.waitTicks(4);
+
+		// Beds
+		put(context, server, () -> Peek.dock("BEDS", false), 6);
+		put(context, server, () -> Peek.dock("BEDS", true).add(-4, 0, 0), 6);
+		context.takeScreenshot("lobby-bed");
+		server.runOnServer(s -> {
+			ServerPlayer p = host(s);
+			BlockPos bed = BlockPos.containing(Peek.dock("BEDS", true));
+			check(s.overworld().getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock, "There's a bed under it");
+			check(!p.gameMode.destroyBlock(bed.offset(-4, -1, 0)), "The ground stays");
+			check(p.gameMode.destroyBlock(bed.offset(-2, 0, 0)) && p.gameMode.destroyBlock(bed.offset(-1, 0, 0)), "The cover doesn't");
+			p.gameMode.destroyBlock(bed);
+			check(Peek.best("practice_beds", p) > 0, "Breaking the bed counts: " + Peek.best("practice_beds", p));
+			Matchpoint.game().onUse(p, p.getInventory().getItem(8));
+			check(s.overworld().getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock, "And it's there again");
+		});
+		context.waitTicks(4);
+
+		// Clutches
+		put(context, server, () -> Peek.dock("CLUTCHES", false), 6);
+		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.dock("CLUTCHES", true)) < 2, "It begins on the island in the air"));
+		context.waitTicks(56);
+		server.runOnServer(s -> {
+			check(host(s).position().distanceTo(Peek.dock("CLUTCHES", true)) > 1, "And something throws them off: " + host(s).position().subtract(Peek.dock("CLUTCHES", true)));
+			Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8));
+		});
+		context.waitTicks(6);
+		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty(), "And out again"));
+	}
+
+	private static void fields(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> Peek.choose(c -> {
+			c.goal = Settings.Goal.FLAG;
+			c.teams = 2;
+		}));
+		context.waitTicks(25);
+		put(context, server, () -> Peek.field(1, 2), 25);
+		context.takeScreenshot("lobby-fields");
+		server.runOnServer(s -> check(Peek.wish(host(s)) == 1, "Standing on a team's field picks the team: " + Peek.wish(host(s))));
+		server.runOnServer(s -> Peek.choose(c -> {
+			c.goal = Settings.Goal.LAST_STANDING;
+			c.teams = 0;
+		}));
+	}
+
+	/** From the lobby to a game and back, on the same map, on others, and in the world itself. */
+	private static void games(ClientGameTestContext context, TestServerContext server) {
+		open(server);
+		Settings s1 = new Settings();
+		s1.map = ArenaMap.TOWN;
+		s1.gatherMode = Settings.GatherMode.KIT;
+		s1.countdown = 3;
+		s1.graceSeconds = 0;
+		s1.hostileMobs = false;
+		play(context, server, s1, "a map");
+		server.runOnServer(s -> check(host(s).getInventory().getItem(3).is(Items.DIAMOND_PICKAXE), "The kit is what they had before the lobby"));
+		over(context, server);
+		context.takeScreenshot("lobby-back");
+		play(context, server, s1, "the same map again");
+		over(context, server);
+		Settings s2 = s1.copy();
+		s2.map = ArenaMap.CASTLE;
+		s2.gatherMode = Settings.GatherMode.RANDOM;
+		s2.matchMode = Settings.MatchMode.ROUNDS;
+		s2.matchTarget = 3;
+		s2.breakSeconds = 2;
+		play(context, server, s2, "another map");
+		for (int i = 0; i < 2; i++) {
+			BlockPos was = server.computeOnServer(s -> Peek.middle());
+			server.runOnServer(s -> Peek.finishNow());
+			until(server, s -> Matchpoint.game().phase() == Phase.ENDED, 100);
+			waitFor(server, Phase.FIGHT, 1200);
+			BlockPos now = server.computeOnServer(s -> Peek.middle());
+			Matchpoint.LOGGER.info("LOBBY round {} at {} after {}", i + 2, now.toShortString(), was.toShortString());
+		}
+		over(context, server);
+		Settings s3 = s1.copy();
+		s3.map = ArenaMap.MY_WORLD;
+		play(context, server, s3, "their own world");
+		server.runOnServer(s -> check(!host(s).blockPosition().closerThan(Peek.island(), 150), "Far from the lobby"));
+		over(context, server);
+		// Everything they left behind is gone.
+		until(server, s -> !Peek.tidying(), 600);
+		close(server);
+	}
+
+	private static void play(ClientGameTestContext context, TestServerContext server, Settings settings, String what) {
+		int at = server.computeOnServer(MinecraftServer::getTickCount);
+		action(server, "start", settings.copy());
+		until(server, s -> Matchpoint.game().phase() == Phase.COUNTDOWN, 1200);
+		int took = server.computeOnServer(MinecraftServer::getTickCount) - at;
+		waitFor(server, Phase.FIGHT, 1200);
+		int all = server.computeOnServer(MinecraftServer::getTickCount) - at;
+		Matchpoint.LOGGER.info("LOBBY {}: there after {} ticks, fighting after {}", what, took, all);
+		server.runOnServer(s -> check(s.getPlayerList().getPlayers().stream().noneMatch(p -> p.blockPosition().closerThan(Peek.island(), 60)), "Everyone left the lobby for " + what));
+	}
+
+	private static void over(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> Peek.finishNow());
+		waitFor(server, Phase.LOBBY, 600);
+		context.waitTicks(10);
+		server.runOnServer(s -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && !p.isSpectator() && p.blockPosition().closerThan(Peek.island(), 40) && p.getInventory().getItem(0).is(Items.NETHER_STAR), p.getPlainTextName() + " is back in the lobby");
+		});
+	}
+
+	private static void byItself(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> Peek.lobbyWaits(false));
+		context.runOnClient(c -> c.getSingleplayerServer().publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, net.minecraft.util.HttpUtil.getAvailablePort()));
+		waitFor(server, Phase.LOBBY, 1200);
+		check(true, "The lobby opens by itself when friends can join");
+		context.runOnClient(c -> c.getSingleplayerServer().unpublishServer());
+		server.runOnServer(s -> Peek.lobbyWaits(true));
+		close(server);
+	}
+}

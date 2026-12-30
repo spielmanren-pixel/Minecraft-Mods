@@ -276,6 +276,7 @@ final class LobbyMap extends PartyMaps {
 				s.set(x, 2, z, x == Lane.END ? "lantern" : "spruce_slab[type=bottom]");
 				if (x == Lane.END) s.light(x, 3, z, 14);
 			}
+			s.set(lane.start()[0], 0, lane.z, "heavy_weighted_pressure_plate");
 			// A thing on it that says what it's for.
 			int[] goal = lane.goal();
 			switch (lane) {

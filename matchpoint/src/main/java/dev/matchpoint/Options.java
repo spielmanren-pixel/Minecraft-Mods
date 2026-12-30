@@ -643,6 +643,7 @@ public final class Options {
 		house("Who's playing",
 			new Special("players", "Who's playing"),
 			toggle("lateJoin", "Join mid-round", "Whoever joins during a round can play right away.").when(Settings::endless),
+			toggle("lobbyOpens", "Lobby opens by itself", "As soon as friends can join your world."),
 			number("rejoinSeconds", "Reconnect", Unit.SECONDS, "No", 0, 60, 5).then(600, 30).help("Whoever loses connection can come back within this time and play on."),
 			toggle("showWatchers", "Spectator heads", "Whoever is out or watching floats around as their own head. Everyone sees them.")),
 		section("Bots",

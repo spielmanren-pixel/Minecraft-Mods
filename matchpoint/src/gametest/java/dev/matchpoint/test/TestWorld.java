@@ -38,6 +38,8 @@ public final class TestWorld {
 		dev.matchpoint.Tours.off = true;
 		// And nobody flies around a map first.
 		dev.matchpoint.Flyover.off = true;
+		// The lobby only opens where a test asks for it.
+		dev.matchpoint.Peek.lobbyWaits(true);
 		// Every mistake counts.
 		dev.matchpoint.Guard.strict = true;
 		// These look at the picture, or measure how long it takes. The others only need one now and then.

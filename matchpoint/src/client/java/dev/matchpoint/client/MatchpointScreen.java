@@ -322,7 +322,7 @@ public class MatchpointScreen extends Stage {
 				return;
 			}
 			stopArmedUntil = 0;
-			act(MatchpointClient.state.phase == Phase.GATHER ? "skip" : "stop");
+			act(idle() ? "lobby" : MatchpointClient.state.phase == Phase.GATHER ? "skip" : "stop");
 			close();
 		};
 		statusTip = "";
@@ -513,11 +513,6 @@ public class MatchpointScreen extends Stage {
 			rows.add(tile);
 			lit.add(tile);
 		}
-		if (Mode.GROUPS.get(group) == Settings.Goal.Kind.PARTY) rows.add(able(new Tile(column, "Game Night", "Party games in a row, one winner", "cake", false, () -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "How many games?", NIGHTS, 0, n -> n + " games", n -> "", n -> {
-			MatchpointClient.saveSettings();
-			MatchpointClient.send(friend() ? "friendnight" : "night", "" + n);
-			minecraft.gui.setScreen(null);
-		})), null)));
 
 		rows.label("My presets");
 		List<Presets.Shown> presets = MatchpointClient.presets;
@@ -872,9 +867,6 @@ public class MatchpointScreen extends Stage {
 			}
 		}
 	}
-
-	/** How many games a night can have, each with what it's like. */
-	static final List<Integer> NIGHTS = List.of(3, 5, 7, 10);
 
 	/** What can't be taken, and the loadouts, each on a screen with room for every item. */
 	private void addItems(Rows rows) {
@@ -1337,6 +1329,12 @@ public class MatchpointScreen extends Stage {
 		if (at == HOME || at == GAME) refresh();
 	}
 
+	/** Nothing is going on, so there's room for something else. */
+	private static boolean idle() {
+		State state = MatchpointClient.state;
+		return !state.phase.running() && state.phase != Phase.RESTORING && !state.nextRound;
+	}
+
 	private void updateFooter() {
 		if (go == null) return;
 		State state = MatchpointClient.state;
@@ -1346,27 +1344,26 @@ public class MatchpointScreen extends Stage {
 		go.active = state.canExtend || fighting || !busy && !nothingAllowed() && !noLoadout;
 		// Only why it can't start. What it does is on it.
 		go.tip((go.active || busy ? null : noLoadout ? "There's no loadout yet" : nothingAllowed() ? "No items are allowed" : null));
-		boolean island = state.phase == Phase.LOBBY;
-		String label = island ? "More time" : state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : "Go!";
+		String label = state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : "Go!";
 		go.setMessage(Component.literal(label));
 		boolean gathering = state.phase == Phase.GATHER;
-		middle.active = state.phase.running() || state.nextRound;
+		middle.active = state.phase != Phase.RESTORING;
 		boolean asking = fighting && stopArmed();
-		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : island ? "End the night" : state.nextRound ? "End match" : "Stop"));
-		middle.tip(!middle.active || island || gathering || state.nextRound ? null : "Nobody wins");
+		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : state.nextRound ? "End match" : !idle() ? "Stop" : state.phase == Phase.LOBBY ? "Close lobby" : "Open lobby"));
+		middle.tip(idle() || gathering || state.nextRound ? null : "Nobody wins");
 		reset.active = state.canReset;
 		if (friend()) {
 			// Only what the owner lets them do.
 			if (!state.mayStart && !state.canExtend && state.phase != Phase.FIGHT) go.active = false;
 			if ((state.canExtend || state.phase == Phase.FIGHT) && !state.mayStop) go.active = false;
-			if (!state.mayStop) {
+			if (!state.mayStop || idle()) {
 				middle.active = false;
 				reset.active = false;
 			}
 		}
 		reset.tip(null);
 		String live = state.live == null ? "" : state.live;
-		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + ", ") + (state.nextRound ? live.isEmpty() ? "The next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : ", " + live))
+		String text = state.phase == Phase.IDLE || state.phase == Phase.LOBBY ? summary() : (state.match.isEmpty() ? "" : state.match + ", ") + (state.nextRound ? live.isEmpty() ? "The next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : ", " + live))
 			+ (state.changedBlocks > 0 ? ", " + state.changedBlocks + " blocks changed" : "");
 		if (ticks - undoneAt < 40) text = "Change undone";
 		Component message = ticks - undoneAt < 40 ? Component.literal(text).withStyle(ChatFormatting.YELLOW) : Component.literal(text);

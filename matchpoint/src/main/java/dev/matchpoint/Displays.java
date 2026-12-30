@@ -60,6 +60,14 @@ final class Displays {
 		return add(level, tag);
 	}
 
+	/** A flat square on the ground, a little above it so the two don't flicker. */
+	static Entity carpet(ServerLevel level, Vec3 at, BlockState state, float size) {
+		CompoundTag tag = tag("block_display", at);
+		tag.store("block_state", BlockState.CODEC, state);
+		tag.put("transformation", shape(-size / 2, 0.005f, -size / 2, size, 0.03f, size));
+		return add(level, tag);
+	}
+
 	/** A block that rolls. It turns around its own middle, the way it goes. */
 	static final class Ball {
 		final Entity shown;

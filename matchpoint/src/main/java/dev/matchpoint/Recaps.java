@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The summaries: makes one when a round ends, puts the rounds of a match or a night together, keeps the last few, and
+ * The summaries: makes one when a round ends, puts the rounds of a match together, keeps the last few, and
  * shows them. With the mod that's a page of its own, without it a page of pictures with the same things on it.
  */
 final class Recaps {
@@ -47,7 +47,7 @@ final class Recaps {
 	private int evening;
 	/** What happened in this round so far. */
 	private final List<Down> downs = new ArrayList<>();
-	/** The rounds of the match or the night that's going on, and which one that is. */
+	/** The rounds of the match that's going on, and which one that is. */
 	private final List<Recap> together = new ArrayList<>();
 	private Object of;
 	/** The round that just ended, while it isn't complete yet. */
@@ -99,9 +99,9 @@ final class Recaps {
 	/** What the summaries show, as it was changed since the round began, or null. */
 	private Settings arranged;
 
-	/** What the summaries show and when they come. On a game night that's what the owner chose before it began. */
+	/** What the summaries show and when they come. */
 	private Settings settings() {
-		return arranged != null ? arranged : game.night != null ? game.night.chosen() : game.settings;
+		return arranged != null ? arranged : game.settings;
 	}
 
 	/** The settings changed. A summary that's shown from now on goes by the new ones. */
@@ -155,7 +155,7 @@ final class Recaps {
 		r.icon = Icons.value(s.goal);
 		r.map = s.map == ArenaMap.MY_WORLD || s.goal.arena != null ? "" : s.mapLabel();
 		r.line = r.goal + (r.map.isEmpty() ? "" : " on " + r.map);
-		r.label = game.night != null ? game.night.label() : game.matchRunning() ? game.match.label() : "";
+		r.label = game.matchRunning() ? game.match.label() : "";
 		r.seconds = game.clock / 20;
 		r.when = System.currentTimeMillis();
 		List<Contestant> order = new ArrayList<>(game.contestants.values());
@@ -215,11 +215,10 @@ final class Recaps {
 		if (fresh == null) return;
 		Recap r = fresh;
 		fresh = null;
-		if (game.night != null) for (Person p : r.people) p.total = game.night.stars(UUID.fromString(p.id));
 		r.id = data.next++;
 		data.rounds.add(r);
 		while (data.rounds.size() > KEPT) data.rounds.removeFirst();
-		Object now = game.night != null ? game.night : game.match;
+		Object now = game.match;
 		if (of != now) together.clear();
 		of = now;
 		together.add(r);
@@ -234,21 +233,7 @@ final class Recaps {
 			opens = MATCH;
 		}
 		save();
-		// On a game night everyone goes on right away, so there it's only one click in chat.
-		openIn = game.night != null ? 0 : 55;
-	}
-
-	/** The night is over: everything they played, with stars for a score. */
-	void night(String champion) {
-		if (together.isEmpty() || of != game.night) return;
-		Recap all = Recap.whole(together, champion == null ? "Good night!" : champion + " wins the night!", together.size() + " games in one night", "stars", true);
-		// The bell gives stars too.
-		for (Person p : all.people) p.total = game.night.stars(UUID.fromString(p.id));
-		all.order();
-		data.match = all;
-		opens = MATCH;
-		save();
-		openIn = 160;
+		openIn = 55;
 	}
 
 	/** One click in chat, for everyone who'd rather look later. */

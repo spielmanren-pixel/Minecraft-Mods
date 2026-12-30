@@ -101,7 +101,7 @@ final class StatsPage {
 		}
 		List<Component> about = List.of(line("Here", "number " + game.stats.place(l.id, Stats.Sort.WINS)), line("Last rounds", "").copy().append(form(l.form)));
 		page.put(4, Chest.picture(head(l.id), Component.literal(l.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), about), (Chest.Click) null);
-		number(page, 10, "gold_ingot", l.wins + (l.wins == 1 ? " win" : " wins"), line("Rounds", l.rounds), line("Win rate", Math.round(l.rate() * 100) + "%"), line("Matches won", l.matches), line("Game nights won", l.nights), line("Best row", l.bestRow + " in a row"));
+		number(page, 10, "gold_ingot", l.wins + (l.wins == 1 ? " win" : " wins"), line("Rounds", l.rounds), line("Win rate", Math.round(l.rate() * 100) + "%"), line("Matches won", l.matches), line("Best row", l.bestRow + " in a row"));
 		number(page, 11, "iron_sword", l.kills + (l.kills == 1 ? " kill" : " kills"), line("Deaths", l.deaths), line("Kills per death", Stats.oneDecimal(l.ratio())), line("Assists", l.assists), line("Double kills", l.doubles), line("Triple kills", l.triples));
 		number(page, 12, "blaze_powder", "Best streak: " + l.streak, line("First kills of a round", l.firsts), line("Won with 1 heart left", l.close), line("Rounds without dying", l.perfect));
 		number(page, 13, "red_dye", "Damage", line("Dealt", Math.round(l.damage) + " hearts"), line("Taken", Math.round(l.taken) + " hearts"));

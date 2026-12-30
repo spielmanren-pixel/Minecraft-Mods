@@ -23,7 +23,7 @@ import net.minecraft.world.level.GameType;
 public class PartyTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("surprises", "cards", "heroes", "night").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("surprises", "cards", "heroes").stream().noneMatch(TestWorld::wanted)) return;
 		surprises = true;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
@@ -41,10 +41,6 @@ public class PartyTest implements FabricClientGameTest {
 			}
 			if (wanted("cards")) cards(context, server);
 			if (wanted("heroes")) heroes(context, server);
-			if (wanted("night")) {
-				server.runOnServer(s -> check(Peek.partyMapProblems().isEmpty(), "Every block in the arenas exists: " + Peek.partyMapProblems()));
-				night(context, server);
-			}
 			reset(server);
 			server.runOnServer(s -> {
 				same(before, snapshot(s.overworld(), middle, 40), "Everything is put back after all of that");
@@ -246,84 +242,6 @@ public class PartyTest implements FabricClientGameTest {
 		});
 		action(server, "stop", null);
 		reset(server);
-	}
-
-	/** A short night, from the first arrival to the crown. */
-	private static void night(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "night", "2"));
-		waitFor(server, Phase.LOBBY, 1200);
-		context.waitTicks(60);
-		context.takeScreenshot("night-island");
-		server.runOnServer(s -> {
-			check(Peek.offered().size() == 3, "Three games to choose from: " + Peek.offered());
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) {
-				check(p.gameMode() == GameType.ADVENTURE && p.blockPosition().closerThan(Peek.island(), 20), p.getPlainTextName() + " is on the island");
-				check(!p.hurtServer(p.level(), p.damageSources().generic(), 5), "Nothing hurts here");
-			}
-			ServerPlayer climber = friend(s, "Friend2");
-			BlockPos bell = Peek.bell();
-			climber.teleportTo(bell.getX() + 0.5, bell.getY(), bell.getZ() + 0.5);
-			friend(s, "Friend3").teleportTo(Peek.island().getX(), Peek.island().getY() - 12, Peek.island().getZ());
-		});
-		context.waitTicks(3);
-		server.runOnServer(s -> {
-			check(Peek.stars("Friend2") == 1, "The first one at the bell gets a star");
-			check(friend(s, "Friend3").getY() > Peek.island().getY() - 2, "Whoever falls off is put back");
-		});
-		context.takeScreenshot("night-bell");
-		// Everyone wants the same one, so it starts early.
-		String wanted = server.computeOnServer(s -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) p.teleportTo(Peek.pad(1).getX() + 0.5, Peek.pad(1).getY(), Peek.pad(1).getZ() + 0.5);
-			return Peek.offered().get(1);
-		});
-		context.waitTicks(20);
-		context.takeScreenshot("night-choice");
-		waitFor(server, Phase.FIGHT, 2400);
-		server.runOnServer(s -> check(Peek.settings().summary() != null, wanted + " is being played"));
-		context.waitTicks(20);
-		server.runOnServer(s -> Peek.finishNow());
-		waitFor(server, Phase.LOBBY, 400);
-		context.waitTicks(20);
-		context.takeScreenshot("night-second");
-		server.runOnServer(s -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && !p.isSpectator() && p.blockPosition().closerThan(Peek.island(), 20), p.getPlainTextName() + " is back on the island");
-			check(!Peek.offered().contains(wanted), "The same game doesn't come up again");
-			Peek.playIdea("Sumo");
-		});
-		waitFor(server, Phase.FIGHT, 2400);
-		drop(server, "Friend2");
-		context.waitTicks(80);
-		drop(server, "Friend2");
-		drop(server, "Friend3");
-		context.waitTicks(80);
-		drop(server, "Friend3");
-		server.runOnServer(s -> Peek.finishNow());
-		waitFor(server, Phase.LOBBY, 400);
-		context.waitTicks(30);
-		context.takeScreenshot("night-crown");
-		server.runOnServer(s -> {
-			check(Peek.offered().isEmpty() || Matchpoint.game().phase() == Phase.LOBBY, "The last visit is for the crown");
-			check(s.getPlayerList().getPlayers().stream().anyMatch(p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.GOLDEN_HELMET)), "Someone wears it");
-		});
-		waitFor(server, Phase.IDLE, 2400);
-		check(true, "The night ends by itself, with everything put back");
-
-		// The owner can end it any time.
-		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "night", "5"));
-		waitFor(server, Phase.LOBBY, 1200);
-		context.waitTicks(10);
-		action(server, "stop", null);
-		waitFor(server, Phase.IDLE, 1200);
-	}
-
-	/** Far below, where nobody comes back from by themselves. */
-	private static void drop(TestServerContext server, String name) {
-		server.runOnServer(s -> {
-			ServerPlayer p = friend(s, name);
-			if (p.isSpectator() || Matchpoint.game().phase() != Phase.FIGHT) return;
-			p.teleportTo(p.getX(), p.getY() - 60, p.getZ());
-		});
-		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT || friend(s, name).isSpectator() || friend(s, name).isDeadOrDying(), 60);
 	}
 
 	/** Everyone but the winner picks a card, keeps it, and loses it with the match. */

@@ -155,7 +155,7 @@ public final class Recap {
 		public String weapon = "";
 		/** Rounds won and played, over a whole match. */
 		public int wins, rounds;
-		/** Their score in the match or the night after this. */
+		/** Their score in the match after this. */
 		public int total;
 		/** The same after each round. Only in a summary of more than one. */
 		public List<Integer> path = new ArrayList<>();
@@ -214,7 +214,7 @@ public final class Recap {
 	/** Such as "Round 2 of 5", or empty. */
 	public String label = "";
 	public String goal = "", map = "", winner = "";
-	/** What a match or a night is counted in, such as "wins" or "stars". */
+	/** What a match is counted in, such as "wins". */
 	public String unit = "";
 	public int seconds;
 	/** Teams, or sides the game makes. */

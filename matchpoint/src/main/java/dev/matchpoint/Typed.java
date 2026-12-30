@@ -148,7 +148,7 @@ final class Typed {
 		});
 
 		word(Kind.OWNER, "go", "?preset...", false, "Start the game, or a preset.", (g, p, t) -> g.ownerCommand(p, "go", t));
-		word(Kind.OWNER, "night", "?games", false, "Start a Game Night: party games in a row.", (g, p, t) -> g.ownerCommand(p, "night", t));
+		word(Kind.OWNER, "lobby", null, false, "Open or close the lobby.", (g, p, t) -> g.ownerCommand(p, "lobby", t));
 		word(Kind.OWNER, "stop", null, false, "End the round.", (g, p, t) -> g.ownerCommand(p, "stop", t));
 		word(Kind.OWNER, "pause", null, false, "Pause or go on.", (g, p, t) -> g.ownerCommand(p, "pause", t));
 		word(Kind.OWNER, "more", null, false, "Add a minute of gathering.", (g, p, t) -> g.ownerCommand(p, "more", t));
@@ -279,9 +279,6 @@ final class Typed {
 			case "card" -> count(fits, game.perks.names(player));
 			case "mapvote" -> count(fits, game.mapNames());
 			case "loadout" -> count(fits, game.settings.loadouts.stream().map(l -> l.name).toList());
-			case "night" -> {
-				for (int games : new int[] {3, 5, 7, 10}) fits.put(String.valueOf(games), games + " games in a row");
-			}
 			case "bots" -> {
 				for (int bots : new int[] {0, 3, 5, 7, 11}) fits.put(String.valueOf(bots), bots == 0 ? "No bots" : bots + " bots");
 				for (Settings.BotSkill skill : Settings.BotSkill.values()) if (skill != Settings.BotSkill.MIXED) fits.put(skill.label.toLowerCase(java.util.Locale.ROOT), skill.help);

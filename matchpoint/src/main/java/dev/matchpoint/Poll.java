@@ -51,7 +51,7 @@ final class Poll {
 			show(p);
 			return null;
 		}
-		if (game.phase() != Phase.IDLE && game.phase() != Phase.ENDED || game.night != null || game.isBetweenRounds() || game.replaying()) return "You can do that after this game.";
+		if (game.phase() != Phase.IDLE && game.phase() != Phase.ENDED || game.isBetweenRounds() || game.replaying()) return "You can do that after this game.";
 		game.menus.begin(p);
 		if (!game.menus.mayChange(p) || !game.menus.mayStart(p)) return "Only players who can start games can do that.";
 		int here = (int) players().count();

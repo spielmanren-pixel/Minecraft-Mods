@@ -270,7 +270,6 @@ public final class Online {
 				for (Stats.Line l : all.subList(from, Math.min(all.size(), from + 100))) {
 					if (hides(l.id)) continue;
 					JsonObject one = player(l.id, l.name, l.xp, l.rounds, l.wins, l.kills, l.deaths, l.assists, l.finals, l.beds, l.seconds, l.damage, l.streak, l.shot);
-					one.addProperty("nights", l.nights);
 					JsonObject goals = new JsonObject();
 					l.goals.forEach((goal, g) -> {
 						JsonObject o = new JsonObject();
@@ -322,11 +321,10 @@ public final class Online {
 		send(goal, players);
 	}
 
-	/** Something won outside a round: a match or a whole game night. */
-	void extra(String id, String name, int xp, boolean night) {
+	/** Something won outside a round: a match. */
+	void extra(String id, String name, int xp) {
 		if (!on() || hides(id)) return;
 		JsonObject p = player(id, name, xp, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-		if (night) p.addProperty("nights", 1);
 		JsonArray players = new JsonArray();
 		players.add(p);
 		send(null, players);

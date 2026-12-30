@@ -37,6 +37,11 @@ final class Blueprints {
 		return drawing == null || drawing.isCompletedExceptionally() ? null : drawing;
 	}
 
+	/** Whether it's drawn already. */
+	boolean has(Key key) {
+		return ready.containsKey(key) && ready.get(key).isDone();
+	}
+
 	/** Once a round is on its way, the rest is only in the way. */
 	void clear() {
 		ready.clear();

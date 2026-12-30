@@ -301,43 +301,6 @@ final class BedWars extends Play {
 		}
 	}
 
-	/** A fireball. It flies straight ahead, and whoever hits it in time sends it back. */
-	private final class Ball extends net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball {
-		Ball(ServerPlayer by, Vec3 way) {
-			super(by.level(), by, way, 0);
-			setItem(new ItemStack(Items.FIRE_CHARGE));
-			accelerationPower = 0.066;
-			setDeltaMovement(way.normalize().scale(1.25));
-		}
-
-		@Override
-		protected void onDeflection(boolean byPlayer) {
-			super.onDeflection(byPlayer);
-			accelerationPower = 0.066;
-			setDeltaMovement(getDeltaMovement().normalize().scale(1.25));
-		}
-
-		@Override
-		protected void onHit(net.minecraft.world.phys.HitResult hit) {
-			if (isRemoved()) return;
-			Contestant by = getOwner() instanceof ServerPlayer p ? game.contestants.get(p.getUUID()) : null;
-			Vec3 back = getDeltaMovement().normalize(), at = hit.getLocation().subtract(back.scale(hit instanceof net.minecraft.world.phys.EntityHitResult ? 0.6 : 0.15));
-			discard();
-			if (game.phase() == Phase.FIGHT) blast(at, by, 2.6f, 4.6, 5, 1, Blast.SOFT);
-		}
-
-		@Override
-		public void tick() {
-			super.tick();
-			if (!isRemoved() && (tickCount > 100 || getY() < game.center.getY() - 24)) discard();
-		}
-
-		@Override
-		public boolean shouldBeSaved() {
-			return false;
-		}
-	}
-
 	/** Something in the air: a bridge egg or a bedbug. */
 	private static final class Flying {
 		final Contestant by;
@@ -1391,10 +1354,9 @@ final class BedWars extends Play {
 		Vec3 look = p.getLookAngle(), eye = p.getEyePosition();
 		switch (what) {
 			case "fireball" -> {
-				Ball ball = new Ball(p, look);
-				ball.setPos(eye.add(look.scale(0.6)).subtract(0, 0.5, 0));
-				p.level().addFreshEntity(ball);
-				balls.add(ball);
+				balls.add(Fireball.shoot(p, game.center.getY() - 24, (at, by) -> {
+					if (game.phase() == Phase.FIGHT) blast(at, by == null ? null : game.contestants.get(by.getUUID()), 2.6f, 4.6, 5, 1, Blast.SOFT);
+				}));
 				noise(eye, "entity.ghast.shoot", 1, 1);
 			}
 			case "bridge" -> {
@@ -1555,17 +1517,12 @@ final class BedWars extends Play {
 			if (far > reach) return;
 			double near = 1 - far / reach;
 			boolean friend = by != null && c.team == by.team;
-			Vec3 flat = new Vec3(way.x, 0, way.z);
-			flat = flat.length() < 0.05 ? p.getLookAngle().multiply(1, 0, 1).normalize().scale(0.3) : flat.normalize();
 			exposed(p);
 			float amount = (float) (hurt * near * (friend ? 0.25 : 1));
 			if (amount > 0.4f) p.hurtServer(level, friend ? level.damageSources().generic() : level.damageSources().explosion(from, from), amount);
 			if (!p.isAlive()) return;
 			if (!friend && from != null) game.blame(p, from);
-			double out = (0.55 + near) * push, up = 0.42 + near * 0.62 * push;
-			Vec3 speed = game.speed(p);
-			push(p, speed.x * 0.3 + flat.x * out, Math.max(up, speed.y * 0.3 + up), speed.z * 0.3 + flat.z * out);
-			p.resetFallDistance();
+			Fireball.launch(game, p, at, reach, push);
 		});
 	}
 

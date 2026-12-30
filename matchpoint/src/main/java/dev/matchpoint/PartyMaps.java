@@ -2,7 +2,7 @@ package dev.matchpoint;
 
 /**
  * The places that belong to a goal: a stage to be knocked off, a ring, towers of floors, a dance floor, a hall to
- * paint, building plots and the island between the games of a Game Night. What people play on is always the same from
+ * paint, building plots and the lobby. What people play on is always the same from
  * every side. Everything beautiful stands where nobody gets.
  */
 class PartyMaps extends Craft {

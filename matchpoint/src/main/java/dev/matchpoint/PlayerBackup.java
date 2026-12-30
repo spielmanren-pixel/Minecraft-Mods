@@ -103,6 +103,15 @@ final class PlayerBackup {
 		player.inventoryMenu.broadcastChanges();
 	}
 
+	/** What they were carrying then, slot by slot. */
+	static List<ItemStack> items(ServerPlayer player, CompoundTag tag) {
+		List<ItemStack> items = new java.util.ArrayList<>(java.util.Collections.nCopies(player.getInventory().getContainerSize(), ItemStack.EMPTY));
+		try (ProblemReporter.ScopedCollector problems = new ProblemReporter.ScopedCollector(player.problemPath(), Matchpoint.LOGGER)) {
+			for (ItemStackWithSlot stack : TagValueInput.create(problems, player.registryAccess(), tag).listOrEmpty("inventory", ItemStackWithSlot.CODEC)) if (stack.isValidInContainer(items.size())) items.set(stack.slot(), stack.stack());
+		}
+		return items;
+	}
+
 	/** Closes the chest they're in. A menu that only their own game knows about stays open. */
 	static void shut(ServerPlayer player) {
 		if (player.containerMenu != player.inventoryMenu) player.closeContainer();

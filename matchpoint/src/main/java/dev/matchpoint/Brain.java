@@ -1460,17 +1460,22 @@ final class Brain {
 		me.setDeltaMovement(Vec3.ZERO);
 	}
 
-	/** On the island between two games: a stroll, and a snowball now and then. */
+	/** In the lobby: a stroll, or a fight in the ring when someone wants one. */
 	private void lobby() {
-		if (game.night == null) return;
+		if (game.lobby == null || game.lobby.middle == null) return;
+		if (game.lobby.ring.fights(me)) {
+			LivingEntity near = null;
+			for (ServerPlayer p : me.level().players()) if (p != me && game.lobby.ring.fights(p) && (near == null || me.distanceToSqr(p) < me.distanceToSqr(near))) near = p;
+			if (near != null) fight(near);
+			return;
+		}
 		if (spot == null || now >= until) {
 			until = now + 80 + random.nextInt(160);
-			BlockPos island = game.night.island;
+			BlockPos island = game.lobby.middle.offset(0, 0, LobbyMap.SQUARE_Z);
 			BlockPos at = walk().ground(island.offset(random.nextInt(21) - 10, 1, random.nextInt(21) - 10), 4, 5);
 			spot = Vec3.atBottomCenterOf(at == null ? island : at);
 		}
 		go(spot, 1.2);
-		snowballs(9);
 	}
 
 	private void snowballs(double most) {

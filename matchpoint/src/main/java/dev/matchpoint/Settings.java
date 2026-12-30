@@ -1327,6 +1327,8 @@ public class Settings {
 	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
 	public boolean fairTeams = false;
 	/** Everyone can say which team they want to be on. */
+	/** The lobby opens as soon as friends can join. */
+	public boolean lobbyOpens = true;
 	public boolean pickTeams = true;
 
 	/** Player ids that watch instead of playing. */

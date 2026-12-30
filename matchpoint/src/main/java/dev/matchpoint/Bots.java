@@ -34,6 +34,8 @@ public final class Bots {
 	static final List<String> NAMES = List.of("Jaxonn04", "lilyrose_", "notmarcus", "TylerBTW", "Kaiden_H", "emmaa22", "SirRowan", "zoeplays", "Drewskii", "NovaLynx", "ethan_k7", "itsMaya", "Colby2012", "frostyy", "Harper_x", "justafrog", "BrookeLP", "leo_the3rd", "RyderGG", "avaa_b");
 	public static final int MOST = NAMES.size();
 
+	/** How many more there are than the settings say, because someone has nobody to fight in the lobby. */
+	int guests;
 	/** Above 0 while one of them comes or goes, and nobody has to read about it. */
 	private static int hush;
 
@@ -102,7 +104,7 @@ public final class Bots {
 
 	/** Makes sure there are as many as there should be, before a round counts who's playing. */
 	void fill(Settings s) {
-		int want = wanted(s);
+		int want = Math.min(MOST, wanted(s) + guests);
 		for (UUID id : List.copyOf(brains.keySet()).reversed()) if (brains.size() > want) leave(brains.get(id));
 		for (String name : NAMES) {
 			if (brains.size() >= want) break;
@@ -159,6 +161,11 @@ public final class Bots {
 	private ServerPlayer here(UUID id) {
 		ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 		return is(p) ? p : null;
+	}
+
+	/** One of them, or null when there are none. */
+	ServerPlayer someone() {
+		return brains.values().stream().map(b -> here(b.id)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
 	}
 
 	/** All of them go home. */

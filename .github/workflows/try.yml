@@ -25,13 +25,10 @@ jobs:
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           P="$J:$C"
-          for n in ServerStatus 'ServerStatus$Players' 'ServerStatus$Version' ServerStatusPacketListenerImpl ClientboundSetScorePacket ClientboundTabListPacket ClientboundPlayerInfoUpdatePacket 'ClientboundPlayerInfoUpdatePacket$Entry' DisplaySlot ObjectContents PlayerSprite SpringPlayer; do
+          for n in 'TicketType' 'ServerExplosion' 'EndCrystal'; do
             c=$(unzip -l $C | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .)
             echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -v 'lambda' | head -60
           done
-          echo CLASS server; javap -p -cp "$P" net.minecraft.server.MinecraftServer | grep -iE "status|motd|sample|onlinePlay|getPlayerCount|getMaxPlayers"
-          for n in Hud Gui PlayerTabOverlay; do c=$(unzip -l $J | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .); echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -iE "score|sidebar|class" | head -30; done
-          unzip -l $C | awk '{print $4}' | grep -iE "network/chat/contents"
   play-test:
     runs-on: ubuntu-24.04
     strategy:
@@ -40,21 +37,21 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
+          - "lobby"
+          - "lobbygames"
           - "replays"
-          - "fun match"
-          - "feel extras"
-          - "freshtwists tools"
-          - "friends newmenus"
           - "owner"
-          - "goals modes"
-          - "surprises jokes"
           - "ownbeds"
+          - "goals modes"
           - "panel"
-          - "sports races"
+          - "friends newmenus"
+          - "feel extras"
+          - "surprises jokes"
+          - "summary stats"
           - "monkey1"
           - "soak1"
-          - "summary stats"
-          - "newgoals bossfight"
+          - "bedwars beds"
+          - "fun match"
     defaults:
       run:
         working-directory: matchpoint

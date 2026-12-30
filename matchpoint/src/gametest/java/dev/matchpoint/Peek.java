@@ -352,38 +352,79 @@ public final class Peek {
 		return ArenaMap.BUILT;
 	}
 
-	public static List<String> offered() {
-		return Matchpoint.game().night == null ? List.of() : Matchpoint.game().night.offered().stream().map(Night.Idea::name).toList();
-	}
-
-	public static net.minecraft.core.BlockPos pad(int i) {
-		return Matchpoint.game().night.pad(i);
-	}
-
 	/** A free spot in the middle of the map. */
 	public static net.minecraft.core.BlockPos middle() {
 		return Matchpoint.game().middle(Matchpoint.game().arenaLevel());
 	}
 
+	/** The middle of the lobby. */
 	public static net.minecraft.core.BlockPos island() {
-		return Matchpoint.game().night.island;
+		return Matchpoint.game().lobby.middle;
 	}
 
-	public static net.minecraft.core.BlockPos bell() {
-		return island().offset(Night.BELL[0], Night.BELL[1], Night.BELL[2]);
+	public static boolean lobby() {
+		return Matchpoint.game().lobby != null;
 	}
 
-	public static int stars(String name) {
-		return Matchpoint.game().night.stars(Matchpoint.game().server.getPlayerList().getPlayer(name).getUUID());
+	/** Whether the lobby may open by itself, which it doesn't in the other tests. */
+	public static void lobbyWaits(boolean waits) {
+		Game.lobbyWaits = waits;
 	}
 
-	/** Every game a night can have. */
-	public static List<String> ideas() {
-		return Night.IDEAS.stream().map(Night.Idea::name).toList();
+	/** Where someone stands on this step of the parkour. */
+	public static net.minecraft.world.phys.Vec3 step(int i) {
+		Course.Step s = Course.STEPS.get(i);
+		return Matchpoint.game().lobby.at(s.midX(), s.y(), s.midZ());
 	}
 
-	public static void playIdea(String name) {
-		Matchpoint.game().night.play(Night.IDEAS.stream().filter(i -> i.name().equals(name)).findFirst().orElseThrow());
+	/** The checkpoints, the start and the end among them. */
+	public static List<Integer> rests() {
+		return java.util.stream.IntStream.range(0, Course.STEPS.size()).filter(i -> Course.STEPS.get(i).rest()).boxed().toList();
+	}
+
+	public static net.minecraft.world.phys.Vec3 ring() {
+		return Matchpoint.game().lobby.at(LobbyMap.RING_X, -LobbyMap.DOWN, LobbyMap.RING_Z);
+	}
+
+	/** What someone's doing in the lobby, such as "Climb", or nothing. */
+	public static String doing(net.minecraft.server.level.ServerPlayer p) {
+		Lobby.Fun f = Matchpoint.game().lobby.at(p);
+		return f == null ? "" : f.getClass().getSimpleName();
+	}
+
+	/** Everyone who fights in the ring now. */
+	public static List<String> fighters() {
+		return Matchpoint.game().server.getPlayerList().getPlayers().stream().filter(Matchpoint.game().lobby.ring::fights).map(p -> p.getPlainTextName()).toList();
+	}
+
+	public static net.minecraft.world.phys.Vec3 dock(String lane, boolean goal) {
+		int[] at = goal ? Lane.valueOf(lane).goal() : Lane.valueOf(lane).start();
+		return Matchpoint.game().lobby.at(at[0], at[1], at[2]);
+	}
+
+	public static List<net.minecraft.core.BlockPos> targets() {
+		return java.util.Arrays.stream(Lane.TARGETS).map(t -> Matchpoint.game().lobby.block(t[0], t[1], t[2])).toList();
+	}
+
+	/** The best at something in the lobby, or -1. */
+	public static int best(String what, net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().records.best(what, p.getStringUUID());
+	}
+
+	/** The field of a team on the square. */
+	public static net.minecraft.world.phys.Vec3 field(int team, int teams) {
+		double a = Math.PI + Math.PI * (team + 0.5) / teams;
+		return Matchpoint.game().lobby.at(Math.cos(a) * 7.2, 0, LobbyMap.SQUARE_Z + Math.sin(a) * 7.2);
+	}
+
+	public static int wish(net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().teamWish(p.getUUID());
+	}
+
+	/** What's drawn on the menu that a game would start with. */
+	public static void choose(java.util.function.Consumer<Settings> how) {
+		Settings s = Matchpoint.game().menus.startSettings();
+		how.accept(s);
 	}
 
 	public static boolean tidying() {

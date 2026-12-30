@@ -246,6 +246,19 @@ public class WorldJournal {
 		marked = new Marked(level, new Long2ObjectOpenHashMap<>(), contents, new HashSet<>(spawned));
 	}
 
+	/** That map isn't needed any more. */
+	void unmark() {
+		marked = null;
+	}
+
+	/** Takes away what came since then, or everything that's new, where this says so. */
+	void sweep(ServerLevel level, java.util.function.Predicate<BlockPos> where) {
+		for (Entity entity : com.google.common.collect.Lists.newArrayList(level.getAllEntities())) {
+			if (entity instanceof ServerPlayer || !spawned.contains(entity.getUUID()) || marked != null && marked.there.contains(entity.getUUID()) || !where.test(entity.blockPosition())) continue;
+			entity.discard();
+		}
+	}
+
 	/** Whether there's such a moment to go back to. */
 	boolean marked() {
 		return active && marked != null && restore == null;
@@ -317,8 +330,11 @@ public class WorldJournal {
 		if (dim == null) return null;
 		long[] positions = dim.blocks.keySet().longStream().filter(pos -> !keeping.test(BlockPos.of(pos))).toArray();
 		if (positions.length == 0) return null;
-		// From the top down, so nothing is left hanging and lava has nowhere to go.
-		LongArrays.quickSort(positions, (a, b) -> Integer.compare(BlockPos.getY(b), BlockPos.getY(a)));
+		// Piece by piece, because they may have to come from the disk, and each from the top down so nothing is left hanging.
+		LongArrays.quickSort(positions, (a, b) -> {
+			int byChunk = Long.compare(chunkOf(a), chunkOf(b));
+			return byChunk != 0 ? byChunk : Integer.compare(BlockPos.getY(b), BlockPos.getY(a));
+		});
 		return new Work(level, positions, new int[1]);
 	}
 
