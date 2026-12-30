@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [owner, soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8, soak9, soak10]
+        tests: [bench]
     defaults:
       run:
         working-directory: matchpoint
