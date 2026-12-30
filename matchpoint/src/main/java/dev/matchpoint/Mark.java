@@ -32,7 +32,7 @@ public final class Mark {
 	}
 
 	/** The same words, and what they're about. */
-	static MutableComponent on(Component text, String what) {
+	public static MutableComponent on(Component text, String what) {
 		return Component.empty().append(text).append(hint(what));
 	}
 
@@ -41,12 +41,12 @@ public final class Mark {
 	}
 
 	/** Two short lines next to each other. */
-	static MutableComponent both(Component one, Component other) {
+	public static MutableComponent both(Component one, Component other) {
 		return Component.empty().append(one).append(Component.literal("   |   ").withStyle(hint(NEXT).getStyle().withColor(ChatFormatting.DARK_GRAY))).append(other);
 	}
 
 	/** A bar's words, with the time after them: "Three players left   4:32". */
-	static MutableComponent bar(String text, String side) {
+	public static MutableComponent bar(String text, String side) {
 		MutableComponent bar = Component.empty().append(Component.literal(text));
 		if (!side.isEmpty()) bar.append(Component.literal("   ").withStyle(hint(SIDE).getStyle())).append(Component.literal(side).withStyle(ChatFormatting.BOLD));
 		return bar.append(hint(PLAIN));

@@ -154,6 +154,26 @@ enum Type {
 		at(g, cut(text, room), x, middle + caps() / 2, color);
 	}
 
+	/** Something that's ready to be drawn already. What doesn't fit simply ends. */
+	void left(GuiGraphicsExtractor g, FormattedCharSequence text, float x, float middle, float room, int color) {
+		if (width(text) <= room) {
+			at(g, text, x, middle + caps() / 2, color);
+			return;
+		}
+		float[] used = {width("\u2026")};
+		Style[] last = {Style.EMPTY};
+		FormattedCharSequence cut = sink -> {
+			used[0] = width("\u2026");
+			boolean all = text.accept((i, style, c) -> {
+				used[0] += font.getSplitter().stringWidth(FormattedCharSequence.codepoint(c, style));
+				last[0] = style;
+				return used[0] <= room && sink.accept(i, style, c);
+			});
+			return sink.accept(0, last[0], 0x2026) && all;
+		};
+		at(g, cut, x, middle + caps() / 2, color);
+	}
+
 	/** The same, ending at x. */
 	void right(GuiGraphicsExtractor g, String text, float x, float middle, float room, int color) {
 		String shown = cut(text, room);

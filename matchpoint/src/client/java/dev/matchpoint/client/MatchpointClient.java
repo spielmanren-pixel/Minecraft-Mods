@@ -77,6 +77,7 @@ public class MatchpointClient implements ClientModInitializer {
 			friendView = null;
 			friendSent = null;
 			ReplayHud.info = null;
+			Display.forget();
 		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		KeyMappingHelper.registerKeyMapping(YOU);
@@ -84,6 +85,7 @@ public class MatchpointClient implements ClientModInitializer {
 		KeyMappingHelper.registerKeyMapping(READY);
 		KeyMappingHelper.registerKeyMapping(PING);
 		KeyMappingHelper.registerKeyMapping(CLIP);
+		Display.register();
 		ReplayHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {

@@ -4,15 +4,16 @@ package dev.matchpoint.client;
 final class Motion {
 	/** Everything is where it's going right away. For whoever doesn't like things that move. */
 	static boolean calm;
-	/** Added to the time, so a test can look at any moment. */
+	/** Added to the time, so a test can look at any moment. With still, time only passes when this changes. */
 	static double shift;
+	static boolean still;
 
 	private Motion() {
 	}
 
 	/** Seconds, from any starting point. */
 	static double now() {
-		return System.nanoTime() / 1e9 + shift;
+		return still ? shift : System.nanoTime() / 1e9 + shift;
 	}
 
 	/** How far something is that began then and takes this long, from 0 to 1. */

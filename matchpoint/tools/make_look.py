@@ -7,6 +7,8 @@ python3 make_look.py <folder with the @fontsource/rubik, @fontsource/noto-sans-s
 import glob, json, math, os, sys
 from fontTools import subset
 from fontTools.merge import Merger
+from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageFilter
 import numpy as np
@@ -70,9 +72,19 @@ for table in ('GPOS', 'GSUB', 'GDEF'):
     if table in icons:
         del icons[table]
 cmap = icons.getBestCmap()
+# An icon stands on the line. As a sign between letters it has to have its middle where theirs is.
+glyphs, em = icons.getGlyphSet(), icons['head'].unitsPerEm
+order = list(icons.getGlyphOrder())
+for sign, icon in AS_ICONS.items():
+    old, pen = cmap[points[icon]], TTGlyphPen(None)
+    glyphs[old].draw(TransformPen(pen, (0.94, 0, 0, 0.94, em * 0.03, em * (0.35 - 0.5 * 0.94))))
+    icons['glyf'][f'sign{sign:x}'] = pen.glyph()
+    icons['hmtx'][f'sign{sign:x}'] = (icons['hmtx'][old][0], 0)
+    order.append(f'sign{sign:x}')
+icons.setGlyphOrder(order)
 for table in icons['cmap'].tables:
-    for sign, icon in AS_ICONS.items():
-        table.cmap[sign] = cmap[points[icon]]
+    for sign in AS_ICONS:
+        table.cmap[sign] = f'sign{sign:x}'
 # Where each picture begins has to be what the file says, or it's drawn too far to the left.
 for glyph in icons.getGlyphOrder():
     wide, _ = icons['hmtx'][glyph]
