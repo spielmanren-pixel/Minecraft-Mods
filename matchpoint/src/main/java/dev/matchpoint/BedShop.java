@@ -334,7 +334,7 @@ final class BedShop extends ChestMenu {
 	private static ItemStack picture(ItemStack stack, Component name, List<Component> lines) {
 		stack.set(DataComponents.CUSTOM_NAME, Component.empty().append(name).withStyle(s -> s.withItalic(false)));
 		stack.set(DataComponents.LORE, new ItemLore(lines.stream().map(l -> (Component) Component.empty().append(l).withStyle(s -> s.withItalic(false))).toList()));
-		stack.set(DataComponents.TOOLTIP_DISPLAY, name.getString().isBlank() ? new TooltipDisplay(true, new java.util.LinkedHashSet<>()) : TooltipDisplay.DEFAULT.withHidden(DataComponents.ATTRIBUTE_MODIFIERS, true).withHidden(DataComponents.UNBREAKABLE, true));
+		stack.set(DataComponents.TOOLTIP_DISPLAY, name.getString().isBlank() ? new TooltipDisplay(true, true, new java.util.LinkedHashSet<>()) : TooltipDisplay.DEFAULT.withHidden(DataComponents.ATTRIBUTE_MODIFIERS, true).withHidden(DataComponents.UNBREAKABLE, true));
 		return stack;
 	}
 

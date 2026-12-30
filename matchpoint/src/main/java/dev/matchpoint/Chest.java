@@ -98,7 +98,7 @@ final class Chest extends ChestMenu {
 	/** A line of glass, to keep things apart. It says nothing when the mouse is on it. */
 	void line(int row, String color) {
 		ItemStack glass = picture(color + "_stained_glass_pane", Component.literal(" "), List.of());
-		glass.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, new java.util.LinkedHashSet<>()));
+		glass.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, true, new java.util.LinkedHashSet<>()));
 		for (int i = 0; i < 9; i++) if (box.getItem(row * 9 + i).isEmpty()) put(row * 9 + i, glass.copy(), (Click) null);
 	}
 
