@@ -149,7 +149,7 @@ final class Boats extends Arcade {
 	}
 
 	private void show(Box box) {
-		box.shown = Displays.block(game.arenaLevel(), box.at.add(0, 0.55, 0), Blocks.YELLOW_STAINED_GLASS.defaultBlockState(), 1.1f);
+		box.shown = Displays.block(game.arenaLevel(), box.at.add(0, 0.55, 0), block("yellow_stained_glass").defaultBlockState(), 1.1f);
 		box.sign = Displays.text(game.arenaLevel(), box.at.add(0, 0.8, 0), Component.literal("?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), 2.4f);
 		box.backAt = 0;
 	}
@@ -391,7 +391,6 @@ final class Boats extends Arcade {
 		if (q == null || r == null || r.boat == null || steps > 90) return;
 		Vec3 way = q.position().add(0, 0.6, 0).subtract(at);
 		game.arenaLevel().sendParticles(ParticleTypes.SNOWFLAKE, at.x, at.y, at.z, 6, 0.15, 0.15, 0.15, 0);
-		game.arenaLevel().sendParticles(ParticleTypes.ITEM_SNOWBALL, at.x, at.y, at.z, 4, 0.1, 0.1, 0.1, 0);
 		if (way.length() < 3) {
 			stop(to, q, r, by.name + "'s snowball");
 			ServerPlayer p = game.player(by);
