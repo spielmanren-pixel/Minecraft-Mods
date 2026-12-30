@@ -24,6 +24,8 @@ public class State {
 	public boolean paused;
 	/** Everyone's own presets, only when something about them changed since the last message. */
 	public List<Presets.Shown> presets;
+	/** The last few games, together with the presets. */
+	public List<Presets.Shown> lately;
 	/** Something about the game was changed since the preset was picked. */
 	public boolean presetChanged;
 	/** The last preset that was thrown away, to bring back. */

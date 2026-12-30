@@ -34,7 +34,7 @@ public class FiveTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("feel", "wardrobe", "pairs", "jokes").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("feel", "wardrobe", "pairs", "jokes", "newmenus").stream().noneMatch(TestWorld::wanted)) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
@@ -43,6 +43,7 @@ public class FiveTest implements FabricClientGameTest {
 			if (wanted("feel")) feel(context, server);
 			if (wanted("wardrobe")) wardrobe(context, server);
 			if (wanted("jokes")) jokes(context, server);
+			if (wanted("newmenus")) menus(context, server);
 			if (wanted("pairs")) {
 				pairs(context, server);
 				twists(context, server);
@@ -176,6 +177,67 @@ public class FiveTest implements FabricClientGameTest {
 		List<net.minecraft.world.entity.Entity> all = new java.util.ArrayList<>();
 		for (var e : s.overworld().getAllEntities()) if (e.typeHolder().getRegisteredName().equals("minecraft:mannequin")) all.add(e);
 		return all;
+	}
+
+	private static void type(TestServerContext server, String who, String command) {
+		server.runOnServer(s -> s.getCommands().performPrefixedCommand(friend(s, who).createCommandSourceStack(), command));
+	}
+
+	/** The last games to play again, the spin that picks one, and the page with what's new. */
+	private static void menus(ClientGameTestContext context, TestServerContext server) {
+		Settings settings = new Settings();
+		settings.friendsMenu = true;
+		context.runOnClient(c -> dev.matchpoint.client.Saving.use(settings));
+		context.waitTicks(30);
+		Settings first = fight(), second = fight();
+		first.friendsMenu = second.friendsMenu = true;
+		first.lives = 4;
+		second.goal = Settings.Goal.MOST_KILLS;
+		for (Settings one : List.of(first, second, first)) {
+			start(context, server, one);
+			reset(server);
+		}
+		check(server.computeOnServer(s -> Peek.lately()).equals(List.of("Last one standing on Colosseum", "Most kills on Colosseum")), "The last games, the newest first and none of them twice: " + server.computeOnServer(s -> Peek.lately()));
+		server.runOnServer(s -> {
+			Friend one = new Friend(s, "Friend1").look();
+			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp");
+			one.look().click("My presets");
+			one.click("Again: Last one standing");
+			check(one.title().equals("Last one standing") && one.shows("Lives: 4") && Peek.menuSettings(friend(s, "Friend1")).lives == 4, "One click brings back everything about it: " + one.says());
+			one.click("Back to all games");
+			one.click("Again: Most kills");
+			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.MOST_KILLS, "Also the one before");
+			one.click("Twists");
+			one.click("From the sky");
+			check(one.shows("Meteors") && one.shows("On now: 0"), "The twists have pages: " + one.says());
+			one.click("Meteors");
+			one.click("On now: 1");
+			check(one.shows("Meteors"), "And one for those that are on");
+			one.click("Meteors");
+			one.click("Back");
+			// What's new, and everywhere it brings you.
+			for (String item : Peek.news()) {
+				s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp news");
+				check(one.look().title().equals("New in 5.0"), "What's new has a page: " + one.title());
+				one.click(item);
+				check(!one.title().equals("New in 5.0"), item + " goes somewhere");
+			}
+		});
+		context.runOnClient(c -> c.gui.setScreen(new dev.matchpoint.client.MatchpointScreen(null)));
+		context.waitTicks(20);
+		context.takeScreenshot("panel-lately");
+		context.runOnClient(c -> c.gui.setScreen(null));
+		type(server, "Friend1", "mp spin");
+		context.waitTicks(30);
+		context.takeScreenshot("spin");
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("What's next?"), "Everyone sees it spin: " + c.gui.screen()));
+		server.waitFor(s -> Peek.spinStopped(), 300);
+		context.waitTicks(4);
+		context.takeScreenshot("spin-stopped");
+		String luck = server.computeOnServer(s -> Peek.spinned());
+		server.waitFor(s -> Matchpoint.game().phase() != Phase.IDLE && Matchpoint.game().phase() != Phase.ENDED, 200);
+		check(server.computeOnServer(s -> Peek.settings().goal.label).equals(luck), "And what it stops at starts by itself: " + luck);
+		reset(server);
 	}
 
 	/** The newer pranks do what they say, and the bots go after whoever the owner picks. */

@@ -453,8 +453,15 @@ public class MatchpointScreen extends Screen {
 		rows.wide(top);
 		top = LinearLayout.horizontal().spacing(GAP);
 		Mode surprise = Mode.of(Settings.Goal.RANDOM);
-		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(pair).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line())).build()));
-		top.addChild(able(Sure.button("Start over", "Resets all settings", full() - pair - GAP, () -> {
+		int third = (full() - GAP * 2) / 3;
+		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(third).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line())).build()));
+		Flat spin = Flat.builder(Component.literal("Spin for a game"), b -> {
+			MatchpointClient.saveSettings();
+			MatchpointClient.send("spin", "");
+		}).width(third).tone(Look.PINK).icon("ender_eye").tooltip(tooltip("Luck picks one, in front of everyone")).build();
+		spin.active = poll.active;
+		top.addChild(spin);
+		top.addChild(able(Sure.button("Start over", "Resets all settings", full() - (third + GAP) * 2, () -> {
 			watchForChanges();
 			MatchpointClient.use(Mode.fresh(s()));
 			MatchpointClient.saveSettings();
@@ -493,6 +500,15 @@ public class MatchpointScreen extends Screen {
 		if (back) own.addChild(Flat.builder(Component.literal("Undo delete: " + gone), b -> MatchpointClient.preset("back", "", "", "", "")).width(wide).icon("lead").build());
 		rows.wide(own);
 		if (presets.isEmpty()) rows.note("No presets yet. Set up a game and save it to play it again with one click.");
+
+		if (!MatchpointClient.lately.isEmpty()) {
+			rows.label("Played lately");
+			for (Presets.Shown one : MatchpointClient.lately.subList(0, Math.min(columns, MatchpointClient.lately.size()))) rows.add(able(Tile.lately(one, column, () -> {
+				watchForChanges();
+				MatchpointClient.preset("lately", one.id, "", "", "");
+				openPage(GAME);
+			})));
+		}
 
 		rows.label("Every game");
 		// A small window gets them in two rows, so their names still fit.

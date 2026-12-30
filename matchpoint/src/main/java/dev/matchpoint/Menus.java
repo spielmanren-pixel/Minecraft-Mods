@@ -389,6 +389,7 @@ public class Menus {
 		if (sentPresets.getOrDefault(player.getUUID(), 0) != presets.version()) {
 			sentPresets.put(player.getUUID(), presets.version());
 			state.presets = presets.shown(player, game.mayControl(player));
+			state.lately = presets.shown(player, false, presets.lately());
 		}
 		state.tour = tourAsked.contains(player.getUUID());
 		if (shared == null) return;
@@ -482,6 +483,20 @@ public class Menus {
 				Settings s = Settings.fromJson(settings);
 				Presets.Preset made = presets.add(player, name, icon, s);
 				return made == null ? "You have too many presets. Delete one first." : usePreset(player, made.id);
+			}
+			case "lately" -> {
+				Presets.Preset last = presets.played(id);
+				if (last == null) return "That game isn't in the list any more.";
+				Settings now = settingsOf(player), again = Presets.use(last, now);
+				Presets.Preset from = presets.find(last.look().preset);
+				again.preset = from == null ? "" : from.id;
+				again.spectators.clear();
+				again.spectators.addAll(now.spectators);
+				if (!hasOwn(player)) brought = last.look().loadouts.isEmpty() ? null : new ArrayList<>(last.read().loadouts);
+				news = "chose the last game again: " + last.name;
+				changed(player, now, again);
+				news = null;
+				return null;
 			}
 			case "back" -> {
 				if (owner) presets.bringBack();

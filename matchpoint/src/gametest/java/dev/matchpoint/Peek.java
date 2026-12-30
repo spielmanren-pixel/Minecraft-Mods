@@ -1090,4 +1090,20 @@ public final class Peek {
 	public static int after(String name) {
 		return Matchpoint.game().bots.after(Matchpoint.game().server.getPlayerList().getPlayerByName(name).getUUID(), null);
 	}
+
+	public static List<String> lately() {
+		return Matchpoint.game().presets.lately().stream().map(p -> p.name).toList();
+	}
+
+	public static List<String> news() {
+		return News.names();
+	}
+
+	public static boolean spinStopped() {
+		return Matchpoint.game().wheel.stopped();
+	}
+
+	public static String spinned() {
+		return Matchpoint.game().wheel.won().label();
+	}
 }

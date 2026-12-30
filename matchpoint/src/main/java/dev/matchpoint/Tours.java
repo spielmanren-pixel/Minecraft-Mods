@@ -51,7 +51,8 @@ public final class Tours {
 
 	void done(ServerPlayer p) {
 		soon.remove(p.getUUID());
-		if (seen.add(p.getStringUUID())) save();
+		// To someone new all of it is new.
+		if (seen.add(p.getStringUUID()) | seen.add(p.getStringUUID() + "@" + News.VERSION)) save();
 	}
 
 	/** They want to see it once more. */
@@ -71,6 +72,10 @@ public final class Tours {
 
 	void onJoin(ServerPlayer p) {
 		if (needs(p)) soon.put(p.getUUID(), game.server.getTickCount() + 60);
+		else if (!off && seen.add(p.getStringUUID() + "@" + News.VERSION)) {
+			save();
+			News.tell(p);
+		}
 	}
 
 	void forget(ServerPlayer p) {

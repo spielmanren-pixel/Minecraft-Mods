@@ -154,7 +154,6 @@ final class Poll {
 	private void finish() {
 		List<Choice> asked = choices;
 		close();
-		ServerPlayer starter = game.server.getPlayerList().getPlayer(by);
 		if (votes.isEmpty()) {
 			game.broadcast(Component.literal("Nobody voted.").withStyle(ChatFormatting.GRAY));
 			return;
@@ -168,14 +167,21 @@ final class Poll {
 		game.title(Component.literal(won.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(best.size() > 1 ? "It was a tie, so a random one won" : most + " of " + votes.size() + " voted for it").withStyle(ChatFormatting.GRAY), 50);
 		game.broadcast(Component.literal("Next up: ").withStyle(ChatFormatting.GRAY).append(Component.literal(won.label).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
 		game.sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1.3f);
-		// Whoever asked may have left. Then it starts for someone else who can.
+		launch(by, starter -> {
+			if (won.preset != null) game.menus.usePreset(starter, won.preset);
+			else game.menus.replace(starter, Mode.pick(game.menus.settingsOf(starter), won.goal));
+		});
+	}
+
+	/** Starts what everyone, or luck, decided on. Whoever asked may have left. Then it starts for someone else who can. */
+	void launch(UUID by, java.util.function.Consumer<ServerPlayer> choose) {
+		ServerPlayer starter = game.server.getPlayerList().getPlayer(by);
 		if (!can(starter)) starter = game.server.getPlayerList().getPlayers().stream().filter(this::can).findFirst().orElse(null);
 		if (starter == null) {
 			game.broadcast(Component.literal("The owner has to start it.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
-		if (won.preset != null) game.menus.usePreset(starter, won.preset);
-		else game.menus.replace(starter, Mode.pick(game.menus.settingsOf(starter), won.goal));
+		choose.accept(starter);
 		game.menus.click(starter, "start");
 	}
 }

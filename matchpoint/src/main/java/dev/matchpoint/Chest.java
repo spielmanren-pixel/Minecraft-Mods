@@ -79,6 +79,13 @@ final class Chest extends ChestMenu {
 		return page != null && p.containerMenu instanceof Chest open && open.page == page;
 	}
 
+	/** Shows what changed right away, when they have this page open. */
+	static void redraw(ServerPlayer p, Consumer<Chest> page) {
+		if (!shows(p, page)) return;
+		((Chest) p.containerMenu).draw();
+		p.containerMenu.broadcastChanges();
+	}
+
 	void draw() {
 		clicks.clear();
 		box.clearContent();
@@ -97,9 +104,14 @@ final class Chest extends ChestMenu {
 
 	/** A line of glass, to keep things apart. It says nothing when the mouse is on it. */
 	void line(int row, String color) {
+		for (int i = 0; i < 9; i++) if (box.getItem(row * 9 + i).isEmpty()) pane(row * 9 + i, color);
+	}
+
+	/** One piece of glass that says nothing. */
+	void pane(int slot, String color) {
 		ItemStack glass = picture(color + "_stained_glass_pane", Component.literal(" "), List.of());
 		glass.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, true, new java.util.LinkedHashSet<>()));
-		for (int i = 0; i < 9; i++) if (box.getItem(row * 9 + i).isEmpty()) put(row * 9 + i, glass.copy(), (Click) null);
+		put(slot, glass, (Click) null);
 	}
 
 	@Override

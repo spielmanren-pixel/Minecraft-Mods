@@ -21,6 +21,8 @@ final class Hub {
 
 	private final Game game;
 	private final Menus menus;
+	/** Where the last few games go, around what's going on now. */
+	private static final int[] LATELY = {39, 41, 38, 42, 37, 43};
 	/** Which tab someone had open: -1 is the presets, the rest are the groups of games. */
 	private final Map<UUID, Integer> tabs = new HashMap<>();
 	/** How far down the list of presets they are, when there are many. */
@@ -101,6 +103,12 @@ final class Hub {
 		return Chest.text(text, ChatFormatting.YELLOW);
 	}
 
+	/** Opens it on one of the groups of games. */
+	void tab(ServerPlayer p, int group) {
+		tabs.put(p.getUUID(), group);
+		open(p);
+	}
+
 	// The first page
 
 	void open(ServerPlayer p) {
@@ -129,6 +137,10 @@ final class Hub {
 			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), Chest.hint("Party games in a row, one winner"))), () -> menus.click(p, "night"));
 			if (menus.mayChange(p) && menus.mayStart(p)) page.put(9, Chest.picture("bell", Chest.text("Let everyone vote", ChatFormatting.LIGHT_PURPLE), Chest.hint("The winner starts on its own")), () -> {
 				String problem = game.poll.start(p);
+				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
+			});
+			if (menus.mayChange(p) && menus.mayStart(p)) page.put(27, Chest.picture("ender_eye", Chest.text("Spin for a game", ChatFormatting.LIGHT_PURPLE), Chest.hint("Luck picks one, in front of everyone")), () -> {
+				String problem = game.wheel.spin(p);
 				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
 			});
 			if (menus.mayChange(p)) page.put(17, Chest.picture("spyglass", Chest.text("Find...", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
@@ -182,8 +194,16 @@ final class Hub {
 		if (at > 0) page.put(18, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> turned.put(p.getUUID(), at - 1));
 		if (at < pages - 1) page.put(26, Chest.picture("arrow", Chest.text("More", ChatFormatting.WHITE), List.of()), () -> turned.put(p.getUUID(), at + 1));
 		if (menus.mayChange(p)) page.put(presets.isEmpty() ? 22 : PLACES[each], saving(p, false), () -> menus.namePreset(p, null));
+		List<Presets.Preset> lately = game.presets.lately();
+		for (int i = 0; i < Math.min(lately.size(), LATELY.length) && menus.mayChange(p); i++) {
+			Presets.Preset one = lately.get(i);
+			page.put(LATELY[i], Chest.picture(one.picture(), Chest.text("Again: " + one.name, ChatFormatting.AQUA), Chest.wrap(one.look().summary().replace("  -  ", ", "), ChatFormatting.GRAY)), () -> {
+				menus.preset(p, "lately", one.id, "", "", "");
+				game(p);
+			});
+		}
 		String gone = game.mayControl(p) ? game.presets.gone() : "";
-		if (!gone.isEmpty()) page.put(27, Chest.picture("lead", Chest.text("Undo delete: " + gone, ChatFormatting.WHITE), List.of()), () -> menus.preset(p, "back", "", "", "", ""));
+		if (!gone.isEmpty()) page.put(36, Chest.picture("lead", Chest.text("Undo delete: " + gone, ChatFormatting.WHITE), List.of()), () -> menus.preset(p, "back", "", "", "", ""));
 	}
 
 	private ItemStack saving(ServerPlayer p, boolean shining) {
@@ -464,7 +484,7 @@ final class Hub {
 	}
 
 	/** The twists, a page for each kind and one for what's on: a click turns one on or off. */
-	private void twists(ServerPlayer p) {
+	void twists(ServerPlayer p) {
 		Twist.Group[] groups = Twist.Group.values();
 		int[] tab = {settings(p).twists.isEmpty() ? 0 : -1};
 		Chest.open(p, "Twists", page -> {

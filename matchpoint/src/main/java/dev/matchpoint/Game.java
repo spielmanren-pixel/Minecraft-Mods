@@ -211,6 +211,7 @@ public class Game {
 	/** What everyone said they'd like to play. */
 	final Map<UUID, Settings.Goal> wishes = new LinkedHashMap<>();
 	final Poll poll = new Poll(this);
+	final Wheel wheel = new Wheel(this);
 	/** Players the computer plays. */
 	final Bots bots = new Bots(this);
 	final Snow snow = new Snow(this);
@@ -371,6 +372,11 @@ public class Game {
 		}
 		if (action.equals("poll")) {
 			String problem = poll.start(player);
+			if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+			return;
+		}
+		if (action.equals("spin")) {
+			String problem = wheel.spin(player);
 			if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
 			return;
 		}
@@ -5566,6 +5572,7 @@ public class Game {
 		pings.tick();
 		tours.tick();
 		poll.tick();
+		wheel.tick();
 		if (!cameAt.isEmpty()) tickOldVersions();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {

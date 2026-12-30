@@ -89,6 +89,7 @@ final class Typed {
 		word(Kind.PLAY, "savepreset", "?name...", false, "Save your settings as a preset.", (g, p, t) -> g.menus.saveCommand(p, t));
 		word(Kind.PLAY, "bots", "?number...", false, "Play with bots, like /mp bots 5 hard.", (g, p, t) -> g.menus.botsCommand(p, t));
 		word(Kind.PLAY, "poll", null, false, "Let everyone vote on the next game.", (g, p, t) -> g.poll.start(p));
+		word(Kind.PLAY, "spin", null, false, "Let luck pick the next game.", (g, p, t) -> g.wheel.spin(p));
 		word(Kind.PLAY, "find", "?word...", false, "Search for a map, game, twist or setting.", (g, p, t) -> g.menus.find(p, t));
 		word(Kind.PLAY, "saveloadout", "?name...", false, "Save what you're carrying as a loadout.", (g, p, t) -> g.menus.addLoadout(p, t, false));
 		word(Kind.PLAY, "wish", null, false, "Tell everyone what you want to play.", (g, p, t) -> {
@@ -97,6 +98,10 @@ final class Typed {
 		});
 		word(Kind.YOU, "wardrobe", null, false, "Your effects, trail, dance and title.", (g, p, t) -> {
 			g.wardrobe.open(p, Prefs.Pref.KILL);
+			return null;
+		});
+		word(Kind.KNOW, "news", null, false, "What's new in Matchpoint.", (g, p, t) -> {
+			News.open(g, p);
 			return null;
 		});
 		word(Kind.YOU, "tour", null, false, "Play the tutorial again.", (g, p, t) -> {

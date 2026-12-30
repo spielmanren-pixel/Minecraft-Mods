@@ -151,6 +151,8 @@ public class MatchpointClient implements ClientModInitializer {
 
 	/** Everyone's own presets, as the server last told them. */
 	static List<dev.matchpoint.Presets.Shown> presets = List.of();
+	/** The last few games, newest first. */
+	static List<dev.matchpoint.Presets.Shown> lately = List.of();
 	private static boolean brought;
 
 	/** Does something with a preset. The server knows what's chosen now before it hears this. */
@@ -177,8 +179,10 @@ public class MatchpointClient implements ClientModInitializer {
 		state = received;
 		if (changedBefore != state.presetChanged && Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
 		if (state.presets != null) {
-			boolean same = Settings.GSON.toJson(presets).equals(Settings.GSON.toJson(state.presets));
+			if (state.lately == null) state.lately = List.of();
+			boolean same = Settings.GSON.toJson(presets).equals(Settings.GSON.toJson(state.presets)) && Settings.GSON.toJson(lately).equals(Settings.GSON.toJson(state.lately));
 			presets = state.presets;
+			lately = state.lately;
 			// The owner's own ones come along to a server somewhere else that has none.
 			if (state.allowed && presets.isEmpty() && !brought && !Minecraft.getInstance().hasSingleplayerServer()) {
 				brought = true;

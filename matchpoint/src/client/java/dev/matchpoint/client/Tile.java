@@ -43,6 +43,11 @@ final class Tile extends Piece {
 		return tile.tip("Right-click to change it");
 	}
 
+	/** One of the last few games. */
+	static Tile lately(Presets.Shown game, int width, Runnable onPress) {
+		return new Tile(width, game.name, game.line, game.icon, 0, false, onPress, null);
+	}
+
 	/** The line under the name doesn't fit. */
 	private boolean cutOff() {
 		return Look.font().width(line) > width - 42;

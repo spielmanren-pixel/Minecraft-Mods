@@ -263,7 +263,7 @@ public class SportTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		server.runOnServer(s -> {
 			check(!s.overworld().getBlockState(Peek.pane(0, true)).isAir(), "The right pane holds");
-			check(s.overworld().getBlockState(Peek.pane(0, true)).is(Blocks.LIME_STAINED_GLASS), "And everyone sees that it does");
+			check(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.overworld().getBlockState(Peek.pane(0, true)).getBlock()).getPath().equals("lime_stained_glass"), "And everyone sees that it does");
 			put(friend(s, "Friend2"), Vec3.atBottomCenterOf(Peek.pane(1, false).above()), middle().add(30, 1, 0));
 		});
 		context.waitTicks(3);
