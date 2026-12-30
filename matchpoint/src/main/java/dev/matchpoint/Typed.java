@@ -45,7 +45,7 @@ final class Typed {
 	 *             a whole sentence
 	 * @param alone also a command by itself, without /mp in front
 	 */
-	private record Word(Kind kind, String name, String with, boolean alone, String help, Does does) {
+	record Word(Kind kind, String name, String with, boolean alone, String help, Does does) {
 		String takes() {
 			return with == null ? null : with.replace("?", "").replace("...", "");
 		}
@@ -59,7 +59,7 @@ final class Typed {
 		}
 	}
 
-	private static final List<Word> WORDS = new ArrayList<>();
+	static final List<Word> WORDS = new ArrayList<>();
 
 	private static void word(Kind kind, String name, String with, boolean alone, String help, Does does) {
 		WORDS.add(new Word(kind, name, with, alone, help, does));

@@ -117,7 +117,7 @@ public class MonkeyTest implements FabricClientGameTest {
 
 	private static void gather(ContainerEventHandler parent, List<AbstractWidget> all) {
 		for (GuiEventListener child : parent.children()) {
-			if (child instanceof AbstractWidget w && w.visible && w.active) all.add(w);
+			if (child instanceof AbstractWidget w && w.isVisible() && w.active) all.add(w);
 			if (child instanceof ContainerEventHandler inner) gather(inner, all);
 		}
 	}
@@ -127,7 +127,7 @@ public class MonkeyTest implements FabricClientGameTest {
 			ServerPlayer one = random.nextInt(3) == 0 ? host(s) : friend(s, "Friend1");
 			int dice = random.nextInt(100);
 			if (dice < 12) {
-				List<String> names = new ArrayList<>(s.getCommands().getDispatcher().getRoot().getChild("mp").getChildren().stream().map(n -> n.getName()).filter(n -> !n.equals("owner") && !n.equals("bench")).sorted().toList());
+				List<String> names = Peek.commands();
 				String line = "mp " + names.get(random.nextInt(names.size())) + switch (random.nextInt(6)) {
 					case 0 -> " Friend2";
 					case 1 -> " 2";
