@@ -626,7 +626,7 @@ final class Recaps {
 				Column column = columns.get(i);
 				page.put(27 + i, chosen(column.icon, "Number: " + column.label, column.help, s.summaryColumns.contains(column)), (right, shift) -> change(p, c -> flip(c.summaryColumns, column, right)));
 			}
-			page.put(49, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> {
+			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> {
 				if (data.rounds.isEmpty()) game.menus.click(p, "tab:" + Options.page("Display"));
 				else open(p, whole && data.match != null ? MATCH : ROUND, 0, false);
 			});

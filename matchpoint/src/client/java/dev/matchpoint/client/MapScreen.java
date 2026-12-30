@@ -103,14 +103,19 @@ final class MapScreen extends Stage {
 		y0 = (height - high) / 2;
 		boolean big = wide >= 400;
 		side = big ? Math.clamp(wide * 2 / 5, 150, 280) : 0;
-		addRenderableWidget(new Still.Words(x0 + 14, y0 + 10, 130, 20, title, Look.TEXT).type(Type.HEAD));
+		int each = Math.min(104, (wide - 200) / 3);
+		// In a small window each button is only as wide as its name.
+		boolean small = each < 90;
+		int x = x0 + wide - 38 - GAP * 2;
+		for (ArenaMap map : List.of(ArenaMap.RANDOM, ArenaMap.VOTE, ArenaMap.MY_WORLD)) x -= small ? (int) Type.STRONG.width(map.label) + 13 : each;
+		int free = x - x0 - 20;
+		addRenderableWidget(new Still.Words(x0 + 14, y0 + 10, free, 20, free < 110 ? Component.literal("Maps") : title, Look.TEXT).type(Type.HEAD));
 		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(x0 + wide - 32, y0 + 10, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
 		// The three that aren't a map of their own.
-		int each = Math.min(104, (wide - 200) / 3), x = x0 + wide - 38 - each * 3 - GAP * 2;
 		for (ArenaMap map : List.of(ArenaMap.RANDOM, ArenaMap.VOTE, ArenaMap.MY_WORLD)) {
-			Flat button = addRenderableWidget(Flat.builder(map.label, b -> pick(map)).bounds(x, y0 + 10, each, 20).icon(each < 90 ? null : map == ArenaMap.RANDOM ? Glyph.DICE_5 : map == ArenaMap.VOTE ? Glyph.VOTE : Glyph.GLOBE).tip(Hints.value(map)).build());
+			Flat button = addRenderableWidget(Flat.builder(map.label, b -> pick(map)).bounds(x, y0 + 10, small ? (int) Type.STRONG.width(map.label) + 13 : each, 20).icon(small ? null : map == ArenaMap.RANDOM ? Glyph.DICE_5 : map == ArenaMap.VOTE ? Glyph.VOTE : Glyph.GLOBE).tip(Hints.value(map)).build());
 			button.chosen = settings.get().map == map;
-			x += each + GAP;
+			x += (small ? (int) Type.STRONG.width(map.label) + 13 : each) + GAP;
 		}
 		int top = y0 + 38, room = wide - 28 - (big ? side + 10 : 0) - Scroller.BAR, columns = Math.max(2, room / 106), card = (room - (columns - 1) * GAP) / columns;
 		GridLayout grid = new GridLayout().spacing(GAP);

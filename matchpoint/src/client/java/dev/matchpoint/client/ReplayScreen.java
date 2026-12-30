@@ -116,10 +116,10 @@ final class ReplayScreen extends Stage {
 			addRenderableWidget(Flat.builder("Round...", f -> rounds()).bounds(at, y, list, 20).icon(Glyph.LIST).build());
 			at += list + GAP;
 		}
-		addRenderableWidget(Flat.builder(many ? "Best moments" : "Best moment", f -> {
+		addRenderableWidget(Flat.builder(x + side - at < Type.STRONG.width("Best moments") + 7 ? "Best" : many ? "Best moments" : "Best moment", f -> {
 			press("best");
 			onClose();
-		}).bounds(at, y, x + side - at, 20).icon(Glyph.STAR).tone(Look.GOLD).tip("The best kills, in slow motion").build());
+		}).bounds(at, y, x + side - at, 20).icon(x + side - at < 92 ? null : Glyph.STAR).tone(Look.GOLD).tip("The best kills, in slow motion").build());
 		List<Flat> right = new ArrayList<>();
 		right.add(Flat.builder("Hearts", f -> press("hearts")).icon(Glyph.HEART).tip("Hearts next to every name").alone().build());
 		right.add(Flat.builder(many ? "Save round" : "Save it", f -> press("saveround")).icon(Glyph.SAVE).tip(many ? "Save this round" : "Save it").alone().build());

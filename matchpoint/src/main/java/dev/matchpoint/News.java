@@ -44,7 +44,7 @@ final class News {
 				Item item = ITEMS.get(i);
 				page.put(PLACES[i], Chest.picture(item.icon, Component.literal(item.name).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Chest.hint(item.line)), item.menu && !game.menus.mayOpen(p) ? null : () -> item.opens.accept(game, p));
 			}
-			page.put(49, Chest.picture("oak_door", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
+			page.put(45, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
 		});
 	}
 

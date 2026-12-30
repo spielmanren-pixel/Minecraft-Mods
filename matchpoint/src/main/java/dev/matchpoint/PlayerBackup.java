@@ -3,6 +3,7 @@ package dev.matchpoint;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Set;
+import dev.matchpoint.mixin.ShoulderAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.server.MinecraftServer;
@@ -28,6 +29,9 @@ final class PlayerBackup {
 	}
 
 	static CompoundTag save(ServerPlayer player) {
+		if (player.isSleeping()) player.stopSleepInBed(true, true);
+		player.stopRiding();
+		((ShoulderAccess) player).matchpoint$offShoulder();
 		// What they were holding with the mouse or had on the crafting squares goes in their pockets first.
 		player.closeContainer();
 		player.inventoryMenu.removed(player);

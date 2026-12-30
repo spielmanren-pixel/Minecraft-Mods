@@ -793,7 +793,7 @@ public final class Replays {
 					press(owner, (right ? "openbest:" : "open:") + id);
 				});
 			}
-			page.put(49, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> shelf(owner));
+			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> shelf(owner));
 		});
 	}
 

@@ -1,5 +1,6 @@
 package dev.matchpoint.client;
 
+import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,7 +19,10 @@ final class NumberScreen extends Sheet {
 		this.min = min;
 		this.max = max;
 		this.normal = normal;
-		this.range = min + " to " + max + (text.apply(max).equals("" + max) ? "" : " (" + text.apply(min) + " to " + text.apply(max) + ")");
+		// When only the ends have a name of their own, that name goes with its number.
+		String low = text.apply(min), high = text.apply(max);
+		boolean bare = text.apply((min + max) / 2).equals("" + (min + max) / 2);
+		this.range = min + " to " + max + (bare ? (low.equals("" + min) ? "" : ", " + min + " is " + low.toLowerCase(Locale.ROOT)) + (high.equals("" + max) ? "" : ", " + max + " is " + high.toLowerCase(Locale.ROOT)) : " (" + low + " to " + high + ")");
 		this.onDone = onDone;
 		typed = "" + now;
 	}
