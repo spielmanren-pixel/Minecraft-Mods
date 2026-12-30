@@ -44,6 +44,8 @@ public class LobbyTest implements FabricClientGameTest {
 			if (wanted("lobby")) {
 				arrives(context, server);
 				climbs(context, server);
+				climbsHigh(context, server);
+				kicks(context, server);
 				fights(context, server);
 				practices(context, server);
 				fields(context, server);
@@ -123,6 +125,43 @@ public class LobbyTest implements FabricClientGameTest {
 		});
 	}
 
+	/** The hard one goes around the island, and falling there is falling into nothing. */
+	private static void climbsHigh(ClientGameTestContext context, TestServerContext server) {
+		put(context, server, () -> Peek.sky(0), 6);
+		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Climb"), "The hard parkour has a plate of its own"));
+		List<Integer> rests = server.computeOnServer(s -> Peek.skyRests());
+		put(context, server, () -> Peek.sky(rests.get(1)), 6);
+		context.takeScreenshot("lobby-sky");
+		put(context, server, () -> Peek.sky(rests.get(1) + 1).add(1.5, 0, -1.5), 30);
+		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.sky(rests.get(1))) < 1.5, "Whoever falls there is back on their checkpoint, too: " + host(s).position().subtract(Peek.sky(rests.get(1)))));
+		for (int i = 2; i < rests.size(); i++) {
+			int at = rests.get(i);
+			put(context, server, () -> Peek.sky(at), 6);
+		}
+		context.takeScreenshot("lobby-sky-top");
+		server.runOnServer(s -> check(Peek.best("sky", host(s)) > 0 && Peek.doing(host(s)).isEmpty(), "It has times of its own: " + Peek.best("sky", host(s))));
+	}
+
+	/** A run at the ball, and a shot at the goal. */
+	private static void kicks(ClientGameTestContext context, TestServerContext server) {
+		put(context, server, () -> Peek.pitch().add(-2, 0, 0), 6);
+		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Kickabout") && Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "The ball waits in the middle: " + Peek.lobbyBall()));
+		context.runOnClient(c -> {
+			c.player.setYRot(-90);
+			c.player.setXRot(20);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("lobby-soccer");
+		server.runOnServer(s -> Matchpoint.game().onSwing(host(s)));
+		context.waitTicks(4);
+		server.runOnServer(s -> check(Peek.lobbyBall() == null || Peek.lobbyBall().x > Peek.pitch().x + 2, "A swing shoots it: " + Peek.lobbyBall()));
+		until(server, s -> Peek.lobbyBall() == null, 100);
+		until(server, s -> Peek.lobbyBall() != null, 60);
+		server.runOnServer(s -> check(Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "After a goal it's back in the middle"));
+		put(context, server, () -> Peek.pitch().add(-1, 0, -9), 4);
+		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty(), "Walking off is all it takes to stop"));
+	}
+
 	private static void fights(ClientGameTestContext context, TestServerContext server) {
 		put(context, server, Peek::ring, 6);
 		server.runOnServer(s -> {
@@ -193,7 +232,7 @@ public class LobbyTest implements FabricClientGameTest {
 		context.runOnClient(c -> {
 			c.player.getInventory().setSelectedSlot(0);
 			c.player.setYRot(-90);
-			c.player.setXRot(74);
+			c.player.setXRot(80);
 			c.options.keyUp.setDown(true);
 			c.options.keySprint.setDown(true);
 		});
@@ -309,7 +348,7 @@ public class LobbyTest implements FabricClientGameTest {
 		play(context, server, s2, "another map");
 		for (int i = 0; i < 2; i++) {
 			BlockPos was = server.computeOnServer(s -> Peek.middle());
-			server.runOnServer(s -> Peek.finishNow());
+			win(server);
 			until(server, s -> Matchpoint.game().phase() == Phase.ENDED, 100);
 			waitFor(server, Phase.FIGHT, 1200);
 			BlockPos now = server.computeOnServer(s -> Peek.middle());
@@ -337,8 +376,16 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(s.getPlayerList().getPlayers().stream().noneMatch(p -> p.blockPosition().closerThan(Peek.island(), 60)), "Everyone left the lobby for " + what));
 	}
 
+	/** Friend1 has the most hearts left, so nobody has to play another round. */
+	private static void win(TestServerContext server) {
+		server.runOnServer(s -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setHealth(p.getPlainTextName().equals("Friend1") ? p.getMaxHealth() : 6);
+			Peek.finishNow();
+		});
+	}
+
 	private static void over(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> Peek.finishNow());
+		win(server);
 		waitFor(server, Phase.LOBBY, 600);
 		context.waitTicks(10);
 		server.runOnServer(s -> {

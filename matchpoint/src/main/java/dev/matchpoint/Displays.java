@@ -84,7 +84,7 @@ final class Displays {
 			shown.setPos(at.x, at.y, at.z);
 			double flat = Math.hypot(goes.x, goes.z);
 			if (flat < 0.004) return;
-			turned.premul(new Quaternionf().rotationAxis((float) (flat / Soccer.BALL), (float) (goes.z / flat), 0, (float) (-goes.x / flat)));
+			turned.premul(new Quaternionf().rotationAxis((float) (flat / Slimeball.BALL), (float) (goes.z / flat), 0, (float) (-goes.x / flat)));
 			var values = shown.getEntityData().getNonDefaultValues();
 			if (values == null) return;
 			// Turning is around a corner, so that corner moves along to keep the middle where it is.

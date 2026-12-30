@@ -4040,6 +4040,7 @@ public class Game {
 		replays.onSwing(p);
 		Contestant c = playing(p);
 		if (c != null) play.swings(c, p);
+		if (phase == Phase.LOBBY) lobby.swings(p);
 		snow.swing(p);
 	}
 

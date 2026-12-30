@@ -396,13 +396,33 @@ public final class Peek {
 
 	/** Where someone stands on this step of the parkour. */
 	public static net.minecraft.world.phys.Vec3 step(int i) {
-		Course.Step s = Course.STEPS.get(i);
+		Course.Step s = Course.TREE.steps.get(i);
 		return Matchpoint.game().lobby.at(s.midX(), s.y(), s.midZ());
 	}
 
 	/** The checkpoints, the start and the end among them. */
 	public static List<Integer> rests() {
-		return java.util.stream.IntStream.range(0, Course.STEPS.size()).filter(i -> Course.STEPS.get(i).rest()).boxed().toList();
+		return java.util.stream.IntStream.range(0, Course.TREE.steps.size()).filter(i -> Course.TREE.steps.get(i).rest()).boxed().toList();
+	}
+
+	/** The same for the hard one, over the void. */
+	public static net.minecraft.world.phys.Vec3 sky(int i) {
+		Course.Step s = Course.SKY.steps.get(i);
+		return Matchpoint.game().lobby.at(s.midX(), s.y(), s.midZ());
+	}
+
+	public static List<Integer> skyRests() {
+		return java.util.stream.IntStream.range(0, Course.SKY.steps.size()).filter(i -> Course.SKY.steps.get(i).rest()).boxed().toList();
+	}
+
+	/** Where the slime ball in the lobby is, or null when it's about to come back. */
+	public static net.minecraft.world.phys.Vec3 lobbyBall() {
+		Slimeball ball = Matchpoint.game().lobby.soccer.ball;
+		return ball == null ? null : ball.at;
+	}
+
+	public static net.minecraft.world.phys.Vec3 pitch() {
+		return Matchpoint.game().lobby.at(LobbyMap.PITCH_X, 0, LobbyMap.PITCH_Z);
 	}
 
 	public static net.minecraft.world.phys.Vec3 ring() {

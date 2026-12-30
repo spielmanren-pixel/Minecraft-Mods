@@ -1540,7 +1540,7 @@ final class BedWars extends Play {
 			if (amount > 0.4f) p.hurtServer(level, friend ? level.damageSources().generic() : level.damageSources().explosion(from, from), amount);
 			if (!p.isAlive()) return;
 			if (!friend && from != null) game.blame(p, from);
-			Fireball.launch(game, p, at, reach, push);
+			Fireball.launch(game, p, from, at, reach, push);
 		});
 	}
 

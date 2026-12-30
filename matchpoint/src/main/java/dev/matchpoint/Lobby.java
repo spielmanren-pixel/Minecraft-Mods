@@ -79,6 +79,13 @@ final class Lobby {
 
 		void lands(ServerPlayer by, Projectile what, HitResult hit) {
 		}
+
+		void swings(ServerPlayer p) {
+		}
+
+		/** Everyone leaves the island. */
+		void close() {
+		}
 	}
 
 	final Game game;
@@ -90,9 +97,10 @@ final class Lobby {
 	/** The middle of the island, once it's there. */
 	BlockPos middle;
 	private List<Vec3> spots = List.of();
-	final Climb climb;
+	final Climb climb, high;
 	final Ring ring;
 	final Docks docks;
+	final Kickabout soccer;
 	private final List<Fun> fun;
 	private final Fields fields;
 	/** Words and other things on the island that aren't blocks. */
@@ -103,10 +111,12 @@ final class Lobby {
 		this.host = host.getUUID();
 		where = host.level().dimension();
 		anchor = host.blockPosition();
-		climb = new Climb(this);
+		climb = new Climb(this, Course.TREE);
+		high = new Climb(this, Course.SKY);
 		ring = new Ring(this);
 		docks = new Docks(this);
-		fun = List.of(climb, ring, docks);
+		soccer = new Kickabout(this);
+		fun = List.of(climb, high, ring, docks, soccer);
 		fields = new Fields(this);
 	}
 
@@ -243,6 +253,7 @@ final class Lobby {
 	}
 
 	private void clean() {
+		fun.forEach(Fun::close);
 		made.forEach(Displays::remove);
 		made.clear();
 		fields.clean();
@@ -382,6 +393,10 @@ final class Lobby {
 
 	void lands(Projectile what, HitResult hit) {
 		if (what.getOwner() instanceof ServerPlayer by && at(by) != null) at(by).lands(by, what, hit);
+	}
+
+	void swings(ServerPlayer p) {
+		if (at(p) != null) at(p).swings(p);
 	}
 
 	/** Nothing hurts here, except in the ring. */

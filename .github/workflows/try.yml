@@ -40,6 +40,8 @@ jobs:
           - "lobby"
           - "lobbygames"
           - "panel"
+          - "sports"
+          - "bedwars"
     defaults:
       run:
         working-directory: matchpoint

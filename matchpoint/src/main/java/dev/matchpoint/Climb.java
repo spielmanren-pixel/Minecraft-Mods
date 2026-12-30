@@ -12,17 +12,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
-/** The parkour up the great tree. The time runs from the first jump, and whoever falls goes on from their last checkpoint. */
+/** A parkour. The time runs from the first jump, and whoever falls goes on from their last checkpoint. */
 final class Climb extends Lobby.Fun {
 	private static final class Run {
 		int from, step;
 	}
 
 	private final Map<UUID, Run> runs = new HashMap<>();
+	private final Course course;
 	private Entity board;
 
-	Climb(Lobby lobby) {
+	Climb(Lobby lobby, Course course) {
 		super(lobby);
+		this.course = course;
 	}
 
 	@Override
@@ -38,20 +40,20 @@ final class Climb extends Lobby.Fun {
 	}
 
 	private void show() {
-		board = lobby.words(board, lobby.at(Course.START.midX() - 2.6, 2.7, Course.START.midZ() - 1.6), lobby.board("Parkour", "parkour", true, 5), 1);
+		board = lobby.words(board, lobby.at(course.start().midX() - 2.6, 2.7, course.start().midZ() - 1.6), lobby.board(course.label, course.key, true, 5), 1);
 	}
 
 	private Vec3 on(int i) {
-		Course.Step s = Course.STEPS.get(i);
+		Course.Step s = course.steps.get(i);
 		return lobby.at(s.midX(), s.y(), s.midZ());
 	}
 
 	/** The one they stand on, or -1. */
 	private int under(ServerPlayer p) {
 		Vec3 at = lobby.from(p);
-		if (!p.onGround() || Math.hypot(at.x - Course.TREE_X, at.z - Course.TREE_Z) > 14) return -1;
-		for (int i = Course.STEPS.size() - 1; i >= 0; i--) {
-			Course.Step s = Course.STEPS.get(i);
+		if (!p.onGround() || at.y < -1) return -1;
+		for (int i = course.steps.size() - 1; i >= 0; i--) {
+			Course.Step s = course.steps.get(i);
 			double out = s.wide() / 2.0 + 0.3;
 			if (Math.abs(at.y - s.y()) < 0.6 && Math.abs(at.x - s.midX()) < out && Math.abs(at.z - s.midZ()) < out) return i;
 		}
@@ -75,17 +77,17 @@ final class Climb extends Lobby.Fun {
 			r.step = 0;
 			r.from = now;
 		}
-		if (at > r.step && Course.STEPS.get(at).rest()) {
+		if (at > r.step && course.steps.get(at).rest()) {
 			r.step = at;
-			if (at == Course.STEPS.size() - 1) {
-				lobby.done(p, "parkour", "the parkour", now - r.from, true);
+			if (at == course.steps.size() - 1) {
+				lobby.done(p, course.key, course.title, now - r.from, true);
 				leave(p);
 				show();
 				return;
 			}
 			Game.soundFor(p, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5f);
 		}
-		double y = lobby.from(p).y, from = Course.STEPS.get(r.step).y();
+		double y = lobby.from(p).y, from = course.steps.get(r.step).y();
 		boolean landed = p.isInWater() || p.onGround() && at < r.step;
 		if (r.step == 0 && landed && !p.isInWater()) {
 			if (at < 0 && on(0).distanceTo(p.position()) > 3.5) leave(p);

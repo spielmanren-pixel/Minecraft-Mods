@@ -84,17 +84,17 @@ public final class Saving {
 		check(Peek.unchanged(all).isEmpty(), "Every setting can be changed " + Peek.unchanged(all));
 		check(Peek.unreachable().isEmpty(), "Every setting has a place in the panel " + Peek.unreachable());
 		Loadouts.GAME.all().addAll(all.loadouts);
-		String text = all.toJson();
+		String text = all.toJson(), kits = Settings.GSON.toJson(all.loadouts);
 		check(Peek.lost(all, Settings.fromJson(text)).isEmpty(), "Every single setting is kept " + Peek.lost(all, Settings.fromJson(text)));
 		// The same loadout isn't added twice, a changed one doesn't replace yours, and a deleted one comes back.
 		int before = Loadouts.GAME.all().size();
-		Setups.use(with(all));
+		Setups.use(with(all, kits));
 		check(Loadouts.GAME.all().size() == before, "Your own preset doesn't double your loadouts");
 		Loadouts.GAME.find("kit").slots = new ArrayList<>();
-		Settings used = Setups.use(with(all));
+		Settings used = Setups.use(with(all, kits));
 		check(Loadouts.GAME.all().size() == before + 1 && Loadouts.GAME.find("kit").slots.isEmpty() && !used.loadout.equals("kit") && Loadouts.GAME.find(used.loadout).name.equals("Kit (2)") && used.loadoutPicks.containsValue(used.loadout), "A loadout you changed since stays, and the setup brings its own along");
 		Loadouts.GAME.all().clear();
-		used = Setups.use(with(all));
+		used = Setups.use(with(all, kits));
 		check(used.loadout.equals("kit") && Loadouts.GAME.find("kit").slots.size() == 1, "A setup brings back loadouts that are gone");
 		Loadouts.GAME.all().clear();
 		Loadouts.GAME.save();
@@ -102,9 +102,9 @@ public final class Saving {
 	}
 
 	/** A copy with loadouts of its own, the way a preset has them. */
-	private static Settings with(Settings all) {
+	private static Settings with(Settings all, String kits) {
 		Settings copy = all.copy();
-		copy.loadouts = new ArrayList<>(Settings.fromJson(all.toJson()).loadouts);
+		copy.loadouts = new ArrayList<>(java.util.List.of(Settings.GSON.fromJson(kits, dev.matchpoint.Loadout[].class)));
 		return copy;
 	}
 }

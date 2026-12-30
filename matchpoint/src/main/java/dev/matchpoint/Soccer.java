@@ -5,9 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,12 +16,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** A big ball of slime, two goals. Walk into it to dribble, swing at it to shoot. */
 final class Soccer extends Arcade {
-	/** How big the ball is, from its middle. */
-	static final double BALL = 0.65;
 	/** Half as wide as a goal, and as high as one. */
 	static final double GOAL_WIDE = 3.5, GOAL_TALL = 3.6;
-	private Vec3 at, goes = Vec3.ZERO;
-	private Displays.Ball shown;
+	private Slimeball ball;
 	/** Who touched it last, and who before them. */
 	private Contestant last, before;
 	private int lastAt, stillSince, serveAt;
@@ -80,30 +75,28 @@ final class Soccer extends Arcade {
 	/** A new ball drops in the middle after a while. */
 	private void serve(int after) {
 		serveAt = game.clock + after;
-		at = null;
-		goes = Vec3.ZERO;
 		last = before = null;
-		if (shown != null) shown.gone();
-		shown = null;
+		if (ball != null) ball.gone();
+		ball = null;
 	}
 
 	@Override
 	void tick() {
 		super.tick();
-		if (at == null) {
+		if (ball == null) {
 			if (game.clock < serveAt) return;
-			at = middle().add(0, 9, 0);
-			goes = new Vec3((game.random().nextDouble() - 0.5) * 0.1, 0, (game.random().nextDouble() - 0.5) * 0.1);
-			shown = Displays.ball(game.arenaLevel(), at, Blocks.SLIME_BLOCK.defaultBlockState(), (float) BALL * 2);
+			ball = new Slimeball(game.arenaLevel(), middle().add(0, 9, 0), new Vec3((game.random().nextDouble() - 0.5) * 0.1, 0, (game.random().nextDouble() - 0.5) * 0.1));
 			stillSince = game.clock;
 			noise(middle(), "block.note_block.pling", 1, 1.4f);
 		}
 		game.eachFighter(this::touches);
-		for (int i = 0; i < 2 && at != null; i++) rolls(0.5);
-		if (at == null) return;
-		if (shown != null) shown.move(at, goes);
-		if (goes.lengthSqr() > 1.1) game.arenaLevel().sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z, 3, 0.3, 0.3, 0.3, 0);
-		if (goes.lengthSqr() > 0.002) stillSince = game.clock;
+		for (int i = 0; i < 2 && ball != null; i++) {
+			int in = ball.roll(0.5, new Slimeball.Pitch(middle(), reach(), wide(reach()), GOAL_WIDE, GOAL_TALL));
+			if (in != 0) goal(in > 0 ? 0 : 1);
+		}
+		if (ball == null) return;
+		ball.show();
+		if (ball.goes.lengthSqr() > 0.002) stillSince = game.clock;
 		if (game.clock - stillSince > 300) {
 			shout(Component.literal("New ball!").withStyle(ChatFormatting.YELLOW));
 			serve(20);
@@ -130,14 +123,7 @@ final class Soccer extends Arcade {
 				break;
 			}
 		}
-		double dx = at.x - now.x, dz = at.z - now.z, far = Math.hypot(dx, dz);
-		if (far > BALL + 0.42 || at.y < now.y - BALL || at.y > now.y + p.getBbHeight() + BALL) return;
-		Vec3 out = far < 0.05 ? away(Vec3.ZERO, new Vec3(p.getLookAngle().x, 0, p.getLookAngle().z)) : new Vec3(dx / far, 0, dz / far);
-		at = new Vec3(now.x + out.x * (BALL + 0.43), at.y, now.z + out.z * (BALL + 0.43));
-		double along = goes.x * out.x + goes.z * out.z, wants = Math.max(pace.length() * 1.35, 0.1);
-		// Their body stops a shot, too.
-		if (along < wants) goes = new Vec3(goes.x + out.x * (wants - along * (along < -0.25 ? 1.25 : 1)), Math.max(goes.y, pace.length() > 0.24 ? 0.08 : 0), goes.z + out.z * (wants - along * (along < -0.25 ? 1.25 : 1)));
-		touched(c);
+		if (ball.walked(p, now, pace)) touched(c);
 	}
 
 	private void touched(Contestant c) {
@@ -148,60 +134,20 @@ final class Soccer extends Arcade {
 
 	@Override
 	void swings(Contestant c, ServerPlayer p) {
-		if (at == null || game.clock - kicked.getOrDefault(c.id, -100) < 6) return;
-		Vec3 eye = p.getEyePosition(), to = at.subtract(eye);
-		// Close enough, and more or less where they look. Nobody has to aim at their feet.
-		if (at.distanceTo(p.position().add(0, 0.8, 0)) > 3.1 || to.multiply(1, 0, 1).length() > 0.9 && to.multiply(1, 0, 1).normalize().dot(away(Vec3.ZERO, p.getLookAngle())) < 0.35) return;
+		if (ball == null || game.clock - kicked.getOrDefault(c.id, -100) < 6 || !ball.reached(p)) return;
 		kick(c, p, p.getLookAngle());
 	}
 
 	private void kick(Contestant c, ServerPlayer p, Vec3 look) {
 		kicked.put(c.id, game.clock);
-		double power = p.isSprinting() ? 1.45 : 1.1;
-		Vec3 flat = away(Vec3.ZERO, look);
-		double up = Math.clamp(look.y * 0.9 + 0.22, 0.1, 0.75);
-		goes = new Vec3(flat.x * power, up * power * 0.75, flat.z * power);
-		at = at.add(0, 0.05, 0);
+		ball.kick(p, look);
 		touched(c);
-		noise(at, "entity.slime.squish", 1.2f, p.isSprinting() ? 0.7f : 1);
-		noise(at, "entity.player.attack.strong", 0.6f, 1.2f);
-		game.arenaLevel().sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z, 12, 0.3, 0.3, 0.3, 0.1);
-	}
-
-	/** A part of a tick: falls, bounces, and maybe goes in. */
-	private void rolls(double part) {
-		goes = goes.add(0, -0.055 * part, 0);
-		at = at.add(goes.scale(part));
-		double floor = middle().y + BALL, half = reach(), wide = wide(reach()) + 0.5 - BALL, x = at.x - middle().x, z = at.z - middle().z;
-		if (at.y < floor) {
-			at = new Vec3(at.x, floor, at.z);
-			goes = new Vec3(goes.x, goes.y < -0.14 ? -goes.y * 0.6 : 0, goes.z);
-		}
-		if (at.y <= floor + 0.02) goes = goes.multiply(1 - 0.03 * part * 2, 1, 1 - 0.03 * part * 2);
-		if (at.y > middle().y + 13) goes = new Vec3(goes.x, -Math.abs(goes.y), goes.z);
-		if (Math.abs(z) > wide) {
-			at = new Vec3(at.x, at.y, middle().z + Math.signum(z) * wide);
-			goes = new Vec3(goes.x, goes.y, -goes.z * 0.75);
-			bounce();
-		}
-		boolean mouth = Math.abs(z) < GOAL_WIDE + 0.5 - BALL * 0.6 && at.y < middle().y + GOAL_TALL;
-		if (Math.abs(x) > half + 0.5 - BALL && !mouth) {
-			at = new Vec3(middle().x + Math.signum(x) * (half + 0.5 - BALL), at.y, at.z);
-			goes = new Vec3(-goes.x * 0.75, goes.y, goes.z);
-			bounce();
-		}
-		if (mouth && Math.abs(x) > half + 0.5 + BALL) goal(x > 0 ? 0 : 1);
-	}
-
-	private void bounce() {
-		if (goes.lengthSqr() > 0.04) noise(at, "entity.slime.squish_small", 0.8f, 1.1f);
 	}
 
 	private void goal(int team) {
 		Contestant by = last;
 		boolean own = by != null && by.team != team;
-		ServerLevel level = game.arenaLevel();
-		level.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z, 80, 0.8, 0.8, 0.8, 0.3);
+		ball.burst();
 		if (by != null && !own) {
 			goals.merge(by.id, 1, Integer::sum);
 			by.goals++;
@@ -241,16 +187,17 @@ final class Soccer extends Arcade {
 	boolean bot(Brain b) {
 		int side = side(b.c);
 		Vec3 theirs = middle().add(-side * (reach() + 1.5), 1, 0), mine = middle().add(side * reach(), 0, 0);
-		if (at == null) {
+		if (ball == null) {
 			b.steer(startAt(b.c), false);
 			return true;
 		}
+		Vec3 at = ball.at;
 		List<Contestant> mates = game.fighters().stream().filter(o -> o.team == b.c.team).toList();
 		boolean keeper = mates.size() > 2 && mates.getLast() == b.c;
 		Vec3 me = b.me.position(), aim = theirs.add(0, 0, (b.random.nextInt(5) - 2) * 0.8).subtract(at).multiply(1, 0, 1).normalize();
-		double ball = Math.hypot(at.x - me.x, at.z - me.z);
+		double far = Math.hypot(at.x - me.x, at.z - me.z);
 		b.look(at.add(aim));
-		if (ball < 2.9 && at.y < me.y + 2.5 && (at.x - me.x) * -side > -0.35) {
+		if (far < 2.9 && at.y < me.y + 2.5 && (at.x - me.x) * -side > -0.35) {
 			b.look(b.me.getEyePosition().add(aim.scale(6)).add(0, b.random.nextInt(3) * 0.5, 0));
 			if (b.now >= b.actAt && b.aims(40)) {
 				b.swing();
@@ -259,19 +206,19 @@ final class Soccer extends Arcade {
 			} else b.steer(at, true);
 			return true;
 		}
-		if (keeper && ball > 9) {
-			b.steer(mine.add(-side * 2.5, 0, Math.clamp(at.z - middle().z, -GOAL_WIDE, GOAL_WIDE)), ball < 14);
+		if (keeper && far > 9) {
+			b.steer(mine.add(-side * 2.5, 0, Math.clamp(at.z - middle().z, -GOAL_WIDE, GOAL_WIDE)), far < 14);
 			return true;
 		}
 		// Not everyone runs for the ball: the rest of them wait where it may go.
-		int nearer = (int) mates.stream().filter(o -> o != b.c && game.player(o).position().distanceTo(at) < ball).count();
+		int nearer = (int) mates.stream().filter(o -> o != b.c && game.player(o).position().distanceTo(at) < far).count();
 		if (nearer >= 2 && !keeper) {
 			b.steer(at.add(-side * 6, 0, (b.id.hashCode() & 1) == 0 ? 6 : -6), true);
 			return true;
 		}
-		Vec3 where = at.add(goes.multiply(6, 0, 6)), behind = where.subtract(aim.scale(1.4));
+		Vec3 where = at.add(ball.goes.multiply(6, 0, 6)), behind = where.subtract(aim.scale(1.4));
 		// Around it, not through it.
-		if ((me.x - at.x) * -side > -0.5 && ball < 3.5) behind = behind.add(0, 0, me.z < at.z ? -2.4 : 2.4);
+		if ((me.x - at.x) * -side > -0.5 && far < 3.5) behind = behind.add(0, 0, me.z < at.z ? -2.4 : 2.4);
 		b.steer(new Vec3(behind.x, me.y, behind.z), true);
 		return true;
 	}
@@ -295,17 +242,17 @@ final class Soccer extends Arcade {
 
 	/** For the tests. */
 	Vec3 ball() {
-		return at;
+		return ball == null ? null : ball.at;
 	}
 
 	void place(Vec3 where, Vec3 going) {
-		at = where;
-		goes = going;
+		ball.at = where;
+		ball.goes = going;
 	}
 
 	@Override
 	void end() {
-		if (shown != null) shown.gone();
-		shown = null;
+		if (ball != null) ball.gone();
+		ball = null;
 	}
 }

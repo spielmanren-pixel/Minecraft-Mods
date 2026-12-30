@@ -291,7 +291,7 @@ final class Docks extends Lobby.Fun {
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, 1, 0, 0, 0, 0);
 		if (by == null) return;
 		Game.soundFor(by, SoundEvents.GENERIC_EXPLODE.value(), 1);
-		if (game.phase() == Phase.LOBBY && of(by.getUUID()) == Lane.FIREBALLS) Fireball.launch(game, by, at, 4.6, 1);
+		if (game.phase() == Phase.LOBBY && of(by.getUUID()) == Lane.FIREBALLS) Fireball.launch(game, by, by, at, 4.6, 1);
 	}
 
 	@Override

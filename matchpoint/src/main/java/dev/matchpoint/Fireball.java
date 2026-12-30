@@ -34,16 +34,19 @@ final class Fireball extends LargeFireball {
 		return ball;
 	}
 
-	/** What a blast does to someone nearby, apart from hurting. Nothing when they're too far away. */
-	static void launch(Game game, ServerPlayer p, Vec3 at, double reach, double push) {
+	/** What a blast does to someone nearby, apart from hurting. Nothing when they're too far away. Their own one carries them on the way they're running. */
+	static void launch(Game game, ServerPlayer p, ServerPlayer by, Vec3 at, double reach, double push) {
 		Vec3 way = p.position().add(0, 0.9, 0).subtract(at);
 		if (way.length() > reach) return;
 		double near = 1 - way.length() / reach;
 		Vec3 flat = new Vec3(way.x, 0, way.z);
 		flat = flat.length() < 0.05 ? p.getLookAngle().multiply(1, 0, 1).normalize().scale(0.3) : flat.normalize();
 		double out = (0.55 + near) * push, up = 0.42 + near * 0.62 * push;
-		Vec3 speed = game.speed(p);
-		Play.push(p, speed.x * 0.3 + flat.x * out, Math.max(up, speed.y * 0.3 + up), speed.z * 0.3 + flat.z * out);
+		Vec3 speed = game.speed(p), run = new Vec3(speed.x, 0, speed.z);
+		boolean jumps = p == by && run.length() > 0.12;
+		if (jumps) flat = run.normalize().scale(1.5).add(flat.scale(0.5)).normalize();
+		double keeps = jumps ? 0.8 : 0.3;
+		Play.push(p, speed.x * keeps + flat.x * out, Math.max(up, speed.y * 0.3 + up), speed.z * keeps + flat.z * out);
 		p.resetFallDistance();
 	}
 

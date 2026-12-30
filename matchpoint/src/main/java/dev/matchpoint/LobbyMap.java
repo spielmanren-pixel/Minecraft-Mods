@@ -8,6 +8,8 @@ final class LobbyMap extends PartyMaps {
 	static final int SQUARE_Z = 4, SQUARE = 10;
 	/** The ring: its middle, how wide it is, and how far down the floor is. */
 	static final int RING_X = -20, RING_Z = 9, RING = 7, DOWN = 4;
+	/** The pitch: its middle, half of its length and width, and half of a goal. */
+	static final int PITCH_X = 23, PITCH_Z = 26, PITCH_HALF = 8, PITCH_WIDE = 5, PITCH_GOAL = 1;
 	/** Where people arrive. */
 	static final int ARRIVE_Z = 20;
 	private static final int TX = Course.TREE_X, TZ = Course.TREE_Z;
@@ -36,6 +38,8 @@ final class LobbyMap extends PartyMaps {
 		near = Math.min(near, fromLine(x, z, 0, SQUARE_Z, 0, ARRIVE_Z + 2) - 5);
 		near = Math.min(near, fromLine(x, z, 0, SQUARE_Z, RING_X, RING_Z) - 3);
 		near = Math.min(near, Math.max(19 - x, Math.abs(z) - 17));
+		near = Math.min(near, Math.max(Math.abs(x - PITCH_X) - PITCH_HALF - 4, Math.abs(z - PITCH_Z) - PITCH_WIDE - 2));
+		near = Math.min(near, Math.hypot(x - Course.SKY.start().midX(), z - Course.SKY.start().midZ()) - 4);
 		return Sketch.smooth(near, 0, 6);
 	}
 
@@ -48,7 +52,9 @@ final class LobbyMap extends PartyMaps {
 		fightRing();
 		docks();
 		arrival();
-		parkour();
+		parkour(Course.TREE);
+		parkour(Course.SKY);
+		pitch();
 		garden();
 		around();
 	}
@@ -94,7 +100,7 @@ final class LobbyMap extends PartyMaps {
 			s.set(x, -deep - 1, z, mix(x, -deep, z, "sand", "gravel", "clay", "sand", "moss_block"));
 			if (deep == 3 && chance(0.16)) s.set(x, -3, z, "seagrass");
 			else if (deep == 3 && chance(0.05)) s.set(x, -deep - 1, z, "sea_lantern");
-			else if (chance(0.05) && Course.STEPS.stream().noneMatch(p -> Math.abs(p.midX() - x) < 2.5 && Math.abs(p.midZ() - z) < 2.5)) s.set(x, 0, z, "lily_pad");
+			else if (chance(0.05) && Course.TREE.steps.stream().noneMatch(p -> Math.abs(p.midX() - x) < 2.5 && Math.abs(p.midZ() - z) < 2.5)) s.set(x, 0, z, "lily_pad");
 			s.floor(x, z, 0);
 			s.take(x, z, 0.4);
 		});
@@ -119,7 +125,7 @@ final class LobbyMap extends PartyMaps {
 
 	private void greatTree() {
 		String wood = "dark_oak_wood";
-		int top = Course.STEPS.getLast().y() - 1;
+		int top = Course.TREE.steps.getLast().y() - 1;
 		// The trunk leans a little one way and back.
 		double[][] trunk = {{TX, -3, TZ}, {TX + 0.7, 6, TZ - 0.4}, {TX - 0.5, 14, TZ + 0.3}, {TX, top - 1, TZ}};
 		limb(trunk, 3.3, 1.9, wood);
@@ -343,13 +349,13 @@ final class LobbyMap extends PartyMaps {
 
 	// The way up
 
-	private void parkour() {
+	private void parkour(Course way) {
 		Course.Step before = null;
-		for (Course.Step step : Course.STEPS) {
+		for (Course.Step step : way.steps) {
 			if (before != null) room(before, step);
 			before = step;
 		}
-		for (Course.Step p : Course.STEPS) {
+		for (Course.Step p : way.steps) {
 			int x1 = p.x() + p.wide() - 1, z1 = p.z() + p.wide() - 1, y = p.y() - 1;
 			for (int x = p.x(); x <= x1; x++) for (int z = p.z(); z <= z1; z++) {
 				s.set(x, y, z, switch (p.kind()) {
@@ -357,8 +363,12 @@ final class LobbyMap extends PartyMaps {
 					case WOOD -> "stripped_oak_log[axis=" + (Math.abs(p.midX() - TX) > Math.abs(p.midZ() - TZ) ? "z" : "x") + "]";
 					case BRANCH -> "stripped_oak_wood[axis=y]";
 					case LAMP -> "pearlescent_froglight[axis=y]";
-					case REST -> p == Course.START ? "smooth_quartz" : "polished_deepslate";
-					case TOP -> "dark_oak_planks";
+					case SLATE -> "polished_deepslate";
+					case GLASS -> "light_blue_stained_glass";
+					case COPPER -> "waxed_oxidized_cut_copper";
+					case PEARL -> "verdant_froglight[axis=y]";
+					case REST -> p == way.start() ? "smooth_quartz" : way == Course.SKY ? "stone_bricks" : "polished_deepslate";
+					case TOP -> way == Course.TREE ? "dark_oak_planks" : "smooth_quartz";
 				});
 			}
 			int mx = (int) Math.round(p.midX()), mz = (int) Math.round(p.midZ());
@@ -377,16 +387,96 @@ final class LobbyMap extends PartyMaps {
 					s.set(mx, y - 1, mz, "iron_chain[axis=y]");
 					s.set(mx, y - 2, mz, "iron_chain[axis=y]");
 				}
+				// Everything over the void hangs there by itself, with a piece of rock under it.
+				case SLATE -> {
+					s.set(mx, y - 1, mz, "deepslate_bricks");
+					if (chance(0.5)) s.set(mx, y - 2, mz, "pointed_dripstone[thickness=tip,vertical_direction=down]");
+				}
+				case GLASS -> s.set(mx, y - 1, mz, "end_rod[facing=down]");
+				case COPPER -> {
+					s.set(mx, y - 1, mz, "iron_chain[axis=y]");
+					s.set(mx, y - 2, mz, "lantern[hanging=true]");
+				}
+				case PEARL -> s.set(mx, y - 1, mz, "iron_chain[axis=y]");
 				case REST -> {
-					if (p == Course.START) break;
+					if (p == way.start()) break;
+					if (way == Course.SKY) {
+						isle(mx, y + 1, mz, 1.5, 3.4, "stone_bricks", "stone", this::stone);
+						break;
+					}
 					for (int[] side : SIDES) s.set(mx + side[0] * 2, y, mz + side[1] * 2, "dark_oak_trapdoor[facing=" + facing(side[0], side[1]) + ",half=top]");
 					limb(new double[][] {{TX + (mx - TX) * 0.2, y - 5, TZ + (mz - TZ) * 0.2}, {TX + (mx - TX) * 0.6, y - 3.4, TZ + (mz - TZ) * 0.6}, {mx, y - 1, mz}}, 1.1, 0.8, "dark_oak_wood");
 				}
-				case TOP -> lookout(y);
+				case TOP -> {
+					if (way == Course.TREE) lookout(y);
+					else summit(mx, y + 1, mz);
+				}
 			}
+			if (p == way.start()) s.take(mx, mz, 2.4);
 			if (p.rest()) s.set(mx, p.y(), mz, p.kind() == Course.Kind.TOP ? "light_weighted_pressure_plate" : "heavy_weighted_pressure_plate");
 			s.light(mx, p.y() + 1, mz, 11);
 		}
+	}
+
+	/** Where the hard one ends: a small island of its own, with a cherry tree and a view. */
+	private void summit(int x, int y, int z) {
+		grassy(x + 3, y, z - 3, 5.2, 8);
+		for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) s.set(x + dx, y - 1, z + dz, Math.abs(dx) == 2 && Math.abs(dz) == 2 ? "grass_block" : Math.max(Math.abs(dx), Math.abs(dz)) == 2 ? "stone_bricks" : "smooth_quartz");
+		for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int k = 0; k < 4; k++) s.clear(x + dx, y + k, z + dz);
+		tree(x + 5, y, z - 5, "cherry", 7.5, 4.2, 0.5, 5, 2);
+		petals(x + 5, y, z - 5, 4);
+		fall(x + 3, y, z - 3, 5.2, -1.0, 20);
+	}
+
+	/** Two goals and a slime ball, half on the island and half over the edge. */
+	private void pitch() {
+		int cx = PITCH_X, cz = PITCH_Z, far = PITCH_HALF + 3, wide = PITCH_WIDE + 1;
+		for (int x = -far; x <= far; x++) for (int z = -wide; z <= wide; z++) {
+			for (int k = 0; k < 7; k++) s.clear(cx + x, k, cz + z);
+			boolean in = Math.abs(x) <= PITCH_HALF && Math.abs(z) <= PITCH_WIDE;
+			boolean line = in && (Math.abs(x) == PITCH_HALF || Math.abs(z) == PITCH_WIDE || x == 0 || Math.abs(Math.hypot(x, z) - 2.6) < 0.45);
+			s.set(cx + x, -1, cz + z, !in ? "smooth_stone" : line ? "white_concrete" : Math.floorMod(Math.floorDiv(x + PITCH_HALF, 2), 2) == 0 ? "grass_block" : "moss_block");
+			// Rock that carries it where there's no island under it.
+			double t = Math.max(Math.abs(x) / (far + 1.0), Math.abs(z) / (wide + 1.0));
+			int down = (int) Math.round(2 + 7 * (1 - t * t) + s.noise(cx + x, cz + z, 4, 51) * 2);
+			for (int k = 2; k <= down; k++) s.add(cx + x, -k, cz + z, k == 2 ? "dirt" : stone(cx + x, -k, cz + z));
+			s.floor(cx + x, cz + z, 0);
+		}
+		for (int side : new int[] {-1, 1}) {
+			String team = side < 0 ? "red" : "blue";
+			for (int k = 1; k <= 3; k++) for (int z = -PITCH_GOAL - 1; z <= PITCH_GOAL + 1; z++) {
+				boolean post = Math.abs(z) == PITCH_GOAL + 1;
+				int x = cx + side * (PITCH_HALF + k);
+				if (!post) s.set(x, -1, cz + z, team + "_concrete");
+				for (int y = 0; y <= 3; y++) {
+					if (k == 1 && (post || y == 3)) s.set(x, y, cz + z, "white_concrete");
+					else if (post || y == 3 || k == 3) s.set(x, y, cz + z, "white_stained_glass");
+				}
+			}
+			for (int z = -wide; z <= wide; z++) if (Math.abs(z) > PITCH_GOAL + 1) board(cx + side * (PITCH_HALF + 1), cz + z);
+		}
+		// The way in is on the side of the docks.
+		for (int x = -PITCH_HALF; x <= PITCH_HALF; x++) for (int side : new int[] {-1, 1}) if (side > 0 || Math.abs(x + 1) > 1) board(cx + x, cz + side * wide);
+		for (int side : new int[] {-1, 1}) for (int z : new int[] {-wide, wide}) {
+			int x = cx + side * (PITCH_HALF + 1);
+			s.column(x, 0, 3, cz + z, "spruce_log[axis=y]");
+			s.set(x, 4, cz + z, "lantern");
+			s.light(x, 3, cz + z, 14);
+		}
+		s.lane(cx - 1, 16, cx - 1, cz - wide, 2.2);
+		for (int z = 17; z < cz - wide; z++) for (int x = cx - 2; x <= cx; x++) {
+			s.open(x, z, 0);
+			s.set(x, -1, z, "spruce_planks");
+			for (int k = 2; k < 5; k++) s.add(x, -k, z, "dirt");
+			s.floor(x, z, 0);
+		}
+		for (int x = -far; x <= far; x++) for (int z = -wide; z <= wide; z++) s.take(cx + x, cz + z, 0.6);
+	}
+
+	/** A piece of the wall around it, too high to jump over. */
+	private void board(int x, int z) {
+		s.set(x, 0, z, Math.floorMod(x + z, 6) < 3 ? "white_concrete" : "light_gray_concrete");
+		s.set(x, 1, z, "smooth_quartz_slab[type=bottom]");
 	}
 
 	/** Nothing hangs in the way between these two. */
@@ -428,6 +518,7 @@ final class LobbyMap extends PartyMaps {
 		walk(new double[][] {{-SQUARE + 1, SQUARE_Z + 1}, {-12, 7}, {RING_X + RING + 3, RING_Z}});
 		walk(new double[][] {{SQUARE - 1, SQUARE_Z - 1}, {15, 2}, {20, 1}});
 		walk(new double[][] {{-4, SQUARE_Z - SQUARE + 1}, {-6, -6}, {-7, -8}});
+		walk(new double[][] {{-9, -6}, {-17, -7}, {-24, -5.5}});
 		int[][] trees = {{-22, -13, 0}, {13, 20, 1}, {-9, 24, 2}, {9, 27, 0}, {-26, -3, 2}, {-17, 23, 0}, {20, 21, 2}, {17, -22, 1}};
 		for (int[] t : trees) {
 			int y = s.floor(t[0], t[1]);
@@ -454,6 +545,8 @@ final class LobbyMap extends PartyMaps {
 		});
 		bloom(0.34, 0.55, 5, 33, "pink_tulip", "azure_bluet", "lily_of_the_valley", "allium", "cornflower", "oxeye_daisy");
 		s.glow(8, 3, 9);
+		// Nothing grows where people play.
+		for (int x = -PITCH_HALF; x <= PITCH_HALF; x++) for (int z = -PITCH_WIDE; z <= PITCH_WIDE; z++) for (int y = 0; y < 3; y++) s.clear(PITCH_X + x, y, PITCH_Z + z);
 	}
 
 	private void walk(double[][] through) {
