@@ -22,18 +22,19 @@ jobs:
         run: ./gradlew -I ../more.gradle compileJava compileClientJava --continue --console=plain 2>&1 | tail -n 4000
       - name: Names
         run: |
-          J=$(find ~/.gradle . -name '*.jar' -size +8M 2>/dev/null | while read f; do unzip -l "$f" 2>/dev/null | grep -q 'net/minecraft/client/gui/screens/PauseScreen.class' && echo "$f" && break; done)
+          J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           echo "jar $J $C"
-          unzip -l "$J" | grep -i "Lan\|Share\|PauseScreen\|MultiplayerOption" | grep "gui/screens\|client/server" | grep -v "language\|Language" | awk '{print "NAME "$4}'
-          for c in $(unzip -l "$J" | grep -i "gui/screens.*\(Lan\|Share\)[A-Z][A-Za-z]*Screen.class\|gui/screens/PauseScreen.class" | awk '{print $4}' | sed 's/.class//'); do javap -p -cp "$J:$C" "$(echo $c | tr / .)"; done
-          javap -p -cp "$J:$C" net.minecraft.client.server.IntegratedServer | grep -i "publish\|lan"
+          unzip -l "$J" | grep -i "gui/screens/.*\(World\|Friend\|Invite\|Online\|Multiplayer\|Host\|Share\)[A-Za-z]*.class" | awk '{print "NAME "$4}' | grep -v '\$'
+          unzip -p "$J" assets/minecraft/lang/en_us.json | grep -i '"\(menu\|lanServer\|world_options\|worldOptions\|gui.friends\|friends\|options.worldOptions\|multiplayer\.[a-z]*\)' | grep -i "lan\|friend\|world\|invite\|open" | head -60
+          javap -p -cp "$J:$C" net.minecraft.client.server.IntegratedServer | grep -i "publish\|lan\|online\|invite\|friend"
+          for c in $(unzip -l "$J" | grep -i "gui/screens/.*\(WorldOption\|MultiplayerOption\|Friends\|Invite\)[A-Za-z]*Screen.class" | awk '{print $4}' | sed 's/.class//'); do echo "CLASS $c"; javap -cp "$J:$C" "$(echo $c | tr / .)"; done
   play-test:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        tests: [pairs]
+        tests: [soak11]
     defaults:
       run:
         working-directory: matchpoint
