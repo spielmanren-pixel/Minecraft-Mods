@@ -282,6 +282,8 @@ public class SummaryTest implements FabricClientGameTest {
 		for (String name : List.of("Player0", "Friend1", "Friend2")) if (!name.equals(alone)) slay(server, name, alone);
 		waitFor(server, Phase.ENDED, 60);
 		context.waitTicks(80);
+		click(context, "Details");
+		context.waitTicks(3);
 		check(open(context, "SummaryScreen") && shows(context, "Teams"), "With teams, each team has its own numbers");
 		look(context, "teams");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);

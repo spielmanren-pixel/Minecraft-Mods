@@ -245,7 +245,7 @@ public class HostTest implements FabricClientGameTest {
 			check(one.chat.stream().anyMatch(m -> m.contains("You can use the Matchpoint menu")), "Friends hear that they can use the menu");
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "matchpoint");
 			one.look();
-			check(one.title().equals("Matchpoint") && one.shows("Go!") && one.shows("Last one standing") && one.shows("Game Night"), "/matchpoint opens the games, like the owner's panel");
+			check(one.title().equals("Matchpoint") && one.shows("Go!") && one.shows("Last one standing") && one.shows("Take and hold"), "/matchpoint opens the games, like the owner's panel");
 			check(!one.shows("Owner"), "Friends don't get the owner's powers");
 			// Pick a game and change it, all with single clicks.
 			one.click("Fights");
@@ -455,7 +455,7 @@ public class HostTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		page(context, "Owner");
 		context.waitTicks(3);
-		click(context, "Make my first gear...");
+		click(context, "Make gear...");
 		context.waitTicks(3);
 		context.takeScreenshot("gear-empty");
 		click(context, "Make OP gear");

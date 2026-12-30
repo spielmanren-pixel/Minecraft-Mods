@@ -1,7 +1,9 @@
 package dev.matchpoint;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
@@ -44,6 +46,8 @@ final class Brain {
 	private static final float[] TURN = {12, 19, 30, 50}, WOBBLE = {10, 5.5f, 2.4f, 0.8f}, LEAD = {0.35f, 0.7f, 0.95f, 1};
 	private static final int[] REACT = {9, 5, 2, 0}, CLICK = {7, 4, 2, 1}, SCATTER = {18, 9, 4, 1};
 	private static final float[] WAITS = {0.7f, 0.85f, 0.92f, 0.95f};
+	/** How much of the way to a spot its hand makes up for in a tick, and how much it keeps going when it's nearly there. */
+	private static final float[] PULL = {0.3f, 0.38f, 0.5f, 0.68f}, GLIDE = {0.45f, 0.38f, 0.28f, 0.16f};
 
 	final Game game;
 	final Bots bots;
@@ -91,9 +95,26 @@ final class Brain {
 	private boolean ready;
 	private float offYaw, offPitch;
 	private int offAt;
+	private float drift, sink, spin, tilt;
 	private Vec3 off = Vec3.ZERO;
 	private BlockPos digs;
 	private float dug;
+
+	/** Someone it saw or heard: where that was, when it was, and when that sinks in. */
+	private record Known(Vec3 at, int last, int from) {
+	}
+
+	private final Map<UUID, Known> known = new HashMap<>();
+	private int knewAt, wallAt, awayAt, had;
+
+	// Its own ways of doing things, which stay the same for as long as it's around
+	private final float hops, nosy, brave;
+	private final boolean cocky;
+	private Phase was;
+	private int startAt, hopAt, hopUntil, peekAt, peekUntil, fidgetAt, bowAt, bows, greetAt;
+	private float peek;
+	/** Whether the next step has to be exact, so its eyes stay on it. */
+	private boolean exact;
 
 	Brain(Game game, Bots bots, UUID id, String name, int level) {
 		this.game = game;
@@ -101,6 +122,11 @@ final class Brain {
 		this.id = id;
 		this.name = name;
 		this.level = level;
+		Random own = new Random(id.getLeastSignificantBits());
+		hops = own.nextFloat();
+		nosy = 0.4f + own.nextFloat() * 0.6f;
+		brave = own.nextFloat();
+		cocky = own.nextInt(4) == 0;
 	}
 
 	// Once every tick
@@ -114,8 +140,16 @@ final class Brain {
 		heads = looks = null;
 		runs = jumps = sneaks = false;
 		arms = null;
-		eager = false;
+		eager = exact = false;
 		c = game.contestants.get(id);
+		if (game.phase() != was) {
+			was = game.phase();
+			// Nobody is off in the very moment it says go.
+			if (was == Phase.FIGHT) startAt = now + level(8, 5, 3, 0) + random.nextInt(level(14, 9, 6, 3));
+			knewAt = now;
+			known.clear();
+			had = c == null ? 0 : c.kills;
+		}
 		if (me.isDeadOrDying()) {
 			if (me.deathTime > 14) bots.revive(this);
 			return;
@@ -134,8 +168,10 @@ final class Brain {
 		block = null;
 		mark = null;
 		until = step = stuck = tries = actAt = 0;
-		dodgeUntil = runUntil = blockUntil = foeAt = strikeAt = 0;
+		dodgeUntil = runUntil = blockUntil = foeAt = strikeAt = bows = awayAt = 0;
 		sawAt = -1000;
+		known.clear();
+		knewAt = now;
 	}
 
 	private void live() {
@@ -145,7 +181,7 @@ final class Brain {
 		}
 		if (me.isInWater() || me.isInLava()) jumps = true;
 		if (game.handsTied(me)) {
-			if (game.phase() == Phase.COUNTDOWN) glance();
+			if (game.phase() == Phase.COUNTDOWN) idle();
 			return;
 		}
 		switch (game.phase()) {
@@ -154,7 +190,7 @@ final class Brain {
 			}
 			case LOBBY -> lobby();
 			case ENDED -> rest();
-			default -> glance();
+			default -> idle();
 		}
 	}
 
@@ -165,6 +201,11 @@ final class Brain {
 			if (foe != null) hit(foe);
 			return;
 		}
+		if (now < startAt) {
+			glance();
+			return;
+		}
+		if ((now + id.hashCode()) % 3 == 0) notice();
 		if (saves()) return;
 		if (game.pit.has(id)) {
 			ServerPlayer other = game.pit.against(id);
@@ -181,7 +222,12 @@ final class Brain {
 	/** The usual: find someone, fight them, take what's useful, and look after itself. */
 	void brawl() {
 		LivingEntity who = foe();
+		if (c.kills > had) {
+			had = c.kills;
+			if (cocky && random.nextInt(3) == 0) bow(2 + random.nextInt(3));
+		}
 		if (flees(who)) return;
+		if ((who == null || me.distanceTo(who) > 12) && bows()) return;
 		if (takes(who)) return;
 		if (who == null) {
 			if (!mend()) wander();
@@ -215,12 +261,63 @@ final class Brain {
 		return o != null && c != null && o != c && c.against(o) && Game.fighting(o, p) && p.level() == me.level() && !game.pit.has(o.id) && (!p.isInvisible() || me.distanceToSqr(p) < 25);
 	}
 
+	// Who it knows about
+
+	/** Looks and listens. It doesn't know about anyone it can't see or hear, just like everybody else. */
+	private void notice() {
+		for (Contestant o : game.contestants.values()) {
+			ServerPlayer p = game.player(o);
+			if (p == null || !fair(p)) {
+				known.remove(o.id);
+				continue;
+			}
+			double far = me.distanceTo(p);
+			boolean hurt = c.hurtBy.containsKey(o.id) && game.clock - c.hurtBy.get(o.id) < 40;
+			boolean told = hurt || bots.hunted(o.id) || p.isCurrentlyGlowing() || far < (p.isShiftKeyDown() ? 2.5 : p.isSprinting() || p.swinging ? 15 : 9);
+			if (!told && (far > 72 || !faces(p) || !me.hasLineOfSight(p))) continue;
+			Known before = known.get(o.id);
+			boolean fresh = before == null || now - before.last > 100;
+			known.put(o.id, new Known(p.position(), now, fresh ? now + level(9, 6, 3, 1) + random.nextInt(level(9, 6, 4, 2)) : before.from));
+			knewAt = now;
+		}
+	}
+
+	/** Whether someone is in front of its eyes. */
+	private boolean faces(Entity who) {
+		return flat(who.position().subtract(me.position())).dot(flat(me.getLookAngle())) > 0.2;
+	}
+
+	private boolean knows(UUID who) {
+		Known k = known.get(who);
+		return k != null && now >= k.from && now - k.last < 160;
+	}
+
+	/** Where someone is, as far as it knows. */
+	private Vec3 where(LivingEntity who) {
+		Known k = known.get(who.getUUID());
+		return k == null || now - k.last < 12 ? who.position() : k.at;
+	}
+
+	/** Where it would look for someone: after a while without seeing anybody, it has a rough idea. */
+	private Vec3 hunch() {
+		if (now - knewAt < level(160, 120, 90, 60)) return null;
+		ServerPlayer near = null;
+		for (Contestant o : game.contestants.values()) {
+			ServerPlayer p = game.player(o);
+			if (p != null && fair(p) && (near == null || me.distanceToSqr(p) < me.distanceToSqr(near))) near = p;
+		}
+		if (near == null) return null;
+		double blur = Math.min(9, me.distanceTo(near) * 0.3);
+		BlockPos at = walk().ground(BlockPos.containing(near.position().add(random.nextGaussian() * blur, 0, random.nextGaussian() * blur)), 5, 8);
+		return at == null ? near.position() : Vec3.atBottomCenterOf(at);
+	}
+
 	private ServerPlayer pick() {
 		ServerPlayer best = null;
 		double least = Double.MAX_VALUE;
 		for (Contestant o : game.contestants.values()) {
 			ServerPlayer p = game.player(o);
-			if (p == null || !fair(p)) continue;
+			if (p == null || !fair(p) || !knows(o.id)) continue;
 			double far = me.distanceTo(p), worth = far + bots.after(o.id, this) * 5 + p.getHealth() * 0.25;
 			if (p == foe) worth -= 5;
 			if (bots.hunted(o.id)) worth -= 60;
@@ -264,7 +361,12 @@ final class Brain {
 		wield();
 		if (far > reach() + 0.6 || !sees) {
 			chase(who, far);
-			if (far < 5) looks = middle(who);
+			if (far < 5 && sees) looks = middle(who);
+			// A click too early. Everyone does that.
+			if (sees && far < reach() + 1.8 && now >= strikeAt && aims(14) && random.nextInt(game.combat.on() ? 3 : 30) == 0) {
+				Flair.swing(me);
+				strikeAt = now + CLICK[level] + random.nextInt(3);
+			}
 		} else {
 			looks = middle(who);
 			circle(who, far);
@@ -281,21 +383,37 @@ final class Brain {
 	}
 
 	private void chase(LivingEntity who, double far) {
-		Vec3 to = who.position();
+		Vec3 to = where(who);
+		// Not here any more. It has a look around before it goes on.
+		if (to != who.position() && me.position().distanceTo(to) < 2.5) {
+			known.remove(who.getUUID());
+			foe = null;
+			knewAt = now;
+			return;
+		}
 		// Someone in the air comes down somewhere.
 		if (!who.onGround() && far > 4) {
 			BlockPos under = new Walk(me.level()).ground(who.blockPosition(), 0, 8);
 			if (under != null) to = Vec3.atBottomCenterOf(under);
 		}
 		go(to, 1.2);
+		// Someone with a bow gets a harder time when it doesn't come straight at them.
+		if (level > 0 && heads != null && !exact && far > 6 && who.isUsingItem() && who.getUseItem().is(Items.BOW)) {
+			if (now >= turnAt) {
+				circles = -circles == 0 ? 1 : -circles;
+				turnAt = now + 7 + random.nextInt(12);
+			}
+			Vec3 aside = flat(heads.add(new Vec3(-heads.z, 0, heads.x).scale(circles * 0.75)));
+			if (safe(aside)) heads = aside;
+		}
 	}
 
 	/** Close by: in and out, and around them. */
 	private void circle(LivingEntity who, double far) {
 		Vec3 to = flat(who.position().subtract(me.position()));
-		if (now >= turnAt) {
-			circles = random.nextInt(4) == 0 ? 0 : random.nextBoolean() ? 1 : -1;
-			turnAt = now + 8 + random.nextInt(22);
+		if (now >= turnAt || me.hurtTime == me.hurtDuration - 1 && me.hurtTime > 0 && random.nextInt(level(5, 3, 2, 2)) == 0) {
+			circles = random.nextInt(5) == 0 ? 0 : circles != 0 && random.nextInt(3) > 0 ? -circles : random.nextBoolean() ? 1 : -1;
+			turnAt = now + 7 + random.nextInt(24);
 		}
 		double wants = reach() - (level > 1 ? 0.35 : 0.8), in = far > wants ? 1 : far < 1.3 ? level > 0 ? -0.6 : 0 : far < wants - 0.7 && level > 1 ? -0.25 : 0.35;
 		Vec3 side = new Vec3(-to.z, 0, to.x).scale(circles * (level == 0 ? 0.3 : 0.85));
@@ -304,6 +422,7 @@ final class Brain {
 		// A hit on the way down counts for more.
 		if (level > 1 && me.onGround() && !game.combat.on() && me.getAttackStrengthScale(0) > 0.55f && far < reach() && random.nextInt(level == 3 ? 3 : 6) == 0 && headroom()) jumps = true;
 		else if (level > 0 && me.onGround() && game.combat.on() && random.nextInt(14) == 0 && headroom()) jumps = true;
+		else if (level < 2 && me.onGround() && random.nextInt(36) == 0 && headroom()) jumps = true;
 		guard(who, far);
 	}
 
@@ -548,8 +667,12 @@ final class Brain {
 	/** Runs when it's going badly and there's something to eat. Gives back whether that keeps it busy. */
 	private boolean flees(LivingEntity who) {
 		if (now < runUntil && who != null) return false;
-		if (level == 0 || who == null || health() > 0.32f || cure() < 0) return false;
+		if (level == 0 || who == null) return false;
 		double far = me.distanceTo(who);
+		// Two at once is one too many, for a while.
+		if (now >= awayAt && health() < 0.55f - brave * 0.2f && crowd() > 1) awayAt = now + 260;
+		boolean many = awayAt - now > 180;
+		if (!many && (health() > 0.42f - brave * 0.2f || cure() < 0)) return false;
 		if (far > 5 && mend()) {
 			looks = who.getEyePosition();
 			move(away(who.position()), false);
@@ -557,7 +680,26 @@ final class Brain {
 		}
 		if (far > 11) return false;
 		run(who.position());
+		if (far > 2.2 && far < 7 && now >= wallAt && builds() && blocks() > 5 && me.onGround() && me.hasLineOfSight(who)) {
+			// A block or two in their way buys time for a bite.
+			Vec3 to = flat(who.position().subtract(me.position()));
+			BlockPos at = BlockPos.containing(me.getX() + to.x * 1.4, me.getY() + 0.1, me.getZ() + to.z * 1.4);
+			strikeAt = 0;
+			if (!soft(at)) at = at.above();
+			lay(at);
+			wallAt = now + 7 + random.nextInt(8);
+		}
 		return true;
+	}
+
+	/** How many are close enough to hit it soon. */
+	private int crowd() {
+		int count = 0;
+		for (Contestant o : game.contestants.values()) {
+			ServerPlayer p = game.player(o);
+			if (p != null && fair(p) && me.distanceToSqr(p) < 50 && knows(o.id)) count++;
+		}
+		return count;
 	}
 
 	/** Gets away from a spot, without running into a corner or off an edge. */
@@ -1073,11 +1215,13 @@ final class Brain {
 		}
 		Vec3 dir = flat(to.subtract(at));
 		boolean long_ = far > 2.5 || way.size() - next > 3;
+		exact = s.by() != Walk.By.WALK;
 		switch (s.by()) {
 			case WALK, DROP -> {
 				heads = dir;
 				runs = long_ && s.by() == Walk.By.WALK;
 				if (me.horizontalCollision && me.onGround() && to.y > at.y + 0.1) jumps = true;
+				if (runs && far > 5 && hopping(dir)) jumps = true;
 			}
 			case JUMP -> {
 				heads = dir;
@@ -1126,6 +1270,25 @@ final class Brain {
 				if (!busy) heads = dir;
 			}
 		}
+	}
+
+	/** Jumping while running, for a while, where there's plenty of room for it. Some do that a lot. */
+	private boolean hopping(Vec3 dir) {
+		if (level == 0 || !me.onGround() || !me.isSprinting() || me.isUsingItem() || game.play != null && !game.settings.goal.ownGear() || me.getFoodData().getFoodLevel() < 9) return false;
+		if (now >= hopAt) {
+			hopUntil = random.nextFloat() < 0.15f + hops * level(0, 0.5f, 0.7f, 0.85f) ? now + 30 + random.nextInt(90) : 0;
+			hopAt = now + 60 + random.nextInt(120);
+		}
+		if (now >= hopUntil || !headroom()) return false;
+		for (int d = 1; d <= 5; d++) {
+			double x = me.getX() + dir.x * d, z = me.getZ() + dir.z * d;
+			if (!floor(x, z) || !floor(x - dir.z, z + dir.x) || !floor(x + dir.z, z - dir.x) || d < 5 && solid(x, me.getY() + 1.2, z)) return false;
+		}
+		return true;
+	}
+
+	private float level(float easy, float normal, float hard, float insane) {
+		return level == 0 ? easy : level == 1 ? normal : level == 2 ? hard : insane;
 	}
 
 	/** When it wants to move and doesn't, it tries something else. */
@@ -1222,8 +1385,11 @@ final class Brain {
 	void wander() {
 		if (spot == null || now >= until) {
 			until = now + 200 + random.nextInt(200);
-			BlockPos at = game.supplySpot(me.level());
-			spot = at == null ? me.position() : Vec3.atBottomCenterOf(at);
+			spot = hunch();
+			if (spot == null) {
+				BlockPos at = game.supplySpot(me.level());
+				spot = at == null ? me.position() : Vec3.atBottomCenterOf(at);
+			} else knewAt = now - level(60, 60, 45, 40);
 		}
 		if (go(spot, 2)) until = Math.min(until, now + random.nextInt(40));
 	}
@@ -1237,6 +1403,48 @@ final class Brain {
 			spot = near.isEmpty() || random.nextInt(3) == 0 ? me.getEyePosition().add(random.nextGaussian() * 8, random.nextGaussian(), random.nextGaussian() * 8) : near.get(random.nextInt(near.size())).getEyePosition();
 		}
 		looks = spot;
+	}
+
+	/** Waiting, the way people wait: looking around, a hop, a punch in the air, and a bow for whoever bows to it. */
+	private void idle() {
+		glance();
+		if (bows()) return;
+		if (now >= greetAt) for (ServerPlayer p : bots.people()) {
+			if (!p.isShiftKeyDown() || p.level() != me.level() || p.isSpectator() || me.distanceToSqr(p) > 49 || flat(me.position().subtract(p.position())).dot(flat(p.getLookAngle())) < 0.8) continue;
+			spot = p.getEyePosition();
+			until = now + 40;
+			bow(2 + random.nextInt(2));
+			greetAt = now + 70 + random.nextInt(60);
+			return;
+		}
+		if (now < fidgetAt) return;
+		fidgetAt = now + 50 + random.nextInt(260);
+		switch (random.nextInt(6)) {
+			case 0, 1 -> jumps = true;
+			case 2 -> Flair.swing(me);
+			case 3 -> bow(1 + random.nextInt(3));
+			case 4 -> bag().setSelectedSlot(random.nextInt(9));
+			default -> {
+			}
+		}
+	}
+
+	/** Crouches a few times in a row, from a moment from now. */
+	private void bow(int times) {
+		bowAt = now + 5 + random.nextInt(9);
+		bows = times;
+	}
+
+	/** True while it's at it. */
+	private boolean bows() {
+		if (bows <= 0 || now < bowAt) return false;
+		int into = now - bowAt;
+		if (into >= bows * 7) {
+			bows = 0;
+			return false;
+		}
+		sneaks = into % 7 < 4;
+		return true;
 	}
 
 	/** Out of the round: it floats along with whoever is still in it. */
@@ -1308,24 +1516,29 @@ final class Brain {
 				return;
 			}
 		}
-		glance();
-		if (c != null && c.lives > 0) {
-			if (now % 22 < 2) jumps = true;
-			sneaks = now % 11 < 4 && (now / 60 + name.length()) % 3 == 0;
-			if (now % 34 == 0) swing();
-		}
+		idle();
+		// Whoever won can't stand still.
+		if (c == null || c.lives <= 0 || bows > 0) return;
+		if (random.nextInt(18) == 0) jumps = true;
+		else if (random.nextInt(60) == 0) bow(2 + random.nextInt(4));
+		else if (random.nextInt(40) == 0) Flair.swing(me);
 	}
 
 	// All of it comes together
 
 	private void move() {
-		if (now >= offAt) {
-			offAt = now + 6 + random.nextInt(9);
-			offYaw = (float) random.nextGaussian() * WOBBLE[level] * 0.55f;
-			offPitch = (float) random.nextGaussian() * WOBBLE[level] * 0.35f;
+		// Nobody's hand is steady, least of all right after a hit.
+		if (now >= offAt || me.hurtTime > 0 && me.hurtTime == me.hurtDuration - 1) {
+			offAt = now + 5 + random.nextInt(12);
+			float by = WOBBLE[level] * (me.hurtTime > 0 ? 1.1f : 0.6f);
+			offYaw = (float) random.nextGaussian() * by;
+			offPitch = (float) random.nextGaussian() * by * 0.6f;
 		}
+		drift += (offYaw - drift) * 0.25f;
+		sink += (offPitch - sink) * 0.25f;
 		if (looks != null) face(looks, TURN[level]);
-		else if (heads != null) face(me.getEyePosition().add(heads.x * 4, -0.5, heads.z * 4), TURN[level]);
+		else if (heads != null) face(me.getEyePosition().add(ahead()), TURN[level]);
+		else spin = tilt = 0;
 		me.setShiftKeyDown(sneaks);
 		me.setJumping(jumps);
 		if (heads == null) {
@@ -1340,14 +1553,27 @@ final class Brain {
 		me.setSprinting(runs && ahead > 0.7f && !sneaks && !me.isUsingItem() && (me.getFoodData().getFoodLevel() > 6 || me.getAbilities().mayfly));
 	}
 
-	/** Turns towards a spot, as fast as it can and not quite steady. */
+	/** Where its eyes go on the way: ahead, and to the side every now and then. */
+	private Vec3 ahead() {
+		if (now >= peekAt) {
+			peekAt = now + 30 + random.nextInt((int) (220 - nosy * 120));
+			peekUntil = now + 7 + random.nextInt(16);
+			peek = (12 + random.nextFloat() * 28) * (random.nextBoolean() ? 1 : -1);
+		}
+		double turn = exact || now >= peekUntil ? 0 : Math.toRadians(peek), x = heads.x * Math.cos(turn) - heads.z * Math.sin(turn), z = heads.x * Math.sin(turn) + heads.z * Math.cos(turn);
+		return new Vec3(x * 6, exact ? -1.2 : -0.35 - nosy * 0.6, z * 6);
+	}
+
+	/** Turns towards a spot the way a hand does it: quick at first, a little too far, and then the last bit. */
 	private void face(Vec3 at, float most) {
 		Vec3 to = at.subtract(me.getEyePosition());
-		float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)) + (most < 90 ? offYaw : 0), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))) + (most < 90 ? offPitch : 0);
-		float turn = net.minecraft.util.Mth.wrapDegrees(yaw - me.getYRot()), tilt = Math.clamp(pitch, -90, 90) - me.getXRot();
-		// The last bit goes slower, the way a hand does it.
-		me.setYRot(me.getYRot() + Math.clamp(turn * 0.7f, -most, most));
-		me.setXRot(me.getXRot() + Math.clamp(tilt * 0.7f, -most, most));
+		boolean sure = most >= 90;
+		float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)) + (sure ? 0 : drift), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))) + (sure ? 0 : sink);
+		float turn = net.minecraft.util.Mth.wrapDegrees(yaw - me.getYRot()), lift = Math.clamp(pitch, -90, 90) - me.getXRot();
+		spin = sure ? Math.clamp(turn * 0.7f, -most, most) : Math.clamp(spin * GLIDE[level] + turn * PULL[level], -most, most);
+		tilt = sure ? Math.clamp(lift * 0.7f, -most, most) : Math.clamp(tilt * GLIDE[level] + lift * PULL[level], -most, most);
+		me.setYRot(me.getYRot() + spin);
+		me.setXRot(Math.clamp(me.getXRot() + tilt, -90, 90));
 		me.setYHeadRot(me.getYRot());
 	}
 }

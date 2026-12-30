@@ -246,7 +246,7 @@ public class PanelTest implements FabricClientGameTest {
 		check(shows(context, "Copied!"), "Copying says so");
 		context.waitTicks(10);
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Saturday"));
-		click(context, "Done");
+		click(context, "Back");
 		context.waitTicks(25);
 		check(shows(context, "Saturday") && !shows(context, "Friday night"), "It can have another name: " + labels(context));
 		use(context, new Settings());

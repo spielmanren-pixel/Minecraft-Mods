@@ -20,6 +20,15 @@ jobs:
       - run: ./gradlew help > /dev/null 2>&1 || true
       - name: Compile
         run: ./gradlew -I ../more.gradle compileJava compileClientJava compileGametestJava --continue --console=plain 2>&1 | tail -n 4000
+      - name: Names
+        run: |
+          J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
+          C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
+          P="$J:$C"
+          for c in net.minecraft.client.resources.DefaultPlayerSkin net.minecraft.client.resources.SkinManager net.minecraft.client.multiplayer.PlayerInfo net.minecraft.core.ClientAsset 'net.minecraft.core.ClientAsset$Texture' 'net.minecraft.core.ClientAsset$ResourceTexture' net.minecraft.world.entity.player.PlayerModelType net.minecraft.client.renderer.texture.TextureManager net.minecraft.client.renderer.PlayerSkinRenderCache; do echo "CLASS $c"; javap -p -cp "$P" "$c"; done
+          for x in $(unzip -l $J | grep -o 'net/minecraft/[a-z/0-9]*/DynamicTexture.class\|com/mojang/[a-z/0-9]*/NativeImage.class\|net/minecraft/[a-zA-Z/0-9]*/AbstractTexture.class\|net/minecraft/[a-zA-Z/0-9]*/ReloadableTexture.class'); do echo "FILE $x"; javap -p -cp "$P" $(echo ${x%.class} | tr / .); done
+          javap -p -c -cp "$P" net.minecraft.client.resources.SkinManager | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -120
+          javap -p -c -cp "$P" net.minecraft.client.multiplayer.PlayerInfo | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -60
   play-test:
     runs-on: ubuntu-24.04
     strategy:
@@ -29,15 +38,16 @@ jobs:
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
           - "panel icons"
-          - "again newmenus"
-          - "summary stats"
-          - "tour friends"
-          - "owner quick"
-          - "display fly"
-          - "pairs jokes"
-          - "guard hunt"
-          - "rewards extras"
-          - "fun modes"
+          - "summary fun"
+          - "friends owner"
+          - "hunt bots"
+          - "botfights"
+          - "botbeds"
+          - "botraces"
+          - "botsecrets"
+          - "botteams botplaces"
+          - "botparty"
+          - "botballs"
     defaults:
       run:
         working-directory: matchpoint
