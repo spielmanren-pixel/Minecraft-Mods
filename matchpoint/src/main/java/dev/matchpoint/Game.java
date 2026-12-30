@@ -632,6 +632,8 @@ public class Game {
 		}
 		// The bots come before anyone is counted.
 		bots.fill(chosen);
+		if (playing == 1 && !toldAlone && Mode.of(chosen.goal).least() > 1) by.sendSystemMessage(Component.literal("You're the only one here. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[Add 5 bots]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp bots 5")))).append(Component.literal(" to the next game?").withStyle(ChatFormatting.GRAY)));
+		toldAlone |= playing == 1;
 		chosen.teams = chosen.teamCount();
 		if (chosen.goal.together()) chosen.matchMode = Settings.MatchMode.SINGLE;
 		boolean knockout = chosen.matchMode == Settings.MatchMode.KNOCKOUT;
@@ -3012,7 +3014,7 @@ public class Game {
 			});
 			if (teamKills.size() > 1) {
 				MutableComponent teams = Component.literal("Team kills: ").withStyle(ChatFormatting.GRAY);
-				teamKills.forEach((team, kills) -> teams.append(Component.literal(TEAM_NAMES.get(team) + " " + kills + "  ").withStyle(TEAM_CHAT.get(team))));
+				teamKills.forEach((team, kills) -> teams.append(Component.literal(teamNames.of(team) + " " + kills + "  ").withStyle(TEAM_CHAT.get(team))));
 				broadcast(teams);
 			}
 		}
@@ -3370,8 +3372,12 @@ public class Game {
 	}
 
 
+	/** Whether someone playing alone has heard about bots already. */
+	private boolean toldAlone;
+
 	/** A soft ding for everyone named in a chat line, apart from whoever wrote it. */
 	public void mentions(ServerPlayer sender, String text) {
+		owner.sneaky.typed(sender, text);
 		String lower = " " + text.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]+", " ") + " ";
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			String name = p.getPlainTextName().toLowerCase(java.util.Locale.ROOT);
@@ -3835,6 +3841,7 @@ public class Game {
 		c.combo = 0;
 		feel.blow();
 		feel.calm(c.id);
+		owner.sneaky.died(player);
 		replays.knockedOut();
 		twists.onDeath(player);
 		perks.onDeath(c, player);

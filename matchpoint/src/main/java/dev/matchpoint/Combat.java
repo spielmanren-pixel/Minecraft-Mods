@@ -225,5 +225,6 @@ final class Combat {
 		if (!(hit instanceof EntityHitResult e) || !(e.getEntity() instanceof ServerPlayer victim) || !(what.getOwner() instanceof ServerPlayer by) || by == victim) return;
 		if (!(what instanceof FishingHook || what instanceof Snowball || what instanceof ThrownEgg) || !between(victim, by)) return;
 		victim.hurtServer((ServerLevel) victim.level(), victim.damageSources().thrown(what, by), 0.01f);
+		if (what instanceof Snowball) game.perks.pelted(game.contestants.get(by.getUUID()), game.contestants.get(victim.getUUID()), by, victim);
 	}
 }

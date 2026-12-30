@@ -171,6 +171,7 @@ class OwnerMenus {
 			new Power("Size: " + (size < 0 ? "Tiny" : size > 0 ? "Giant" : "Normal"), "Tiny, normal or giant.", "size", size == 0 ? "giant" : size > 0 ? "tiny" : "normal", false))));
 
 		if (!self) groups.addAll(trolls("Harmless pranks", List.of(player)));
+		if (game.phase() == Phase.FIGHT && c != null && c.in() && !Bots.is(player) && !game.bots.all().isEmpty()) groups.add(new Group("Bots", "Bots go after them for 20 seconds.", List.of(Power.of("Bots, get them!", "Every bot goes after them for 20 seconds.", "sic"))));
 
 		if (!self) {
 			List<Power> stop = new ArrayList<>();

@@ -500,7 +500,7 @@ final class Perks {
 
 	/** Someone's snowball or bobber landed on someone. */
 	void pelted(Contestant by, Contestant c, ServerPlayer thrower, ServerPlayer victim) {
-		if (extra || !has(by.id, Pair.PRANKSTER) || !by.against(c) || !victim.isAlive()) return;
+		if (extra || by == null || c == null || !has(by.id, Pair.PRANKSTER) || !by.against(c) || !victim.isAlive()) return;
 		victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1));
 		extra = true;
 		try {

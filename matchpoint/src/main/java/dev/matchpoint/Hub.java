@@ -463,17 +463,28 @@ final class Hub {
 		});
 	}
 
-	/** All twists at once: a click turns one on or off. */
+	/** The twists, a page for each kind and one for what's on: a click turns one on or off. */
 	private void twists(ServerPlayer p) {
+		Twist.Group[] groups = Twist.Group.values();
+		int[] tab = {settings(p).twists.isEmpty() ? 0 : -1};
 		Chest.open(p, "Twists", page -> {
 			Settings s = settings(p);
-			Twist[] all = Twist.values();
-			for (int i = 0; i < Math.min(all.length, 47); i++) {
-				Twist twist = all[i];
+			page.put(0, tabbed(Chest.picture("lime_dye", Chest.text("On now: " + s.twists.size(), ChatFormatting.GREEN), List.of()), tab[0] < 0), () -> tab[0] = -1);
+			for (int i = 0; i < groups.length; i++) {
+				int at = i;
+				Twist.Group group = groups[i];
+				long on = s.twists.stream().filter(t -> t.group == group).count();
+				page.put(i + 1, tabbed(Chest.picture(Icons.twist(java.util.Arrays.stream(Twist.values()).filter(t -> t.group == group).findFirst().orElseThrow()), Component.literal(group.label + (on > 0 ? " (" + on + " on)" : "")).withStyle(ChatFormatting.AQUA), List.of()), tab[0] == i), () -> tab[0] = at);
+			}
+			page.line(1, "light_blue");
+			List<Twist> all = tab[0] < 0 ? List.copyOf(s.twists) : java.util.Arrays.stream(Twist.values()).filter(t -> t.group == groups[tab[0]]).toList();
+			for (int i = 0; i < Math.min(all.size(), 27); i++) {
+				Twist twist = all.get(i);
 				boolean on = s.twists.contains(twist);
-				page.put(i, tabbed(Chest.picture(Icons.twist(twist), Component.literal(twist.label).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA), Chest.hint(Hints.value(twist))), on),
+				page.put(18 + i, tabbed(Chest.picture(Icons.twist(twist), Component.literal(twist.label).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA), Chest.hint(Hints.value(twist))), on),
 					() -> menus.change(p, c -> Twist.toggle(c.twists, twist)));
 			}
+			if (all.isEmpty()) page.put(22, Chest.picture("cobweb", Chest.text("Nothing on yet", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
 			page.put(51, Chest.picture("ender_eye", Chest.text("Surprise me", ChatFormatting.LIGHT_PURPLE), Chest.hint("3 random twists")), () -> menus.change(p, Menus::randomTwists));
 			page.put(52, Chest.picture("water_bucket", Chest.text("All off", ChatFormatting.WHITE), List.of()), () -> menus.change(p, c -> c.twists.clear()));
 			page.put(53, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> game(p));

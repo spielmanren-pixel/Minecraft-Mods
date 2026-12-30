@@ -34,7 +34,7 @@ public class FiveTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("feel", "wardrobe", "pairs").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("feel", "wardrobe", "pairs", "jokes").stream().noneMatch(TestWorld::wanted)) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
@@ -42,6 +42,7 @@ public class FiveTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			if (wanted("feel")) feel(context, server);
 			if (wanted("wardrobe")) wardrobe(context, server);
+			if (wanted("jokes")) jokes(context, server);
 			if (wanted("pairs")) {
 				pairs(context, server);
 				twists(context, server);
@@ -158,6 +159,82 @@ public class FiveTest implements FabricClientGameTest {
 		context.waitTicks(20);
 		context.takeScreenshot("winner-dances");
 		server.runOnServer(s -> check(friend.look().chat.stream().anyMatch(l -> l.contains("Friend1 the Brave wins")), "Everyone reads the winner's title: " + friend.chat));
+		reset(server);
+	}
+
+	private static void prank(TestServerContext server, String what, String player, String text) {
+		server.runOnServer(s -> {
+			com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+			json.addProperty("do", what);
+			if (player != null) json.addProperty("player", friend(s, player).getStringUUID());
+			if (text != null) json.addProperty("text", text);
+			Matchpoint.game().onAction(host(s), "owner", json.toString());
+		});
+	}
+
+	private static List<net.minecraft.world.entity.Entity> statues(net.minecraft.server.MinecraftServer s) {
+		List<net.minecraft.world.entity.Entity> all = new java.util.ArrayList<>();
+		for (var e : s.overworld().getAllEntities()) if (e.typeHolder().getRegisteredName().equals("minecraft:mannequin")) all.add(e);
+		return all;
+	}
+
+	/** The newer pranks do what they say, and the bots go after whoever the owner picks. */
+	private static void jokes(ClientGameTestContext context, TestServerContext server) {
+		prank(server, "troll", "Friend1", "twin");
+		context.waitTicks(4);
+		double far = server.computeOnServer(s -> statues(s).isEmpty() ? -1.0 : statues(s).getFirst().distanceTo(friend(s, "Friend1")));
+		context.waitTicks(30);
+		double near = server.computeOnServer(s -> statues(s).isEmpty() ? -1.0 : statues(s).getFirst().distanceTo(friend(s, "Friend1")));
+		check(far > 9 && near > 0 && near < far - 3, "The twin comes closer behind their back: " + far + " to " + near);
+		server.runOnServer(s -> {
+			// They turn around, so it stands still.
+			ServerPlayer p = friend(s, "Friend1");
+			Vec3 to = statues(s).getFirst().position().subtract(p.position());
+			p.snapTo(p.getX(), p.getY(), p.getZ(), (float) Math.toDegrees(Math.atan2(-to.x, to.z)), 0);
+		});
+		context.waitTicks(3);
+		double seen = server.computeOnServer(s -> (double) statues(s).getFirst().distanceTo(friend(s, "Friend1")));
+		context.waitTicks(20);
+		check(Math.abs(server.computeOnServer(s -> (double) statues(s).getFirst().distanceTo(friend(s, "Friend1"))) - seen) < 0.3, "It stands still while they look");
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			p.snapTo(p.getX(), p.getY(), p.getZ(), p.getYRot() + 180, 0);
+		});
+		server.waitFor(s -> statues(s).isEmpty(), 160);
+		Friend other = server.computeOnServer(s -> new Friend(s, "Friend2").look());
+		prank(server, "troll", "Friend1", "conga");
+		prank(server, "troll", "Friend1", "boss");
+		prank(server, "troll", "Friend1", "paparazzi");
+		prank(server, "sneaky", "Friend1", "stink");
+		for (int i = 0; i < 30; i++) {
+			server.runOnServer(s -> {
+				ServerPlayer p = friend(s, "Friend1");
+				p.snapTo(p.getX() + 0.25, p.getY(), p.getZ(), -90, 0);
+			});
+			context.waitTicks(1);
+		}
+		context.takeScreenshot("conga");
+		check(server.computeOnServer(s -> statues(s).size()) == 4, "Four of them in a line");
+		server.runOnServer(s -> check(other.look().bars.containsValue("Friend1, the final boss"), "And a boss bar for everyone: " + other.bars));
+		prank(server, "sneaky", "Friend1", "echo");
+		server.runOnServer(s -> Matchpoint.game().mentions(friend(s, "Friend1"), "well hello there everyone"));
+		context.waitTicks(70);
+		server.runOnServer(s -> check(other.look().chat.contains("...hello there everyone") && other.chat.contains("...everyone"), "What they said comes back: " + other.chat));
+		prank(server, "undoall", null, null);
+		context.waitTicks(3);
+		check(server.computeOnServer(s -> statues(s).isEmpty()), "Undo takes all of it away");
+		server.runOnServer(s -> check(other.look().bars.isEmpty(), "The boss bar too: " + other.bars));
+		Settings settings = fight();
+		settings.lives = 9;
+		settings.bots = 4;
+		settings.botsMakeRoom = false;
+		start(context, server, settings);
+		server.runOnServer(s -> host(s).setHealth(20));
+		prank(server, "sic", "Friend3", null);
+		context.waitTicks(50);
+		int after = server.computeOnServer(s -> Peek.after("Friend3"));
+		check(after >= 3, "The bots go after whoever the owner picks: " + after + " of 4");
+		context.takeScreenshot("get-them");
 		reset(server);
 	}
 

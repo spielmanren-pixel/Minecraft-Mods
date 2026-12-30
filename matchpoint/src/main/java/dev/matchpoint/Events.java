@@ -374,7 +374,7 @@ public final class Events {
 
 	/** Everyone here who isn't fighting. */
 	private List<ServerPlayer> crowd() {
-		return game.server.getPlayerList().getPlayers().stream().filter(this::watches).toList();
+		return game.server.getPlayerList().getPlayers().stream().filter(p -> watches(p) && !Bots.is(p)).toList();
 	}
 
 	private boolean watches(ServerPlayer p) {
@@ -420,7 +420,9 @@ public final class Events {
 		}
 		if (game.clock < nextAt || game.inSuddenDeath()) return;
 		boolean crowd = game.settings.chaos == Settings.Chaos.CROWD;
-		if (crowd && crowd().isEmpty()) {
+		// With only bots watching, they decide.
+		boolean robots = crowd && crowd().isEmpty() && game.server.getPlayerList().getPlayers().stream().anyMatch(p -> Bots.is(p) && watches(p));
+		if (crowd && !robots && crowd().isEmpty()) {
 			nextAt = game.clock + 60;
 			return;
 		}
@@ -429,8 +431,8 @@ public final class Events {
 			nextAt = game.clock + 200;
 			return;
 		}
-		if (!crowd) {
-			launch(choices.getFirst(), "");
+		if (!crowd || robots) {
+			launch(choices.getFirst(), robots ? "The bots chose this" : "");
 			nextAt = game.clock + game.settings.chaosSeconds * 20;
 			return;
 		}

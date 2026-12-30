@@ -1085,4 +1085,9 @@ public final class Peek {
 		var b = Settings.GSON.fromJson(s.toJson(), com.google.gson.JsonObject.class);
 		return a.keySet().stream().filter(k -> !k.equals("version") && a.get(k).equals(b.get(k))).toList();
 	}
+
+	/** How many bots have this player in mind. */
+	public static int after(String name) {
+		return Matchpoint.game().bots.after(Matchpoint.game().server.getPlayerList().getPlayerByName(name).getUUID(), null);
+	}
 }

@@ -70,7 +70,13 @@ public final class Sneaky {
 		new Troll("hum", "Stuck in their head", "The same 3 notes, again and again.", "Sounds"),
 		new Troll("blink", "Heavy eyelids", "Their screen goes black for a blink.", "Sights"),
 		new Troll("shadow", "Someone there?", "A dark shape far away. Only they see it.", "Sights"),
-		new Troll("petals", "Petals", "Petals keep falling around them.", "Sights"));
+		new Troll("petals", "Petals", "Petals keep falling around them.", "Sights"),
+		new Troll("stink", "Stink cloud", "Everyone sees it but them.", "Sights"),
+		new Troll("glitter", "Glitter", "They sparkle. Everyone sees it but them.", "Sights"),
+		new Troll("squeaky", "Squeaky shoes", "Everyone hears them but them.", "Sounds"),
+		new Troll("trombone", "Sad trombone", "4 sad notes for everyone when they die.", "Sounds"),
+		new Troll("echo", "Echo", "What they type comes back a bit later.", "Sounds"),
+		new Troll("narrator", "Narrator", "Someone tells what they do. Only they read it.", "Sights"));
 
 	public static final List<String> GROUPS = List.of("Hands", "Body", "Sights", "Sounds");
 
@@ -152,7 +158,7 @@ public final class Sneaky {
 
 	private static int first(String key, RandomSource random) {
 		return switch (key) {
-			case "sticky", "arms", "heavy", "slowhands" -> 1;
+			case "sticky", "arms", "heavy", "slowhands", "stink", "glitter", "squeaky" -> 1;
 			default -> 200 + random.nextInt(400);
 		};
 	}
@@ -181,7 +187,9 @@ public final class Sneaky {
 			case "hum" -> 900;
 			case "blink" -> 700;
 			case "shadow" -> 1500;
-			case "petals" -> 12;
+			case "petals", "squeaky" -> 12;
+			case "stink", "glitter" -> 8;
+			case "narrator" -> 900;
 			default -> 1200;
 		};
 		return base / 2 + random.nextInt(base);
@@ -189,6 +197,7 @@ public final class Sneaky {
 
 	void tick() {
 		ticks++;
+		tickTunes();
 		if (on.isEmpty() && fake.isEmpty()) return;
 		tunes.removeIf(t -> {
 			if (ticks < t.at()) return false;
@@ -346,10 +355,80 @@ public final class Sneaky {
 				if (Math.abs(y - player.getY()) > 12) return;
 				player.level().sendParticles(player, net.minecraft.core.particles.ParticleTypes.SMOKE, true, true, at.x, y + 1, at.z, 90, 0.18, 0.55, 0.18, 0);
 			}
+			case "stink" -> others(player, net.minecraft.core.particles.ParticleTypes.SNEEZE, 0.9, 3, 0.35);
+			case "glitter" -> others(player, net.minecraft.core.particles.ParticleTypes.WAX_ON, 1, 2, 0.4);
+			case "squeaky" -> {
+				Vec3 was = walked.put(player.getUUID(), player.position());
+				if (!player.onGround() || was == null || was.distanceToSqr(player.position()) < 1.5) return;
+				BuiltInRegistries.SOUND_EVENT.get(Identifier.withDefaultNamespace("entity.bat.ambient")).ifPresent(s -> {
+					for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (o != player && o.level() == player.level() && o.distanceToSqr(player) < 900) hear(o, s, 0.5f, 1.6f + random.nextFloat() * 0.4f, player.position());
+				});
+			}
+			case "narrator" -> player.sendSystemMessage(net.minecraft.network.chat.Component.literal(tale(player)).withStyle(net.minecraft.ChatFormatting.DARK_GRAY, net.minecraft.ChatFormatting.ITALIC));
 			case "petals" -> player.level().sendParticles(player, net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES, true, true, player.getX(), player.getY() + 2.6, player.getZ(), 1, 1.2, 0.2, 1.2, 0);
 			default -> {
 			}
 		}
+	}
+
+	/** Around someone, for everyone but them. */
+	private void others(ServerPlayer player, net.minecraft.core.particles.ParticleOptions what, double up, int count, double wide) {
+		for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (o != player && o.level() == player.level() && o.distanceToSqr(player) < 1600)
+			player.level().sendParticles(o, what, true, true, player.getX(), player.getY() + up, player.getZ(), count, wide, 0.5, wide, 0.01);
+	}
+
+	/** One line about what they're doing, the way a storyteller would put it. */
+	private static String tale(ServerPlayer p) {
+		String name = p.getPlainTextName();
+		ItemStack held = p.getMainHandItem();
+		List<String> all = new ArrayList<>();
+		if (p.isSprinting()) all.addAll(List.of(name + " runs. Nobody is chasing them.", name + " is in a hurry again."));
+		if (p.isShiftKeyDown()) all.addAll(List.of(name + " sneaks. Everyone can still see them.", "Very quiet, " + name + ". Very quiet."));
+		if (!p.onGround()) all.add(name + " jumps. It changes nothing.");
+		if (p.getHealth() < 8) all.add("It doesn't look good for " + name + ".");
+		if (!held.isEmpty()) all.addAll(List.of(name + " holds the " + held.getHoverName().getString().toLowerCase(java.util.Locale.ROOT) + " like they know how it works.", "The " + held.getHoverName().getString().toLowerCase(java.util.Locale.ROOT) + " deserved better."));
+		if (held.isEmpty()) all.add(name + " has nothing in their hands. A bold plan.");
+		all.addAll(List.of("Meanwhile, " + name + " stares at a block.", name + " feels watched.", "And so " + name + "'s adventure went on. Slowly.", "Little did " + name + " know."));
+		return all.get(p.getRandom().nextInt(all.size()));
+	}
+
+	/** Lines that come back, and when. */
+	private record Echo(String name, String text, int at) {
+	}
+
+	private final List<Echo> echoes = new ArrayList<>();
+
+	/** They typed something. */
+	void typed(ServerPlayer player, String text) {
+		if (!has(player, "echo") || text.length() > 60) return;
+		String[] words = text.strip().split("\\s+");
+		echoes.add(new Echo(player.getPlainTextName(), "..." + String.join(" ", List.of(words).subList(Math.max(0, words.length - 3), words.length)), ticks + 30));
+		echoes.add(new Echo(player.getPlainTextName(), "..." + words[words.length - 1], ticks + 60));
+	}
+
+	/** They died: a sad little tune. */
+	void died(ServerPlayer player) {
+		if (!has(player, "trombone")) return;
+		sad.add(new Sad(player.position(), player.level(), ticks));
+	}
+
+	private record Sad(Vec3 at, net.minecraft.server.level.ServerLevel level, int since) {
+	}
+
+	private final List<Sad> sad = new ArrayList<>();
+	private static final float[] SAD = {0.94f, 0.89f, 0.84f, 0.75f};
+
+	private void tickTunes() {
+		echoes.removeIf(e -> {
+			if (ticks < e.at()) return false;
+			game.broadcast(net.minecraft.network.chat.Component.literal(e.text()).withStyle(net.minecraft.ChatFormatting.DARK_GRAY, net.minecraft.ChatFormatting.ITALIC));
+			return true;
+		});
+		sad.removeIf(s -> {
+			int t = ticks - s.since();
+			if (t % 9 == 0 && t / 9 < 4) for (int i = 0; i < (t / 9 == 3 ? 2 : 1); i++) s.level().playSound(null, s.at().x, s.at().y, s.at().z, SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.PLAYERS, 1.6f, SAD[t / 9]);
+			return t > 36;
+		});
 	}
 
 	/** Puts back what this one changed. */

@@ -38,6 +38,8 @@ final class Friend {
 	/** The name of the page of pictures they have open. */
 	private String page;
 	final List<String> chat = new ArrayList<>();
+	/** The bars at the top of their screen. */
+	final java.util.Map<java.util.UUID, String> bars = new java.util.LinkedHashMap<>();
 
 	Friend(MinecraftServer server, String name) {
 		this.server = server;
@@ -53,6 +55,17 @@ final class Friend {
 		for (Object packet; (packet = CHANNELS.get(name).readOutbound()) != null; ) {
 			if (packet instanceof ClientboundSystemChatPacket message) chat.add(message.content().getString());
 			if (packet instanceof net.minecraft.network.protocol.game.ClientboundOpenScreenPacket open) page = open.getTitle().getString();
+			if (packet instanceof net.minecraft.network.protocol.game.ClientboundBossEventPacket bar) bar.dispatch(new net.minecraft.network.protocol.game.ClientboundBossEventPacket.Handler() {
+				@Override
+				public void add(java.util.UUID id, net.minecraft.network.chat.Component name, float progress, net.minecraft.world.BossEvent.BossBarColor color, net.minecraft.world.BossEvent.BossBarOverlay overlay, boolean dark, boolean music, boolean fog) {
+					bars.put(id, name.getString());
+				}
+
+				@Override
+				public void remove(java.util.UUID id) {
+					bars.remove(id);
+				}
+			});
 			if (packet instanceof ClientboundShowDialogPacket show) {
 				// The real thing goes over the network, so it has to survive that.
 				var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);

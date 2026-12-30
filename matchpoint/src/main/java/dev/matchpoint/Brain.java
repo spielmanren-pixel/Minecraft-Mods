@@ -220,6 +220,7 @@ final class Brain {
 			if (p == null || !fair(p)) continue;
 			double far = me.distanceTo(p), worth = far + bots.after(o.id, this) * 5 + p.getHealth() * 0.25;
 			if (p == foe) worth -= 5;
+			if (bots.hunted(o.id)) worth -= 60;
 			if (c.hurtBy.containsKey(o.id) && game.clock - c.hurtBy.get(o.id) < 100) worth -= 9;
 			if (far < 40 && !me.hasLineOfSight(p)) worth += 9;
 			if (game.clock < o.safeUntil) worth += 12;

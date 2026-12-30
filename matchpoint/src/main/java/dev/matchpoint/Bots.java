@@ -218,6 +218,27 @@ public final class Bots {
 		return pace.getOrDefault(p.getUUID(), Vec3.ZERO);
 	}
 
+	private final Map<UUID, Integer> prey = new HashMap<>();
+
+	/** All of them go after one player for a while. False when there's nobody to send. */
+	boolean sic(UUID who) {
+		if (brains.isEmpty() || brains.containsKey(who)) return false;
+		prey.put(who, game.server.getTickCount() + 400);
+		for (Brain b : brains.values()) b.fresh();
+		return true;
+	}
+
+	boolean hunted(UUID who) {
+		Integer until = prey.get(who);
+		return until != null && game.server.getTickCount() < until;
+	}
+
+	/** One of them goes home, and stays away until the next game. */
+	void leave(UUID id) {
+		Brain b = brains.get(id);
+		if (b != null) leave(b);
+	}
+
 	/** How many others are after this one already. */
 	int after(UUID who, Brain but) {
 		int count = 0;

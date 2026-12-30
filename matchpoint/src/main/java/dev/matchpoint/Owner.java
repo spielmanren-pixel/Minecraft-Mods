@@ -39,7 +39,7 @@ class Owner {
 	private static final Identifier HEARTS = Matchpoint.id("owner_hearts");
 	private static final int LONGEST_MESSAGE = 100;
 	/** Meant for the others when nobody is named, so the owner doesn't freeze or launch themselves. */
-	private static final Set<String> FOR_OTHERS = Set.of("bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll", "sneaky", "surprise", "fireworks");
+	private static final Set<String> FOR_OTHERS = Set.of("sic", "bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll", "sneaky", "surprise", "fireworks");
 	/** How much bigger or smaller, by size: tiny, normal, giant. */
 	private static final double[] SCALES = {-0.5, 0, 1};
 	/** Effects the owner can turn on for someone until they turn them off. */
@@ -314,6 +314,7 @@ class Owner {
 			case "protect" -> (turn.protect() ? "Protected " : "Stopped protecting ") + who;
 			case "fly" -> who + (turn.fly() ? " can fly" : " can't fly any more");
 			case "limit" -> turn.limit() ? "Stopped " + who + " from " + limit.what : who + " can go back to " + limit.what;
+			case "sic" -> "The bots are after " + who;
 			case "launch" -> "Launched " + who;
 			case "glow" -> who + (turn.glow() ? " glows" : " stopped glowing");
 			case "size" -> who + (text.equals("tiny") ? " is tiny" : text.equals("giant") ? " is a giant" : " is back to normal size");
@@ -503,8 +504,15 @@ class Owner {
 				if (!game.canPutIn(player)) return false;
 				game.putIn(player);
 			}
+			case "sic" -> {
+				if (game.phase() != Phase.FIGHT || !game.bots.sic(player.getUUID())) return false;
+			}
 			case "kick" -> {
 				if (player == owner || isOwner(player)) return false;
+				if (Bots.is(player)) {
+					game.bots.leave(player.getUUID());
+					return true;
+				}
 				player.connection.disconnect(Component.literal("The owner took you out of this round"));
 			}
 			case "boost" -> {
