@@ -138,7 +138,10 @@ public class HuntTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			long blue = List.of("Player0", "Friend1", "Friend2").stream().filter(n -> Peek.team(n) == 1).count();
 			check(blue == 2 && Peek.team("Friend3") == 0, "Everyone gets the team they asked for, as long as there's room");
+			check(Peek.teamName(1).startsWith("Blue ") && !Peek.teamName(1).equals("Blue team"), "Teams have names: " + Peek.teamName(0) + " against " + Peek.teamName(1));
 		});
+		type(server, "Friend3", "mp teamname red Soggy Waffles");
+		server.runOnServer(s -> check(Peek.teamName(0).equals("Red Soggy Waffles"), "And can choose their own: " + Peek.teamName(0)));
 		action(server, "stop", null);
 		reset(server);
 	}

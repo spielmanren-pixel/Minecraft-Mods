@@ -134,7 +134,7 @@ final class Paint extends Play {
 	@Override
 	String barText() {
 		int all = Math.max(1, painted.size());
-		return game.held.entrySet().stream().max(Map.Entry.comparingByValue()).filter(e -> e.getValue() > 0).map(e -> game.sideName(e.getKey()) + " leads with " + e.getValue() * 100 / all + "%").orElse("Paint the floor");
+		return game.held.entrySet().stream().max(Map.Entry.comparingByValue()).filter(e -> e.getValue() > 0).map(e -> game.leads(e.getKey()) + " with " + e.getValue() * 100 / all + "%").orElse("Paint the floor");
 	}
 
 	@Override

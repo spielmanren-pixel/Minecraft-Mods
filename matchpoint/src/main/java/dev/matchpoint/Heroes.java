@@ -369,7 +369,7 @@ final class Heroes {
 			if (hero == Hero.BERSERKER) Game.setModifier(p, Attributes.ATTACK_DAMAGE, PASSIVE, 0.4 * (1 - Math.clamp(p.getHealth() / p.getMaxHealth(), 0f, 1f)), Operation.ADD_MULTIPLIED_TOTAL);
 			int wait = Math.max(0, charge.readyAt - game.clock + 19) / 20;
 			p.connection.send(new ClientboundSetExperiencePacket(Math.min(0.999f, charge.full / FULL), p.totalExperience, wait));
-			if (charge.readyAt == game.clock || charge.readyAt == game.clock - 1) Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 2);
+			if (charge.readyAt > 0 && charge.readyAt <= game.clock && charge.readyAt > game.clock - 5) Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 2);
 			if (game.clock % 20 == 0) game.steady(p, Hud.Line.HERO, Component.literal(hero.power + (wait > 0 ? " in " + wait + "s" : " [F]")).withStyle(wait > 0 ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN)
 				.append(Component.literal("   " + hero.big + (charge.full >= FULL ? " [sneak + F]" : " " + (int) charge.full + "%")).withStyle(charge.full >= FULL ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY)));
 		});
@@ -511,7 +511,7 @@ final class Heroes {
 				Play.push(p, look.x * 0.5, 0.9, look.z * 0.5);
 				slams.remove(c.id);
 				keep(80, t -> {
-					ServerPlayer now = game.player(c);
+					ServerPlayer now = standing(c);
 					if (now == null || t < 6) return;
 					if (t == 12) Play.push(now, 0, -1.4, 0);
 					if (!now.onGround() && t < 70 || !slams.add(c.id)) return;
@@ -581,7 +581,7 @@ final class Heroes {
 				Play.push(p, look.x * 1.9, 0.25, look.z * 1.9);
 				Set<LivingEntity> done = new HashSet<>();
 				keep(12, t -> {
-					ServerPlayer now = game.player(c);
+					ServerPlayer now = standing(c);
 					if (now == null) return;
 					cast(() -> {
 						for (LivingEntity e : foes(c, now.position(), 2.2)) if (done.add(e)) {
@@ -617,6 +617,12 @@ final class Heroes {
 
 	private final Set<UUID> slams = new HashSet<>();
 
+	/** Whoever started something that goes on for a while. Null once they're down, so it doesn't go on around someone who only watches. */
+	private ServerPlayer standing(Contestant c) {
+		ServerPlayer p = game.player(c);
+		return p == null || !p.isAlive() || p.isSpectator() || c.lives <= 0 ? null : p;
+	}
+
 	private boolean miss(ServerPlayer p, String why) {
 		game.flash(p, Component.literal(why).withStyle(ChatFormatting.GRAY));
 		return false;
@@ -627,7 +633,7 @@ final class Heroes {
 		Vec3 look = p.getLookAngle();
 		switch (hero) {
 			case BLAZE -> keep(100, t -> {
-				ServerPlayer now = game.player(c);
+				ServerPlayer now = standing(c);
 				if (now == null || t % 5 != 0) return;
 				Flair.ring(now.level(), ParticleTypes.FLAME, now.position().add(0, 0.2, 0), 5, 40);
 				Flair.ring(now.level(), ParticleTypes.FLAME, now.position().add(0, 1.2, 0), 4.5, 24);
@@ -680,7 +686,7 @@ final class Heroes {
 				});
 			}
 			case STORM -> keep(100, t -> {
-				ServerPlayer now = game.player(c);
+				ServerPlayer now = standing(c);
 				if (now == null || t % 10 != 0) return;
 				List<LivingEntity> all = foes(c, now.position(), 40);
 				if (!all.isEmpty()) cast(() -> {
@@ -754,7 +760,7 @@ final class Heroes {
 				Game.setModifier(p, Attributes.ATTACK_DAMAGE, RAGE, 0.5, Operation.ADD_MULTIPLIED_TOTAL);
 				noise(p, "entity.ravager.roar", 0.8f);
 				keep(160, t -> {
-					ServerPlayer now = game.player(c);
+					ServerPlayer now = standing(c);
 					if (now != null && t % 4 == 0) Flair.send(now.level(), ParticleTypes.ANGRY_VILLAGER, now.position().add(0, 1.8, 0), 1, 0.4, 0.3, 0);
 				}, () -> {
 					raging.remove(c.id);
@@ -829,7 +835,9 @@ final class Heroes {
 		ServerLevel level = game.arenaLevel();
 		for (Shot shot : List.copyOf(shots)) {
 			Vec3 to = shot.at.add(shot.speed);
-			boolean lands = game.clock >= shot.until || foes(shot.by, to, 1.4).stream().anyMatch(e -> true);
+			// Anywhere on them counts, from their feet to the top of their head, also halfway between two ticks.
+			Vec3 from = shot.at, there = to;
+			boolean lands = game.clock >= shot.until || foes(shot.by, to, 5).stream().map(e -> e.getBoundingBox().inflate(0.4)).anyMatch(box -> box.contains(there) || box.clip(from, there).isPresent());
 			for (int i = 1; i <= 3 && !lands; i++) {
 				BlockPos pos = BlockPos.containing(shot.at.add(shot.speed.scale(i / 3.0)));
 				if (!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {

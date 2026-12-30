@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -47,6 +48,10 @@ class Goals {
 		final BlockPos home;
 		UUID carrier;
 		ItemStack hat = ItemStack.EMPTY;
+		/** Where it lies after its carrier died, and until when. Null at home or on someone's head. */
+		Vec3 fallen;
+		int until;
+		Entity lies, says;
 
 		Flag(int team, BlockPos home) {
 			this.team = team;
@@ -202,16 +207,20 @@ class Goals {
 			String name = Game.TEAM_NAMES.get(flag.team);
 			ChatFormatting color = Game.TEAM_CHAT.get(flag.team);
 			if (flag.carrier == null) {
-				if (game.clock % 20 == 0) {
+				if (flag.fallen != null) {
+					onTheGround(flag, level);
+					if (flag.fallen == null) continue;
+				} else if (game.clock % 20 == 0) {
 					plant(flag);
 					level.sendParticles(ParticleTypes.END_ROD, flag.home.getX() + 0.5, flag.home.getY() + 6, flag.home.getZ() + 0.5, 12, 0.05, 3, 0.05, 0);
 				}
 				if (game.clock < settings().graceSeconds * 20) continue;
 				for (Contestant c : game.fighters()) {
 					boolean busy = flags.stream().anyMatch(f -> c.id.equals(f.carrier));
-					if (c.team == flag.team || busy || away(game.player(c), flag) > 1.5) continue;
+					if (c.team == flag.team || busy || (flag.fallen == null ? away(game.player(c), flag) : game.player(c).position().distanceTo(flag.fallen)) > 1.5) continue;
 					flag.carrier = c.id;
-					level.setBlockAndUpdate(flag.home, Blocks.AIR.defaultBlockState());
+					if (flag.fallen == null) level.setBlockAndUpdate(flag.home, Blocks.AIR.defaultBlockState());
+					pickUp(flag);
 					ServerPlayer player = game.player(c);
 					flag.hat = player.getInventory().getItem(HELMET).copy();
 					player.getInventory().setItem(HELMET, banner(flag));
@@ -246,6 +255,10 @@ class Goals {
 				}
 			}
 			if (own == null || away(player, own) > 2) continue;
+			if (settings().flagHome && (own.carrier != null || own.fallen != null)) {
+				if (game.clock % 20 == 0) game.flash(player, Component.literal("Your own flag has to be home first!").withStyle(ChatFormatting.RED));
+				continue;
+			}
 			giveBack(flag);
 			game.broadcast(Component.literal(c.name + " captured the " + name + " flag!").withStyle(Game.TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 			game.title(Component.empty(), Component.literal(Game.TEAM_NAMES.get(c.team) + " scores!").withStyle(Game.TEAM_CHAT.get(c.team)), 40);
@@ -260,8 +273,61 @@ class Goals {
 		return banner;
 	}
 
+	/** Nobody carries it, and it isn't home. Its own team brings it back by touching it, or it goes by itself. */
+	private void onTheGround(Flag flag, ServerLevel level) {
+		String name = Game.TEAM_NAMES.get(flag.team);
+		ChatFormatting color = Game.TEAM_CHAT.get(flag.team);
+		for (Contestant c : game.fighters()) {
+			if (c.team != flag.team || game.player(c).position().distanceTo(flag.fallen) > 1.5) continue;
+			giveBack(flag);
+			game.broadcast(Component.literal(c.name + " brought the " + name + " flag back").withStyle(color));
+			game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1);
+			return;
+		}
+		int left = flag.until - game.clock;
+		if (left <= 0) {
+			giveBack(flag);
+			game.broadcast(Component.literal("The " + name + " flag is back home").withStyle(color));
+			return;
+		}
+		if (game.clock % 20 != 0) return;
+		if (flag.says != null) Displays.say(flag.says, onGround(flag));
+		level.sendParticles(ParticleTypes.END_ROD, flag.fallen.x, flag.fallen.y + 3, flag.fallen.z, 6, 0.05, 1.5, 0.05, 0);
+		for (Contestant c : game.fighters()) {
+			ServerPlayer p = game.player(c);
+			if (c.team != flag.team || p.level() != level) continue;
+			game.steady(p, Component.literal("Your flag is on the ground: " + Math.round(p.position().distanceTo(flag.fallen)) + " blocks " + Game.direction(p.position(), flag.fallen)).withStyle(ChatFormatting.RED));
+		}
+	}
+
+	private Component onGround(Flag flag) {
+		return Component.literal(Game.TEAM_NAMES.get(flag.team) + " flag").withStyle(Game.TEAM_CHAT.get(flag.team), ChatFormatting.BOLD)
+			.append(Component.literal("\n" + Math.max(0, flag.until - game.clock + 19) / 20 + "s").withStyle(s -> s.withColor(ChatFormatting.WHITE).withBold(false)));
+	}
+
+	/** Where something that falls here comes to lie, or null when there's nothing below. */
+	private Vec3 ground(Vec3 from) {
+		ServerLevel level = game.arenaLevel();
+		BlockPos.MutableBlockPos pos = BlockPos.containing(from).mutable();
+		for (int down = 0; down < 12; down++, pos.move(0, -1, 0)) if (!level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()) return Vec3.atBottomCenterOf(pos);
+		return null;
+	}
+
+	private void pickUp(Flag flag) {
+		if (flag.lies != null) Displays.remove(flag.lies);
+		if (flag.says != null) Displays.remove(flag.says);
+		flag.lies = flag.says = null;
+		flag.fallen = null;
+	}
+
 	/** The flag goes home, and whoever carried it gets their helmet back. */
 	private void giveBack(Flag flag) {
+		letGo(flag);
+		pickUp(flag);
+		plant(flag);
+	}
+
+	private void letGo(Flag flag) {
 		Contestant c = contestant(flag.carrier);
 		ServerPlayer player = c == null ? null : game.player(c);
 		if (player != null) {
@@ -272,12 +338,22 @@ class Goals {
 		}
 		flag.carrier = null;
 		flag.hat = ItemStack.EMPTY;
-		plant(flag);
 	}
 
-	private void dropFlag(Contestant c) {
+	private void dropFlag(Contestant c, ServerPlayer player) {
 		for (Flag flag : flags) {
 			if (!c.id.equals(flag.carrier)) continue;
+			Vec3 at = settings().flagGround > 0 && player.level() == game.arenaLevel() ? ground(player.position()) : null;
+			if (at != null) {
+				letGo(flag);
+				flag.fallen = at;
+				flag.until = game.clock + settings().flagGround * 20;
+				flag.lies = Displays.item(game.arenaLevel(), at.add(0, 0.9, 0), banner(flag), 1.6f);
+				flag.says = Displays.text(game.arenaLevel(), at.add(0, 2.2, 0), onGround(flag), 1);
+				game.broadcast(Component.literal(c.name + " dropped the " + Game.TEAM_NAMES.get(flag.team) + " flag").withStyle(Game.TEAM_CHAT.get(flag.team)));
+				game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 1);
+				continue;
+			}
 			giveBack(flag);
 			game.broadcast(Component.literal("The " + Game.TEAM_NAMES.get(flag.team) + " flag is back home").withStyle(Game.TEAM_CHAT.get(flag.team)));
 		}
@@ -544,7 +620,7 @@ class Goals {
 	String barText() {
 		return switch (settings().goal) {
 			case FLAG -> game.leaderText("Bring the other flag home");
-			case KINGS -> "Kill the other king";
+			case KINGS -> settings().teamCount() > 2 ? "Kill the other kings" : "Kill the other king";
 			case GEMS -> game.leaderText("Collect emeralds");
 			case ASSASSINS -> game.leaderText("Find your target");
 			case HOT_POTATO -> {
@@ -563,7 +639,7 @@ class Goals {
 
 	/** Called while the player still has their items. */
 	void beforeDeath(Contestant c, ServerPlayer player) {
-		dropFlag(c);
+		dropFlag(c, player);
 		int count = take(player, "gem");
 		if (count > 0) {
 			boolean lost = game.starts != null && player.getY() < game.center.getY() - 8 || player.getY() < player.level().getMinY();
@@ -574,7 +650,7 @@ class Goals {
 
 	/** Takes everything that belongs to the goal from players again. */
 	void end() {
-		for (Flag flag : flags) if (flag.carrier != null) giveBack(flag);
+		for (Flag flag : flags) if (flag.carrier != null || flag.fallen != null) giveBack(flag);
 		game.eachContestant((c, p) -> {
 			for (String mark : List.of("gem", "flag", "potato", "tool", "gold")) take(p, mark);
 		});

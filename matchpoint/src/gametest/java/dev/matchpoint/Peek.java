@@ -527,6 +527,10 @@ public final class Peek {
 		return of(name).lives > 0;
 	}
 
+	public static String teamName(int team) {
+		return Matchpoint.game().teamNames.of(team);
+	}
+
 	/** How far someone is with each of today's challenges. */
 	public static List<String> daily(String name) {
 		Stats.Line line = Matchpoint.game().stats.named(name);

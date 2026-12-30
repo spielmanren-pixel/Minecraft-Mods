@@ -1966,7 +1966,7 @@ public class Game {
 			if (settings.teams > 0) eachContestant((c, p) -> {
 				if (c.team >= 0) {
 					long mates = contestants.values().stream().filter(o -> o != c && o.team == c.team).count();
-					flash(p, Component.literal("You're on the " + TEAM_NAMES.get(c.team) + " team" + (mates > 0 ? " with " + mates + (mates == 1 ? " other" : " others") : "")).withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
+					flash(p, Component.literal("You're on the " + teamNames.of(c.team) + (mates > 0 ? " with " + mates + (mates == 1 ? " other" : " others") : "")).withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 				}
 			});
 			else if (contestants.size() > 1 && !settings.goal.noTeams()) eachContestant((c, p) -> flash(p, Component.literal("You against " + (contestants.size() - 1) + (contestants.size() == 2 ? " other" : " others")
@@ -2319,7 +2319,7 @@ public class Game {
 
 	String leaderText(String nobody) {
 		return held.entrySet().stream().filter(e -> e.getValue() > 0).max(Map.Entry.comparingByValue())
-			.map(e -> sideName(e.getKey()) + " leads: " + e.getValue() + " of " + settings.target() + (settings.goal.timed() ? " seconds" : "")).orElse(nobody);
+			.map(e -> leads(e.getKey()) + ": " + e.getValue() + " of " + settings.target() + (settings.goal.timed() ? " seconds" : "")).orElse(nobody);
 	}
 
 	/** In the round and on their feet, not watching until they come back. */
@@ -2549,13 +2549,42 @@ public class Game {
 	}
 
 	/** " wins!" for one, " win!" for more. */
-	private static String wins(Object side) {
-		return side instanceof Camp camp && camp != Camp.MURDERERS ? " win!" : " wins!";
+	private String wins(Object side) {
+		return many(side) ? " win!" : " wins!";
+	}
+
+	/** Whether a side's name stands for more than one, such as the Red Rascals. */
+	boolean many(Object side) {
+		return side instanceof Camp camp ? camp != Camp.MURDERERS : side instanceof Integer team && teamNames.named(team);
+	}
+
+	/** Such as "Red Rascals lead". */
+	String leads(Object side) {
+		return sideName(side) + (many(side) ? " lead" : " leads");
 	}
 
 	String sideName(Object side) {
 		if (side instanceof Camp camp) return camp.label;
-		return side instanceof Integer team ? TEAM_NAMES.get(team) + " team" : contestants.get(side).name;
+		return side instanceof Integer team ? teamNames.of(team) : contestants.get(side).name;
+	}
+
+	/** What teams are called this time. */
+	final TeamNames teamNames = new TeamNames();
+
+	/** For /mp teamname: what the team someone is on is called from now on. On its own it's another one from the list. */
+	String nameTeam(ServerPlayer player, String typed) {
+		Contestant c = contestants.get(player.getUUID());
+		if (c == null || c.team < 0 || settings.teams == 0) return "You're not on a team right now.";
+		if (!teamNames.named(c.team)) return "Teams go by their colors in this game.";
+		String name = typed.isBlank() ? teamNames.another(c.team, random()) : TeamNames.clean(typed, c.team);
+		if (name == null) return "That's not something a team can be called.";
+		teamNames.choose(c.team, name);
+		PlayerTeam team = server.getScoreboard().getPlayerTeam(teamId(c.team));
+		if (team != null) team.setDisplayName(Component.literal(teamNames.of(c.team)));
+		broadcast(Component.literal(player.getPlainTextName() + "'s team is called the ").withStyle(ChatFormatting.GRAY).append(Component.literal(teamNames.of(c.team)).withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD)).append(Component.literal(" now")));
+		sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.3f);
+		showBoard();
+		return null;
 	}
 
 	private void checkForWinner() {
@@ -2908,7 +2937,7 @@ public class Game {
 	/** The player's own numbers, and their team's when teams stay together. */
 	private List<Match.Stats> statsOf(Contestant c) {
 		Match.Stats own = match.stats(c.id, c.name);
-		return match.byTeam() && c.team >= 0 ? List.of(own, match.stats(c.team, TEAM_NAMES.get(c.team) + " team")) : List.of(own);
+		return match.byTeam() && c.team >= 0 ? List.of(own, match.stats(c.team, teamNames.of(c.team))) : List.of(own);
 	}
 
 	void finish(Optional<Object> winner) {
@@ -2943,7 +2972,7 @@ public class Game {
 			records.save();
 			shoutOuts(winner);
 			stats.round(this, contestants.values(), c -> won(c, winner));
-			recaps.round(winner, winner.isPresent() ? sideName(winner.get()) + (through && match.bracket.champion() == null ? " goes on!" : wins(winner.get())) : "It's a draw!", winner.isPresent() ? colorOf(winner.get()) : 0xFFE66B, false);
+			recaps.round(winner, winner.isPresent() ? sideName(winner.get()) + (through && match.bracket.champion() == null ? many(winner.get()) ? " go on!" : " goes on!" : wins(winner.get())) : "It's a draw!", winner.isPresent() ? colorOf(winner.get()) : 0xFFE66B, false);
 			firsts.forEach(recaps::news);
 			if (settings.fireworks) celebrate(winner);
 		}
@@ -5582,9 +5611,12 @@ public class Game {
 		if (settings.teams == 0) return;
 		Scoreboard scoreboard = server.getScoreboard();
 		List<PlayerTeam> teams = new ArrayList<>();
+		// A match keeps the names it began with. In Bed Wars the colors are all anyone needs.
+		if (!settings.teamTitles || settings.goal == Settings.Goal.BEDWARS) teamNames.clear();
+		else if (!match.byTeam() || match.teams.isEmpty() || !teamNames.named(settings.teams - 1)) teamNames.roll(settings.teams, random());
 		for (int i = 0; i < settings.teams; i++) {
 			PlayerTeam team = scoreboard.addPlayerTeam(teamId(i));
-			team.setDisplayName(Component.literal(TEAM_NAMES.get(i)));
+			team.setDisplayName(Component.literal(teamNames.named(i) ? teamNames.of(i) : TEAM_NAMES.get(i)));
 			team.setColor(Optional.of(TEAM_COLORS.get(i)));
 			team.setAllowFriendlyFire(settings.friendlyFire);
 			teams.add(team);
@@ -5619,7 +5651,7 @@ public class Game {
 		for (Contestant c : shuffled) {
 			match.teams.put(c.id, c.team);
 			scoreboard.addPlayerToTeam(c.name, teams.get(c.team));
-			player(c).sendSystemMessage(Component.literal("You're on the " + TEAM_NAMES.get(c.team) + " team. ").append(Component.literal("Talk to just your team with /t, and show them where you are with /here").withStyle(ChatFormatting.GRAY)));
+			player(c).sendSystemMessage(Component.literal("You're on the " + teamNames.of(c.team) + ". ").append(Component.literal("Talk to just your team with /t, and show them where you are with /here").withStyle(ChatFormatting.GRAY)));
 		}
 	}
 

@@ -38,7 +38,7 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 		of(Goal.ASSASSINS, "A secret target, and someone after you", "compass", 3, "assassinTarget", "map", "fightMinutes"),
 
 		small(Goal.BEDWARS, "Guard your bed, buy gear, break theirs", "red_bed", 2, "bedLineup", "bedTheme", "combat", "bedSpeed", "bedPace", "bedStart", "bedCover", "bedDistance", "bedRespawn", "bedSale", "bedBridges"),
-		of(Goal.FLAG, "Grab theirs, bring it home", "red_banner", 2, "flagTarget", "flagSlow", "map", "teams", "fightMinutes"),
+		of(Goal.FLAG, "Grab theirs, bring it home", "red_banner", 2, "flagTarget", "flagGround", "flagHome", "map", "teams", "fightMinutes"),
 		of(Goal.HILL, "Hold the ring in the middle", "golden_helmet", 2, "hillSeconds", "hillRadius", "hillMoveSeconds", "map", "teams", "fightMinutes"),
 		of(Goal.ZONES, "Take them, keep them", "beacon", 2, "zoneTarget", "zoneRadius", "map", "teams", "fightMinutes"),
 		of(Goal.KINGS, "Lose yours and nobody comes back", "totem_of_undying", 4, "kingHearts", "map", "teams", "fightMinutes"),

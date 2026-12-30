@@ -1027,6 +1027,10 @@ public class Settings {
 	public int flagTarget = 3;
 	public int flagSlow = 10;
 	public boolean flagOutline = true;
+	/** How long a flag lies where its carrier died before it goes home, or 0 to go at once. */
+	public int flagGround = 15;
+	/** A team can only score while its own flag is home. */
+	public boolean flagHome = false;
 	public int kingHearts = 10;
 	public boolean kingOutline = true;
 	public int gemTarget = 10;
@@ -1293,6 +1297,8 @@ public class Settings {
 	public boolean bedDragons = true;
 	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
 	public boolean fairTeams = false;
+	/** Teams have names, such as the Red Rascals, and can choose their own. */
+	public boolean teamTitles = true;
 	/** Everyone can say which team they want to be on. */
 	public boolean pickTeams = true;
 
@@ -1477,6 +1483,48 @@ public class Settings {
 		sillyAwards = s.sillyAwards;
 		awardForAll = s.awardForAll;
 		resultsInChat = s.resultsInChat;
+	}
+
+	/** Takes over how fights feel, and everything that's only about what people see and hear. */
+	void tasteFrom(Settings s) {
+		summariesFrom(s);
+		combat = s.combat;
+		knockback = s.knockback;
+		meleePercent = s.meleePercent;
+		arrowPercent = s.arrowPercent;
+		headshots = s.headshots;
+		reachMore = s.reachMore;
+		mapsOut.addAll(s.mapsOut);
+		showWatchers = s.showWatchers;
+		gravestones = s.gravestones;
+		cheers = s.cheers;
+		fireworks = s.fireworks;
+		lightning = s.lightning;
+		heartbeat = s.heartbeat;
+		glowDrops = s.glowDrops;
+		hitInfo = s.hitInfo;
+		hitSound = s.hitSound;
+		showHealth = s.showHealth;
+		watcherNightVision = s.watcherNightVision;
+		explainGoal = s.explainGoal;
+		bigMoments = s.bigMoments;
+		killFeed = s.killFeed;
+		warnings = s.warnings;
+		followKiller = s.followKiller;
+		quietWatchers = s.quietWatchers;
+		tabInfo = s.tabInfo;
+		headsUp = s.headsUp;
+		pointTheWay = s.pointTheWay;
+		autoArmor = s.autoArmor;
+		tips = s.tips;
+		locatorBar = s.locatorBar;
+		scoreboard = s.scoreboard;
+		boardTeams = s.boardTeams;
+		boardPlaces = s.boardPlaces;
+		boardStreaks = s.boardStreaks;
+		boardDeaths = s.boardDeaths;
+		shoutOuts = s.shoutOuts;
+		highlights = s.highlights;
 	}
 
 	/** Would never end without a time limit. */

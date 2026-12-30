@@ -234,6 +234,8 @@ public class PartyTest implements FabricClientGameTest {
 	private static void heroes(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = fight();
 		settings.heroes = Settings.Heroes.CHOOSE;
+		// Only what the heroes make is counted at the end.
+		settings.gravestones = false;
 		settings.map = ArenaMap.COLOSSEUM;
 		settings.mapSize = Settings.MapSize.SMALL;
 		settings.starterGear = Settings.StarterGear.NONE;

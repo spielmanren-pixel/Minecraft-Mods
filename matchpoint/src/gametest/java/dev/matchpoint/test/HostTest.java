@@ -788,9 +788,16 @@ public class HostTest implements FabricClientGameTest {
 			check(hat.getHoverName().getString().endsWith(" flag"), "Walking into a flag picks it up: " + hat);
 			check(s.overworld().getBlockState(BlockPos.containing(theirs)).isAir(), "It's gone from its base");
 		});
+		// Nobody of theirs stands close enough to take it back at once.
+		for (String n : EVERYONE) if (Peek.team(n) == other) moveTo(server, n, theirs.add(0, 0, 6));
 		slay(server, "Friend1", enemy);
 		context.waitTicks(5);
-		server.runOnServer(s -> check(!s.overworld().getBlockState(BlockPos.containing(theirs)).isAir(), "The flag goes back when its carrier dies"));
+		server.runOnServer(s -> check(s.overworld().getBlockState(BlockPos.containing(theirs)).isAir(), "The flag lies where its carrier died"));
+		context.takeScreenshot("flag-dropped");
+		moveTo(server, enemy, theirs.add(0, 0, 0.5));
+		context.waitTicks(5);
+		server.runOnServer(s -> check(!s.overworld().getBlockState(BlockPos.containing(theirs)).isAir(), "Its own team brings it home by touching it"));
+		moveTo(server, enemy, theirs.add(0, 0, 6));
 		respawn(server, context, "Friend1");
 		server.runOnServer(s -> check(friend(s, "Friend1").getInventory().getItem(39).is(Items.IRON_HELMET), "And the helmet comes back"));
 		context.takeScreenshot("flag");

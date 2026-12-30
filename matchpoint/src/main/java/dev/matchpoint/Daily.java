@@ -109,7 +109,7 @@ public final class Daily {
 
 	/** How far someone is with each of them today. */
 	public static int[] progress(Stats.Line l) {
-		return l.day == today() && l.daily != null && l.daily.length == 3 ? l.daily : new int[3];
+		return l != null && l.day == today() && l.daily != null && l.daily.length == 3 ? l.daily : new int[3];
 	}
 
 	/** Adds a round. Gives back what they finished with it, and puts what that's worth on their level. */

@@ -251,6 +251,11 @@ public final class Events {
 		});
 	}
 
+	static {
+		// Without monsters in the world these would be over before anyone saw them.
+		for (String key : List.of("raid", "witches", "beasts")) ONLY.merge(key, g -> g.settings.difficulty != Settings.Difficulty.PEACEFUL, java.util.function.Predicate::and);
+	}
+
 	public static Event named(String key) {
 		return ALL.stream().filter(e -> e.key.equals(key)).findFirst().orElse(null);
 	}
@@ -268,7 +273,8 @@ public final class Events {
 	private final Game game;
 	private final List<Later> later = new ArrayList<>();
 	private final List<Meteor> meteors = new ArrayList<>();
-	private final java.util.Set<UUID> stopped = new java.util.HashSet<>();
+	/** Who can't move, and until when. */
+	private final Map<UUID, Integer> stopped = new HashMap<>();
 	private Weather weather;
 	private UUID wanted;
 	private int wantedUntil;
@@ -299,7 +305,7 @@ public final class Events {
 		ballot = List.of();
 		weather = null;
 		wanted = null;
-		for (UUID id : List.copyOf(stopped)) {
+		for (UUID id : List.copyOf(stopped.keySet())) {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 			if (p != null) release(p);
 		}
@@ -309,15 +315,16 @@ public final class Events {
 	/** Nobody moves this player for so long, themselves included. */
 	void hold(ServerPlayer p, int ticks) {
 		Game.freeze(p, true);
-		stopped.add(p.getUUID());
+		// Held again while they still are: the longer one counts.
+		stopped.merge(p.getUUID(), game.clock + ticks, Math::max);
 		later(ticks, () -> {
 			ServerPlayer now = game.server.getPlayerList().getPlayer(p.getUUID());
-			if (now != null) release(now);
+			if (now != null && game.clock >= stopped.getOrDefault(now.getUUID(), 0)) release(now);
 		});
 	}
 
 	private void release(ServerPlayer p) {
-		if (stopped.remove(p.getUUID()) && !game.owner().isFrozen(p)) Game.freeze(p, false);
+		if (stopped.remove(p.getUUID()) != null && !game.owner().isFrozen(p)) Game.freeze(p, false);
 	}
 
 	/** Goals that are about something else entirely are left in peace. */
@@ -355,10 +362,13 @@ public final class Events {
 		tickMeteors();
 		if (weather != null) {
 			if (game.clock >= weather.until) weather = null;
-			else game.eachFighter((c, p) -> {
-				weather.does.accept(p);
-				if (game.clock % 2 == 0) p.level().sendParticles(p, weather.looks, false, false, p.getX(), p.getY() + 2, p.getZ(), 14, 6, 3, 6, 0.05);
-			});
+			else {
+				Weather now = weather;
+				game.eachFighter((c, p) -> {
+					now.does.accept(p);
+					if (game.clock % 2 == 0) p.level().sendParticles(p, now.looks, false, false, p.getX(), p.getY() + 2, p.getZ(), 14, 6, 3, 6, 0.05);
+				});
+			}
 		}
 		if (wanted != null && game.clock % 20 == 0) {
 			Contestant c = game.contestants.get(wanted);

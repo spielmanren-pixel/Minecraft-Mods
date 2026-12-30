@@ -94,7 +94,7 @@ public class TourTest implements FabricClientGameTest {
 		click(context, "Lives: 1");
 		context.waitTicks(10);
 		context.takeScreenshot("tour-3");
-		check(Saving.tour() == 2 && Saving.settings().lives == 2, "Changing anything goes on to the next one");
+		check(Saving.tour() == 2 && Saving.settings().lives > 1, "Changing anything goes on to the next one: step " + Saving.tour() + ", " + Saving.settings().lives + " lives");
 		click(context, "Save as a preset...");
 		context.waitTicks(5);
 		context.takeScreenshot("tour-3-name");

@@ -388,7 +388,8 @@ final class Night {
 		s.handicaps.putAll(chosen.handicaps);
 		s.useDamageHandicaps = chosen.useDamageHandicaps;
 		s.damageHandicaps.putAll(chosen.damageHandicaps);
-		s.summariesFrom(chosen);
+		// So does how fights feel, and what's on everyone's screen.
+		s.tasteFrom(chosen);
 		idea.how.accept(s);
 		s.teams = s.teamCount();
 		return s;
