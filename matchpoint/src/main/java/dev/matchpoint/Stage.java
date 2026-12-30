@@ -71,6 +71,7 @@ final class Stage {
 	}
 
 	private final ServerLevel level;
+	private final Air air;
 	/** What signs say and whose heads are whose, by place. */
 	private final Long2ObjectMap<CompoundTag> extras;
 	private final Long2ObjectOpenHashMap<Copy> copies = new Long2ObjectOpenHashMap<>();
@@ -82,7 +83,8 @@ final class Stage {
 	private int disturbedIn;
 	private boolean shown;
 
-	Stage(ServerLevel level, Long2ObjectMap<CompoundTag> extras) {
+	Stage(ServerLevel level, Long2ObjectMap<CompoundTag> extras, Air air) {
+		this.air = air;
 		this.level = level;
 		this.extras = extras;
 		light = new LevelLightEngine(new LightChunkGetter() {
@@ -239,8 +241,10 @@ final class Stage {
 		if (mine != null) mine.rem(real.getPos().pack());
 		if (copy.whole()) {
 			p.connection.send(whole(copy));
+			air.sent(p, level, copy.x, copy.z);
 		} else {
 			p.connection.send(new ClientboundLevelChunkWithLightPacket(real, level.getLightEngine(), null, null));
+			air.sent(p, level, copy.x, copy.z);
 			for (Packet<? super ClientGamePacketListener> packet : pieces(copy.chunk, copy.touched)) p.connection.send(packet);
 		}
 		return true;
@@ -284,8 +288,10 @@ final class Stage {
 			for (int i = 0; mine != null && i < PER_TICK && !mine.isEmpty(); i++) {
 				Copy copy = copies.get(mine.removeLong(mine.size() - 1));
 				if (copy == null || p.level() != level || !has(p, copy)) continue;
-				if (copy.whole()) p.connection.send(whole(copy));
-				else for (Packet<? super ClientGamePacketListener> packet : pieces(copy.chunk, copy.touched)) p.connection.send(packet);
+				if (copy.whole()) {
+					p.connection.send(whole(copy));
+					air.sent(p, level, copy.x, copy.z);
+				} else for (Packet<? super ClientGamePacketListener> packet : pieces(copy.chunk, copy.touched)) p.connection.send(packet);
 			}
 			if (mine != null && mine.isEmpty()) waiting.remove(p.getUUID());
 		}
@@ -322,6 +328,7 @@ final class Stage {
 			if (real == null) continue;
 			if (copy.whole()) {
 				p.connection.send(new ClientboundLevelChunkWithLightPacket(real, level.getLightEngine(), null, null));
+				air.sent(p, level, copy.x, copy.z);
 				continue;
 			}
 			for (Packet<? super ClientGamePacketListener> packet : pieces(real, copy.touched)) p.connection.send(packet);

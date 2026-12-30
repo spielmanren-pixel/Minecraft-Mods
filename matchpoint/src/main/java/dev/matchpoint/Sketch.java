@@ -99,13 +99,16 @@ final class Sketch {
 	}
 
 	private static final List<String> THIN = List.of("_stairs", "_slab", "_fence", "_wall", "_pane", "_bars", "lantern", "_carpet", "_petals", "ladder", "vine", "grass", "fern", "_bush", "bush", "flower", "_sapling", "torch", "chain", "candle", "_button", "_trapdoor", "_door", "light", "water",
-		"lava", "_leaves", "_banner", "bamboo", "_mushroom", "tulip", "poppy", "dandelion", "cornflower", "daisy", "allium", "bluet", "orchid", "_fungus", "_roots", "lily", "snow", "cobweb", "_rod", "amethyst_cluster", "_bud", "pointed_dripstone", "_gate", "bell", "campfire", "azalea", "dripleaf", "_sign", "_head", "litter", "flowerbed", "wildflowers", "sugar_cane", "seagrass", "kelp", "barrier", "scaffolding", "rail", "_pot", "coral_fan", "anvil", "cauldron", "lectern", "grindstone", "stonecutter", "brewing_stand", "hopper", "chest", "conduit", "end_rod", "lightning_rod", "decorated_pot");
+		"lava", "_leaves", "_banner", "bamboo", "_mushroom", "tulip", "poppy", "dandelion", "cornflower", "daisy", "allium", "bluet", "orchid", "_fungus", "_roots", "lily", "snow", "cobweb", "_rod", "amethyst_cluster", "_bud", "pointed_dripstone", "_gate", "bell", "campfire", "azalea", "dripleaf", "_sign", "_head", "litter", "flowerbed", "wildflowers", "sugar_cane", "seagrass", "kelp", "barrier", "scaffolding", "rail", "_pot", "coral_fan", "anvil", "cauldron", "lectern", "grindstone", "stonecutter", "brewing_stand", "hopper", "chest", "conduit", "end_rod", "lightning_rod", "decorated_pot", "_shelf", "_coral", "_egg", "_skull", "_statue", "lever", "_vein", "cake", "daylight_detector", "sea_pickle", "cactus", "farmland_", "_plant", "heavy_core", "fire", "spore_blossom", "sprouts", "wheat", "carrots", "potatoes", "beetroots", "cocoa", "composter", "_bed", "rose", "peony", "lilac", "eyeblossom");
+	/** These sound thin, but aren't. */
+	private static final java.util.Set<String> THICK = java.util.Set.of("sea_lantern", "jack_o_lantern", "shroomlight", "ochre_froglight", "verdant_froglight", "pearlescent_froglight");
 
 	/** Whether this fills its whole block, so things can stand on it and lean against it. */
 	static boolean full(String block) {
 		if (block == null) return false;
 		String name = name(block);
-		if (name.endsWith("_block") || name.equals("muddy_mangrove_roots") || name.equals("grass_block") || name.endsWith("_mushroom_block")) return true;
+		if (name.endsWith("_block") || name.equals("muddy_mangrove_roots") || name.equals("grass_block") || THICK.contains(name)) return true;
+		if (name.startsWith("potted_")) return false;
 		for (String thin : THIN) if (name.equals(thin) || name.endsWith(thin) && !name.equals("packed_ice")) return false;
 		return true;
 	}
@@ -150,6 +153,26 @@ final class Sketch {
 	/** The same with smaller hills on top of the big ones. */
 	double rough(double x, double z, double scale, int layer) {
 		return (noise(x, z, scale, layer) + noise(x, z, scale / 2, layer + 1) * 0.5 + noise(x, z, scale / 4, layer + 2) * 0.25) / 1.75;
+	}
+
+	private double lattice(int x, int y, int z, int layer) {
+		long h = seed * 31 + x * 374761393L + z * 668265263L + y * 1103515245L + layer * 2147483647L;
+		h = (h ^ h >>> 13) * 1274126177L;
+		h ^= h >>> 16;
+		return (h & 0xFFFFFF) / (double) 0xFFFFFF * 2 - 1;
+	}
+
+	/** Soft lumps between -1 and 1 in all three directions, for rocks and for patches on a wall. */
+	double cloud(double x, double y, double z, double scale, int layer) {
+		x /= scale;
+		y /= scale;
+		z /= scale;
+		int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
+		double fx = ease(x - ix), fy = ease(y - iy), fz = ease(z - iz), result = 0;
+		for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) for (int c = 0; c < 2; c++) {
+			result += (a == 0 ? 1 - fx : fx) * (b == 0 ? 1 - fy : fy) * (c == 0 ? 1 - fz : fz) * lattice(ix + a, iy + b, iz + c, layer);
+		}
+		return result;
 	}
 
 	static double clamp(double v, double low, double high) {
@@ -223,8 +246,23 @@ final class Sketch {
 		taken.add(new double[] {x, z, size});
 	}
 
+	/** Strips of ground that have to stay open: x and z of both ends, and how wide. */
+	private final List<double[]> lanes = new ArrayList<>();
+
+	/** Nothing that's spread out ends up here: a path, or the view from where someone starts. */
+	void lane(double x0, double z0, double x1, double z1, double half) {
+		lanes.add(new double[] {x0, z0, x1, z1, half});
+	}
+
+	double toLane(double x, double z) {
+		double nearest = Double.MAX_VALUE;
+		for (double[] l : lanes) nearest = Math.min(nearest, Drawn.fromLine(x, z, l[0], l[1], l[2], l[3]) - l[4]);
+		return nearest;
+	}
+
 	/** Nothing stands here, and nobody starts here. */
 	boolean free(double x, double z, double size) {
+		if (!lanes.isEmpty() && toLane(x, z) < size) return false;
 		for (double[] t : taken) if (Math.hypot(x - t[0], z - t[1]) < t[2] + size) return false;
 		return toStart((int) x, (int) z) > size + 2.5;
 	}

@@ -93,8 +93,10 @@ final class Heads {
 		bright.putInt("sky", 15);
 		bright.putInt("block", 15);
 		tag.put("brightness", bright);
-		// The item hangs under its place. Half a head up, it turns around its own middle.
-		tag.put("transformation", Displays.shape(0, SIZE / 4, 0, SIZE, SIZE, SIZE));
+		// The item hangs under its place. Half a head up, it turns around its own middle. By itself it looks backwards.
+		CompoundTag shape = Displays.shape(0, SIZE / 4, 0, SIZE, SIZE, SIZE);
+		shape.put("right_rotation", Displays.floats(0, 1, 0, 0));
+		tag.put("transformation", shape);
 		return EntityType.loadEntityRecursive(tag, watcher.level(), new EntitySpawnRequest(EntitySpawnReason.LOAD, false), e -> e);
 	}
 

@@ -75,6 +75,8 @@ class Playback {
 	/** Things that are really in the world and don't belong in the replay. */
 	private final Set<Entity> hidden = new HashSet<>();
 	final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
+	/** Whether the colors of the map are only here for this. */
+	private boolean colored;
 	/** Ticks until the next round starts by itself, or 0. */
 	private int nextIn;
 
@@ -82,7 +84,7 @@ class Playback {
 		this.game = game;
 		this.rec = rec;
 		this.level = level;
-		stage = new Stage(level, rec.extras);
+		stage = new Stage(level, rec.extras, game.air);
 		cast = new Cast(rec, level, this::watchers);
 	}
 
@@ -102,6 +104,7 @@ class Playback {
 
 	/** Nobody goes anywhere until the first picture is ready. */
 	void begin() {
+		colored = game.air.again(level, rec);
 		cast.round(round());
 		cursor = round().watchFrom();
 		// The world has been put back since, so it starts from before the match.
@@ -251,6 +254,7 @@ class Playback {
 	void close() {
 		for (ServerPlayer p : watchers()) letGo(p);
 		stage.gone();
+		if (colored) game.air.end();
 		// Whatever was hidden is shown again by the game itself.
 		for (Entity e : hidden) {
 			if (e.isRemoved() || e.level() != level) continue;

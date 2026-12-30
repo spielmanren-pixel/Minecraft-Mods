@@ -111,6 +111,7 @@ public final class Replays {
 			last = new Recording();
 			last.when = System.currentTimeMillis();
 			last.dimension = dimension;
+			game.air.keep(last);
 			tooMany = false;
 			frames = 0;
 			open = true;

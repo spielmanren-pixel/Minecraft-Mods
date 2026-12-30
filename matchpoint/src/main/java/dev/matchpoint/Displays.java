@@ -103,7 +103,7 @@ final class Displays {
 		return tag;
 	}
 
-	private static ListTag floats(float... values) {
+	static ListTag floats(float... values) {
 		ListTag list = new ListTag();
 		for (float value : values) list.add(FloatTag.valueOf(value));
 		return list;

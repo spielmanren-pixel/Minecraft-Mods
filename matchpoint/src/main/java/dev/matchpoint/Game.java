@@ -222,6 +222,7 @@ public class Game {
 	/** Whoever is watching this game. The game's own see-through picture of them is hidden, so only their head is there. */
 	private Set<UUID> unseen = Set.of();
 	public final Replays replays = new Replays(this);
+	public final Air air = new Air(this);
 	private boolean recheckRematch;
 	/** Only after a round that offered it. */
 	private boolean rematchOpen;
@@ -1725,6 +1726,7 @@ public class Game {
 		if (settings.time == Settings.Time.FITS) setTime(settings.map.time());
 		bar.setName(Component.literal("Building the map"));
 		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null);
+		air.begin(arenaLevel(), builder.center, mapRadius(), settings.map);
 		setPhase(Phase.BUILDING);
 		tellVote();
 	}
@@ -5468,6 +5470,7 @@ public class Game {
 			}
 		}
 		heads.tick();
+		air.tick();
 		numbers.tick();
 		pings.tick();
 		tours.tick();
@@ -5594,6 +5597,7 @@ public class Game {
 
 	private void putPlayersAndRulesBack() {
 		owner.trolls.undo(null);
+		air.end();
 		hud.clear();
 		contestants.clear();
 		removeTeams();

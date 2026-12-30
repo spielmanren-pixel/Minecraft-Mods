@@ -43,6 +43,7 @@ final class LoadoutPage {
 				boolean mine = c.ready && l.id.equals(c.loadout);
 				List<String> others = game.contestants.values().stream().filter(o -> o != c && o.ready && l.id.equals(o.loadout)).map(o -> o.name).toList();
 				List<Component> about = new ArrayList<>(inside(game, l));
+				if (mine) about.add(Chest.text("Yours", ChatFormatting.GREEN));
 				if (!others.isEmpty()) about.addAll(Chest.wrap("Also for " + String.join(", ", others), ChatFormatting.LIGHT_PURPLE));
 				if (l.id.equals(game.lastLoadoutOf(c.id))) about.add(Chest.text("What you had last time", ChatFormatting.GOLD));
 				ItemStack picture = Chest.picture(face(game, l), Component.literal(l.name).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.AQUA, ChatFormatting.BOLD), about);

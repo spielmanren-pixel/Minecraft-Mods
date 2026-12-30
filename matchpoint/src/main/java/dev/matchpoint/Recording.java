@@ -160,6 +160,10 @@ final class Recording {
 	long when;
 	ResourceKey<Level> dimension = Level.OVERWORLD;
 	int length;
+	/** Which map it was, where and how large, so a replay has its colors. */
+	String air = "";
+	BlockPos airAt = BlockPos.ZERO;
+	int airSize;
 	/** Steps to a block, see {@link #FINE}. */
 	double grain = FINE;
 	/** What every touched block was before the recording started. */
@@ -218,6 +222,9 @@ final class Recording {
 		Recording r = new Recording();
 		r.when = when;
 		r.dimension = dimension;
+		r.air = air;
+		r.airAt = airAt;
+		r.airSize = airSize;
 		r.grain = grain;
 		r.actors.putAll(actors);
 		r.extras.putAll(extras);
@@ -260,6 +267,9 @@ final class Recording {
 		root.putLong("when", when);
 		root.putString("dim", dimension.identifier().toString());
 		root.putInt("length", length);
+		root.putString("air", air);
+		root.putLong("air_at", airAt.asLong());
+		root.putInt("air_size", airSize);
 		root.putInt("grain", (int) grain);
 		List<BlockState> palette = new ArrayList<>();
 		Map<BlockState, Integer> ids = new HashMap<>();
@@ -430,6 +440,9 @@ final class Recording {
 		r.when = root.getLongOr("when", 0);
 		r.dimension = ResourceKey.create(Registries.DIMENSION, Identifier.parse(root.getStringOr("dim", "minecraft:overworld")));
 		r.length = root.getIntOr("length", 0);
+		r.air = root.getStringOr("air", "");
+		r.airAt = BlockPos.of(root.getLongOr("air_at", 0));
+		r.airSize = root.getIntOr("air_size", 40);
 		r.grain = Math.max(1, root.getIntOr("grain", 64));
 		List<BlockState> palette = new ArrayList<>();
 		for (Tag t : root.getListOrEmpty("palette")) palette.add(NbtUtils.readBlockState(BuiltInRegistries.BLOCK, (CompoundTag) t));

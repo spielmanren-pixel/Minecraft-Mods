@@ -15,13 +15,13 @@ final class Maps {
 			case "LAVA_BRIDGES" -> built.lavaBridges();
 			case "MAZE" -> built.maze();
 			case "DESERT" -> built.desert();
-			case "FROZEN_LAKE" -> wild.frozenLake();
-			case "CHERRY_GROVE" -> wild.cherryGrove();
-			case "JUNGLE" -> wild.jungle();
-			case "VOLCANO" -> wild.volcano();
-			case "CANYON" -> wild.canyon();
-			case "TOWN" -> street.town();
-			case "CASTLE" -> street.castle();
+			case "FROZEN_LAKE" -> new FrozenMap(s).draw();
+			case "CHERRY_GROVE" -> new CherryMap(s).draw();
+			case "JUNGLE" -> new JungleMap(s).draw();
+			case "VOLCANO" -> new VolcanoMap(s).draw();
+			case "CANYON" -> new CanyonMap(s).draw();
+			case "TOWN" -> new TownMap(s).draw();
+			case "CASTLE" -> new CastleMap(s).draw();
 			case "HARBOR" -> street.harbor();
 			case "ROOFTOPS" -> street.rooftops();
 			case "SKY_ISLANDS" -> odd.skyIslands();
@@ -37,6 +37,14 @@ final class Maps {
 		for (int i = 0; i < s.players; i++) {
 			int[] at = s.start(i);
 			s.around(at[0], at[1], -1, 1.5, (x, z, d) -> {
+				// Dry ground under everyone's feet, whatever the map has there.
+				if (!s.solid(x, -1, z)) {
+					String near = "stone_bricks";
+					for (int out = 2; out < 6; out++) if (s.solid(x + out, -1, z)) near = s.get(x + out, -1, z);
+					s.set(x, -1, z, near);
+					s.set(x, -2, z, "stone");
+				}
+				if (d < 1.2) s.floor(x, z, 0);
 				for (int y = 0; y < 3; y++) if (!s.solid(x, y, z) || d == 0) s.clear(x, y, z);
 			});
 			// And nothing hot under their feet.

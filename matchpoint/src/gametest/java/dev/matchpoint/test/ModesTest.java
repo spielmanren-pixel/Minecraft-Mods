@@ -128,7 +128,7 @@ public class ModesTest implements FabricClientGameTest {
 			Friend one = new Friend(s, "Friend1").look();
 			check(one.title().equals("Choose your loadout") && one.shows("Knight") && one.shows("Archer") && one.says().contains("48 Arrow"), "Everyone gets a page with pictures of what there is");
 			one.click("Archer");
-			check(one.says().contains("This one's yours"), "One click picks one");
+			check(one.says().contains("Yours"), "One click picks one");
 			check(friend(s, "Friend1").gameMode() == GameType.ADVENTURE, "Nobody can grab items while choosing");
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), p.getPlainTextName().equals("Friend3") ? "loadout 2" : "loadout 1");
 		});

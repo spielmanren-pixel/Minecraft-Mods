@@ -34,23 +34,27 @@ public final class Flyover {
 	/** How many directions the way around is worked out for. */
 	private static final int SIDES = 48;
 	/** At least this long in the air once the map is there, and at most, when someone's game is slow to draw it. */
-	private static final int LEAST = 24, BLIND = 56, MOST = 160;
+	private static final int LEAST = 30, BLIND = 56, MOST = 170;
 	/** The whole flight takes at least this long, or it would only be a flash. */
 	private static final int SHORTEST = 64;
-	private static final int DOWN = 24;
+	/** From the sky to right behind the player, the wait there, and the last bit into their eyes. */
+	private static final int DOWN = 26, WAIT = 5, PATIENCE = 40, IN = 9;
 
 	/** One player's camera. */
 	private static final class View {
 		/** Someone who came back to life is someone new, whose game forgot the camera. */
 		final ServerPlayer player;
 		final Entity camera;
-		/** Where the way down began. */
-		Vec3 from;
+		/** Where around the map the camera is, and how fast it goes on. */
+		double angle, speed = 0.0098;
+		/** Where the way down began, and where it ends: right behind the player. */
+		Vec3 from, shoulder;
 		float yaw, pitch;
 
-		View(ServerPlayer player, Entity camera) {
+		View(ServerPlayer player, Entity camera, double angle) {
 			this.player = player;
 			this.camera = camera;
+			this.angle = angle;
 		}
 	}
 
@@ -62,13 +66,16 @@ public final class Flyover {
 	private final double start;
 	private final Map<UUID, View> views = new HashMap<>();
 	private final Set<UUID> drawn = new HashSet<>();
-	private int age, here, down;
+	private final Sketch map;
+	/** Ticks since it began, since everyone is where they start, since the way down began, and since the last bit began. */
+	private int age, here, down, in;
 
 	/** @param map what the place looks like, or null when that's not known */
 	Flyover(ServerLevel level, Vec3 middle, int radius, Sketch map, double start) {
 		this.level = level;
 		this.middle = middle;
 		this.start = start;
+		this.map = map;
 		far = radius * 0.94 + 2;
 		double usual = radius * 0.4 + 8;
 		double[] free = new double[SIDES];
@@ -95,11 +102,38 @@ public final class Flyover {
 		return block != null && !Sketch.name(block).equals("barrier") && !Sketch.name(block).equals("light");
 	}
 
-	private Vec3 eye(double age) {
-		double angle = start + age * 0.0098, at = angle / Math.TAU * SIDES;
+	private Vec3 eye(double angle) {
+		double at = angle / Math.TAU * SIDES;
 		int one = (int) Math.floor(at);
 		double y = high[Math.floorMod(one, SIDES)] + (high[Math.floorMod(one + 1, SIDES)] - high[Math.floorMod(one, SIDES)]) * (at - one);
 		return middle.add(Math.cos(angle) * far, y, Math.sin(angle) * far);
+	}
+
+	/** How far the camera still has to go around until it's behind the player. */
+	private double off(View view) {
+		return Math.IEEEremainder(Math.atan2(view.player.getZ() - middle.z, view.player.getX() - middle.x) - view.angle, Math.TAU);
+	}
+
+	/** Behind the player and a little above, as far as there's room. */
+	private Vec3 shoulder(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition(), look = Vec3.directionFromRotation(0, p.getYRot()), back = look.scale(-4.5).add(0, 2.2, 0);
+		double free = 1;
+		for (double t = 0.1; t <= 1 && map != null; t += 0.1) {
+			Vec3 at = eye.add(back.scale(t)).subtract(middle);
+			// The drawing has its middle in the middle of a block.
+			boolean room = true;
+			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) room &= !blocks(map, at.x + 0.5 + dx * 0.4, at.y + dy * 0.4, at.z + 0.5 + dz * 0.4);
+			if (!room) {
+				free = t - 0.1;
+				break;
+			}
+		}
+		return eye.add(back.scale(free));
+	}
+
+	private static double ease(double t) {
+		t = Math.clamp(t, 0, 1);
+		return t * t * t * (t * (t * 6 - 15) + 10);
 	}
 
 	private Entity camera() {
@@ -112,38 +146,43 @@ public final class Flyover {
 	/** Once a tick. Whoever comes in later gets to look along. */
 	void tick() {
 		age++;
-		Vec3 eye = eye(age), way = middle.add(0, 2, 0).subtract(eye);
-		float yaw = (float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90, pitch = (float) -Math.toDegrees(Math.atan2(way.y, Math.sqrt(way.x * way.x + way.z * way.z)));
 		for (ServerPlayer p : List.copyOf(level.getServer().getPlayerList().getPlayers())) {
 			View view = views.get(p.getUUID());
 			if (view != null && (view.player != p || p.level() != level)) {
 				views.remove(p.getUUID());
 				view = null;
 			}
-			if (view == null) {
+			boolean fresh = view == null;
+			if (fresh) {
 				if (down > 0 || p.level() != level || p.isDeadOrDying()) continue;
-				view = new View(p, camera());
-				view.camera.snapTo(eye.x, eye.y, eye.z, yaw, pitch);
+				view = new View(p, camera(), start + age * 0.0098);
 				views.put(p.getUUID(), view);
-				Cast.introduce(p, view.camera, 0);
-				p.connection.send(new ClientboundSetCameraPacket(view.camera));
-				continue;
 			}
 			if (down == 0) {
-				view.camera.snapTo(eye.x, eye.y, eye.z, yaw, pitch);
+				// Once around slowly. As soon as it's known where the player starts, the camera goes there.
+				double wanted = here == 0 ? 0.0098 : Math.clamp(off(view) * 0.07, -0.05, 0.05);
+				view.speed += (wanted - view.speed) * 0.14;
+				view.angle += view.speed;
+				Vec3 eye = eye(view.angle), way = middle.add(0, 2, 0).subtract(eye);
 				view.from = eye;
-				view.yaw = yaw;
-				view.pitch = pitch;
-			} else if (view.from != null) {
+				view.yaw = (float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90;
+				view.pitch = (float) -Math.toDegrees(Math.atan2(way.y, Math.sqrt(way.x * way.x + way.z * way.z)));
+				view.camera.snapTo(eye.x, eye.y, eye.z, view.yaw, view.pitch);
+			} else {
 				// Slowly at first, slowly at the end, and turning the short way around.
-				double t = Math.clamp(down / (double) DOWN, 0, 1), s = t * t * t * (t * (t * 6 - 15) + 10);
-				Vec3 at = view.from.lerp(p.getEyePosition(), s);
+				if (view.shoulder == null) view.shoulder = shoulder(p);
+				double s = ease(down / (double) DOWN);
+				Vec3 at = view.from.lerp(view.shoulder, s).lerp(p.getEyePosition(), ease(in / (double) IN));
 				float turn = net.minecraft.util.Mth.wrapDegrees(p.getYRot() - view.yaw);
 				view.camera.snapTo(at.x, at.y, at.z, view.yaw + (float) (turn * s), view.pitch + (float) ((p.getXRot() - view.pitch) * s));
 			}
-			p.connection.send(ClientboundEntityPositionSyncPacket.of(view.camera));
+			if (fresh) {
+				Cast.introduce(p, view.camera, 0);
+				p.connection.send(new ClientboundSetCameraPacket(view.camera));
+			} else p.connection.send(ClientboundEntityPositionSyncPacket.of(view.camera));
 		}
 		if (down > 0) down++;
+		if (in > 0) in++;
 	}
 
 	/** Someone's game says that everything it can see is drawn. */
@@ -161,16 +200,29 @@ public final class Flyover {
 		if (down == 0) {
 			if (!arrived) return false;
 			if (here++ == 0) drawn.clear();
-			// Without the mod nobody tells, so there it's simply a little longer.
-			boolean all = views.values().stream().allMatch(v -> drawn.contains(v.player.getUUID()) || here > BLIND && !ServerPlayNetworking.canSend(v.player, Net.StateMessage.TYPE));
-			if (here < MOST && (here < LEAST || age < SHORTEST || !all)) return false;
+			boolean there = views.values().stream().allMatch(v -> Math.abs(off(v)) < 0.2);
+			if (here < MOST && (here < LEAST || age < SHORTEST || !there || !ready(here, BLIND))) return false;
 			down = 1;
 			return false;
 		}
+		if (down < DOWN) return false;
+		if (in == 0) {
+			// What they'll see from down there has to be drawn too. From right behind them it's the same.
+			if (down == DOWN) drawn.clear();
+			int wait = down - DOWN;
+			if (wait < PATIENCE && (wait < WAIT || !ready(wait, WAIT + 7))) return false;
+			in = 1;
+			return false;
+		}
 		// The camera glides on for a moment after the last step.
-		if (down < DOWN + 4) return false;
+		if (in < IN + 4) return false;
 		stop();
 		return true;
+	}
+
+	/** Every game has drawn all it can see. Without the mod nobody tells, so there it's simply a little longer. */
+	private boolean ready(int waited, int blind) {
+		return views.values().stream().allMatch(v -> drawn.contains(v.player.getUUID()) || waited > blind && !ServerPlayNetworking.canSend(v.player, Net.StateMessage.TYPE));
 	}
 
 	/** Gives everyone their own eyes back. */
