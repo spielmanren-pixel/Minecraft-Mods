@@ -437,7 +437,7 @@ public class PanelTest implements FabricClientGameTest {
 		check(shows(context, "Twists: Moon jumps, Super speed...") && shows(context, "Moon jumps: 60%"), "Chosen twists get their own sliders");
 		context.takeScreenshot("extras-twists");
 
-		click(context, "Gives: Nothing");
+		click(context, "Item: Nothing");
 		context.waitTicks(3);
 		click(context, "Reward: Golden Apple...");
 		context.waitTicks(3);
@@ -452,8 +452,8 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Done");
 		context.waitTicks(3);
 		check(Saving.settings().killItems.size() == 2 && Saving.settings().killItems.toString().contains("ender_pearl") && shows(context, "Reward: 2 items..."), "A reward can be any items: " + Saving.settings().killItems);
-		click(context, "Heal: Off");
-		click(context, "Heal: Some hearts");
+		click(context, "Healing: Off");
+		click(context, "Healing: Some hearts");
 		context.waitTicks(3);
 		check(Saving.settings().healing == Settings.Healing.FULL, "Healing to full is a choice");
 		tab(context, "Owner", "owner");

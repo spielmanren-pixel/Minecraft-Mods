@@ -36,7 +36,7 @@ final class SwampMap extends Craft {
 		remains();
 		small();
 		soak(WATER);
-		s.glow(8, 4, 9);
+		s.glow(6, 3, 11);
 	}
 
 	/** Old planks from a start to the house, with lamps and a few holes. */

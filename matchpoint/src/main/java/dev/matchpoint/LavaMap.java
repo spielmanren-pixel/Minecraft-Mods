@@ -52,7 +52,12 @@ final class LavaMap extends Craft {
 		for (int i = 0; i < s.players; i++) home(i);
 		stones();
 		woods();
-		s.glow(8, 5, 12);
+		s.glow(5, 3, 14);
+	}
+
+	/** Lighter than everything around it, so you see where you can walk and who's coming. */
+	private String paving(int x, int z) {
+		return s.noise(x, z, 5, 180) > 0.62 ? "polished_blackstone_bricks" : mix(x, -1, z, "tuff_bricks", "polished_tuff", "tuff_bricks", "tuff_bricks", "chiseled_tuff_bricks");
 	}
 
 	/** Lava that comes down the cliffs into the lake. */
@@ -87,7 +92,7 @@ final class LavaMap extends Craft {
 			// An arch every six blocks, with a pillar that reaches the ground.
 			double span = Math.abs(along / 6 - Math.round(along / 6)) * 6;
 			if (broken && rim) continue;
-			s.set(x, -1, z, rim ? "polished_blackstone" : side < 0.6 && half > 2 ? Math.floorMod((int) along, 4) == 0 ? "gilded_blackstone" : "red_nether_bricks" : brick(x, -1, z));
+			s.set(x, -1, z, rim ? "polished_blackstone" : side < 0.6 && half > 2 ? Math.floorMod((int) along, 4) == 0 ? "gilded_blackstone" : "red_nether_bricks" : paving(x, z));
 			s.floor(x, z, 0);
 			for (int up = 0; up < 5; up++) if (!s.empty(x, up, z)) s.clear(x, up, z);
 			if (span < 1.1) {
@@ -114,7 +119,7 @@ final class LavaMap extends Craft {
 		}
 		s.around(cx, cz, -1, wide + 0.4, (x, z, d) -> {
 			s.set(x, -2, z, "polished_blackstone_bricks");
-			s.set(x, -1, z, d > wide - 0.7 ? "polished_blackstone" : d < 1.3 ? "gilded_blackstone" : Math.abs(d - wide * 0.62) < 0.5 ? "red_nether_bricks" : brick(x, -1, z));
+			s.set(x, -1, z, d > wide - 0.7 ? "polished_blackstone" : d < 1.3 ? "gilded_blackstone" : Math.abs(d - wide * 0.62) < 0.5 ? "red_nether_bricks" : paving(x, z));
 			for (int y = 0; y < 5; y++) if (!s.empty(x, y, z)) s.clear(x, y, z);
 			s.floor(x, z, 0);
 			if (d > wide - 0.6 && s.toLane(x, z) > 0.6) s.set(x, 0, z, Math.floorMod(x + z, 2) == 0 ? "polished_blackstone_bricks" : "polished_blackstone_brick_wall");

@@ -100,7 +100,7 @@ final class RoofMap extends Craft {
 		for (House h : houses) if (!h.far) roof(h);
 		for (int i = 0; i < houses.size(); i++) for (int k = i + 1; k < houses.size(); k++) link(houses.get(i), houses.get(k));
 		skyline();
-		s.glow(9, 4, 8);
+		s.glow(6, 3, 11);
 	}
 
 	private void split(int x0, int z0, int x1, int z1, int depth) {
