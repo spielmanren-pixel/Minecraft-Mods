@@ -35,7 +35,7 @@ public class BedTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("bedwars", "bedteams", "combat").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("bedwars", "bedteams", "bedlooks", "combat").stream().noneMatch(TestWorld::wanted)) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
@@ -52,8 +52,8 @@ public class BedTest implements FabricClientGameTest {
 			if (wanted("bedteams")) {
 				teams(context, server);
 				listens(context, server);
-				looks(context, server);
 			}
+			if (wanted("bedlooks")) looks(context, server);
 			if (wanted("combat")) combat(context, server);
 			reset(server);
 			server.runOnServer(s -> {

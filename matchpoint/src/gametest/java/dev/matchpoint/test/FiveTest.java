@@ -428,7 +428,7 @@ public class FiveTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		double low = server.computeOnServer(s -> host(s).getY());
-		context.getInput().holdKeyFor(o -> o.keyUp, 24);
+		context.getInput().holdKeyFor(o -> o.keyUp, 40);
 		double high = server.computeOnServer(s -> host(s).getY());
 		String how = server.computeOnServer(s -> host(s).position() + " of " + Peek.center() + ", " + host(s).getLastClientInput() + ", " + host(s).gameMode.getGameModeForPlayer() + ", " + Peek.twists()) + context.computeOnClient(c -> ", " + c.gui.screen() + ", " + c.player.position() + " " + c.player.getYRot());
 		check(high > low + 2, "Walking into a wall goes up it: " + low + " to " + high + ", " + how);

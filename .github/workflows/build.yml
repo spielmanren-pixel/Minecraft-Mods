@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [sports, races, isles, feel, wardrobe, pairs, jokes, newmenus, bots, botfights, botplaces, botteams, bottogether, botparty, botsecrets, botbeds, botbuild, botballs, botraces, botislands, botrain, round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists,heads", fly, partygames, floorgames, "paintbuild,hidebluff", bossfight, bedwars, bedteams, combat, surprises, cards, heroes, night, highlight, replays, stats, summary, speed, cup, hunt, tour, fun, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano", "desert,harbor,castle", "swamp,crystal_cavern,sunken_city", "rooftops,moon,giants_room", "carnival,winter_village", "haunted_manor,candy_island"]
+        tests: [sports, races, isles, feel, wardrobe, pairs, jokes, newmenus, bots, botfights, botplaces, botteams, bottogether, botparty, botsecrets, botbeds, botbuild, botballs, botraces, botislands, botrain, round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "rejoin", "tools,freshtwists,heads", fly, partygames, floorgames, "paintbuild,hidebluff", bossfight, bedwars, bedteams, bedlooks, combat, surprises, cards, heroes, night, highlight, replays, stats, summary, speed, cup, hunt, tour, fun, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon,cherry_grove", "town,mushrooms,volcano", "desert,harbor,castle", "swamp,crystal_cavern,sunken_city", "rooftops,moon,giants_room", "carnival,winter_village", "haunted_manor,candy_island"]
     defaults:
       run:
         working-directory: matchpoint

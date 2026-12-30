@@ -74,10 +74,11 @@ abstract class Play {
 	static void climb(ServerPlayer p) {
 		if (p.isShiftKeyDown() || p.isPassenger() || p.getAbilities().flying || !p.getLastClientInput().forward()) return;
 		Vec3 look = p.getLookAngle();
-		// Something as high as a step doesn't count, or stairs would throw everyone into the air.
+		// Something as high as a step doesn't count, or stairs would throw everyone into the air. But once they climb,
+		// they go on until their feet are over the edge.
 		double flat = Math.max(0.01, look.horizontalDistance());
-		var chest = p.getBoundingBox().move(look.x / flat * 0.14, 0, look.z / flat * 0.14).setMinY(p.getY() + 0.7);
-		if (p.level().noCollision(p, chest)) return;
+		var reach = p.getBoundingBox().move(look.x / flat * 0.14, 0, look.z / flat * 0.14).setMinY(p.getY() + (p.onGround() ? 0.7 : 0.02));
+		if (p.level().noCollision(p, reach)) return;
 		push(p, look.x * 0.08, 0.24, look.z * 0.08);
 		p.resetFallDistance();
 	}
