@@ -241,6 +241,7 @@ final class YouPage {
 			case TIPS -> "book";
 			case SUMMARY -> "paper";
 			case TITLES -> "name_tag";
+			case MOTION -> "feather";
 			default -> pref.icon;
 		};
 	}

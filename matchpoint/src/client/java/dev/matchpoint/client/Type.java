@@ -92,6 +92,29 @@ enum Type {
 		return sharp(text.getVisualOrderText());
 	}
 
+	/** The biggest letters that still fit, from these down. */
+	Type fit(Component text, float room) {
+		Type type = this;
+		while (type.width(text) > room && type.smaller() != type) type = type.smaller();
+		return type;
+	}
+
+	Type fit(String text, float room) {
+		return fit(Component.literal(text), room);
+	}
+
+	private Type smaller() {
+		return switch (this) {
+			case HUGE -> HERO;
+			case HERO -> HEAD;
+			case HEAD -> TITLE;
+			case TITLE -> STRONG;
+			case STRONG -> LABEL;
+			case BODY -> SMALL;
+			default -> this;
+		};
+	}
+
 	float width(FormattedCharSequence text) {
 		return font.getSplitter().stringWidth(sharp(text));
 	}
@@ -109,9 +132,13 @@ enum Type {
 		return size * 0.7f;
 	}
 
+	/** Hears about every text that didn't fit, so the tests can find them. */
+	static java.util.function.Consumer<String> missed;
+
 	/** Cut off with dots when it doesn't fit, in its own color. */
 	String cut(String text, float room) {
 		if (width(text) <= room) return text;
+		if (missed != null) missed.accept(text);
 		return font.plainSubstrByWidth(text, (int) Math.max(0, room - width("\u2026"))).stripTrailing() + "\u2026";
 	}
 

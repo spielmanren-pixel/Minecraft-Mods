@@ -297,7 +297,8 @@ final class Hub {
 		Mode now = Mode.of(s.goal);
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds();
 		String live = game.liveLine();
-		page.line(4, busy ? "lime" : "light_blue");
+		if (busy) page.live(4, "lime");
+		else page.line(4, "light_blue");
 		if (!onGame) page.put(45, Chest.picture(icon(s), Component.literal("This game: " + name(s)).withStyle(ChatFormatting.GREEN), List.of()), () -> game(p));
 		else page.put(45, Chest.picture("arrow", Chest.text("Back to all games", ChatFormatting.WHITE), List.of()), () -> {
 			if (step(p) > 0) steps.put(p.getUUID(), 1);

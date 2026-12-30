@@ -61,7 +61,8 @@ abstract class Cell extends Piece {
 	/** The name small on top, the value under it. */
 	void words(GuiGraphicsExtractor g, String value, float room) {
 		Type.SMALL.at(g, Type.SMALL.cut(label, room), left(), getY() + 12, active ? Look.QUIET : Look.FAINT);
-		Type.STRONG.at(g, Type.STRONG.cut(value, room), left(), getY() + 23, shade());
+		Type type = Type.STRONG.fit(value, room);
+		type.at(g, type.cut(value, room), left(), getY() + 23, shade());
 	}
 
 	/** On or off. */

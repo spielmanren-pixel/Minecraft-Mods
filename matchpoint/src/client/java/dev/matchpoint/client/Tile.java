@@ -98,7 +98,8 @@ final class Tile extends Piece {
 		Look.item(g, icon, x + 12 - 8 * (size - 1), y + 12 - 8 * (size - 1) - up, size);
 		float at = x + 40, room = width - 46 - (corner == null ? now ? 12 : 0 : Type.SMALL.width(corner) + 5);
 		boolean two = lines.size() > 1;
-		Type.STRONG.at(g, Type.STRONG.cut(getMessage(), room), at, y + (two ? 12.5f : 18), active ? Look.mix(Look.TEXT, Look.mix(tone, 0xFFFFFFFF, 0.55f), on) : Look.QUIET);
+		Type name = Type.STRONG.fit(getMessage(), room);
+		name.at(g, name.cut(getMessage(), room), at, y + (two ? 12.5f : 18), active ? Look.mix(Look.TEXT, Look.mix(tone, 0xFFFFFFFF, 0.55f), on) : Look.QUIET);
 		for (int i = 0; i < Math.min(2, lines.size()); i++) Type.SMALL.at(g, lines.get(i), at, y + (two ? 23 : 29) + i * 9.5f, active ? Look.mix(Look.QUIET, 0xFFC4CEDD, over) : Look.FAINT);
 		if (corner != null) Type.SMALL.at(g, corner, getRight() - 7 - Type.SMALL.width(corner), y + 12.5f, cornerColor);
 		else if (on > 0) Type.STRONG.icon(g, Glyph.CHECK, getRight() - 12, y + 10, Look.fade(tone, on));

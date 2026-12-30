@@ -26,6 +26,7 @@ final class Prefs {
 		REFILL("Refill my hand", "Refills your hand from your bag.", "On", "Off"),
 		SUMMARY("Summary after a round", "Opens the scores and awards by itself.", "On", "Off"),
 		TITLES("Big titles", "Big words in the middle of your screen.", "On", "Off"),
+		MOTION("Moving menus", "Pages, titles and the score move a little.", "On", "Off"),
 		// How they look to everyone. The number is the level that brings it.
 		KILL(true, "Kill effect", "soul_lantern", "What everyone sees when you get a kill.", "Souls", "Sparks", "Hearts", "Confetti", "Notes", "Petals", "Embers", "Magic", "Snow", "Lightning@2", "Gold@3", "Bubbles@4", "Rainbow@5", "Ghost@7", "Black hole@8", "Fireworks@10", "Falling anvil@12", "Off"),
 		WIN(true, "Win effect", "firework_rocket", "What everyone sees when you win.", "Fireworks", "Confetti", "Hearts", "Notes", "Petals", "Lightning", "Gold@3", "Rainbow@5", "Thunder@7", "Volcano@9", "Big show@12", "Off"),

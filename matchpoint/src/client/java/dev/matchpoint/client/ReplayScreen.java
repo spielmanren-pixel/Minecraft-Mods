@@ -90,7 +90,7 @@ final class ReplayScreen extends Stage {
 
 	/** Not enough room for everything next to each other. */
 	private static boolean tight(int room) {
-		return room < 470;
+		return room < 520;
 	}
 
 	/** Like on any video player: the big button in the middle, back on its left, and on on its right. */

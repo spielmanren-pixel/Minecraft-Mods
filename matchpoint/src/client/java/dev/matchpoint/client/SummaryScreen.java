@@ -201,6 +201,10 @@ final class SummaryScreen extends Stage {
 		if (info.tab.equals("round") && to >= 0 && to < info.ids.size()) ask("round:" + info.ids.get(to));
 	}
 
+	private static int need(String label) {
+		return (int) Type.STRONG.width(label) + 14;
+	}
+
 	private void addButtons() {
 		record Button(String label, String help, int tone, String small, Consumer<Flat> press) {
 			Button(String label, String help, int tone, Consumer<Flat> press) {
@@ -223,8 +227,10 @@ final class SummaryScreen extends Stage {
 			b.active = false;
 			MatchpointClient.send("recap", "gg");
 		}));
-		if (info.now) all.add(new Button("Next round now", null, Look.GOLD, b -> MatchpointClient.send("skip", "")));
-		if (info.watch) all.add(new Button("Watch it again", "The best moment, for everyone", Look.GOLD, b -> {
+		// On the smallest window only the ones that matter most keep their words.
+		boolean tiny = wide < 330;
+		if (info.now) all.add(new Button("Next round now", tiny ? "Next round now" : null, Look.GOLD, tiny ? Glyph.SKIP_FORWARD : null, b -> MatchpointClient.send("skip", "")));
+		if (info.watch) all.add(new Button("Watch it again", "The best moment, for everyone", Look.GOLD, tiny ? Glyph.VIDEO : null, b -> {
 			onClose();
 			minecraft.player.connection.sendCommand("replay best");
 		}));
@@ -237,14 +243,21 @@ final class SummaryScreen extends Stage {
 		all.add(new Button("Close", null, 0, b -> onClose()));
 		// The ones that matter less are only a picture, which leaves the others room for their words.
 		long small = all.stream().filter(b -> b.small != null).count(), big = all.size() - small;
-		int each = (int) Math.min(120, (wide - 24 - (all.size() - 1) * 5 - small * 26) / big), x = (int) (x0 + wide - 12 - big * each - small * 26 - (all.size() - 1) * 5);
+		int room = (int) (wide - 24 - (all.size() - 1) * 5 - small * 26), needs = 0;
+		for (Button button : all) if (button.small == null) needs += need(button.label);
+		// Longer words get more of the room when there isn't enough for all of them to be as wide.
+		int even = (int) Math.min(120, room / big), spare = (int) ((room - needs) / big);
+		boolean same = all.stream().allMatch(b -> b.small != null || need(b.label) <= even);
+		int whole = 0;
+		for (Button button : all) whole += (button.small != null ? 26 : same ? even : need(button.label) + spare) + 5;
+		int x = x0 + wide - 12 - whole + 5;
 		for (Button button : all) {
+			int each = button.small != null ? 26 : same ? even : need(button.label) + spare;
 			Flat.Builder made = Flat.builder(button.label, b -> {
 				touched();
 				button.press.accept(b);
-			}).bounds(x, y0 + high - BAR + 7, button.small != null ? 26 : each, 22).tip(button.help).tone(button.tone);
+			}).bounds(x, y0 + high - BAR + 7, each, 22).tip(button.help).tone(button.tone);
 			Flat flat = addRenderableWidget(button.small != null ? made.icon(button.small).alone().build() : made.build());
-			x += button.small != null ? 26 - each : 0;
 			x += each + 5;
 			close = flat;
 		}

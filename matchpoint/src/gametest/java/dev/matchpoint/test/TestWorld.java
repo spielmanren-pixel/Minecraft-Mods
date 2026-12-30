@@ -141,12 +141,20 @@ public final class TestWorld {
 		double[] at = context.computeOnClient(c -> {
 			AbstractWidget widget = find(c.gui.screen(), label);
 			check(widget != null, "There is a button called " + label);
+			tidy(c.gui.screen());
 			scrollTo(c.gui.screen(), widget);
 			double scale = c.getWindow().getGuiScale();
 			return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.getInput().pressMouse(button);
+	}
+
+	/** Every screen a test comes by has to be laid out well: nothing sticks out, and nothing lies on something else. */
+	private static void tidy(net.minecraft.client.gui.screens.Screen screen) {
+		if (!screen.getClass().getName().startsWith("dev.matchpoint")) return;
+		List<String> wrong = dev.matchpoint.client.Neat.problems(screen);
+		if (!wrong.isEmpty()) throw new AssertionError(screen.getClass().getSimpleName() + " isn't tidy: " + wrong.stream().limit(6).toList());
 	}
 
 	/** Scrolls until a button can really be clicked, the way a person would. */

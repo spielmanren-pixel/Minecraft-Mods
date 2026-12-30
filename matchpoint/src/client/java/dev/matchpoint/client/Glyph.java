@@ -90,6 +90,7 @@ final class Glyph {
 		BACKPACK = "\ue2c8",
 		HOURGLASS = "\ue296",
 		FILM = "\ue0d0",
+		CHEVRONS_LEFT = "\ue072",
 		USER_PLUS = "\ue1a2",
 		DOOR_OPEN = "\ue3d6",
 		LOG_OUT = "\ue10e",

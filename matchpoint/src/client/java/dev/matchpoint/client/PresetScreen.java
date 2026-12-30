@@ -63,7 +63,7 @@ final class PresetScreen extends Sheet {
 
 	@Override
 	int most() {
-		return 11 * CELL + 27;
+		return height < 330 && preset != null ? 440 : 11 * CELL + 27;
 	}
 
 	@Override
@@ -79,21 +79,24 @@ final class PresetScreen extends Sheet {
 	@Override
 	void fill() {
 		List<String> icons = icons();
-		int across = Math.max(1, (room + 1) / CELL), rows = (icons.size() + across - 1) / across, top = this.top + 1;
+		// On a small window the pictures are closer together, and where it goes in the row is next to its name.
+		boolean small = height < 330 && preset != null;
+		int cell = small ? 20 : CELL, beside = small ? 3 * 23 + 4 : 0;
+		int across = Math.max(1, (room + 1) / cell), rows = (icons.size() + across - 1) / across, top = this.top + 1;
 		addRenderableWidget(new Big(left, top));
-		box = addRenderableWidget(new Field(left + 34, top + 2, room - 34, 24, "Name", "What's it called?", null));
+		box = addRenderableWidget(new Field(left + 34, top + 2, room - 34 - beside, 24, "Name", "What's it called?", null));
 		box.setMaxLength(Presets.LONGEST_NAME);
 		box.setValue(name);
 		box.setResponder(text -> name = text);
 		box.setEditable(mine());
 		top += 35;
 		if (mine()) {
-			for (int i = 0; i < icons.size(); i++) addRenderableWidget(new Picture(left + i % across * CELL, top + i / across * CELL, icons.get(i)));
-			top += rows * CELL + 5;
+			for (int i = 0; i < icons.size(); i++) addRenderableWidget(new Picture(left + i % across * cell, top + i / across * cell, cell - 3, icons.get(i)));
+			top += rows * cell + (small ? 2 : 5);
 		}
 		String line = preset != null ? preset.line : what().summary();
-		addRenderableWidget(new Still.Words(left, top, room, 26, Component.literal(line), Look.QUIET).type(Type.SMALL));
-		top += 31;
+		addRenderableWidget(new Still.Words(left, top, room, small ? 14 : 26, Component.literal(line), Look.QUIET).type(Type.SMALL));
+		top += small ? 17 : 31;
 
 		if (preset != null) {
 			int third = (room - GAP * 2) / 3;
@@ -103,10 +106,16 @@ final class PresetScreen extends Sheet {
 				b.setMessage(Component.literal("Copied!").withStyle(ChatFormatting.GREEN));
 			}).bounds(left + third + GAP, top, third, 20).icon(Glyph.COPY).tip("So a friend can paste it").build());
 			addRenderableWidget(able(Sure.button("Delete", "You can undo this on the first page", room - (third + GAP) * 2, () -> does("remove", true)).icon(Glyph.TRASH_2).tone(Look.BAD).place(left + (third + GAP) * 2, top), mine()));
+			if (small) {
+				int x = left + room - 3 * 23 + 3, y = this.top + 5;
+				addRenderableWidget(able(Flat.builder("Move to first", b -> does("first", false)).bounds(x, y, 20, 20).icon(Glyph.CHEVRONS_LEFT).alone().tip("Move to first").build(), mine()));
+				addRenderableWidget(able(Flat.builder("Move left", b -> does("earlier", false)).bounds(x + 23, y, 20, 20).icon(Glyph.ARROW_LEFT).alone().tip("Move left").build(), mine()));
+				addRenderableWidget(able(Flat.builder("Move right", b -> does("later", false)).bounds(x + 46, y, 20, 20).icon(Glyph.ARROW_RIGHT).alone().tip("Move right").build(), mine()));
+			}
 			top += 25;
-			addRenderableWidget(able(Flat.builder("Move to first", b -> does("first", false)).bounds(left, top, third, 20).build(), mine()));
-			addRenderableWidget(able(Flat.builder("Move left", b -> does("earlier", false)).bounds(left + third + GAP, top, third, 20).icon(Glyph.ARROW_LEFT).build(), mine()));
-			addRenderableWidget(able(Flat.builder("Move right", b -> does("later", false)).bounds(left + (third + GAP) * 2, top, room - (third + GAP) * 2, 20).icon(Glyph.ARROW_RIGHT).build(), mine()));
+			if (!small) addRenderableWidget(able(Flat.builder("Move to first", b -> does("first", false)).bounds(left, top, third, 20).build(), mine()));
+			if (!small) addRenderableWidget(able(Flat.builder("Move left", b -> does("earlier", false)).bounds(left + third + GAP, top, third, 20).icon(Glyph.ARROW_LEFT).build(), mine()));
+			if (!small) addRenderableWidget(able(Flat.builder("Move right", b -> does("later", false)).bounds(left + (third + GAP) * 2, top, room - (third + GAP) * 2, 20).icon(Glyph.ARROW_RIGHT).build(), mine()));
 		}
 		int half = (room + 4 - GAP) / 2;
 		if (preset != null) bar("Use it", 0, half, null, b -> {
@@ -189,8 +198,8 @@ final class PresetScreen extends Sheet {
 		private final ItemStack stack;
 		private final Motion.Glide lit = new Motion.Glide(0.15);
 
-		Picture(int x, int y, String of) {
-			super(CELL - 3, CELL - 3, Component.literal("Picture: " + of.replace('_', ' ')));
+		Picture(int x, int y, int size, String of) {
+			super(size, size, Component.literal("Picture: " + of.replace('_', ' ')));
 			this.of = of;
 			stack = Look.picture(of);
 			setX(x);
@@ -207,7 +216,7 @@ final class PresetScreen extends Sheet {
 			float on = lit.to(of.equals(icon) ? 1 : 0);
 			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, Look.GOLD, 0.35f), on));
 			if (on + over > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(on > 0 ? Look.GOLD : Look.EDGE_OVER, Math.max(on, over * 0.7f)));
-			Look.item(g, stack, getX() + 2.5f, getY() + 2.5f, 1);
+			Look.item(g, stack, getX() + (width - 16) / 2f, getY() + (height - 16) / 2f, 1);
 		}
 	}
 }

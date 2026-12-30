@@ -27,7 +27,7 @@ chevron-up play pause square rotate-ccw undo-2 plus minus pencil trash-2 copy cl
 flame gift dice-5 vote party-popper bot bed package shirt volume-2 volume-x palette keyboard bell info lock medal target skull flag map-pin
 refresh-cw skip-forward skip-back fast-forward rewind camera video bookmark save share-2 sun moon cloud wand-sparkles user message-circle
 chart-no-axes-column shuffle wind circle-question-mark arrow-right arrow-left hand footprints coins gem list globe ban backpack hourglass film
-user-plus door-open log-out crosshair sword scroll-text badge-check calendar rocket gamepad-2 paw-print layers mouse-pointer-click circle
+chevrons-left user-plus door-open log-out crosshair sword scroll-text badge-check calendar rocket gamepad-2 paw-print layers mouse-pointer-click circle
 gauge activity tag ghost hard-hat image repeat trending-up trending-down thumbs-up thumbs-down compass monitor mouse-pointer-2 circle-dot""".split()
 # Signs that the game's messages use, drawn as icons.
 AS_ICONS = {0x2694: 'swords', 0x2691: 'flag'}

@@ -153,15 +153,18 @@ final class MapScreen extends Stage {
 				columns = c;
 			}
 		}
-		int card = Math.clamp(best, 60, 250), tall = card * TALL / WIDE + VoteCard.UNDER, lines = Math.ceilDiv(n, columns);
+		int card = Math.clamp(best, 44, 250), in = card - (card < 90 ? 12 : 18);
+		// On a small window what a map is like needs a second line.
+		int under = VoteCard.UNDER + (maps.stream().anyMatch(map -> Type.SMALL.width(map.style()) > in) ? 9 : 0);
+		int tall = card * TALL / WIDE + under, lines = Math.ceilDiv(n, columns);
 		wide = columns * card + (columns - 1) * 10;
 		int whole = 52 + lines * tall + (lines - 1) * 10;
 		x0 = (width - wide) / 2;
 		y0 = Math.max(6, (height - whole) / 2 - 6);
-		addRenderableWidget(new VoteTop(Math.max(wide, 260), 44)).setPosition((width - Math.max(wide, 260)) / 2, y0);
+		addRenderableWidget(new VoteTop(Math.min(width, Math.max(wide, 260)), 44)).setPosition((width - Math.min(width, Math.max(wide, 260))) / 2, y0);
 		for (int i = 0; i < n; i++) {
-			int line = i / columns, in = Math.min(columns, n - line * columns);
-			addRenderableWidget(new VoteCard(maps.get(i), i, card, tall)).setPosition((width - in * card - (in - 1) * 10) / 2 + i % columns * (card + 10), y0 + 52 + line * (tall + 10));
+			int line = i / columns, here = Math.min(columns, n - line * columns);
+			addRenderableWidget(new VoteCard(maps.get(i), i, card, tall, under)).setPosition((width - here * card - (here - 1) * 10) / 2 + i % columns * (card + 10), y0 + 52 + line * (tall + 10));
 		}
 	}
 
@@ -212,7 +215,8 @@ final class MapScreen extends Stage {
 	/** Its name on the picture, on a shade that comes up from below. */
 	private static void caption(GuiGraphicsExtractor g, String text, Type type, float x, float bottom, float w, int color) {
 		Draw.down(g, x, bottom - type.size - 16, w, type.size + 16, 0x00080B12, 0xE0080B12);
-		type.at(g, type.cut(text, w - 16), x + 8, bottom - 7, color);
+		Type fits = type.fit(text, w - 14);
+		fits.at(g, fits.cut(text, w - 14), x + 7, bottom - 7, color);
 	}
 
 	/** One map to choose. */
@@ -310,14 +314,17 @@ final class MapScreen extends Stage {
 	/** One map to vote for, and who did. */
 	private final class VoteCard extends Piece {
 		static final int UNDER = 42;
+		/** How much room there is under the picture. */
+		private final int under;
 		private final ArenaMap map;
 		private final int index;
 		private final Motion.Glide ahead, share;
 		private int count;
 		private double voted = -10;
 
-		VoteCard(ArenaMap map, int index, int width, int height) {
+		VoteCard(ArenaMap map, int index, int width, int height, int under) {
 			super(width, height, Component.literal(map.label + ". " + map.description));
+			this.under = under;
 			this.map = map;
 			this.index = index;
 			ahead = Motion.kept("ahead " + index, 0.25);
@@ -345,7 +352,7 @@ final class MapScreen extends Stage {
 			float first = ahead.to(most > 0 && voters.size() == most ? 1 : 0), part = share.to(all == 0 ? 0 : voters.size() / (float) all);
 			if (voters.size() > count) voted = Motion.now();
 			count = voters.size();
-			int x = getX(), y = getY(), tall = height - UNDER;
+			int x = getX(), y = getY(), tall = height - under;
 			// Whatever is ahead glows.
 			if (first > 0) Draw.shadow(g, x + 2, y + 2, width - 4, height - 4, 12, Look.fade(Look.GOLD, 0.35f * first));
 			Draw.round(g, x, y, width, height, 9, Look.mix(Look.CARD, Look.CARD_OVER, over));
@@ -365,10 +372,13 @@ final class MapScreen extends Stage {
 				Type.TITLE.mid(g, String.valueOf(voters.size()), 0, 0, 18, Look.mix(Look.TEXT, 0xFF1C1503, first));
 				g.pose().popMatrix();
 			}
-			Type name = Type.TITLE.width(map.label) <= width - 18 ? Type.TITLE : Type.STRONG;
-			name.at(g, name.cut(map.label, width - 16), x + 9, y + tall + 17, mine ? Look.GOOD : Look.TEXT);
-			if (voters.isEmpty()) Type.SMALL.at(g, Type.SMALL.cut(map.style(), width - 18), x + 9, y + tall + 31, Look.QUIET);
-			else voters(g, voters, x + 9, y + tall + 21, width - 18);
+			float in = width < 90 ? 6 : 9;
+			Type name = Type.TITLE.fit(map.label, width - in * 2);
+			name.at(g, name.cut(map.label, width - in * 2), x + in, y + tall + 17, mine ? Look.GOOD : Look.TEXT);
+			if (voters.isEmpty()) {
+				List<FormattedCharSequence> style = Type.SMALL.lines(map.style(), width - in * 2);
+				for (int i = 0; i < Math.min(2, style.size()); i++) Type.SMALL.at(g, style.get(i), x + in, y + tall + 31 + i * 9, Look.QUIET);
+			} else voters(g, voters, x + in, y + tall + 21, width - in * 2);
 			Draw.ring(g, x, y, width, height, 9, mine ? 3 : 2, mine ? Look.GOOD : Look.fade(Look.accent(), over));
 		}
 
@@ -386,7 +396,8 @@ final class MapScreen extends Stage {
 				room -= 17;
 			}
 			String text = rest.isEmpty() ? names.size() <= 2 ? String.join(", ", names) : "" : (rest.size() < names.size() ? "+" : "") + (rest.size() < names.size() && rest.size() > 1 ? rest.size() : String.join(", ", rest));
-			if (!text.isEmpty()) Type.SMALL.left(g, text, x + 2, y + 8, room - 2, Look.QUIET);
+			// Half a name says nothing, the face does.
+			if (!text.isEmpty() && (rest.size() == names.size() || Type.SMALL.width(text) <= room - 2)) Type.SMALL.left(g, text, x + 2, y + 8, room - 2, Look.QUIET);
 		}
 	}
 

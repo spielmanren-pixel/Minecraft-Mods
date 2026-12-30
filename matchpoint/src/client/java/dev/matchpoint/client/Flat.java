@@ -128,7 +128,13 @@ final class Flat extends Piece {
 		}
 		Type type = height >= 26 || alone ? Type.TITLE : Type.STRONG;
 		boolean bare = alone || getMessage().getString().isEmpty();
-		float space = icon != null ? bare ? 16 : 20 : glyph != null ? bare ? type.size : type.size + 5 : 0, room = width - 12 - space, wide = bare ? 0 : Math.min(room, type.width(getMessage()));
+		float space = icon != null ? bare ? 16 : 20 : glyph != null ? bare ? type.size : type.size + 5 : 0, room = width - 12 - space, wide;
+		if (!bare && type.width(getMessage()) > room) {
+			// Smaller letters and less room around them, before anything is cut off.
+			room += 5;
+			type = type.fit(getMessage(), room);
+		}
+		wide = bare ? 0 : Math.min(room, type.width(getMessage()));
 		float at = left ? x + 8 : x + (width - wide - space) / 2, middle = y + height / 2f - (main ? 0.5f : 0);
 		if (icon != null) Look.item(g, icon, at - (bare ? 0 : 1), y + (height - 16) / 2f, 1);
 		if (glyph != null) type.icon(g, glyph, at + type.size / 2f, middle, tone != 0 && !main ? Look.mix(words, tone, 0.6f * alive) : own != null || main || tone != 0 || bare ? words : Look.mix(words, Look.accent(), 0.55f * alive));

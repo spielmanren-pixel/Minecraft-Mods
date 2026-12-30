@@ -37,6 +37,11 @@ abstract class Still extends AbstractWidget {
 			return this;
 		}
 
+		/** As wide as the words really are, at most as wide as it is. */
+		int needs() {
+			return (int) Math.min(width, Math.ceil(type.width(getMessage())));
+		}
+
 		private String tip;
 
 		/** What to say about it when the mouse stays on it, or null. */
@@ -56,6 +61,7 @@ abstract class Still extends AbstractWidget {
 			}
 			List<FormattedCharSequence> lines = type.lines(getMessage(), width);
 			int n = Math.min(2, lines.size());
+			if (n < lines.size() && Type.missed != null) Type.missed.accept(getMessage().getString());
 			for (int i = 0; i < n; i++) type.at(g, lines.get(i), getX(), getY() + height / 2f + type.caps() / 2 + (i - (n - 1) / 2f) * tall, shade);
 		}
 	}

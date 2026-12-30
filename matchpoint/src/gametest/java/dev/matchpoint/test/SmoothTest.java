@@ -160,9 +160,12 @@ public class SmoothTest implements FabricClientGameTest {
 		settings.explainGoal = false;
 		settings.lives = 3;
 		action(server, "start", settings);
-		waitFor(server, Phase.COUNTDOWN, 1200);
-		context.waitTicks(6);
-		String flight = seen(context);
+		String flight = "";
+		for (int i = 0; i < 600 && !flight.contains("cinema true"); i++) {
+			context.waitTicks(1);
+			flight = seen(context);
+		}
+		context.waitTicks(12);
 		Shots.take(context, "display-flight");
 		Matchpoint.LOGGER.info("DISPLAY: flight: {}", flight);
 		check(flight.contains("cinema true"), "While the camera flies there are bars like in a film: " + flight);

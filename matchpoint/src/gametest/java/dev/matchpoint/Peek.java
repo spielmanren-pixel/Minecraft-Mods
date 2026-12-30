@@ -832,7 +832,7 @@ public final class Peek {
 		Map<Integer, String> all = new java.util.TreeMap<>();
 		if (!(p.containerMenu instanceof Chest chest)) return all;
 		for (int i = 0; i < Chest.SLOTS; i++) {
-			net.minecraft.world.item.ItemStack stack = chest.getSlot(i).getItem();
+			net.minecraft.world.item.ItemStack stack = chest.at(i);
 			if (stack.isEmpty() || stack.getHoverName().getString().isBlank()) continue;
 			StringBuilder text = new StringBuilder(stack.getHoverName().getString());
 			var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
