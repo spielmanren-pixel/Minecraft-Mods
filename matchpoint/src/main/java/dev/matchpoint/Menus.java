@@ -1156,7 +1156,7 @@ public class Menus {
 			case "join" -> message = game.askToJoin(player);
 			case "vote" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.vote(player, number(parts[2]) + 1) : null;
 			case "loadout" -> message = parts.length > 2 && number(parts[2]) >= 0 ? game.chooseLoadout(player, number(parts[2]) + 1) : null;
-			case "bet" -> message = parts.length > 2 ? game.bet(player, parts[2]) : null;
+			case "bet" -> message = parts.length > 2 ? game.bet(player, parts[2]) : game.bet(player, "");
 			case "teamchat" -> game.toggleTeamChat(player);
 			case "team" -> message = game.nextWish(player);
 			case "sitout" -> game.toggleSitOut(player);

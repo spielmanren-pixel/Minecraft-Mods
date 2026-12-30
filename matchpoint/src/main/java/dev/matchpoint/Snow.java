@@ -60,12 +60,12 @@ final class Snow {
 		if (!flying.remove(what.getUUID()) || !(hit instanceof EntityHitResult e) || !(e.getEntity() instanceof ServerPlayer victim) || !(what.getOwner() instanceof ServerPlayer by) || by == victim || victim.isSpectator()) return;
 		Vec3 way = what.getDeltaMovement().multiply(1, 0, 1).normalize();
 		Play.push(victim, way.x * 0.3, 0.2, way.z * 0.3);
-		victim.level().sendParticles(ParticleTypes.ITEM_SNOWBALL, victim.getX(), victim.getEyeY(), victim.getZ(), 12, 0.25, 0.25, 0.25, 0.1);
+		victim.level().sendParticles(ParticleTypes.SNOWFLAKE, victim.getX(), victim.getEyeY(), victim.getZ(), 12, 0.25, 0.25, 0.25, 0.1);
 		int all = hits.merge(by.getUUID(), 1, Integer::sum);
 		game.flash(by, Component.literal("Got " + victim.getPlainTextName() + "!" + (all > 1 ? "  " + all + " hits" : "")).withStyle(ChatFormatting.AQUA));
 		game.flash(victim, Component.literal(by.getPlainTextName() + " got you with a snowball").withStyle(ChatFormatting.GRAY));
 		Game.soundFor(by, SoundEvents.ARROW_HIT_PLAYER, 1.4f);
-		Game.soundFor(victim, SoundEvents.SNOW_BREAK, 1);
+		Game.soundFor(victim, SoundEvents.SNOWBALL_THROW, 1.6f);
 	}
 
 	/** For the message about the break. */

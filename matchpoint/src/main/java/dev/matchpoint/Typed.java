@@ -80,7 +80,7 @@ final class Typed {
 		word(Kind.PLAY, "team", "?color", false, "Ask to be on a team. It counts from the next round, or this one while you're gathering.", (g, p, t) -> g.wishTeam(p, t));
 		word(Kind.PLAY, "teamname", "?name...", true, "What your team is called. On its own it's something from the list.", (g, p, t) -> g.nameTeam(p, t));
 		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
-		word(Kind.PLAY, "bet", "player", true, "Guess who wins, until 15 seconds into the fight.", (g, p, t) -> g.bet(p, t));
+		word(Kind.PLAY, "bet", "?player", true, "Guess who wins, until 15 seconds into the fight. On its own it shows everyone's chances.", (g, p, t) -> g.bet(p, t));
 		word(Kind.PLAY, "cheer", "?player", true, "While you watch: cheer for someone, or for whoever you're looking at.", (g, p, t) -> g.cheer(p, t, false));
 		word(Kind.PLAY, "tomato", "?player", true, "While you watch: throw a tomato. It doesn't hurt.", (g, p, t) -> g.cheer(p, t, true));
 		word(Kind.PLAY, "mode", "name...", false, "Pick what to play, such as Bed Wars. Everything else stays the way it is.", (g, p, t) -> g.menus.pickMode(p, t));

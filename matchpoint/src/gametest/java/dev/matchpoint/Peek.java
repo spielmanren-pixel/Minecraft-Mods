@@ -533,6 +533,12 @@ public final class Peek {
 		return Matchpoint.game().snow.hits(p.getUUID());
 	}
 
+	/** Everyone's chance to win together, in percent. */
+	public static int chances() {
+		Game game = Matchpoint.game();
+		return game.contestants.values().stream().mapToInt(game::chance).sum();
+	}
+
 	public static List<String> poll() {
 		return Matchpoint.game().poll.labels();
 	}

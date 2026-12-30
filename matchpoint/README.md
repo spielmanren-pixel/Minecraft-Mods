@@ -162,7 +162,7 @@ Hover over anything for an explanation, and right-click a slider to type a numbe
 ## Playing with friends
 
 - **What does everyone want?** Everyone can say what they'd like to play, and it shows as a heart on that game in your menu. Or click **Let everyone vote**: everybody gets a page with a few games, and whatever wins starts by itself.
-- **Bets** on who wins, with streaks and shout-outs.
+- **Bets** on who wins. `/bet` shows how likely everyone is to win, and being right about someone unlikely is worth the most points. They never cost anything.
 - **Round and match summaries**: the podium, everyone's numbers, awards (also silly ones), how the fight went over time, and rivalries. You choose what's on them, in which order. `/mp summary copy` puts it on your clipboard for the group chat.
 - **Play of the game**: the best moment of the round plays again for everyone, and one click saves it.
 - **Cheers and tomatoes**: whoever watches can cheer for someone, or throw a tomato that does nothing at all.
@@ -216,7 +216,7 @@ Everything works by clicking, and can be typed too. `/mp help` lists all of it, 
 | `/ready` | Done gathering, or ready for the next round |
 | `/t <message>` | Talk to your team. On its own, all your chat goes there |
 | `/watch <name>`, `next`, `best`, `auto`, `free` | Watch someone once you're out |
-| `/bet <name>` | Guess who wins |
+| `/bet`, `/bet <name>` | Everyone's chances, and guess who wins |
 | `/cheer`, `/tomato` | For whoever you're watching |
 | `/mapvote` | The page to vote for a map |
 | `/again` | Vote for a rematch |

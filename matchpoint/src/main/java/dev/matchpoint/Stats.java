@@ -390,16 +390,23 @@ public final class Stats {
 				if (Daily.finished(l)) p.sendSystemMessage(Component.literal("That's all three of today's challenges! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("+" + Daily.ALL + " points. New ones come at midnight.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GOLD))));
 				Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1.6f);
 			}
-			if (l.level() > level) news.add(l.name + " is level " + l.level() + " now" + (titleAt(l.level()).equals(titleAt(level)) ? "" : ", and a " + l.title().toLowerCase(java.util.Locale.ROOT)));
-			if (l.level() > level && p != null) {
-				p.sendSystemMessage(Component.literal("Level " + l.level() + "!  ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal(titleAt(l.level()).equals(titleAt(level)) ? "" : "You're a " + l.title().toLowerCase(java.util.Locale.ROOT) + " now. ").withStyle(st -> st.withBold(false)))
-					.append(Component.literal("[Your stats]").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp stats")))));
-				Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1);
-			}
+			rose(game, l, level);
 			badges(game, l, tiers);
 		}
 		save();
 		game.online.round(goal, played);
+	}
+
+	/** Says so when someone is on a higher level than before. */
+	private void rose(Game game, Line l, int before) {
+		if (l.level() <= before) return;
+		boolean title = !titleAt(l.level()).equals(titleAt(before));
+		news.add(l.name + " is level " + l.level() + " now" + (title ? ", and a " + l.title().toLowerCase(java.util.Locale.ROOT) : ""));
+		ServerPlayer p = game.server.getPlayerList().getPlayer(java.util.UUID.fromString(l.id));
+		if (p == null) return;
+		p.sendSystemMessage(Component.literal("Level " + l.level() + "!  ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal(title ? "You're a " + l.title().toLowerCase(java.util.Locale.ROOT) + " now. " : "").withStyle(st -> st.withBold(false)))
+			.append(Component.literal("[Your stats]").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp stats")))));
+		Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1);
 	}
 
 	/** Someone took out someone else. Saved with the round. */
@@ -426,11 +433,17 @@ public final class Stats {
 	}
 
 	/** Someone bet on who wins. Gives back how many they had right in a row. Saved with the round. */
-	int guess(Game game, String id, String name, boolean right) {
+	int guess(Game game, String id, String name, boolean right, int worth) {
 		Line l = line(id, name);
 		int[] tiers = tiers(l);
+		int level = l.level();
 		l.bets++;
-		if (right) l.called++;
+		if (right) {
+			l.called++;
+			l.xp += worth;
+			game.online.extra(id, l.name, worth, false);
+			rose(game, l, level);
+		}
 		badges(game, l, tiers);
 		return l.calledRow = right ? l.calledRow + 1 : 0;
 	}

@@ -1038,13 +1038,50 @@ public class Game {
 	private void offerBets() {
 		if (!settings.bets || contestants.size() < 2 || settings.goal.together()) return;
 		MutableComponent message = Component.literal("Who wins? Bet: ").withStyle(ChatFormatting.AQUA);
-		for (Contestant c : contestants.values()) {
-			message.append(Component.literal("[" + c.name + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/bet " + c.name)))).append(" ");
-		}
+		for (Contestant c : contestants.values()) message.append(button("[" + c.name + "]", "/bet " + c.name, chance(c) + "% likely to win\n+" + worth(c) + " points if you're right", true)).append(" ");
+		if (contestants.size() > 2) message.append(Component.literal("[Compare them]").withStyle(s -> s.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/bet"))));
 		broadcast(message);
 	}
 
+	/** There are bets this round, though maybe not any more. */
+	boolean betsOn() {
+		return phase.running() && settings.bets && !settings.goal.together() && contestants.size() >= 2;
+	}
+
+	/** Seconds left to bet, or -1 as long as the fight hasn't begun. */
+	int betSeconds() {
+		return phase == Phase.FIGHT ? Math.max(0, 15 - clock / 20) : -1;
+	}
+
+	/** How likely someone's side is to win, in percent, going by what everyone did in all their games so far. */
+	int chance(Contestant c) {
+		double mine = 0, all = 0;
+		for (Contestant o : contestants.values()) {
+			// Two camps would give away who is what, so there everyone is on their own.
+			boolean with = c.camp != null || o.camp != null ? c == o : c.side().equals(o.side());
+			double skill = 0.1 + stats.skill(o.id.toString());
+			all += skill;
+			if (with) mine += skill;
+		}
+		return all == 0 ? 0 : (int) Math.clamp(Math.round(100 * mine / all), 1, 99);
+	}
+
+	/** The points for being right about someone. The less likely it was, the more. */
+	int worth(Contestant c) {
+		int chance = chance(c);
+		return Math.clamp(Math.round(10f * (100 - chance) / Math.max(1, chance)), 5, 60);
+	}
+
+	/** Who bet on this one. */
+	List<String> backers(UUID on) {
+		return bets.entrySet().stream().filter(b -> b.getValue().equals(on)).map(b -> server.getPlayerList().getPlayer(b.getKey())).filter(java.util.Objects::nonNull).map(ServerPlayer::getPlainTextName).toList();
+	}
+
 	public String bet(ServerPlayer player, String name) {
+		if (name.isBlank() && betsOn()) {
+			BetPage.open(this, player);
+			return null;
+		}
 		if (!phase.running()) return "There's no game to bet on right now.";
 		if (!settings.bets || settings.goal.together()) return "There are no bets this round.";
 		if (!betsOpen()) return "Bets are taken until the fight is 15 seconds in.";
@@ -1056,7 +1093,7 @@ public class Game {
 		UUID before = bets.put(player.getUUID(), on.id);
 		if (on.id.equals(before)) return null;
 		long backing = bets.values().stream().filter(on.id::equals).count();
-		broadcast(Component.literal(player.getPlainTextName() + (on.id.equals(player.getUUID()) ? " bets on themselves" : " bets on " + on.name) + (backing > 1 ? "  (" + backing + " bets on " + on.name + ")" : "")).withStyle(ChatFormatting.GRAY));
+		broadcast(Component.literal(player.getPlainTextName() + (on.id.equals(player.getUUID()) ? " bets on themselves" : " bets on " + on.name) + (backing > 1 ? "  (" + backing + " bets on " + on.name + ")" : chance(on) <= 60 / contestants.size() ? "  (" + chance(on) + "% likely!)" : "")).withStyle(ChatFormatting.GRAY));
 		ServerPlayer backed = player(on);
 		if (backed != null && backed != player) flash(backed, Component.literal(player.getPlainTextName() + " is counting on you!").withStyle(ChatFormatting.LIGHT_PURPLE));
 		return null;
@@ -1208,10 +1245,10 @@ public class Game {
 				ServerPlayer p = server.getPlayerList().getPlayer(by);
 				String name = p != null ? p.getPlainTextName() : contestants.containsKey(by) ? contestants.get(by).name : "someone";
 				boolean yes = won(c, winner);
-				int row = stats.guess(this, by.toString(), name, yes);
+				int row = stats.guess(this, by.toString(), name, yes, worth(c));
 				if (yes) right.add(name + (row >= 2 ? " (" + row + " in a row)" : ""));
 				if (p == null) return;
-				flash(p, yes ? Component.literal("You called it: " + c.name + (row >= 2 ? "  -  " + row + " right in a row" : "")).withStyle(ChatFormatting.LIGHT_PURPLE) : Component.literal("Your bet was on " + c.name).withStyle(ChatFormatting.GRAY));
+				flash(p, yes ? Component.literal("You called it: " + c.name + "  +" + worth(c) + " points" + (row >= 2 ? "  -  " + row + " right in a row" : "")).withStyle(ChatFormatting.LIGHT_PURPLE) : Component.literal("Your bet was on " + c.name).withStyle(ChatFormatting.GRAY));
 				if (yes) soundFor(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
 			});
 			broadcast(right.isEmpty() ? Component.literal("Nobody bet on the winner this time.").withStyle(ChatFormatting.GRAY)
