@@ -90,11 +90,11 @@ final class Lobby {
 	/** The middle of the island, once it's there. */
 	BlockPos middle;
 	private List<Vec3> spots = List.of();
-	final Climb climb = new Climb(this);
-	final Ring ring = new Ring(this);
-	final Docks docks = new Docks(this);
-	private final List<Fun> fun = List.of(climb, ring, docks);
-	private final Fields fields = new Fields(this);
+	final Climb climb;
+	final Ring ring;
+	final Docks docks;
+	private final List<Fun> fun;
+	private final Fields fields;
 	/** Words and other things on the island that aren't blocks. */
 	private final List<Entity> made = new ArrayList<>();
 
@@ -103,6 +103,11 @@ final class Lobby {
 		this.host = host.getUUID();
 		where = host.level().dimension();
 		anchor = host.blockPosition();
+		climb = new Climb(this);
+		ring = new Ring(this);
+		docks = new Docks(this);
+		fun = List.of(climb, ring, docks);
+		fields = new Fields(this);
 	}
 
 	/** Peace on the island, and fights that feel like they do in the game. */

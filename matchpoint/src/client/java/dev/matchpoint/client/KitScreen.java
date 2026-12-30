@@ -215,19 +215,6 @@ abstract class KitScreen extends Sheet {
 			undo();
 			return true;
 		}
-		if (control && key == InputConstants.KEY_C && current != null) {
-			minecraft.keyboardHandler.setClipboard(Setups.text(current));
-			return true;
-		}
-		if (control && key == InputConstants.KEY_V) {
-			Loadout pasted = Setups.loadout(minecraft.keyboardHandler.getClipboard());
-			if (pasted == null) return true;
-			pasted.name = from.freeName(pasted.name);
-			from.all().add(pasted);
-			from.save();
-			open(pasted);
-			return true;
-		}
 		// Like in an inventory: a number puts what's under the mouse there.
 		if (!control && key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9 && view.toHotbar(key - InputConstants.KEY_1)) return true;
 		return super.keyPressed(event);

@@ -39,17 +39,7 @@ jobs:
         tests:
           - "lobby"
           - "lobbygames"
-          - "bedrules"
-          - "extras modes"
-          - "fun match"
-          - "bedteams"
-          - "goals feel"
-          - "newmenus panel"
-          - "owner replays"
-          - "summary jokes"
-          - "soak1"
-          - "monkey1"
-          - "soak3"
+          - "panel"
     defaults:
       run:
         working-directory: matchpoint

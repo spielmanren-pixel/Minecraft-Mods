@@ -5,7 +5,6 @@ import dev.matchpoint.Presets;
 import dev.matchpoint.Settings;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -18,37 +17,30 @@ final class PresetScreen extends Sheet {
 
 	/** The one it's about, or null for a new one. */
 	private final Presets.Shown preset;
-	/** What a new one is made of: text that was pasted, or null for what's chosen now. */
-	private final Settings pasted;
 	private String name, icon;
 	private Field box;
 	/** Only closed again by saving when the tour waits for it. */
 	private final Runnable saved;
 
-	private PresetScreen(Screen parent, Presets.Shown preset, Settings pasted, Runnable saved) {
-		super(parent, preset != null ? preset.name : pasted != null ? "Save pasted game" : "Save this game");
+	private PresetScreen(Screen parent, Presets.Shown preset, Runnable saved) {
+		super(parent, preset != null ? preset.name : "Save this game");
 		this.preset = preset;
-		this.pasted = pasted;
 		this.saved = saved;
 		name = preset != null ? preset.name : Presets.suggest(what(), MatchpointClient.presets.stream().map(p -> p.name).toList());
 		icon = preset != null ? preset.icon : Icons.value(what().goal);
 	}
 
 	static PresetScreen of(Screen parent, Presets.Shown preset) {
-		return new PresetScreen(parent, preset, null, null);
+		return new PresetScreen(parent, preset, null);
 	}
 
 	/** @param saved what to do once it's there, or null */
 	static PresetScreen make(Screen parent, Runnable saved) {
-		return new PresetScreen(parent, null, null, saved);
-	}
-
-	static PresetScreen pasted(Screen parent, Settings settings) {
-		return new PresetScreen(parent, null, settings, null);
+		return new PresetScreen(parent, null, saved);
 	}
 
 	private Settings what() {
-		return pasted != null ? pasted : MatchpointClient.settings();
+		return MatchpointClient.settings();
 	}
 
 	private boolean mine() {
@@ -94,13 +86,9 @@ final class PresetScreen extends Sheet {
 		top += small ? 17 : 31;
 
 		if (preset != null) {
-			int third = (room - GAP * 2) / 3;
-			addRenderableWidget(able(Sure.button("Save changes", null, third, () -> does("update", false)).place(left, top), mine()));
-			addRenderableWidget(Flat.builder("Copy text", b -> {
-				MatchpointClient.preset("text", preset.id, "", "", "");
-				b.setMessage(Component.literal("Copied!").withStyle(ChatFormatting.GREEN));
-			}).bounds(left + third + GAP, top, third, 20).icon("paper").build());
-			addRenderableWidget(able(Sure.button("Delete", null, room - (third + GAP) * 2, () -> does("remove", true)).icon("lava_bucket").tone(Look.BAD).place(left + (third + GAP) * 2, top), mine()));
+			int third = (room - GAP * 2) / 3, half = (room - GAP) / 2;
+			addRenderableWidget(able(Sure.button("Save changes", null, half, () -> does("update", false)).place(left, top), mine()));
+			addRenderableWidget(able(Sure.button("Delete", null, room - half - GAP, () -> does("remove", true)).icon("lava_bucket").tone(Look.BAD).place(left + half + GAP, top), mine()));
 			if (small) {
 				int x = left + room - 3 * 23 + 3, y = this.top + 5;
 				addRenderableWidget(able(Flat.builder("Move to first", b -> does("first", false)).bounds(x, y, 20, 20).icon(Glyph.CHEVRONS_LEFT).alone().tip("Move to first").build(), mine()));
@@ -112,14 +100,14 @@ final class PresetScreen extends Sheet {
 			if (!small) addRenderableWidget(able(Flat.builder("Move left", b -> does("earlier", false)).bounds(left + third + GAP, top, third, 20).icon(Glyph.ARROW_LEFT).build(), mine()));
 			if (!small) addRenderableWidget(able(Flat.builder("Move right", b -> does("later", false)).bounds(left + (third + GAP) * 2, top, room - (third + GAP) * 2, 20).icon(Glyph.ARROW_RIGHT).build(), mine()));
 		}
-		int half = (room + 4 - GAP) / 2;
-		if (preset != null) bar("Use it", 0, half, null, b -> {
+		int wide = (room + 4 - GAP) / 2;
+		if (preset != null) bar("Use it", 0, wide, null, b -> {
 			keep();
 			MatchpointClient.preset("use", preset.id, "", "", "");
 			back();
 		}).tone(Look.GOOD);
-		else bar("Save", 0, half, null, b -> save()).tone(Look.GOOD);
-		bar(preset != null ? "Back" : "Cancel", 1, half, null, b -> onClose());
+		else bar("Save", 0, wide, null, b -> save()).tone(Look.GOOD);
+		bar(preset != null ? "Back" : "Cancel", 1, wide, null, b -> onClose());
 		if (preset == null) {
 			setInitialFocus(box);
 			box.moveCursorToEnd(false);
@@ -137,8 +125,7 @@ final class PresetScreen extends Sheet {
 	}
 
 	private void save() {
-		if (pasted != null) MatchpointClient.preset("add", "", name, icon, pasted.toJson());
-		else MatchpointClient.preset("save", "", name, icon, "");
+		MatchpointClient.preset("save", "", name, icon, "");
 		if (saved != null) saved.run();
 		back();
 	}

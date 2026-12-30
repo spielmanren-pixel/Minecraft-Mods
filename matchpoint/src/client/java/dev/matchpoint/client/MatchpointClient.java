@@ -212,7 +212,6 @@ public class MatchpointClient implements ClientModInitializer {
 			else if (Minecraft.getInstance().gui.screen() instanceof MatchpointScreen screen) screen.refreshSoon();
 		}
 		if (state.picture != null && !state.picture.isEmpty()) Made.came(state.pictureOf, state.picture);
-		if (state.copied != null) Minecraft.getInstance().keyboardHandler.setClipboard(Setups.text(Settings.GSON.fromJson(state.copied, com.google.gson.JsonObject.class)));
 		if (state.tour && state.mayTour()) Minecraft.getInstance().gui.setScreen(MatchpointScreen.around());
 		// Someone else's world has a worldwide leaderboard: from now on the rounds hosted here count on it as well.
 		if (!state.allowed && state.leaderboard != null && !state.leaderboard.isEmpty() && !state.leaderboard.equals(learned)) {

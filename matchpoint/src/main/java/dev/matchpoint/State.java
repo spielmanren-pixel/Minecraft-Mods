@@ -34,8 +34,6 @@ public class State {
 	public boolean presetChanged;
 	/** The last preset that was thrown away, to bring back. */
 	public String presetGone = "";
-	/** All settings of a preset, when they asked for it to copy as text. */
-	public String copied;
 	/** Loadouts a preset brought along, for the owner's own collection. */
 	public String loadouts;
 	/** What this player can do right now. */

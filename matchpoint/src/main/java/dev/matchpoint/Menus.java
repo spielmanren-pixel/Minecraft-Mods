@@ -387,8 +387,6 @@ public class Menus {
 	private OwnMaps.Own pictured;
 	/** Loadouts that came with a preset, which the owner's panel doesn't have yet. */
 	private List<Loadout> brought;
-	private String copied;
-	private UUID copiedFor;
 
 	void presetState(ServerPlayer player, State state) {
 		Presets presets = game.presets;
@@ -412,10 +410,6 @@ public class Menus {
 		Settings now = settingsOf(player);
 		state.presetChanged = presets.changed(now);
 		state.presetGone = game.mayControl(player) ? presets.gone() : "";
-		if (copied != null && player.getUUID().equals(copiedFor)) {
-			state.copied = copied;
-			copied = null;
-		}
 		if (brought != null && player.getUUID().equals(syncedBy)) {
 			state.loadouts = Settings.GSON.toJson(brought);
 			brought = null;
@@ -495,11 +489,6 @@ public class Menus {
 				if (savePreset(player, name, icon) == null) return "You have too many presets. Delete one first.";
 				return null;
 			}
-			case "add" -> {
-				Settings s = Settings.fromJson(settings);
-				Presets.Preset made = presets.add(player, name, icon, s);
-				return made == null ? "You have too many presets. Delete one first." : usePreset(player, made.id);
-			}
 			case "back" -> {
 				if (owner) presets.bringBack();
 				return null;
@@ -510,11 +499,6 @@ public class Menus {
 		Presets.Preset preset = presets.find(id);
 		if (preset == null) return "That preset was deleted.";
 		if (what.equals("use")) return usePreset(player, id);
-		if (what.equals("text")) {
-			copied = preset.settings.toString();
-			copiedFor = player.getUUID();
-			return null;
-		}
 		if (!presets.mine(player, preset, owner)) return "Only the owner or whoever made it can change it.";
 		switch (what) {
 			case "update" -> {

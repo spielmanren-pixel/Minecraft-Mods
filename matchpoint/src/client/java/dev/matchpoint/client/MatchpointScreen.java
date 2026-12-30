@@ -525,14 +525,9 @@ public class MatchpointScreen extends Stage {
 		}
 		String gone = MatchpointClient.state.presetGone;
 		boolean more = presets.size() > QUICK_PRESETS, undo = !friend() && gone != null && !gone.isEmpty();
-		int each = 2 + (more ? 1 : 0) + (undo ? 1 : 0), wide = (full() - GAP * (each - 1)) / each;
+		int each = 1 + (more ? 1 : 0) + (undo ? 1 : 0), wide = (full() - GAP * (each - 1)) / each;
 		LinearLayout own = LinearLayout.horizontal().spacing(GAP);
 		own.addChild(able(keeping(wide)));
-		own.addChild(able(Flat.builder("Paste...", b -> {
-			Settings text = Setups.read(minecraft.keyboardHandler.getClipboard());
-			if (text == null) b.setMessage(Component.literal("Nothing to paste").withStyle(ChatFormatting.RED));
-			else minecraft.gui.setScreen(PresetScreen.pasted(this, text));
-		}).width(wide).icon("paper").tip("One that a friend copied").build()));
 		if (more) own.addChild(Flat.builder(everyPreset ? "Show fewer" : "All " + presets.size(), b -> {
 			everyPreset = !everyPreset;
 			refresh();
