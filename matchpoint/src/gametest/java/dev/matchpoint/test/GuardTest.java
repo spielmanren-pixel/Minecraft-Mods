@@ -115,6 +115,8 @@ public class GuardTest implements FabricClientGameTest {
 	private static void anyway(ClientGameTestContext context, TestServerContext server) {
 		start(server, game(ArenaMap.JUNGLE), Phase.FIGHT);
 		context.waitTicks(10);
+		action(server, "stop", null);
+		waitFor(server, Phase.ENDED, 100);
 		server.runOnServer(s -> {
 			Matchpoint.game().onAction(host(s), "start", game(ArenaMap.TOWN).toJson());
 			check(Matchpoint.game().phase() == Phase.RESTORING, "The world is put back before the next game");

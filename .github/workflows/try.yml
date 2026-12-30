@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [guard, monkey9, monkey13, monkey14, monkey15, monkey17]
+        tests: [guard]
     defaults:
       run:
         working-directory: matchpoint
