@@ -368,7 +368,7 @@ public class WorldJournal {
 		server.tickRateManager().setFrozen(true);
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			player.stopRiding();
-			player.closeContainer();
+			PlayerBackup.shut(player);
 		}
 		removeEntities(server);
 		restore.total = changedBlocks();

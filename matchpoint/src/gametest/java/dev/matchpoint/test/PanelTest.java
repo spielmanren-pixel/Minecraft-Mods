@@ -161,7 +161,7 @@ public class PanelTest implements FabricClientGameTest {
 		use(context, mine);
 		nav(context, "Home");
 		context.takeScreenshot("home");
-		check(shows(context, "Chosen: Last one standing") && shows(context, "Assassins"), "The first page has every kind of game to pick from");
+		check(shows(context, "Chosen: Last one standing") && shows(context, "Juggernaut"), "The first page has every kind of game to pick from");
 		check(!shows(context, "Quick fight") && !shows(context, "Hero brawl"), "And no presets that nobody made");
 		click(context, "Take and hold");
 		context.waitTicks(3);
@@ -439,19 +439,19 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(200, 150);
 		context.waitTicks(10);
 		context.takeScreenshot("maps");
-		String moon = dev.matchpoint.ArenaMap.MOON.label;
+		String volcano = dev.matchpoint.ArenaMap.VOLCANO.label;
 		String most = "1 left out. Add all";
-		click(context, moon, InputConstants.MOUSE_BUTTON_RIGHT);
+		click(context, volcano, InputConstants.MOUSE_BUTTON_RIGHT);
 		context.waitTicks(3);
-		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.MOON)) && Saving.settings().mapsIn().size() == dev.matchpoint.ArenaMap.BUILT.size() - 1 && shows(context, most), "A right-click keeps a map out of votes and surprises");
+		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.VOLCANO)) && Saving.settings().mapsIn().size() == dev.matchpoint.ArenaMap.BUILT.size() - 1 && shows(context, most), "A right-click keeps a map out of votes and surprises");
 		context.waitTicks(10);
 		context.takeScreenshot("maps-out");
 		click(context, most);
 		context.waitTicks(3);
 		check(Saving.settings().mapsOut.isEmpty() && open(context, "MapScreen"), "And they can all come back at once");
-		click(context, moon);
+		click(context, volcano);
 		context.waitTicks(3);
-		check(Saving.settings().map == dev.matchpoint.ArenaMap.MOON && shows(context, "Map: The Moon..."), "A click picks the map");
+		check(Saving.settings().map == dev.matchpoint.ArenaMap.VOLCANO && shows(context, "Map: " + volcano + "..."), "A click picks the map");
 		for (dev.matchpoint.ArenaMap map : dev.matchpoint.ArenaMap.BUILT) check(PanelTest.class.getResource("/assets/matchpoint/textures/maps/" + map.name().toLowerCase(java.util.Locale.ROOT) + ".png") != null, map + " has a picture");
 	}
 

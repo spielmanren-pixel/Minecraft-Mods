@@ -26,6 +26,8 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 public final class Air {
 	private final Game game;
 	private ArenaMap map;
+	/** Its air, when it isn't the one of the map. */
+	private String other;
 	private ServerLevel level;
 	private BlockPos middle = BlockPos.ZERO;
 	private int radius, x, z, reach, age;
@@ -39,21 +41,16 @@ public final class Air {
 	/** The place in the game that has the colors and the air this map should have. */
 	private static String biome(ArenaMap map) {
 		return switch (map) {
-			case FROZEN_LAKE, SNOW_TOWER, ICE_TRACK -> "ice_spikes";
-			case STADIUM, COURT, CARNIVAL -> "flower_forest";
+			case FROZEN_LAKE, SNOW_TOWER -> "ice_spikes";
+			case STADIUM -> "flower_forest";
 			case WINTER_VILLAGE -> "snowy_taiga";
 			case HAUNTED_MANOR -> "pale_garden";
-			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE, CANDY_ISLAND -> "cherry_grove";
-			case LAVA_BRIDGES -> "crimson_forest";
+			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE -> "cherry_grove";
 			case JUNGLE -> "jungle";
 			case COLOSSEUM, MAZE, TOWN, CASTLE, PLOTS -> "flower_forest";
 			case CANYON -> "badlands";
-			case MUSHROOMS -> "mushroom_fields";
-			case VOLCANO, HARBOR, SUNKEN_CITY -> "warm_ocean";
-			case DESERT, SAND_TOWER -> "lukewarm_ocean";
-			case SWAMP -> "mangrove_swamp";
-			case CRYSTAL_CAVERN -> "lush_caves";
-			case MOON -> "the_end";
+			case VOLCANO, HARBOR -> "warm_ocean";
+			case DESERT -> "lukewarm_ocean";
 			default -> null;
 		};
 	}
@@ -61,12 +58,10 @@ public final class Air {
 	/** What floats around in it. */
 	private static ParticleOptions dust(ArenaMap map) {
 		return switch (map) {
-			case FROZEN_LAKE, SNOW_TOWER, ICE_TRACK, WINTER_VILLAGE -> ParticleTypes.SNOWFLAKE;
+			case FROZEN_LAKE, SNOW_TOWER, WINTER_VILLAGE -> ParticleTypes.SNOWFLAKE;
 			case HAUNTED_MANOR -> ParticleTypes.ASH;
-			case ANVIL_YARD, VOLCANO, LAVA_BRIDGES -> ParticleTypes.WHITE_ASH;
-			case MUSHROOMS -> ParticleTypes.MYCELIUM;
-			case JUNGLE, SWAMP -> ParticleTypes.FIREFLY;
-			case CRYSTAL_CAVERN -> ParticleTypes.END_ROD;
+			case ANVIL_YARD, VOLCANO -> ParticleTypes.WHITE_ASH;
+			case JUNGLE -> ParticleTypes.FIREFLY;
 			case CHERRY_GROVE, RING, SKY_RING -> ParticleTypes.CHERRY_LEAVES;
 			default -> null;
 		};
@@ -77,15 +72,16 @@ public final class Air {
 	}
 
 	/** From now on, everyone near this place sees it with its own colors. */
-	void begin(ServerLevel level, BlockPos middle, int radius, ArenaMap map) {
+	void begin(ServerLevel level, BlockPos middle, int radius, ArenaMap map, String other) {
 		end();
-		String name = biome(map);
+		String name = other != null ? other : biome(map);
 		if (name == null) return;
 		Holder<Biome> biome = level.registryAccess().lookupOrThrow(Registries.BIOME).get(ResourceKey.create(Registries.BIOME, Identifier.withDefaultNamespace(name))).orElse(null);
 		if (biome == null) return;
 		LevelChunk any = level.getChunkAt(middle);
 		this.level = level;
 		this.map = map;
+		this.other = other;
 		this.middle = middle;
 		this.radius = radius;
 		x = middle.getX() >> 4;
@@ -104,7 +100,7 @@ public final class Air {
 	/** A match keeps what its map looked like, for its replay. */
 	void keep(Recording recording) {
 		if (map == null) return;
-		recording.air = map.name();
+		recording.air = map.name() + (other == null ? "" : ":" + other);
 		recording.airAt = middle;
 		recording.airSize = radius;
 	}
@@ -112,7 +108,8 @@ public final class Air {
 	/** The colors a match was played in. False when there are none, or when its map is still there. */
 	boolean again(ServerLevel level, Recording recording) {
 		if (map != null || recording.air.isEmpty()) return false;
-		for (ArenaMap m : ArenaMap.values()) if (m.name().equals(recording.air)) begin(level, recording.airAt, recording.airSize, m);
+		String[] was = recording.air.split(":", 2);
+		for (ArenaMap m : ArenaMap.values()) if (m.name().equals(was[0])) begin(level, recording.airAt, recording.airSize, m, was.length > 1 ? was[1] : null);
 		return map != null;
 	}
 

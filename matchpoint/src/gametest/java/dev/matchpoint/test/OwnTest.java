@@ -182,8 +182,8 @@ public class OwnTest implements FabricClientGameTest {
 				check(Peek.bedsOn("Two Islands") == 2, "It has two beds: " + Peek.bedsOn("Two Islands"));
 				check(Peek.chosenBedMap(me).equals("Two Islands"), "Bed Wars is on it next: " + Peek.chosenBedMap(me));
 				me.getInventory().clearContent();
-				Peek.mapMarks(me);
-				check(me.getInventory().hasAnyMatching(x -> x.is(Items.LECTERN) && x.getHoverName().getString().equals("Item shop")), "Whoever builds one gets the blocks for it");
+				check(Peek.mapMarks(me) == null, "They may: " + me.gameMode());
+				check(me.getInventory().hasAnyMatching(x -> x.is(Items.LECTERN) && x.getHoverName().getString().equals("Item shop")), "Whoever builds one gets the blocks for it: " + me.getInventory().getNonEquipmentItems());
 			});
 			context.setScreen(() -> new dev.matchpoint.client.MatchpointScreen(null));
 			context.waitTicks(5);

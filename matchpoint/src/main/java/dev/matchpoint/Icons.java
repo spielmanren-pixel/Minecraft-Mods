@@ -21,10 +21,10 @@ public final class Icons {
 		options("filled_map", "map", "voteMaps", "bedTheme");
 		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance", "flashCount");
 		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "fastRounds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
-			"siegeBreak", "hideSeconds", "colorSeconds", "lavaSeconds", "fuseSeconds", "gemSeconds", "killEffectSeconds", "flashSeconds", "supplyMinutes", "waveMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
+			"siegeBreak", "hideSeconds", "lavaSeconds", "fuseSeconds", "killEffectSeconds", "flashSeconds", "supplyMinutes", "waveMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
 		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout", "lootChests", "lootRefill");
 		options("iron_chestplate", "starterGear", "starterItems", "armsArmor", "autoArmor", "afterDying");
-		options("red_dye", "lives", "hearts", "healing", "healOnKill", "useHandicaps", "kingHearts", "juggernautHearts", "bossHealth", "showHealth", "heartbeat", "underdogHearts", "underdogMaxHearts", "naturalRegen");
+		options("red_dye", "lives", "hearts", "healing", "healOnKill", "useHandicaps", "juggernautHearts", "bossHealth", "showHealth", "heartbeat", "underdogHearts", "underdogMaxHearts", "naturalRegen");
 		options("golden_apple", "goldenHearts", "appleSeconds", "killItem", "killItems", "bountyItems");
 		options("armor_stand", "bots", "botsMakeRoom", "botsTogether");
 		options("target", "botSkill");
@@ -33,7 +33,7 @@ public final class Icons {
 		options("bundle", "passItOn");
 		options("mossy_stone_brick_wall", "gravestones");
 		options("snowball", "breakSnow");
-		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "goalTarget", "laserTarget", "bridgeTarget", "raceLaps", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
+		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "shotTarget", "goalTarget", "bridgeTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("elytra", "flyover");
 		options("nether_star", "heroes", "highlights", "slowFinish");
 		options("paper", "roundSummary", "resultsInChat");
@@ -44,7 +44,7 @@ public final class Icons {
 		options("bow", "arrowPercent", "headshots");
 		options("shield", "shields", "safeSeconds", "graceSeconds", "safeTimer");
 		options("totem_of_undying", "totems", "suddenDeath", "secondChance");
-		options("ender_pearl", "pearlSeconds", "reachMore", "zoneRadius", "hillRadius");
+		options("ender_pearl", "pearlSeconds", "reachMore", "hillRadius");
 		options("slime_ball", "knockback", "juggernautSize");
 		options("firework_rocket", "twists", "randomTwists", "chaos");
 		options("blaze_powder", "streakFlames");
@@ -58,7 +58,7 @@ public final class Icons {
 		options("red_bed", "bedGone");
 		options("dragon_head", "bedDragons");
 		options("compass", "tracker", "pointTheWay", "locatorBar", "goal");
-		options("spectral_arrow", "reveal", "kingOutline", "bountyOutline");
+		options("spectral_arrow", "reveal", "bountyOutline");
 		options("ender_eye", "showWatchers", "followKiller", "watcherNightVision", "hunters");
 		options("zombie_head", "firstInfected", "infectedSpeed", "maxMobs", "hostileMobs", "waveMonsters", "waveSize", "waveGrowth", "siegeWaves", "boss");
 		options("porkchop", "passiveMobs", "hunger");

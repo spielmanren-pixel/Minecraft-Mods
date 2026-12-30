@@ -23,9 +23,6 @@ class PartyMaps extends Craft {
 			case "STAGE" -> m.stage();
 			case "RING" -> m.ring();
 			case "SNOW_TOWER" -> m.snowTower();
-			case "SAND_TOWER" -> m.sandTower();
-			case "COLOR_FLOOR" -> m.danceFloor();
-			case "WHITE_HALL" -> m.whiteHall();
 			case "PLOTS" -> m.plots();
 			case "LOBBY" -> m.lobby();
 			default -> throw new IllegalArgumentException(map + " doesn't belong to a goal");
@@ -43,7 +40,6 @@ class PartyMaps extends Craft {
 				int columns = Build.columns(players), rows = (players + columns - 1) / columns;
 				starts[i] = new int[] {(int) Math.round((i % columns - (columns - 1) / 2.0) * Build.SPACING), (int) Math.round((i / columns - (rows - 1) / 2.0) * Build.SPACING)};
 			} else if (map.equals("SKY_RING")) starts[i] = SportMaps.isle(i, players);
-			else if (map.equals("ICE_TRACK")) starts[i] = Boats.grid(i);
 			else return null;
 		}
 		return starts;
@@ -318,10 +314,6 @@ class PartyMaps extends Craft {
 		tower(new String[] {"snow_block"}, new String[] {"packed_ice", "packed_ice", "blue_ice", "packed_ice"}, "polished_diorite", "quartz_pillar", new String[] {"light_blue_stained_glass", "white_stained_glass", "blue_stained_glass"}, (x, y, z) -> "dark_prismarine", "sea_lantern", true);
 	}
 
-	private void sandTower() {
-		tower(new String[] {"smooth_sandstone", "smooth_red_sandstone", "prismarine_bricks", "polished_deepslate", "waxed_cut_copper", "purpur_block"}, new String[] {"cut_sandstone", "sandstone", "cut_sandstone", "smooth_sandstone"}, "chiseled_sandstone", "red_sandstone", new String[] {"orange_stained_glass", "yellow_stained_glass", "red_stained_glass"}, (x, y, z) -> s.cloud(x, y, z, 2, 31) > 0.3 ? "waxed_weathered_copper" : "waxed_oxidized_copper", "shroomlight", false);
-	}
-
 	/** Floors above each other in a round tower. Below the last one there's nothing. */
 	private void tower(String[] kinds, String[] walls, String trim, String pillar, String[] glass, Block tiles, String lamp, boolean snow) {
 		int gap = Floors.GAP, low = -(floors - 1) * gap - 5, posts = 8;
@@ -409,198 +401,7 @@ class PartyMaps extends Craft {
 		clouds(r + 14, low - 12, "white_stained_glass");
 	}
 
-	// Color call
-
-	/** Colors come later. This is the club around them. */
-	private void danceFloor() {
-		int half = Floors.Colors.TILE * Floors.Colors.ACROSS / 2;
-		s.box(-half, -1, -half, half - 1, -1, half - 1, "white_concrete");
-		// A frame that glows, on the outside of the walls nobody sees.
-		for (int side = 0; side < 4; side++) {
-			Place p = new Place(0, 0, 0, side);
-			int out = half + (side == 1 || side == 2 ? 1 : 0);
-			for (int along = -half - 7; along <= half + 6; along++) for (int y = -1; y < 10; y++) p.set(along, y, out + 4, "barrier");
-			// Bars of light, high and low like the music.
-			for (int bar = -5; bar <= 5; bar++) {
-				int high = 4 + (int) Math.round(5 * Math.abs(Math.sin(bar * 1.3 + side)) + 3 * Math.abs(Math.cos(bar * 0.7 + side * 2)));
-				String color = RAINBOW[Math.floorMod(bar + side * 2, 8)];
-				for (int y = -3; y < high; y++) for (int w = 0; w < 2; w++) p.set(bar * 3 + w, y, out + 7, y % 3 == 0 && y >= 0 ? "sea_lantern" : y == high - 1 ? "white_concrete" : color + "_stained_glass");
-				for (int y = -4; y < high; y++) for (int w = -1; w < 3; w++) p.add(bar * 3 + w, y, out + 8, "black_concrete");
-			}
-			if (side == 0) booth(p, out + 8);
-			else sign(p, out + 9, side);
-			// Speakers as tall as a house.
-			for (int c : new int[] {-half - 3, half + 2}) speaker(p, c, out + 7);
-		}
-		// Beams from the corners up to the mirror ball.
-		for (int x : new int[] {-1, 1}) for (int z : new int[] {-1, 1}) {
-			int cx = x * (half + 6), cz = z * (half + 6);
-			String color = x > 0 ? z > 0 ? "magenta" : "light_blue" : z > 0 ? "yellow" : "lime";
-			tower(cx, cz, 2.6, 2.2, -7, 7, (a, y, c) -> Math.hypot(a - cx, c - cz) < 1 ? "sea_lantern" : Math.floorMod(y, 5) == 0 ? "black_concrete" : color + "_stained_glass");
-			tower(cx, cz, 2.6, 2.6, 8, 8, (a, y, c) -> "black_concrete");
-			s.set(cx, 9, cz, "sea_lantern");
-			for (double t = 0.06; t < 0.86; t += 0.012) s.add((int) Math.round(cx * (1 - t)), (int) Math.round(9 + 8 * t), (int) Math.round(cz * (1 - t)), color + "_stained_glass");
-		}
-		shape(-4, 14, -4, 4, 22, 4, (x, y, z) -> {
-			double d = Math.sqrt(x * x + (y - 18) * (y - 18) + z * z);
-			return d <= 3.7 && d > 2.5 ? 1 : 0;
-		}, (x, y, z) -> Math.floorMod(x + y + z, 3) == 0 ? "sea_lantern" : Math.floorMod(x - y + z, 2) == 0 ? "iron_block" : "light_gray_stained_glass");
-		s.column(0, 22, 27, 0, "iron_chain[axis=y]");
-		for (int x = -half + 2; x < half; x += 4) for (int z = -half + 2; z < half; z += 4) s.light(x, 2, z, 14);
-		clouds(half + 12, -22, "purple_stained_glass");
-	}
-
-	/** Two records, a mixer and a wall of lights behind them. */
-	private void booth(Place p, int out) {
-		p.box(-10, -3, out, 10, 3, out + 7, (x, y, z) -> y == 3 ? Math.abs(x) == 10 || z == out ? "purple_concrete" : "black_concrete" : z == out ? (x + y & 1) == 0 ? "magenta_concrete" : "purple_concrete" : "black_concrete");
-		for (int side : new int[] {-1, 1}) for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
-			double d = Math.hypot(x, z);
-			if (d <= 3.3) p.set(side * 6 + x, 4, out + 4 + z, d < 0.7 ? "white_concrete" : d < 1.6 ? side < 0 ? "red_concrete" : "light_blue_concrete" : Math.floorMod((int) Math.round(d * 2), 2) == 0 ? "black_concrete" : "gray_concrete");
-		}
-		for (int x = -1; x <= 1; x++) for (int z = 2; z <= 6; z++) p.set(x, 4, out + z, z == 2 ? RAINBOW[x + 3] + "_concrete" : (x + z & 1) == 0 ? "sea_lantern" : "gray_concrete");
-		for (int side : new int[] {-1, 1}) {
-			p.set(side * 9, 5, out + 2, "iron_block");
-			p.set(side * 8, 5, out + 3, "iron_block");
-		}
-		for (int x = -11; x <= 11; x++) for (int y = 4; y <= 15; y++) {
-			double d = Math.hypot(x, y - 7);
-			if (d > 11.5) continue;
-			p.set(x, y, out + 9, "black_concrete");
-			p.set(x, y, out + 8, d > 10.4 ? "sea_lantern" : RAINBOW[Math.floorMod((int) Math.floor((Math.atan2(y - 7, x) + Math.PI) / Math.TAU * 16), 8)] + ((int) d % 3 == 0 ? "_stained_glass" : "_concrete"));
-		}
-	}
-
-	private void speaker(Place p, int cx, int out) {
-		p.box(cx - 2, -4, out, cx + 2, 9, out + 2, "black_concrete");
-		for (int part = 0; part < 2; part++) {
-			int cy = part == 0 ? 1 : 6;
-			double w = part == 0 ? 2.3 : 1.5;
-			for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
-				double d = Math.hypot(x, y);
-				if (d <= w) p.set(cx + x, cy + y, out, d < 0.6 ? "sea_lantern" : d < w - 0.8 ? "gray_concrete" : "light_gray_concrete");
-			}
-		}
-	}
-
-	private static final String[][] SIGNS = {
-		{" ## ## ", "#######", "#######", " ##### ", "  ###  ", "   #   "},
-		{"  #####", "  #   #", "  #   #", "  #   #", "### ###", "### ###"},
-		{"   #   ", "   #   ", "#######", " ##### ", " ## ## ", "##   ##"}};
-
-	/** A sign out of light: a heart, a note or a star. */
-	private void sign(Place p, int out, int which) {
-		String[] rows = SIGNS[which - 1];
-		String color = which == 1 ? "magenta" : which == 2 ? "light_blue" : "yellow";
-		for (int row = 0; row < rows.length; row++) for (int i = 0; i < 7; i++) {
-			if (rows[row].charAt(i) != '#') continue;
-			for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
-				p.set((i - 3) * 2 + a, 21 - row * 2 + b, out, color + "_stained_glass");
-				p.set((i - 3) * 2 + a, 21 - row * 2 + b, out + 1, "sea_lantern");
-				p.set((i - 3) * 2 + a, 21 - row * 2 + b, out + 2, "black_concrete");
-			}
-		}
-	}
-
-	// Paint war
-
 	private static final String WHITE = "white_concrete";
-
-	/** White floors, ramps and blocks, the same from every side, so nobody starts with a better spot. */
-	private void whiteHall() {
-		s.disc(r, (x, z, d) -> {
-			s.set(x, -1, z, WHITE);
-			s.set(x, -2, z, "smooth_quartz");
-			s.floor(x, z, 0);
-		});
-		// A square hill in the middle with steps on all sides, and an arch over it.
-		for (int size = 5; size >= 3; size--) s.box(-size, 5 - size, -size, size, 5 - size, size, WHITE);
-		for (int side = 0; side < 4; side++) {
-			Place p = new Place(0, 0, 0, side);
-			// Low walls to hide behind, with a gap in the middle.
-			int out = (int) Math.round(r * 0.36) + 2;
-			for (int x = 2; x <= 5; x++) for (int m : new int[] {-1, 1}) for (int y = 0; y < (x == 5 ? 3 : 2); y++) p.set(m * x, y, out, WHITE);
-			// A bridge to run over and under, halfway to the edge.
-			double a = Math.PI / 4;
-			int far = (int) Math.round(r * 0.5);
-			for (int i = -7; i <= 7; i++) for (int w = 0; w <= 2; w++) {
-				int high = Math.min(3, 7 - Math.abs(i));
-				int x = (int) Math.round(Math.cos(a) * (far + w - 1) - Math.sin(a) * i), z = (int) Math.round(Math.sin(a) * (far + w - 1) + Math.cos(a) * i);
-				if (Math.hypot(x, z) > r - 2 || high < 1) continue;
-				for (int y = Math.abs(i) > 3 ? 0 : high - 1; y < high; y++) {
-					p.set(x, y, z, WHITE);
-					p.add(x + 1, y, z, WHITE);
-				}
-			}
-		}
-		int around = Math.max(8, r / 3);
-		for (int i = 0; i < around; i++) {
-			int[] out = s.polar(Math.TAU * (i + 0.5) / around, r * 0.8);
-			boolean clear = s.toStart(out[0], out[1]) >= 4;
-			if (clear) s.box(out[0] - 1, 0, out[1] - 1, out[0] + 1, i % 2, out[1] + 1, WHITE);
-		}
-		// The wall, with every color there is on top.
-		s.ring(r, r + 1.5, (x, z, d) -> {
-			String color = RAINBOW[Math.floorMod((int) Math.floor((Math.atan2(z, x) + Math.PI) / Math.TAU * 32), 8)];
-			for (int y = -2; y < 5; y++) s.set(x, y, z, y == 4 ? color + "_glazed_terracotta" : y == 3 ? "gray_concrete" : "smooth_quartz");
-		});
-		s.fence(5);
-		// Whoever painted here before left their things around, as big as houses.
-		for (int i = 0; i < 8; i++) {
-			double a = Math.TAU * (i + 0.5) / 8, x = Math.cos(a) * (r + 9), z = Math.sin(a) * (r + 9);
-			String color = RAINBOW[i];
-			switch (i % 4) {
-				case 0, 2 -> tin(x, z, color, a);
-				case 1 -> brush(x, z, color, a);
-				default -> easel(x, z, a);
-			}
-		}
-		for (int x = -r; x <= r; x += 9) for (int z = -r; z <= r; z += 9) if (Math.hypot(x, z) < r) s.light(x, 7, z, 14);
-		clouds(r + 14, -22, "white_stained_glass");
-	}
-
-	/** A tin of paint that ran over on the side everyone sees. */
-	private void tin(double x, double z, String color, double a) {
-		tube(x, z, 4.8, 1.3, -6, 9, (px, y, pz) -> {
-			double seen = Math.cos(Math.atan2(pz - z, px - x) - a);
-			int drip = (int) Math.round(4 + 4 * s.noise(px, pz, 2, 67));
-			return y == 9 || y == -6 ? "iron_block" : seen < -0.3 && y > 8 - drip ? color + "_concrete" : y > 1 && y < 6 ? color + "_concrete" : "light_gray_concrete";
-		});
-		tower(x, z, 3.6, 3.6, 8, 8, (px, y, pz) -> color + "_concrete");
-		tower(x, z, 4.4, 4.4, -6, -6, (px, y, pz) -> "iron_block");
-		// The handle.
-		for (double t = 0; t <= Math.PI; t += 0.08) s.set((int) Math.round(x - Math.sin(a) * Math.cos(t) * 5), (int) Math.round(9 + Math.sin(t) * 6), (int) Math.round(z + Math.cos(a) * Math.cos(t) * 5), "iron_block");
-		// A puddle that drips into the sky.
-		s.around((int) Math.round(x), (int) Math.round(z), -1, 6.5, (px, pz, d) -> {
-			if (d > 4.6 + s.noise(px, pz, 2.4, 68) * 1.8) return;
-			s.set(px, -7, pz, color + "_concrete");
-			if (chance(0.2)) for (int k = 1; k < 2 + s.random.nextInt(5); k++) s.set(px, -7 - k, pz, color + "_concrete");
-		});
-	}
-
-	/** A brush that stands on its handle, with wet paint on its hair. */
-	private void brush(double x, double z, String color, double a) {
-		double lean = 0.16;
-		for (int y = -8; y < 19; y++) {
-			double w = y < 6 ? 1.1 + 0.5 * Math.sin((y + 8) / 14.0 * Math.PI) : y < 10 ? 2.1 : 2.3 - (y - 10) * 0.16, cx = x + Math.cos(a) * (y - 4) * lean, cz = z + Math.sin(a) * (y - 4) * lean;
-			int fy = y;
-			tower(cx, cz, w, w, y, y, (px, b, pz) -> fy < 6 ? "stripped_spruce_wood" : fy < 10 ? fy == 7 ? "gold_block" : "iron_block" : fy < 13 + s.noise(px, pz, 1.5, 69) * 1.5 ? "white_wool" : color + "_wool");
-		}
-	}
-
-	/** A canvas on three legs, with somebody's first picture on it. */
-	private void easel(double x, double z, double a) {
-		double dx = -Math.sin(a), dz = Math.cos(a), bx = Math.cos(a), bz = Math.sin(a);
-		for (int side : new int[] {-1, 1}) s.line(x + dx * side * 5, -8, z + dz * side * 5, x + dx * side * 1.5 + bx, 17, z + dz * side * 1.5 + bz, 0.6, "stripped_oak_wood");
-		s.line(x + bx * 6, -8, z + bz * 6, x + bx, 15, z + bz, 0.6, "stripped_oak_wood");
-		for (double w = -6.5; w <= 6.5; w += 0.45) for (int y = 0; y <= 11; y++) {
-			int px = (int) Math.round(x + dx * w - bx), pz = (int) Math.round(z + dz * w - bz);
-			boolean frame = Math.abs(w) > 5.9 || y == 0 || y == 11;
-			double sun = Math.hypot(w - 3, y - 8.5), hill = 3.4 + 1.6 * Math.sin(w * 0.7);
-			boolean house = Math.abs(w + 2) < 1.7 && y >= 3 && y <= 5, top = y > 5 && Math.abs(w + 2) < 8 - y;
-			s.set(px, y, pz, frame ? "stripped_dark_oak_wood" : sun < 1.6 ? "yellow_concrete" : top ? "red_concrete" : house ? Math.abs(w + 2) < 0.5 && y < 5 ? "brown_concrete" : "orange_concrete" : y < hill ? "lime_concrete" : Math.hypot((w + 3) / 1.8, y - 9.3) < 1 ? "smooth_quartz" : "light_blue_concrete");
-		}
-		for (double w = -7; w <= 7; w += 0.45) s.set((int) Math.round(x + dx * w - bx * 1.6), -1, (int) Math.round(z + dz * w - bz * 1.6), "stripped_oak_wood");
-	}
 
 	// Build battle
 

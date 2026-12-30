@@ -140,7 +140,7 @@ public class ModesTest implements FabricClientGameTest {
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
 		for (Twist twist : Twist.values()) {
 			// The newer ones are in ExtrasTest.
-			if (!List.of(Twist.MOON, Twist.SPEED, Twist.TINY, Twist.GIANT, Twist.KNOCKBACK, Twist.VAMPIRE, Twist.SWAP).contains(twist)) continue;
+			if (!List.of(Twist.MOON, Twist.SPEED, Twist.TINY, Twist.GIANT, Twist.VAMPIRE, Twist.SWAP).contains(twist)) continue;
 			Settings settings = withLoadouts(server);
 			settings.twists.add(twist);
 			settings.noCooldown = twist == Twist.SPEED;
@@ -225,7 +225,7 @@ public class ModesTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.goal = Settings.Goal.HILL;
 		settings.hillSeconds = 10;
-		settings.map = ArenaMap.LAVA_BRIDGES;
+		settings.map = ArenaMap.CASTLE;
 		settings.mapSize = Settings.MapSize.SMALL;
 		action(server, "start", settings);
 		waitFor(server, Phase.FIGHT, 1200);

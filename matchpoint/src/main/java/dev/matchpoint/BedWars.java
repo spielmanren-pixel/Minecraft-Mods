@@ -457,14 +457,19 @@ final class BedWars extends Play {
 			case OASIS -> ArenaMap.DESERT;
 			case FROST -> ArenaMap.FROZEN_LAKE;
 			case RUINS -> ArenaMap.JUNGLE;
-			case EMBER -> ArenaMap.LAVA_BRIDGES;
-			case ENDLESS -> ArenaMap.MOON;
+			case EMBER -> ArenaMap.ROOFTOPS;
+			case ENDLESS -> ArenaMap.GLASS_BRIDGE;
 			case CANDY -> ArenaMap.SKY_ISLANDS;
 			case PUMPKIN -> ArenaMap.HAUNTED_MANOR;
 			case NEON -> ArenaMap.ROOFTOPS;
 			case OWN -> ArenaMap.OWN;
 			default -> ArenaMap.CHERRY_GROVE;
 		};
+	}
+
+	/** The air of some islands, where it's not like any map's. */
+	String biome() {
+		return plan.theme == BedPlan.Theme.EMBER ? "crimson_forest" : plan.theme == BedPlan.Theme.ENDLESS ? "the_end" : null;
 	}
 
 	@Override

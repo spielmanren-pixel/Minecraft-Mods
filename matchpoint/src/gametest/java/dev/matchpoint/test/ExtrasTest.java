@@ -268,14 +268,13 @@ public class ExtrasTest implements FabricClientGameTest {
 	}
 
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
-		for (Twist twist : List.of(Twist.GLASS, Twist.GHOSTS, Twist.TNT_RAIN)) {
+		for (Twist twist : List.of(Twist.GHOSTS, Twist.TNT_RAIN)) {
 			Settings settings = withLoadouts(server);
 			settings.twists.add(twist);
 			settings.supplyMinutes = 1;
 			settings.supplyAnywhere = true;
 			fight(context, server, settings);
 			switch (twist) {
-				case GLASS -> server.runOnServer(s -> check(friend(s, "Friend1").getMaxHealth() == 2, "Glass hearts means one heart"));
 				case GHOSTS -> {
 					server.runOnServer(s -> friend(s, "Friend1").setShiftKeyDown(true));
 					context.waitTicks(6);

@@ -43,16 +43,11 @@ abstract class Play {
 	static Play of(Settings.Goal goal, Game game) {
 		return switch (goal) {
 			case ONE_SHOT -> new OneShot(game);
-			case ZONES -> new Zones(game);
 			case SMASH -> new Shoves.Smash(game);
 			case SUMO -> new Shoves.Sumo(game);
 			case SPLEEF -> new Floors.Spleef(game);
-			case CRUMBLE -> new Floors.Crumble(game);
-			case COLORS -> new Floors.Colors(game);
-			case PAINT -> new Paint(game);
 			case RISING -> new Rising(game);
 			case BUILD -> new Build(game);
-			case FREEZE -> new Freeze(game);
 			case DISGUISE -> new Disguise(game);
 			case MYSTERY -> new Mystery(game);
 			case BOSS -> new Boss(game);
@@ -60,11 +55,7 @@ abstract class Play {
 			case SKYWARS -> new SkyWars(game);
 			case BRIDGE -> new Bridges(game);
 			case SOCCER -> new Soccer(game);
-			case DODGEBALL -> new Dodge(game);
-			case BOATS -> new Boats(game);
-			case LASER -> new Lasers(game);
 			case ANVILS -> new Anvils(game);
-			case SIMON -> new Simon(game);
 			case GLASS -> new Glass(game);
 			default -> null;
 		};

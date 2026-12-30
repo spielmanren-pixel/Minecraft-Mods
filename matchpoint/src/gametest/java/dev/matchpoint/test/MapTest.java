@@ -59,8 +59,6 @@ public class MapTest implements FabricClientGameTest {
 					});
 					if (size == Settings.MapSize.MEDIUM) picture(context, world, map);
 					server.runOnServer(s -> {
-						if (map == ArenaMap.MOON) check(friend(s, "Friend1").getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY) < 0.04, "Everyone weighs less on the moon");
-						if (map == ArenaMap.SUNKEN_CITY) check(friend(s, "Friend1").hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING), "Nobody drowns in the sunken city");
 						BlockPos spot = dev.matchpoint.Peek.middle();
 						check(s.overworld().getBlockState(spot).getCollisionShape(s.overworld(), spot).isEmpty() && s.overworld().getBlockState(spot.below()).isSolid(), name + ": there's a place to stand in the middle, at " + spot);
 					});

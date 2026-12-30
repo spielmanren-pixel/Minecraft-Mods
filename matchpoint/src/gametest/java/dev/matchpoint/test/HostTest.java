@@ -62,12 +62,9 @@ public class HostTest implements FabricClientGameTest {
 			}
 			if (wanted("teamgoals")) {
 				flag(context, server);
-				kings(context, server);
 				siege(context, server);
 			}
 			if (wanted("sologoals")) {
-				gems(context, server);
-				assassins(context, server);
 				potato(context, server);
 			}
 			if (wanted("moretwists")) {
@@ -322,8 +319,8 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Goal: Last one standing");
 			check(one.shows("Most kills") && !one.shows("Spleef"), "Goals come in groups");
 			one.click("Take and hold");
-			one.click("Emerald rush");
-			check(one.asks("gemTarget"), "Choosing from a list works for friends");
+			one.click("Capture the flag");
+			check(one.asks("flagTarget"), "Choosing from a list works for friends");
 			one.visit("tab:" + play);
 			one.click("Choose twists");
 			one.click("Size");
@@ -343,7 +340,7 @@ public class HostTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		Settings now = context.computeOnClient(c -> Saving.settings());
-		check(now.healing == Settings.Healing.FULL && now.killItem == Settings.KillItem.PICKED && now.killItems.size() == 2 && now.goal == Settings.Goal.GEMS && now.twists.equals(Set.of(Twist.GIANT, Twist.VAMPIRE)), "What friends change shows up in the owner's panel");
+		check(now.healing == Settings.Healing.FULL && now.killItem == Settings.KillItem.PICKED && now.killItems.size() == 2 && now.goal == Settings.Goal.FLAG && now.twists.equals(Set.of(Twist.GIANT, Twist.VAMPIRE)), "What friends change shows up in the owner's panel");
 		check(now.friendsMenu && !now.askFirst && now.startersStop && now.loadout.equals("Knight"), "Nothing else changes, and friends can't give themselves more rights");
 
 		// The owner sees the same screens.
@@ -859,30 +856,6 @@ public class HostTest implements FabricClientGameTest {
 		reset(server);
 	}
 
-	private static void kings(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.goal = Settings.Goal.KINGS;
-		settings.kingHearts = 15;
-		settings.safeSeconds = 0;
-		fight(context, server, settings);
-		int team = 1 - Peek.team("Player0");
-		String king = EVERYONE.stream().filter(n -> Peek.team(n) == team && Peek.king(n)).findFirst().orElseThrow();
-		String mate = EVERYONE.stream().filter(n -> Peek.team(n) == team && !Peek.king(n)).findFirst().orElseThrow();
-		server.runOnServer(s -> check(friend(s, king).getMaxHealth() == 50, "The king has more health"));
-		context.takeScreenshot("kings");
-		slay(server, mate, "Player0");
-		respawn(server, context, mate);
-		server.runOnServer(s -> check(friend(s, mate).gameMode() == GameType.SURVIVAL, "You come back while your king lives"));
-		slay(server, king, "Player0");
-		context.waitTicks(3);
-		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT && !Peek.plays(king), "The rest of the team fights on without a king"));
-		slay(server, mate, "Player0");
-		waitFor(server, Phase.ENDED, 20);
-		context.waitTicks(5);
-		context.takeScreenshot("kings-won");
-		reset(server);
-	}
-
 	private static void siege(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = withLoadouts(server);
 		settings.goal = Settings.Goal.SIEGE;
@@ -919,67 +892,6 @@ public class HostTest implements FabricClientGameTest {
 		waitFor(server, Phase.ENDED, 60);
 		context.waitTicks(5);
 		context.takeScreenshot("siege-won");
-		reset(server);
-	}
-
-	private static void gems(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.goal = Settings.Goal.GEMS;
-		settings.gemTarget = 5;
-		settings.gemSeconds = 1;
-		settings.safeSeconds = 0;
-		fight(context, server, settings);
-		server.runOnServer(s -> friend(s, "Friend1").getInventory().add(new ItemStack(Items.EMERALD, 30)));
-		collect(server, 3);
-		context.takeScreenshot("gems");
-		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT, "Emeralds from somewhere else don't count"));
-		slay(server, "Friend1", "Friend2");
-		// The score is counted every 5 ticks.
-		context.waitTicks(8);
-		server.runOnServer(s -> check(lying(s).stream().mapToInt(e -> e.getItem().getCount()).sum() >= 3 && Peek.held("Friend1") == 0, "Whoever dies drops them"));
-		respawn(server, context, "Friend1");
-		collect(server, 5);
-		waitFor(server, Phase.ENDED, 20);
-		context.waitTicks(5);
-		context.takeScreenshot("gems-won");
-		reset(server);
-	}
-
-	private static List<ItemEntity> lying(MinecraftServer s) {
-		return new ArrayList<>(s.overworld().getEntities(EntityTypes.ITEM, e -> e.isAlive() && e.getItem().is(Items.EMERALD) && !e.getItem().getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, CustomData.EMPTY).isEmpty()));
-	}
-
-	/** Simulated friends don't walk over items by themselves. */
-	private static void collect(TestServerContext server, int count) {
-		until(server, s -> {
-			if (Matchpoint.game().phase() == Phase.ENDED) return true;
-			if (Peek.held("Friend1") < count) lying(s).stream().findFirst().ifPresent(e -> e.playerTouch(friend(s, "Friend1")));
-			return Peek.held("Friend1") >= count;
-		}, 600);
-	}
-
-	private static void assassins(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.goal = Settings.Goal.ASSASSINS;
-		settings.assassinTarget = 2;
-		settings.safeSeconds = 0;
-		fight(context, server, settings);
-		context.waitTicks(25);
-		context.takeScreenshot("assassins");
-		String target = server.computeOnServer(s -> Peek.target("Friend1"));
-		String wrong = List.of("Friend2", "Friend3").stream().filter(n -> !n.equals(target)).findFirst().orElseThrow();
-		slay(server, wrong, "Friend1");
-		respawn(server, context, wrong);
-		check(Peek.held("Friend1") == 0, "Killing the wrong one doesn't count");
-		for (int i = 1; i <= 2; i++) {
-			String next = server.computeOnServer(s -> Peek.target("Friend1"));
-			slay(server, next, "Friend1");
-			if (i == 2) break;
-			check(Peek.held("Friend1") == 1 && !Peek.target("Friend1").equals(next), "The right one does, and then you get another");
-			respawn(server, context, next);
-			context.waitTicks(5);
-		}
-		waitFor(server, Phase.ENDED, 20);
 		reset(server);
 	}
 
@@ -1040,27 +952,27 @@ public class HostTest implements FabricClientGameTest {
 		reset(server);
 
 		settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.TINY, Twist.GLASS, Twist.CLIMB));
+		settings.twists.addAll(List.of(Twist.TINY, Twist.GHOSTS, Twist.CLIMB));
 		settings.randomTwists = 3;
 		fight(context, server, settings);
 		List<Twist> on = server.computeOnServer(s -> Peek.twists());
 		check(on.size() == 6 && on.containsAll(settings.twists) && !on.contains(Twist.GIANT), "Surprise twists come on top " + on);
 		server.runOnServer(s -> {
-			check(friend(s, "Friend1").getScale() < 1 && friend(s, "Friend1").getMaxHealth() == 2, "Tiny, with one heart");
+			check(friend(s, "Friend1").getScale() < 1, "Tiny");
 		});
 		reset(server);
 	}
 
 	private static void falling(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.TNT_RAIN, Twist.METEORS));
+		settings.twists.addAll(List.of(Twist.TNT_RAIN));
 		for (Twist twist : settings.twists) settings.twistPower.put(twist, 1);
 		settings.lives = 50;
 		fight(context, server, settings);
 		until(server, s -> !s.overworld().getEntities(EntityTypes.TNT, e -> true).isEmpty(), 60);
 		context.waitTicks(20);
 		context.takeScreenshot("falling-things");
-		check(true, "TNT and burning rocks come down");
+		check(true, "TNT comes down");
 		context.waitTicks(60);
 		reset(server);
 	}

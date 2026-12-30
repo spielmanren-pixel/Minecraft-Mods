@@ -301,27 +301,6 @@ public class FiveTest implements FabricClientGameTest {
 		action(server, "stop", null);
 		reset(server);
 
-		settings = fight();
-		settings.lives = 30;
-		settings.starterGear = Settings.StarterGear.NONE;
-		settings.twists.addAll(List.of(Twist.POTATO));
-		settings.twistPower.put(Twist.POTATO, 8);
-		start(context, server, settings);
-		until(server, s -> s.getPlayerList().getPlayers().stream().anyMatch(p -> p.hasEffect(MobEffects.GLOWING)), 200);
-		// Nobody can give it right back.
-		context.waitTicks(14);
-		server.runOnServer(s -> {
-			ServerPlayer has = s.getPlayerList().getPlayers().stream().filter(p -> p.hasEffect(MobEffects.GLOWING)).findFirst().orElseThrow();
-			ServerPlayer next = s.getPlayerList().getPlayers().stream().filter(p -> p != has).findFirst().orElseThrow();
-			has.removeAllEffects();
-			hit(has, next, 1);
-			check(Peek.potato().equals(next.getPlainTextName()), "A hit passes the bomb on: " + Peek.potato());
-		});
-		until(server, s -> Peek.potato().isEmpty(), 200);
-		check(true, "And it goes off");
-		action(server, "stop", null);
-		reset(server);
-
 		// Up a wall, for real, with the keys of a real player.
 		settings = fight();
 		settings.lives = 30;

@@ -1833,7 +1833,7 @@ public class Game {
 		bar.setName(Mark.bar("Building the map", ""));
 		builder = new MapBuilder(arenaLevel(), center, new Blueprints.Key(settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, own), play instanceof BedWars war ? war.plan : null, plans);
 		flown = false;
-		air.begin(arenaLevel(), builder.center, mapRadius(), look());
+		air.begin(arenaLevel(), builder.center, mapRadius(), look(), play instanceof BedWars war ? war.biome() : null);
 		still(true);
 		setPhase(Phase.BUILDING);
 		tellVote();
@@ -2066,7 +2066,7 @@ public class Game {
 			prepareFighter(c, player);
 			// Anyone who starts with more or fewer hearts than the rest hears it, so it's no surprise mid-fight.
 			int hearts = startingHearts(c);
-			int usual = Math.max(1, twists.startingHearts(settings.hearts));
+			int usual = Math.max(1, settings.hearts);
 			if (hearts != usual && c.help == 0) player.sendSystemMessage(Component.literal("You start with " + hearts + (hearts == 1 ? " heart" : " hearts") + " this round. The others have " + usual + ".").withStyle(ChatFormatting.LIGHT_PURPLE));
 			if (c.help > 0) player.sendSystemMessage(Component.literal("You're behind, so you get " + switch (settings.underdogHelp) {
 				case HEARTS -> c.help + (c.help == 1 ? " extra heart" : " extra hearts");
@@ -2107,7 +2107,6 @@ public class Game {
 		twists.prepare(c, player);
 		perks.prepare(c, player);
 		heroes.prepare(c, player);
-		MapRules.apply(player, settings.map);
 		applyRole(c, player);
 		c.health = player.getMaxHealth();
 		PlayerBackup.heal(player);
@@ -2128,7 +2127,7 @@ public class Game {
 	}
 
 	private int startingHearts(Contestant c) {
-		int hearts = twists.startingHearts(settings.hearts + (settings.useHandicaps ? settings.handicaps.getOrDefault(c.id.toString(), 0) : 0));
+		int hearts = settings.hearts + (settings.useHandicaps ? settings.handicaps.getOrDefault(c.id.toString(), 0) : 0);
 		return Math.max(1, hearts) + (settings.underdogHelp == Settings.Underdog.HEARTS ? c.help : 0);
 	}
 
@@ -2206,9 +2205,6 @@ public class Game {
 			case MOST_KILLS -> settings.killTarget > 0 ? "First to " + settings.killTarget + (settings.killTarget == 1 ? " kill wins" : " kills wins") : "Most kills in " + settings.fightMinutes + " min wins";
 			case HILL -> "Hold the ring for " + Settings.duration(settings.hillSeconds);
 			case FLAG -> "Capture " + settings.flagTarget + (settings.flagTarget == 1 ? " flag" : " flags");
-			case KINGS -> "Protect your king";
-			case GEMS -> "Collect " + settings.gemTarget + " emeralds";
-			case ASSASSINS -> "Find your target";
 			case HOT_POTATO -> "Don't hold the potato when it explodes";
 			case SIEGE -> "Survive " + settings.siegeWaves + (settings.siegeWaves == 1 ? " wave" : " waves");
 			case JUGGERNAUT -> "Kill the juggernaut to take over";
@@ -2411,7 +2407,7 @@ public class Game {
 				case JUGGERNAUT -> leaderText("Kill the juggernaut");
 				case ARMS_RACE -> contestants.values().stream().max(Comparator.comparingInt(c -> c.level)).filter(c -> c.level > 0)
 					.map(c -> c.name + " leads: weapon " + (c.level + 1) + " of " + ladder.size()).orElse("Get a kill for your next weapon");
-				case FLAG, KINGS, GEMS, ASSASSINS, HOT_POTATO, SIEGE -> goals.barText();
+				case FLAG, HOT_POTATO, SIEGE -> goals.barText();
 				case INFECTION -> {
 					long survivors = contestants.values().stream().filter(c -> c.lives > 0 && c.camp == Camp.SURVIVORS).count();
 					yield survivors + (survivors == 1 ? " survivor left" : " survivors left");
@@ -2584,7 +2580,6 @@ public class Game {
 			ServerPlayer nearest = null;
 			for (Contestant o : fighters()) {
 				ServerPlayer enemy = player(o);
-				if (settings.goal == Settings.Goal.ASSASSINS && !o.id.equals(c.target)) continue;
 				if (!side(o).equals(side(c)) && enemy.level() == p.level() && (nearest == null || enemy.distanceToSqr(p) < nearest.distanceToSqr(p))) nearest = enemy;
 			}
 			LodestoneTracker target = new LodestoneTracker(Optional.ofNullable(nearest).map(n -> GlobalPos.of(n.level().dimension(), n.blockPosition())), false);
@@ -2603,7 +2598,7 @@ public class Game {
 	/** Changes that come with being the juggernaut or infected. */
 	void applyRole(Contestant c, ServerPlayer player) {
 		boolean big = c.id.equals(juggernaut);
-		setModifier(player, Attributes.MAX_HEALTH, ROLE, big ? settings.juggernautHearts * 2 : c.king ? settings.kingHearts * 2 : 0, AttributeModifier.Operation.ADD_VALUE);
+		setModifier(player, Attributes.MAX_HEALTH, ROLE, big ? settings.juggernautHearts * 2 : 0, AttributeModifier.Operation.ADD_VALUE);
 		setModifier(player, Attributes.ATTACK_DAMAGE, ROLE, big ? settings.juggernautDamage / 100.0 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		setModifier(player, Attributes.SCALE, ROLE, big ? settings.juggernautSize / 100.0 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		setModifier(player, Attributes.MOVEMENT_SPEED, ROLE, c.camp == Camp.INFECTED ? settings.infectedSpeed / 100.0 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
@@ -2968,7 +2963,6 @@ public class Game {
 		} else {
 			if (settings.livesEach() > 1 && phase != Phase.GATHER) value.append(Component.literal(c.lives + "\u2764 ").withStyle(ChatFormatting.RED));
 			if (settings.goal == Settings.Goal.ARMS_RACE && phase == Phase.FIGHT) value.append(Component.literal(Math.min(c.level + 1, ladder.size()) + "/" + ladder.size() + " ").withStyle(ChatFormatting.GREEN));
-			if (c.king) value.append(Component.literal("\u265A ").withStyle(ChatFormatting.GOLD));
 			if (c.streak >= 3 && settings.boardStreaks) value.append(Component.literal(c.streak + "\u26A1 ").withStyle(ChatFormatting.GOLD));
 		}
 		if (play != null && phase == Phase.FIGHT && !play.mark(c).isEmpty()) value.append(Component.literal(play.mark(c) + " ").withStyle(ChatFormatting.GREEN));
@@ -2999,7 +2993,7 @@ public class Game {
 	}
 
 	private String goalMark() {
-		return settings.goal.timed() ? "s " : settings.goal == Settings.Goal.FLAG ? "\u2691 " : settings.goal == Settings.Goal.GEMS ? "\u25C6 " : "\u25CE ";
+		return settings.goal.timed() ? "s " : settings.goal == Settings.Goal.FLAG ? "\u2691 " : "\u25CE ";
 	}
 
 	/**
@@ -3152,9 +3146,6 @@ public class Game {
 			case ARMS_RACE -> c.level + " of " + ladder.size() + " weapons, ";
 			case INFECTION -> c.infectedAt < 0 ? "survived, " : c.infectedAt == 0 ? "started infected, " : "lasted " + clockText(c.infectedAt) + ", ";
 			case FLAG -> held.getOrDefault(side(c), 0) + (held.getOrDefault(side(c), 0) == 1 ? " flag, " : " flags, ");
-			case GEMS -> held.getOrDefault(side(c), 0) + (held.getOrDefault(side(c), 0) == 1 ? " emerald, " : " emeralds, ");
-			case ASSASSINS -> held.getOrDefault(side(c), 0) + (held.getOrDefault(side(c), 0) == 1 ? " target, " : " targets, ");
-			case KINGS -> c.king ? "king, " : "";
 			default -> play == null || play.score(c).isEmpty() ? "" : play.score(c) + ", ";
 		};
 	}
@@ -3770,14 +3761,13 @@ public class Game {
 
 	/** Whether this death isn't the end for them. */
 	private boolean comesBack(Contestant c) {
-		if (settings.goal == Settings.Goal.KINGS) return !c.king && goals.kingAlive(c);
 		if (play != null && play.comesBack(c) != null) return play.comesBack(c);
 		return settings.endless() || c.lives > 1;
 	}
 
 	/** Going down doesn't cost them a life. */
 	private boolean freeDeath(Contestant c) {
-		return settings.endless() || (settings.goal == Settings.Goal.KINGS || play != null && play.comesBack(c) != null) && comesBack(c);
+		return settings.endless() || play != null && play.comesBack(c) != null && comesBack(c);
 	}
 
 	/** Monsters count as kills when they are what the round is about. */
@@ -3958,7 +3948,6 @@ public class Game {
 			if (!again && settings.teams == 0 && c.camp == null && contestants.size() >= 3 && left >= 1 && lastOneWins())
 				flash(player, Component.literal("You came " + ordinal((int) left + 1) + " of " + contestants.size()).withStyle(ChatFormatting.GOLD));
 			offerWatching(player);
-			if (c.king) broadcast(Component.literal("The king of the " + teamNames.of(c.team) + " is dead! They can't respawn any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 			if (settings.bigMoments && !again && !pit.running()) bigMoment(c);
 		}
 		if (player.getKillCredit() instanceof ServerPlayer killer && (play == null || !play.plain() || c.lives <= 0)) killCam.died(player, killer);
@@ -4668,7 +4657,6 @@ public class Game {
 		});
 		countDamage(c, victim.health);
 		twists.onDamage(killer, null, victim.health);
-		goals.onKill(c, victim);
 		if (play != null) play.onKill(c, victim);
 		events.onKill(c, victim);
 		if (settings.goal == Settings.Goal.MOST_KILLS && settings.killTarget > 0
@@ -6032,7 +6020,6 @@ public class Game {
 		Twists.clear(player);
 		Perks.clear(player);
 		Heroes.clear(player);
-		MapRules.clear(player);
 		Goals.clearModifiers(player);
 		if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
 	}

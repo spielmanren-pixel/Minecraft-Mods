@@ -35,12 +35,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** The goals with moving parts of their own: flags, kings, emeralds, assassins, the hot potato, and monsters. */
+/** The goals with moving parts of their own: flags, the hot potato, and monsters. */
 class Goals {
 	private static final Identifier CARRY = Matchpoint.id("carry");
 	private static final int HELMET = 39;
-	/** More emeralds than this don't lie around at once. */
-	private static final int MOST_GEMS = 30;
 	private static final List<DyeColor> BANNERS = List.of(DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.CYAN, DyeColor.PINK, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.GRAY, DyeColor.PURPLE);
 
 	private static final class Flag {
@@ -61,7 +59,6 @@ class Goals {
 
 	private final Game game;
 	private final List<Flag> flags = new ArrayList<>();
-	private final List<ItemEntity> gems = new ArrayList<>();
 	private UUID potato;
 	private UUID potatoFrom;
 	private int potatoSince;
@@ -90,7 +87,6 @@ class Goals {
 
 	void begin() {
 		flags.clear();
-		gems.clear();
 		monsters.clear();
 		potato = null;
 		wave = 0;
@@ -106,19 +102,6 @@ class Goals {
 				}
 				flags.forEach(this::plant);
 			}
-			case KINGS -> {
-				for (int team = 0; team < settings().teamCount(); team++) {
-					int t = team;
-					List<Contestant> mates = new ArrayList<>(game.contestants.values().stream().filter(c -> c.team == t && game.player(c) != null).toList());
-					if (mates.isEmpty()) continue;
-					Contestant king = mates.get(game.random().nextInt(mates.size()));
-					king.king = true;
-					ServerPlayer player = game.player(king);
-					game.applyRole(king, player);
-					player.setHealth(player.getMaxHealth());
-					game.broadcast(Component.literal(king.name + " is king of the " + game.teamNames.of(t) + "!").withStyle(Game.TEAM_CHAT.get(t)));
-				}
-			}
 			case SIEGE -> nextWave = Math.max(60, settings().graceSeconds * 20);
 			default -> {
 			}
@@ -128,25 +111,6 @@ class Goals {
 	void tick() {
 		switch (settings().goal) {
 			case FLAG -> tickFlags();
-			case KINGS -> {
-				if (settings().kingOutline && game.clock % 20 == 0) game.eachFighter((c, p) -> {
-					if (c.king) outline(p);
-				});
-				// Everyone on a team knows how their king is doing and where they are.
-				if (game.clock % 20 == 10) game.eachFighter((c, p) -> {
-					if (c.king) {
-						game.steady(p, Component.literal("You're the king. Stay alive!").withStyle(Game.TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
-						return;
-					}
-					for (Contestant k : game.contestants.values()) {
-						ServerPlayer kp = game.player(k);
-						if (!k.king || k.team != c.team || k.lives <= 0 || kp == null || kp.level() != p.level()) continue;
-						game.steady(p, Component.literal("Your king " + k.name + ": \u2764 " + Math.round(kp.getHealth()) / 2.0 + ", " + Math.round(kp.distanceTo(p)) + " blocks " + Game.direction(p.position(), kp.position())).withStyle(Game.TEAM_CHAT.get(c.team)));
-					}
-				});
-			}
-			case GEMS -> tickGems();
-			case ASSASSINS -> tickAssassins();
 			case HOT_POTATO -> tickPotato();
 			case SIEGE -> tickSiege();
 			default -> {
@@ -384,25 +348,8 @@ class Goals {
 				b.run(b.foe().position());
 				return true;
 			}
-			case KINGS -> {
-				return king(b);
-			}
 			case FLAG -> {
 				return flag(b);
-			}
-			case GEMS -> {
-				ItemEntity near = gems.stream().filter(i -> i.isAlive() && i.level() == b.me.level()).min(java.util.Comparator.comparingDouble(b::far)).orElse(null);
-				if (near == null || b.foe() != null && b.far(b.foe()) < Math.min(6, b.far(near))) return false;
-				b.go(near.position(), 0.4);
-				b.swat();
-				return true;
-			}
-			case ASSASSINS -> {
-				Contestant t = contestant(b.c.target);
-				ServerPlayer p = t == null ? null : game.player(t);
-				if (p == null || !b.fair(p) || b.foe() != null && b.foe() != p && b.far(b.foe()) < 3.5 && b.me.hurtTime > 0) return false;
-				b.fight(p);
-				return true;
 			}
 			case HOT_POTATO -> {
 				ServerPlayer hot = potato == null ? null : contestant(potato) == null ? null : game.player(contestant(potato));
@@ -436,37 +383,6 @@ class Goals {
 		if (b.shoot(b.foe())) return true;
 		if (b.mend()) return true;
 		b.wander();
-		return true;
-	}
-
-	/** The king keeps out of trouble. The others look after theirs first, and then go for somebody else's. */
-	private boolean king(Brain b) {
-		if (b.c.king) {
-			if (b.foe() != null && b.far(b.foe()) < 9 && b.health() < 0.6f && b.level > 0) {
-				b.run(b.foe().position());
-				return true;
-			}
-			if (b.foe() != null && b.far(b.foe()) < 7) return false;
-			if (b.c.spot != null) b.guard(b.c.spot, 5);
-			return b.c.spot != null;
-		}
-		ServerPlayer mine = null, theirs = null;
-		for (Contestant o : game.contestants.values()) {
-			ServerPlayer p = o.king && o.lives > 0 ? game.player(o) : null;
-			if (p == null) continue;
-			if (o.team == b.c.team) mine = p;
-			else if (b.fair(p) && (theirs == null || b.far(p) < b.far(theirs))) theirs = p;
-		}
-		if (mine != null) {
-			ServerPlayer king = mine;
-			ServerPlayer danger = game.fighters().stream().map(game::player).filter(p -> b.fair(p) && p.distanceTo(king) < 9).min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(king))).orElse(null);
-			if (danger != null && b.far(danger) < 30) {
-				b.fight(danger);
-				return true;
-			}
-		}
-		if (theirs == null || b.foe() != null && b.far(b.foe()) < 5) return false;
-		b.fight(theirs);
 		return true;
 	}
 
@@ -511,107 +427,6 @@ class Goals {
 
 	private static Vec3 at(Flag f) {
 		return f.fallen != null ? f.fallen : Vec3.atBottomCenterOf(f.home);
-	}
-
-	// Kings
-
-	boolean kingAlive(Contestant c) {
-		return game.contestants.values().stream().anyMatch(o -> o.king && o.lives > 0 && o.team == c.team);
-	}
-
-	// Emeralds
-
-	private ItemStack gem(int count) {
-		ItemStack gem = mark(new ItemStack(Items.EMERALD, count), "gem");
-		gem.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
-		return gem;
-	}
-
-	private void dropGems(Vec3 at, int count) {
-		ServerLevel level = game.arenaLevel();
-		RandomSource random = game.random();
-		while (count > 0) {
-			int some = Math.min(count, 5);
-			count -= some;
-			ItemEntity item = new ItemEntity(level, at.x, at.y + 0.5, at.z, gem(some), random.nextDouble() * 0.3 - 0.15, 0.25, random.nextDouble() * 0.3 - 0.15);
-			item.setUnlimitedLifetime();
-			item.setGlowingTag(true);
-			item.setDefaultPickUpDelay();
-			level.addFreshEntity(item);
-			gems.add(item);
-		}
-	}
-
-	private void tickGems() {
-		if (game.clock % (settings().gemSeconds * 20) == 1) {
-			gems.removeIf(item -> !item.isAlive());
-			if (gems.size() < MOST_GEMS) dropGems(Vec3.atBottomCenterOf(game.supplySpot(game.arenaLevel())), 1);
-		}
-		if (game.clock % 5 != 0) return;
-		// Fell out of the world: lost ones come back as new ones.
-		if (game.starts != null) gems.stream().filter(item -> item.isAlive() && item.getY() < game.center.getY() - game.deathDepth).toList().forEach(ItemEntity::discard);
-		java.util.Map<Object, Integer> now = new java.util.HashMap<>();
-		game.eachFighter((c, p) -> {
-			int count = 0;
-			for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (marked(p.getInventory().getItem(i), "gem")) count += p.getInventory().getItem(i).getCount();
-			if (marked(p.containerMenu.getCarried(), "gem")) count += p.containerMenu.getCarried().getCount();
-			now.merge(c.side(), count, Integer::sum);
-			// What you carry, and where the nearest loose emerald is.
-			if (game.clock % 20 == 0) {
-				ItemEntity nearest = null;
-				for (ItemEntity item : gems) if (item.isAlive() && item.level() == p.level() && (nearest == null || item.distanceToSqr(p) < nearest.distanceToSqr(p))) nearest = item;
-				game.steady(p, Component.literal("You carry " + count + (count == 1 ? " emerald" : " emeralds")).withStyle(ChatFormatting.GREEN)
-					.append(Component.literal(nearest == null ? "" : ", nearest " + Math.round(nearest.distanceTo(p)) + " blocks " + Game.direction(p.position(), nearest.position())).withStyle(ChatFormatting.GRAY)));
-			}
-		});
-		if (!now.equals(game.held)) {
-			game.held.clear();
-			game.held.putAll(now);
-			game.showBoard();
-		}
-		now.entrySet().stream().filter(e -> e.getValue() >= settings().gemTarget).max(java.util.Map.Entry.comparingByValue()).ifPresent(e -> game.finish(Optional.of(e.getKey())));
-	}
-
-	// Assassins
-
-	private void tickAssassins() {
-		if (game.clock % 20 != 0) return;
-		for (Contestant c : game.fighters()) {
-			Contestant target = contestant(c.target);
-			if (target == null || target.lives <= 0 || game.player(target) == null) {
-				target = newTarget(c);
-				if (target == null) continue;
-			}
-			ServerPlayer player = game.player(c);
-			boolean near = target.in() && game.player(target).level() == player.level();
-			// Whoever hunts you, close by, is worth knowing about too.
-			boolean hunted = game.fighters().stream().anyMatch(h -> c.id.equals(h.target) && game.player(h) != null && game.player(h).level() == player.level() && game.player(h).distanceTo(player) < 20);
-			game.steady(player, Component.literal("Your target: ").withStyle(ChatFormatting.GRAY).append(Component.literal(target.name).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
-				.append(Component.literal(near ? "  " + Math.round(player.distanceTo(game.player(target))) + " blocks " + Game.direction(player.position(), game.player(target).position()) : "").withStyle(ChatFormatting.GRAY))
-				.append(Component.literal(hunted ? ", your hunter is close!" : "").withStyle(ChatFormatting.GOLD)));
-		}
-	}
-
-	private Contestant newTarget(Contestant c) {
-		List<Contestant> choices = new ArrayList<>(game.contestants.values().stream().filter(o -> o.lives > 0 && o.against(c) && game.player(o) != null).toList());
-		if (choices.size() > 1) choices.removeIf(o -> o.id.equals(c.target));
-		if (choices.isEmpty()) return null;
-		Contestant target = choices.get(game.random().nextInt(choices.size()));
-		c.target = target.id;
-		game.player(c).sendSystemMessage(Component.literal("Your target is " + target.name).withStyle(ChatFormatting.RED));
-		return target;
-	}
-
-	/** Whether that was the right one. */
-	void onKill(Contestant killer, Contestant victim) {
-		if (settings().goal != Settings.Goal.ASSASSINS) return;
-		if (victim.id.equals(killer.target)) {
-			game.broadcast(Component.literal(killer.name + " killed their target!").withStyle(ChatFormatting.GOLD));
-			newTarget(killer);
-			game.score(killer, 1);
-		} else if (game.player(killer) != null) {
-			game.player(killer).sendSystemMessage(Component.literal("That wasn't your target.").withStyle(ChatFormatting.GRAY));
-		}
 	}
 
 	// Hot potato
@@ -803,9 +618,6 @@ class Goals {
 	String barText() {
 		return switch (settings().goal) {
 			case FLAG -> game.leaderText("Bring the other flag home");
-			case KINGS -> settings().teamCount() > 2 ? "Kill the other kings" : "Kill the other king";
-			case GEMS -> game.leaderText("Collect emeralds");
-			case ASSASSINS -> game.leaderText("Find your target");
 			case HOT_POTATO -> {
 				Contestant holder = contestant(potato);
 				yield holder == null ? "Hot potato" : holder.name + " has the potato: " + Math.max(0, (fuse + 19) / 20);
@@ -823,11 +635,6 @@ class Goals {
 	/** Called while the player still has their items. */
 	void beforeDeath(Contestant c, ServerPlayer player) {
 		dropFlag(c, player);
-		int count = take(player, "gem");
-		if (count > 0) {
-			boolean lost = game.starts != null && player.getY() < game.center.getY() - 8 || player.getY() < player.level().getMinY();
-			dropGems(lost ? Vec3.atBottomCenterOf(game.supplySpot(game.arenaLevel())) : player.position(), count);
-		}
 		take(player, "potato");
 	}
 
@@ -835,10 +642,8 @@ class Goals {
 	void end() {
 		for (Flag flag : flags) if (flag.carrier != null || flag.fallen != null) giveBack(flag);
 		game.eachContestant((c, p) -> {
-			for (String mark : List.of("gem", "flag", "potato", "tool", "gold")) take(p, mark);
+			for (String mark : List.of("flag", "potato", "tool", "gold")) take(p, mark);
 		});
-		gems.stream().filter(ItemEntity::isAlive).forEach(ItemEntity::discard);
-		gems.clear();
 		flags.clear();
 		monsters.clear();
 		guests.clear();

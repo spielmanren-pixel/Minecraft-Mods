@@ -65,8 +65,6 @@ public final class Events {
 
 	static {
 		event("meteors", "Meteor shower", "Burning rocks fall. Get off the marked ground!", false, null, e -> e.meteors(5));
-		event("supplies", "Supply drop", "A chest full of loot lands on the map.", false, g -> g.settings.usesItems(), e -> e.game.dropSupplies());
-		event("monsters", "Monsters", "A group of monsters attacks.", false, g -> !g.settings.goal.together() && g.settings.difficulty != Settings.Difficulty.PEACEFUL, e -> e.game.waveNow());
 		event("creepers", "Creepers", "Everyone gets a creeper.", false, g -> g.settings.difficulty != Settings.Difficulty.PEACEFUL, e -> e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CREEPER, p, 5)));
 		event("swap", "Swap places", "Everyone swaps places.", true, g -> g.fighters().size() > 1, e -> e.game.swapNow());
 		event("wanted", "Wanted", "Whoever is winning glows. Kill them for 3 golden apples.", false, g -> g.settings.usesItems() && g.fighters().size() > 2, Events::wanted);
@@ -81,10 +79,8 @@ public final class Events {
 			Play.push(p, way.x * 1.6, 0.8, way.z * 1.6);
 		}));
 
-
 		twist(Twist.MOON, 30, true);
 		twist(Twist.SPEED, 25, true);
-		twist(Twist.KNOCKBACK, 25, true);
 		twist(Twist.TNT_RAIN, 16, false);
 
 		// Every map has something of its own up its sleeve.

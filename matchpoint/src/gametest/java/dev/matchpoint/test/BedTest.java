@@ -343,9 +343,9 @@ public class BedTest implements FabricClientGameTest {
 			check(p.getHealth() < p.getMaxHealth(), "The fourth one does");
 			// Wool in a row
 			List<BlockPos> row = new java.util.ArrayList<>();
-			for (int i = 0; i < 6; i++) row.add(bed.above(4).east(i));
+			for (int i = 0; i < 6; i++) row.add(bed.above(9).east(i));
 			for (BlockPos pos : row) p.level().setBlockAndUpdate(pos, wool(p));
-			go(p, bed.above(5));
+			go(p, bed.above(10));
 			use(p, "bridge_zapper");
 			check(row.stream().allMatch(pos -> p.level().getBlockState(pos).isAir()), "All of the wool goes at once");
 			// Anything a player placed

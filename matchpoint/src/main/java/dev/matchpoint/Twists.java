@@ -82,13 +82,10 @@ class Twists {
 		return Component.literal(before + twist.label + ". ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(twist.description).withStyle(ChatFormatting.GRAY));
 	}
 
-	/** Ones that only make sense from the start. */
-	private static final Set<Twist> FROM_THE_START = Set.of(Twist.GLASS);
-
 	/** Adds a random one in the middle of the fight. Null when there's nothing left to add. */
 	Twist surprise() {
 		List<Twist> choices = new ArrayList<>(List.of(Twist.values()));
-		choices.removeIf(t -> active.contains(t) || FROM_THE_START.contains(t) || t.opposite() != null && active.contains(t.opposite()) || t == Twist.TNT_RAIN && !game.settings.tntExplodes);
+		choices.removeIf(t -> active.contains(t) || t.opposite() != null && active.contains(t.opposite()) || t == Twist.TNT_RAIN && !game.settings.tntExplodes);
 		if (choices.isEmpty()) return null;
 		Twist twist = choices.get(game.random().nextInt(choices.size()));
 		active.add(twist);
@@ -137,10 +134,6 @@ class Twists {
 		return active.size() <= 2 ? String.join(" + ", active.stream().map(t -> t.label).toList()) + "!" : active.size() + " twists!";
 	}
 
-	int startingHearts(int normal) {
-		return on(Twist.GLASS) ? power(Twist.GLASS) : normal;
-	}
-
 	// Changes to players
 
 	/** Every twist has its own name for its changes, so several can touch the same thing. */
@@ -156,8 +149,6 @@ class Twists {
 		bangs.clear();
 		stoodAt.clear();
 		redAt = -1;
-		potato = null;
-		potatoAt = -1;
 	}
 
 	/** How someone's sneak key and dash are doing. */
@@ -180,9 +171,6 @@ class Twists {
 	}
 
 	private final List<Bang> bangs = new ArrayList<>();
-	/** Who has the bomb, and when it goes off. Without one, when the next one comes. */
-	private java.util.UUID potato;
-	private int potatoAt = -1, passedAt;
 	/** When the light turned red, or -1. */
 	private int redAt = -1;
 
@@ -227,7 +215,6 @@ class Twists {
 	private void extras(ServerPlayer attacker, ServerPlayer victim, float amount, double far) {
 		Contestant by = game.contestants.get(attacker.getUUID()), c = game.contestants.get(victim.getUUID());
 		if (by == null || c == null) return;
-		if (on(Twist.POTATO) && attacker.getUUID().equals(potato) && game.clock - passedAt > 10) carry(victim, attacker);
 		if (on(Twist.SWITCHEROO) && far > 6 && victim.isAlive() && attacker.isAlive()) {
 			Vec3 there = victim.position();
 			victim.stopRiding();
@@ -239,59 +226,6 @@ class Twists {
 				Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1.2f);
 			}
 		}
-	}
-
-	private void carry(ServerPlayer to, ServerPlayer from) {
-		potato = to.getUUID();
-		passedAt = game.clock;
-		game.flash(to, Component.literal("You have the bomb! Hit someone").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
-		Game.soundFor(to, SoundEvents.TNT_PRIMED, 1.4f);
-		if (from != null) game.flash(from, Component.literal("You passed the bomb to " + to.getPlainTextName()).withStyle(ChatFormatting.GREEN));
-	}
-
-	/** For the tests. */
-	String potato() {
-		ServerPlayer p = potato == null ? null : game.server.getPlayerList().getPlayer(potato);
-		return p == null ? "" : p.getPlainTextName();
-	}
-
-	private void tickPotato() {
-		if (!on(Twist.POTATO)) {
-			potato = null;
-			potatoAt = -1;
-			return;
-		}
-		ServerPlayer p = potato == null ? null : game.server.getPlayerList().getPlayer(potato);
-		boolean holds = p != null && p.isAlive() && game.fighters().stream().anyMatch(c -> c.id.equals(potato));
-		if (!holds) {
-			if (potato != null || potatoAt < 0) {
-				potato = null;
-				potatoAt = game.clock + 100;
-			}
-			if (game.clock < potatoAt || game.fighters().size() < 2 || game.clock < game.settings.graceSeconds * 20) return;
-			ServerPlayer first = game.player(game.fighters().get(game.random().nextInt(game.fighters().size())));
-			if (first == null) return;
-			potatoAt = game.clock + power(Twist.POTATO) * 20;
-			carry(first, null);
-			game.broadcast(Component.literal(first.getPlainTextName() + " has the bomb!").withStyle(ChatFormatting.RED));
-			return;
-		}
-		int left = potatoAt - game.clock;
-		if (left > 0) {
-			p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 10, 0, false, false));
-			if (left % 2 == 0) Flair.send(p.level(), net.minecraft.core.particles.ParticleTypes.SMOKE, p.position().add(0, p.getBbHeight() + 0.3, 0), 3, 0.1, 0.1, 0.01);
-			// It ticks faster and faster.
-			if (left % (left > 100 ? 20 : left > 40 ? 10 : 4) == 0) {
-				p.level().playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1, left > 40 ? 1 : 1.6f);
-				game.steady(p, Hud.Line.CROWD, Component.literal("You have the bomb! " + (left + 19) / 20 + "s").withStyle(ChatFormatting.RED));
-			}
-			return;
-		}
-		potato = null;
-		potatoAt = game.clock + 160;
-		p.level().explode(p, p.getX(), p.getY() + 0.5, p.getZ(), 2.2f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
-		Play.exposed(p);
-		p.hurtServer(p.level(), p.damageSources().explosion(null, null), 18);
 	}
 
 	// What keeps happening
@@ -306,9 +240,7 @@ class Twists {
 		tickMoves();
 		if (active.isEmpty()) return;
 		RandomSource random = game.random();
-		tickPotato();
 		if (on(Twist.CLIMB)) game.eachFighter((c, p) -> Play.climb(p));
-		if (due(Twist.METEORS)) game.events.meteors(1);
 		if (on(Twist.BLOCKS)) {
 			// The first one comes right away, so nobody has to wait for the fun.
 			if (due(Twist.BLOCKS) || game.clock == 60) game.lucky.hand();

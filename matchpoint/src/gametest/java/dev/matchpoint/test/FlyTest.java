@@ -106,7 +106,7 @@ public class FlyTest implements FabricClientGameTest {
 
 	/** Stopping in the middle of it gives everyone their eyes back. */
 	private static void stopped(ClientGameTestContext context, TestServerContext server) {
-		action(server, "start", settings(ArenaMap.MOON, true));
+		action(server, "start", settings(ArenaMap.VOLCANO, true));
 		context.waitFor(FlyTest::away, 1200);
 		action(server, "stop", null);
 		context.waitFor(c -> !away(c), 100);

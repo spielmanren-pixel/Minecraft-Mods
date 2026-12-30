@@ -23,22 +23,22 @@ import net.minecraft.world.phys.Vec3;
 public class BotTest implements FabricClientGameTest {
 	private static final Map<String, List<Goal>> PARTS = new java.util.TreeMap<>(Map.of(
 		"botfights", List.of(Goal.LAST_STANDING, Goal.MOST_KILLS, Goal.ARMS_RACE, Goal.JUGGERNAUT),
-		"botplaces", List.of(Goal.HILL, Goal.ZONES, Goal.GEMS, Goal.ASSASSINS),
-		"botteams", List.of(Goal.FLAG, Goal.KINGS, Goal.INFECTION, Goal.HOT_POTATO),
-		"bottogether", List.of(Goal.SIEGE, Goal.BOSS, Goal.RISING, Goal.PAINT),
-		"botparty", List.of(Goal.SUMO, Goal.SMASH, Goal.SPLEEF, Goal.CRUMBLE, Goal.COLORS),
-		"botsecrets", List.of(Goal.DISGUISE, Goal.MYSTERY, Goal.FREEZE, Goal.ONE_SHOT),
+		"botplaces", List.of(Goal.HILL),
+		"botteams", List.of(Goal.FLAG, Goal.INFECTION, Goal.HOT_POTATO),
+		"bottogether", List.of(Goal.SIEGE, Goal.BOSS, Goal.RISING),
+		"botparty", List.of(Goal.SUMO, Goal.SMASH, Goal.SPLEEF),
+		"botsecrets", List.of(Goal.DISGUISE, Goal.MYSTERY, Goal.ONE_SHOT),
 		"botbeds", List.of(Goal.BEDWARS),
 		"botbuild", List.of(Goal.BUILD),
-		"botballs", List.of(Goal.SOCCER, Goal.DODGEBALL, Goal.LASER)));
+		"botballs", List.of(Goal.SOCCER)));
 
 	static {
-		PARTS.put("botraces", List.of(Goal.BOATS, Goal.GLASS));
+		PARTS.put("botraces", List.of(Goal.GLASS));
 		PARTS.put("botislands", List.of(Goal.SKYWARS, Goal.BRIDGE));
-		PARTS.put("botrain", List.of(Goal.ANVILS, Goal.SIMON));
+		PARTS.put("botrain", List.of(Goal.ANVILS));
 	}
 
-	private static final List<ArenaMap> MAPS = List.of(ArenaMap.COLOSSEUM, ArenaMap.JUNGLE, ArenaMap.CASTLE, ArenaMap.ROOFTOPS, ArenaMap.CANYON, ArenaMap.TOWN, ArenaMap.SWAMP, ArenaMap.HARBOR);
+	private static final List<ArenaMap> MAPS = List.of(ArenaMap.COLOSSEUM, ArenaMap.JUNGLE, ArenaMap.CASTLE, ArenaMap.ROOFTOPS, ArenaMap.CANYON, ArenaMap.TOWN, ArenaMap.VOLCANO, ArenaMap.HARBOR);
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -145,10 +145,10 @@ public class BotTest implements FabricClientGameTest {
 		Settings s = settings(goal);
 		int most = 4000;
 		switch (goal) {
-			case MOST_KILLS, ONE_SHOT, JUGGERNAUT, ARMS_RACE, INFECTION, ASSASSINS, PAINT, FREEZE, MYSTERY, DISGUISE -> s.fightMinutes = 2;
-			case LASER, SOCCER, GLASS -> s.fightMinutes = 2;
+			case MOST_KILLS, ONE_SHOT, JUGGERNAUT, ARMS_RACE, INFECTION, MYSTERY, DISGUISE -> s.fightMinutes = 2;
+			case SOCCER, GLASS -> s.fightMinutes = 2;
 			case BRIDGE -> s.fightMinutes = 3;
-			case FLAG, KINGS, GEMS, HILL, ZONES, HOT_POTATO, SIEGE, BOSS -> s.fightMinutes = 3;
+			case FLAG, HILL, HOT_POTATO, SIEGE, BOSS -> s.fightMinutes = 3;
 			case BUILD -> {
 				s.fightMinutes = 1;
 				s.bots = 4;

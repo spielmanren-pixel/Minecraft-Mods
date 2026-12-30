@@ -154,8 +154,8 @@ public final class Peek {
 		Matchpoint.game().menus.change(p, s -> s.goal = Settings.Goal.BEDWARS);
 	}
 
-	public static void mapMarks(ServerPlayer p) {
-		Matchpoint.game().menus.map(p, "marks", "", "", 0);
+	public static String mapMarks(ServerPlayer p) {
+		return Matchpoint.game().menus.map(p, "marks", "", "", 0);
 	}
 
 	public static int generators(String coin) {
@@ -316,10 +316,6 @@ public final class Peek {
 		return play(Shoves.Smash.class).percent(of(name).id);
 	}
 
-	public static List<net.minecraft.core.BlockPos> zones() {
-		return play(Zones.class).places();
-	}
-
 	public static int lava() {
 		return play(Rising.class).height();
 	}
@@ -336,10 +332,6 @@ public final class Peek {
 	/** What the bar at the top says about the goal. */
 	public static String phaseText() {
 		return Matchpoint.game().play.barText();
-	}
-
-	public static boolean frozen(String name) {
-		return play(Freeze.class).isFrozen(of(name).id);
 	}
 
 	public static String disguise(String name) {
@@ -554,15 +546,6 @@ public final class Peek {
 	/** A click on the replay controls, as the owner. */
 	public static void replay(net.minecraft.server.level.ServerPlayer owner, String what) {
 		Matchpoint.game().replays.click(owner, ("replay:" + what).split(":"));
-	}
-
-	public static String target(String name) {
-		Contestant target = Matchpoint.game().contestants.get(of(name).target);
-		return target == null ? "" : target.name;
-	}
-
-	public static boolean king(String name) {
-		return of(name).king;
 	}
 
 	public static int lives(String name) {
@@ -994,10 +977,6 @@ public final class Peek {
 		return of(name).streak = is;
 	}
 
-	public static void giveBall(ServerPlayer p) {
-		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Dodge.ball());
-	}
-
 	public static net.minecraft.world.phys.Vec3 ball() {
 		return play(Soccer.class).ball();
 	}
@@ -1008,44 +987,6 @@ public final class Peek {
 
 	public static void swing(ServerPlayer p) {
 		Matchpoint.game().play.swings(of(p.getPlainTextName()), p);
-	}
-
-	/** Every corner of the last laser. */
-	public static List<net.minecraft.world.phys.Vec3> laser() {
-		return play(Lasers.class).path;
-	}
-
-	/** What a mirror is made of. */
-	public static net.minecraft.world.level.block.state.BlockState mirror() {
-		return Play.block(Lasers.MIRROR).defaultBlockState();
-	}
-
-	public static void simon(String words, boolean bySimon) {
-		play(Simon.class).order(words, bySimon);
-	}
-
-	public static int simonHearts(String name) {
-		return play(Simon.class).hearts(of(name).id);
-	}
-
-	public static double turns(String name) {
-		return play(Boats.class).turns(of(name).id);
-	}
-
-	public static net.minecraft.world.entity.Entity boat(String name) {
-		return play(Boats.class).boat(of(name).id);
-	}
-
-	public static String boatHas(String name) {
-		return play(Boats.class).has(of(name).id);
-	}
-
-	public static void boatBack(String name) {
-		play(Boats.class).back(of(name).id);
-	}
-
-	public static void boatItem(String name, String power) {
-		play(Boats.class).give(of(name).id, power);
 	}
 
 	/** The middle of a pane, and whether it holds. */
@@ -1078,11 +1019,6 @@ public final class Peek {
 	/** Every card, however they got it. */
 	public static int allHeld(String name) {
 		return Matchpoint.game().perks.total(of(name).id);
-	}
-
-	/** Who has the bomb, or nothing. */
-	public static String potato() {
-		return Matchpoint.game().twists.potato();
 	}
 
 	public static boolean slowed() {
@@ -1197,7 +1133,7 @@ public final class Peek {
 					((List<?>) value).removeFirst();
 					java.util.Collections.reverse((List<?>) value);
 				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.VAMPIRE));
-				else if (name.equals("mapsOut")) s.mapsOut.add(ArenaMap.MOON);
+				else if (name.equals("mapsOut")) s.mapsOut.add(ArenaMap.VOLCANO);
 				else if (value instanceof Set set) set.add("minecraft:mace");
 				else if (name.equals("loadouts")) {
 					Loadout loadout = new Loadout();
@@ -1213,6 +1149,7 @@ public final class Peek {
 			throw new AssertionError(e);
 		}
 		s.map = ArenaMap.OWN;
+		s.bedTheme = BedPlan.Theme.OWN;
 		return s.clamp();
 	}
 

@@ -103,10 +103,15 @@ final class PlayerBackup {
 		player.inventoryMenu.broadcastChanges();
 	}
 
+	/** Closes the chest they're in. A menu that only their own game knows about stays open. */
+	static void shut(ServerPlayer player) {
+		if (player.containerMenu != player.inventoryMenu) player.closeContainer();
+	}
+
 	/** Empties everything the player carries and returns them to full health. */
 	static void clear(ServerPlayer player) {
 		player.stopRiding();
-		player.closeContainer();
+		shut(player);
 		player.getInventory().clearContent();
 		player.inventoryMenu.getCraftSlots().clearContent();
 		player.containerMenu.setCarried(ItemStack.EMPTY);

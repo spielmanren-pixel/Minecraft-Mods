@@ -8,7 +8,6 @@ final class Maps {
 	static void draw(String map, Sketch s) {
 		switch (map) {
 			case "COLOSSEUM" -> new ColosseumMap(s).draw();
-			case "LAVA_BRIDGES" -> new LavaMap(s).draw();
 			case "MAZE" -> new MazeMap(s).draw();
 			case "DESERT" -> new DesertMap(s).draw();
 			case "FROZEN_LAKE" -> new FrozenMap(s).draw();
@@ -21,15 +20,8 @@ final class Maps {
 			case "HARBOR" -> new HarborMap(s).draw();
 			case "ROOFTOPS" -> new RoofMap(s).draw();
 			case "SKY_ISLANDS" -> new SkyMap(s).draw();
-			case "MOON" -> new MoonMap(s).draw();
 			case "GIANTS_ROOM" -> new RoomMap(s).draw();
-			case "SUNKEN_CITY" -> new SunkenMap(s).draw();
-			case "MUSHROOMS" -> new MushroomMap(s).draw();
-			case "SWAMP" -> new SwampMap(s).draw();
-			case "CRYSTAL_CAVERN" -> new CrystalMap(s).draw();
-			case "CARNIVAL" -> new CarnivalMap(s).draw();
 			case "WINTER_VILLAGE" -> new WinterMap(s).draw();
-			case "CANDY_ISLAND" -> new CandyMap(s).draw();
 			case "HAUNTED_MANOR" -> new ManorMap(s).draw();
 			default -> throw new IllegalArgumentException(map + " has nothing to build");
 		}

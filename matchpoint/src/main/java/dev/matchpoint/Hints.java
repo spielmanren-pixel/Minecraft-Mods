@@ -78,11 +78,9 @@ public final class Hints {
 			"hillSeconds", "Adds up, so you can leave and come back",
 			"flagGround", "Off: a dropped flag goes home at once",
 			"flagHome", "To score",
-			"gemTarget", "A team adds up what everyone carries",
 			"weapons", "From best to worst",
 			"firstInfected", "Auto: fits how many you are",
 			"hunters", "Auto: fits how many you are",
-			"zoneTarget", "Every zone gives a point a second",
 			"bossHealth", "It already grows with more players",
 			"suddenDeath", "When time is up, the border closes in",
 			"safeSeconds", "Ends when you attack",
@@ -153,22 +151,18 @@ public final class Hints {
 			Settings.Cards.EVERYONE, "Everyone picks 1 of 3 boosts",
 			Settings.Heroes.CHOOSE, "Everyone gets powers on the F key",
 			Settings.Heroes.RANDOM, "Everyone gets powers on the F key",
-			ArenaMap.MOON, "Hardly any gravity",
-			ArenaMap.SUNKEN_CITY, "You can breathe under water",
 			ArenaMap.MY_WORLD, "Right where you're standing");
 
 		values(
 			Twist.BOUNCY, "Everything is a trampoline",
 			Twist.DOUBLE_JUMP, "Jump again in the air",
 			Twist.VAMPIRE, "Hurting someone heals you",
-			Twist.GLASS, "Everyone has almost no health",
 			Twist.EXPLOSIVE, "Whoever dies explodes",
 			Twist.GHOSTS, "Sneak to turn invisible",
 			Twist.SWAP, "Everyone swaps places",
 			Twist.RED_LIGHT, "Move on red and you lose a heart",
 			Twist.CLIMB, "Run into a wall to climb it",
 			Twist.SWITCHEROO, "Hit someone far away to swap places",
-			Twist.POTATO, "Hit someone to pass on the bomb",
 			Twist.BLOCKS, "A surprise inside, good or bad");
 
 		values(

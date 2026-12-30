@@ -60,22 +60,8 @@ final class Night {
 		idea("Sumo", "Push everyone off a shrinking ring.", 2, Settings.Goal.SUMO, s -> s.lives = 2),
 		idea("Spleef", "Dig away the floor under the others.", 2, Settings.Goal.SPLEEF, s -> {
 		}),
-		idea("Crumbling floor", "The floor falls away. Keep running!", 1, Settings.Goal.CRUMBLE, s -> {
-		}),
-		idea("Color call", "Get to the right color in time.", 1, Settings.Goal.COLORS, s -> {
-		}),
-		idea("Paint war", "Paint the most floor to win.", 2, Settings.Goal.PAINT, s -> s.fightMinutes = 2),
 		idea("Slime soccer", "First to 3 goals.", 2, Settings.Goal.SOCCER, s -> s.fightMinutes = 4),
-		idea("Dodgeball", "One hit and you're out.", 2, Settings.Goal.DODGEBALL, s -> {
-		}),
-		idea("Boat race", "2 laps on an ice track.", 1, Settings.Goal.BOATS, s -> s.raceLaps = 2),
-		idea("Laser tag", "Lasers bounce off mirrors.", 2, Settings.Goal.LASER, s -> {
-			s.laserTarget = 10;
-			s.fightMinutes = 3;
-		}),
 		idea("Anvil rain", "Stay off the red.", 1, Settings.Goal.ANVILS, s -> {
-		}),
-		idea("Simon says", "Only do it when Simon says it.", 2, Settings.Goal.SIMON, s -> {
 		}),
 		idea("Glass bridge", "One pane in each row breaks.", 1, Settings.Goal.GLASS, s -> s.fightMinutes = 3),
 		idea("Bridge battle", "Jump into their hole. First to 3.", 2, Settings.Goal.BRIDGE, s -> {
@@ -89,7 +75,6 @@ final class Night {
 		idea("One in the chamber", "One arrow, one kill.", 2, Settings.Goal.ONE_SHOT, s -> s.shotTarget = 8),
 		idea("Prop hunt", "Hide as a block, or find the hiders.", 3, Settings.Goal.DISGUISE, s -> s.fightMinutes = 4),
 		idea("Murder mystery", "Find out who the murderer is.", 4, Settings.Goal.MYSTERY, s -> s.fightMinutes = 4),
-		idea("Freeze tag", "Get tagged and you freeze. Friends can free you.", 3, Settings.Goal.FREEZE, s -> s.fightMinutes = 3),
 		idea("Infection", "If they catch you, you join them.", 4, Settings.Goal.INFECTION, s -> s.fightMinutes = 4),
 		idea("Hot potato", "Pass it on before it explodes.", 3, Settings.Goal.HOT_POTATO, s -> {
 		}),
@@ -119,7 +104,6 @@ final class Night {
 		}),
 		idea("Clash of giants", "Everyone is huge and hits hard.", 2, Settings.Goal.LAST_STANDING, s -> {
 			s.twists.add(Twist.GIANT);
-			s.twists.add(Twist.KNOCKBACK);
 			s.starterGear = Settings.StarterGear.IRON;
 			s.lives = 2;
 		}),
@@ -133,12 +117,6 @@ final class Night {
 		idea("Capture the flag", "Bring their flag to your base.", 4, Settings.Goal.FLAG, s -> {
 			s.starterGear = Settings.StarterGear.IRON;
 			s.flagTarget = 2;
-		}),
-		idea("Three zones", "Hold more zones than the other team.", 4, Settings.Goal.ZONES, s -> {
-			s.teams = 2;
-			s.starterGear = Settings.StarterGear.IRON;
-			s.zoneTarget = 100;
-			s.goalTarget = 3;
 		}),
 		idea("Boss battle", "All of you against one giant boss.", 1, Settings.Goal.BOSS, s -> {
 			s.starterGear = Settings.StarterGear.DIAMOND;

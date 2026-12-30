@@ -94,32 +94,20 @@ public class Settings {
 		ONE_SHOT(Kind.FIGHTS, "One in the chamber", "Your one arrow kills with a single hit. Every kill gives you a new one.", Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
 		ARMS_RACE(Kind.FIGHTS, "Arms race", "Every kill gives you the next, worse weapon. Get a kill with the last one to win.", Rule.ENDLESS, Rule.NO_ITEMS),
 		JUGGERNAUT(Kind.FIGHTS, "Juggernaut", "One player is huge and strong. Kill them to become the juggernaut, and stay it long enough to win.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
-		ASSASSINS(Kind.FIGHTS, "Assassins", "You have a secret target. Only that kill counts. Then you get a new one.", Rule.ENDLESS, Rule.COUNTED),
 		HILL(Kind.TAKE, "King of the hill", "Stand in the ring longer than anyone else. You always respawn.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
-		ZONES(Kind.TAKE, "Three zones", "Stand in a zone to take it. Every zone you own keeps earning points.", Rule.ENDLESS, Rule.COUNTED),
 		FLAG(Kind.TAKE, "Capture the flag", "Grab the other team's flag and run it back to your base.", Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS),
-		KINGS(Kind.TAKE, "Protect the king", "You respawn as long as your king is alive. Kill the other king, then finish the team.", Rule.TEAMS),
 		BEDWARS(Kind.TAKE, "Bed Wars", "You respawn as long as your bed stands. Buy gear, cross the void and break every other bed.", ArenaMap.BED_ISLANDS, 0, Rule.TEAMS, Rule.NO_ITEMS),
 		BRIDGE(Kind.TAKE, "Bridge battle", "Cross the bridge and jump into their hole to score.", ArenaMap.BRIDGE_ISLES, 10, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
-		GEMS(Kind.TAKE, "Emerald rush", "Collect enough emeralds to win. If you die, you drop them all.", Rule.ENDLESS, Rule.COUNTED),
 		HOT_POTATO(Kind.PARTY, "Hot potato", "Hit someone to pass on the potato before it explodes. Last one left wins.", Rule.NO_ITEMS),
 		SMASH(Kind.PARTY, "Knock-off", "Knock everyone off the edge. The more hits you take, the further you fly.", ArenaMap.STAGE, 0, Rule.LIVES, Rule.NO_ITEMS),
 		SUMO(Kind.PARTY, "Sumo", "Push everyone off the ring. It keeps shrinking.", ArenaMap.RING, 0, Rule.LIVES, Rule.NO_ITEMS),
 		SPLEEF(Kind.PARTY, "Spleef", "Dig the snow away under the others. Fall through the last floor and you're out.", ArenaMap.SNOW_TOWER, 0, Rule.NO_ITEMS),
-		CRUMBLE(Kind.PARTY, "Crumbling floor", "The floor falls away under your feet, so keep running.", ArenaMap.SAND_TOWER, 0, Rule.NO_ITEMS),
-		COLORS(Kind.PARTY, "Color call", "Get to the right color before the rest of the floor vanishes. It gets faster.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
-		PAINT(Kind.PARTY, "Paint war", "Every block you walk on turns your color. Paint the most to win.", ArenaMap.WHITE_HALL, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
 		RISING(Kind.PARTY, "Rising lava", "The lava keeps rising. Climb, build and knock the others in."),
 		BUILD(Kind.PARTY, "Build battle", "Everyone builds the same thing. Then you visit every plot and give stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
-		SOCCER(Kind.SPORT, "Slime soccer", "Walk into the ball to dribble, and swing at it to shoot.", ArenaMap.STADIUM, 5, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
-		DODGEBALL(Kind.SPORT, "Dodgeball", "One hit and you're out. Catch the ball, and whoever threw it is out.", ArenaMap.COURT, 0, Rule.LIVES, Rule.TEAMS, Rule.NO_ITEMS),
-		BOATS(Kind.SPORT, "Boat race", "Race over the ice. The boxes help you, or hurt someone else.", ArenaMap.ICE_TRACK, 6, Rule.ENDLESS, Rule.NO_ITEMS),
-		LASER(Kind.SPORT, "Laser tag", "Lasers hit at once and bounce off mirrors. Three hits is a tag.", ArenaMap.LASER_HALL, 4, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		SOCCER(Kind.PARTY, "Slime soccer", "Walk into the ball to dribble, and swing at it to shoot.", ArenaMap.STADIUM, 5, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
 		ANVILS(Kind.PARTY, "Anvil rain", "Anvils fall wherever the floor turns red. The third hit is the last. You can shove.", ArenaMap.ANVIL_YARD, 0, Rule.LIVES, Rule.NO_ITEMS),
-		SIMON(Kind.PARTY, "Simon says", "Do what Simon says, and nothing else. Three mistakes and you're out.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
 		GLASS(Kind.PARTY, "Glass bridge", "Only one pane in each row holds. Be the first one across.", ArenaMap.GLASS_BRIDGE, 4, Rule.ENDLESS, Rule.NO_ITEMS),
 		INFECTION(Kind.SECRETS, "Infection", "One player starts infected. Whoever dies joins them. Survive until time runs out.", null, 5, Rule.ENDLESS, Rule.SIDES),
-		FREEZE(Kind.SECRETS, "Freeze tag", "Taggers freeze whoever they hit. Stand next to a frozen friend to free them.", null, 4, Rule.ENDLESS, Rule.SIDES, Rule.NO_ITEMS),
 		DISGUISE(Kind.SECRETS, "Prop hunt", "Hiders turn into blocks. Seekers have to find them all.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
 		MYSTERY(Kind.SECRETS, "Murder mystery", "One of you is secretly the murderer. Collect gold for a bow and work out who it is.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
 		SIEGE(Kind.TOGETHER, "Monster siege", "All of you against waves of monsters. Survive them all.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
@@ -128,7 +116,7 @@ public class Settings {
 
 		/** What the list of goals is grouped by. */
 		public enum Kind {
-			FIGHTS("Fights"), TAKE("Take and hold"), PARTY("Party games"), SPORT("Sports"), SECRETS("Hide and bluff"), TOGETHER("All together"), ANY("Anything");
+			FIGHTS("Fights"), TAKE("Take and hold"), PARTY("Party games"), SECRETS("Hide and bluff"), TOGETHER("All together"), ANY("Anything");
 
 			public final String label;
 
@@ -1081,7 +1069,6 @@ public class Settings {
 	public int hillMoveSeconds = 0;
 	/** Kills that end a round early. 0 means only time does. */
 	public int killTarget = 0;
-	public int assassinTarget = 5;
 	public int flagTarget = 3;
 	public int flagSlow = 10;
 	public boolean flagOutline = true;
@@ -1089,11 +1076,6 @@ public class Settings {
 	public int flagGround = 15;
 	/** A team can only score while its own flag is home. */
 	public boolean flagHome = false;
-	public int kingHearts = 10;
-	public boolean kingOutline = true;
-	public int gemTarget = 10;
-	/** Seconds between new emeralds. */
-	public int gemSeconds = 5;
 	public int fuseSeconds = 30;
 	public int potatoSpeed = 20;
 	public int juggernautHearts = 10;
@@ -1102,18 +1084,12 @@ public class Settings {
 	/** 0 means one for every five players. */
 	public int firstInfected = 0;
 	public int infectedSpeed = 15;
-	public int zoneTarget = 100;
 	public int goalTarget = 3;
-	public int laserTarget = 15;
 	public int bridgeTarget = 5;
-	public int raceLaps = 3;
-	public int zoneRadius = 3;
 	/** Kills to win one in the chamber. */
 	public int shotTarget = 10;
 	/** Floors above each other in spleef and crumbling floor. */
 	public int floors = 3;
-	/** How long there is to reach the first color. It gets shorter every time. */
-	public int colorSeconds = 6;
 	/** Taggers, seekers or murderers. 0 means it fits the number of players. */
 	public int hunters = 0;
 	/** How long hiders have before the seekers come. */
@@ -1503,7 +1479,7 @@ public class Settings {
 			throw new AssertionError(e);
 		}
 		twists.removeIf(Objects::isNull);
-		mapsOut.removeIf(m -> !ArenaMap.BUILT.contains(m));
+		mapsOut.removeIf(m -> m == null || !ArenaMap.BUILT.contains(m));
 		ownOut.removeIf(Objects::isNull);
 		ownMap = map == ArenaMap.OWN ? OwnMaps.clean(ownMap) : "";
 		if (map == ArenaMap.OWN && ownMap.isEmpty()) map = ArenaMap.MY_WORLD;
@@ -1644,7 +1620,7 @@ public class Settings {
 
 	/** Whether anyone ever comes back after dying. */
 	public boolean comingBack() {
-		return endless() || goal == Goal.KINGS || goal == Goal.DISGUISE || livesEach() > 1;
+		return endless() || goal == Goal.DISGUISE || livesEach() > 1;
 	}
 
 	/** Players bring items of their own. In some goals the goal hands out everything. */
@@ -1679,12 +1655,8 @@ public class Settings {
 		return switch (goal) {
 			case HILL, JUGGERNAUT -> hillSeconds;
 			case FLAG -> flagTarget;
-			case GEMS -> gemTarget;
-			case ASSASSINS -> assassinTarget;
 			case MOST_KILLS -> killTarget;
-			case ZONES -> zoneTarget;
 			case SOCCER -> goalTarget;
-			case LASER -> laserTarget;
 			case BRIDGE -> bridgeTarget;
 			case ONE_SHOT -> shotTarget;
 			default -> 0;
