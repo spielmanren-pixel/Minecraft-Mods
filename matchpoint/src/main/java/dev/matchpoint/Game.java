@@ -1272,7 +1272,7 @@ public class Game {
 			p.setGameMode(GameType.ADVENTURE);
 			offerLoadouts(p);
 		});
-		title(Component.literal("Pick a loadout").withStyle(ChatFormatting.AQUA), Component.literal("Open chat and click one"), 60);
+		title(Component.literal("Pick a loadout").withStyle(ChatFormatting.AQUA), Component.literal("Click the one you like"), 60);
 		bar.setVisible(true);
 		offerVote();
 	}
@@ -1296,7 +1296,8 @@ public class Game {
 		// Hovering shows what's in it, so nobody has to guess from the name.
 		for (int i = 0; i < settings.loadouts.size(); i++) if (!settings.loadouts.get(i).id.equals(last)) message.append(loadoutButton(i, "", ChatFormatting.GREEN)).append(" ");
 		if (settings.loadouts.size() > 1) message.append(Component.literal("[Surprise me]").withStyle(st -> st.withColor(ChatFormatting.LIGHT_PURPLE).withClickEvent(new ClickEvent.RunCommand("/loadout " + (random().nextInt(settings.loadouts.size()) + 1)))));
-		p.sendSystemMessage(message);
+		p.sendSystemMessage(message.append(Component.literal(" [Show them]").withStyle(st -> st.withColor(ChatFormatting.GRAY).withClickEvent(new ClickEvent.RunCommand("/loadout")))));
+		LoadoutPage.choose(this, p);
 	}
 
 	private Component loadoutButton(int i, String before, ChatFormatting color) {
@@ -1407,6 +1408,34 @@ public class Game {
 		if (voteOnly) return settings.voteSeconds;
 		if (settings.gatherMode == Settings.GatherMode.LOADOUT) return settings.chooseSeconds;
 		return settings.gatherMode == Settings.GatherMode.TIMER ? settings.gatherSeconds : settings.limitSeconds;
+	}
+
+	/** Seconds until gathering or choosing is over, or 0 when there's no limit. */
+	int gatherLeft() {
+		return gatherLimit() == 0 ? 0 : Math.max(0, gatherLimit() * 20 + extraTicks - clock + 19) / 20;
+	}
+
+	/** Everyone picks a loadout now. */
+	boolean choosingLoadouts() {
+		return phase == Phase.GATHER && !voteOnly && settings.gatherMode == Settings.GatherMode.LOADOUT;
+	}
+
+	String lastLoadoutOf(UUID id) {
+		return lastLoadout.get(id);
+	}
+
+	/** For /loadout on its own: the page to pick one from. */
+	String openLoadouts(ServerPlayer p) {
+		Contestant c = contestants.get(p.getUUID());
+		if (choosingLoadouts() && c != null) {
+			if (settings.loadoutPicks.containsKey(c.id.toString())) return "Yours is already set for this round.";
+			LoadoutPage.choose(this, p);
+			return null;
+		}
+		menus.begin(p);
+		if (!menus.mayChange(p)) return "There is no loadout to choose right now.";
+		LoadoutPage.manage(this, p);
+		return null;
 	}
 
 	private void tickGathering() {

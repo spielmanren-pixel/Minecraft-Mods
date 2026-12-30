@@ -316,6 +316,67 @@ public class Menus {
 		if (after != before) changed(player, before, after);
 	}
 
+	// Loadouts
+
+	static final int MOST_LOADOUTS = 60;
+
+	/** A new one, from what someone wears and carries or made up on the spot. Everyone's panel gets to know it. */
+	String addLoadout(ServerPlayer player, String name, boolean surprise) {
+		begin(player);
+		if (shared == null || !mayChange(player)) return ONLY_START;
+		if (shared.loadouts.size() >= MOST_LOADOUTS) return "That's a lot of loadouts. Throw one away first.";
+		Loadout made = surprise ? Kits.surprise(player.registryAccess(), game.random()) : new Loadout();
+		if (!surprise) {
+			List<net.minecraft.world.item.ItemStack> mine = new ArrayList<>();
+			for (int i = 0; i < Loadout.SLOTS; i++) mine.add(player.getInventory().getItem(i));
+			made.write(mine, player.registryAccess());
+			if (made.slots.isEmpty()) return "You aren't wearing or carrying anything.";
+			made.name = Kits.name(mine);
+		}
+		if (!name.isBlank()) made.name = name.strip().replaceAll("\\s+", " ");
+		if (made.name.length() > 24) made.name = made.name.substring(0, 24).strip();
+		String free = made.name;
+		for (int i = 2; taken(free); i++) free = made.name + " " + i;
+		made.name = free;
+		List<Loadout> all = new ArrayList<>(shared.loadouts);
+		all.add(made);
+		shared.loadouts = all;
+		sharedChanged = true;
+		// The owner's panel keeps its own list, so it hears about this one.
+		List<Loadout> tell = brought == null ? new ArrayList<>() : new ArrayList<>(brought);
+		tell.add(made);
+		if (syncedBy != null) brought = tell;
+		Settings now = settingsOf(player);
+		if (all.size() == 1 || now.gatherMode != Settings.GatherMode.LOADOUT) change(player, c -> {
+			c.gatherMode = Settings.GatherMode.LOADOUT;
+			c.loadout = made.id;
+		});
+		player.sendSystemMessage(Component.literal("Made the loadout ").withStyle(ChatFormatting.GREEN).append(Component.literal(made.name).withStyle(ChatFormatting.WHITE)));
+		if (owner() != null) game.sendState(owner());
+		return null;
+	}
+
+	private boolean taken(String name) {
+		return shared.loadouts.stream().anyMatch(l -> l.name.equalsIgnoreCase(name));
+	}
+
+	/** An owner with the panel has their loadouts on their own computer, and throws them away there. */
+	boolean mayThrowLoadouts(ServerPlayer player) {
+		return game.mayControl(player) && !net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE);
+	}
+
+	void throwLoadout(ServerPlayer player, String id) {
+		if (shared == null || !mayThrowLoadouts(player)) return;
+		List<Loadout> all = new ArrayList<>(shared.loadouts);
+		if (!all.removeIf(l -> l.id.equals(id))) return;
+		shared.loadouts = all;
+		sharedChanged = true;
+		if (id.equals(settingsOf(player).loadout)) change(player, c -> {
+			c.loadout = all.isEmpty() ? "" : all.getFirst().id;
+			if (all.isEmpty()) c.gatherMode = Settings.GatherMode.TIMER;
+		});
+	}
+
 	// Presets
 
 	/** Which version of the list everyone's panel has. */
@@ -547,12 +608,15 @@ public class Menus {
 		open(player);
 	}
 
+	/** An owner without the mod has no panel to send its settings, so they start from the last game's. */
+	void begin(ServerPlayer player) {
+		if (shared != null || !game.mayControl(player)) return;
+		shared = game.settings.copy();
+		sharedChanged = true;
+	}
+
 	public void open(ServerPlayer player) {
-		// An owner without the mod has no panel to send its settings, so they start from the last game's.
-		if (shared == null && game.mayControl(player)) {
-			shared = game.settings.copy();
-			sharedChanged = true;
-		}
+		begin(player);
 		if (shared == null || !mayOpen(player)) {
 			String owner = game.ownerName();
 			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner page. Your own page is open instead.").withStyle(ChatFormatting.GRAY));

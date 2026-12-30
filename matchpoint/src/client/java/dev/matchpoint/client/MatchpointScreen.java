@@ -100,7 +100,7 @@ public class MatchpointScreen extends Screen {
 		return MatchpointClient.friendMode();
 	}
 
-	private static boolean mayChange() {
+	static boolean mayChange() {
 		return !friend() || MatchpointClient.state.mayChange;
 	}
 
@@ -214,7 +214,7 @@ public class MatchpointScreen extends Screen {
 			MatchpointClient.send("me", "");
 			onClose();
 		}, "Just for you: how to play, your sounds, getting ready, watching someone, your records. /mp me does it too.").place(right - 44, y0 + 8));
-		addRenderableWidget(flat("Find", 44, b -> minecraft.gui.setScreen(new FindScreen(this)), "Find any setting by a word. Ctrl+F does it too.").place(right - 92, y0 + 8));
+		addRenderableWidget(flat("Find", 44, b -> minecraft.gui.setScreen(new FindScreen(this)), "Find anything by a word: a map, a game, a twist, a setting, a friend. Ctrl+F does it too.").place(right - 92, y0 + 8));
 		int room = right - 100 - x;
 		String title = at == HOME ? "What are we playing?" : at == GAME ? name() : at == STATS ? StatsTab.title() : Options.PAGES.get(at - FIRST).title();
 		Mode now = Mode.of(s().goal);
@@ -347,7 +347,7 @@ public class MatchpointScreen extends Screen {
 		return handled;
 	}
 
-	private void openPage(int to) {
+	void openPage(int to) {
 		if (page != null) scrolledTo.put(at, page.scroll.getScrollAmount());
 		at = Math.clamp(to, 0, pages() - 1);
 		rebuildWidgets();
@@ -494,7 +494,7 @@ public class MatchpointScreen extends Screen {
 		return widget;
 	}
 
-	private void choose(Mode mode) {
+	void choose(Mode mode) {
 		if (!mayChange()) return;
 		watchForChanges();
 		MatchpointClient.use(Mode.pick(s(), mode.goal()));

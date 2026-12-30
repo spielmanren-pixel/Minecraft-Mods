@@ -32,7 +32,30 @@ public class HuntTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			hunt(context, server);
 			teams(context, server);
+			kits(context, server);
 		}
+	}
+
+	/** Loadouts, for whoever sets up games without the panel. */
+	private static void kits(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			host(s).getInventory().clearContent();
+			host(s).getInventory().setItem(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TRIDENT));
+		});
+		type(server, null, "mp saveloadout Spear fisher");
+		context.waitTicks(30);
+		check(context.computeOnClient(c -> dev.matchpoint.client.Saving.kitNames()).contains("Spear fisher"), "A loadout made with a command is in the panel too: " + context.computeOnClient(c -> dev.matchpoint.client.Saving.kitNames()));
+		server.runOnServer(s -> {
+			Settings now = Peek.menuSettings(host(s));
+			check(now.gatherMode == Settings.GatherMode.LOADOUT && now.loadouts.stream().anyMatch(l -> l.name.equals("Spear fisher") && l.id.equals(now.loadout)), "And the next game is played with it");
+		});
+		type(server, null, "mp loadout");
+		context.waitTicks(10);
+		context.takeScreenshot("loadouts-chest");
+		server.runOnServer(s -> {
+			check(Peek.pictures(host(s)).values().stream().anyMatch(p -> p.startsWith("Spear fisher")), "Without the panel there's a page with pictures of them: " + Peek.pictures(host(s)).values());
+			host(s).closeContainer();
+		});
 	}
 
 	private static void type(TestServerContext server, String who, String command) {

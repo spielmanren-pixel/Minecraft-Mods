@@ -8,6 +8,7 @@ import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
+import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Twist;
 import dev.matchpoint.client.MatchpointScreen;
 import dev.matchpoint.client.Saving;
@@ -54,7 +55,44 @@ public class PanelTest implements FabricClientGameTest {
 			lists(context);
 			bans(context);
 			loadouts(context, server);
+			finding(context);
 		}
+	}
+
+	/** One word and Enter. */
+	private static void finding(ClientGameTestContext context) {
+		context.setScreen(() -> new MatchpointScreen(null));
+		context.waitTicks(3);
+		click(context, "Find");
+		context.waitTicks(3);
+		looking(context, "volcano");
+		context.takeScreenshot("find");
+		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
+		context.waitTicks(2);
+		check(context.computeOnClient(c -> Saving.settings().map) == ArenaMap.VOLCANO, "Typing a map and pressing Enter picks it");
+		looking(context, "vampire");
+		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
+		context.waitTicks(2);
+		check(context.computeOnClient(c -> Saving.settings().twists).contains(Twist.VAMPIRE), "The same for a twist");
+		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
+		context.waitTicks(2);
+		check(!context.computeOnClient(c -> Saving.settings().twists).contains(Twist.VAMPIRE), "And once more turns it off again");
+		looking(context, "pvp");
+		context.takeScreenshot("find-pvp");
+		check(shows(context, "Fighting"), "Words that people use find what's called something else");
+		looking(context, "");
+		check(shows(context, "Vampires") && shows(context, "Volcano Island"), "What was picked last is still there");
+		looking(context, "bed wars");
+		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
+		context.waitForScreen(MatchpointScreen.class);
+		check(context.computeOnClient(c -> Saving.settings().goal) == Settings.Goal.BEDWARS, "And a game opens its page");
+		context.runOnClient(c -> Saving.use(new Settings()));
+		context.setScreen(() -> null);
+	}
+
+	private static void looking(ClientGameTestContext context, String text) {
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "What to find")).setValue(text));
+		context.waitTicks(2);
 	}
 
 	/** Settings from before 1.2, with things banned that the player never chose. */
@@ -464,11 +502,26 @@ public class PanelTest implements FabricClientGameTest {
 		tab(context, "Items", "items-loadouts");
 		click(context, "Loadouts: 1 made...");
 		context.waitTicks(3);
-		click(context, "Delete");
+		click(context, "Throw away");
 		context.waitTicks(3);
-		context.clickScreenButton("Delete");
+		check(!readLoadouts().contains("diamond_helmet"), "Throwing one away really does");
+		click(context, "Undo");
 		context.waitTicks(3);
-		check(!readLoadouts().contains("diamond_helmet"), "Delete really deletes it");
+		check(readLoadouts().contains("diamond_helmet"), "And undo brings it back");
+		click(context, "Duplicate");
+		context.waitTicks(3);
+		check(Saving.kits().size() == 2, "A copy is one click");
+		click(context, "Throw away");
+		context.waitTicks(3);
+		click(context, "Throw away");
+		context.waitTicks(3);
+		click(context, "Surprise me");
+		context.waitTicks(3);
+		context.takeScreenshot("loadout-surprise");
+		check(Saving.kits().size() == 1 && Saving.kits().getFirst() > 5, "One made up on the spot has everything it takes: " + Saving.kits());
+		for (int i = 0; i < 40; i++) context.runOnClient(c -> Saving.surprise());
+		click(context, "Throw away");
+		context.waitTicks(3);
 		context.setScreen(() -> null);
 	}
 

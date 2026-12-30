@@ -53,6 +53,21 @@ public final class Saving {
 	}
 
 	/** Which step of the tour the panel is at, or -1. */
+	/** How much is in each loadout. */
+	public static java.util.List<Integer> kits() {
+		return Loadouts.GAME.all().stream().map(l -> l.slots.size()).toList();
+	}
+
+	public static java.util.List<String> kitNames() {
+		return Loadouts.GAME.all().stream().map(l -> l.name).toList();
+	}
+
+	/** Every kind of made-up loadout has to work. */
+	public static void surprise() {
+		var from = net.minecraft.client.Minecraft.getInstance().level.registryAccess();
+		check(dev.matchpoint.Kits.surprise(from, net.minecraft.util.RandomSource.create()).slots.size() > 5, "A made-up loadout is never empty");
+	}
+
 	public static int tour() {
 		return Tour.step();
 	}

@@ -68,7 +68,7 @@ final class Typed {
 	static {
 		word(Kind.PLAY, "ready", null, true, "You're done gathering, or ready for the next round. Again to take it back.", (g, p, t) -> g.markReady(p));
 		word(Kind.PLAY, "sameitems", null, false, "While gathering: what you took last round, back in your inventory.", (g, p, t) -> g.sameItems(p));
-		word(Kind.PLAY, "loadout", "number", true, "Choose a loadout, when that's how items are handed out.", (g, p, t) -> g.chooseLoadout(p, number(t)));
+		word(Kind.PLAY, "loadout", "?number", true, "Choose a loadout, when that's how items are handed out. On its own it shows them all.", (g, p, t) -> t.isEmpty() ? g.openLoadouts(p) : g.chooseLoadout(p, number(t)));
 		word(Kind.PLAY, "mapvote", "?number", true, "Vote for a map, when there's a vote. On its own it opens a page with all of them.", (g, p, t) -> t.isEmpty() ? g.openVote(p) : g.vote(p, number(t)));
 		word(Kind.PLAY, "join", null, false, "Ask the owner to let you play in the round that's going.", (g, p, t) -> g.askToJoin(p));
 		word(Kind.PLAY, "sitout", "?player", false, "Watch the next games instead of playing, until you type it again.", (g, p, t) -> t.isEmpty() ? g.toggleSitOut(p) : g.sitOutOther(p, t));
@@ -86,6 +86,7 @@ final class Typed {
 		word(Kind.PLAY, "mode", "name...", false, "Pick what to play, such as Bed Wars. Everything else stays the way it is.", (g, p, t) -> g.menus.pickMode(p, t));
 		word(Kind.PLAY, "preset", "?name...", false, "Go on with one of your own presets. On its own it lists them.", (g, p, t) -> g.menus.presetCommand(p, t));
 		word(Kind.PLAY, "savepreset", "?name...", false, "Keep the game you've set up as a preset of your own.", (g, p, t) -> g.menus.saveCommand(p, t));
+		word(Kind.PLAY, "saveloadout", "?name...", false, "Make a loadout of everything you wear and carry.", (g, p, t) -> g.menus.addLoadout(p, t, false));
 		word(Kind.PLAY, "wish", null, false, "Say what you'd like to play.", (g, p, t) -> {
 			g.tours.wish(p, false);
 			return null;

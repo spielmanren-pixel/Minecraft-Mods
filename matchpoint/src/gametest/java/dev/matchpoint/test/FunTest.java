@@ -112,6 +112,8 @@ public class FunTest implements FabricClientGameTest {
 		server.waitFor(s -> Peek.pit().isEmpty(), 60);
 		context.waitTicks(5);
 		server.runOnServer(s -> check(Peek.playing("Friend1") && !Peek.playing("Friend2") && Matchpoint.game().phase() == Phase.FIGHT && friend(s, "Friend1").getY() < friend(s, "Friend3").getY() + 20, "Whoever falls off is out for good, and the other one is back in"));
+		// Whoever comes back is safe for a moment.
+		context.waitTicks(70);
 		slay(server, "Friend1", "Friend3");
 		respawn(server);
 		context.waitTicks(20);

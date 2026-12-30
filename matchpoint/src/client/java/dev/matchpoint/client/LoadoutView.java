@@ -28,6 +28,11 @@ class LoadoutView extends AbstractWidget {
 	private final List<ItemStack> items;
 	/** Where the next item goes, or -1 to pick a fitting slot. */
 	private int selected = -1;
+	/** What the mouse was on when it was last drawn. */
+	private int hovered = -1;
+	/** A double click on something that can be enchanted. */
+	java.util.function.IntConsumer onEnchant = slot -> {
+	};
 
 	LoadoutView(Loadouts from, Loadout loadout) {
 		super(0, 0, WIDTH, HEIGHT, Component.literal("Loadout"));
@@ -41,14 +46,40 @@ class LoadoutView extends AbstractWidget {
 		from.save();
 	}
 
-	void copy(List<ItemStack> from) {
-		for (int i = 0; i < Loadout.SLOTS; i++) items.set(i, i < from.size() ? from.get(i).copy() : ItemStack.EMPTY);
+	List<ItemStack> items() {
+		return items;
+	}
+
+	boolean isEmpty() {
+		return items.stream().allMatch(ItemStack::isEmpty);
+	}
+
+	int selected() {
+		return selected;
+	}
+
+	ItemStack get(int slot) {
+		return items.get(slot);
+	}
+
+	void set(int slot, ItemStack stack) {
+		items.set(slot, stack.copy());
+		save();
+	}
+
+	private void swap(int a, int b) {
+		ItemStack was = items.get(a);
+		items.set(a, items.get(b));
+		items.set(b, was);
 		selected = -1;
 		save();
 	}
 
-	List<ItemStack> items() {
-		return items;
+	/** Puts what's under the mouse on the hotbar, and what was there where it came from. */
+	boolean toHotbar(int place) {
+		if (hovered < 0 || hovered == place || items.get(hovered).isEmpty() && items.get(place).isEmpty()) return false;
+		swap(hovered, place);
+		return true;
 	}
 
 	void add(ItemStack stack) {
@@ -102,10 +133,10 @@ class LoadoutView extends AbstractWidget {
 		Font font = Minecraft.getInstance().font;
 		if (loadout == null) {
 			graphics.fill(getX(), getY(), getRight(), getBottom(), 0x60000000);
-			graphics.centeredText(font, "Click New to start", getX() + width / 2, getY() + height / 2 - 4, 0xFFAAAAAA);
+			graphics.centeredText(font, "Click the plus, or an item", getX() + width / 2, getY() + height / 2 - 4, 0xFFAAAAAA);
 			return;
 		}
-		int hovered = slotAt(graphics.mouseX(), graphics.mouseY());
+		hovered = slotAt(graphics.mouseX(), graphics.mouseY());
 		for (int i = 0; i < items.size(); i++) {
 			int x = slotX(i), y = slotY(i);
 			graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, i == hovered ? 0x90909090 : 0x90404040);
@@ -120,7 +151,10 @@ class LoadoutView extends AbstractWidget {
 			help.add(gray("Click, then pick an item for this slot"));
 		} else {
 			help.addAll(Screen.getTooltipFromItem(Minecraft.getInstance(), items.get(hovered)));
-			help.add(gray("Right-click to remove, scroll to change the amount"));
+			if (selected >= 0 && selected != hovered) help.add(gray("Click to swap them"));
+			else help.add(gray("Click, then click another place to move it"));
+			help.add(gray("Right-click to remove, scroll for the amount"));
+			if (EnchantScreen.fits(items.get(hovered))) help.add(gray("Double-click to enchant it"));
 		}
 		graphics.setComponentTooltipForNextFrame(font, help, graphics.mouseX(), graphics.mouseY());
 	}
@@ -134,7 +168,11 @@ class LoadoutView extends AbstractWidget {
 		int slot = visible ? slotAt(event.x(), event.y()) : -1;
 		if (slot < 0) return false;
 		if (event.buttonInfo().isLeftMouse()) {
-			selected = selected == slot ? -1 : slot;
+			if (doubleClick && EnchantScreen.fits(items.get(slot))) {
+				selected = slot;
+				onEnchant.accept(slot);
+			} else if (selected >= 0 && selected != slot && !items.get(selected).isEmpty()) swap(selected, slot);
+			else selected = selected == slot ? -1 : slot;
 		} else {
 			items.set(slot, ItemStack.EMPTY);
 			save();
@@ -148,7 +186,8 @@ class LoadoutView extends AbstractWidget {
 		int slot = visible ? slotAt(x, y) : -1;
 		if (slot < 0 || items.get(slot).isEmpty() || scrollY == 0) return false;
 		ItemStack stack = items.get(slot);
-		stack.setCount(Math.clamp(stack.getCount() + (scrollY > 0 ? 1 : -1), 1, stack.getMaxStackSize()));
+		int by = Minecraft.getInstance().hasShiftDown() ? 8 : 1;
+		stack.setCount(Math.clamp(stack.getCount() + (scrollY > 0 ? by : -by), 1, stack.getMaxStackSize()));
 		save();
 		return true;
 	}

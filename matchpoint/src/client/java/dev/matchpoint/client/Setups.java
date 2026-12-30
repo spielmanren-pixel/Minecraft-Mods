@@ -11,11 +11,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -105,8 +103,31 @@ final class Setups {
 		return PREFIX + Base64.getEncoder().encodeToString(bytes.toByteArray());
 	}
 
-	/** Reads a copied setup, also from before 1.4. Null when it isn't one. */
-	static Settings read(String text) {
+	/** One loadout, to send to a friend who makes games too. */
+	static String text(Loadout loadout) {
+		JsonObject whole = new JsonObject();
+		whole.add("loadout", Settings.GSON.toJsonTree(loadout));
+		return text(whole);
+	}
+
+	/** Reads a copied loadout. It becomes a new one here. Null when the text is something else. */
+	static Loadout loadout(String text) {
+		String json = plain(text);
+		if (json == null || !json.startsWith("{\"loadout\"")) return null;
+		try {
+			Loadout sent = Settings.GSON.fromJson(Settings.GSON.fromJson(json, JsonObject.class).get("loadout"), Loadout.class);
+			if (sent == null || sent.name == null || sent.slots == null) return null;
+			Loadout made = new Loadout();
+			made.name = sent.name.length() > 24 ? sent.name.substring(0, 24) : sent.name;
+			made.slots = sent.slots;
+			return made;
+		} catch (JsonParseException e) {
+			return null;
+		}
+	}
+
+	/** Takes apart what was made short to send it, or gives it back as it is. Null when it's broken. */
+	private static String plain(String text) {
 		String json = text.trim();
 		if (json.startsWith(PREFIX)) {
 			// Some chat apps break long lines.
@@ -118,7 +139,13 @@ final class Setups {
 				return null;
 			}
 		}
-		if (!json.startsWith("{") || !json.contains("\"gatherMode\"")) return null;
+		return json;
+	}
+
+	/** Reads a copied setup, also from before 1.4. Null when it isn't one. */
+	static Settings read(String text) {
+		String json = plain(text);
+		if (json == null || !json.startsWith("{") || !json.contains("\"gatherMode\"")) return null;
 		try {
 			Settings.GSON.fromJson(json, JsonObject.class);
 		} catch (JsonParseException e) {

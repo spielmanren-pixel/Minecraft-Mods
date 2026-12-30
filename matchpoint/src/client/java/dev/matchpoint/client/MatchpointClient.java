@@ -200,9 +200,9 @@ public class MatchpointClient implements ClientModInitializer {
 				wantsPanel = false;
 			}
 		}
-		if (state.changes == null) return;
-		// A friend changed something in their menu.
-		Settings next = Menus.merge(settings(), state.changes);
+		if (state.changes == null && state.loadouts == null) return;
+		// A friend changed something in their menu, or someone made a loadout without the panel.
+		Settings next = state.changes == null ? settings().copy() : Menus.merge(settings(), state.changes);
 		if (state.loadouts != null) {
 			next.loadouts = new java.util.ArrayList<>(List.of(Settings.GSON.fromJson(state.loadouts, dev.matchpoint.Loadout[].class)));
 			next = Setups.use(next);

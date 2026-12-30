@@ -129,9 +129,7 @@ final class YouPage {
 		if (c != null && phase == Phase.GATHER && game.settings.gatherMode == Settings.GatherMode.LOADOUT) for (int i = 0; i < game.settings.loadouts.size(); i++) {
 			Loadout l = game.settings.loadouts.get(i);
 			boolean mine = l.id.equals(c.loadout);
-			ItemStack first = l.read(game.server.registryAccess()).stream().filter(s -> !s.isEmpty()).findFirst().map(ItemStack::copy).orElse(new ItemStack(Items.CHEST));
-			first.setCount(1);
-			ItemStack picture = Chest.picture(first, choice(mine, "", l.name, ChatFormatting.GREEN), Chest.wrap(game.loadoutContents(l), ChatFormatting.GRAY));
+			ItemStack picture = Chest.picture(Kits.face(l.read(game.server.registryAccess())), choice(mine, "", l.name, ChatFormatting.GREEN), Chest.wrap(game.loadoutContents(l), ChatFormatting.GRAY));
 			now.add(mine ? Chest.shining(picture) : picture, does(p, "loadout:" + i));
 		}
 		if (game.takingBets()) {

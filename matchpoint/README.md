@@ -53,7 +53,7 @@ What happens in a game:
 
 - **King of the hill**: You keep coming back. Hold the ring, alone or with your team, for long enough.
 - **Three zones**: Stand in a zone to make it yours. Every zone you own keeps scoring, also while you're somewhere else. First to enough points wins.
-- **Capture the flag**: Teams. Walk into the other team's flag to grab it, then run it back to your own base.
+- **Capture the flag**: Teams. Walk into the other team's flag to grab it, then run it back to your own base. A flag lies where its carrier fell for a while, and its own team brings it back by touching it.
 - **Protect the king**: Teams. Everyone keeps coming back for as long as their king lives. Kill the other king, then finish the team.
 - **Bed Wars**: Your team has an island, a forge and a bed. You keep coming back while the bed stands. Buy gear at the shop, cross the void, and break everyone else's bed.
 - **Emerald rush**: Emeralds keep appearing. Carry enough of them to win. Die and you drop them all.
@@ -129,6 +129,16 @@ Matchpoint comes with no presets of its own. You make them: set a game up the wa
 
 Setups that you saved in an older version are presets now.
 
+## Loadouts
+
+A loadout is a full set of items to fight with, so nobody has to gather. Give everyone the same, let everyone pick their own from a page of pictures, or make it a surprise every round.
+
+- **Items > Loadouts** has all of them in a row. Click items to add them, click two places to swap them, and press a number to put something on the hotbar.
+- Start from what you carry, or click **Surprise me** for one that's made up on the spot: a knight, an archer, a trickster, an alchemist and more, hardly ever the same twice.
+- Double-click an item to enchant it, name it, or make it never break.
+- **Undo** takes back anything, also throwing one away. Ctrl+C and Ctrl+V send a loadout to a friend as text.
+- Without the mod: `/mp loadout` shows them, and `/mp saveloadout <name>` makes one from what you wear and carry.
+
 ## The menu
 
 | Page | What's on it |
@@ -145,7 +155,7 @@ Setups that you saved in an older version are presets now.
 | Display | What's on everyone's screen, the summaries, and the fun around it |
 | Owner | Only for you |
 
-Hover over anything for an explanation, and right-click a slider to type a number. **Find** (Ctrl+F) finds any setting by a word. Ctrl+Z undoes, the number keys switch pages, and Ctrl+Enter is the green button.
+Hover over anything for an explanation, and right-click a slider to type a number. **Find** (Ctrl+F) finds anything by a word: type "volcano" and press Enter to play there, or "pvp" for everything about fighting. Ctrl+Z undoes, the number keys switch pages, and Ctrl+Enter is the green button.
 
 **You**, or `/mp me`, is everyone's own page: getting ready, watching, voting, betting, what they'd like to play, today's challenges, and their own settings for sounds, titles, hints, damage numbers, and what their wins and kills look like.
 
@@ -158,7 +168,7 @@ Hover over anything for an explanation, and right-click a slider to type a numbe
 - **Cheers and tomatoes**: whoever watches can cheer for someone, or throw a tomato that does nothing at all.
 - **Gravestones** with last words where someone went down.
 - **Rematch**: once everyone clicks **[Play again]**, the same game starts again.
-- **Team chat** with `/t`, team votes, fair teams, and `/here` to show your team where you are.
+- **Teams** have names like the Red Rascals and the Blue Biscuits, and `/mp teamname` lets them choose their own. There's team chat with `/t`, fair teams, and `/here` to show your team where you are.
 - Someone's connection drops? Their place is kept, and they're back in where they left.
 
 ## Stats and leaderboards
@@ -211,6 +221,7 @@ Everything works by clicking, and can be typed too. `/mp help` lists all of it, 
 | `/again` | Vote for a rematch |
 | `/here` | Show your team where you are |
 | `/quiet` | No sounds from Matchpoint, just for you |
+| `/loadout` | The page to pick a loadout |
 | `/mp wish` | Say what you'd like to play |
 | `/mp mode <game>`, `/mp preset <name>`, `/mp savepreset <name>` | Set up a game by typing |
 | `/mp stats <name>`, `/mp top` | Stats and leaderboards |

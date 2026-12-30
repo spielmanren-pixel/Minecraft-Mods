@@ -351,7 +351,7 @@ final class Hub {
 		if (option instanceof Options.Special) {
 			boolean twists = option.key.equals("twists");
 			String now = twists ? s.twists.isEmpty() ? "None" : String.join(", ", s.twists.stream().map(t -> t.label).toList()) : s.loadouts.stream().filter(l -> l.id.equals(s.loadout)).map(l -> l.name).findFirst().orElse("Your own choice");
-			ItemStack icon = Chest.picture(Icons.option(option), Component.literal(twists ? "Twists" : "Loadout").withStyle(ChatFormatting.AQUA), lines(Chest.wrap(now, ChatFormatting.GREEN), Component.empty(), hint(twists ? "Click to choose" : "Click for the next one")));
+			ItemStack icon = Chest.picture(Icons.option(option), Component.literal(twists ? "Twists" : "Loadout").withStyle(ChatFormatting.AQUA), lines(Chest.wrap(now, ChatFormatting.GREEN), Component.empty(), hint(twists ? "Click to choose" : "Click to see them all")));
 			return twists && !s.twists.isEmpty() ? Chest.shining(icon) : icon;
 		}
 		String help = option instanceof Options.Choice<?> choice ? about(choice, s) : option.help();
@@ -399,10 +399,7 @@ final class Hub {
 			case Options.Choice<?> choice when choice.list -> list(p, choice);
 			case Options.Choice<?> choice -> menus.change(p, c -> next(choice, c, right ? -1 : 1));
 			case Options.Special special when special.key.equals("twists") -> twists(p);
-			case Options.Special special when special.key.equals("loadout") -> menus.change(p, c -> {
-				List<String> all = Menus.loadoutChoices(c);
-				if (!all.isEmpty()) c.loadout = all.get(Math.floorMod(all.indexOf(c.loadout) + (right ? -1 : 1), all.size()));
-			});
+			case Options.Special special when special.key.equals("loadout") -> LoadoutPage.manage(game, p);
 			default -> menus.click(p, "tab:" + Options.page("Items"));
 		}
 	}
