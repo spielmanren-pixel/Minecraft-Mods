@@ -1,6 +1,5 @@
 package dev.matchpoint;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -10,11 +9,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -30,8 +27,8 @@ final class MapBuilder {
 	private static final long BUDGET_NANOS = 35_000_000L;
 	/** Falling this far below the floor counts as leaving the map. */
 	static final int DEATH_DEPTH = 14;
-	/** What's behind the edge, for the view. */
-	private static final int SCENERY = 14;
+	/** How far the things to look at reach behind the edge. The arenas of the party games are small, so there it's further. */
+	private static final int SCENERY = 14, ARENA_SCENERY = 26;
 
 	private final ServerLevel level;
 	private final ArenaMap map;
@@ -43,8 +40,7 @@ final class MapBuilder {
 	final BlockPos center;
 	/** Where players start when the map decides that itself. */
 	List<BlockPos> ownStarts;
-	private final Long2ObjectLinkedOpenHashMap<BlockState> plan = new Long2ObjectLinkedOpenHashMap<>();
-	/** The drawing, once it's done. Places that belong to a goal are planned at once instead. */
+	/** The drawing, once it's done. */
 	private CompletableFuture<Drawing> drawing;
 	private Drawing drawn;
 	private long[] where;
@@ -73,7 +69,7 @@ final class MapBuilder {
 		this.radius = radius;
 		this.players = players;
 		this.startRadius = startRadius(map, radius);
-		this.center = near.atY(chooseHeight(level, near, radius + SCENERY, Math.max(depth(map, floors), 22)));
+		this.center = near.atY(chooseHeight(level, near, radius + (map.special() ? ARENA_SCENERY : SCENERY), Math.max(depth(map, floors), 22)));
 		if (beds != null) {
 			long seed = random.nextLong();
 			ownStarts = new ArrayList<>();
@@ -91,9 +87,20 @@ final class MapBuilder {
 			return;
 		}
 		if (map.special()) {
-			Arenas.build(this, map, floors);
-			where = plan.keySet().toLongArray();
-			what = plan.values().toArray(BlockState[]::new);
+			long seed = random.nextLong();
+			int[][] at = PartyMaps.starts(map.name(), players);
+			if (at != null) {
+				ownStarts = new ArrayList<>();
+				for (int[] spot : at) ownStarts.add(center.offset(spot[0], 0, spot[1]));
+			}
+			drawing = CompletableFuture.supplyAsync(() -> {
+				Sketch sketch = new Sketch(radius, players, startRadius, seed);
+				sketch.ownStarts = at;
+				PartyMaps.draw(map.name(), sketch, floors);
+				return inOrder(sketch);
+			}).whenComplete((done, e) -> {
+				if (e != null) Matchpoint.LOGGER.error("Drawing {} didn't work", map, e);
+			});
 			return;
 		}
 		long seed = random.nextLong();
@@ -165,14 +172,14 @@ final class MapBuilder {
 		return where == null ? 0 : where.length == 0 ? 1 : Math.min(1f, (float) placed / where.length);
 	}
 
-	/** What it looks like, once it's drawn. Null where a goal looks after that itself. */
+	/** What it looks like, once it's drawn. */
 	Sketch sketch() {
 		return drawn == null ? null : drawn.map;
 	}
 
 	/** Where people can stand on this map, or null where a goal looks after that itself. */
 	Ground ground() {
-		return drawn == null ? null : new Ground(center, drawn.map, map == ArenaMap.SUNKEN_CITY);
+		return drawn == null || map.special() && map != ArenaMap.BED_ISLANDS ? null : new Ground(center, drawn.map, map == ArenaMap.SUNKEN_CITY);
 	}
 
 	/** Where each player starts: evenly around the map, on ground that was cleared for them. */
@@ -246,74 +253,5 @@ final class MapBuilder {
 
 	private static <T extends Comparable<T>> BlockState with(BlockState state, Property<T> property, String value) {
 		return property.getValue(value).map(v -> state.setValue(property, v)).orElse(state);
-	}
-
-	// For the places that belong to a goal
-
-	interface Cell {
-		void at(int dx, int dz, double distance);
-	}
-
-	void disc(int size, Cell cell) {
-		ring(-1, size, cell);
-	}
-
-	/** Every column with a distance from the middle in (from, to]. */
-	void ring(double from, double to, Cell cell) {
-		int reach = Mth.ceil(to);
-		for (int dx = -reach; dx <= reach; dx++) {
-			for (int dz = -reach; dz <= reach; dz++) {
-				double distance = Math.sqrt(dx * dx + dz * dz);
-				if (distance > from && distance <= to) cell.at(dx, dz, distance);
-			}
-		}
-	}
-
-	/** Nobody gets out, and nobody sees why. */
-	void fence(int from) {
-		ring(radius + 1.5, radius + 3, (dx, dz, d) -> {
-			for (int y = from; y < Sketch.CEILING; y++) set(dx, y, dz, Blocks.BARRIER);
-		});
-	}
-
-	boolean isClear(BlockPos at, int distance) {
-		for (int i = 0; i < players; i++) if (start(i).closerThan(at, distance)) return false;
-		return true;
-	}
-
-	BlockPos around(double angle, double distance) {
-		return center.offset((int) Math.round(Math.cos(angle) * distance), 0, (int) Math.round(Math.sin(angle) * distance));
-	}
-
-	void tree(BlockPos ground, Block log, Block leaves, int height, int spread) {
-		BlockState leaf = leaves.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-		for (BlockPos pos : BlockPos.betweenClosed(-spread, height - 2, -spread, spread, height + 1, spread)) {
-			int reach = pos.getY() >= height ? spread - 1 : spread;
-			boolean inside = Math.abs(pos.getX()) <= reach && Math.abs(pos.getZ()) <= reach && Math.abs(pos.getX()) + Math.abs(pos.getZ()) < reach * 2;
-			BlockPos at = ground.offset(pos);
-			if (inside && !planned(at)) plan.put(at.asLong(), leaf);
-		}
-		for (int y = 0; y < height; y++) set(ground.above(y), log);
-	}
-
-	boolean planned(BlockPos pos) {
-		return plan.containsKey(pos.asLong());
-	}
-
-	void set(int dx, int dy, int dz, Block block) {
-		set(center.offset(dx, dy, dz), block);
-	}
-
-	void set(BlockPos pos, Block block) {
-		plan.put(pos.asLong(), block.defaultBlockState());
-	}
-
-	/** The same with words, such as "spruce_stairs[facing=east]". */
-	void put(int dx, int dy, int dz, String block) {
-		plan.put(center.offset(dx, dy, dz).asLong(), state(block));
-	}
-
-	boolean free(int dx, int dy, int dz) {
-		return !plan.containsKey(center.offset(dx, dy, dz).asLong());
 	}
 }

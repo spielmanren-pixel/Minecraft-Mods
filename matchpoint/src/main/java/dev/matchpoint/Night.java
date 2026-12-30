@@ -32,8 +32,8 @@ import net.minecraft.world.phys.Vec3;
 final class Night {
 	/** How long there is to choose, how long a result stays on screen, and how long the ceremony takes. */
 	private static final int CHOOSING = 600, AFTER = 140, CEREMONY = 500;
-	/** The size of the island, and how far it is from where the games are built. */
-	static final int RADIUS = 17, AWAY = 112;
+	/** The size of the island, how far the fair around it reaches, and how far it is from where the games are built. */
+	static final int RADIUS = 17, AROUND = 22, AWAY = 144;
 	/** Where the three games are, seen from the middle, and the podium's three steps. */
 	private static final int[][] PADS = {{-9, 5}, {0, 11}, {9, 5}};
 	static int[] pads(int i) {
@@ -178,7 +178,7 @@ final class Night {
 	}
 
 	boolean isIsland(BlockPos pos) {
-		return Math.abs(pos.getX() - beside().getX()) <= RADIUS + 6 && Math.abs(pos.getZ() - beside().getZ()) <= RADIUS + 6;
+		return Math.abs(pos.getX() - beside().getX()) <= RADIUS + AROUND && Math.abs(pos.getZ() - beside().getZ()) <= RADIUS + AROUND;
 	}
 
 	void built(BlockPos middle, List<Vec3> spots) {

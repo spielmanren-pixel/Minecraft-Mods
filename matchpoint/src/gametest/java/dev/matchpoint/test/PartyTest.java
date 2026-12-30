@@ -41,7 +41,10 @@ public class PartyTest implements FabricClientGameTest {
 			}
 			if (wanted("cards")) cards(context, server);
 			if (wanted("heroes")) heroes(context, server);
-			if (wanted("night")) night(context, server);
+			if (wanted("night")) {
+				server.runOnServer(s -> check(Peek.partyMapProblems().isEmpty(), "Every block in the arenas exists: " + Peek.partyMapProblems()));
+				night(context, server);
+			}
 			if (wanted("highlight")) highlight(context, server);
 			reset(server);
 			server.runOnServer(s -> {

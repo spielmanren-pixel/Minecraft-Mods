@@ -142,6 +142,8 @@ public class Game {
 	List<Vec3> starts;
 	/** Where people can stand on a built map, or null in someone's own world. */
 	private Ground ground;
+	/** What the map looks like, so the camera doesn't fly into anything. */
+	private Sketch scenery;
 	/** Players who came back to life this tick. The game only finishes swapping them in afterwards. */
 	private final Set<UUID> respawned = new HashSet<>();
 	private final Board board;
@@ -955,6 +957,7 @@ public class Game {
 		}
 		voteOnly = true;
 		extraTicks = 0;
+		still(false);
 		setPhase(Phase.GATHER);
 		eachContestant((c, p) -> p.setGameMode(GameType.ADVENTURE));
 		title(Component.literal("Vote for a map").withStyle(ChatFormatting.AQUA), Component.literal("Click the one you want"), 40);
@@ -1318,6 +1321,7 @@ public class Game {
 	/** Everyone clicks the loadout they want in chat. Works without the mod. */
 	private void startChoosing() {
 		extraTicks = 0;
+		still(false);
 		setPhase(Phase.GATHER);
 		eachContestant((c, p) -> {
 			p.setGameMode(GameType.ADVENTURE);
@@ -1436,6 +1440,7 @@ public class Game {
 
 	private void startGathering() {
 		extraTicks = 0;
+		still(false);
 		setPhase(Phase.GATHER);
 		boolean timer = settings.gatherMode == Settings.GatherMode.TIMER;
 		String rule = timer ? "Grab your items! " + Settings.duration(settings.gatherSeconds) + "!"
@@ -1712,6 +1717,7 @@ public class Game {
 		contestants.values().removeIf(c -> player(c) == null);
 		starts = null;
 		ground = null;
+		scenery = null;
 		eachContestant((c, p) -> {
 			p.setGameMode(GameType.ADVENTURE);
 			// On the island they can keep running around until it's ready.
@@ -1727,6 +1733,7 @@ public class Game {
 		bar.setName(Component.literal("Building the map"));
 		builder = new MapBuilder(arenaLevel(), center, settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, play instanceof BedWars war ? war.plan : null);
 		air.begin(arenaLevel(), builder.center, mapRadius(), look());
+		still(true);
 		setPhase(Phase.BUILDING);
 		tellVote();
 	}
@@ -1758,6 +1765,7 @@ public class Game {
 		replays.arenaAt(center);
 		starts = builder.starts();
 		ground = builder.ground();
+		scenery = builder.sketch();
 		if (play instanceof BedWars war) war.built(builder.blocks());
 		builder = null;
 		startCountdown();
@@ -1807,6 +1815,7 @@ public class Game {
 		center = host.blockPosition();
 		starts = null;
 		ground = null;
+		scenery = null;
 		applyRules();
 		trimMobs();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -1820,6 +1829,7 @@ public class Game {
 		title(Component.literal("Game Night").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(games + (games == 1 ? " game" : " games") + ", one crown").withStyle(ChatFormatting.GRAY), 80);
 		sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
 		builder = new MapBuilder(arenaLevel(), night.beside(), ArenaMap.LOBBY, Night.RADIUS, 12, 1);
+		still(true);
 		setPhase(Phase.BUILDING);
 	}
 
@@ -1831,6 +1841,7 @@ public class Game {
 		play = null;
 		starts = null;
 		ground = null;
+		scenery = null;
 		removeTeams();
 		board.hide();
 		hud.clear();
@@ -1920,7 +1931,7 @@ public class Game {
 		}
 		setPhase(Phase.COUNTDOWN);
 		loadedAt = -1;
-		if (settings.map != ArenaMap.MY_WORLD) fly(Vec3.atBottomCenterOf(center), ground == null ? null : ground.sketch());
+		if (settings.map != ArenaMap.MY_WORLD) fly(Vec3.atBottomCenterOf(center), scenery);
 		assignTeams();
 		offerBets();
 		List<Contestant> order = new ArrayList<>(contestants.values());
@@ -5620,6 +5631,13 @@ public class Game {
 
 	private <T> void rule(GameRule<T> rule, T value) {
 		server.getGameRules().set(rule, value, server);
+	}
+
+	/** On a map nothing melts, grows or withers by itself. In the world outside it does, as always. */
+	private void still(boolean still) {
+		GameRule<Integer> growing = GameRules.RANDOM_TICK_SPEED;
+		if (still) rule(growing, 0);
+		else if (worldBackup != null) worldBackup.getCompoundOrEmpty("rules").getString(growing.id()).ifPresent(before -> loadRule(growing, before));
 	}
 
 	private void applyRules() {

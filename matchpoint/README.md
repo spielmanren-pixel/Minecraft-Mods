@@ -22,6 +22,7 @@ For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends 
 
 - **All 20 maps are new.** Real houses, trees with branches, ships, a pagoda, a castle with a moat and a giant's bedroom.
 - **All 7 Bed Wars islands are new too**, each with its own forge, trees, sky and giant centerpiece.
+- **The party games got new arenas.** Sumo between pagodas, a night club for Color call, and a whole fair around the Game Night island.
 - **No more invisible maps.** A camera flies around the map while your game loads it, and lands right behind you.
 - **Spectator heads are fully solid.**
 - **Less text.** Only settings that need an explanation have one when you hover over them, and everything is worded shorter.

@@ -47,6 +47,21 @@ public final class Peek {
 		return wrong;
 	}
 
+	/** The same for the arenas of the party games, small and big. */
+	public static java.util.Set<String> partyMapProblems() {
+		java.util.Set<String> wrong = new java.util.TreeSet<>();
+		for (ArenaMap map : ArenaMap.values()) if (map.special() && map != ArenaMap.BED_ISLANDS) for (int people : new int[] {1, 6, 16}) {
+			Sketch sketch = new Sketch(12 + people, people, 9 + people * 0.5, 31L * people + map.ordinal());
+			sketch.ownStarts = PartyMaps.starts(map.name(), people);
+			PartyMaps.draw(map.name(), sketch, people == 6 ? 4 : 1);
+			for (String words : new java.util.HashSet<>(sketch.finish().values())) {
+				String problem = MapBuilder.problem(words);
+				if (problem != null) wrong.add(words + ": " + problem);
+			}
+		}
+		return wrong;
+	}
+
 	private static BedWars beds() {
 		return (BedWars) Matchpoint.game().play;
 	}

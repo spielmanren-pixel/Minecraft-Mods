@@ -25,10 +25,6 @@ final class Ground {
 		this.map = map;
 	}
 
-	Sketch sketch() {
-		return map;
-	}
-
 	/** How high the first open air is at a spot, seen from the middle of the map. */
 	private int floor(int dx, int dz) {
 		return map.floor(dx, dz);
