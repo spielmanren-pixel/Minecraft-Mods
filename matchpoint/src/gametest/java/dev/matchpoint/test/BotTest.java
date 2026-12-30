@@ -39,7 +39,6 @@ public class BotTest implements FabricClientGameTest {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
 			if (wanted("bots")) {
-				for (Class<?> type = ServerPlayer.class; type != Object.class; type = type.getSuperclass()) for (var m : type.getDeclaredMethods()) if (m.getName().matches("(?i).*(fall|authorit|knockb|control).*")) Matchpoint.LOGGER.info("KNOWN {} {}", type.getSimpleName(), m);
 				basics(context, server);
 			}
 			for (String part : parts) for (Goal goal : PARTS.get(part)) play(context, server, goal);
@@ -83,7 +82,8 @@ public class BotTest implements FabricClientGameTest {
 			falls.setHealth(20);
 			falls.teleportTo(falls.getX(), falls.getY() + 9, falls.getZ());
 		});
-		server.waitFor(x -> friend(x, "Waffles").onGround() || friend(x, "Waffles").isDeadOrDying(), 60);
+		int fell = server.computeOnServer(x -> x.getTickCount());
+		server.waitFor(x -> x.getTickCount() > fell + 25 && (friend(x, "Waffles").onGround() || friend(x, "Waffles").isDeadOrDying()), 80);
 		server.runOnServer(x -> {
 			ServerPlayer p = friend(x, "Waffles");
 			check(p.getHealth() < 19 && p.getHealth() > 9, "Falling hurts a bot once: " + p.getHealth());

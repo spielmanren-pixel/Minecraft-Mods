@@ -5852,7 +5852,8 @@ public class Game {
 		for (int i = 0; i < shuffled.size(); i++) {
 			Contestant c = shuffled.get(i);
 			// People on the first team, bots on the rest.
-			Integer pick = settings.againstBots() ? Bots.is(c.id) ? 1 + i % (settings.teams - 1) : 0 : settings.teamPicks.get(c.id.toString());
+			Integer pick = settings.teamPicks.get(c.id.toString());
+			if (settings.againstBots()) pick = Bots.is(c.id) ? 1 + i % (settings.teams - 1) : 0;
 			if (pick == null && match.byTeam()) pick = match.teams.get(c.id);
 			// What they asked for, as long as there's room, so nobody ends up alone against everyone.
 			if (pick == null && settings.pickTeams && teamWish(c.id) >= 0 && teamWish(c.id) < settings.teams && sizes[teamWish(c.id)] < Math.ceilDiv(shuffled.size(), settings.teams)) pick = teamWish(c.id);
