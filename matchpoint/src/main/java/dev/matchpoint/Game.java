@@ -3691,8 +3691,8 @@ public class Game {
 		perks.settle();
 		UUID id = host;
 		List<ItemStack> items = kit;
-		Settings next = Settings.fromJson(chosenJson);
-		if (keeps(next)) again(() -> begin(id, next, items));
+		Settings again = Settings.fromJson(chosenJson);
+		if (keeps(again)) again(() -> begin(id, again, items));
 		else reset(() -> begin(id, Settings.fromJson(chosenJson), items));
 	}
 
