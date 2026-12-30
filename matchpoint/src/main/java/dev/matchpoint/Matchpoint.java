@@ -36,6 +36,18 @@ public class Matchpoint implements ModInitializer {
 	/** The running world's game, or null when no world is open. */
 	private static volatile Game game;
 
+	private static java.util.Optional<net.minecraft.network.protocol.status.ServerStatus.Favicon> favicon;
+
+	/** The picture next to a world in the list of servers. */
+	public static java.util.Optional<net.minecraft.network.protocol.status.ServerStatus.Favicon> favicon() {
+		if (favicon == null) try (var in = Matchpoint.class.getResourceAsStream("/assets/matchpoint/server.png")) {
+			favicon = in == null ? java.util.Optional.empty() : java.util.Optional.of(new net.minecraft.network.protocol.status.ServerStatus.Favicon(in.readAllBytes()));
+		} catch (java.io.IOException e) {
+			favicon = java.util.Optional.empty();
+		}
+		return favicon;
+	}
+
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath("matchpoint", path);
 	}

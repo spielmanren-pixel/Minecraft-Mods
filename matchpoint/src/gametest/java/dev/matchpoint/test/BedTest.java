@@ -334,11 +334,11 @@ public class BedTest implements FabricClientGameTest {
 			use(p, "mirror");
 			ServerPlayer by = friend(s, enemy);
 			for (int i = 0; i < 3; i++) {
-				p.invulnerableTime = 0;
+				Peek.bedOpen(p);
 				p.hurtServer(p.level(), p.damageSources().playerAttack(by), 3);
 			}
 			check(p.getHealth() == p.getMaxHealth(), "Three hits don't count: " + p.getHealth());
-			p.invulnerableTime = 0;
+			Peek.bedOpen(p);
 			p.hurtServer(p.level(), p.damageSources().playerAttack(by), 3);
 			check(p.getHealth() < p.getMaxHealth(), "The fourth one does");
 			// Wool in a row

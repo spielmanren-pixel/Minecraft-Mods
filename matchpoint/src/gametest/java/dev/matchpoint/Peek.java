@@ -186,6 +186,11 @@ public final class Peek {
 		return java.util.Arrays.stream(BedExtras.Extra.values()).filter(e -> e.key().equals(key)).findFirst().orElseThrow().make().copyWithCount(1);
 	}
 
+	/** The next hit counts, however soon after the last one. */
+	public static void bedOpen(ServerPlayer p) {
+		Play.exposed(p);
+	}
+
 	/** They can throw the next thing right away. */
 	public static void bedReady(ServerPlayer p) {
 		beds().kit(p).lastThrow = -100;

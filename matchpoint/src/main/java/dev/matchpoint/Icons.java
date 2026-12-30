@@ -20,7 +20,7 @@ public final class Icons {
 	static {
 		options("filled_map", "map", "voteMaps", "bedTheme");
 		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance", "flashCount");
-		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
+		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "fastRounds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
 			"siegeBreak", "hideSeconds", "colorSeconds", "lavaSeconds", "fuseSeconds", "gemSeconds", "killEffectSeconds", "flashSeconds", "supplyMinutes", "waveMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
 		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout", "lootChests", "lootRefill");
 		options("iron_chestplate", "starterGear", "starterItems", "armsArmor", "autoArmor", "afterDying");

@@ -147,6 +147,7 @@ public class Game {
 	/** Players who came back to life this tick. The game only finishes swapping them in afterwards. */
 	private final Set<UUID> respawned = new HashSet<>();
 	private final Board board;
+	public final TabNames tabNames = new TabNames(this);
 	private boolean tidied;
 	/** Kept so a match can start its next round by itself. */
 	private UUID host;
@@ -938,6 +939,11 @@ public class Game {
 		if (settings.goal.arena != null) settings.map = settings.goal.arena;
 		// Only for this round: what was chosen in the panel stays as it is.
 		if (play != null) play.settle(settings);
+		if (settings.fastRounds && settings.matchMode != Settings.MatchMode.SINGLE) {
+			settings.breakSeconds = 2;
+			settings.highlights = false;
+			if (settings.roundSummary == Settings.Summary.OPEN) settings.roundSummary = Settings.Summary.CHAT;
+		}
 		move(settings.place());
 		// Someone deleted it in the middle of a match, so it goes on somewhere else.
 		if (settings.map == ArenaMap.OWN && own == null) settings.place(Place.of(ArenaMap.RANDOM));
@@ -4106,6 +4112,19 @@ public class Game {
 	}
 
 	/** How the round stands right now, in a few words, for the panel's status line and the menu. Empty when nothing is going on. */
+	/** For the list of servers: what's going on here, in one line. */
+	public Component statusLine() {
+		if (!phase.running() && nextRoundIn == 0) return Component.literal("Nobody is playing right now").withStyle(ChatFormatting.GRAY);
+		long in = contestants.values().stream().filter(c -> c.lives > 0 && player(c) != null).count();
+		String how = switch (phase) {
+			case FIGHT -> in + " still in";
+			case GATHER -> "getting ready, " + in + " in";
+			case BUILDING, COUNTDOWN, LOBBY -> "about to start, " + in + " in";
+			default -> "between rounds";
+		};
+		return Component.literal(settings.goal.label).withStyle(ChatFormatting.GOLD).append(Component.literal("  " + how).withStyle(ChatFormatting.GRAY));
+	}
+
 	String liveLine() {
 		long online = contestants.values().stream().filter(c -> player(c) != null).count();
 		if (phase == Phase.GATHER) {
@@ -5523,6 +5542,7 @@ public class Game {
 		feel.tick();
 		tickUnseen();
 		ownMaps.tick(server);
+		if (server.getTickCount() % 20 == 0) tabNames.tick();
 		if (flyover != null) {
 			if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN) flyover.tick();
 			else {

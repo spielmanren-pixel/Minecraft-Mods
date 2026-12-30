@@ -1026,6 +1026,8 @@ public class Settings {
 	public boolean bracketSeeded = true;
 	public WinBy winBy = WinBy.WINS;
 	public int breakSeconds = 10;
+	/** The winner shows for two seconds, and then the next round starts. */
+	public boolean fastRounds = false;
 	/** Extra hearts for whoever has won fewer rounds. */
 	public boolean underdog = false;
 	public Underdog underdogHelp = Underdog.HEARTS;
