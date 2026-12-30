@@ -83,6 +83,7 @@ public class Menus {
 		hub = new Hub(game, this);
 		stats = new StatsPage(game, this);
 		you = new YouPage(game, this);
+		every = new SettingsPage(game, this);
 		sharedFile = file.resolveSibling("matchpoint-settings.json");
 		try {
 			if (Files.exists(sharedFile)) shared = Settings.fromJson(Files.readString(sharedFile));
@@ -194,6 +195,7 @@ public class Menus {
 		sentPresets.remove(player.getUUID());
 		requests.remove(player.getUUID());
 		hub.forget(player);
+		every.forget(player);
 		stats.forget(player);
 	}
 
@@ -285,6 +287,7 @@ public class Menus {
 	final Hub hub;
 	final StatsPage stats;
 	final YouPage you;
+	final SettingsPage every;
 
 	boolean powers(ServerPlayer player) {
 		return game.mayControl(player) && !previewing.contains(player.getUUID());
@@ -649,7 +652,7 @@ public class Menus {
 	}
 
 	/** The tabs this player has: the owner gets one more, unless they're looking at what friends see. */
-	private List<Page> pages(ServerPlayer player) {
+	List<Page> pages(ServerPlayer player) {
 		return game.mayControl(player) && !previewing.contains(player.getUUID()) ? Options.PAGES : Options.SHARED;
 	}
 
@@ -816,6 +819,7 @@ public class Menus {
 						List.of(action(Component.literal("Yes, reset it").withStyle(ChatFormatting.RED), null, BUTTON, "sureresettab:" + p)), action("Back", null, "tab:" + p));
 				}
 			}
+			case "every" -> every.open(player, parts.length > 1 ? Math.max(0, number(parts[1])) : 0);
 			case "tab", "help", "twists", "settwists", "pick", "choose" -> {
 				int p = parts.length > 1 ? number(parts[1]) : -1;
 				if (!mayChange(player)) main(player, "You can start games, but not change the settings.");
@@ -890,7 +894,7 @@ public class Menus {
 	}
 
 	/** Every simple setting on this tab back to how it starts, the same as Reset this tab in the panel. */
-	private void resetTab(ServerPlayer player, int p) {
+	void resetTab(ServerPlayer player, int p) {
 		Settings before = settingsOf(player);
 		Settings after = before.copy();
 		Settings start = new Settings();
@@ -1288,7 +1292,7 @@ public class Menus {
 	}
 
 	/** What friends can see of a section. Some things only make sense in the owner's panel. */
-	private static List<Option> options(Section section, Settings settings) {
+	static List<Option> options(Section section, Settings settings) {
 		return section.shown(settings).stream().filter(o -> !(o instanceof Options.Special) || Set.of("loadout", "players", "handicaps", "items", "twists", "access", "powers", "replays", "seeMenu", "summary").contains(o.key)).toList();
 	}
 
@@ -1340,6 +1344,7 @@ public class Menus {
 		actions.add(action(Component.literal("All games").withStyle(ChatFormatting.GREEN), null, BUTTON, save + "main"));
 		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), null, BUTTON, save + "me"));
 		actions.addAll(extras);
+		actions.add(action(Component.literal("In pictures").withStyle(ChatFormatting.GREEN), "One click for each change", BUTTON, save + "every:" + p));
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this page", null, save + "resettab:" + p));
 		controls(player, save, actions);

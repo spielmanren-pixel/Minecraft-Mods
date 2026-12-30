@@ -415,9 +415,7 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Goal: Last one standing...");
 		context.waitTicks(3);
 		context.takeScreenshot("list-goals");
-		// The second row under the first heading: most kills.
-		context.getInput().setCursorPos(300, 48 + 28 + 64 + 20);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		click(context, "Most kills");
 		context.waitTicks(3);
 		check(shows(context, "Goal: Most kills...") && shows(context, "First to: Off"), "Picking from a list works and shows what belongs to it");
 		maps(context);
@@ -425,11 +423,9 @@ public class PanelTest implements FabricClientGameTest {
 		tab(context, "Extras", "extras-again");
 		click(context, "Twists: None...");
 		context.waitTicks(3);
-		// The first two rows, under the first heading.
-		context.getInput().setCursorPos(300, 48 + 28 + 20);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-		context.getInput().setCursorPos(300, 48 + 28 + 64 * 2 + 20);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		click(context, "Moon jumps");
+		context.waitTicks(1);
+		click(context, "Super speed");
 		context.waitTicks(3);
 		context.takeScreenshot("list-twists");
 		check(Saving.settings().twists.equals(Set.of(Twist.MOON, Twist.SPEED)), "Several twists can be on at once " + Saving.settings().twists);
@@ -443,11 +439,9 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Reward: Golden Apple...");
 		context.waitTicks(3);
 		search(context, "ender pearl");
-		context.getInput().setCursorPos(112, 187);
-		context.waitTicks(2);
 		context.takeScreenshot("reward-items");
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		inside(context, "Items", 9, 9);
+		inside(context, "Items", 9, 9);
 		context.waitTicks(2);
 		context.takeScreenshot("reward-items-added");
 		click(context, "Done");

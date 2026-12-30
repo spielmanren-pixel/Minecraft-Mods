@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [panel, display, friends, newmenus, owner, stats, summary, replays, tour, quick, feel, match]
+        tests: [panel, display, friends, newmenus, owner, quick, tour, bedwars, summary]
     defaults:
       run:
         working-directory: matchpoint

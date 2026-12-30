@@ -820,11 +820,43 @@ public final class Peek {
 		}
 	}
 
+	/** The pictures that big words of some kind go through for whoever plays without the mod. */
+	public static List<String> moving(String words, String kind) {
+		var title = Mark.on(net.minecraft.network.chat.Component.literal(words).withStyle(net.minecraft.ChatFormatting.GOLD), kind);
+		return Moves.pictures(title, kind).stream().map(net.minecraft.network.chat.Component::getString).toList();
+	}
+
+	/** What everything on one tab for friends is called, with these settings. */
+	public static List<String> labels(int tab, Settings s) {
+		return Options.SHARED.get(tab).sections().stream().flatMap(section -> Menus.options(section, s).stream()).filter(o -> !(o instanceof Options.Note)).map(o -> o.label(s)).toList();
+	}
+
+	public static int tabs() {
+		return Options.SHARED.size();
+	}
+
+	public static Settings menuSettings(ServerPlayer p, java.util.function.Consumer<Settings> how) {
+		Matchpoint.game().menus.change(p, how);
+		return menuSettings(p);
+	}
+
 	/** Every tab and screen friends can open. */
 	public static List<String> forms() {
 		List<String> forms = new ArrayList<>(List.of("main"));
 		for (int p = 0; p < Options.SHARED.size(); p++) forms.addAll(List.of("tab:" + p, "help:" + p, "twists:" + p, "pick:" + p + ":goal", "pick:" + p + ":map", "save:" + p + ":tab:" + p));
 		return forms;
+	}
+
+	/** How many of the pictures on a page can be seen already. */
+	public static int grown(ServerPlayer p) {
+		int n = 0;
+		if (p.containerMenu instanceof Chest chest) for (int slot : pictures(p).keySet()) if (net.minecraft.world.item.ItemStack.matches(chest.getSlot(slot).getItem(), chest.at(slot))) n++;
+		return n;
+	}
+
+	/** Clicks the picture that starts with these words. */
+	public static void pressNamed(ServerPlayer p, String name) {
+		press(p, pictures(p).entrySet().stream().filter(e -> e.getValue().startsWith(name)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new AssertionError("No " + name + " in " + pictures(p).values())));
 	}
 
 	/** Every picture on the page someone has open, by its place: its name, and what it says under that. */

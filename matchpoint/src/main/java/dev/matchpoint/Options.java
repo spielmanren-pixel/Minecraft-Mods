@@ -776,6 +776,12 @@ public final class Options {
 	public static final List<Page> PAGES = List.of(GOAL, ITEMS, EXTRAS, PLAYERS, RULES, WORLD, DISPLAY, OWNER);
 
 	/** Where a page is in the list, by its name. */
+	static int page(Option of) {
+		for (int i = 0; i < PAGES.size(); i++) for (Section section : PAGES.get(i).sections()) if (section.options().contains(of)) return i;
+		return 0;
+	}
+
+	/** Where a tab is, by its name. */
 	public static int page(String title) {
 		for (int i = 0; i < PAGES.size(); i++) if (PAGES.get(i).title().equals(title)) return i;
 		throw new IllegalArgumentException(title);

@@ -14,7 +14,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
 /** The list at the side of the screen. It uses the normal scoreboard, so friends without the mod see it too. */
 class Board {
-	private static final String NAME = "matchpoint";
+	static final String NAME = "matchpoint";
 	private static final String HEALTH = "matchpoint_health";
 	private final MinecraftServer server;
 	/** What the world was showing there before, to put back afterwards. */

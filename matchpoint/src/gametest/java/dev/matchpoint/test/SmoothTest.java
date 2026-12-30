@@ -10,6 +10,7 @@ import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import dev.matchpoint.client.Seen;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -17,6 +18,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,7 +40,10 @@ public class SmoothTest implements FabricClientGameTest {
 				keeps(context, server);
 				ahead(context, server);
 			}
-			if (wanted("display")) display(context, server);
+			if (wanted("display")) {
+				moving(server);
+				display(context, server);
+			}
 		}
 	}
 
@@ -143,6 +148,29 @@ public class SmoothTest implements FabricClientGameTest {
 		reset(server);
 	}
 
+	/** What friends without the mod get: big words, the list's name and pages that move, and end as they should. */
+	private static void moving(TestServerContext server) {
+		for (String kind : new String[] {"count", "go", "win", "place", "over", "alarm"}) {
+			List<String> all = Peek.moving("Friend1 wins!", kind);
+			check(all.size() > 3 && all.size() < 40 && all.stream().allMatch(s -> s.contains("Friend1 wins!")) && all.getLast().equals("Friend1 wins!"), "Big words move without losing a letter: " + kind + ", " + all.size() + " pictures");
+		}
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			Peek.click(p, "me");
+			check(!Peek.pictures(p).isEmpty() && Peek.grown(p) < Peek.pictures(p).size(), "A page grows: " + Peek.grown(p) + " of " + Peek.pictures(p).size());
+		});
+		server.waitFor(s -> Peek.grown(friend(s, "Friend1")) == Peek.pictures(friend(s, "Friend1")).size(), 12);
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			Peek.click(p, "me:prefs");
+			Peek.pressNamed(p, "Moving menus");
+			Peek.click(p, "me");
+			check(Peek.pref(p, "MOTION").equals("Off") && Peek.grown(p) == Peek.pictures(p).size(), "Who turns that off has every page at once");
+			Peek.pressNamed(p, "Moving menus");
+			p.closeContainer();
+		});
+	}
+
 	private static String seen(ClientGameTestContext context) {
 		return context.computeOnClient(c -> Seen.now());
 	}
@@ -159,6 +187,7 @@ public class SmoothTest implements FabricClientGameTest {
 		settings.flyover = true;
 		settings.explainGoal = false;
 		settings.lives = 3;
+		dev.matchpoint.Flyover.off = false;
 		action(server, "start", settings);
 		String flight = "";
 		for (int i = 0; i < 600 && !flight.contains("cinema true"); i++) {
@@ -169,6 +198,7 @@ public class SmoothTest implements FabricClientGameTest {
 		Shots.take(context, "display-flight");
 		Matchpoint.LOGGER.info("DISPLAY: flight: {}", flight);
 		check(flight.contains("cinema true"), "While the camera flies there are bars like in a film: " + flight);
+		dev.matchpoint.Flyover.off = true;
 		boolean counted = false;
 		for (int i = 0; i < 400 && !counted; i++) {
 			context.waitTicks(1);

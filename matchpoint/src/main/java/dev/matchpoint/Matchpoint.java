@@ -63,6 +63,7 @@ public class Matchpoint implements ModInitializer {
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			game = null;
+			Moves.forget();
 			JOURNAL.close();
 		});
 		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> {
@@ -72,6 +73,7 @@ public class Matchpoint implements ModInitializer {
 			if (game != null) game.pace.worldBegins();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(Chest::tick);
+		ServerTickEvents.END_SERVER_TICK.register(Moves::tick);
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (game != null) game.tick();
 		});

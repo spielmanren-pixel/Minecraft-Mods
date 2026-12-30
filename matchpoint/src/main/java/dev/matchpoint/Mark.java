@@ -74,7 +74,8 @@ public final class Mark {
 	static void title(ServerPlayer p, Component title, Component subtitle, int in, int stay) {
 		p.connection.send(new ClientboundSetTitlesAnimationPacket(in, stay, 10));
 		p.connection.send(new ClientboundSetSubtitleTextPacket(marked(subtitle)));
-		p.connection.send(new ClientboundSetTitleTextPacket(marked(title)));
+		Component big = marked(title);
+		if (!Moves.title(p, big)) p.connection.send(new ClientboundSetTitleTextPacket(big));
 	}
 
 	private static Component marked(Component text) {
