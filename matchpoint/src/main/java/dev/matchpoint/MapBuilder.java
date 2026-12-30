@@ -51,7 +51,7 @@ final class MapBuilder {
 	private BlockState[] what;
 	private int placed;
 
-	/** A finished map, in the order it's placed: one piece of the world after the other, from the bottom up. */
+	/** A finished map, in the order it's placed: one piece of the world after the other from the middle outwards, and each from the bottom up. */
 	private record Drawing(Sketch map, long[] keys, BlockState[] blocks) {
 	}
 
@@ -121,10 +121,15 @@ final class MapBuilder {
 
 	private static Drawing inOrder(Sketch sketch) {
 		Map<Long, String> blocks = sketch.finish();
-		long[] keys = blocks.keySet().stream().sorted(java.util.Comparator.<Long>comparingInt(k -> (Sketch.x(k) + 512 >> 4) * 4096 + (Sketch.z(k) + 512 >> 4)).thenComparingInt(Sketch::y)).mapToLong(Long::longValue).toArray();
+		long[] keys = blocks.keySet().stream().sorted(java.util.Comparator.<Long>comparingInt(k -> piece(Sketch.x(k) + 512 >> 4, Sketch.z(k) + 512 >> 4)).thenComparingInt(Sketch::y)).mapToLong(Long::longValue).toArray();
 		BlockState[] states = new BlockState[keys.length];
 		for (int i = 0; i < keys.length; i++) states[i] = state(blocks.get(keys[i]));
 		return new Drawing(sketch, keys, states);
+	}
+
+	/** The number of a piece of the world. Those in the middle come first. */
+	private static int piece(int x, int z) {
+		return ((x - 32) * (x - 32) + (z - 32) * (z - 32)) * 4096 + x * 64 + z;
 	}
 
 	/** Places as much as fits in one tick. Returns true once the map is finished. */
@@ -158,6 +163,11 @@ final class MapBuilder {
 	/** How much is built, from 0 to 1. */
 	float progress() {
 		return where == null ? 0 : where.length == 0 ? 1 : Math.min(1f, (float) placed / where.length);
+	}
+
+	/** What it looks like, once it's drawn. Null where a goal looks after that itself. */
+	Sketch sketch() {
+		return drawn == null ? null : drawn.map;
 	}
 
 	/** Where people can stand on this map, or null where a goal looks after that itself. */

@@ -391,7 +391,7 @@ final class SummaryParts {
 				ending(g, table.head(column), end, getY() + 3, by == column || on == i ? Look.ACCENT : Look.QUIET);
 				end -= table.wide.get(i);
 			}
-			if (on >= 0) hover(g, List.of(words(table.columns.get(on).label), words(table.columns.get(on).help).withStyle(ChatFormatting.GRAY), words("Click to sort by it").withStyle(ChatFormatting.DARK_GRAY)));
+			if (on >= 0) hover(g, List.of(words(table.columns.get(on).label)));
 		}
 	}
 
@@ -437,21 +437,19 @@ final class SummaryParts {
 				end -= table.wide.get(i);
 			}
 			Look.text(g, p.name, x + 36, y, Math.max(20, end - x - 40), own ? Look.GOOD : p.won ? Look.TEXT : 0xFFD0D9E8);
-			if (under() && g.mouseX() < end) hover(g, about(p));
+			if (under() && g.mouseX() < end) {
+				List<Component> lines = about(p);
+				if (lines.size() > 1) hover(g, lines);
+			}
 		}
 	}
 
-	/** Everything about someone, for whoever wants to know more than the line has room for. */
+	/** What the line about someone doesn't say yet. */
 	private List<Component> about(Recap.Person p) {
 		List<Component> lines = new ArrayList<>();
 		lines.add(words(p.name + (p.side.isEmpty() ? "" : "  (" + p.side + ")")).withStyle(st -> st.withColor(color(p) & 0xFFFFFF)));
-		for (Recap.Column column : Recap.Column.values()) {
-			String text = column == Recap.Column.SCORE && recap.whole ? p.total + " " + recap.unit : column.text(p);
-			if (!text.equals("-")) lines.add(words(column.label + ": ").withStyle(ChatFormatting.GRAY).append(words(text).withStyle(ChatFormatting.WHITE)));
-		}
 		if (p.weapon != null && !p.weapon.isEmpty()) lines.add(words("Used most: ").withStyle(ChatFormatting.GRAY).append(words(item(p.weapon)).withStyle(ChatFormatting.WHITE)));
 		for (Recap.Award a : info.awards) if (a.id.equals(p.id)) lines.add(words("\u2605 " + a.title).withStyle(ChatFormatting.LIGHT_PURPLE));
-		if (onPlayer != null) lines.add(words("Click for their lifetime stats").withStyle(ChatFormatting.DARK_GRAY));
 		return lines;
 	}
 
@@ -594,7 +592,7 @@ final class SummaryParts {
 				g.fill(x, top, x + 1, floor, 0x60FFFFFF);
 				Recap.Played round = recap.rounds.get(r - 1);
 				List<Component> lines = new ArrayList<>(List.of(words("After round " + r), words(round.goal + (round.map.isEmpty() ? "" : " on " + round.map)).withStyle(ChatFormatting.GRAY)));
-				people.stream().sorted(Comparator.comparingDouble(p -> -at(p, r))).limit(10).forEach(p -> lines.add(words((int) at(p, r) + "  " + p.name).withStyle(st -> st.withColor(color(p) & 0xFFFFFF))));
+				people.stream().sorted(Comparator.comparingDouble(p -> -at(p, r))).limit(5).forEach(p -> lines.add(words((int) at(p, r) + "  " + p.name).withStyle(st -> st.withColor(color(p) & 0xFFFFFF))));
 				hover(g, lines);
 			}
 		}
@@ -606,7 +604,7 @@ final class SummaryParts {
 		Played(int width, Recap.Played round) {
 			super(width, 20, "Round " + round.number + ": " + round.goal + ", " + (round.winner.isEmpty() ? "a draw" : round.winner));
 			this.round = round;
-			if (live && onRound != null && info.ids.contains(round.id)) tip("Click to see how this round went.");
+			if (live && onRound != null && info.ids.contains(round.id)) tip("Click for that round");
 		}
 
 		@Override
@@ -673,9 +671,9 @@ final class SummaryParts {
 			}
 			if (under()) {
 				List<Component> lines = new ArrayList<>(about(me));
-				if (onPlayer != null) lines.removeLast();
-				if (me.usualKills >= 0) lines.add(words(String.format(Locale.ROOT, "Usually %.1f kills and %.0f damage in a round", me.usualKills, me.usualDamage)).withStyle(ChatFormatting.DARK_GRAY));
-				hover(g, lines);
+				lines.removeFirst();
+				if (me.usualKills >= 0) lines.add(words(String.format(Locale.ROOT, "Usually %.1f kills and %.0f damage", me.usualKills, me.usualDamage)).withStyle(ChatFormatting.GRAY));
+				if (!lines.isEmpty()) hover(g, lines);
 			}
 		}
 	}
@@ -694,7 +692,7 @@ final class SummaryParts {
 			this.award = award;
 			this.number = number;
 			icon = Look.picture(award.icon);
-			if (live) tip(award.title + "\n\n" + award.who + ": " + award.why);
+			if (live && Look.font().width(award.why) > width - 32) tip(award.why);
 		}
 
 		@Override
@@ -737,7 +735,6 @@ final class SummaryParts {
 		Versus(int width, Recap.Duel duel) {
 			super(width, 21, duel.a().name + " " + duel.won() + ", " + duel.b().name + " " + duel.lost());
 			this.duel = duel;
-			if (live) tip(duel.a().name + " got " + duel.b().name + ": " + duel.won() + "\n" + duel.b().name + " got " + duel.a().name + ": " + duel.lost());
 		}
 
 		@Override
@@ -764,7 +761,6 @@ final class SummaryParts {
 			super(width, 24, side.name + ": " + side.kills + " kills");
 			this.side = side;
 			this.most = most;
-			if (live) tip(side.name + "\n\nPlayers: " + side.players + "\nKills: " + side.kills + "\nDeaths: " + side.deaths + "\nHearts of damage: " + Math.round(side.dealt / 2));
 		}
 
 		@Override

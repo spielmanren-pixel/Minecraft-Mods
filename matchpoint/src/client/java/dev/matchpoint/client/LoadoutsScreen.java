@@ -43,8 +43,8 @@ final class LoadoutsScreen extends KitScreen {
 	@Override
 	void empty(int y) {
 		int half = (LoadoutView.WIDTH - 4) / 2;
-		put("Copy what I carry", "Fills it with what you're wearing and carrying now, enchantments and all.", left, y, half, () -> fill(mine(), current == null || current.name.startsWith("Loadout") ? Kits.name(mine()) : null));
-		put("Surprise me", "Makes one up that goes together, such as a knight's or an archer's. Change anything you like after.", left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> {
+		put("Copy what I carry", null, left, y, half, () -> fill(mine(), current == null || current.name.startsWith("Loadout") ? Kits.name(mine()) : null));
+		put("Surprise me", "Random, but it goes together", left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> {
 			Loadout made = Kits.surprise(minecraft.level.registryAccess(), RandomSource.create());
 			fill(made.read(minecraft.level.registryAccess()), made.name);
 		}).tone(Look.PINK);
@@ -59,7 +59,7 @@ final class LoadoutsScreen extends KitScreen {
 			addRenderableWidget(who);
 			return;
 		}
-		put("Use loadouts in the next round", "Skips gathering. Everyone gets this loadout, unless you choose another for them on the Players page.", left, y, LoadoutView.WIDTH, () -> {
+		put("Use loadouts in the next round", "Nobody gathers. Everyone gets this one", left, y, LoadoutView.WIDTH, () -> {
 			s().gatherMode = Settings.GatherMode.LOADOUT;
 			s().loadout = editing;
 			panel.changedElsewhere();
@@ -69,7 +69,7 @@ final class LoadoutsScreen extends KitScreen {
 
 	@Override
 	void extra(int at, int width) {
-		bar("Duplicate", at, width, "A copy of this one, to change a little.", b -> open(from.copy(current))).active = current != null;
+		bar("Duplicate", at, width, null, b -> open(from.copy(current))).active = current != null;
 	}
 
 	@Override

@@ -19,7 +19,11 @@
 		]
 	},
 	"mixins": [
-		"matchpoint.mixins.json"
+		"matchpoint.mixins.json",
+		{
+			"config": "matchpoint.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

@@ -32,7 +32,7 @@ final class VotePage {
 	private static void draw(Game game, ServerPlayer p, Chest page) {
 		List<ArenaMap> maps = game.ballot();
 		int seconds = game.voteSeconds();
-		page.put(4, Chest.picture("clock", Component.literal(seconds + " seconds left").withStyle(seconds <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW), Chest.wrap("Click a map to vote for it. You can still change your mind.", ChatFormatting.GRAY)), (Runnable) null);
+		page.put(4, Chest.picture("clock", Component.literal(seconds + " seconds left").withStyle(seconds <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW), List.of()), (Runnable) null);
 		// Up to five in a row, in the middle.
 		for (int i = 0; i < maps.size(); i++) {
 			int row = i / 5, inRow = Math.min(5, maps.size() - row * 5), at = 9 + row * 27 + (9 - inRow * 2 + 1) / 2 + i % 5 * 2;
@@ -40,10 +40,8 @@ final class VotePage {
 			boolean mine = game.votedFor(p.getUUID()) == map;
 			List<String> voters = game.voters(map);
 			List<Component> lines = new ArrayList<>();
-			lines.add(Chest.text(map.style(), ChatFormatting.GOLD));
-			lines.addAll(Chest.wrap(map.description, ChatFormatting.GRAY));
-			lines.add(Component.empty());
-			lines.addAll(Chest.wrap(voters.isEmpty() ? "No votes yet" : (voters.size() == 1 ? "1 vote: " : voters.size() + " votes: ") + String.join(", ", voters), ChatFormatting.GREEN));
+			lines.addAll(Chest.hint(Hints.value(map)));
+			if (!voters.isEmpty()) lines.addAll(Chest.wrap(String.join(", ", voters), ChatFormatting.GREEN));
 			ItemStack picture = Chest.picture(Icons.map(map), Component.literal(map.label).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines);
 			int number = i + 1;
 			page.put(at, mine ? Chest.shining(picture) : picture, () -> game.vote(p, number));

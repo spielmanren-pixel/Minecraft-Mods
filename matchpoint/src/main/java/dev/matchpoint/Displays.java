@@ -109,7 +109,7 @@ final class Displays {
 		return list;
 	}
 
-	private static CompoundTag shape(float x, float y, float z, float sx, float sy, float sz) {
+	static CompoundTag shape(float x, float y, float z, float sx, float sy, float sz) {
 		CompoundTag shape = new CompoundTag();
 		shape.put("translation", floats(x, y, z));
 		shape.put("scale", floats(sx, sy, sz));

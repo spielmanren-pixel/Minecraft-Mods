@@ -69,8 +69,8 @@ final class GearScreen extends KitScreen {
 	@Override
 	void empty(int y) {
 		int half = (LoadoutView.WIDTH - 4) / 2;
-		put("Make OP gear", "Fills it with netherite, totems, golden apples and more, all enchanted far beyond the normal limits. Change anything you like after.", left, y, half, () -> fill(best(), null)).tone(Look.PINK);
-		put("Copy what I carry", "Exactly what you're wearing and carrying now.", left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> fill(mine(), null));
+		put("Make OP gear", "Netherite, totems and wild enchantments", left, y, half, () -> fill(best(), null)).tone(Look.PINK);
+		put("Copy what I carry", null, left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> fill(mine(), null));
 	}
 
 	@Override
@@ -81,13 +81,13 @@ final class GearScreen extends KitScreen {
 			again();
 		}))));
 		slider.setPosition(left, y);
-		slider.setTooltip(MatchpointScreen.tooltip("How strong Enchant all makes things. Normal enchanting stops at 5. Right-click to type a number."));
-		put("Enchant all", "Puts every good enchantment on everything here, at this level.", left + LoadoutView.WIDTH - all, y + 4, all, () -> fill(view.items().stream().map(this::enchanted).toList(), null));
+		slider.setTooltip(MatchpointScreen.tooltip("Normal enchanting stops at 5"));
+		put("Enchant all", "Every good enchantment, at this level", left + LoadoutView.WIDTH - all, y + 4, all, () -> fill(view.items().stream().map(this::enchanted).toList(), null));
 	}
 
 	@Override
 	void extra(int at, int width) {
-		bar("Give it to me", at, width, "Puts all of it in your inventory. What's in the way moves aside.", b -> MatchpointScreen.give(current)).tone(Look.PINK).active = current != null;
+		bar("Give it to me", at, width, null, b -> MatchpointScreen.give(current)).tone(Look.PINK).active = current != null;
 	}
 
 	/** Every enchantment that fits and helps. */

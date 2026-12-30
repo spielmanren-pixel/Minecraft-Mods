@@ -86,23 +86,23 @@ final class FindScreen extends Sheet {
 		Settings s = s();
 		List<Entry> all = new ArrayList<>();
 		if (MatchpointScreen.mayChange()) {
-			for (Presets.Shown p : MatchpointClient.presets) all.add(new Entry(p.name, "Preset", p.icon, p.id.equals(s.preset) ? "Chosen" : "", p.line, p.line, false, () -> back(() -> {
+			for (Presets.Shown p : MatchpointClient.presets) all.add(new Entry(p.name, "Preset", p.icon, p.id.equals(s.preset) ? "Chosen" : "", p.line, null, false, () -> back(() -> {
 				MatchpointClient.preset("use", p.id, "", "", "");
 				panel.openPage(MatchpointScreen.GAME);
 			})));
-			for (Mode m : Mode.ALL) all.add(new Entry(m.label(), "Game", m.icon(), s.goal == m.goal() ? "Chosen" : "", m.line(), m.goal().help, false, () -> back(() -> panel.choose(m))));
+			for (Mode m : Mode.ALL) all.add(new Entry(m.label(), "Game", m.icon(), s.goal == m.goal() ? "Chosen" : "", m.line(), m.line(), false, () -> back(() -> panel.choose(m))));
 			for (ArenaMap m : ArenaMap.values()) {
 				if (!ArenaMap.BUILT.contains(m) && m != ArenaMap.RANDOM && m != ArenaMap.VOTE && m != ArenaMap.MY_WORLD) continue;
-				all.add(new Entry(m.label, "Map", Icons.map(m), s.map == m ? "Chosen" : "", m.style() + " " + m.description, m.description, true, () -> {
+				all.add(new Entry(m.label, "Map", Icons.map(m), s.map == m ? "Chosen" : "", m.style() + " " + m.description, dev.matchpoint.Hints.value(m), true, () -> {
 					s().map = m;
 					panel.changedElsewhere();
 				}));
 			}
-			for (Twist t : Twist.values()) all.add(new Entry(t.label, "Twist", Icons.twist(t), s.twists.contains(t) ? "ON" : "", t.group.label + " " + t.description, t.description, true, () -> {
+			for (Twist t : Twist.values()) all.add(new Entry(t.label, "Twist", Icons.twist(t), s.twists.contains(t) ? "ON" : "", t.group.label + " " + t.description, dev.matchpoint.Hints.value(t), true, () -> {
 				Twist.toggle(s().twists, t);
 				panel.changedElsewhere();
 			}));
-			for (Loadout l : Loadouts.GAME.all()) all.add(new Entry(l.name, "Loadout", "armor_stand", s.gatherMode == Settings.GatherMode.LOADOUT && l.id.equals(s.loadout) ? "Chosen" : "", "", GearScreen.contents(l), true, () -> {
+			for (Loadout l : Loadouts.GAME.all()) all.add(new Entry(l.name, "Loadout", "armor_stand", s.gatherMode == Settings.GatherMode.LOADOUT && l.id.equals(s.loadout) ? "Chosen" : "", "", null, true, () -> {
 				s().gatherMode = Settings.GatherMode.LOADOUT;
 				s().loadout = l.id;
 				panel.changedElsewhere();
@@ -124,11 +124,11 @@ final class FindScreen extends Sheet {
 				}
 				String words = page.title() + " " + section.title() + " " + Finder.also(option);
 				// A switch is one click from here. Anything else has more to choose from than fits in a row.
-				if (option instanceof Options.Toggle toggle && MatchpointScreen.mayChange()) all.add(new Entry(label, page.title(), Icons.option(option), toggle.on(s) ? "ON" : "OFF", words, option.help(), true, () -> {
+				if (option instanceof Options.Toggle toggle && MatchpointScreen.mayChange()) all.add(new Entry(label, page.title(), Icons.option(option), toggle.on(s) ? "ON" : "OFF", words, dev.matchpoint.Hints.of(option, s), true, () -> {
 					toggle.set(s(), !toggle.on(s()));
 					panel.changedElsewhere();
 				}));
-				else all.add(new Entry(label, page.title(), Icons.option(option), value == null ? "" : value, words, option.help(), false, () -> back(() -> panel.jumpTo(tab, label, section.title()))));
+				else all.add(new Entry(label, page.title(), Icons.option(option), value == null ? "" : value, words, dev.matchpoint.Hints.of(option, s), false, () -> back(() -> panel.jumpTo(tab, label, section.title()))));
 			}
 		}
 		all.add(new Entry("Stats and leaderboards", "Page", "golden_helmet", "", "records level badges wins kills challenges", null, false, () -> back(() -> panel.openPage(MatchpointScreen.STATS))));

@@ -109,28 +109,22 @@ final class Poll {
 			}
 			int seconds = (left + 19) / 20, from = 22 - choices.size() / 2;
 			Integer mine = votes.get(p.getUUID());
-			page.put(4, Chest.picture("clock", Chest.text(seconds + (seconds == 1 ? " second left" : " seconds left"), seconds <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW),
-				Chest.wrap(mine == null ? "Click what you want to play. Most votes wins, and it starts right away." : "You can still change your mind.", ChatFormatting.GRAY)), (Runnable) null);
+			page.put(4, Chest.picture("clock", Chest.text(seconds + (seconds == 1 ? " second left" : " seconds left"), seconds <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW), List.of()), (Runnable) null);
 			for (int i = 0; i < choices.size(); i++) {
 				Choice c = choices.get(i);
 				int number = i;
 				boolean on = mine != null && mine == i;
 				List<String> who = votes.entrySet().stream().filter(e -> e.getValue() == number).map(e -> game.server.getPlayerList().getPlayer(e.getKey())).filter(java.util.Objects::nonNull).map(ServerPlayer::getPlainTextName).toList();
-				List<Component> about = new ArrayList<>(Chest.wrap(c.line, ChatFormatting.WHITE));
-				if (c.goal != null) {
-					about.add(Component.empty());
-					about.addAll(Chest.wrap(c.goal.help, ChatFormatting.GRAY));
-				}
-				about.add(Component.empty());
-				about.addAll(Chest.wrap(who.isEmpty() ? "No votes yet" : String.join(", ", who), ChatFormatting.GREEN));
+				List<Component> about = new ArrayList<>(c.goal == null ? List.of() : Chest.hint(c.line));
+				if (!who.isEmpty()) about.addAll(Chest.wrap(String.join(", ", who), ChatFormatting.GREEN));
 				ItemStack picture = Chest.picture(c.icon, Component.literal(c.label).withStyle(on ? ChatFormatting.GREEN : c.preset != null ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD), about);
 				page.put(from + i, on ? Chest.shining(picture) : picture, () -> vote(p, number));
 				page.put(from + i + 9, Chest.picture(new ItemStack(Play.item(who.isEmpty() ? "gray_stained_glass_pane" : on ? "lime_stained_glass_pane" : "light_blue_stained_glass_pane"), Math.max(1, who.size())),
 					Chest.text(who.isEmpty() ? "No votes yet" : who.size() == 1 ? "1 vote" : who.size() + " votes", who.isEmpty() ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN), List.of()), () -> vote(p, number));
 			}
 			if (!p.getUUID().equals(by) && !game.mayControl(p)) return;
-			page.put(48, Chest.picture("lime_dye", Chest.text("That's enough", ChatFormatting.GREEN), Chest.wrap("Whatever has the most votes now starts.", ChatFormatting.GRAY)), () -> left = Math.min(left, 1));
-			page.put(50, Chest.picture("barrier", Chest.text("Never mind", ChatFormatting.RED), Chest.wrap("Ends the vote, and nothing starts.", ChatFormatting.GRAY)), () -> {
+			page.put(48, Chest.picture("lime_dye", Chest.text("That's enough", ChatFormatting.GREEN), Chest.hint("Starts whatever is ahead")), () -> left = Math.min(left, 1));
+			page.put(50, Chest.picture("barrier", Chest.text("Never mind", ChatFormatting.RED), Chest.hint("Nothing starts")), () -> {
 				close();
 				game.broadcast(Component.literal(p.getPlainTextName() + " ended the vote").withStyle(ChatFormatting.GRAY));
 			});

@@ -37,17 +37,14 @@ final class LoadoutPage {
 			}
 			int left = game.gatherLeft();
 			page.put(4, Chest.picture("clock", Chest.text(left > 0 ? left + (left == 1 ? " second left" : " seconds left") : "Take your time", left > 0 && left <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW),
-				Chest.wrap(c.ready ? "You're all set. You can still change your mind." : "Click the one you want to fight with.", ChatFormatting.GRAY)), (Runnable) null);
+				Chest.hint("Right-click one to look inside")), (Runnable) null);
 			for (int i = 0; i < Math.min(all.size(), 36); i++) {
 				Loadout l = all.get(i);
 				boolean mine = c.ready && l.id.equals(c.loadout);
 				List<String> others = game.contestants.values().stream().filter(o -> o != c && o.ready && l.id.equals(o.loadout)).map(o -> o.name).toList();
 				List<Component> about = new ArrayList<>(inside(game, l));
-				about.add(Component.empty());
 				if (!others.isEmpty()) about.addAll(Chest.wrap("Also for " + String.join(", ", others), ChatFormatting.LIGHT_PURPLE));
 				if (l.id.equals(game.lastLoadoutOf(c.id))) about.add(Chest.text("What you had last time", ChatFormatting.GOLD));
-				about.add(Chest.text(mine ? "This one's yours" : "Click to fight with it", mine ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
-				about.add(Chest.text("Right-click to look inside", ChatFormatting.DARK_GRAY));
 				ItemStack picture = Chest.picture(face(game, l), Component.literal(l.name).withStyle(mine ? ChatFormatting.GREEN : ChatFormatting.AQUA, ChatFormatting.BOLD), about);
 				int number = i + 1;
 				page.put(place(i, all.size()), mine ? Chest.shining(picture) : picture, (right, shift) -> {
@@ -89,12 +86,11 @@ final class LoadoutPage {
 			List<Loadout> all = s.loadouts;
 			boolean used = s.gatherMode == Settings.GatherMode.LOADOUT;
 			page.put(4, Chest.picture("armor_stand", Chest.text(all.isEmpty() ? "No loadouts yet" : all.size() == 1 ? "1 loadout" : all.size() + " loadouts", ChatFormatting.WHITE),
-				Chest.wrap(all.isEmpty() ? "A loadout is a full set of items to fight with. Put on and pick up what should be in it, then click the book." : used ? "Everyone fights with the one that shines." : "Click one to let everyone fight with it. Nobody has to gather anything then.", ChatFormatting.GRAY)), (Runnable) null);
+				Chest.hint(all.isEmpty() ? "Carry what goes in it, then click the book" : used ? "Right-click one to look inside" : "Click one, and everyone fights with it")), (Runnable) null);
 			for (int i = 0; i < Math.min(all.size(), 36); i++) {
 				Loadout l = all.get(i);
 				boolean on = used && l.id.equals(s.loadout);
 				List<Component> about = new ArrayList<>(inside(game, l));
-				about.addAll(List.of(Component.empty(), Chest.text(on ? "Everyone gets this one" : "Click to give it to everyone", on ? ChatFormatting.GREEN : ChatFormatting.YELLOW), Chest.text("Right-click to look inside", ChatFormatting.DARK_GRAY)));
 				ItemStack picture = Chest.picture(face(game, l), Component.literal(l.name).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA, ChatFormatting.BOLD), about);
 				page.put(place(i, all.size()), on ? Chest.shining(picture) : picture, (right, shift) -> {
 					if (right) look(game, p, l, () -> manage(game, p), "Give it to everyone", () -> {
@@ -111,14 +107,14 @@ final class LoadoutPage {
 			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> menus.hub.game(p));
 			if (all.size() > 1) {
 				String now = used ? s.loadout : "";
-				ItemStack own = Chest.picture("player_head", Chest.text("Everyone chooses", now.equals(Settings.PLAYERS_CHOOSE) ? ChatFormatting.GREEN : ChatFormatting.AQUA), Chest.wrap("Before the fight, everyone picks the one they like.", ChatFormatting.GRAY));
-				ItemStack any = Chest.picture("ender_eye", Chest.text("Surprise", now.equals(Settings.RANDOM_LOADOUT) ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE), Chest.wrap("One of them for everyone, another one every round.", ChatFormatting.GRAY));
+				ItemStack own = Chest.picture("player_head", Chest.text("Everyone chooses", now.equals(Settings.PLAYERS_CHOOSE) ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
+				ItemStack any = Chest.picture("ender_eye", Chest.text("Surprise", now.equals(Settings.RANDOM_LOADOUT) ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE), Chest.hint("One for everyone, another every round"));
 				page.put(47, now.equals(Settings.PLAYERS_CHOOSE) ? Chest.shining(own) : own, () -> use(menus, p, Settings.PLAYERS_CHOOSE));
 				page.put(48, now.equals(Settings.RANDOM_LOADOUT) ? Chest.shining(any) : any, () -> use(menus, p, Settings.RANDOM_LOADOUT));
 			}
 			if (!menus.mayChange(p)) return;
-			page.put(51, Chest.picture("nether_star", Chest.text("Make one up", ChatFormatting.LIGHT_PURPLE), Chest.wrap("A random one that goes together, such as a knight's or an archer's.", ChatFormatting.GRAY)), () -> say(p, menus.addLoadout(p, "", true)));
-			page.put(53, Chest.picture("writable_book", Chest.text("New one from what I carry", ChatFormatting.GREEN), Chest.wrap("Everything you wear and carry now, enchantments and all. To give it a name: /mp saveloadout and the name.", ChatFormatting.GRAY)), () -> say(p, menus.addLoadout(p, "", false)));
+			page.put(51, Chest.picture("nether_star", Chest.text("Make one up", ChatFormatting.LIGHT_PURPLE), Chest.hint("Random, but it goes together")), () -> say(p, menus.addLoadout(p, "", true)));
+			page.put(53, Chest.picture("writable_book", Chest.text("New one from what I carry", ChatFormatting.GREEN), List.of()), () -> say(p, menus.addLoadout(p, "", false)));
 		});
 	}
 

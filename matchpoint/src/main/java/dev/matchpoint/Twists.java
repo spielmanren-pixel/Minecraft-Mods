@@ -101,7 +101,7 @@ class Twists {
 		int i = 0;
 		for (Twist twist : active) {
 			if (i++ > 0) all.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
-			all.append(Component.literal(twist.label).withStyle(st -> st.withColor(ChatFormatting.WHITE).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(twist.description)))));
+			all.append(Component.literal(twist.label).withStyle(st -> Hints.hover(st.withColor(ChatFormatting.WHITE), Hints.value(twist))));
 		}
 		all.append(Component.literal("  [What they do]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp twists"))));
 		game.broadcast(all);

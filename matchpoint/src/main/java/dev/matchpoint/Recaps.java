@@ -20,7 +20,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -274,13 +273,13 @@ final class Recaps {
 	MutableComponent buttons() {
 		Settings s = settings();
 		MutableComponent line = Component.empty();
-		if (s.roundSummary != Settings.Summary.OFF) line.append(button("[Summary]", "/mp summary", "Everyone's numbers, awards and how it went.")).append("  ");
-		if (opens.equals(MATCH) && s.matchSummary != Settings.Summary.OFF) line.append(button("[Match summary]", "/mp summary match", "The whole match, round by round.")).append("  ");
+		if (s.roundSummary != Settings.Summary.OFF) line.append(button("[Summary]", "/mp summary", null)).append("  ");
+		if (opens.equals(MATCH) && s.matchSummary != Settings.Summary.OFF) line.append(button("[Match summary]", "/mp summary match", null)).append("  ");
 		return line;
 	}
 
 	private static MutableComponent button(String label, String command, String help) {
-		return Component.literal(label).withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand(command)).withHoverEvent(new HoverEvent.ShowText(Component.literal(help))));
+		return Component.literal(label).withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand(command))).withStyle(st -> Hints.hover(st, help));
 	}
 
 	// Showing it
@@ -449,7 +448,7 @@ final class Recaps {
 	/** A line in chat that puts everything in their clipboard, to paste somewhere else. */
 	private Component copied(Recap r) {
 		String text = r.copied(awards(r));
-		return Component.literal(r.title + "  ").withStyle(ChatFormatting.GRAY).append(Component.literal("[Copy it]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.CopyToClipboard(text)).withHoverEvent(new HoverEvent.ShowText(Component.literal(text)))));
+		return Component.literal(r.title + "  ").withStyle(ChatFormatting.GRAY).append(Component.literal("[Copy it]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.CopyToClipboard(text))));
 	}
 
 	// Without the mod
@@ -503,19 +502,19 @@ final class Recaps {
 		if (parts.contains(Part.TEAMS) && !r.teams().isEmpty()) page.put(at++, Chest.picture("white_banner", Chest.text("Teams", ChatFormatting.AQUA), r.teams().stream().map(t -> (Component) Component.literal(t.name + (t.won ? " \u2605" : "") + "  ").withStyle(st -> st.withColor(t.color))
 			.append(gray(Recap.many(t.kills, "kill") + ", " + Recap.half(t.dealt) + " hearts of damage"))).toList()), (Chest.Click) null);
 		if (parts.contains(Part.NEWS) && !r.news.isEmpty()) page.put(at++, Chest.picture("experience_bottle", Chest.text("New records and badges", ChatFormatting.AQUA), r.news.stream().limit(12).map(Recaps::gray).toList()), (Chest.Click) null);
-		page.put(44, Chest.picture("writable_book", Chest.text("Copy it", ChatFormatting.AQUA), Chest.wrap("Puts a button in chat that copies everything as text, to paste to your friends.", ChatFormatting.GRAY)), () -> {
+		page.put(44, Chest.picture("writable_book", Chest.text("Copy it", ChatFormatting.AQUA), Chest.hint("As text, for your friends")), () -> {
 			p.closeContainer();
 			p.sendSystemMessage(copied(r));
 		});
 		// What's next.
 		int slot = 45;
 		page.put(slot++, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), () -> p.closeContainer());
-		if (info.gg) page.put(slot++, Chest.picture("cake", Chest.text("Say gg", ChatFormatting.AQUA), List.of(gray("Tells everyone: good game."))), () -> game.sayGg(p));
-		if (game.mayControl(p) || game.menus.mayOpen(p) && game.menus.mayChange(p)) page.put(slot, Chest.picture("comparator", Chest.text("What's on this page", ChatFormatting.AQUA), Chest.wrap("Choose what a summary shows and in which order.", ChatFormatting.GRAY)), () -> arrange(p, r.whole));
-		page.put(8, Chest.picture("bell", Chest.text(game.prefs.on(p.getUUID(), Prefs.Pref.SUMMARY) ? "Opens by itself" : "Only when you ask", ChatFormatting.WHITE), Chest.wrap(game.prefs.on(p.getUUID(), Prefs.Pref.SUMMARY) ? "Click to keep it closed after a round, just for you. /mp summary still opens it." : "Click to have it open by itself after every round.", ChatFormatting.GRAY)), () -> game.prefs.click(p, "SUMMARY", 1));
-		if (info.now) page.put(52, Chest.picture("respawn_anchor", Chest.text("Next round now", ChatFormatting.GOLD), List.of(gray("Only you have this."))), () -> game.control(p, "skip"));
-		if (info.next > 0) page.put(53, Chest.picture(info.ready ? "lime_concrete" : "clock", Chest.text(info.ready ? "I'm ready" : "Next round in " + Game.clockText(info.next), ChatFormatting.GREEN), List.of(gray(info.ready ? "Next round in " + Game.clockText(info.next) + ", or once everyone is ready." : "It starts by itself."))), info.ready ? () -> game.markReady(p) : null);
-		else if (info.again) page.put(53, Chest.picture("lime_concrete", Chest.text("Play again", ChatFormatting.GREEN), List.of(gray("It starts once everyone wants it."))), () -> {
+		if (info.gg) page.put(slot++, Chest.picture("cake", Chest.text("Say gg", ChatFormatting.AQUA), List.of()), () -> game.sayGg(p));
+		if (game.mayControl(p) || game.menus.mayOpen(p) && game.menus.mayChange(p)) page.put(slot, Chest.picture("comparator", Chest.text("What's on this page", ChatFormatting.AQUA), List.of()), () -> arrange(p, r.whole));
+		page.put(8, Chest.picture("bell", Chest.text(game.prefs.on(p.getUUID(), Prefs.Pref.SUMMARY) ? "Opens by itself" : "Only when you ask", ChatFormatting.WHITE), Chest.hint("After a round, just for you")), () -> game.prefs.click(p, "SUMMARY", 1));
+		if (info.now) page.put(52, Chest.picture("respawn_anchor", Chest.text("Next round now", ChatFormatting.GOLD), List.of()), () -> game.control(p, "skip"));
+		if (info.next > 0) page.put(53, Chest.picture(info.ready ? "lime_concrete" : "clock", Chest.text(info.ready ? "I'm ready" : "Next round in " + Game.clockText(info.next), ChatFormatting.GREEN), info.ready ? List.of(gray("Or in " + Game.clockText(info.next))) : List.of()), info.ready ? () -> game.markReady(p) : null);
+		else if (info.again) page.put(53, Chest.picture("lime_concrete", Chest.text("Play again", ChatFormatting.GREEN), List.of(gray("Once everyone wants it"))), () -> {
 			p.closeContainer();
 			game.rematch(p);
 		});
@@ -562,7 +561,6 @@ final class Recaps {
 			lines.add(Component.literal("Level " + level + "  ").withStyle(ChatFormatting.AQUA).append(StatsPage.progress((me.before + me.points - Stats.needed(level)) / (double) (Stats.needed(level + 1) - Stats.needed(level)))).append(Component.literal("  +" + me.points).withStyle(ChatFormatting.GREEN)));
 		}
 		lines.add(Component.empty());
-		lines.add(Chest.text("Click for your lifetime stats", ChatFormatting.YELLOW));
 		return lines;
 	}
 
@@ -606,7 +604,7 @@ final class Recaps {
 			Settings s = game.menus.settingsOf(p);
 			page.put(0, tabbed(Chest.picture("paper", Chest.text("After a round", whole ? ChatFormatting.WHITE : ChatFormatting.GREEN), List.of()), !whole), () -> arrange(p, false));
 			page.put(1, tabbed(Chest.picture("golden_helmet", Chest.text("After a match", whole ? ChatFormatting.GREEN : ChatFormatting.WHITE), List.of()), whole), () -> arrange(p, true));
-			page.put(4, Chest.picture("comparator", Chest.text("What a summary shows", ChatFormatting.GOLD), Chest.wrap("Click something to turn it on or off. Right-click to move it one place to the front.", ChatFormatting.GRAY)), (Chest.Click) null);
+			page.put(4, Chest.picture("comparator", Chest.text("What a summary shows", ChatFormatting.GOLD), Chest.hint("Right-click moves one to the front")), (Chest.Click) null);
 			page.put(8, Chest.picture("water_bucket", Chest.text("Back to how it was", ChatFormatting.WHITE), List.of()), () -> change(p, c -> {
 				Settings start = new Settings();
 				if (whole) c.matchParts = start.matchParts;
@@ -638,11 +636,7 @@ final class Recaps {
 	}
 
 	private static ItemStack chosen(String icon, String name, String help, boolean on) {
-		List<Component> lines = new ArrayList<>(Chest.wrap(help, ChatFormatting.GRAY));
-		lines.add(Component.empty());
-		lines.add(Chest.text(on ? "On. Click to turn it off" : "Off. Click to turn it on", ChatFormatting.YELLOW));
-		if (on) lines.add(Chest.text("Right-click: one place to the front", ChatFormatting.DARK_GRAY));
-		return Chest.picture(on ? icon : "gray_dye", Chest.text(name, on ? ChatFormatting.GREEN : ChatFormatting.GRAY), lines);
+		return Chest.picture(on ? icon : "gray_dye", Chest.text(name, on ? ChatFormatting.GREEN : ChatFormatting.GRAY), List.of());
 	}
 
 	/** On or off, or one place further to the front. */

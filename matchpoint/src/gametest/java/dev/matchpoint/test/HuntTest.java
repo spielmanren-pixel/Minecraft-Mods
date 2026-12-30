@@ -4,7 +4,6 @@ import static dev.matchpoint.test.ModesTest.reset;
 import static dev.matchpoint.test.TestWorld.*;
 
 import dev.matchpoint.ArenaMap;
-import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;

@@ -109,14 +109,14 @@ final class StatsTab {
 		int place = place(l.id);
 		wide.accept(new Person(full, l, place));
 		if (mine) challenges(wide, l, full);
-		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "In " + number(l.rounds) + " rounds.\nMatches won: " + l.matches + "\nGame nights won: " + l.nights + "\nMost in a row: " + l.bestRow, columnOf(full, columns)));
-		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", "Won " + number(l.wins) + " of " + number(l.rounds) + " rounds.", columnOf(full, columns)));
-		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Helped with: " + number(l.assists) + "\nDouble kills: " + l.doubles + "\nTriple kills: " + l.triples + "\nFirst kill of a round: " + l.firsts, columnOf(full, columns)));
-		add.accept(new Fact("skeleton_skull", oneDecimal(l.ratio()), "kills for each time down", "Went down " + number(l.deaths) + (l.deaths == 1 ? " time." : " times."), columnOf(full, columns)));
-		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Most kills without going down.\nRounds won without going down at all: " + l.perfect + "\nFights won with a heart left: " + l.close, columnOf(full, columns)));
-		add.accept(new Fact("red_dye", number(Math.round(l.damage)), "hearts of damage", "Taken from others: " + number(Math.round(l.damage)) + "\nLost to others: " + number(Math.round(l.taken)), columnOf(full, columns)));
+		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "Most in a row: " + l.bestRow, columnOf(full, columns)));
+		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", number(l.wins) + " of " + number(l.rounds) + " rounds", columnOf(full, columns)));
+		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Helped with " + number(l.assists) + " more", columnOf(full, columns)));
+		add.accept(new Fact("skeleton_skull", oneDecimal(l.ratio()), "kills for each time down", "Went down " + number(l.deaths) + (l.deaths == 1 ? " time" : " times"), columnOf(full, columns)));
+		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Kills without going down", columnOf(full, columns)));
+		add.accept(new Fact("red_dye", number(Math.round(l.damage)), "hearts of damage", "Taken: " + number(Math.round(l.taken)), columnOf(full, columns)));
 		add.accept(new Fact("bow", l.shot == 0 ? "None yet" : l.shot + " blocks", "furthest kill", weapon(l), columnOf(full, columns)));
-		add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", "Final kills in Bed Wars: " + number(l.finals), columnOf(full, columns)));
+		add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", "Final kills: " + number(l.finals), columnOf(full, columns)));
 		add.accept(new Fact("clock", Stats.time(l.seconds), "played", null, columnOf(full, columns)));
 		// Someone from another leaderboard: that's all there is to know about them.
 		if (l.goals.isEmpty() && l.weapons.isEmpty() && info.players.stream().noneMatch(o -> o.id.equals(l.id))) return;
@@ -162,7 +162,7 @@ final class StatsTab {
 			super(width, 44, Component.literal(what.text + ", " + now + " of " + what.amount));
 			this.what = what;
 			this.now = now;
-			tip(what.text + "\n" + now + " of " + what.amount + "\n\n+" + dev.matchpoint.Daily.EACH + " points, and +" + dev.matchpoint.Daily.ALL + " more for all three. The same three for everyone.");
+			tip("+" + dev.matchpoint.Daily.EACH + " points");
 		}
 
 		@Override
@@ -280,8 +280,8 @@ final class StatsTab {
 		}
 		if (!world) return;
 		wide.accept(new Still.Heading(full, "What's on it"));
-		add.accept(new Cell.Switch("I'm on it", "name_tag", column, !info.hidden, true, on -> MatchpointClient.send("stats", on ? "show" : "hide")).tip("Your name and your scores, for everyone who looks at the worldwide leaderboard. Turned off, you're gone from it right away."));
-		if (MatchpointClient.state.allowed) add.accept(new Cell.Switch("Games here count", "ender_eye", column, info.shares, true, on -> MatchpointClient.send("stats", on ? "share" : "alone")).tip("Every round you host is added to the worldwide leaderboard by itself. Lifetime stats here are always kept."));
+		add.accept(new Cell.Switch("I'm on it", "name_tag", column, !info.hidden, true, on -> MatchpointClient.send("stats", on ? "show" : "hide")).tip("Your name and scores, for everyone to see"));
+		if (MatchpointClient.state.allowed) add.accept(new Cell.Switch("Games here count", "ender_eye", column, info.shares, true, on -> MatchpointClient.send("stats", on ? "share" : "alone")).tip("On the worldwide leaderboard"));
 		if (info.waiting > 0) wide.accept(new Words(full, info.waiting + (info.waiting == 1 ? " round is" : " rounds are") + " still on the way there."));
 	}
 
@@ -419,7 +419,7 @@ final class StatsTab {
 			int now = badge.now(l), next = badge.next(l);
 			done = tier == 3 ? 1 : now / (double) next;
 			name = badge.name();
-			tip(tier == 3 ? badge.text(badge.gold()) + ".\n\nThat's gold, and as far as it goes. You're at " + number(now) + "." : badge.text(next) + " for " + Stats.tierName(tier + 1) + ".\n\n" + number(now) + " of " + number(next) + " so far.");
+			tip(tier == 3 ? badge.text(badge.gold()) : badge.text(next) + ": " + number(now) + " of " + number(next));
 		}
 
 		private final String name;
@@ -455,7 +455,6 @@ final class StatsTab {
 			this.icon = Look.picture(icon);
 			this.name = name;
 			this.of = of;
-			tip(name + "\n\nWon " + of.wins + " of " + of.rounds + "\nKills: " + of.kills);
 		}
 
 		@Override
@@ -490,7 +489,6 @@ final class StatsTab {
 			this.got = got;
 			this.lost = lost;
 			this.onPress = onPress;
-			tip("Took out " + other.name + ": " + got + "\nTaken out by " + other.name + ": " + lost + "\n\nClick to see how they're doing.");
 		}
 
 		@Override

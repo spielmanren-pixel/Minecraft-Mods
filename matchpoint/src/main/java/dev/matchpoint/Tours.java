@@ -122,14 +122,14 @@ public final class Tours {
 			for (int i = 0; i < all.size(); i++) {
 				String choice = all.get(i);
 				boolean on = tried[0] && choice.equals(now);
-				var picture = Chest.picture(LOOKS.getOrDefault(choice, "firework_rocket"), Chest.text(choice, on ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of(Chest.text(on ? "This one's yours" : "Click to try it", ChatFormatting.YELLOW)));
+				var picture = Chest.picture(LOOKS.getOrDefault(choice, "firework_rocket"), Chest.text(choice, on ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
 				page.put(all.size() > 7 && i >= 7 ? 29 + i - 7 : at + i, on ? Chest.shining(picture) : picture, () -> {
 					tried[0] = true;
 					game.prefs.set(p.getUUID(), pref, choice);
 					game.showEffect(p, pref);
 				});
 			}
-			if (tried[0]) page.put(49, Chest.shining(Chest.picture("lime_concrete", Chest.text("That's me!", ChatFormatting.GREEN), List.of(Chest.text("On to the next one", ChatFormatting.GRAY)))), () -> {
+			if (tried[0]) page.put(49, Chest.shining(Chest.picture("lime_concrete", Chest.text("That's me!", ChatFormatting.GREEN), List.of())), () -> {
 				Game.soundFor(p, SoundEvents.EXPERIENCE_ORB_PICKUP, win ? 1 : 1.2f);
 				if (win) looks(p, Prefs.Pref.KILL);
 				else wish(p, true);
@@ -152,10 +152,9 @@ public final class Tours {
 			for (Mode mode : Mode.ALL) {
 				if (at >= 36) break;
 				boolean on = mode.goal() == mine;
-				List<Component> about = new ArrayList<>(List.of(Chest.text(mode.line(), ChatFormatting.WHITE), Component.empty()));
-				about.addAll(Chest.wrap(mode.goal().help, ChatFormatting.GRAY));
+				List<Component> about = new ArrayList<>(Chest.hint(mode.line()));
 				String who = game.whoWants(mode.goal());
-				if (!who.isEmpty()) about.addAll(List.of(Component.empty(), Chest.text(who, ChatFormatting.LIGHT_PURPLE)));
+				if (!who.isEmpty()) about.add(Chest.text(who, ChatFormatting.LIGHT_PURPLE));
 				var picture = Chest.picture(mode.icon(), Chest.text(mode.label(), on ? ChatFormatting.GREEN : ChatFormatting.AQUA), about);
 				page.put(at++, on ? Chest.shining(picture) : picture, () -> {
 					game.wish(p, on ? null : mode.goal());

@@ -9,7 +9,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -148,11 +147,8 @@ class LoadoutView extends AbstractWidget {
 		List<Component> help = new ArrayList<>();
 		if (items.get(hovered).isEmpty()) {
 			help.add(Component.literal(hovered == Loadout.OFF_HAND ? "Off hand" : hovered >= Loadout.FIRST_ARMOR ? List.of("Boots", "Leggings", "Chestplate", "Helmet").get(hovered - 36) : hovered < 9 ? "Hotbar" : "Backpack"));
-			help.add(gray("Click, then pick an item for this slot"));
 		} else {
-			help.addAll(Screen.getTooltipFromItem(Minecraft.getInstance(), items.get(hovered)));
-			if (selected >= 0 && selected != hovered) help.add(gray("Click to swap them"));
-			else help.add(gray("Click, then click another place to move it"));
+			help.addAll(Look.about(items.get(hovered)));
 			help.add(gray("Right-click to remove, scroll for the amount"));
 			if (EnchantScreen.fits(items.get(hovered))) help.add(gray("Double-click to enchant it"));
 		}

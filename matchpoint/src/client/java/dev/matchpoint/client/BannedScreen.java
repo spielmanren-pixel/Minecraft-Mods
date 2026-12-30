@@ -3,7 +3,6 @@ package dev.matchpoint.client;
 import dev.matchpoint.ItemGroups;
 import dev.matchpoint.Settings;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -41,7 +40,7 @@ final class BannedScreen extends Sheet {
 	void build() {
 		boolean ban = s().listMode == Settings.ListMode.BAN;
 		addRenderableWidget(Flat.builder(Component.literal(ban ? "Ban these" : "Only allow these"), b -> switchList(ban ? Settings.ListMode.ONLY_ALLOW : Settings.ListMode.BAN)).bounds(left, top, 100, 20)
-			.icon(ban ? "barrier" : "lime_dye").tooltip(MatchpointScreen.tooltip("Click to turn it around: " + (ban ? "only the marked items can be taken." : "anything except the marked items can be taken."))).build());
+			.icon(ban ? "barrier" : "lime_dye").tooltip(MatchpointScreen.tooltip("Click to turn it around")).build());
 		EditBox search = addRenderableWidget(new EditBox(font, left + 104, top, room - 104 - 84, 20, Component.literal("Search")));
 		search.setHint(Component.literal("Search...").withStyle(EditBox.SEARCH_HINT_STYLE));
 		search.setValue(typed);
@@ -52,7 +51,7 @@ final class BannedScreen extends Sheet {
 		selected = addRenderableWidget(Flat.builder(Component.empty(), b -> {
 			selectedOnly = !selectedOnly;
 			filter();
-		}).bounds(left + room - 80, top, 80, 20).tooltip(MatchpointScreen.tooltip("Click to show only marked items, or everything.")).build());
+		}).bounds(left + room - 80, top, 80, 20).build());
 
 		int groups = Math.min(150, room * 2 / 5), y = top + 24, h = tall - 24;
 		GroupList list = new GroupList(groups, h, () -> {
@@ -71,9 +70,7 @@ final class BannedScreen extends Sheet {
 
 			@Override
 			List<Component> tooltip(ItemStack stack) {
-				boolean marked = s().items.contains(ItemGroups.id(stack.getItem()));
-				String hint = s().listMode == Settings.ListMode.BAN ? marked ? "Banned. Click to unban" : "Click to ban" : marked ? "Allowed. Click to remove" : "Click to allow";
-				return List.of(stack.getHoverName(), Component.literal(hint).withStyle(ChatFormatting.GRAY));
+				return List.of(stack.getHoverName());
 			}
 
 			@Override

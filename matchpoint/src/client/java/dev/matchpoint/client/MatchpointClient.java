@@ -112,6 +112,7 @@ public class MatchpointClient implements ClientModInitializer {
 				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
 			}
 			ReplayHud.tick(client);
+			tickDrawn(client);
 			Sure.tick();
 			SummaryScreen.tickWaiting();
 			if (++ticks % 20 == 0) {
@@ -124,6 +125,15 @@ public class MatchpointClient implements ClientModInitializer {
 			// Everyone on a Matchpoint server gets the button: the panel, the menu, or at least their own page.
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && (state.allowed || state.menu || ClientPlayNetworking.canSend(Net.Action.TYPE))) addButton(client, pause);
 		});
+	}
+
+	private static int stillDrawn;
+
+	/** While a camera flies around the map, the server hears once everything in view is drawn, so nobody lands in nothing. */
+	private static void tickDrawn(Minecraft client) {
+		boolean flying = state.phase == dev.matchpoint.Phase.COUNTDOWN && client.level != null && client.player != null && client.getCameraEntity() != client.player;
+		stillDrawn = flying && client.levelRenderer.hasRenderedAllSections() ? stillDrawn + 1 : 0;
+		if (stillDrawn >= 4 && stillDrawn % 4 == 0 && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("drawn", "");
 	}
 
 	private static void receiveStats(String json) {
@@ -265,9 +275,7 @@ public class MatchpointClient implements ClientModInitializer {
 			send(state.allowed && state.replaying ? "replay" : state.allowed || state.menu ? "menu" : "me", "");
 		}, true)
 			.width(20).sprite(Matchpoint.id("icon"), 16, 16).build();
-		// How the round stands too, when one is going on.
-		String live = state.live == null || state.live.isEmpty() ? "" : "\n" + state.phase.label + ": " + state.live;
-		button.setTooltip(Tooltip.create(Component.literal((state.allowed ? state.replaying ? "Matchpoint: the replay controls" : "Matchpoint: set up a round" : state.menu ? "Matchpoint: the menu the owner shares with you" : "Matchpoint: your own page") + live)));
+		button.setTooltip(Tooltip.create(Component.literal("Matchpoint")));
 		if (options != null) button.setPosition(options.getX() - 24, options.getY());
 		else button.setPosition(4, 4);
 		widgets.add(button);

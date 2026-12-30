@@ -249,7 +249,7 @@ final class Heroes {
 	private final Map<UUID, Hero> next = new HashMap<>();
 
 	private static MutableComponent named(Hero hero) {
-		return Component.literal(hero.label).withStyle(s -> s.withColor(hero.color).withHoverEvent(new HoverEvent.ShowText(Component.literal(hero.about()))));
+		return Component.literal(hero.label).withStyle(s -> s.withColor(hero.color).withHoverEvent(new HoverEvent.ShowText(Component.literal(hero.power + " and " + hero.big))));
 	}
 
 	private void introduce(ServerPlayer p) {

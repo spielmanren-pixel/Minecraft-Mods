@@ -90,10 +90,10 @@ final class EnchantScreen extends Sheet {
 				rebuildWidgets();
 			}))));
 			slider.setPosition(left + i % columns * (each + 4), top + 24 + i / columns * (Cell.HEIGHT + 3));
-			slider.setTooltip(MatchpointScreen.tooltip("Normally up to " + what.value().getMaxLevel() + "."));
+			slider.setTooltip(MatchpointScreen.tooltip("Normally up to " + what.value().getMaxLevel()));
 		}
 		bar("Done", 0, 72, null, b -> onClose());
-		bar("All of them", 1, 72, "Every one of them as high as it normally goes, apart from curses.", b -> {
+		bar("All of them", 1, 72, "As high as they normally go", b -> {
 			for (Holder.Reference<Enchantment> what : all) if (what.unwrapKey().map(key -> !GearScreen.NEVER.contains(key)).orElse(true)) EnchantmentHelper.updateEnchantments(stack, now -> now.set(what, what.value().getMaxLevel()));
 			keep();
 			rebuildWidgets();

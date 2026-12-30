@@ -8,7 +8,6 @@ import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;

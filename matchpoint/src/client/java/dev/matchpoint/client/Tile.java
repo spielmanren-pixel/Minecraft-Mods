@@ -34,13 +34,18 @@ final class Tile extends Piece {
 	static Tile of(Mode mode, int width, boolean now, List<String> wanted, Runnable onPress) {
 		Tile tile = new Tile(width, mode.label(), mode.line(), mode.icon(), 0, now, onPress, null);
 		if (wanted != null && !wanted.isEmpty()) tile.corner("\u2665 " + wanted.size(), Look.PINK);
-		return tile.tip(mode.line() + ".\n\n" + mode.goal().help + "\n\n" + mode.players() + "." + (wanted == null || wanted.isEmpty() ? "" : "\n\n" + String.join(", ", wanted) + (wanted.size() == 1 ? " wants" : " want") + " to play this."));
+		return wanted != null && !wanted.isEmpty() ? tile.tip(String.join(", ", wanted) + (wanted.size() == 1 ? " wants this" : " want this")) : tile.tip(tile.cutOff() ? mode.line() : null);
 	}
 
 	static Tile of(Presets.Shown preset, int width, boolean now, boolean changed, Runnable onPress, Runnable onMore) {
 		Tile tile = new Tile(width, preset.name, preset.line, preset.icon, Look.GOLD, now, onPress, onMore);
 		if (now && changed) tile.corner("changed", Look.GOLD);
-		return tile.tip(preset.name + "\n" + preset.line + "\n\n" + (preset.by.isEmpty() ? "" : "By " + preset.by + ". ") + (preset.played == 0 ? "Not played yet." : preset.played == 1 ? "Played once." : "Played " + preset.played + " times.") + "\nRight-click: its name, picture, place and more");
+		return tile.tip("Right-click to change it");
+	}
+
+	/** The line under the name doesn't fit. */
+	private boolean cutOff() {
+		return Look.font().width(line) > width - 42;
 	}
 
 	private void corner(String word, int color) {

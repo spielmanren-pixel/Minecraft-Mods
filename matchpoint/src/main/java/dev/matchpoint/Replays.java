@@ -34,7 +34,6 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
@@ -264,13 +263,13 @@ public final class Replays {
 		// Only the owner can show it, so only the owner hears about it.
 		boolean best = !Highlight.reel(last).isEmpty();
 		Component offer = Component.literal("The match was recorded. ").withStyle(ChatFormatting.GRAY)
-			.append(link("[Watch it again]", "/replay watch", "Everyone watches it together. Also on the Owner page."))
-			.append(best ? Component.literal("  ").append(link("[Best moments]", "/replay best", "The best kills of the match, in slow motion.")) : Component.empty());
+			.append(link("[Watch it again]", "/replay watch", "Everyone watches together"))
+			.append(best ? Component.literal("  ").append(link("[Best moments]", "/replay best", "The best kills, in slow motion")) : Component.empty());
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (game.mayControl(p)) p.sendSystemMessage(offer);
 	}
 
 	private static Component link(String text, String command, String about) {
-		return Component.literal(text).withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand(command)).withHoverEvent(new HoverEvent.ShowText(Component.literal(about))));
+		return Component.literal(text).withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand(command))).withStyle(st -> Hints.hover(st, about));
 	}
 
 	private void start(ServerPlayer player) {
@@ -731,18 +730,18 @@ public final class Replays {
 			boolean ready = hasLast() && !game.matchHappening();
 			page.put(4, Chest.picture("spyglass", name("The last match", ChatFormatting.AQUA), gray(about())), (Chest.Click) null);
 			if (ready) {
-				page.put(20, Chest.picture("lime_concrete", name("Watch it", ChatFormatting.GREEN), gray("Everyone watches together, each with their own camera. You get the controls.")), () -> {
+				page.put(20, Chest.picture("lime_concrete", name("Watch it", ChatFormatting.GREEN), gray("Everyone watches together")), () -> {
 					owner.closeContainer();
 					press(owner, "watch");
 				});
-				page.put(22, Chest.shining(Chest.picture("nether_star", name("Best moments", ChatFormatting.GOLD), gray("The three best kills, in slow motion."))), () -> {
+				page.put(22, Chest.shining(Chest.picture("nether_star", name("Best moments", ChatFormatting.GOLD), gray("The best kills, in slow motion"))), () -> {
 					owner.closeContainer();
 					press(owner, "best");
 				});
-				page.put(24, Chest.picture("writable_book", name("Keep it", ChatFormatting.WHITE), gray("Saves the whole match, so you can watch it any time.")), () -> press(owner, "savematch"));
+				page.put(24, Chest.picture("writable_book", name("Keep it", ChatFormatting.WHITE), List.of()), () -> press(owner, "savematch"));
 			}
 			int saved = files().size();
-			page.put(40, Chest.picture("bookshelf", name("Saved replays", ChatFormatting.WHITE), gray(saved == 0 ? "Nothing saved yet." : saved == 1 ? "1 replay." : saved + " replays.")), () -> savedPage(owner));
+			page.put(40, Chest.picture("bookshelf", name("Saved replays: " + saved, ChatFormatting.WHITE), List.of()), () -> savedPage(owner));
 			page.line(5, "light_blue");
 		});
 	}
@@ -757,13 +756,11 @@ public final class Replays {
 			}
 			List<Path> files = files();
 			boolean may = !game.matchHappening();
-			if (files.isEmpty()) page.put(22, Chest.picture("barrier", Chest.text("Nothing saved yet", ChatFormatting.WHITE), gray("While a replay plays, Keep this round or Keep the match puts it here.")), (Chest.Click) null);
+			if (files.isEmpty()) page.put(22, Chest.picture("barrier", Chest.text("Nothing saved yet", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
 			for (int i = 0; i < Math.min(files.size(), 45); i++) {
 				String id = id(files.get(i));
 				boolean asked = sure[0].equals(id);
-				List<Component> about = new ArrayList<>(List.of(Component.empty()));
-				if (may) about.add(Chest.text("Click to watch it", ChatFormatting.YELLOW));
-				about.add(Chest.text("Right-click for its best moments", ChatFormatting.GRAY));
+				List<Component> about = new ArrayList<>(List.of(Chest.text("Right-click for its best moments", ChatFormatting.GRAY)));
 				about.add(Chest.text(asked ? "Shift-click again to delete it for good" : "Shift-click to delete it", asked ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
 				page.put(i, Chest.picture(asked ? "red_concrete" : id.endsWith("round") ? "map" : "filled_map", Chest.text(nameOf(files.get(i)), ChatFormatting.AQUA), about), (right, shift) -> {
 					if (shift) {
@@ -798,12 +795,12 @@ public final class Replays {
 			if (owner) timeline(p, page, play, r);
 			cameras(p, page, play, owner ? 36 : 18);
 			if (!owner) return;
-			page.put(27, Chest.picture("nether_star", name("Best moments", ChatFormatting.GOLD), gray("The three best kills of the match, in slow motion.")), () -> {
+			page.put(27, Chest.picture("nether_star", name("Best moments", ChatFormatting.GOLD), gray("The best kills, in slow motion")), () -> {
 				p.closeContainer();
 				press(p, "best");
 			});
-			page.put(28, Chest.picture("writable_book", name("Keep this round", ChatFormatting.WHITE), gray("Saves just this round for good.")), () -> press(p, "saveround"));
-			if (play.rec.rounds.size() > 1 && play.rec.name.isEmpty()) page.put(29, Chest.picture("bookshelf", name("Keep the match", ChatFormatting.WHITE), gray("Saves every round for good.")), () -> press(p, "savematch"));
+			page.put(28, Chest.picture("writable_book", name("Keep this round", ChatFormatting.WHITE), List.of()), () -> press(p, "saveround"));
+			if (play.rec.rounds.size() > 1 && play.rec.name.isEmpty()) page.put(29, Chest.picture("bookshelf", name("Keep the match", ChatFormatting.WHITE), List.of()), () -> press(p, "savematch"));
 			page.put(30, Chest.picture(play.cast.hearts ? "red_dye" : "gray_dye", name("Hearts next to names: " + (play.cast.hearts ? "On" : "Off"), ChatFormatting.WHITE), List.of()), () -> press(p, "hearts"));
 			// With one round there's nothing to switch to.
 			for (int i = 0; i < Math.min(4, play.rec.rounds.size()) && play.rec.rounds.size() > 1; i++) {
@@ -812,7 +809,7 @@ public final class Replays {
 				ItemStack paper = Chest.picture("paper", name("Round " + other.number, index == play.roundIndex ? ChatFormatting.GREEN : ChatFormatting.AQUA), gray(other.goal));
 				page.put(31 + i, index == play.roundIndex ? Chest.shining(paper) : paper, () -> press(p, "round:" + index));
 			}
-			page.put(35, Chest.picture("red_concrete", name("Stop", ChatFormatting.RED), gray("Everyone goes back to where they were.")), () -> {
+			page.put(35, Chest.picture("red_concrete", name("Stop", ChatFormatting.RED), List.of()), () -> {
 				p.closeContainer();
 				press(p, "stop");
 			});
@@ -830,19 +827,18 @@ public final class Replays {
 			List<Component> about = new ArrayList<>();
 			if (down > 0) about.add(Chest.text(down == 1 ? "1 knock-out" : down + " knock-outs", ChatFormatting.RED));
 			if (r.fight - r.start >= from && r.fight - r.start < to) about.add(Chest.text("The fight begins", ChatFormatting.GOLD));
-			about.add(Chest.text("Click to go there", ChatFormatting.YELLOW));
 			ItemStack part = Chest.picture(icon, Component.literal(Playback.clock(from / 20) + " to " + Playback.clock(to / 20)).withStyle(here ? ChatFormatting.GREEN : ChatFormatting.AQUA), about);
 			page.put(i, here ? Chest.shining(part) : part, () -> press(p, "to:" + from));
 		}
-		page.put(18, Chest.picture("skeleton_skull", name("Last knock-out", ChatFormatting.WHITE), gray("A few seconds before the last time someone went down.")), () -> press(p, "lastko"));
+		page.put(18, Chest.picture("skeleton_skull", name("Last knock-out", ChatFormatting.WHITE), List.of()), () -> press(p, "lastko"));
 		page.put(19, Chest.picture("arrow", name("Back 10 s", ChatFormatting.WHITE), List.of(Chest.text("Right-click: 30 s", ChatFormatting.DARK_GRAY))), (right, shift) -> press(p, right ? "back30" : "back"));
 		page.put(20, Chest.picture("turtle_helmet", name("Slower", ChatFormatting.WHITE), gray("Now: " + play.speedText())), () -> press(p, "slower"));
-		page.put(21, Chest.picture("feather", name("One step back", ChatFormatting.WHITE), gray("Pauses, and goes back a moment at a time.")), () -> press(p, "stepback"));
+		page.put(21, Chest.picture("feather", name("One step back", ChatFormatting.WHITE), List.of()), () -> press(p, "stepback"));
 		page.put(22, Chest.picture(play.paused ? "lime_concrete" : "yellow_concrete", name(play.paused ? "Play" : "Pause", ChatFormatting.GREEN), List.of(play.status())), () -> press(p, "pause"));
-		page.put(23, Chest.picture("feather", name("One step on", ChatFormatting.WHITE), gray("Pauses, and goes on a moment at a time.")), () -> press(p, "step"));
+		page.put(23, Chest.picture("feather", name("One step on", ChatFormatting.WHITE), List.of()), () -> press(p, "step"));
 		page.put(24, Chest.picture("sugar", name("Faster", ChatFormatting.WHITE), gray("Now: " + play.speedText())), () -> press(p, "faster"));
 		page.put(25, Chest.picture("arrow", name("Forward 10 s", ChatFormatting.WHITE), List.of(Chest.text("Right-click: 30 s", ChatFormatting.DARK_GRAY))), (right, shift) -> press(p, right ? "forward30" : "forward"));
-		page.put(26, Chest.picture("skeleton_skull", name("Next knock-out", ChatFormatting.WHITE), gray("A few seconds before the next time someone goes down.")), () -> press(p, "nextko"));
+		page.put(26, Chest.picture("skeleton_skull", name("Next knock-out", ChatFormatting.WHITE), List.of()), () -> press(p, "nextko"));
 	}
 
 	private void cameras(ServerPlayer p, Chest page, Playback play, int from) {
@@ -857,7 +853,7 @@ public final class Replays {
 			ServerPlayer online = game.server.getPlayerList().getPlayer(id);
 			if (online != null) head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(online.getGameProfile()));
 			ItemStack picture = Chest.picture(head, name(play.rec.nameOf(id), chosen ? ChatFormatting.GREEN : here ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY), here
-				? List.of(Chest.text("Click to follow them", ChatFormatting.YELLOW), Chest.text("Right-click to see through their eyes", ChatFormatting.YELLOW)) : gray("Not in the picture right now."));
+				? gray("Right-click to see through their eyes") : gray("Not in the picture right now"));
 			page.put(i++, chosen ? Chest.shining(picture) : picture, (right, shift) -> {
 				String problem = look(p, (right ? "eyes:" : "follow:") + id);
 				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));

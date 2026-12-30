@@ -698,6 +698,7 @@ public final class Options {
 			toggle("bets", "Bets", "Before the fight, everyone can guess who wins, by clicking a name in chat or with /bet. Who guessed right gets a shout-out."),
 			toggle("shoutOuts", "Shout-outs", "First blood, revenge kills, double and triple kills, and the best streak of the round in chat."),
 			toggle("highlights", "Play of the game", "After a round, everyone sees its best moment again, in slow motion and from the best side. Sneak to skip it."),
+			toggle("flyover", "Flight around the map", "Before a round, everyone sees the map from above while it's being built, and then swoops down to where they start."),
 			toggle("rematch", "Rematch vote", "After a round, everyone gets a Play again button in chat. Once everyone who plays has clicked it, the same game starts again."),
 			toggle("cheers", "Cheers and tomatoes", "Whoever watches can cheer for someone or throw a tomato at them, with /cheer and /tomato. Neither does anything to them."),
 			toggle("breakSnow", "Snowballs in the break", "Between two rounds of a match, everyone is back on the ground, and every swing throws a snowball. They don't hurt, and nobody needs to have any."),

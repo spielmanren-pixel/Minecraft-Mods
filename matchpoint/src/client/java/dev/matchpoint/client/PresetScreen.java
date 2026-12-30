@@ -92,7 +92,7 @@ final class PresetScreen extends Screen {
 			addRenderableWidget(Flat.builder(Component.literal("Copy as text"), b -> {
 				MatchpointClient.preset("text", preset.id, "", "", "");
 				b.setMessage(Component.literal("Copied!").withStyle(ChatFormatting.GREEN));
-			}).bounds(left + third + GAP, top, third, 20).tooltip(MatchpointScreen.tooltip("Everything in it as one line of text, to send to a friend. They paste it on their own first page.")).build());
+			}).bounds(left + third + GAP, top, third, 20).tooltip(MatchpointScreen.tooltip("As text, for a friend to paste")).build());
 			addRenderableWidget(able(Sure.button("Throw away", "You can bring back the last one on the first page.", room - (third + GAP) * 2, () -> does("remove", true)).place(left + (third + GAP) * 2, top), mine));
 			top += 24;
 			addRenderableWidget(able(Flat.builder(Component.literal("To the front"), b -> does("first", false)).bounds(left, top, third, 20).build(), mine));
@@ -105,7 +105,7 @@ final class PresetScreen extends Screen {
 			MatchpointClient.preset("use", preset.id, "", "", "");
 			minecraft.gui.setScreen(parent);
 		}).bounds(left, foot, half, 20).tone(Look.GOOD).build());
-		else addRenderableWidget(Flat.builder(Component.literal("Save"), b -> save()).bounds(left, foot, half, 20).tone(Look.GOOD).tooltip(MatchpointScreen.tooltip("Enter does it too.")).build());
+		else addRenderableWidget(Flat.builder(Component.literal("Save"), b -> save()).bounds(left, foot, half, 20).tone(Look.GOOD).build());
 		addRenderableWidget(Flat.builder(Component.literal(preset != null ? "Done" : "Cancel"), b -> onClose()).bounds(left + half + GAP, foot, room - half - GAP, 20).build());
 		if (preset == null) {
 			setInitialFocus(box);

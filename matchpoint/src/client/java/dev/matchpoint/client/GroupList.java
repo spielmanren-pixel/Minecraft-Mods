@@ -3,7 +3,6 @@ package dev.matchpoint.client;
 import dev.matchpoint.ItemGroups;
 import dev.matchpoint.Settings;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -33,9 +32,9 @@ class GroupList extends AbstractScrollArea {
 		rows = ItemGroups.ALL.stream().map(group -> {
 			List<ItemStack> items = ItemGroups.items(group).stream().map(ItemStack::new).toList();
 			// Say exactly what a click covers when there's room for it.
-			String covers = items.size() <= 8 ? String.join(", ", items.stream().map(i -> i.getHoverName().getString()).toList()) : items.size() + " items";
+			String covers = items.size() <= 3 ? String.join(", ", items.stream().map(i -> i.getHoverName().getString()).toList()) : items.size() + " items";
 			return new Row(group, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(group.icon()))), items.stream().map(i -> ItemGroups.id(i.getItem())).toList(),
-				font.split(Component.literal(group.name() + "\n").append(Component.literal(covers).withStyle(ChatFormatting.GRAY)), 190));
+				font.split(Component.literal(covers), 190));
 		}).toList();
 	}
 

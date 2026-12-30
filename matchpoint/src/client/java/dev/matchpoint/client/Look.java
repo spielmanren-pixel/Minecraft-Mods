@@ -71,6 +71,13 @@ final class Look {
 
 	private static final Map<String, ItemStack> PICTURES = new HashMap<>();
 
+	/** What to say about an item: its name, and what's special about it. Not what every sword or helmet does. */
+	static java.util.List<Component> about(ItemStack stack) {
+		ItemStack shown = stack.copy();
+		shown.set(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY, net.minecraft.world.item.component.TooltipDisplay.DEFAULT.withHidden(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, true).withHidden(net.minecraft.core.component.DataComponents.UNBREAKABLE, true));
+		return net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), shown);
+	}
+
 	static ItemStack picture(String item) {
 		return PICTURES.computeIfAbsent(item, id -> new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id))));
 	}

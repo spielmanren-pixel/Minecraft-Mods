@@ -179,14 +179,14 @@ final class PowersScreen extends Screen {
 				used++;
 			}
 			if (menu) {
-				rows.addChild(may("Change settings", s().mayChange(target), column, " can change the settings.", v -> s().mayChange.put(target, v)));
-				rows.addChild(may("Start games", s().mayStart(target), column, " can start games.", v -> s().mayStart.put(target, v)));
+				rows.addChild(may("Change settings", s().mayChange(target), column, v -> s().mayChange.put(target, v)));
+				rows.addChild(may("Start games", s().mayStart(target), column, v -> s().mayStart.put(target, v)));
 				used += 2;
 			}
 			if (group.name.equals("Give them")) for (Loadout gear : Loadouts.MINE.all().subList(0, Math.min(6, Loadouts.MINE.all().size()))) {
 				State.Power give = new State.Power();
 				give.label = gear.name;
-				give.help = "Gives them your gear " + gear.name + ":\n" + GearScreen.contents(gear);
+				give.help = "";
 				give.what = "givegear";
 				give.text = Settings.GSON.toJson(gear);
 				rows.addChild(new Tile(column, give, this));
@@ -213,12 +213,11 @@ final class PowersScreen extends Screen {
 		return message;
 	}
 
-	private AbstractWidget may(String label, boolean on, int width, String help, java.util.function.Consumer<Boolean> change) {
-		State.PlayerInfo p = info();
+	private AbstractWidget may(String label, boolean on, int width, java.util.function.Consumer<Boolean> change) {
 		return new Cell.Switch(label, null, width, on, on, v -> {
 			change.accept(v);
 			MatchpointClient.saveSettings();
-		}).tip((p == null ? "They" : p.name()) + help);
+		});
 	}
 
 	/** Who it's for. */
@@ -226,13 +225,13 @@ final class PowersScreen extends Screen {
 		List<State.PlayerInfo> players = MatchpointClient.state.players;
 		int n = players.size() + 2, each = Math.clamp((high - 26 - BAR - 8) / n, 13, 22), y = y0 + 22;
 		if (side > 40) put(new Still.Words(x0 + 7, y0 + 8, side - 10, 9, Component.literal("Who?").withStyle(ChatFormatting.BOLD), Look.ACCENT));
-		put(new Who(side - 1, each, "Everyone", Look.picture("nether_star"), "Everyone at once.", target.equals(ALL), () -> to(ALL))).setPosition(x0 + 1, y);
-		put(new Who(side - 1, each, "The world", Look.picture("grass_block"), "Time, weather and speed.", target.equals(WORLD), () -> to(WORLD))).setPosition(x0 + 1, y += each);
+		put(new Who(side - 1, each, "Everyone", Look.picture("nether_star"), target.equals(ALL), () -> to(ALL))).setPosition(x0 + 1, y);
+		put(new Who(side - 1, each, "The world", Look.picture("grass_block"), target.equals(WORLD), () -> to(WORLD))).setPosition(x0 + 1, y += each);
 		y += 4;
 		for (State.PlayerInfo p : players) {
 			y += each;
 			if (y + each > y0 + high - BAR) break;
-			put(new Who(side - 1, each, p.name(), Look.head(p.id()), line(p), p.id().equals(target), () -> to(p.id()))).setPosition(x0 + 1, y);
+			put(new Who(side - 1, each, p.name(), Look.head(p.id()), p.id().equals(target), () -> to(p.id()))).setPosition(x0 + 1, y);
 		}
 	}
 
@@ -252,7 +251,7 @@ final class PowersScreen extends Screen {
 			int each = Math.min(170, font.width((i == 0 ? "Again: " : "") + recent.get(i)) + 14);
 			if (x + each > end) break;
 			String index = String.valueOf(i);
-			put(Flat.builder(Component.literal((i == 0 ? "Again: " : "") + recent.get(i)), b -> MatchpointScreen.power("again", null, index)).bounds(x, y, each, 20).tooltip(MatchpointScreen.tooltip("Once more, the same way: " + recent.get(i))).build()).tone(i == 0 ? Look.GOOD : 0);
+			put(Flat.builder(Component.literal((i == 0 ? "Again: " : "") + recent.get(i)), b -> MatchpointScreen.power("again", null, index)).bounds(x, y, each, 20).build()).tone(i == 0 ? Look.GOOD : 0);
 			x += each + GAP;
 		}
 	}
@@ -337,12 +336,13 @@ final class PowersScreen extends Screen {
 		private final boolean chosen;
 		private final Runnable onPress;
 
-		Who(int width, int height, String name, ItemStack icon, String help, boolean chosen, Runnable onPress) {
+		Who(int width, int height, String name, ItemStack icon, boolean chosen, Runnable onPress) {
 			super(width, height, Component.literal(name));
 			this.icon = icon;
 			this.chosen = chosen;
 			this.onPress = onPress;
-			tip(width < 40 ? name + "\n" + help : help);
+			// On a small window there's only room for the pictures.
+			if (width < 40) tip(name);
 		}
 
 		@Override
@@ -381,7 +381,7 @@ final class PowersScreen extends Screen {
 			value = colon < 0 ? null : power.label.substring(colon + 2);
 			boolean undo = List.of("Unfreeze", "Unprotect", "Stop flying", "Stop glowing", "Stop watching", "Unfreeze all", "Stop all glowing").contains(power.label);
 			tone = "Stopped".equals(value) ? Look.BAD : "On".equals(value) || undo ? Look.GOOD : 0;
-			tip(power.help);
+			tip(dev.matchpoint.Hints.power(power.what, power.text));
 		}
 
 		static boolean asking() {

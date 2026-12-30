@@ -95,9 +95,11 @@ final class Chest extends ChestMenu {
 		put(slot, picture, click == null ? null : (right, shift) -> click.run());
 	}
 
-	/** A line of glass, to keep things apart. */
+	/** A line of glass, to keep things apart. It says nothing when the mouse is on it. */
 	void line(int row, String color) {
-		for (int i = 0; i < 9; i++) if (box.getItem(row * 9 + i).isEmpty()) put(row * 9 + i, picture(color + "_stained_glass_pane", Component.literal(" "), List.of()), (Click) null);
+		ItemStack glass = picture(color + "_stained_glass_pane", Component.literal(" "), List.of());
+		glass.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, new java.util.LinkedHashSet<>()));
+		for (int i = 0; i < 9; i++) if (box.getItem(row * 9 + i).isEmpty()) put(row * 9 + i, glass.copy(), (Click) null);
 	}
 
 	@Override
@@ -141,8 +143,15 @@ final class Chest extends ChestMenu {
 	static ItemStack picture(ItemStack stack, Component name, List<Component> lines) {
 		stack.set(DataComponents.CUSTOM_NAME, Component.empty().append(name).withStyle(s -> s.withItalic(false)));
 		stack.set(DataComponents.LORE, new ItemLore(lines.stream().map(l -> (Component) Component.empty().append(l).withStyle(s -> s.withItalic(false))).toList()));
-		stack.set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.ATTRIBUTE_MODIFIERS, true).withHidden(DataComponents.UNBREAKABLE, true));
+		stack.set(DataComponents.TOOLTIP_DISPLAY, quiet());
 		return stack;
+	}
+
+	/** What the game itself would say about the item in the picture. It's only a picture, so none of it matters. */
+	private static TooltipDisplay quiet() {
+		TooltipDisplay display = TooltipDisplay.DEFAULT;
+		for (var part : List.of(DataComponents.ATTRIBUTE_MODIFIERS, DataComponents.UNBREAKABLE, DataComponents.ENCHANTMENTS, DataComponents.STORED_ENCHANTMENTS, DataComponents.POTION_CONTENTS, DataComponents.FIREWORKS, DataComponents.JUKEBOX_PLAYABLE)) display = display.withHidden(part, true);
+		return display;
 	}
 
 	static ItemStack shining(ItemStack stack) {
@@ -152,6 +161,11 @@ final class Chest extends ChestMenu {
 
 	static Component text(String text, ChatFormatting color) {
 		return Component.literal(text).withStyle(color);
+	}
+
+	/** The few words a picture gets when its name could be taken the wrong way. Nothing for null. */
+	static List<Component> hint(String text) {
+		return text == null || text.isBlank() ? List.of() : List.of(text(text, ChatFormatting.GRAY));
 	}
 
 	/** Long sentences on more lines, so the box next to the mouse stays narrow. */

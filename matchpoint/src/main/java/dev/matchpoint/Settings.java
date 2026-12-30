@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** Everything the host can choose. Saved on the host's computer and sent along when they press Go. {@link Options} says how each choice looks. */
@@ -1241,6 +1240,8 @@ public class Settings {
 	public boolean rematch = true;
 	/** After a round, everyone sees its best moment again, in slow motion. */
 	public boolean highlights = true;
+	/** Before a round, a camera flies around the map. */
+	public boolean flyover = true;
 	/** What happens with the summary after a round, and after a match. */
 	public Summary roundSummary = Summary.OPEN;
 	public Summary matchSummary = Summary.OPEN;
@@ -1531,6 +1532,7 @@ public class Settings {
 		boardDeaths = s.boardDeaths;
 		shoutOuts = s.shoutOuts;
 		highlights = s.highlights;
+		flyover = s.flyover;
 	}
 
 	/** Would never end without a time limit. */

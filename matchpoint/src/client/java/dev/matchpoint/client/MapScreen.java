@@ -1,6 +1,7 @@
 package dev.matchpoint.client;
 
 import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Hints;
 import dev.matchpoint.BedPlan;
 import dev.matchpoint.Settings;
 import dev.matchpoint.State;
@@ -129,7 +130,7 @@ final class MapScreen extends Screen {
 		// The three that aren't a map of their own.
 		int each = (wide - 16 - GAP * 2) / 3, x = x0 + 8;
 		for (ArenaMap map : List.of(ArenaMap.RANDOM, ArenaMap.VOTE, ArenaMap.MY_WORLD)) {
-			Flat button = addRenderableWidget(Flat.builder(Component.literal(map.label), b -> pick(map)).bounds(x, y0 + 5, each, 18).icon(dev.matchpoint.Icons.map(map)).tooltip(MatchpointScreen.tooltip(map.description)).build());
+			Flat button = addRenderableWidget(Flat.builder(Component.literal(map.label), b -> pick(map)).bounds(x, y0 + 5, each, 18).icon(dev.matchpoint.Icons.map(map)).tooltip(MatchpointScreen.tooltip(Hints.value(map))).build());
 			button.chosen = settings.get().map == map;
 			x += each + GAP;
 		}
@@ -148,7 +149,7 @@ final class MapScreen extends Screen {
 			settings.get().mapsOut.clear();
 			changed.run();
 			again();
-		}).bounds(x0 + 8, y0 + high - BAR + 5, Math.min(220, wide / 2), 20).tooltip(MatchpointScreen.tooltip("Votes and surprises only bring maps with a green tick. Click the tick in a map's corner, or right-click the map, to leave it out.")).build());
+		}).bounds(x0 + 8, y0 + high - BAR + 5, Math.min(220, wide / 2), 20).tooltip(MatchpointScreen.tooltip("Right-click a map to keep it out of votes")).build());
 		back.active = out > 0;
 		addRenderableWidget(Flat.builder(Component.literal("Back"), b -> onClose()).bounds(x0 + wide - 108, y0 + high - BAR + 5, 100, 20).build());
 		scroll.setScrollAmount(scrolled);
@@ -269,7 +270,7 @@ final class MapScreen extends Screen {
 			if (!out() && over == 0) return;
 			Look.box(g, getRight() - 13, getY() + 2, 11, 11, onTick ? Look.CARD_OVER : 0xE0131926, onTick ? Look.ACCENT : Look.EDGE);
 			g.text(Look.font(), out() ? "x" : "\u2714", getRight() - (out() ? 10 : 11), getY() + (out() ? 3 : 4), out() ? Look.BAD : Look.GOOD, false);
-			if (onTick) g.setComponentTooltipForNextFrame(Look.font(), List.of(Component.literal(out() ? "Left out of votes and surprises." : "Can come up in votes and surprises."), Component.literal(out() ? "Click to put it back in." : "Click to leave it out.").withStyle(net.minecraft.ChatFormatting.GRAY)), g.mouseX(), g.mouseY());
+			if (onTick) g.setComponentTooltipForNextFrame(Look.font(), List.of(Component.literal(out() ? "Kept out of votes and surprises" : "Comes up in votes and surprises")), g.mouseX(), g.mouseY());
 		}
 	}
 

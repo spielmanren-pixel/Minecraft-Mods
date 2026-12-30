@@ -17,14 +17,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.IntStream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.common.ClientboundClearDialogPacket;
 import net.minecraft.resources.Identifier;
@@ -187,7 +185,7 @@ public class Menus {
 	/** Tells someone that they have a menu, once. */
 	void invite(ServerPlayer player) {
 		if (shared == null || game.mayControl(player) || !mayOpen(player) || !invited.add(player.getUUID())) return;
-		player.sendSystemMessage(Component.literal("You can use the Matchpoint menu! ").withStyle(ChatFormatting.AQUA).append(button("[Open it]", "main", "Or type /matchpoint, or press the Quick Actions key (G unless you changed it)")));
+		player.sendSystemMessage(Component.literal("You can use the Matchpoint menu! ").withStyle(ChatFormatting.AQUA).append(button("[Open it]", "main", "Or type /mp")));
 	}
 
 	void forget(ServerPlayer player) {
@@ -529,7 +527,7 @@ public class Menus {
 		if (mode == null) mode = Mode.ALL.stream().filter(m -> m.label().toLowerCase(java.util.Locale.ROOT).startsWith(wanted)).findFirst().orElse(null);
 		if (mode == null) return "There's no game called " + name + ". They are: " + String.join(", ", Mode.ALL.stream().map(Mode::label).toList()) + ".";
 		replace(player, Mode.pick(settingsOf(player), mode.goal()));
-		player.sendSystemMessage(Component.literal(mode.label() + " it is. ").withStyle(ChatFormatting.GREEN).append(mayStart(player) ? game.mayControl(player) ? run("[Go!]", "/mp go") : button("[Go!]", "start", "Start it") : Component.empty()));
+		player.sendSystemMessage(Component.literal(mode.label() + " it is. ").withStyle(ChatFormatting.GREEN).append(mayStart(player) ? game.mayControl(player) ? run("[Go!]", "/mp go") : button("[Go!]", "start", null) : Component.empty()));
 		return null;
 	}
 
@@ -1042,7 +1040,7 @@ public class Menus {
 			player.sendSystemMessage(Component.literal("Asked the owner. The game starts when they agree.").withStyle(ChatFormatting.GRAY));
 			if (requests.put(player.getUUID(), settings) != null) return;
 			owner.sendSystemMessage(Component.literal(player.getPlainTextName() + " wants to start: ").withStyle(ChatFormatting.AQUA).append(Component.literal(settings.summary() + " ").withStyle(ChatFormatting.GRAY))
-				.append(button("[Start]", "allow:" + player.getStringUUID(), "Start this game now")).append(" ").append(button("[No]", "deny:" + player.getStringUUID(), "Don't start it")));
+				.append(button("[Start]", "allow:" + player.getStringUUID(), null)).append(" ").append(button("[No]", "deny:" + player.getStringUUID(), null)));
 			owner.playSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1, 1);
 			return;
 		}
@@ -1084,7 +1082,7 @@ public class Menus {
 	/** Something to click in chat. */
 	private static MutableComponent button(String text, String to, String help) {
 		return Component.literal(text).withStyle(style -> style.withColor(ChatFormatting.GREEN).withUnderlined(true)
-			.withClickEvent(new ClickEvent.Custom(CLICK, Optional.of(to(to)))).withHoverEvent(new HoverEvent.ShowText(Component.literal(help))));
+			.withClickEvent(new ClickEvent.Custom(CLICK, Optional.of(to(to))))).withStyle(style -> Hints.hover(style, help));
 	}
 
 	static ActionButton action(Component text, String help, int width, String to) {
@@ -1118,7 +1116,6 @@ public class Menus {
 		player.openDialog(Holder.direct(dialog));
 	}
 
-	private static final String YOU_HELP = "Just for you: how to play, your sounds, getting ready, watching someone, your records.";
 
 	/** What /mp go starts with: the settings the menu shows, or the last game's. */
 	Settings startSettings() {
@@ -1218,17 +1215,17 @@ public class Menus {
 	/** The same buttons as at the bottom of the owner's panel. */
 	private void controls(ServerPlayer player, String save, List<ActionButton> actions) {
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds();
-		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first." : "Start the game.", BUTTON, save + "start"));
-		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal("Game Night...").withStyle(ChatFormatting.GOLD), "Party games in a row, with stars and a crown at the end.", BUTTON, save + "night"));
+		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first" : null, BUTTON, save + "start"));
+		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal("Game Night...").withStyle(ChatFormatting.GOLD), "Party games in a row, with one winner", BUTTON, save + "night"));
 		if (!mayStop(player)) return;
 		if (game.phase() == Phase.LOBBY && game.canExtend()) {
-			actions.add(action("More time", "30 seconds more to choose the next game.", save + "control:more"));
-			actions.add(action("Start now", "Whatever has the most people on it.", save + "control:skip"));
-		} else if (game.canExtend()) actions.add(action("+1 minute", "Give everyone more time.", save + "control:more"));
-		if (game.phase() == Phase.GATHER) actions.add(action("Fight now", "End gathering early.", save + "control:skip"));
-		if (game.phase() == Phase.FIGHT) actions.add(action(game.isPaused() ? "Resume" : "Pause", "Freeze everything while someone takes a break.", save + "control:pause"));
-		if (game.phase().running() || game.isBetweenRounds()) actions.add(action("Stop", "End the game without a winner.", save + "control:stop"));
-		if (game.canReset()) actions.add(action("Reset", "Puts everything back to how it was before the game.", save + "control:reset"));
+			actions.add(action("More time", null, save + "control:more"));
+			actions.add(action("Start now", "Whatever has the most people on it", save + "control:skip"));
+		} else if (game.canExtend()) actions.add(action("+1 minute", null, save + "control:more"));
+		if (game.phase() == Phase.GATHER) actions.add(action("Fight now", null, save + "control:skip"));
+		if (game.phase() == Phase.FIGHT) actions.add(action(game.isPaused() ? "Resume" : "Pause", null, save + "control:pause"));
+		if (game.phase().running() || game.isBetweenRounds()) actions.add(action("Stop", null, save + "control:stop"));
+		if (game.canReset()) actions.add(action("Reset", "Puts the world back to before the game", save + "control:reset"));
 	}
 
 	/** The games to pick from. Whatever there is to say goes in chat, where it stays to read. */
@@ -1240,10 +1237,6 @@ public class Menus {
 	/** What friends can see of a section. Some things only make sense in the owner's panel. */
 	private static List<Option> options(Section section, Settings settings) {
 		return section.shown(settings).stream().filter(o -> !(o instanceof Options.Special) || Set.of("loadout", "players", "handicaps", "items", "twists", "access", "powers", "replays", "seeMenu", "summary").contains(o.key)).toList();
-	}
-
-	private static String contents(Page page, Settings settings) {
-		return String.join(", ", page.sections().stream().filter(s -> !options(s, settings).isEmpty()).map(Section::title).toList());
 	}
 
 	/**
@@ -1270,7 +1263,7 @@ public class Menus {
 					case Options.Toggle toggle -> inputs.add(new Input(option.key, new BooleanInput(Component.literal(label), toggle.on(settings), "true", "false")));
 					case Options.Number number -> inputs.add(new Input(option.key, number(label, number, number.get(settings), number.stops(settings))));
 					case Options.Choice<?> choice -> {
-						if (choice.list) extras.add(action(label + ": " + choice.value(settings) + "...", "Choose from a list.", save + "pick:" + p + ":" + option.key));
+						if (choice.list) extras.add(action(label + ": " + choice.value(settings) + "...", Hints.of(choice, settings), save + "pick:" + p + ":" + option.key));
 						else inputs.add(new Input(option.key, choice(label, choice, settings)));
 					}
 					case Options.Items items -> {
@@ -1286,18 +1279,18 @@ public class Menus {
 		for (int i = 0; i < pages.size(); i++) {
 			Page other = pages.get(i);
 			Component name = Component.literal((i == p ? "\u25B6 " : "") + other.title()).withStyle(i == p ? ChatFormatting.YELLOW : i >= Options.SHARED.size() ? ChatFormatting.GOLD : ChatFormatting.WHITE);
-			actions.add(action(name, i == p ? "You're here: " + contents(other, settings) : contents(other, settings), BUTTON, save + "tab:" + i));
+			actions.add(action(name, null, BUTTON, save + "tab:" + i));
 		}
 		// The owner without the mod gets the panel's Players and Everyone powers here.
-		if (previewing.contains(player.getUUID())) actions.add(action(Component.literal("Back to my own").withStyle(ChatFormatting.GOLD), "Your menu again, with the Owner page.", BUTTON, save + "back"));
-		if (game.mayControl(player) && !previewing.contains(player.getUUID()) && p < Options.SHARED.size()) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Freeze, boost, watch, stop someone from building, change the weather and more.", BUTTON, save + "powers"));
-		actions.add(action(Component.literal("All games").withStyle(ChatFormatting.GREEN), "Back to the games to pick from.", BUTTON, save + "main"));
-		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), YOU_HELP, BUTTON, save + "me"));
+		if (previewing.contains(player.getUUID())) actions.add(action(Component.literal("Back to my own").withStyle(ChatFormatting.GOLD), null, BUTTON, save + "back"));
+		if (game.mayControl(player) && !previewing.contains(player.getUUID()) && p < Options.SHARED.size()) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), null, BUTTON, save + "powers"));
+		actions.add(action(Component.literal("All games").withStyle(ChatFormatting.GREEN), null, BUTTON, save + "main"));
+		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), null, BUTTON, save + "me"));
 		actions.addAll(extras);
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
-		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this page", "Puts every setting on this page back to how it starts. Asks first.", save + "resettab:" + p));
+		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this page", null, save + "resettab:" + p));
 		controls(player, save, actions);
-		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "More settings can appear after this.", BUTTON, save + "tab:" + p));
+		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, save + "tab:" + p));
 		body.add(text(page.about(), ChatFormatting.GRAY));
 		// The title says which tab this is, like the highlighted tab in the owner's panel.
 		show(player, "Matchpoint: " + page.title(), body, inputs, actions, action(inputs.isEmpty() ? "Done" : "Save and close", null, save + "close"));
@@ -1338,10 +1331,10 @@ public class Menus {
 					inputs.add(new Input("access_" + plain(player), access(player.getPlainTextName(), settings.mayChange.getOrDefault(id, settings.allMayChange), settings.mayStart.getOrDefault(id, settings.allMayStart), true, like)));
 				}
 			}
-			case "powers" -> actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), "Everyone here, and what you can do to them, for them and with the world.", BUTTON, "save:" + p + ":powers"));
-			case "replays" -> actions.add(action("Replays...", "Watch the last match again, or one you saved.", "save:" + p + ":replay"));
-			case "summary" -> actions.add(action("What the summaries show...", "Which parts and numbers are on them, and in which order.", "save:" + p + ":arrange"));
-			case "seeMenu" -> actions.add(action("See their menu", "What friends get when they open the menu.", "save:" + p + ":preview"));
+			case "powers" -> actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), null, BUTTON, "save:" + p + ":powers"));
+			case "replays" -> actions.add(action("Replays...", null, "save:" + p + ":replay"));
+			case "summary" -> actions.add(action("What the summaries show...", null, "save:" + p + ":arrange"));
+			case "seeMenu" -> actions.add(action("See their menu", null, "save:" + p + ":preview"));
 			case "loadout" -> {
 				List<String> choices = loadoutChoices(settings);
 				if (choices.isEmpty()) return;
@@ -1405,11 +1398,11 @@ public class Menus {
 		List<ActionButton> actions = new ArrayList<>();
 		for (Twist.Group other : Twist.Group.values()) {
 			long on = Twist.in(other).stream().filter(settings.twists::contains).count();
-			actions.add(action(Component.literal((other == group ? "\u25B6 " : "") + other.label + (on > 0 ? " (" + on + ")" : "")).withStyle(other == group ? ChatFormatting.YELLOW : on > 0 ? ChatFormatting.GREEN : ChatFormatting.WHITE), String.join(", ", Twist.in(other).stream().map(t -> t.label).toList()), BUTTON, here + other.name()));
+			actions.add(action(Component.literal((other == group ? "\u25B6 " : "") + other.label + (on > 0 ? " (" + on + ")" : "")).withStyle(other == group ? ChatFormatting.YELLOW : on > 0 ? ChatFormatting.GREEN : ChatFormatting.WHITE), null, BUTTON, here + other.name()));
 		}
-		if (!settings.twists.isEmpty()) actions.add(action("All off", "No twists at all.", "settwists:" + p + ":none"));
-		actions.add(action(Component.literal("Surprise me").withStyle(ChatFormatting.LIGHT_PURPLE), "Three random ones that go together.", BUTTON, "settwists:" + p + ":random"));
-		actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), "Back to the page, with these on.", BUTTON, here + "done"));
+		if (!settings.twists.isEmpty()) actions.add(action("All off", null, "settwists:" + p + ":none"));
+		actions.add(action(Component.literal("Surprise me").withStyle(ChatFormatting.LIGHT_PURPLE), "Three that go together", BUTTON, "settwists:" + p + ":random"));
+		actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, here + "done"));
 		String on = settings.twists.isEmpty() ? "None on yet. Pick as many as you like." : "On: " + String.join(", ", settings.twists.stream().map(t -> t.label).toList());
 		show(player, "Twists: " + group.label, List.of(text(on, settings.twists.isEmpty() ? ChatFormatting.GRAY : ChatFormatting.GREEN)), inputs, actions, action("Back without saving", null, "tab:" + p));
 	}
@@ -1434,9 +1427,9 @@ public class Menus {
 			T value = choice.values.get(i);
 			if (group != null && !choice.group.apply(value).equals(group)) continue;
 			Component name = Component.literal(choice.name(value)).withStyle(value.equals(choice.get(settings)) ? ChatFormatting.GREEN : ChatFormatting.WHITE);
-			actions.add(action(name, choice.about(value), BUTTON, "choose:" + p + ":" + choice.key + ":" + i));
+			actions.add(action(name, Hints.value(value), BUTTON, "choose:" + p + ":" + choice.key + ":" + i));
 		}
-		show(player, choice.label(settings) + (group == null ? "" : ": " + group), List.of(text("Point at one to read about it." + (group == null ? "" : " Now: " + choice.value(settings) + "."), ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "tab:" + p));
+		show(player, choice.label(settings) + (group == null ? "" : ": " + group), List.of(text("Now: " + choice.value(settings), ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "tab:" + p));
 	}
 
 	private void help(ServerPlayer player, int p) {

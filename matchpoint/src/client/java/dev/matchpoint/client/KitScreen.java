@@ -6,10 +6,8 @@ import dev.matchpoint.Kits;
 import dev.matchpoint.Loadout;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -82,7 +80,6 @@ abstract class KitScreen extends Sheet {
 		name.setHint(Component.literal(current == null ? "Nothing here yet" : "Name").withStyle(EditBox.SEARCH_HINT_STYLE));
 		name.setValue(current == null ? "" : current.name);
 		name.setEditable(current != null);
-		name.setTooltip(MatchpointScreen.tooltip(current == null ? null : "Click to rename it."));
 		name.setResponder(text -> {
 			if (open == null || text.isBlank()) return;
 			open.name = text.trim();
@@ -108,9 +105,7 @@ abstract class KitScreen extends Sheet {
 
 			@Override
 			List<Component> tooltip(ItemStack stack) {
-				List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
-				lines.add(Component.literal("Click to add").withStyle(ChatFormatting.GRAY));
-				return lines;
+				return Look.about(stack);
 			}
 
 			@Override
@@ -141,7 +136,7 @@ abstract class KitScreen extends Sheet {
 
 		int each = Math.min(76, (wide - 12) / 5 - 4);
 		bar("Done", 0, each, null, b -> onClose());
-		Flat away = bar("Throw away", 1, each, "Undo brings it back.", b -> {
+		Flat away = bar("Throw away", 1, each, null, b -> {
 			int next = from.all().indexOf(open);
 			from.delete(open);
 			gone(open);
@@ -149,8 +144,8 @@ abstract class KitScreen extends Sheet {
 			again();
 		});
 		away.active = current != null;
-		undo = bar("Undo", 2, each, "Takes back the last change to any of these. Ctrl+Z does it too.", b -> undo());
-		enchant = bar("Enchant...", 3, each, "Click an item above first, or double-click it.", b -> enchant(view.selected()));
+		undo = bar("Undo", 2, each, null, b -> undo());
+		enchant = bar("Enchant...", 3, each, "First click an item above", b -> enchant(view.selected()));
 		extra(4, each);
 		look();
 	}
@@ -262,7 +257,7 @@ abstract class KitScreen extends Sheet {
 			face = Kits.face(of.read(minecraft.level.registryAccess()));
 			setX(x);
 			setY(y);
-			tip(of.name + "\n" + GearScreen.contents(of));
+			tip(of.name);
 		}
 
 		@Override
@@ -284,7 +279,7 @@ abstract class KitScreen extends Sheet {
 			super(TILE, TILE, Component.literal("New"));
 			setX(x);
 			setY(y);
-			tip("Make another one. Right-click: a copy of this one.\n\nCtrl+C copies this one as text for a friend, and Ctrl+V adds one you copied.");
+			tip("Right-click: a copy of this one");
 		}
 
 		@Override

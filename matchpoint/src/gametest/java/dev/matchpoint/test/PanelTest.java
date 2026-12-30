@@ -49,6 +49,7 @@ public class PanelTest implements FabricClientGameTest {
 			context.waitTicks(25);
 			Saving.checkAll();
 			server.runOnServer(s -> check(Peek.modeProblems().isEmpty(), "Every way to play is right: " + Peek.modeProblems()));
+			server.runOnServer(s -> check(Peek.hintProblems().isEmpty(), "What shows under the mouse is only a few words: " + Peek.hintProblems()));
 			games(context);
 			presets(context, server);
 			tabs(context);

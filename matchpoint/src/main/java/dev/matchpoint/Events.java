@@ -14,7 +14,6 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -418,8 +417,7 @@ public final class Events {
 		for (int i = 0; i < ballot.size(); i++) {
 			Event e = ballot.get(i);
 			int number = i + 1;
-			p.sendSystemMessage(Component.literal(" " + number + "  ").withStyle(ChatFormatting.GOLD).append(Component.literal("[" + e.label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp crowd " + number))
-				.withHoverEvent(new HoverEvent.ShowText(Component.literal(e.about))))).append(Component.literal("  " + e.about).withStyle(ChatFormatting.DARK_GRAY)));
+			p.sendSystemMessage(Component.literal(" " + number + "  ").withStyle(ChatFormatting.GOLD).append(Component.literal("[" + e.label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp crowd " + number)))).append(Component.literal("  " + e.about).withStyle(ChatFormatting.DARK_GRAY)));
 		}
 		Game.soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.4f);
 	}
@@ -489,7 +487,7 @@ public final class Events {
 		int i = 0;
 		for (Event e : ALL) {
 			if (!can(e)) continue;
-			line.append(Component.literal("[" + e.label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp event " + e.key)).withHoverEvent(new HoverEvent.ShowText(Component.literal(e.about))))).append(" ");
+			line.append(Component.literal("[" + e.label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp event " + e.key))).withStyle(s -> Hints.hover(s, Hints.power("event", e.key)))).append(" ");
 			if (++i % 5 == 0) {
 				p.sendSystemMessage(line);
 				line = Component.literal(" ");

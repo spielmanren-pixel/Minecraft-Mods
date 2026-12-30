@@ -1,0 +1,97 @@
+package dev.matchpoint.test;
+
+import static dev.matchpoint.test.ModesTest.reset;
+import static dev.matchpoint.test.TestWorld.*;
+
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Flyover;
+import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
+import dev.matchpoint.Phase;
+import dev.matchpoint.Settings;
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.Locale;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+/** The flight around a map before a round, and that nobody ever stands in a world that isn't drawn yet. */
+public class FlyTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!wanted("fly")) return;
+		Flyover.off = false;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			server.runOnServer(s -> {
+				join(s, "Friend1");
+				join(s, "Friend2");
+			});
+			context.waitTicks(100);
+			// How it is without: only to know, in the log.
+			fly(context, server, ArenaMap.CASTLE, false);
+			for (ArenaMap map : List.of(ArenaMap.CASTLE, ArenaMap.JUNGLE, ArenaMap.MAZE)) fly(context, server, map, true);
+			stopped(context, server);
+		} finally {
+			Flyover.off = true;
+		}
+	}
+
+	private static Settings settings(ArenaMap map, boolean flyover) {
+		Settings settings = new Settings();
+		settings.map = map;
+		settings.mapSize = Settings.MapSize.LARGE;
+		settings.gatherMode = Settings.GatherMode.NOTHING;
+		settings.countdown = 5;
+		settings.tidySeconds = 0;
+		settings.time = Settings.Time.DAY;
+		settings.hostileMobs = false;
+		settings.passiveMobs = false;
+		settings.flyover = flyover;
+		return settings;
+	}
+
+	private static boolean away(net.minecraft.client.Minecraft c) {
+		return c.getCameraEntity() != c.player;
+	}
+
+	private static void fly(ClientGameTestContext context, TestServerContext server, ArenaMap map, boolean flyover) {
+		long began = System.nanoTime();
+		action(server, "start", settings(map, flyover));
+		if (flyover) {
+			context.waitFor(FlyTest::away, 1200);
+			check(server.computeOnServer(s -> Peek.flying()) == 3, "Everyone looks at the map from above, without the mod too");
+			long up = System.nanoTime();
+			Shots.bare(context, "fly-" + map.name().toLowerCase(Locale.ROOT));
+			context.waitFor(c -> !away(c), 2400);
+			Matchpoint.LOGGER.info("FLY: {}: in the air after {} ms, for {} ms", map, (up - began) / 1_000_000, (System.nanoTime() - up) / 1_000_000);
+			check(server.computeOnServer(s -> Peek.flying()) == 0, "Then everyone has their own eyes back");
+			check(server.computeOnServer(s -> Matchpoint.game().phase()) == Phase.COUNTDOWN, "Before the numbers are over");
+		} else {
+			context.waitFor(c -> Matchpoint.game().phase() == Phase.COUNTDOWN, 2400);
+			context.waitTicks(3);
+			Matchpoint.LOGGER.info("FLY: {} without a flight: on the map after {} ms", map, (System.nanoTime() - began) / 1_000_000);
+		}
+		BufferedImage first = Shots.bare(context, "landed-" + map.name().toLowerCase(Locale.ROOT) + (flyover ? "" : "-without"));
+		context.waitTicks(50);
+		BufferedImage later = Shots.bare(context, "landed-later-" + map.name().toLowerCase(Locale.ROOT) + (flyover ? "" : "-without"));
+		double changed = Shots.changed(first, later, 45);
+		Matchpoint.LOGGER.info("FLY: {}: {} of the picture still changed after landing", map, String.format(Locale.ROOT, "%.4f", changed));
+		if (flyover) check(changed < 0.05, "Everything is drawn the moment they stand on the map: " + changed);
+		waitFor(server, Phase.FIGHT, 1200);
+		reset(server);
+	}
+
+	/** Stopping in the middle of it gives everyone their eyes back. */
+	private static void stopped(ClientGameTestContext context, TestServerContext server) {
+		action(server, "start", settings(ArenaMap.MOON, true));
+		context.waitFor(FlyTest::away, 1200);
+		action(server, "stop", null);
+		context.waitFor(c -> !away(c), 100);
+		check(server.computeOnServer(s -> Peek.flying()) == 0, "Stopping ends the flight for everyone");
+		reset(server);
+	}
+}

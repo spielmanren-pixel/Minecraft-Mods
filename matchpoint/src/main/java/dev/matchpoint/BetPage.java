@@ -28,7 +28,7 @@ final class BetPage {
 		}
 		int left = game.betSeconds();
 		page.put(4, Chest.picture(open ? "clock" : "barrier", Chest.text(!open ? "No more bets" : left < 0 ? "Bets are open" : left + (left == 1 ? " second left" : " seconds left"), !open ? ChatFormatting.RED : left >= 0 && left <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW),
-			Chest.wrap(open ? "Click whoever you think wins. It costs nothing. Being right about someone unlikely is worth the most." : "The fight is on. Now you can only hope.", ChatFormatting.GRAY)), (Runnable) null);
+			Chest.hint(open ? "Someone unlikely is worth more" : null)), (Runnable) null);
 		UUID mine = game.betOf(p.getUUID());
 		List<Contestant> all = new ArrayList<>(game.contestants.values());
 		all.sort(Comparator.comparingInt((Contestant c) -> -game.chance(c)));
@@ -41,9 +41,7 @@ final class BetPage {
 			about.add(Chest.text("+" + game.worth(c) + " points if you're right", ChatFormatting.GOLD));
 			Stats.Line line = game.stats.of(c.id.toString());
 			if (line != null && line.rounds > 0) about.add(Chest.text("Won " + line.wins + " of " + line.rounds + (line.rounds == 1 ? " round" : " rounds"), ChatFormatting.GRAY));
-			about.add(Component.empty());
-			about.addAll(Chest.wrap(backers.isEmpty() ? "Nobody is counting on them yet" : "Counting on them: " + String.join(", ", backers), backers.isEmpty() ? ChatFormatting.DARK_GRAY : ChatFormatting.LIGHT_PURPLE));
-			if (yes || open) about.add(Chest.text(yes ? "This is your bet" : "Click to bet on them", yes ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+			if (!backers.isEmpty()) about.addAll(Chest.wrap(String.join(", ", backers), ChatFormatting.LIGHT_PURPLE));
 			ItemStack picture = Chest.picture(game.menus.you.head(game.player(c)), Component.literal(c.name).withStyle(yes ? ChatFormatting.GREEN : ChatFormatting.AQUA), about);
 			picture.setCount(Math.max(1, backers.size()));
 			Runnable click = () -> {

@@ -19,7 +19,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -183,8 +182,7 @@ class Playback {
 	void opened() {
 		announce();
 		game.broadcast(Component.literal("Replay of " + (rec.name.isEmpty() ? "the last match" : rec.name) + ". Fly around, or ").withStyle(ChatFormatting.AQUA)
-			.append(Component.literal("[choose your camera]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/watch"))
-				.withHoverEvent(new HoverEvent.ShowText(Component.literal("Follow someone, see through their eyes, or let the director choose."))))));
+			.append(Component.literal("[choose your camera]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/watch")))));
 	}
 
 	private void announce() {
@@ -358,14 +356,14 @@ class Playback {
 		} else {
 			paused = true;
 			for (ServerPlayer p : watchers()) if (game.mayControl(p)) p.sendSystemMessage(Component.literal("That was the whole match. ").withStyle(ChatFormatting.GRAY)
-				.append(button("[Best moments]", "/replay best", "The three best kills of the match, in slow motion.")).append(Component.literal("  "))
-				.append(button("[Once more]", "/replay again", "Back to the first round.")).append(Component.literal("  "))
-				.append(button("[Stop]", "/replay stop", "Everyone goes back to where they were.")));
+				.append(button("[Best moments]", "/replay best", "The best kills, in slow motion")).append(Component.literal("  "))
+				.append(button("[Once more]", "/replay again", null)).append(Component.literal("  "))
+				.append(button("[Stop]", "/replay stop", null)));
 		}
 	}
 
 	private static Component button(String text, String command, String about) {
-		return Component.literal(text).withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand(command)).withHoverEvent(new HoverEvent.ShowText(Component.literal(about))));
+		return Component.literal(text).withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand(command))).withStyle(st -> Hints.hover(st, about));
 	}
 
 	/** A piece of the recording, as long as one tick at this speed. */

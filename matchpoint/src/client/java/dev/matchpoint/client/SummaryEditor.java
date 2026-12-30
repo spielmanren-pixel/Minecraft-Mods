@@ -64,11 +64,11 @@ final class SummaryEditor extends Sheet {
 		rows.addChild(new Still.Heading(inner, "What's on it"));
 		List<Recap.Part> all = new ArrayList<>(parts());
 		for (Recap.Part part : Recap.Part.values()) if (part.fits(whole) && !all.contains(part)) all.add(part);
-		for (Recap.Part part : all) rows.addChild(new Row<>(inner, this::parts, part, part.label, part.icon, part.help));
+		for (Recap.Part part : all) rows.addChild(new Row<>(inner, this::parts, part, part.label, part.icon));
 		rows.addChild(new Still.Heading(inner, "Everyone's numbers"));
 		List<Recap.Column> columns = new ArrayList<>(s().summaryColumns);
 		for (Recap.Column column : Recap.Column.values()) if (!columns.contains(column)) columns.add(column);
-		for (Recap.Column column : columns) rows.addChild(new Row<>(inner, () -> s().summaryColumns, column, column.label, column.icon, column.help));
+		for (Recap.Column column : columns) rows.addChild(new Row<>(inner, () -> s().summaryColumns, column, column.label, column.icon));
 		scroll = new ScrollableLayout(minecraft, rows, tall - 22);
 		scroll.arrangeElements();
 		scroll.setPosition(left, top + 22);
@@ -81,15 +81,15 @@ final class SummaryEditor extends Sheet {
 			preview.setPosition(left + list + 10, top);
 			addRenderableWidget(preview);
 		}
-		bar("Done", 0, 84, "Everything here is saved right away.", b -> onClose());
-		bar("Back to how it was", 1, 116, "What's on this page, the order and the numbers, as they were when you got the mod.", b -> {
+		bar("Done", 0, 84, null, b -> onClose());
+		bar("Back to how it was", 1, 116, null, b -> {
 			Settings start = new Settings();
 			if (whole) s().matchParts = start.matchParts;
 			else s().roundParts = start.roundParts;
 			s().summaryColumns = start.summaryColumns;
 			redo();
 		});
-		bar("All of it", 2, 64, "Turns everything on.", b -> {
+		bar("All of it", 2, 64, null, b -> {
 			for (Recap.Part part : Recap.Part.values()) if (part.fits(whole) && !parts().contains(part)) parts().add(part);
 			for (Recap.Column column : Recap.Column.values()) if (!s().summaryColumns.contains(column)) s().summaryColumns.add(column);
 			redo();
@@ -125,13 +125,12 @@ final class SummaryEditor extends Sheet {
 		private final String label;
 		private final ItemStack icon;
 
-		Row(int width, Supplier<List<T>> on, T what, String label, String icon, String help) {
+		Row(int width, Supplier<List<T>> on, T what, String label, String icon) {
 			super(width, 20, Component.literal(label + ": " + (on.get().contains(what) ? "on" : "off")));
 			this.on = on;
 			this.what = what;
 			this.label = label;
 			this.icon = Look.picture(icon);
-			tip(label + "\n\n" + help);
 		}
 
 		/** -1 on the arrow up, 1 on the one down, or 0. */

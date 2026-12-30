@@ -24,7 +24,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -66,7 +65,6 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -97,6 +95,8 @@ public class Game {
 	private static final int LONGEST_LOAD = 15 * 20;
 	/** When everyone's game had the map, so the countdown can start. -1 while it's still coming. */
 	private int loadedAt = -1;
+	/** The first look at a map from above, while it's being built. Null when there's none. */
+	Flyover flyover;
 	private static final Identifier COOLDOWN = Matchpoint.id("cooldown");
 	private static final Identifier FREEZE = Matchpoint.id("freeze");
 	private static final Identifier HEARTS = Matchpoint.id("hearts");
@@ -340,6 +340,10 @@ public class Game {
 		if (action.equals("look")) {
 			String problem = replays.look(player, data);
 			if (problem != null) player.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+			return;
+		}
+		if (action.equals("drawn")) {
+			if (flyover != null) flyover.drawn(player);
 			return;
 		}
 		if (action.equals("looknext")) {
@@ -1023,11 +1027,10 @@ public class Game {
 		MutableComponent message = Component.literal("Vote for the map: ").withStyle(ChatFormatting.AQUA);
 		for (int i = 0; i < ballot.size(); i++) {
 			int number = i + 1;
-			String about = ballot.get(i).description;
-			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number))
-				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(about))))).append(" ");
+			String about = Hints.value(ballot.get(i));
+			message.append(Component.literal("[" + ballot.get(i).label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mapvote " + number))).withStyle(s -> Hints.hover(s, about))).append(" ");
 		}
-		if (!voteOnly) message.append(Component.literal("[See them]").withStyle(s -> s.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mapvote")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("A page with every map you can vote for.")))));
+		if (!voteOnly) message.append(Component.literal("[See them]").withStyle(s -> s.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mapvote"))));
 		return message;
 	}
 
@@ -1109,7 +1112,7 @@ public class Game {
 		rematchOpen = true;
 		String same = settings.summary();
 		broadcast(Component.literal("Again? ").withStyle(ChatFormatting.AQUA).append(Component.literal("[Play again]")
-			.withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("The same game again: " + same))))).append(Component.literal(" It starts once everyone wants it.").withStyle(ChatFormatting.GRAY)));
+			.withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/again")))).append(Component.literal(" It starts once everyone wants it.").withStyle(ChatFormatting.GRAY)));
 	}
 
 	/** Who has to agree to a rematch: everyone here who played or would play. */
@@ -1302,8 +1305,8 @@ public class Game {
 		played(settings.map);
 		long got = votes.values().stream().filter(v -> v == settings.map).count();
 		String why = votes.isEmpty() ? "  (nobody voted, so it's a surprise)" : "  (" + got + (got == 1 ? " vote" : " votes") + ")";
-		String about = settings.map.description;
-		broadcast(Component.literal("The map is " + settings.map.label + "!").withStyle(st -> st.withColor(ChatFormatting.GREEN).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(about))))
+		String about = Hints.value(settings.map);
+		broadcast(Component.literal("The map is " + settings.map.label + "!").withStyle(st -> Hints.hover(st.withColor(ChatFormatting.GREEN), about))
 			.append(Component.literal(why).withStyle(ChatFormatting.GRAY)));
 	}
 
@@ -1443,9 +1446,9 @@ public class Game {
 			p.sendSystemMessage(Component.literal("Open your inventory to grab items. Done early? Click ").append(ready).append(" or type /ready"));
 			// What they took last round is one click away.
 			if (lastTaken.containsKey(c.id) && !voteOnly) p.sendSystemMessage(Component.literal("[Same items as last round]").withStyle(st -> st.withColor(ChatFormatting.AQUA)
-				.withClickEvent(new ClickEvent.RunCommand("/mp sameitems")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Puts back what you took into the last fight. Anything banned now stays out.")))));
+				.withClickEvent(new ClickEvent.RunCommand("/mp sameitems"))));
 		});
-		ownerButtons(button("[+1 minute]", "/mp more", "Give everyone one more minute.", true), button("[Fight now]", "/mp skip", "End gathering early and start the countdown.", true));
+		ownerButtons(button("[+1 minute]", "/mp more", null, true), button("[Fight now]", "/mp skip", null, true));
 		bannedNote().ifPresent(note -> eachContestant((c, p) -> p.sendSystemMessage(note)));
 		bar.setVisible(true);
 		offerVote();
@@ -1519,8 +1522,7 @@ public class Game {
 			p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Still there?").withStyle(ChatFormatting.YELLOW)));
 			soundFor(p, SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
 			for (ServerPlayer o : server.getPlayerList().getPlayers()) if (mayControl(o) && o != p) o.sendSystemMessage(Component.literal(c.name + " hasn't moved for a minute. ").withStyle(ChatFormatting.GRAY)
-				.append(Component.literal("[Sit them out]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mp sitout " + c.name))
-					.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("They watch the next games until they or you change it."))))));
+				.append(Component.literal("[Sit them out]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mp sitout " + c.name)))));
 		});
 		long online = contestants.values().stream().filter(c -> player(c) != null).count();
 		long ready = contestants.values().stream().filter(c -> player(c) != null && c.ready).count();
@@ -1663,7 +1665,7 @@ public class Game {
 		if (counts.isEmpty()) return "Nothing in it";
 		List<String> lines = new ArrayList<>(counts.entrySet().stream().limit(12).map(e -> (e.getValue() > 1 ? e.getValue() + " " : "") + e.getKey()).toList());
 		if (counts.size() > 12) lines.add("and " + (counts.size() - 12) + " more");
-		return String.join("\n", lines);
+		return String.join(", ", lines);
 	}
 
 	/** What each player took into their last fight, for "Same items as last round". */
@@ -1727,8 +1729,16 @@ public class Game {
 		tellVote();
 	}
 
+	/** Looks at the map from above until it's there and drawn. On the island everyone keeps running around until it's built. */
+	private void fly(Vec3 middle, Sketch map) {
+		if (flyover != null || Flyover.off || !settings.flyover) return;
+		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, random().nextDouble() * Math.TAU);
+		title(Component.literal(settings.map.label).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE), 50);
+	}
+
 	private void tickBuilding() {
 		if (night != null && night.island != null) night.catchFallers();
+		if (night == null && flyover == null && builder.progress() > 0) fly(Vec3.atBottomCenterOf(builder.center), builder.sketch());
 		if (!builder.tick()) {
 			if (clock % 5 == 0) {
 				bar.setName(Component.literal("Building " + settings.map.label + "  " + Math.round(builder.progress() * 100) + "%"));
@@ -1888,7 +1898,7 @@ public class Game {
 	}
 
 	void nightButtons() {
-		ownerButtons(button("[Start now]", "/mp skip", "Whatever has the most people on it starts right away.", true), button("[More time]", "/mp more", "30 seconds more to choose.", true), button("[End the night]", "/mp stop", "Puts the command in the chat box. Press Enter to crown whoever has the most stars now.", false));
+		ownerButtons(button("[Start now]", "/mp skip", "Whatever has the most people on it", true), button("[More time]", "/mp more", null, true), button("[End the night]", "/mp stop", null, false));
 	}
 
 	// Countdown
@@ -1908,6 +1918,7 @@ public class Game {
 		}
 		setPhase(Phase.COUNTDOWN);
 		loadedAt = -1;
+		if (settings.map != ArenaMap.MY_WORLD) fly(Vec3.atBottomCenterOf(center), ground == null ? null : ground.sketch());
 		assignTeams();
 		offerBets();
 		List<Contestant> order = new ArrayList<>(contestants.values());
@@ -2019,6 +2030,12 @@ public class Game {
 				ServerPlayer p = player(c);
 				return p == null || c.spot == null || hasChunksAround(p, BlockPos.containing(c.spot), 2);
 			});
+			if (flyover != null) {
+				if (!flyover.over(ready)) return;
+				flyover = null;
+				loadedAt = clock - READY_TICKS + 6;
+				return;
+			}
 			if (!ready) {
 				if (clock % 10 == 0) eachContestant((c, p) -> steady(p, Hud.Line.LOADING, Component.literal("Loading the map...").withStyle(ChatFormatting.AQUA)));
 				return;
@@ -2093,7 +2110,7 @@ public class Game {
 		lastHit = 0;
 		setPhase(Phase.FIGHT);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!contestants.containsKey(p.getUUID()) && p.isSpectator()) offerWatching(p);
-		ownerButtons(button("[Pause]", "/mp pause", "Freeze everything while someone takes a break.", true), button("[End the round]", "/mp stop", "Puts the command in the chat box. Press Enter to end the round without a winner.", false));
+		ownerButtons(button("[Pause]", "/mp pause", null, true), button("[End the round]", "/mp stop", null, false));
 		if (settings.goal == Settings.Goal.INFECTION && contested) startInfection();
 		goals.start();
 		if (play != null) play.start();
@@ -2929,7 +2946,7 @@ public class Game {
 		MutableComponent line = Component.empty();
 		for (int i = 0; i < Math.min(order.size(), 8); i++) {
 			Contestant c = order.get(i);
-			String stats = String.join("\n", stats(c)) + (matchRunning ? "\n" + match.scoreText(match.score(matchKey(c))) + " so far" : "");
+			String stats = String.join("\n", stats(c).stream().limit(4).toList()) + (matchRunning ? "\n" + match.scoreText(match.score(matchKey(c))) + " so far" : "");
 			if (i > 0) line.append(Component.literal("   "));
 			line.append(Component.literal((i + 1) + ". ").withStyle(ChatFormatting.DARK_GRAY)).append(nameOf(c).withStyle(st -> st.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(stats)))))
 				.append(Component.literal(" " + short_(c)).withStyle(ChatFormatting.GRAY));
@@ -2987,7 +3004,7 @@ public class Game {
 	private void offerAfterwards(int lasted) {
 		broadcast(Component.literal(lasted > 0 ? clockText(lasted) + "  " : "").withStyle(ChatFormatting.DARK_GRAY)
 			.append(settings.roundSummary == Settings.Summary.OFF ? Component.literal("[Everyone's stats]  ").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp round"))) : Component.empty()).append(recaps.buttons())
-			.append(Component.literal("[Say gg]").withStyle(st -> st.withColor(ChatFormatting.GOLD).withClickEvent(new ClickEvent.RunCommand("/mp gg")).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Tells everyone: good game."))))));
+			.append(Component.literal("[Say gg]").withStyle(st -> st.withColor(ChatFormatting.GOLD).withClickEvent(new ClickEvent.RunCommand("/mp gg")))));
 	}
 
 
@@ -3148,7 +3165,7 @@ public class Game {
 			}
 			if (match.bracket != null) {
 				Bracket.Tie next = match.bracket.next();
-				broadcast(Component.literal("Next: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(match.bracket.line(next) + "  ").withStyle(ChatFormatting.WHITE)).append(button("[See everyone]", "/mp bracket", "Who fights whom, and who's still in it.", true)));
+				broadcast(Component.literal("Next: ").withStyle(ChatFormatting.DARK_AQUA).append(Component.literal(match.bracket.line(next) + "  ").withStyle(ChatFormatting.WHITE)).append(button("[See everyone]", "/mp bracket", null, true)));
 				for (UUID id : match.bracket.upNext()) {
 					ServerPlayer p = server.getPlayerList().getPlayer(id);
 					if (p != null) p.sendSystemMessage(Component.literal("You're up next! ").withStyle(ChatFormatting.GREEN).append(Component.literal("[I'm ready]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
@@ -3570,16 +3587,14 @@ public class Game {
 	/** After a round, the owner's next step is one click away in chat, with or without the mod. */
 	private void offerWhatsNext() {
 		if (tidyIn > 0) {
-			ownerButtons(button("[Play again]", "/mp go", "Start a new game with the same settings.", true),
-				button("[Put it back now]", "/mp reset", "The world, everyone's items and the rules go back to how they were before.", true),
-				Component.literal("[Not yet]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mp wait"))
-					.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("The world stays like this until you put it back yourself.")))));
+			ownerButtons(button("[Play again]", "/mp go", null, true),
+				button("[Put it back now]", "/mp reset", null, true),
+				Component.literal("[Not yet]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.RunCommand("/mp wait"))));
 			return;
 		}
-		ownerButtons(button("[Play again]", "/mp go", "Start a new game with the same settings.", true),
-			Component.literal("[Put the world back]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp reset"))
-				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("The world, everyone's items and the rules go back to how they were before.")))),
-			button("[Keep the world like this]", "/mp keep", "Puts the command in the chat box. Press Enter to keep every changed block. Everyone still gets their own items back.", false));
+		ownerButtons(button("[Play again]", "/mp go", null, true),
+			Component.literal("[Put the world back]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp reset"))),
+			button("[Keep the world like this]", "/mp keep", null, false));
 	}
 
 	// Things that happen to players
@@ -3990,8 +4005,8 @@ public class Game {
 	/** A button in chat. Run straight away, or only put in the chat box for something that can't be undone. */
 	private static Component button(String label, String command, String hover, boolean run) {
 		return Component.literal(label).withStyle(st -> st.withColor(run ? ChatFormatting.GREEN : ChatFormatting.RED)
-			.withClickEvent(run ? new ClickEvent.RunCommand(command) : new ClickEvent.SuggestCommand(command))
-			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(hover))));
+			.withClickEvent(run ? new ClickEvent.RunCommand(command) : new ClickEvent.SuggestCommand(command)))
+			.withStyle(st -> Hints.hover(st, run ? hover : "Then press Enter"));
 	}
 
 	/** How the round stands right now, in a few words, for the panel's status line and the menu. Empty when nothing is going on. */
@@ -4311,18 +4326,15 @@ public class Game {
 			String how = "\u2764 " + halves(p.getHealth()) + (pc == null ? "" : ", " + pc.kills + (pc.kills == 1 ? " kill" : " kills"));
 			line.append(Component.literal("[" + p.getPlainTextName() + "]").withStyle(st -> st.withColor(ChatFormatting.AQUA)
 				.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch " + p.getPlainTextName()))
-				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how + "\nSee through their eyes. Sneak to fly free again.")))));
+				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(how)))));
 			line.append(" ");
 		}
 		line.append(Component.literal("[Next]").withStyle(st -> st.withColor(ChatFormatting.YELLOW)
-			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch next"))
-			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Switch to the next player. /watch next does the same.")))));
+			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch next"))));
 		if (still.size() > 2) line.append(" ").append(Component.literal("[Leader]").withStyle(st -> st.withColor(ChatFormatting.GOLD)
-			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch best"))
-			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Watch whoever has the most kills. /watch best does the same.")))));
-		if (still.size() > 2) line.append(" ").append(Component.literal("[Auto]").withStyle(st -> st.withColor(ChatFormatting.LIGHT_PURPLE)
-			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch auto"))
-			.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Always wherever the most is going on. /watch auto does the same.")))));
+			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch best"))));
+		if (still.size() > 2) line.append(" ").append(Component.literal("[Auto]").withStyle(st -> Hints.hover(st.withColor(ChatFormatting.LIGHT_PURPLE), "Switches by itself")
+			.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/watch auto"))));
 		player.sendSystemMessage(line);
 	}
 
@@ -5352,6 +5364,7 @@ public class Game {
 		menus.forget(player);
 		online.forget(player);
 		heads.forget(player);
+		if (flyover != null) flyover.forget(player);
 		asked.remove(player.getUUID());
 		bar.removePlayer(player);
 		twists.grounded(player);
@@ -5447,6 +5460,13 @@ public class Game {
 
 	private void play() {
 		tickUnseen();
+		if (flyover != null) {
+			if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN) flyover.tick();
+			else {
+				flyover.stop();
+				flyover = null;
+			}
+		}
 		heads.tick();
 		numbers.tick();
 		pings.tick();

@@ -161,8 +161,8 @@ final class SummaryScreen extends Screen {
 			x += each + 3;
 		}
 		if (!info.tab.equals("round") || info.count < 2) return;
-		Flat before = addRenderableWidget(Flat.builder(Component.literal("<"), b -> step(-1)).bounds(x0 + wide - 50, y, 19, 17).tooltip(MatchpointScreen.tooltip("The round before. The left arrow key does it too.")).build());
-		Flat after = addRenderableWidget(Flat.builder(Component.literal(">"), b -> step(1)).bounds(x0 + wide - 28, y, 19, 17).tooltip(MatchpointScreen.tooltip("The round after. The right arrow key does it too.")).build());
+		Flat before = addRenderableWidget(Flat.builder(Component.literal("<"), b -> step(-1)).bounds(x0 + wide - 50, y, 19, 17).tooltip(MatchpointScreen.tooltip("The round before")).build());
+		Flat after = addRenderableWidget(Flat.builder(Component.literal(">"), b -> step(1)).bounds(x0 + wide - 28, y, 19, 17).tooltip(MatchpointScreen.tooltip("The round after")).build());
 		before.active = info.index > 0;
 		after.active = info.index >= 0 && info.index < info.count - 1;
 	}
@@ -181,31 +181,31 @@ final class SummaryScreen extends Screen {
 		record Button(String label, String help, int tone, Consumer<Flat> press) {
 		}
 		List<Button> all = new ArrayList<>();
-		if (info.next > 0 && info.ready && !saidReady) all.add(new Button("I'm ready", "The next round starts sooner once everyone is ready.", Look.GOOD, b -> {
+		if (info.next > 0 && info.ready && !saidReady) all.add(new Button("I'm ready", "Starts once everyone is", Look.GOOD, b -> {
 			saidReady = true;
 			minecraft.player.connection.sendCommand("ready");
 			onClose();
 		}));
-		else if (info.again) all.add(new Button("Play again", "The same game once more, as soon as everyone wants it.", Look.GOOD, b -> {
+		else if (info.again) all.add(new Button("Play again", "Once everyone wants it", Look.GOOD, b -> {
 			minecraft.player.connection.sendCommand("mp again");
 			onClose();
 		}));
-		if (info.gg && !saidGg) all.add(new Button("Say gg", "Tells everyone: good game.", 0, b -> {
+		if (info.gg && !saidGg) all.add(new Button("Say gg", null, 0, b -> {
 			saidGg = true;
 			b.setMessage(Component.literal("Good game!"));
 			b.active = false;
 			MatchpointClient.send("recap", "gg");
 		}));
-		if (info.now) all.add(new Button("Next round now", "Starts it right away, for everyone. Only you have this.", Look.GOLD, b -> MatchpointClient.send("skip", "")));
-		if (info.watch) all.add(new Button("Watch it again", "The best moment once more, for everyone. Only you have this.", Look.GOLD, b -> {
+		if (info.now) all.add(new Button("Next round now", null, Look.GOLD, b -> MatchpointClient.send("skip", "")));
+		if (info.watch) all.add(new Button("Watch it again", "The best moment, for everyone", Look.GOLD, b -> {
 			onClose();
 			minecraft.player.connection.sendCommand("replay best");
 		}));
-		all.add(new Button("Copy", "Puts everyone's numbers and awards on your clipboard as text, to paste to your friends.", 0, b -> {
+		all.add(new Button("Copy", "As text, for your friends", 0, b -> {
 			minecraft.keyboardHandler.setClipboard(recap().copied(info.awards));
 			b.setMessage(Component.literal("Copied!"));
 		}));
-		if (MatchpointClient.state.allowed || MatchpointClient.friendMode() && MatchpointClient.state.mayChange) all.add(new Button("What's on it", "Choose what a summary shows, and in which order.", 0, b -> minecraft.gui.setScreen(new SummaryEditor(this, recap().whole, info, () -> ask(info.tab.equals("round") ? "round:" + recap().id : info.tab)))));
+		if (MatchpointClient.state.allowed || MatchpointClient.friendMode() && MatchpointClient.state.mayChange) all.add(new Button("What's on it", null, 0, b -> minecraft.gui.setScreen(new SummaryEditor(this, recap().whole, info, () -> ask(info.tab.equals("round") ? "round:" + recap().id : info.tab)))));
 		all.add(new Button("Close", null, 0, b -> onClose()));
 		int each = Math.min(112, (wide - 16 - (all.size() - 1) * 4) / all.size()), x = x0 + wide - 8 - all.size() * each - (all.size() - 1) * 4;
 		for (Button button : all) {

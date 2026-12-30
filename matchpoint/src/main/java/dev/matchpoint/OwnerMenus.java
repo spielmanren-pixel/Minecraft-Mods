@@ -76,9 +76,9 @@ class OwnerMenus {
 		body.add(Menus.text("Pick someone, or everyone at once.", ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
 		List<String> recent = owner.recentLabels();
-		for (int i = 0; i < recent.size(); i++) actions.add(Menus.action(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), i == 0 ? "Does your last power once more, the same way." : "One of your recent powers, once more.", Menus.WIDE_BUTTON, "powers:again:" + i));
-		actions.add(Menus.action(Component.literal("Everyone").withStyle(ChatFormatting.GOLD), "Powers for everyone at once.", Menus.BUTTON, "powers:all"));
-		actions.add(Menus.action(Component.literal("The world").withStyle(ChatFormatting.AQUA), "Game speed, day and night, the weather.", Menus.BUTTON, "powers:world"));
+		for (int i = 0; i < recent.size(); i++) actions.add(Menus.action(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), null, Menus.WIDE_BUTTON, "powers:again:" + i));
+		actions.add(Menus.action(Component.literal("Everyone").withStyle(ChatFormatting.GOLD), null, Menus.BUTTON, "powers:all"));
+		actions.add(Menus.action(Component.literal("The world").withStyle(ChatFormatting.AQUA), null, Menus.BUTTON, "powers:world"));
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
 			String name = player.getPlainTextName() + (owner.isOwner(player) ? " (you)" : "");
 			actions.add(Menus.action(Component.literal(name), about(player), Menus.BUTTON, "powers:p:" + player.getStringUUID()));
@@ -99,7 +99,7 @@ class OwnerMenus {
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
 		body.add(Menus.text(about(player), ChatFormatting.WHITE));
 		List<ActionButton> actions = new ArrayList<>();
-		for (Group group : groups(me, player)) actions.add(Menus.action(group.name() + "...", group.help(), "powers:p:" + id + ":open:" + group.name()));
+		for (Group group : groups(me, player)) actions.add(Menus.action(group.name() + "...", null, "powers:p:" + id + ":open:" + group.name()));
 		Menus.show(me, "Matchpoint: " + player.getPlainTextName(), body, List.of(), actions, Menus.action("Back", null, "powers"), false);
 	}
 
@@ -110,7 +110,7 @@ class OwnerMenus {
 		List<ActionButton> actions = new ArrayList<>();
 		for (Power power : group.powers()) {
 			String to = where + ":" + (power.sure() ? "sure:" : "do:") + group.name() + ":" + power.what() + ":" + power.text();
-			actions.add(Menus.action(power.label(), power.help(), to));
+			actions.add(Menus.action(power.label(), Hints.power(power.what(), power.text()), to));
 		}
 		List<net.minecraft.server.dialog.Input> inputs = new ArrayList<>();
 		if (group.name().equals("Message")) {
@@ -427,7 +427,7 @@ class OwnerMenus {
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
 		body.add(Menus.text("Powers for everyone at once.", ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
-		for (Group group : groups) actions.add(Menus.action(group.name() + "...", group.help(), "powers:all:open:" + group.name()));
+		for (Group group : groups) actions.add(Menus.action(group.name() + "...", null, "powers:all:open:" + group.name()));
 		Menus.show(me, "Matchpoint: Everyone", body, List.of(), actions, Menus.action("Back", null, "powers"), false);
 	}
 

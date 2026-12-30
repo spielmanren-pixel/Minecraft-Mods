@@ -4,13 +4,13 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.Game;
 import dev.matchpoint.Icons;
+import dev.matchpoint.Hints;
 import dev.matchpoint.Loadout;
 import dev.matchpoint.Options;
 import dev.matchpoint.Mode;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Presets;
 import dev.matchpoint.Settings;
-import dev.matchpoint.Stacks;
 import dev.matchpoint.State;
 import dev.matchpoint.Twist;
 import java.util.ArrayList;
@@ -222,7 +222,8 @@ public class MatchpointScreen extends Screen {
 			if (i == FIRST || of != null && i == FIRST + OWNER_TAB) y += 4;
 			Nav nav = new Nav(x0 + 1, y, side - 1, each, i == HOME ? "Home" : i == GAME ? "This game" : i == STATS ? "Stats" : of.title(), icon, i == at, of != null && i == FIRST + OWNER_TAB, () -> openPage(to));
 			nav.dot = of != null && i != FIRST + OWNER_TAB && changed(of);
-			nav.tip(i == HOME ? "Your own presets, and every game there is." : i == GAME ? name() + ": what matters most about it." : i == STATS ? "Everyone's lifetime stats, levels and badges, and the leaderboards." : of.about() + (nav.dot ? "\n\nThe dot means something on it isn't how it starts." : ""));
+			// On a small window there's only room for the pictures.
+			if (side <= 41) nav.tip(nav.getMessage().getString());
 			addRenderableWidget(nav);
 			y += each;
 		}
@@ -262,7 +263,7 @@ public class MatchpointScreen extends Screen {
 			close();
 		}, null).place(x + each + GAP, y));
 		reset = addRenderableWidget(flat("Reset", each, b -> askReset(), null).place(x + (each + GAP) * 2, y));
-		addRenderableWidget(flat("Done", each, b -> onClose(), "Shortcuts: Ctrl+Z undoes your last change, Ctrl+F finds a setting, Ctrl+Enter is the green button, the number keys switch pages, and the panel's key closes it again.").place(x + (each + GAP) * 3, y));
+		addRenderableWidget(flat("Done", each, b -> onClose(), null).place(x + (each + GAP) * 3, y));
 	}
 
 	private Flat flat(String label, int width, Flat.OnPress onPress, String help) {
@@ -297,11 +298,6 @@ public class MatchpointScreen extends Screen {
 			}
 		}
 		return false;
-	}
-
-	/** The explanation, and how the setting starts. */
-	private static String withStart(String help, String start) {
-		return (help == null || help.isEmpty() ? "" : help + "\n\n") + "Starts as: " + start;
 	}
 
 	/** What Go! does now: start, add a minute, or pause. Ctrl+Enter does the same. */
@@ -439,7 +435,7 @@ public class MatchpointScreen extends Screen {
 		Settings s = s();
 		Presets.Shown now = MatchpointClient.presetNow();
 		boolean changed = MatchpointClient.state.presetChanged;
-		rows.wide(new Banner(full(), name(), (now == null ? "" : s.goal.label + (changed ? ", changed since you saved it" : "") + ". ") + s.summary().replace("  -  ", ", "), icon(), () -> openPage(GAME)).tip("What's chosen now. Click for its settings."));
+		rows.wide(new Banner(full(), name(), (now == null ? "" : s.goal.label + (changed ? ", changed since you saved it" : "") + ". ") + s.summary().replace("  -  ", ", "), icon(), () -> openPage(GAME)));
 
 		LinearLayout top = LinearLayout.horizontal().spacing(GAP);
 		int pair = (full() - GAP) / 2;
@@ -447,18 +443,18 @@ public class MatchpointScreen extends Screen {
 			MatchpointClient.saveSettings();
 			MatchpointClient.send(friend() ? "friendnight" : "night", "" + n);
 			minecraft.gui.setScreen(null);
-		}))).width(pair).tone(Look.GOLD).icon("golden_helmet").tooltip(tooltip("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.\n\nYour own settings stay as they are.")).build());
+		}))).width(pair).tone(Look.GOLD).icon("golden_helmet").tooltip(tooltip("Party games in a row, with one winner")).build());
 		Flat poll = Flat.builder(Component.literal("Let everyone vote"), b -> {
 			MatchpointClient.saveSettings();
 			MatchpointClient.send("poll", "");
-		}).width(full() - pair - GAP).tone(Look.GOOD).icon("bell").tooltip(tooltip("Everybody gets a page with a few games, also without the mod: what people said they'd like, your favorite presets, and some others. Whatever wins starts by itself.")).build();
+		}).width(full() - pair - GAP).tone(Look.GOOD).icon("bell").tooltip(tooltip("The winner starts by itself")).build();
 		poll.active = mayChange() && (!friend() || MatchpointClient.state.mayStart);
 		top.addChild(poll);
 		rows.wide(top);
 		top = LinearLayout.horizontal().spacing(GAP);
 		Mode surprise = Mode.of(Settings.Goal.RANDOM);
-		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(pair).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line() + ".")).build()));
-		top.addChild(able(Sure.button("Start over", "Puts everything about the game back to how it starts, on every page. Your presets stay.", full() - pair - GAP, () -> {
+		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(pair).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line())).build()));
+		top.addChild(able(Sure.button("Start over", "Every setting, back to normal", full() - pair - GAP, () -> {
 			watchForChanges();
 			MatchpointClient.use(Mode.fresh(s()));
 			MatchpointClient.saveSettings();
@@ -484,12 +480,12 @@ public class MatchpointScreen extends Screen {
 			Settings text = Setups.read(minecraft.keyboardHandler.getClipboard());
 			if (text == null) b.setMessage(Component.literal("Nothing to paste").withStyle(ChatFormatting.RED));
 			else minecraft.gui.setScreen(PresetScreen.pasted(this, text));
-		}).width(wide).icon("paper").tooltip(tooltip("Makes a preset from text that someone sent you. Right-click one of yours to copy it as text.")).build()));
+		}).width(wide).icon("paper").tooltip(tooltip("From text that a friend sent you")).build()));
 		if (more) own.addChild(Flat.builder(Component.literal(everyPreset ? "Show fewer" : "All " + presets.size()), b -> {
 			everyPreset = !everyPreset;
 			refresh();
 		}).width(wide).icon("bookshelf").build());
-		if (back) own.addChild(Flat.builder(Component.literal("Bring back " + gone), b -> MatchpointClient.preset("back", "", "", "", "")).width(wide).icon("lead").tooltip(tooltip("The last preset you threw away.")).build());
+		if (back) own.addChild(Flat.builder(Component.literal("Bring back " + gone), b -> MatchpointClient.preset("back", "", "", "", "")).width(wide).icon("lead").build());
 		rows.wide(own);
 		if (presets.isEmpty()) rows.note("Pick a game, make it yours, and save it. It's one click away from then on.");
 
@@ -503,7 +499,7 @@ public class MatchpointScreen extends Screen {
 			Flat flat = Flat.builder(Component.literal(Mode.GROUPS.get(i).label), b -> {
 				group = to;
 				refresh();
-			}).width((full() - GAP * (inRow - 1)) / inRow).tooltip(tooltip(Mode.about(Mode.GROUPS.get(i)))).build();
+			}).width((full() - GAP * (inRow - 1)) / inRow).build();
 			flat.chosen = i == group;
 			chips.addChild(flat);
 			lit.add(flat);
@@ -518,8 +514,7 @@ public class MatchpointScreen extends Screen {
 
 	/** The button that makes a preset of what's chosen now. */
 	private Flat keeping(int width) {
-		return Flat.builder(Component.literal("Save as a preset..."), b -> minecraft.gui.setScreen(PresetScreen.make(this, () -> Tour.did(2, null)))).width(width).tone(Look.GOOD).icon("writable_book")
-			.tooltip(tooltip("Keeps everything you've chosen, on every page, under a name. From then on it's one click.")).build();
+		return Flat.builder(Component.literal("Save as a preset..."), b -> minecraft.gui.setScreen(PresetScreen.make(this, () -> Tour.did(2, null)))).width(width).tone(Look.GOOD).icon("writable_book").build();
 	}
 
 	/** Greyed out for a friend who may start games, but not change anything. */
@@ -554,8 +549,8 @@ public class MatchpointScreen extends Screen {
 		rows.note(s.goal.help);
 		LinearLayout own = LinearLayout.horizontal().spacing(GAP);
 		int parts = changed ? preset.mine ? 3 : 2 : 1, each = (full() - GAP * (parts - 1)) / parts;
-		if (changed && preset.mine) own.addChild(Flat.builder(Component.literal("Save changes"), b -> MatchpointClient.preset("update", preset.id, "", "", "")).width(each).tone(Look.GOOD).icon("lime_dye").tooltip(tooltip("What you've chosen now becomes " + preset.name + ".")).build());
-		if (changed) own.addChild(Flat.builder(Component.literal("Undo changes"), b -> MatchpointClient.preset("use", preset.id, "", "", "")).width(each).icon("water_bucket").tooltip(tooltip("Back to how " + preset.name + " was saved.")).build());
+		if (changed && preset.mine) own.addChild(Flat.builder(Component.literal("Save changes"), b -> MatchpointClient.preset("update", preset.id, "", "", "")).width(each).tone(Look.GOOD).icon("lime_dye").build());
+		if (changed) own.addChild(Flat.builder(Component.literal("Undo changes"), b -> MatchpointClient.preset("use", preset.id, "", "", "")).width(each).icon("water_bucket").build());
 		Flat save = keeping(full() - (each + GAP) * (parts - 1));
 		keep = save;
 		own.addChild(save);
@@ -569,7 +564,7 @@ public class MatchpointScreen extends Screen {
 		LinearLayout more = LinearLayout.horizontal().spacing(GAP);
 		int half = (full() - GAP) / 2;
 		more.addChild(Flat.builder(Component.literal("Other games"), b -> openPage(HOME)).width(half).icon("oak_door").build());
-		more.addChild(Flat.builder(Component.literal("Every setting"), b -> openPage(FIRST)).width(full() - half - GAP).icon("comparator").tooltip(tooltip("Page by page, in the strip on the left.")).build());
+		more.addChild(Flat.builder(Component.literal("Every setting"), b -> openPage(FIRST)).width(full() - half - GAP).icon("comparator").build());
 		rows.wide(more);
 		lock(page, true);
 		return page;
@@ -593,7 +588,7 @@ public class MatchpointScreen extends Screen {
 			for (Options.Option option : shown) add(rows, option);
 		}
 		// One click back to how a page starts. The Owner page holds who may do what, so it's left alone.
-		if (from != Options.PAGES.get(OWNER_TAB)) rows.wide(sure("Reset this page", "Puts every setting on this page back to how it starts. Ctrl+Z undoes it.", full(), () -> resetTab(from)));
+		if (from != Options.PAGES.get(OWNER_TAB)) rows.wide(sure("Reset this page", null, full(), () -> resetTab(from)));
 		lock(page, false);
 		return page;
 	}
@@ -614,11 +609,10 @@ public class MatchpointScreen extends Screen {
 				addSpecial(rows, special.key);
 				yield null;
 			}
-			case Options.Toggle toggle -> toggle(label, icon, toggle.on(s()), toggle.on(new Settings()), v -> toggle.set(s(), v), withStart(toggle.help(), toggle.on(new Settings()) ? "On" : "Off"), width);
-			case Options.Number number -> slider(label, icon, number, () -> number.get(s()), v -> number.set(s(), v), number.get(new Settings()), number.help(), width);
+			case Options.Toggle toggle -> toggle(label, icon, toggle.on(s()), toggle.on(new Settings()), v -> toggle.set(s(), v), Hints.setting(option.key), width);
+			case Options.Number number -> slider(label, icon, number, () -> number.get(s()), v -> number.set(s(), v), number.get(new Settings()), Hints.setting(option.key), width);
 			case Options.Choice<?> choice -> choice(label, choice, width);
-			case Options.Items items -> new Cell.Pick(label, icon, width, items.value(s()), false, () -> minecraft.gui.setScreen(new ItemsScreen(this, label, items.help(), creativeItems(), items.get(s()), list -> items.set(s(), list))), null)
-				.tip(Stacks.lines(items.get(s())) + "\n\n" + items.help());
+			case Options.Items items -> new Cell.Pick(label, icon, width, items.value(s()), false, () -> minecraft.gui.setScreen(new ItemsScreen(this, label, items.help(), creativeItems(), items.get(s()), list -> items.set(s(), list))), null).tip(Hints.setting(option.key));
 			default -> null;
 		};
 		if (widget == null) return;
@@ -629,8 +623,7 @@ public class MatchpointScreen extends Screen {
 	private <T> AbstractWidget choice(String label, Options.Choice<T> choice, int width) {
 		Consumer<T> onChange = v -> choice.set(s(), v);
 		T normal = choice.get(new Settings()), now = choice.get(s());
-		String start = choice.name(normal);
-		Function<T, String> about = v -> withStart(choice.about(v), start);
+		Function<T, String> about = v -> Hints.value(v) != null ? Hints.value(v) : Hints.setting(choice.key);
 		String icon = now instanceof dev.matchpoint.ArenaMap || now instanceof Settings.Goal ? Icons.value(now) : Icons.option(choice);
 		if (now instanceof dev.matchpoint.ArenaMap map) return new Cell.Pick(label, icon, width, map.label, now != normal, () -> minecraft.gui.setScreen(new MapScreen(this, MatchpointScreen::s, v -> {
 			s().map = v;
@@ -640,8 +633,8 @@ public class MatchpointScreen extends Screen {
 			choice.set(s(), normal);
 			changed();
 			refresh();
-		}).tip(map.description + (map.style().isEmpty() ? "" : "\n\n" + map.style() + "."));
-		return choice.list ? pick(label, icon, choice.values, now, normal, choice::name, choice::about, onChange, width, choice.group) : cycle(label, icon, choice.values, now, normal, choice::name, about, onChange, width);
+		}).tip(Hints.value(map));
+		return choice.list ? pick(label, icon, choice.values, now, normal, choice::name, choice::about, about, onChange, width, choice.group) : cycle(label, icon, choice.values, now, normal, choice::name, about, onChange, width);
 	}
 
 	/** Every setting on this page as it starts. Specials like who plays stay as they are. */
@@ -699,13 +692,13 @@ public class MatchpointScreen extends Screen {
 			case "gear" -> addGear(rows);
 			case "powers" -> addPowers(rows);
 			case "summary" -> {
-				rows.add(new Cell.Pick("What the summaries show", "comparator", column, s().roundParts.size() + " after a round, " + s().matchParts.size() + " after a match", !s().sameSummaries(new Settings()), () -> minecraft.gui.setScreen(new SummaryEditor(this, false, null, null)), null).tip("Choose every part of both summaries and the order they're in, and which numbers everyone gets."));
-				rows.add(new Cell.Pick("The last summary", "paper", column, "Look at it again", false, () -> MatchpointClient.send("recap", "round"), null).tip("How the last round went, and the ones before it. Also with /mp summary."));
+				rows.add(new Cell.Pick("What the summaries show", "comparator", column, s().roundParts.size() + " after a round, " + s().matchParts.size() + " after a match", !s().sameSummaries(new Settings()), () -> minecraft.gui.setScreen(new SummaryEditor(this, false, null, null)), null));
+				rows.add(new Cell.Pick("The last summary", "paper", column, "Look at it again", false, () -> MatchpointClient.send("recap", "round"), null));
 			}
 			case "replays" -> rows.wide(Flat.builder(Component.literal("Watch the last match, or a saved one..."), b -> {
 				close();
 				MatchpointClient.send("replay", "");
-			}).width(full()).icon("spyglass").tooltip(tooltip("Everyone watches the last match again in spectator mode, round by round. You can pause, change the speed, skip to the fight and save it for good. Also with /replay.")).build());
+			}).width(full()).icon("spyglass").tooltip(tooltip("Everyone watches together")).build());
 			default -> {
 			}
 		}
@@ -720,12 +713,11 @@ public class MatchpointScreen extends Screen {
 		LinearLayout row = LinearLayout.horizontal().spacing(GAP);
 		int half = (full() - GAP) / 2;
 		boolean ban = s.listMode == Settings.ListMode.BAN;
-		row.addChild(new Cell.Pick(ban ? "Banned items" : "Allowed items", ban ? "barrier" : "lime_dye", half, s.items.size() + (s.items.size() == 1 ? " item" : " items"), !s.items.equals(new Settings().items), () -> minecraft.gui.setScreen(new BannedScreen(this)), null)
-			.tip(ban ? "Choose what players can't take, one by one or a whole kind at a time." : "Only these can be taken."));
+		row.addChild(new Cell.Pick(ban ? "Banned items" : "Allowed items", ban ? "barrier" : "lime_dye", half, s.items.size() + (s.items.size() == 1 ? " item" : " items"), !s.items.equals(new Settings().items), () -> minecraft.gui.setScreen(new BannedScreen(this)), null));
 		int n = Loadouts.GAME.all().size();
 		Cell.Pick loadouts = new Cell.Pick("Loadouts", "armor_stand", full() - half - GAP, n == 0 ? "None yet" : n + " made", false, () -> minecraft.gui.setScreen(new LoadoutsScreen(this)), null);
 		loadouts.active = !friend();
-		row.addChild(loadouts.tip(friend() ? "Only the owner makes loadouts. You can pick one above." : "Decide exactly what everyone fights with."));
+		row.addChild(loadouts.tip(friend() ? "Only the owner makes these" : "Full sets of items to fight with"));
 		rows.wide(row);
 	}
 
@@ -742,16 +734,16 @@ public class MatchpointScreen extends Screen {
 			s().twists.clear();
 			changed();
 			refresh();
-		}).tip(s().twists.isEmpty() ? "Make a round odd. You can have several at once." : String.join("\n", s().twists.stream().map(t -> t.label + ": " + t.description).toList())));
+		}).tip(s().twists.size() > 3 ? String.join(", ", s().twists.stream().map(t -> t.label).toList()) : null));
 	}
 
 	/** The keys of the mod itself, so nobody has to look for them among all the others. */
 	private void addKeys(Rows rows) {
-		rows.wide(key(MatchpointClient.OPEN, "Open this menu with: ", full(), "The same key closes this menu again."));
-		rows.add(key(MatchpointClient.PING, "Mark for my team: ", column, "In a fight, your team sees a mark on whatever you look at. /ping does it too."));
-		rows.add(key(MatchpointClient.READY, "I'm ready: ", column, "While gathering, and between two rounds. /ready does it too."));
-		rows.add(key(MatchpointClient.NEXT, "Watch the next player: ", column, "Once you're out. /watch next does it too."));
-		rows.add(key(MatchpointClient.YOU, "My own page: ", column, "Your looks, sounds and records. /mp me does it too."));
+		rows.wide(key(MatchpointClient.OPEN, "Open this menu with: ", full(), null));
+		rows.add(key(MatchpointClient.PING, "Mark for my team: ", column, "On whatever you look at"));
+		rows.add(key(MatchpointClient.READY, "I'm ready: ", column, null));
+		rows.add(key(MatchpointClient.NEXT, "Watch the next player: ", column, "Once you're out"));
+		rows.add(key(MatchpointClient.YOU, "My own page: ", column, null));
 	}
 
 	private AbstractWidget key(KeyMapping key, String what, int width, String help) {
@@ -760,7 +752,7 @@ public class MatchpointScreen extends Screen {
 		return Flat.builder(Component.literal(what).append(name), b -> {
 			listening = key;
 			refresh();
-		}).width(width).tooltip(tooltip(help + "\n\n" + (also.isEmpty() ? "" : "Also used for: " + String.join(", ", also) + "\n\n") + "Click, then press a key. Escape means no key.")).build();
+		}).width(width).tooltip(tooltip(!also.isEmpty() ? "Also used for: " + String.join(", ", also) : listening == key ? "Escape means no key" : help)).build();
 	}
 
 	private void bind(InputConstants.Key key) {
@@ -776,7 +768,7 @@ public class MatchpointScreen extends Screen {
 		if (choices.size() > 1) choices.addAll(List.of(Settings.RANDOM_LOADOUT, Settings.PLAYERS_CHOOSE));
 		if (choices.isEmpty() && friend()) {
 			Flat none = Flat.builder(Component.literal("No loadouts yet"), b -> {
-			}).width(width).tooltip(tooltip("Only the owner makes loadouts.")).build();
+			}).width(width).tooltip(tooltip("Only the owner makes these")).build();
 			none.active = false;
 			return none;
 		}
@@ -833,12 +825,12 @@ public class MatchpointScreen extends Screen {
 			s().spectators.clear();
 			changed();
 			refresh();
-		}).width(column).tooltip(tooltip("Nobody just watches. Team choices stay.")).build());
+		}).width(column).build());
 		if (teams > 0) rows.add(Flat.builder(Component.literal("Teams: any for all"), b -> {
 			s().teamPicks.clear();
 			changed();
 			refresh();
-		}).width(column).tooltip(tooltip("Forgets every team choice, so the teams are made for everyone at the start" + (s().fairTeams ? ", fairly." : "."))).build());
+		}).width(column).tooltip(tooltip("Teams get made at the start")).build());
 	}
 
 	private void addHandicaps(Rows rows) {
@@ -873,14 +865,12 @@ public class MatchpointScreen extends Screen {
 	}
 
 	private static final List<String> ACCESS = List.of("Just play", "Start games", "Change settings", "Start and change");
-	private static final List<String> ACCESS_HELP = List.of("They can open the menu to look, but not start games or change anything.", "They can start games with the settings as they are.",
-		"They can change the settings, but not start games.", "They can change the settings and start games.");
 
 	/** What friends may do, in one line. Each friend's own page can say something else for them. */
 	private void addAccess(Rows rows) {
 		int now = (s().allMayStart ? 1 : 0) + (s().allMayChange ? 2 : 0);
 		String who = friends().isEmpty() ? "Friends can" : "New friends can";
-		rows.wide(cycle(who, "oak_sign", List.of(0, 1, 2, 3), now, 3, ACCESS::get, k -> ACCESS_HELP.get(k) + (friends().isEmpty() ? "" : "\n\nTo choose for one friend, click their name under Players."), k -> {
+		rows.wide(cycle(who, "oak_sign", List.of(0, 1, 2, 3), now, 3, ACCESS::get, k -> friends().isEmpty() ? null : "For one friend: click their name below", k -> {
 			s().allMayStart = (k & 1) != 0;
 			s().allMayChange = (k & 2) != 0;
 		}, full()));
@@ -892,7 +882,7 @@ public class MatchpointScreen extends Screen {
 			MatchpointClient.sync();
 			close();
 			MatchpointClient.send("menu", "preview");
-		}).width(column).tooltip(tooltip("Opens the menu friends without the mod get, without your powers. Friends with the mod get this very panel, without the Owner page.")).build());
+		}).width(column).tooltip(tooltip("The one they get without the mod")).build());
 	}
 
 	/** One click for everything in it. */
@@ -903,11 +893,10 @@ public class MatchpointScreen extends Screen {
 	private void addGear(Rows rows) {
 		List<Loadout> all = Loadouts.MINE.all();
 		for (Loadout gear : all.subList(0, Math.min(QUICK_GEAR, all.size()))) {
-			rows.add(Flat.builder(Component.literal("Get " + font.plainSubstrByWidth(gear.name, column - 40)).withStyle(ChatFormatting.LIGHT_PURPLE), b -> give(gear)).width(column)
-				.tooltip(tooltip("Gives you everything in it, freshly filled up:\n" + GearScreen.contents(gear))).build());
+			rows.add(Flat.builder(Component.literal("Get " + font.plainSubstrByWidth(gear.name, column - 40)).withStyle(ChatFormatting.LIGHT_PURPLE), b -> give(gear)).width(column).build());
 		}
 		rows.wide(Flat.builder(Component.literal(all.isEmpty() ? "Make my first gear..." : "Change or add gear..."), b -> minecraft.gui.setScreen(new GearScreen(this)))
-			.width(full()).tooltip(tooltip("Gear for yourself, as strong as you like. It stays saved in every world until you delete it, and nobody else can see or use it.")).build());
+			.width(full()).tooltip(tooltip("Only for you, in every world")).build());
 	}
 
 	static void power(String what, String player, String text) {
@@ -924,14 +913,12 @@ public class MatchpointScreen extends Screen {
 		List<String> recent = MatchpointClient.state.recent == null ? List.of() : MatchpointClient.state.recent;
 		for (int i = 0; i < recent.size(); i++) {
 			String index = String.valueOf(i);
-			rows.wide(Flat.builder(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), b -> power("again", null, index)).width(full())
-				.tooltip(tooltip(i == 0 ? "Does your last power once more, the same way." : "One of your recent powers, once more.")).build());
+			rows.wide(Flat.builder(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), b -> power("again", null, index)).width(full()).build());
 		}
 		LinearLayout all = LinearLayout.horizontal().spacing(GAP);
 		int half = (full() - GAP) / 2;
-		all.addChild(Flat.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.ALL))).width(half).icon("nether_star")
-			.tooltip(tooltip("Bring, freeze, launch, glow or heal everyone, stop all friends from building, chests, items, fighting or chatting, drop supplies, send monsters, flip a coin, or show a message.")).build());
-		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(half).icon("grass_block").tooltip(tooltip("Day and night, the weather, and how fast everything goes.")).build());
+		all.addChild(Flat.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.ALL))).width(half).icon("nether_star").build());
+		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(half).icon("grass_block").tooltip(tooltip("Time, weather and game speed")).build());
 		rows.wide(all);
 		for (State.PlayerInfo player : MatchpointClient.state.players) rows.add(new Person(column, player, () -> minecraft.gui.setScreen(new PowersScreen(this, player.id()))));
 		if (friends().isEmpty()) rows.note("When friends join, each gets a line here. Click it for everything you can do to them.");
@@ -1073,13 +1060,13 @@ public class MatchpointScreen extends Screen {
 	}
 
 	/** Opens a list with an explanation for every choice. */
-	private <T> AbstractWidget pick(String label, String icon, List<T> values, T value, T normal, Function<T, String> name, Function<T, String> help, Consumer<T> onChange, int width, Function<T, String> group) {
+	private <T> AbstractWidget pick(String label, String icon, List<T> values, T value, T normal, Function<T, String> name, Function<T, String> help, Function<T, String> hint, Consumer<T> onChange, int width, Function<T, String> group) {
 		Consumer<T> choose = v -> {
 			onChange.accept(v);
 			changed();
 			refresh();
 		};
-		return new Cell.Pick(label, icon, width, name.apply(value), !value.equals(normal), () -> minecraft.gui.setScreen(new ChoiceScreen<>(this, label, values, value, name, help, choose).grouped(group)), () -> choose.accept(normal)).tip(help.apply(value));
+		return new Cell.Pick(label, icon, width, name.apply(value), !value.equals(normal), () -> minecraft.gui.setScreen(new ChoiceScreen<>(this, label, values, value, name, help, choose).grouped(group)), () -> choose.accept(normal)).tip(hint.apply(value));
 	}
 
 	private AbstractWidget slider(String label, String icon, Options.Number number, IntSupplier get, IntConsumer set, int normal, String help, int width) {
@@ -1092,7 +1079,7 @@ public class MatchpointScreen extends Screen {
 			() -> minecraft.gui.setScreen(new NumberScreen(this, label, stops.getFirst(), stops.getLast(), get.getAsInt(), normal, number::text, v -> {
 				onChange.accept(v);
 				refresh();
-			}))).tip((help == null ? "" : help + "\n\n") + "Starts at: " + number.text(normal) + ". Right-click to type a number, middle-click to put it back.");
+			}))).tip(help);
 	}
 
 	/** Asks once more before something that can't be undone. */
@@ -1112,7 +1099,7 @@ public class MatchpointScreen extends Screen {
 	}
 
 	static Tooltip tooltip(String text) {
-		return text == null ? null : Tooltip.create(Component.literal(text));
+		return text == null || text.isBlank() ? null : Tooltip.create(Component.literal(text));
 	}
 
 	// Footer
@@ -1162,17 +1149,16 @@ public class MatchpointScreen extends Screen {
 		boolean noLoadout = s().usesItems() && s().gatherMode == Settings.GatherMode.LOADOUT && Loadouts.GAME.all().isEmpty();
 		boolean fighting = state.phase == Phase.FIGHT;
 		go.active = state.canExtend || fighting || !busy && !nothingAllowed() && !noLoadout;
-		go.setTooltip(tooltip(state.canExtend ? "Give everyone one more minute." : fighting ? "Freeze everything while someone takes a break." : busy ? null
-			: noLoadout ? "Make a loadout on the Items page first." : nothingAllowed() ? "Mark at least one allowed item on the Items page first." : "Starts a game with " + state.players.size() + (state.players.size() == 1 ? " player here: " : " players here: ") + summary()));
+		// Only why it can't start. What it does is on it.
+		go.setTooltip(tooltip(go.active || busy ? null : noLoadout ? "First make a loadout on the Items page" : nothingAllowed() ? "First allow an item on the Items page" : null));
 		boolean island = state.phase == Phase.LOBBY;
-		if (island) go.setTooltip(tooltip("30 seconds more to choose the next game."));
 		String label = island ? "More time" : state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : state.phase == Phase.ENDED ? "Play again" : "Go!";
 		go.setMessage(Component.literal(label));
 		boolean gathering = state.phase == Phase.GATHER;
 		middle.active = state.phase.running() || state.nextRound;
 		boolean asking = fighting && stopArmed();
 		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : island ? "End the night" : state.nextRound ? "End match" : "Stop"));
-		middle.setTooltip(tooltip(island ? "Crowns whoever has the most stars now. Click it again after that to stop right away." : gathering ? "End gathering early and start the countdown." : state.nextRound ? "Don't start another round." : asking ? "Click again to end the round without a winner." : "End the round without a winner. Asks once more first."));
+		middle.setTooltip(tooltip(!middle.active ? null : island ? "Whoever has the most stars wins" : gathering || state.nextRound ? null : "Nobody wins"));
 		reset.active = state.canReset;
 		if (friend()) {
 			// Only what the owner lets them do.
@@ -1183,7 +1169,7 @@ public class MatchpointScreen extends Screen {
 				reset.active = false;
 			}
 		}
-		reset.setTooltip(tooltip(state.canReset ? "Put the world back to how it was." : "Nothing to reset yet."));
+		reset.setTooltip(tooltip(state.canReset ? "Puts the world back" : null));
 		String live = state.live == null ? "" : state.live;
 		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? live.isEmpty() ? "Next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : "  -  " + live))
 			+ (state.changedBlocks > 0 ? "  -  " + state.changedBlocks + " blocks changed" : "");
@@ -1191,10 +1177,10 @@ public class MatchpointScreen extends Screen {
 		Component message = ticks - undoneAt < 40 ? Component.literal(text).withStyle(ChatFormatting.YELLOW) : Component.literal(text);
 		status.setMessage(message);
 		// The line can be cut off on a small window, so hovering shows all of it.
-		String tip = state.phase == Phase.IDLE ? "Go! would start: " + summary() : text;
+		String tip = font.width(text) <= status.getWidth() ? "" : text;
 		if (!tip.equals(statusTip)) {
 			statusTip = tip;
-			status.setTooltip(tooltip(tip));
+			status.setTooltip(tip.isEmpty() ? null : tooltip(tip));
 		}
 	}
 

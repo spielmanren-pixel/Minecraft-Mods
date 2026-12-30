@@ -329,6 +329,12 @@ public final class Peek {
 		return Matchpoint.game().heads.shown();
 	}
 
+	/** How many look at the map from above now. */
+	public static int flying() {
+		Flyover flyover = Matchpoint.game().flyover;
+		return flyover == null ? 0 : flyover.flying();
+	}
+
 	/** Whether one player is told where another one is, the way the game itself decides it. */
 	public static boolean sees(ServerPlayer viewer, ServerPlayer other) {
 		return other.broadcastToPlayer(viewer);
@@ -764,6 +770,20 @@ public final class Peek {
 	}
 
 	/** Goes through every way to play and says what's wrong with any of them. */
+	/** Hints that are too long, belong to nothing, or say what the name already says. */
+	public static List<String> hintProblems() {
+		List<String> problems = new ArrayList<>();
+		Set<String> known = new java.util.HashSet<>();
+		for (Options.Page page : Options.PAGES) for (Options.Section section : page.sections()) for (Options.Option option : section.options()) known.add("setting " + option.key);
+		for (Mode mode : Mode.ALL) for (Options.Option option : mode.options(new Settings())) known.add("setting " + option.key);
+		Hints.all().forEach((what, hint) -> {
+			if (hint.length() > Hints.LONGEST) problems.add(what + " is too long: " + hint);
+			if (hint.isBlank() || hint.endsWith(".") || hint.contains("\n")) problems.add(what + " isn't a few plain words: " + hint);
+			if (what.startsWith("setting ") && !known.contains(what)) problems.add("There's no " + what);
+		});
+		return problems;
+	}
+
 	public static List<String> modeProblems() {
 		List<String> wrong = new ArrayList<>();
 		Settings s = new Settings();

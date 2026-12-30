@@ -27,7 +27,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -101,8 +100,8 @@ final class BedWars extends Play {
 
 	/** Waits on an island for the first enemy who comes close. */
 	enum Trap {
-		BLIND("Blindness trap", "Blindness and slowness for 8 seconds.", "tripwire_hook"), COUNTER("Counter-offensive trap", "Speed and high jumps for your team, for 15 seconds, while they're home.", "feather"),
-		ALARM("Reveal trap", "Shows invisible enemies, and says who it is.", "redstone_torch"), FATIGUE("Miner fatigue trap", "They can hardly break anything for 10 seconds.", "iron_pickaxe");
+		BLIND("Blindness trap", "Slow and blind for 8 seconds", "tripwire_hook"), COUNTER("Counter-offensive trap", "Speed and high jumps for your team", "feather"),
+		ALARM("Reveal trap", "Shows invisible enemies", "redstone_torch"), FATIGUE("Miner fatigue trap", "They hardly break anything for 10 seconds", "iron_pickaxe");
 
 		final String label, about, icon;
 

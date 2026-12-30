@@ -63,9 +63,7 @@ class ItemsScreen extends Screen {
 
 			@Override
 			List<Component> tooltip(ItemStack stack) {
-				List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
-				lines.add(Component.literal(stack.getMaxStackSize() > 1 ? "Click to add one, shift-click for a full stack" : "Click to add").withStyle(ChatFormatting.GRAY));
-				return lines;
+				return Look.about(stack);
 			}
 
 			@Override
@@ -136,8 +134,8 @@ class ItemsScreen extends Screen {
 			}
 			if (chosen.isEmpty()) graphics.text(font, "Nothing yet. Click items below to add them.", getX() + 6, getY() + 5, 0xFFCCCCCC, true);
 			if (hovered < 0) return;
-			List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, chosen.get(hovered)));
-			lines.add(Component.literal("Right-click to remove, scroll to change the amount").withStyle(ChatFormatting.GRAY));
+			List<Component> lines = new ArrayList<>(Look.about(chosen.get(hovered)));
+			lines.add(Component.literal("Right-click to remove, scroll for the amount").withStyle(ChatFormatting.GRAY));
 			graphics.setComponentTooltipForNextFrame(font, lines, graphics.mouseX(), graphics.mouseY());
 		}
 

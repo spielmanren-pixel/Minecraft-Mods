@@ -94,7 +94,7 @@ final class BedShop extends ChestMenu {
 	}
 
 	private static void sword(String key, String name, Coin coin, int small, int big) {
-		good(new Good(key, Tab.MELEE, name, "Takes the place of your wooden sword.", l -> new ItemStack(Play.item(key)), l -> coin, l -> l.war.perTeam() >= 3 ? big : small, l -> null, (war, p, hotbar) -> {
+		good(new Good(key, Tab.MELEE, name, "", l -> new ItemStack(Play.item(key)), l -> coin, l -> l.war.perTeam() >= 3 ? big : small, l -> null, (war, p, hotbar) -> {
 			String no = war.pay(p, coin, look(war, p).price(war.perTeam() >= 3 ? big : small));
 			if (no != null) return no;
 			ItemStack stack = new ItemStack(Play.item(key));
@@ -110,7 +110,7 @@ final class BedShop extends ChestMenu {
 	}
 
 	private static void armor(String key, String name, int tier, String icon, Coin coin, int price) {
-		good(new Good(key, Tab.ARMOR, name, "Leggings and boots. You keep them when you die.", l -> new ItemStack(Play.item(icon + "_boots")), l -> coin, l -> price, l -> l.kit.armor >= tier ? l.kit.armor == tier ? "You're wearing it" : "You have better armor" : null, (war, p, hotbar) -> {
+		good(new Good(key, Tab.ARMOR, name, "You keep it when you die", l -> new ItemStack(Play.item(icon + "_boots")), l -> coin, l -> price, l -> l.kit.armor >= tier ? l.kit.armor == tier ? "You're wearing it" : "You have better armor" : null, (war, p, hotbar) -> {
 			String no = war.pay(p, coin, look(war, p).price(price));
 			if (no == null) war.kit(p).armor = tier;
 			return no;
@@ -121,7 +121,7 @@ final class BedShop extends ChestMenu {
 	private static final int[] TOOL_PRICE = {10, 10, 3, 6};
 
 	private static void tool(String key, String name, boolean pick) {
-		good(new Good(key, Tab.TOOLS, name, "Gets better every time. When you die, it goes down one step, but never below the first.", l -> BedWars.tool(l.p, pick, Math.min(4, (pick ? l.kit.pick : l.kit.axe) + 1)), l -> TOOL_COIN[Math.min(3, pick ? l.kit.pick : l.kit.axe)], l -> TOOL_PRICE[Math.min(3, pick ? l.kit.pick : l.kit.axe)],
+		good(new Good(key, Tab.TOOLS, name, "Better every time you buy it", l -> BedWars.tool(l.p, pick, Math.min(4, (pick ? l.kit.pick : l.kit.axe) + 1)), l -> TOOL_COIN[Math.min(3, pick ? l.kit.pick : l.kit.axe)], l -> TOOL_PRICE[Math.min(3, pick ? l.kit.pick : l.kit.axe)],
 			l -> (pick ? l.kit.pick : l.kit.axe) >= 4 ? "You have the best one" : null, (war, p, hotbar) -> {
 				Kit k = war.kit(p);
 				int now = pick ? k.pick : k.axe;
@@ -151,24 +151,24 @@ final class BedShop extends ChestMenu {
 	}
 
 	static {
-		item("wool", Tab.BLOCKS, "Wool", "Great for bridges. Turns into your team's color.", Coin.IRON, 4, l -> new ItemStack(Play.item(color(l) + "_wool"), 16));
-		item("terracotta", Tab.BLOCKS, "Hardened clay", "Holds a bit longer than wool.", Coin.IRON, 12, l -> new ItemStack(Play.item(color(l) + "_terracotta"), 16));
-		item("glass", Tab.BLOCKS, "Blast-proof glass", "No explosion gets through it.", Coin.IRON, 12, l -> new ItemStack(Play.item(color(l) + "_stained_glass"), 4));
-		item("end_stone", Tab.BLOCKS, "End stone", "A solid wall around your bed.", Coin.IRON, 24, l -> new ItemStack(Items.END_STONE, 12));
-		item("ladder", Tab.BLOCKS, "Ladder", "Up, and down again.", Coin.IRON, 4, l -> new ItemStack(Items.LADDER, 8));
-		item("planks", Tab.BLOCKS, "Wooden planks", "Strong. Takes an axe.", Coin.GOLD, 4, l -> new ItemStack(Items.OAK_PLANKS, 16));
-		item("obsidian", Tab.BLOCKS, "Obsidian", "Hardly anything gets through this.", Coin.EMERALD, 4, l -> new ItemStack(Items.OBSIDIAN, 4));
+		item("wool", Tab.BLOCKS, "Wool", "", Coin.IRON, 4, l -> new ItemStack(Play.item(color(l) + "_wool"), 16));
+		item("terracotta", Tab.BLOCKS, "Hardened clay", "Holds longer than wool", Coin.IRON, 12, l -> new ItemStack(Play.item(color(l) + "_terracotta"), 16));
+		item("glass", Tab.BLOCKS, "Blast-proof glass", "No explosion gets through", Coin.IRON, 12, l -> new ItemStack(Play.item(color(l) + "_stained_glass"), 4));
+		item("end_stone", Tab.BLOCKS, "End stone", "", Coin.IRON, 24, l -> new ItemStack(Items.END_STONE, 12));
+		item("ladder", Tab.BLOCKS, "Ladder", "", Coin.IRON, 4, l -> new ItemStack(Items.LADDER, 8));
+		item("planks", Tab.BLOCKS, "Wooden planks", "", Coin.GOLD, 4, l -> new ItemStack(Items.OAK_PLANKS, 16));
+		item("obsidian", Tab.BLOCKS, "Obsidian", "", Coin.EMERALD, 4, l -> new ItemStack(Items.OBSIDIAN, 4));
 
 		sword("stone_sword", "Stone sword", Coin.IRON, 10, 10);
 		sword("iron_sword", "Iron sword", Coin.GOLD, 7, 7);
 		sword("diamond_sword", "Diamond sword", Coin.EMERALD, 4, 3);
-		item("stick", Tab.MELEE, "Knockback stick", "Off the edge they go.", Coin.GOLD, 5, l -> Play.enchanted(l.p, named(new ItemStack(Items.STICK), null, "Knockback stick"), Enchantments.KNOCKBACK, 1));
+		item("stick", Tab.MELEE, "Knockback stick", "Knocks people off the edge", Coin.GOLD, 5, l -> Play.enchanted(l.p, named(new ItemStack(Items.STICK), null, "Knockback stick"), Enchantments.KNOCKBACK, 1));
 
 		armor("chain", "Chainmail armor", 1, "chainmail", Coin.IRON, 24);
 		armor("iron", "Iron armor", 2, "iron", Coin.GOLD, 12);
 		armor("diamond", "Diamond armor", 3, "diamond", Coin.EMERALD, 6);
 
-		good(new Good("shears", Tab.TOOLS, "Shears", "Cut through wool in no time. You keep them when you die.", l -> new ItemStack(Items.SHEARS), l -> Coin.IRON, l -> 20, l -> l.kit.shears ? "You have them" : null, (war, p, hotbar) -> {
+		good(new Good("shears", Tab.TOOLS, "Shears", "You keep them when you die", l -> new ItemStack(Items.SHEARS), l -> Coin.IRON, l -> 20, l -> l.kit.shears ? "You have them" : null, (war, p, hotbar) -> {
 			String no = war.pay(p, Coin.IRON, look(war, p).price(20));
 			if (no == null) war.kit(p).shears = true;
 			return no;
@@ -176,26 +176,26 @@ final class BedShop extends ChestMenu {
 		tool("pickaxe", "Pickaxe", true);
 		tool("axe", "Axe", false);
 
-		item("arrows", Tab.RANGED, "Arrows", "For your bow.", Coin.GOLD, 2, l -> new ItemStack(Items.ARROW, 6));
-		item("bow", Tab.RANGED, "Bow", "Knock them off their bridge.", Coin.GOLD, 12, l -> bow(l, 0, 0));
-		item("power_bow", Tab.RANGED, "Bow (Power I)", "Hits harder.", Coin.GOLD, 20, l -> bow(l, 1, 0));
-		item("punch_bow", Tab.RANGED, "Bow (Power I, Punch I)", "Hits harder and pushes further.", Coin.EMERALD, 6, l -> bow(l, 1, 1));
+		item("arrows", Tab.RANGED, "Arrows", "", Coin.GOLD, 2, l -> new ItemStack(Items.ARROW, 6));
+		item("bow", Tab.RANGED, "Bow", "", Coin.GOLD, 12, l -> bow(l, 0, 0));
+		item("power_bow", Tab.RANGED, "Bow (Power I)", "", Coin.GOLD, 20, l -> bow(l, 1, 0));
+		item("punch_bow", Tab.RANGED, "Bow (Power I, Punch I)", "", Coin.EMERALD, 6, l -> bow(l, 1, 1));
 
-		item("speed", Tab.POTIONS, "Speed II potion", "45 seconds.", Coin.EMERALD, 1, l -> potion(MobEffects.SPEED, 45, 1, 0x7CAFC6, "Speed II potion"));
-		item("jump", Tab.POTIONS, "Jump V potion", "45 seconds.", Coin.EMERALD, 1, l -> potion(MobEffects.JUMP_BOOST, 45, 4, 0x22FF4C, "Jump V potion"));
-		item("invisibility", Tab.POTIONS, "Invisibility potion", "30 seconds, armor and all. A hit ends it.", Coin.EMERALD, 2, l -> potion(MobEffects.INVISIBILITY, 30, 0, 0x7F8392, "Invisibility potion"));
+		item("speed", Tab.POTIONS, "Speed II potion", "45 seconds", Coin.EMERALD, 1, l -> potion(MobEffects.SPEED, 45, 1, 0x7CAFC6, "Speed II potion"));
+		item("jump", Tab.POTIONS, "Jump V potion", "45 seconds", Coin.EMERALD, 1, l -> potion(MobEffects.JUMP_BOOST, 45, 4, 0x22FF4C, "Jump V potion"));
+		item("invisibility", Tab.POTIONS, "Invisibility potion", "30 seconds, or until you get hit", Coin.EMERALD, 2, l -> potion(MobEffects.INVISIBILITY, 30, 0, 0x7F8392, "Invisibility potion"));
 
-		item("golden_apple", Tab.UTILITY, "Golden apple", "Heals you fast.", Coin.GOLD, 3, l -> new ItemStack(Items.GOLDEN_APPLE));
-		item("bedbug", Tab.UTILITY, "Bedbug", "Throw it. A silverfish keeps them busy where it lands.", Coin.IRON, 24, l -> named(new ItemStack(Items.SNOWBALL), "bug", "Bedbug"));
-		item("golem", Tab.UTILITY, "Dream defender", "An iron golem guards your island for 4 minutes.", Coin.IRON, 120, l -> named(new ItemStack(Items.IRON_GOLEM_SPAWN_EGG), "golem", "Dream defender"));
-		item("fireball", Tab.UTILITY, "Fireball", "Right click to shoot it. It blows bridges and people away, you too.", Coin.IRON, 40, l -> named(new ItemStack(Items.FIRE_CHARGE), null, "Fireball"));
-		item("tnt", Tab.UTILITY, "TNT", "Lights by itself.", Coin.GOLD, 4, 8, l -> new ItemStack(Items.TNT));
-		item("pearl", Tab.UTILITY, "Ender pearl", "The quickest way to their bed.", Coin.EMERALD, 4, l -> new ItemStack(Items.ENDER_PEARL));
-		item("water", Tab.UTILITY, "Water bucket", "Slows them down, and stops explosions.", Coin.GOLD, 2, 3, l -> new ItemStack(Items.WATER_BUCKET));
-		item("bridge", Tab.UTILITY, "Bridge egg", "Throw it and run: it builds a bridge behind itself.", Coin.EMERALD, 1, l -> named(new ItemStack(Items.EGG), "bridge", "Bridge egg"));
-		item("milk", Tab.UTILITY, "Magic milk", "No trap sees you for 30 seconds.", Coin.GOLD, 4, l -> named(new ItemStack(Items.MILK_BUCKET), "milk", "Magic milk"));
-		item("sponge", Tab.UTILITY, "Sponge", "Soaks up water.", Coin.GOLD, 2, 3, l -> new ItemStack(Items.SPONGE, 4));
-		item("tower", Tab.UTILITY, "Pop-up tower", "A tower with a ladder, in a second.", Coin.IRON, 24, l -> named(new ItemStack(Items.TRAPPED_CHEST), "tower", "Pop-up tower"));
+		item("golden_apple", Tab.UTILITY, "Golden apple", "", Coin.GOLD, 3, l -> new ItemStack(Items.GOLDEN_APPLE));
+		item("bedbug", Tab.UTILITY, "Bedbug", "Throw it, and a silverfish comes out", Coin.IRON, 24, l -> named(new ItemStack(Items.SNOWBALL), "bug", "Bedbug"));
+		item("golem", Tab.UTILITY, "Dream defender", "An iron golem, for 4 minutes", Coin.IRON, 120, l -> named(new ItemStack(Items.IRON_GOLEM_SPAWN_EGG), "golem", "Dream defender"));
+		item("fireball", Tab.UTILITY, "Fireball", "Right-click shoots it", Coin.IRON, 40, l -> named(new ItemStack(Items.FIRE_CHARGE), null, "Fireball"));
+		item("tnt", Tab.UTILITY, "TNT", "Lights by itself", Coin.GOLD, 4, 8, l -> new ItemStack(Items.TNT));
+		item("pearl", Tab.UTILITY, "Ender pearl", "", Coin.EMERALD, 4, l -> new ItemStack(Items.ENDER_PEARL));
+		item("water", Tab.UTILITY, "Water bucket", "", Coin.GOLD, 2, 3, l -> new ItemStack(Items.WATER_BUCKET));
+		item("bridge", Tab.UTILITY, "Bridge egg", "Throw it, and it builds a bridge", Coin.EMERALD, 1, l -> named(new ItemStack(Items.EGG), "bridge", "Bridge egg"));
+		item("milk", Tab.UTILITY, "Magic milk", "No traps for 30 seconds", Coin.GOLD, 4, l -> named(new ItemStack(Items.MILK_BUCKET), "milk", "Magic milk"));
+		item("sponge", Tab.UTILITY, "Sponge", "", Coin.GOLD, 2, 3, l -> new ItemStack(Items.SPONGE, 4));
+		item("tower", Tab.UTILITY, "Pop-up tower", "Builds a tower in a second", Coin.IRON, 24, l -> named(new ItemStack(Items.TRAPPED_CHEST), "tower", "Pop-up tower"));
 	}
 
 	private static ItemStack bow(Look l, int power, int punch) {
@@ -334,7 +334,7 @@ final class BedShop extends ChestMenu {
 	private static ItemStack picture(ItemStack stack, Component name, List<Component> lines) {
 		stack.set(DataComponents.CUSTOM_NAME, Component.empty().append(name).withStyle(s -> s.withItalic(false)));
 		stack.set(DataComponents.LORE, new ItemLore(lines.stream().map(l -> (Component) Component.empty().append(l).withStyle(s -> s.withItalic(false))).toList()));
-		stack.set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.ATTRIBUTE_MODIFIERS, true).withHidden(DataComponents.UNBREAKABLE, true));
+		stack.set(DataComponents.TOOLTIP_DISPLAY, name.getString().isBlank() ? new TooltipDisplay(true, new java.util.LinkedHashSet<>()) : TooltipDisplay.DEFAULT.withHidden(DataComponents.ATTRIBUTE_MODIFIERS, true).withHidden(DataComponents.UNBREAKABLE, true));
 		return stack;
 	}
 
@@ -345,9 +345,10 @@ final class BedShop extends ChestMenu {
 	/** Long sentences on more lines, so the box next to the mouse stays narrow. */
 	private static List<Component> wrap(String text) {
 		List<Component> lines = new ArrayList<>();
+		if (text.isBlank()) return lines;
 		StringBuilder line = new StringBuilder();
 		for (String word : text.split(" ")) {
-			if (line.length() + word.length() > 34) {
+			if (line.length() + word.length() > 40) {
 				lines.add(gray(line.toString().strip()));
 				line.setLength(0);
 			}
@@ -371,7 +372,7 @@ final class BedShop extends ChestMenu {
 
 	private void drawItems() {
 		for (Tab t : Tab.values()) {
-			box.setItem(t.ordinal(), picture(new ItemStack(Play.item(t.icon)), Component.literal(t.label).withStyle(t == tab ? ChatFormatting.GREEN : ChatFormatting.YELLOW), t == tab ? List.of() : List.of(Component.literal("Click to see").withStyle(ChatFormatting.GRAY))));
+			box.setItem(t.ordinal(), picture(new ItemStack(Play.item(t.icon)), Component.literal(t.label).withStyle(t == tab ? ChatFormatting.GREEN : ChatFormatting.YELLOW), List.of()));
 		}
 		for (int i = 0; i < 9; i++) box.setItem(9 + i, picture(new ItemStack(Play.item(i == tab.ordinal() ? "lime_stained_glass_pane" : "gray_stained_glass_pane")), Component.literal(i == tab.ordinal() ? tab.label : " ").withStyle(ChatFormatting.GREEN), List.of()));
 		List<String> keys = tab == Tab.QUICK ? quick() : GOODS.values().stream().filter(g -> g.tab == tab).map(Good::key).toList();
@@ -379,7 +380,7 @@ final class BedShop extends ChestMenu {
 		for (int i = 0; i < Math.min(21, keys.size()); i++) {
 			int slot = 19 + i / 7 * 9 + i % 7;
 			if (keys.get(i).isEmpty()) {
-				box.setItem(slot, picture(new ItemStack(Play.item("red_stained_glass_pane")), Component.literal("Empty").withStyle(ChatFormatting.RED), wrap("Shift-click something on another page to put it here.")));
+				box.setItem(slot, picture(new ItemStack(Play.item("red_stained_glass_pane")), Component.literal("Empty").withStyle(ChatFormatting.RED), wrap("Shift-click something to put it here")));
 				continue;
 			}
 			Good g = GOODS.get(keys.get(i));
@@ -389,11 +390,9 @@ final class BedShop extends ChestMenu {
 			String no = g.have.apply(l);
 			List<Component> lines = new ArrayList<>();
 			if (no == null) lines.add(Component.literal("Cost: ").withStyle(ChatFormatting.GRAY).append(Component.literal(coin.many(price)).withStyle(coin.color)));
-			lines.add(Component.empty());
 			lines.addAll(wrap(g.about));
-			lines.add(Component.empty());
-			lines.add(no != null ? Component.literal(no).withStyle(ChatFormatting.GREEN) : have >= price ? Component.literal("Click to buy").withStyle(ChatFormatting.YELLOW) : Component.literal("You need " + coin.many(price - have) + " more").withStyle(ChatFormatting.RED));
-			lines.add(Component.literal(tab == Tab.QUICK ? "Shift-click to take it off this page" : "Shift-click to add it to quick buy").withStyle(ChatFormatting.DARK_GRAY));
+			if (no != null) lines.add(Component.literal(no).withStyle(ChatFormatting.GREEN));
+			else if (have < price) lines.add(Component.literal("You need " + coin.many(price - have) + " more").withStyle(ChatFormatting.RED));
 			ItemStack icon = picture(g.icon.apply(l), Component.literal(g.name).withStyle(no != null || have >= price ? ChatFormatting.GREEN : ChatFormatting.RED), lines);
 			if (no != null) icon.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 			box.setItem(slot, icon);
@@ -472,23 +471,23 @@ final class BedShop extends ChestMenu {
 
 	private void drawUpgrades() {
 		Team t = war.team(who);
-		offer(10, "sharp", new ItemStack(Items.IRON_SWORD), "Sharpened swords", "Sharpness I on every sword and axe of your team, for good.", 1, t.sharp ? 1 : 0, null);
-		offer(11, "armor", new ItemStack(Items.IRON_CHESTPLATE), "Reinforced armor", "Protection on everything your team wears.", 4, t.armor, new String[] {"Protection I", "Protection II", "Protection III", "Protection IV"});
-		offer(12, "haste", new ItemStack(Items.GOLDEN_PICKAXE), "Maniac miner", "Your team digs faster, for good.", 2, t.haste, new String[] {"Haste I", "Haste II"});
-		offer(19, "forge", new ItemStack(Items.FURNACE), "Better forge", "More comes out of the forge on your island.", 4, t.forge, new String[] {"+50% iron and gold", "+100% iron and gold", "Emeralds too", "+200% iron and gold"});
-		offer(20, "pool", new ItemStack(Items.BEACON), "Heal pool", "Your team heals on its own island.", 1, t.pool ? 1 : 0, null);
-		offer(21, "boots", new ItemStack(Items.DIAMOND_BOOTS), "Cushioned boots", "Falling hurts your team less.", 2, t.boots, new String[] {"Feather falling I", "Feather falling II"});
-		offer(22, "buff", new ItemStack(Items.DRAGON_EGG), "Dragon buff", "Two dragons instead of one in sudden death.", 1, t.buff ? 1 : 0, null);
+		offer(10, "sharp", new ItemStack(Items.IRON_SWORD), "Sharpened swords", "Sharpness I on every sword and axe", 1, t.sharp ? 1 : 0, null);
+		offer(11, "armor", new ItemStack(Items.IRON_CHESTPLATE), "Reinforced armor", "", 4, t.armor, new String[] {"Protection I", "Protection II", "Protection III", "Protection IV"});
+		offer(12, "haste", new ItemStack(Items.GOLDEN_PICKAXE), "Maniac miner", "", 2, t.haste, new String[] {"Haste I", "Haste II"});
+		offer(19, "forge", new ItemStack(Items.FURNACE), "Better forge", "", 4, t.forge, new String[] {"+50% iron and gold", "+100% iron and gold", "Emeralds too", "+200% iron and gold"});
+		offer(20, "pool", new ItemStack(Items.BEACON), "Heal pool", "Heals you on your own island", 1, t.pool ? 1 : 0, null);
+		offer(21, "boots", new ItemStack(Items.DIAMOND_BOOTS), "Cushioned boots", "", 2, t.boots, new String[] {"Feather falling I", "Feather falling II"});
+		offer(22, "buff", new ItemStack(Items.DRAGON_EGG), "Dragon buff", "A second dragon at the end", 1, t.buff ? 1 : 0, null);
 		int slot = 14;
 		for (Trap trap : Trap.values()) {
-			offer(slot, "trap:" + trap.name(), new ItemStack(Play.item(trap.icon)), trap.label, trap.about + " Goes off once, for the first enemy who comes close.", 0, 0, null);
+			offer(slot, "trap:" + trap.name(), new ItemStack(Play.item(trap.icon)), trap.label, trap.about, 0, 0, null);
 			slot += slot == 16 ? 8 : 1;
 		}
 		for (int i = 0; i < 9; i++) box.setItem(27 + i, picture(new ItemStack(Play.item("gray_stained_glass_pane")), Component.literal(i > 2 && i < 6 ? "Traps waiting" : " ").withStyle(ChatFormatting.GRAY), List.of()));
 		for (int i = 0; i < 3; i++) {
 			Trap trap = i < t.traps.size() ? t.traps.get(i) : null;
 			ItemStack stack = trap == null ? new ItemStack(Play.item("light_gray_stained_glass"), i + 1) : new ItemStack(Play.item(trap.icon), i + 1);
-			box.setItem(39 + i, picture(stack, Component.literal("Trap " + (i + 1) + ": " + (trap == null ? "none" : trap.label)).withStyle(trap == null ? ChatFormatting.RED : ChatFormatting.GREEN), wrap(trap == null ? "Each one costs more than the last." : trap.about)));
+			box.setItem(39 + i, picture(stack, Component.literal("Trap " + (i + 1) + ": " + (trap == null ? "none" : trap.label)).withStyle(trap == null ? ChatFormatting.RED : ChatFormatting.GREEN), wrap(trap == null ? "" : trap.about)));
 		}
 	}
 
@@ -498,12 +497,11 @@ final class BedShop extends ChestMenu {
 		String no = full(key);
 		List<Component> lines = new ArrayList<>(wrap(about));
 		if (each != null) {
-			lines.add(Component.empty());
 			for (int i = 0; i < steps; i++) lines.add(Component.literal((i < now ? "\u2714 " : "  ") + ROMAN[i] + ": " + each[i]).withStyle(i < now ? ChatFormatting.GREEN : i == now ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
 		}
-		lines.add(Component.empty());
 		if (no == null) lines.add(Component.literal("Cost: ").withStyle(ChatFormatting.GRAY).append(Component.literal(Coin.DIAMOND.many(price)).withStyle(ChatFormatting.AQUA)));
-		lines.add(no != null ? Component.literal(no).withStyle(ChatFormatting.GREEN) : have >= price ? Component.literal("Click to buy").withStyle(ChatFormatting.YELLOW) : Component.literal("You need " + Coin.DIAMOND.many(price - have) + " more").withStyle(ChatFormatting.RED));
+		if (no != null) lines.add(Component.literal(no).withStyle(ChatFormatting.GREEN));
+		else if (have < price) lines.add(Component.literal("You need " + Coin.DIAMOND.many(price - have) + " more").withStyle(ChatFormatting.RED));
 		ItemStack shown = picture(icon, Component.literal(name).withStyle(no != null || have >= price ? ChatFormatting.GREEN : ChatFormatting.RED), lines);
 		if (now > 0) shown.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 		box.setItem(slot, shown);

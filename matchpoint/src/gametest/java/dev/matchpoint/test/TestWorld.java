@@ -36,6 +36,8 @@ public final class TestWorld {
 	static {
 		// Nobody is shown around in the tests, except in the one about that.
 		dev.matchpoint.Tours.off = true;
+		// And nobody flies around a map first.
+		dev.matchpoint.Flyover.off = true;
 	}
 
 	private TestWorld() {
