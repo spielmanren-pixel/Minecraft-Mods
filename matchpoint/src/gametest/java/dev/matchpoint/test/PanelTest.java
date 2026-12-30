@@ -267,6 +267,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.KEY_J);
 		context.waitTicks(3);
 		check(shows(context, "Open this menu with: J") && Saving.key().equals("key.keyboard.j"), "The shortcut can be changed in the menu");
+		check(shows(context, "Mark for my team: B") && shows(context, "I'm ready: no key"), "And so can the others");
 		context.takeScreenshot("key-changed");
 		context.getInput().pressKey(InputConstants.KEY_J);
 		context.waitTicks(3);

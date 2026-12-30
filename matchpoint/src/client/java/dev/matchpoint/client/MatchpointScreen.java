@@ -76,7 +76,7 @@ public class MatchpointScreen extends Screen {
 	private boolean mouseDown;
 	/** Which settings the page was made for. */
 	private List<Object> visible = List.of();
-	private boolean listening;
+	private KeyMapping listening;
 
 	private Flat go;
 	private Flat middle;
@@ -354,10 +354,10 @@ public class MatchpointScreen extends Screen {
 			if (on != null && on[1] == on[3]) bringLit();
 			return true;
 		}
-		if (listening) {
-			listening = false;
-			// The side buttons of a mouse can open the menu too.
+		if (listening != null) {
+			// The side buttons of a mouse work too. The first two only stop it from waiting for a key.
 			if (event.button() > InputConstants.MOUSE_BUTTON_RIGHT) bind(InputConstants.Type.MOUSE.getOrCreate(event.button()));
+			else listening = null;
 			refresh();
 			return true;
 		}
@@ -690,7 +690,7 @@ public class MatchpointScreen extends Screen {
 			case "loadout" -> rows.add(loadoutChoice(column));
 			case "twists" -> addTwists(rows);
 			case "items" -> addItems(rows);
-			case "key" -> addKey(rows);
+			case "key" -> addKeys(rows);
 			case "players" -> addPlayers(rows);
 			case "handicaps" -> addHandicaps(rows);
 			case "records" -> addRecords(rows);
@@ -745,18 +745,27 @@ public class MatchpointScreen extends Screen {
 		}).tip(s().twists.isEmpty() ? "Make a round odd. You can have several at once." : String.join("\n", s().twists.stream().map(t -> t.label + ": " + t.description).toList())));
 	}
 
-	private void addKey(Rows rows) {
-		KeyMapping key = MatchpointClient.OPEN;
+	/** The keys of the mod itself, so nobody has to look for them among all the others. */
+	private void addKeys(Rows rows) {
+		rows.wide(key(MatchpointClient.OPEN, "Open this menu with: ", full(), "The same key closes this menu again."));
+		rows.add(key(MatchpointClient.PING, "Mark for my team: ", column, "In a fight, your team sees a mark on whatever you look at. /ping does it too."));
+		rows.add(key(MatchpointClient.READY, "I'm ready: ", column, "While gathering, and between two rounds. /ready does it too."));
+		rows.add(key(MatchpointClient.NEXT, "Watch the next player: ", column, "Once you're out. /watch next does it too."));
+		rows.add(key(MatchpointClient.YOU, "My own page: ", column, "Your looks, sounds and records. /mp me does it too."));
+	}
+
+	private AbstractWidget key(KeyMapping key, String what, int width, String help) {
 		List<String> also = java.util.Arrays.stream(minecraft.options.keyMappings).filter(k -> k != key && !key.isUnbound() && k.same(key)).map(k -> Component.translatable(k.getName()).getString()).toList();
-		Component name = listening ? Component.literal("> press a key <").withStyle(ChatFormatting.YELLOW) : key.isUnbound() ? Component.literal("no key") : key.getTranslatedKeyMessage().copy().withStyle(also.isEmpty() ? ChatFormatting.WHITE : ChatFormatting.RED);
-		rows.wide(Flat.builder(Component.literal("Open this menu with: ").append(name), b -> {
-			listening = true;
+		Component name = listening == key ? Component.literal("> press a key <").withStyle(ChatFormatting.YELLOW) : key.isUnbound() ? Component.literal("no key") : key.getTranslatedKeyMessage().copy().withStyle(also.isEmpty() ? ChatFormatting.WHITE : ChatFormatting.RED);
+		return Flat.builder(Component.literal(what).append(name), b -> {
+			listening = key;
 			refresh();
-		}).width(full()).tooltip(tooltip((also.isEmpty() ? "" : "Also used for: " + String.join(", ", also) + "\n\n") + "Click, then press a key. Escape means no key. The same key closes this menu again.")).build());
+		}).width(width).tooltip(tooltip(help + "\n\n" + (also.isEmpty() ? "" : "Also used for: " + String.join(", ", also) + "\n\n") + "Click, then press a key. Escape means no key.")).build();
 	}
 
 	private void bind(InputConstants.Key key) {
-		MatchpointClient.OPEN.setKey(key);
+		listening.setKey(key);
+		listening = null;
 		KeyMapping.resetMapping();
 		minecraft.options.save();
 	}
@@ -1243,20 +1252,19 @@ public class MatchpointScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		boolean control = minecraft.hasControlDown();
-		if (!listening && control && event.key() == InputConstants.KEY_Z && !typing()) {
+		if (listening == null && control && event.key() == InputConstants.KEY_Z && !typing()) {
 			undo();
 			return true;
 		}
-		if (!listening && control && event.isConfirmation() && go != null && go.active) {
+		if (listening == null && control && event.isConfirmation() && go != null && go.active) {
 			pressGo();
 			return true;
 		}
-		if (!listening && control && event.key() == InputConstants.KEY_F) {
+		if (listening == null && control && event.key() == InputConstants.KEY_F) {
 			minecraft.gui.setScreen(new FindScreen(this));
 			return true;
 		}
-		if (listening) {
-			listening = false;
+		if (listening != null) {
 			bind(event.isEscape() ? InputConstants.UNKNOWN : InputConstants.getKey(event));
 			refresh();
 			return true;

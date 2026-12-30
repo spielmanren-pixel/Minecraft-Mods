@@ -735,7 +735,7 @@ public final class Options {
 			toggle("safeTimer", "Safe timer", "After coming back, you see how long nothing can hurt you."),
 			toggle("killFeed", "Kill feed", "Who took out whom, as a short grey line in chat."),
 			toggle("warnings", "Friendly warnings", "A word when your weapon or armor is about to break, your arrows run low, you're hungry, or the border is close.")),
-		new Section("This panel", List.of(new Special("key")), true)));
+		new Section("Keys", List.of(new Special("key")), true)));
 
 	/** Only for the owner. Nobody else sees it, even with the mod, and the server refuses all of it from anyone else. */
 	private static final Page OWNER = new Page("Owner", "nether_star", "Only yours. Nobody else sees this page.", List.of(
