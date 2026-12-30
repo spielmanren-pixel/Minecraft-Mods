@@ -4349,6 +4349,10 @@ public class Game {
 	}
 
 	public void onProjectile(net.minecraft.world.entity.projectile.Projectile what, net.minecraft.world.phys.HitResult hit) {
+		Guard.run("something thrown", () -> projectile(what, hit));
+	}
+
+	private void projectile(net.minecraft.world.entity.projectile.Projectile what, net.minecraft.world.phys.HitResult hit) {
 		combat.onProjectile(what, hit);
 		snow.lands(what, hit);
 		if (play != null && phase == Phase.FIGHT) play.lands(what, hit);
@@ -4372,6 +4376,10 @@ public class Game {
 	}
 
 	public void onSwing(ServerPlayer p) {
+		Guard.run("a swing", () -> swing(p));
+	}
+
+	private void swing(ServerPlayer p) {
 		replays.onSwing(p);
 		Contestant c = playing(p);
 		if (c != null) play.swings(c, p);
@@ -5174,7 +5182,7 @@ public class Game {
 
 	/** The key that swaps hands. Says whether it was for something else, so nothing changes hands. */
 	public boolean onSwapHands(ServerPlayer player) {
-		return heroes.use(player);
+		return Guard.ask("a hero's power", false, () -> heroes.use(player));
 	}
 
 	/** Between rounds: one of their three cards. */
@@ -5884,6 +5892,39 @@ public class Game {
 			broadcast(Component.literal("The world is back to how it was.").withStyle(ChatFormatting.GREEN));
 			if (then != null) then.run();
 		});
+	}
+
+	/** Something in here went wrong. The game is over, and everything comes back. */
+	void recover() {
+		if (!journal.isActive()) {
+			// Then it can only have been a replay.
+			replays.stop();
+			return;
+		}
+		if (phase == Phase.RESTORING) return;
+		broadcast(Component.literal("Something went wrong in Matchpoint, so this game is over. Your world and everyone's things are coming back.").withStyle(ChatFormatting.RED));
+		cancelMatch();
+		if (phase.running() && phase != Phase.LOBBY) {
+			try {
+				endRound();
+			} catch (RuntimeException e) {
+				Matchpoint.LOGGER.error("The round couldn't end the usual way", e);
+				// Then every part of it on its own, as far as it goes.
+				contestants.clear();
+				play = null;
+				builder = null;
+				for (Runnable part : List.<Runnable>of(() -> setPaused(false, true), hud::clear, pit::end, graves::end, pings::end, heroes::end, events::end, goals::end, twists::end, owner::end, this::restoreBorder)) {
+					try {
+						part.run();
+					} catch (RuntimeException more) {
+						Matchpoint.LOGGER.error("And neither could a part of it", more);
+					}
+				}
+				setPhase(Phase.ENDED);
+			}
+		}
+		contestants.clear();
+		reset(null);
 	}
 
 	/** Keeps the world as it is now, but still gives players their things back. */

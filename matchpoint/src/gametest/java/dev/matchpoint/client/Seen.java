@@ -45,4 +45,11 @@ public final class Seen {
 		Taste.get().motion = on;
 		Motion.calm = !on;
 	}
+
+	/** Something goes wrong on the page that's open. */
+	public static void mistake() {
+		Stage.safely(() -> {
+			throw new IllegalStateException("Only a test");
+		});
+	}
 }

@@ -52,70 +52,75 @@ public class Matchpoint implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Net.RecapMessage.TYPE, Net.RecapMessage.CODEC, Net.MAX_BYTES);
 		PayloadTypeRegistry.clientboundPlay().register(Net.ReplayMessage.TYPE, Net.ReplayMessage.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(Net.Action.TYPE, (message, context) -> {
-			if (game != null) game.onAction(context.player(), message.action(), message.data());
+			if (game != null) Guard.run("the panel asked for " + message.action(), () -> game.onAction(context.player(), message.action(), message.data()));
 		});
 
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> game = new Game(server));
 		// Nobody should stay stuck in spectator mode because the server stopped during a replay.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-			if (game != null) game.replays.stop();
-			if (game != null) game.wardrobe.clear();
+			if (game != null) Guard.run("closing the world", () -> {
+				game.replays.stop();
+				game.wardrobe.clear();
+			});
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			game = null;
+			Guard.forget();
 			Moves.forget();
 			JOURNAL.close();
 		});
 		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> {
-			if (game != null) game.save();
+			if (game != null) Guard.run("saving", game::save);
 		});
 		ServerTickEvents.START_SERVER_TICK.register(server -> {
-			if (game != null) game.pace.worldBegins();
+			if (game != null) Guard.run("measuring the speed", game.pace::worldBegins);
 		});
-		ServerTickEvents.END_SERVER_TICK.register(Chest::tick);
-		ServerTickEvents.END_SERVER_TICK.register(Moves::tick);
+		ServerTickEvents.END_SERVER_TICK.register(server -> Guard.run("a page that moves", () -> Chest.tick(server)));
+		ServerTickEvents.END_SERVER_TICK.register(server -> Guard.run("words that move", () -> Moves.tick(server)));
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
-			if (game != null) game.tick();
+			if (game != null) Guard.tick(game);
 		});
 
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> JOURNAL.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(JOURNAL::onChunkUnload);
 		ServerEntityEvents.ALLOW_LOAD.register((entity, level, reason, fromDisk) -> {
-			if (!fromDisk && game != null && entity instanceof net.minecraft.world.entity.item.ItemEntity item && !JOURNAL.isRestoring() && !game.mayDrop(item.getItem())) return false;
-			if (!fromDisk && game != null && !JOURNAL.isRestoring() && !JOURNAL.isKnownOriginal(entity.getUUID()) && !game.mayMobJoin(entity)) return false;
+			if (!fromDisk && game != null && !JOURNAL.isRestoring() && !Guard.ask("something new in the world", true, () -> (!(entity instanceof net.minecraft.world.entity.item.ItemEntity item) || game.mayDrop(item.getItem())) && (JOURNAL.isKnownOriginal(entity.getUUID()) || game.mayMobJoin(entity)))) return false;
 			return JOURNAL.onEntityJoining(entity, level, reason, fromDisk);
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> JOURNAL.onEntityLoaded(entity));
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> JOURNAL.onEntityLeft(entity));
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-			if (game != null) game.onJoin(handler.player);
+			if (game != null) Guard.run("someone joined", () -> game.onJoin(handler.player));
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			if (game != null) game.onLeave(handler.player);
+			if (game != null) Guard.run("someone left", () -> game.onLeave(handler.player));
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-			if (game == null) return true;
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> game == null || Guard.ask("a hit", true, () -> {
 			// Stopped from fighting means mobs too, also with arrows.
 			if (source.getEntity() instanceof ServerPlayer by && by != entity && game.blocks(by, Limit.FIGHT)) return false;
 			if (game.spares(entity, source.getEntity())) return false;
 			return !(entity instanceof ServerPlayer player) || game.allowDamage(player, source);
-		});
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
-			return game == null || !(entity instanceof ServerPlayer player) || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) && game.goesDown(player) || game.allowDeath(player);
-		});
+		}));
+		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> game == null || !(entity instanceof ServerPlayer player)
+			|| Guard.ask("a last hit", true, () -> source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) && game.goesDown(player) || game.allowDeath(player)));
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, dealt, taken, blocked) -> {
-			if (game != null && entity instanceof ServerPlayer player && taken > 0) game.replays.onHurt(player);
-			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof ServerPlayer attacker) game.onHurt(player, attacker, taken);
-			if (game != null && entity instanceof net.minecraft.world.entity.Mob && source.getEntity() instanceof ServerPlayer attacker) game.heroes.onMobHurt(attacker, taken);
-			if (game != null && entity instanceof ServerPlayer player && source.getEntity() instanceof net.minecraft.world.entity.Mob mob) game.credit(player, mob);
+			if (game != null) Guard.run("after a hit", () -> {
+				if (entity instanceof ServerPlayer player) {
+					if (taken > 0) game.replays.onHurt(player);
+					if (source.getEntity() instanceof ServerPlayer attacker) game.onHurt(player, attacker, taken);
+					if (source.getEntity() instanceof net.minecraft.world.entity.Mob mob) game.credit(player, mob);
+				} else if (entity instanceof net.minecraft.world.entity.Mob && source.getEntity() instanceof ServerPlayer attacker) game.heroes.onMobHurt(attacker, taken);
+			});
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-			if (game != null && entity instanceof ServerPlayer player) game.onDeath(player);
-			if (game != null && entity instanceof net.minecraft.world.entity.Mob mob && source.getEntity() instanceof ServerPlayer killer) game.onMobKilled(mob, killer);
+			if (game != null) Guard.run("a death", () -> {
+				if (entity instanceof ServerPlayer player) game.onDeath(player);
+				else if (entity instanceof net.minecraft.world.entity.Mob mob && source.getEntity() instanceof ServerPlayer killer) game.onMobKilled(mob, killer);
+			});
 		});
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, player, alive) -> {
-			if (game != null && !alive) game.onRespawn(player);
+			if (game != null && !alive) Guard.run("a respawn", () -> game.onRespawn(player));
 		});
 
 		UseItemCallback.EVENT.register((player, level, hand) -> {
@@ -123,11 +128,11 @@ public class Matchpoint implements ModInitializer {
 			InteractionResult build = player.getItemInHand(hand).getItem() instanceof BucketItem ? refuse(player, Limit.BUILD) : InteractionResult.PASS;
 			if (build == InteractionResult.PASS) build = refuse(player, Limit.ITEMS);
 			if (build != InteractionResult.PASS) return build;
-			return game != null && player instanceof ServerPlayer p && game.onUse(p, player.getItemInHand(hand)) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+			return game != null && player instanceof ServerPlayer p && Guard.ask("using something", false, () -> game.onUse(p, player.getItemInHand(hand))) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && game.onClick(p, hit.getBlockPos())) return InteractionResult.SUCCESS;
-			Boolean says = game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS ? game.onUseOn(p, hand, hit) : null;
+			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && Guard.ask("a click", false, () -> game.onClick(p, hit.getBlockPos()))) return InteractionResult.SUCCESS;
+			Boolean says = game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS ? Guard.ask("using something on a block", (Boolean) null, () -> game.onUseOn(p, hand, hit)) : null;
 			if (says != null) return says ? InteractionResult.SUCCESS : InteractionResult.FAIL;
 			Item held = player.getItemInHand(hand).getItem();
 			// Clicking a chest opens it, unless sneaking, even with a block in hand.
@@ -139,22 +144,22 @@ public class Matchpoint implements ModInitializer {
 		// Chest minecarts and boats with chests are containers too.
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			InteractionResult result = refuse(player, entity instanceof Container && !player.isShiftKeyDown() ? Limit.OPEN : null);
-			return result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p && game.onMeet(p, entity) ? InteractionResult.SUCCESS : result;
+			return result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p && Guard.ask("clicking someone", false, () -> game.onMeet(p, entity)) ? InteractionResult.SUCCESS : result;
 		});
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
 			InteractionResult result = refuse(player, Limit.BUILD);
-			if (result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p) game.onKnock(p, pos);
+			if (result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p) Guard.run("hitting a block", () -> game.onKnock(p, pos));
 			return result;
 		});
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && game.onMeet(p, entity)) return InteractionResult.FAIL;
+			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && Guard.ask("hitting someone", false, () -> game.onMeet(p, entity))) return InteractionResult.FAIL;
 			return refuse(player, Limit.FIGHT);
 		});
-		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS && (game == null || !(player instanceof ServerPlayer p) || game.onBreak(p, pos, state)));
-		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || !game.refuses(sender, Limit.CHAT) && !game.events.typed(sender, message.signedContent()) && !game.typed(sender, message.signedContent()) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent()));
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS && (game == null || !(player instanceof ServerPlayer p) || Guard.ask("breaking a block", true, () -> game.onBreak(p, pos, state))));
+		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || Guard.ask("a chat message", true, () -> !game.refuses(sender, Limit.CHAT) && !game.events.typed(sender, message.signedContent()) && !game.typed(sender, message.signedContent()) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent())));
 		// Someone who's named in chat hears a soft ding, so a call for them isn't lost in a busy fight.
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
-			if (game != null) game.mentions(sender, message.signedContent());
+			if (game != null) Guard.run("a name in chat", () -> game.mentions(sender, message.signedContent()));
 		});
 		// /say and /me are chatting too.
 		ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((message, source, params) -> game == null || !(source.getEntity() instanceof ServerPlayer player) || !game.refuses(player, Limit.CHAT));
@@ -174,7 +179,7 @@ public class Matchpoint implements ModInitializer {
 
 	/** Someone clicked something in the menu for friends. */
 	public static void onMenuClick(ServerPlayer player, Identifier id, net.minecraft.nbt.Tag data) {
-		if (game != null && id.equals(Menus.CLICK)) game.menus.onClick(player, data);
+		if (game != null && id.equals(Menus.CLICK)) Guard.run("a click in the menu", () -> game.menus.onClick(player, data));
 	}
 
 	/** Frozen players and the countdown stop everything. The owner can also stop someone from one thing. */

@@ -94,7 +94,7 @@ abstract class Piece extends AbstractWidget {
 		if (!visible || !active || !takes(event.button()) || !isMouseOver(event.x(), event.y())) return false;
 		playDownSound(Minecraft.getInstance().getSoundManager());
 		pushed();
-		press(event.button());
+		Stage.safely(() -> press(event.button()));
 		return true;
 	}
 
@@ -103,7 +103,7 @@ abstract class Piece extends AbstractWidget {
 		if (!visible || !active || !event.isSelection()) return false;
 		playDownSound(Minecraft.getInstance().getSoundManager());
 		pushed();
-		press(LEFT);
+		Stage.safely(() -> press(LEFT));
 		return true;
 	}
 

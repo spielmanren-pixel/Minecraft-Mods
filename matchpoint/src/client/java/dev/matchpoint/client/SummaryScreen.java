@@ -271,8 +271,7 @@ final class SummaryScreen extends Stage {
 	}
 
 	@Override
-	public void tick() {
-		super.tick();
+	void step() {
 		if (!leaving) return;
 		long left = opened + info.seconds * 1000L - System.currentTimeMillis();
 		if (left <= 0) onClose();

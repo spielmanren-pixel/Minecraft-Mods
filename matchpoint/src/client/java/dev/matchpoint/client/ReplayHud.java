@@ -32,8 +32,8 @@ final class ReplayHud {
 
 	static void register() {
 		for (KeyMapping key : List.of(PAUSE, BACK, FORWARD, SLOWER, FASTER, CAMERA)) KeyMappingHelper.registerKeyMapping(key);
-		ClientPlayNetworking.registerGlobalReceiver(Net.ReplayMessage.TYPE, (message, context) -> receive(message.json()));
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("matchpoint", "replay"), g -> draw(g));
+		ClientPlayNetworking.registerGlobalReceiver(Net.ReplayMessage.TYPE, (message, context) -> Stage.safely(() -> receive(message.json())));
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("matchpoint", "replay"), g -> Stage.safely(() -> draw(g)));
 	}
 
 	private static void receive(String json) {

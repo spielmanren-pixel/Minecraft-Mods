@@ -1,7 +1,10 @@
 package dev.matchpoint.client;
 
 import com.mojang.blaze3d.platform.Window;
+import dev.matchpoint.Guard;
+import dev.matchpoint.Matchpoint;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -61,7 +64,7 @@ abstract class Stage extends Screen {
 		Type.scale = scale;
 		if (opened < 0) opened = Motion.now();
 		done = false;
-		build();
+		safely(this::build);
 	}
 
 	/** The game's own size again. */
@@ -124,8 +127,50 @@ abstract class Stage extends Screen {
 		return Motion.out(Motion.since(opened, COMES));
 	}
 
+	// When something goes wrong
+
+	private static boolean broken;
+	private static int mistakes;
+
+	/** Whatever goes wrong in here closes the page, and never the game. */
+	static void safely(Runnable part) {
+		try {
+			part.run();
+		} catch (RuntimeException e) {
+			if (Guard.strict) throw e;
+			// The log says it often enough, but not twenty times a second.
+			if (!broken && mistakes++ < 5) Matchpoint.LOGGER.error("Something went wrong on a page of Matchpoint", e);
+			broken = true;
+			leaving = null;
+			tip = null;
+			Draw.alpha = 1;
+		}
+	}
+
+	/** Closes a page that something went wrong on. */
+	static void tidy(Minecraft client) {
+		if (!broken) return;
+		broken = false;
+		if (!(client.gui.screen() instanceof Stage)) return;
+		client.gui.setScreen(null);
+		if (client.player != null) client.player.sendSystemMessage(Component.literal("Something went wrong on that page, so it closed. Just open it again.").withStyle(ChatFormatting.YELLOW));
+	}
+
+	@Override
+	public final void tick() {
+		safely(this::step);
+	}
+
+	/** Twenty times a second. */
+	void step() {
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g) {
+		if (!broken) safely(() -> draw(g));
+	}
+
+	private void draw(GuiGraphicsExtractor g) {
 		Type.scale = minecraft.getWindow().getGuiScale();
 		tip = null;
 		if (onTop()) under(g, (Stage) parent);
@@ -188,7 +233,7 @@ abstract class Stage extends Screen {
 		Type.scale = was;
 		g.pose().pushMatrix();
 		g.pose().scale(was / (float) own, was / (float) own);
-		leaving(g, true);
+		safely(() -> leaving(g, true));
 		g.pose().popMatrix();
 		Type.scale = own;
 	}
