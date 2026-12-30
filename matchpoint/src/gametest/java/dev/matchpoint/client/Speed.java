@@ -47,8 +47,7 @@ public final class Speed {
 	public static Map<String, Double> pages() {
 		Map<String, Double> all = new LinkedHashMap<>();
 		for (int turn = 0; turn < 2; turn++) {
-			int pages = MatchpointScreen.pages();
-			for (int i = 0; i < pages; i++) {
+			for (int i : MatchpointScreen.pages()) {
 				MatchpointScreen.go(i);
 				all.put("Page " + (i + 1), open(new MatchpointScreen(null)));
 			}

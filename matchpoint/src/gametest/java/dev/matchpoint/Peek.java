@@ -589,14 +589,6 @@ public final class Peek {
 		return Matchpoint.game().tours.needs(p);
 	}
 
-	/** Makes it a day with a challenge that starts like this. */
-	public static void dayWith(String start) {
-		for (long day = 1; ; day++) {
-			Daily.pretend = day;
-			if (Daily.shown().stream().anyMatch(c -> c.text.startsWith(start))) return;
-		}
-	}
-
 	/** Still in the round. */
 	public static boolean playing(String name) {
 		return of(name).lives > 0;

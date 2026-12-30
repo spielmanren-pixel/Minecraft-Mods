@@ -19,7 +19,7 @@ jobs:
           cache: gradle
       - run: ./gradlew help > /dev/null 2>&1 || true
       - name: Compile
-        run: ./gradlew -I ../more.gradle compileJava compileClientJava --continue --console=plain 2>&1 | tail -n 4000
+        run: ./gradlew -I ../more.gradle compileJava compileClientJava compileGametestJava --continue --console=plain 2>&1 | tail -n 4000
   play-test:
     runs-on: ubuntu-24.04
     strategy:
