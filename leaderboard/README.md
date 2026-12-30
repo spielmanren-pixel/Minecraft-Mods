@@ -11,7 +11,7 @@ You only do this once. Your friends don't have to do anything.
 1. Make a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
 2. Press this button, sign in, and keep every choice as it is:
 
-   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/spielmanren-pixel/minecraft-mods/tree/main/leaderboard)
+   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/spielmanren-pixel/minecraft-mods/tree/leaderboard/leaderboard)
 3. When it's done, copy the address it shows. It looks like `https://matchpoint-leaderboard.yourname.workers.dev`.
 4. In Minecraft, type `/mp leaderboard` and that address.
 

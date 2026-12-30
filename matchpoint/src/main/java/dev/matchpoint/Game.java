@@ -214,6 +214,7 @@ public class Game {
 	private final Set<UUID> rematchVotes = new HashSet<>();
 	final Graves graves = new Graves(this);
 	final Numbers numbers = new Numbers();
+	final Pings pings = new Pings(this);
 	private final Refill refill = new Refill();
 	/** Where whoever is out can win their way back. */
 	final Pit pit = new Pit(this);
@@ -892,7 +893,7 @@ public class Game {
 	}
 
 	/** Nobody may find out who is on whose side, so nothing gives it away. */
-	private boolean secret() {
+	boolean secret() {
 		return play != null && play.secret() && phase == Phase.FIGHT;
 	}
 
@@ -3511,6 +3512,7 @@ public class Game {
 		hud.clear();
 		pit.end();
 		graves.end();
+		pings.end();
 		refill.clear();
 		if (play != null) play.end();
 		heroes.end();
@@ -4935,6 +4937,7 @@ public class Game {
 		"Once you're out, /watch next switches between the players who are still in.",
 		"Once you're out, type a number to vote on what happens next in the fight, when there's a vote.",
 		"/here shows your team where you are.",
+		"/ping marks what you look at, just for your team. On someone else it tells them who's there. With the mod there's a key for it.",
 		"/mp team and a color asks for that team.",
 		"/mp round shows everyone's kills and damage so far.",
 		"In the panel, Ctrl+F finds any setting by a word.",
@@ -5398,6 +5401,7 @@ public class Game {
 		tickUnseen();
 		heads.tick();
 		numbers.tick();
+		pings.tick();
 		tours.tick();
 		poll.tick();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
@@ -5730,7 +5734,7 @@ public class Game {
 		for (Contestant c : shuffled) {
 			match.teams.put(c.id, c.team);
 			scoreboard.addPlayerToTeam(c.name, teams.get(c.team));
-			player(c).sendSystemMessage(Component.literal("You're on the " + teamNames.of(c.team) + ". ").append(Component.literal("Talk to just your team with /t, and show them where you are with /here").withStyle(ChatFormatting.GRAY)));
+			player(c).sendSystemMessage(Component.literal("You're on the " + teamNames.of(c.team) + ". ").append(Component.literal("Talk to just your team with /t, and point things out to them with /ping" + (ServerPlayNetworking.canSend(player(c), Net.StateMessage.TYPE) ? ", or its key" : "") + ".").withStyle(ChatFormatting.GRAY)));
 		}
 	}
 

@@ -48,11 +48,28 @@ final class Numbers {
 		tag.putInt("background", 0);
 		tag.putBoolean("shadow", true);
 		tag.putInt("teleport_duration", RISES);
-		if (!(EntityType.loadEntityRecursive(tag, to.level(), new EntitySpawnRequest(EntitySpawnReason.LOAD, false), e -> e) instanceof Entity words)) return;
-		to.connection.send(new ClientboundAddEntityPacket(words.getId(), words.getUUID(), at.x, at.y, at.z, 0, 0, words.getType(), 0, Vec3.ZERO, 0));
-		var data = words.getEntityData().getNonDefaultValues();
-		if (data != null) to.connection.send(new ClientboundSetEntityDataPacket(words.getId(), data));
-		shown.add(new Shown(to, words));
+		Entity words = send(to, tag);
+		if (words != null) shown.add(new Shown(to, words));
+	}
+
+	/** Shows something to one player that isn't in the world. */
+	static Entity send(ServerPlayer to, CompoundTag tag) {
+		if (!(EntityType.loadEntityRecursive(tag, to.level(), new EntitySpawnRequest(EntitySpawnReason.LOAD, false), e -> e) instanceof Entity it)) return null;
+		to.connection.send(new ClientboundAddEntityPacket(it.getId(), it.getUUID(), it.getX(), it.getY(), it.getZ(), 0, 0, it.getType(), 0, Vec3.ZERO, 0));
+		var data = it.getEntityData().getNonDefaultValues();
+		if (data != null) to.connection.send(new ClientboundSetEntityDataPacket(it.getId(), data));
+		it.getEntityData().packDirty();
+		return it;
+	}
+
+	/** Shows what's different about it since. */
+	static void changed(ServerPlayer to, Entity it) {
+		var data = it.getEntityData().packDirty();
+		if (data != null) to.connection.send(new ClientboundSetEntityDataPacket(it.getId(), data));
+	}
+
+	static void take(ServerPlayer from, Entity it) {
+		from.connection.send(new ClientboundRemoveEntitiesPacket(it.getId()));
 	}
 
 	void tick() {
@@ -63,7 +80,7 @@ final class Numbers {
 				s.to.connection.send(ClientboundEntityPositionSyncPacket.of(s.words));
 			}
 			if (s.age < STAYS) return false;
-			s.to.connection.send(new ClientboundRemoveEntitiesPacket(s.words.getId()));
+			take(s.to, s.words);
 			return true;
 		});
 	}

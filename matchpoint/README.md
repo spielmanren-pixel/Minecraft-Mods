@@ -169,7 +169,7 @@ Hover over anything for an explanation, and right-click a slider to type a numbe
 - **Snowballs in the break**: between two rounds of a match, every swing throws a snowball. They only push a little.
 - **Gravestones** with last words where someone went down.
 - **Rematch**: once everyone clicks **[Play again]**, the same game starts again.
-- **Teams** have names like the Red Rascals and the Blue Biscuits, and `/mp teamname` lets them choose their own. There's team chat with `/t`, fair teams, and `/here` to show your team where you are.
+- **Teams** have names like the Red Rascals and the Blue Biscuits, and `/mp teamname` lets them choose their own. There's team chat with `/t`, fair teams, `/here` to show your team where you are, and `/ping` to mark what you see for them, through walls and with how far it is.
 - Someone's connection drops? Their place is kept, and they're back in where they left.
 
 ## Stats and leaderboards
@@ -221,6 +221,7 @@ Everything works by clicking, and can be typed too. `/mp help` lists all of it, 
 | `/mapvote` | The page to vote for a map |
 | `/again` | Vote for a rematch |
 | `/here` | Show your team where you are |
+| `/ping`, or B with the mod | Mark what you're looking at, just for your team |
 | `/quiet` | No sounds from Matchpoint, just for you |
 | `/loadout` | The page to pick a loadout |
 | `/mp wish` | Say what you'd like to play |

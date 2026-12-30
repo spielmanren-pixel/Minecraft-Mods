@@ -174,7 +174,28 @@ public class HuntTest implements FabricClientGameTest {
 		});
 		type(server, "Friend3", "mp teamname red Soggy Waffles");
 		server.runOnServer(s -> check(Peek.teamName(0).equals("Red Soggy Waffles"), "And can choose their own: " + Peek.teamName(0)));
+		// Pointing things out, first at the ground and then at someone.
+		String red = "Friend3", blue = server.computeOnServer(s -> Peek.team("Friend1") == 1 ? "Friend1" : "Friend2");
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, blue);
+			a.setXRot(90);
+			s.getCommands().performPrefixedCommand(a.createCommandSourceStack(), "ping");
+			String other = Peek.team("Player0") == 1 ? "Player0" : "Friend2";
+			ServerPlayer mate = other.equals("Player0") ? host(s) : friend(s, other);
+			check(Peek.pings(a).equals(List.of("\u25BC " + blue)) && Peek.pings(mate).equals(Peek.pings(a)), "The whole team sees the mark: " + Peek.pings(a) + " and " + Peek.pings(mate));
+			check(Peek.pings(friend(s, red)).isEmpty(), "And nobody else does");
+		});
+		context.waitTicks(15);
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, blue), foe = friend(s, red);
+			a.teleportTo(foe.getX(), foe.getY() + 6, foe.getZ());
+			a.setXRot(90);
+			s.getCommands().performPrefixedCommand(a.createCommandSourceStack(), "ping");
+			check(Peek.pings(a).equals(List.of("! " + red + " !")), "On someone else it says who that is, and the old mark is gone: " + Peek.pings(a));
+		});
 		action(server, "stop", null);
+		context.waitTicks(3);
+		server.runOnServer(s -> check(Peek.pings(friend(s, blue)).isEmpty(), "The marks go when the round is over"));
 		reset(server);
 	}
 }

@@ -539,6 +539,11 @@ public final class Peek {
 		return game.contestants.values().stream().mapToInt(game::chance).sum();
 	}
 
+	/** The marks of their team that someone sees. */
+	public static List<String> pings(ServerPlayer p) {
+		return Matchpoint.game().pings.seenBy(p.getUUID());
+	}
+
 	public static List<String> poll() {
 		return Matchpoint.game().poll.labels();
 	}

@@ -86,8 +86,8 @@ final class Poll {
 	void tick() {
 		if (!open()) return;
 		if (game.phase() != Phase.IDLE && game.phase() != Phase.ENDED) {
-			// Somebody started a game in the meantime.
-			choices = List.of();
+			// Somebody started a game in the meantime. The page would only be in the way.
+			close();
 			return;
 		}
 		left--;
@@ -148,6 +148,10 @@ final class Poll {
 		votes.remove(p.getUUID());
 	}
 
+	private boolean can(ServerPlayer p) {
+		return p != null && game.menus.mayChange(p) && game.menus.mayStart(p);
+	}
+
 	private void close() {
 		choices = List.of();
 		for (ServerPlayer p : List.copyOf(game.server.getPlayerList().getPlayers())) if (Chest.titled(p, title())) p.closeContainer();
@@ -170,7 +174,12 @@ final class Poll {
 		game.title(Component.literal(won.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(best.size() > 1 ? "It was a tie, so luck decided" : most + " of " + votes.size() + " voted for it").withStyle(ChatFormatting.GRAY), 50);
 		game.broadcast(Component.literal("Next up: ").withStyle(ChatFormatting.GRAY).append(Component.literal(won.label).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
 		game.sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1.3f);
-		if (starter == null || !game.menus.mayChange(starter) || !game.menus.mayStart(starter)) return;
+		// Whoever asked may have left. Then it starts for someone else who can.
+		if (!can(starter)) starter = game.server.getPlayerList().getPlayers().stream().filter(this::can).findFirst().orElse(null);
+		if (starter == null) {
+			game.broadcast(Component.literal("Nobody who's here may start it, so it has to wait for the owner.").withStyle(ChatFormatting.GRAY));
+			return;
+		}
 		if (won.preset != null) game.menus.usePreset(starter, won.preset);
 		else game.menus.replace(starter, Mode.pick(game.menus.settingsOf(starter), won.goal));
 		game.menus.click(starter, "start");

@@ -38,6 +38,8 @@ public class MatchpointClient implements ClientModInitializer {
 	static final KeyMapping NEXT = new KeyMapping("key.matchpoint.next", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
 	/** Done gathering, or ready for the next round. */
 	static final KeyMapping READY = new KeyMapping("key.matchpoint.ready", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
+	/** Marks what you look at for your team. */
+	static final KeyMapping PING = new KeyMapping("key.matchpoint.ping", InputConstants.KEY_B, KeyMapping.Category.MULTIPLAYER);
 	private static Settings settings;
 	static State state = new State();
 	/** The key was pressed before the server said who's the owner. */
@@ -78,6 +80,7 @@ public class MatchpointClient implements ClientModInitializer {
 		KeyMappingHelper.registerKeyMapping(YOU);
 		KeyMappingHelper.registerKeyMapping(NEXT);
 		KeyMappingHelper.registerKeyMapping(READY);
+		KeyMappingHelper.registerKeyMapping(PING);
 		ReplayHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {
@@ -99,6 +102,10 @@ public class MatchpointClient implements ClientModInitializer {
 			}
 			while (READY.consumeClick()) {
 				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("ready");
+			}
+			while (PING.consumeClick()) {
+				// Only while there's a round, so the key does nothing the rest of the time.
+				if (client.gui.screen() == null && client.player != null && state.phase == dev.matchpoint.Phase.FIGHT) client.player.connection.sendCommand("ping");
 			}
 			while (NEXT.consumeClick()) {
 				if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");

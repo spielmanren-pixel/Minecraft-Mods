@@ -146,6 +146,10 @@ public class MatchpointScreen extends Screen {
 		addFooter();
 		// It opens scrolled to where you left it, too.
 		if (scrolledTo.containsKey(at)) page.scroll.setScrollAmount(scrolledTo.get(at));
+		if (Tour.step() != brought) {
+			brought = Tour.step();
+			bringLit();
+		}
 		updateFooter();
 		veil = Tour.step() < 0 ? null : addRenderableWidget(new Tour.Veil(width, height, this::lit, () -> {
 			Tour.stop();
@@ -162,14 +166,30 @@ public class MatchpointScreen extends Screen {
 		return new MatchpointScreen(null);
 	}
 
-	/** Where the tour wants a click: left, top, right and bottom. */
-	private int[] lit() {
-		List<AbstractWidget> all = switch (Tour.step()) {
+	/** What the tour wants a click on. */
+	private List<AbstractWidget> litNow() {
+		return switch (Tour.step()) {
 			case 0, 1 -> lit;
 			case 2 -> keep == null ? List.of() : List.of(keep);
 			case 3 -> List.of(go);
 			default -> List.of();
 		};
+	}
+
+	/** For which step of the tour the page was last scrolled to what's lit up. */
+	private int brought = -1;
+
+	/** In a small window what's lit up can be further down. It has to be in view, with the card right above it. */
+	private void bringLit() {
+		if (Tour.step() < 0 || Tour.step() > 2 || litNow().isEmpty()) return;
+		page.scroll.setScrollAmount(0);
+		int top = litNow().stream().mapToInt(AbstractWidget::getY).min().orElse(0) - page.scroll.getY();
+		if (top > high / 4) page.scroll.setScrollAmount(top - Math.min(72, high / 4));
+	}
+
+	/** Where that is: left, top, right and bottom. Without any height while it's scrolled out of view. */
+	private int[] lit() {
+		List<AbstractWidget> all = litNow();
 		if (all.isEmpty()) return null;
 		int[] at = {Integer.MAX_VALUE, Integer.MAX_VALUE, 0, 0};
 		for (AbstractWidget w : all) {
@@ -182,8 +202,9 @@ public class MatchpointScreen extends Screen {
 		if (Tour.step() < 3) {
 			at[1] = Math.max(at[1], page.scroll.getY());
 			at[3] = Math.min(at[3], y0 + high - FOOTER);
+			if (at[3] - at[1] < 6) at[1] = at[3] = Math.clamp(at[1], page.scroll.getY(), y0 + high - FOOTER);
 		}
-		return at[3] - at[1] < 6 ? null : at;
+		return at;
 	}
 
 	/** The strip on the left. */
@@ -327,7 +348,12 @@ public class MatchpointScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (veil != null && veil.takes(event.x(), event.y())) return true;
+		if (veil != null && veil.takes(event.x(), event.y())) {
+			// Scrolled away from it: any click brings it back.
+			int[] on = lit();
+			if (on != null && on[1] == on[3]) bringLit();
+			return true;
+		}
 		if (listening) {
 			listening = false;
 			// The side buttons of a mouse can open the menu too.
