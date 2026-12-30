@@ -7,11 +7,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -19,10 +16,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /** Puts a list of items together, such as a reward. */
-class ItemsScreen extends Screen {
-	private static final int CELL = 18;
+class ItemsScreen extends Sheet {
+	private static final int CELL = 20;
 
-	private final Screen parent;
 	private final String help;
 	private final List<ItemStack> all;
 	private final List<ItemStack> chosen;
@@ -30,8 +26,7 @@ class ItemsScreen extends Screen {
 	private String search = "";
 
 	ItemsScreen(Screen parent, String title, String help, List<ItemStack> all, List<JsonElement> now, Consumer<List<JsonElement>> onChange) {
-		super(Component.literal(title));
-		this.parent = parent;
+		super(parent, title);
 		this.help = help;
 		this.all = all;
 		this.chosen = new ArrayList<>(Stacks.read(now, Minecraft.getInstance().level.registryAccess()));
@@ -39,26 +34,26 @@ class ItemsScreen extends Screen {
 	}
 
 	@Override
-	protected void init() {
-		int wide = Math.min(CELL * 18 + 8, width - 16);
-		int left = (width - wide) / 2;
-		addRenderableWidget(new Look.Window(left - 8, 0, wide + 16, height - 2, 0, 30));
-		addRenderableWidget(new StringWidget(left, 6, wide, 10, title.copy().withStyle(ChatFormatting.YELLOW).append(Component.literal(help == null ? "" : "   " + help).withStyle(ChatFormatting.GRAY)), font));
-		int perRow = wide / CELL;
-		int rows = (Stacks.MOST + perRow - 1) / perRow;
-		addRenderableWidget(new Chosen(left, 20, perRow, rows));
-		int y = 20 + rows * CELL + 4;
-		EditBox find = addRenderableWidget(new EditBox(font, left, y, wide - 64, 20, Component.literal("Search")));
-		find.setHint(Component.literal("Search...").withStyle(EditBox.SEARCH_HINT_STYLE));
+	int most() {
+		return CELL * 18 + 28;
+	}
+
+	@Override
+	String about() {
+		return help == null || help.isBlank() ? "Click items to add them. Shift-click adds a stack." : help;
+	}
+
+	@Override
+	void fill() {
+		int perRow = room / CELL, rows = (Stacks.MOST + perRow - 1) / perRow;
+		addRenderableWidget(new Chosen(left + (room - perRow * CELL) / 2, top, perRow, rows));
+		int y = top + rows * CELL + 6;
+		Field find = addRenderableWidget(new Field(left, y, room, 20, "Search", "Search items", Glyph.SEARCH));
 		find.setValue(search);
-		addRenderableWidget(Flat.builder(Component.literal("Clear"), b -> {
-			chosen.clear();
-			changed();
-		}).bounds(left + wide - 60, y, 60, 20).build());
-		ItemGrid grid = addRenderableWidget(new ItemGrid(wide, height - y - 24 - 32, all) {
+		ItemGrid grid = addRenderableWidget(new ItemGrid(room, tall - rows * CELL - 32, all) {
 			@Override
 			int color(ItemStack stack) {
-				return chosen.stream().anyMatch(c -> ItemStack.isSameItemSameComponents(c, stack)) ? 0xFF55FF55 : 0;
+				return chosen.stream().anyMatch(c -> ItemStack.isSameItemSameComponents(c, stack)) ? Look.GOOD : 0;
 			}
 
 			@Override
@@ -71,13 +66,17 @@ class ItemsScreen extends Screen {
 				add(stack, minecraft.hasShiftDown() ? stack.getMaxStackSize() : 1);
 			}
 		});
-		grid.setPosition(left, y + 24);
+		grid.setPosition(left, y + 26);
 		grid.filter(search, id -> true);
 		find.setResponder(text -> {
 			search = text;
 			grid.filter(text, id -> true);
 		});
-		addRenderableWidget(Flat.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
+		bar("Done", 0, 80, null, b -> onClose());
+		addRenderableWidget(Flat.builder("Clear", b -> {
+			chosen.clear();
+			changed();
+		}).bounds(x0 + 12, y0 + high - BAR + 7, 80, 20).icon(Glyph.TRASH_2).build());
 	}
 
 	private void add(ItemStack stack, int count) {
@@ -96,19 +95,11 @@ class ItemsScreen extends Screen {
 		onChange.accept(Stacks.write(chosen, minecraft.level.registryAccess()));
 	}
 
-	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
-	public void onClose() {
-		minecraft.gui.setScreen(parent);
-	}
-
 	/** What's in the list so far. */
 	private class Chosen extends AbstractWidget {
 		private final int perRow;
+		private int on = -1;
+		private double since;
 
 		Chosen(int x, int y, int perRow, int rows) {
 			super(x, y, perRow * CELL, rows * CELL, Component.literal("Chosen items"));
@@ -122,21 +113,22 @@ class ItemsScreen extends Screen {
 		}
 
 		@Override
-		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-			Font font = Minecraft.getInstance().font;
-			int hovered = indexAt(graphics.mouseX(), graphics.mouseY());
+		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+			int hovered = isHovered() ? indexAt(g.mouseX(), g.mouseY()) : -1;
+			if (hovered != on) since = Motion.now();
+			on = hovered;
 			for (int i = 0; i < Stacks.MOST; i++) {
 				int x = getX() + i % perRow * CELL, y = getY() + i / perRow * CELL;
-				graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, i == hovered ? 0x90909090 : 0x90404040);
+				Draw.round(g, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, 4, Look.CARD);
 				if (i >= chosen.size()) continue;
-				graphics.fakeItem(chosen.get(i), x + 1, y + 1);
-				graphics.itemDecorations(font, chosen.get(i), x + 1, y + 1);
+				Look.slot(g, chosen.get(i), x, y, CELL, i == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, 0);
+				g.itemDecorations(Type.LABEL.font, chosen.get(i), x + 2, y + 2);
 			}
-			if (chosen.isEmpty()) graphics.text(font, "Nothing yet. Click items below to add them.", getX() + 6, getY() + 5, 0xFFCCCCCC, true);
+			if (chosen.isEmpty()) Type.BODY.mid(g, "Nothing yet. Click items below to add them.", getX() + width / 2f, getY() + CELL / 2f, width, Look.QUIET);
 			if (hovered < 0) return;
 			List<Component> lines = new ArrayList<>(Look.about(chosen.get(hovered)));
 			lines.add(Component.literal("Right-click to remove, scroll for the amount").withStyle(ChatFormatting.GRAY));
-			graphics.setComponentTooltipForNextFrame(font, lines, graphics.mouseX(), graphics.mouseY());
+			Stage.tipNow(chosen.get(hovered), Look.words(lines));
 		}
 
 		@Override
@@ -145,7 +137,7 @@ class ItemsScreen extends Screen {
 			if (index < 0 || event.buttonInfo().isLeftMouse()) return false;
 			chosen.remove(index);
 			changed();
-			playDownSound(Minecraft.getInstance().getSoundManager());
+			Sounds.click();
 			return true;
 		}
 

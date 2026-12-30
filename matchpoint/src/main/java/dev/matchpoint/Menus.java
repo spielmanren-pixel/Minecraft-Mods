@@ -83,6 +83,7 @@ public class Menus {
 		hub = new Hub(game, this);
 		stats = new StatsPage(game, this);
 		you = new YouPage(game, this);
+		every = new SettingsPage(game, this);
 		sharedFile = file.resolveSibling("matchpoint-settings.json");
 		try {
 			if (Files.exists(sharedFile)) shared = Settings.fromJson(Files.readString(sharedFile));
@@ -194,6 +195,7 @@ public class Menus {
 		sentPresets.remove(player.getUUID());
 		requests.remove(player.getUUID());
 		hub.forget(player);
+		every.forget(player);
 		stats.forget(player);
 	}
 
@@ -285,6 +287,7 @@ public class Menus {
 	final Hub hub;
 	final StatsPage stats;
 	final YouPage you;
+	final SettingsPage every;
 
 	boolean powers(ServerPlayer player) {
 		return game.mayControl(player) && !previewing.contains(player.getUUID());
@@ -456,7 +459,7 @@ public class Menus {
 		}
 		if (json == null) return;
 		String problem = preset(player, word(json, "do"), word(json, "id"), word(json, "name"), word(json, "icon"), word(json, "settings"));
-		if (problem != null) player.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+		if (problem != null) Mark.tell(player, Component.literal(problem).withStyle(ChatFormatting.YELLOW));
 		game.sendState(player);
 	}
 
@@ -584,7 +587,7 @@ public class Menus {
 		if (all.isEmpty()) return "No presets yet. Set up a game in the menu and save it there.";
 		if (name.isBlank()) {
 			player.sendSystemMessage(Component.literal(all.size() == 1 ? "One preset" : all.size() + " presets").withStyle(ChatFormatting.AQUA));
-			for (Presets.Preset p : all) player.sendSystemMessage(Component.literal(p.name).withStyle(p.id.equals(settingsOf(player).preset) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal("  " + p.look().summary().replace("  -  ", ", ")).withStyle(ChatFormatting.DARK_GRAY)).append("  ")
+			for (Presets.Preset p : all) player.sendSystemMessage(Component.literal(p.name).withStyle(p.id.equals(settingsOf(player).preset) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal("  " + p.look().summary()).withStyle(ChatFormatting.DARK_GRAY)).append("  ")
 				.append(run("[Use]", "/mp preset " + p.name)).append(game.mayControl(player) ? Component.literal(" ").append(run("[Play]", "/mp go " + p.name)) : Component.empty()));
 			return null;
 		}
@@ -649,7 +652,7 @@ public class Menus {
 	}
 
 	/** The tabs this player has: the owner gets one more, unless they're looking at what friends see. */
-	private List<Page> pages(ServerPlayer player) {
+	List<Page> pages(ServerPlayer player) {
 		return game.mayControl(player) && !previewing.contains(player.getUUID()) ? Options.PAGES : Options.SHARED;
 	}
 
@@ -816,6 +819,7 @@ public class Menus {
 						List.of(action(Component.literal("Yes, reset it").withStyle(ChatFormatting.RED), null, BUTTON, "sureresettab:" + p)), action("Back", null, "tab:" + p));
 				}
 			}
+			case "every" -> every.open(player, parts.length > 1 ? Math.max(0, number(parts[1])) : 0);
 			case "tab", "help", "twists", "settwists", "pick", "choose" -> {
 				int p = parts.length > 1 ? number(parts[1]) : -1;
 				if (!mayChange(player)) main(player, "You can start games, but not change the settings.");
@@ -890,7 +894,7 @@ public class Menus {
 	}
 
 	/** Every simple setting on this tab back to how it starts, the same as Reset this tab in the panel. */
-	private void resetTab(ServerPlayer player, int p) {
+	void resetTab(ServerPlayer player, int p) {
 		Settings before = settingsOf(player);
 		Settings after = before.copy();
 		Settings start = new Settings();
@@ -1260,9 +1264,10 @@ public class Menus {
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
 		long playing = game.server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).count();
 		String live = game.liveLine();
-		body.add(text(game.replaying() ? "A replay is on. You can start a game after it." : game.isBetweenRounds() ? live.isEmpty() ? "The next round starts in a moment." : live : busy ? (game.isPaused() ? "Paused" : game.phase().label) + (live.isEmpty() || game.isPaused() ? "" : "  -  " + live) : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
+		body.add(text(game.replaying() ? "A replay is on. You can start a game after it." : game.isBetweenRounds() ? live.isEmpty() ? "The next round starts in a moment." : live : busy ? (game.isPaused() ? "Paused" : game.phase().label) + (live.isEmpty() || game.isPaused() ? "" : ", " + live) : playing + (playing == 1 ? " player" : " players") + ", " + settings.summary(), ChatFormatting.WHITE));
 		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These are your own settings." : "Everyone changes these settings together.", ChatFormatting.GRAY));
 		if (previewing.contains(player.getUUID())) body.add(text("This is what your friends see.", ChatFormatting.GRAY));
+		if (!settingsOf(player).returnItems) body.add(text("Nobody gets their items back after this game.", ChatFormatting.RED));
 	}
 
 	/** The same buttons as at the bottom of the owner's panel. */
@@ -1288,7 +1293,7 @@ public class Menus {
 	}
 
 	/** What friends can see of a section. Some things only make sense in the owner's panel. */
-	private static List<Option> options(Section section, Settings settings) {
+	static List<Option> options(Section section, Settings settings) {
 		return section.shown(settings).stream().filter(o -> !(o instanceof Options.Special) || Set.of("loadout", "players", "handicaps", "items", "twists", "access", "powers", "replays", "seeMenu", "summary").contains(o.key)).toList();
 	}
 
@@ -1340,6 +1345,7 @@ public class Menus {
 		actions.add(action(Component.literal("All games").withStyle(ChatFormatting.GREEN), null, BUTTON, save + "main"));
 		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), null, BUTTON, save + "me"));
 		actions.addAll(extras);
+		actions.add(action(Component.literal("In pictures").withStyle(ChatFormatting.GREEN), "One click for each change", BUTTON, save + "every:" + p));
 		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this page", null, save + "resettab:" + p));
 		controls(player, save, actions);

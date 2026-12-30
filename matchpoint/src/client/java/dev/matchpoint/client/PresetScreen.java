@@ -7,30 +7,26 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 /** One preset: a name, a picture, and what's in it. To make a new one, or to change one that's there. */
-final class PresetScreen extends Screen {
-	private static final int CELL = 20, GAP = 4;
+final class PresetScreen extends Sheet {
+	private static final int CELL = 24, GAP = 5;
 
-	private final Screen parent;
 	/** The one it's about, or null for a new one. */
 	private final Presets.Shown preset;
 	/** What a new one is made of: text that was pasted, or null for what's chosen now. */
 	private final Settings pasted;
 	private String name, icon;
-	private EditBox box;
+	private Field box;
 	/** Only closed again by saving when the tour waits for it. */
 	private final Runnable saved;
 
 	private PresetScreen(Screen parent, Presets.Shown preset, Settings pasted, Runnable saved) {
-		super(Component.literal(preset != null ? "A preset of yours" : pasted != null ? "Save what you pasted" : "Save as a preset"));
-		this.parent = parent;
+		super(parent, preset != null ? "Your preset" : pasted != null ? "Save what you pasted" : "Save as a preset");
 		this.preset = preset;
 		this.pasted = pasted;
 		this.saved = saved;
@@ -55,58 +51,80 @@ final class PresetScreen extends Screen {
 		return pasted != null ? pasted : MatchpointClient.settings();
 	}
 
-	@Override
-	protected void init() {
+	private boolean mine() {
+		return preset == null || preset.mine;
+	}
+
+	private List<String> icons() {
 		List<String> icons = new ArrayList<>(Presets.ICONS);
 		if (!icons.contains(icon)) icons.addFirst(icon);
-		int w = Math.min(width - 16, 10 * CELL + 124), across = (w - 16) / CELL, rows = (icons.size() + across - 1) / across;
-		int h = Math.min(height - 8, 24 + 24 + 12 + rows * CELL + 40 + (preset != null ? 48 : 0) + 30);
-		int x = (width - w) / 2, y = (height - h) / 2, left = x + 8, room = w - 16;
-		addRenderableWidget(new Look.Window(x, y, w, h, 0, 30));
-		addRenderableWidget(new Still.Words(left, y + 8, room, 9, title.copy().withStyle(ChatFormatting.BOLD), Look.TEXT));
+		return icons;
+	}
 
-		addRenderableWidget(new Big(left, y + 22, icon));
-		box = addRenderableWidget(new EditBox(font, left + 28, y + 23, room - 28, 20, Component.literal("Name")));
+	@Override
+	int most() {
+		return height < 330 && preset != null ? 440 : 11 * CELL + 27;
+	}
+
+	@Override
+	int highest() {
+		return 46 + 36 + (mine() ? (icons().size() + 10) / 11 * CELL + 6 : 18) + 36 + (preset != null ? 54 : 0) + BAR;
+	}
+
+	@Override
+	String about() {
+		return mine() ? "Give it a name and pick a picture." : "By " + preset.by + ". Only they or the owner can change it.";
+	}
+
+	@Override
+	void fill() {
+		List<String> icons = icons();
+		// On a small window the pictures are closer together, and where it goes in the row is next to its name.
+		boolean small = height < 330 && preset != null;
+		int cell = small ? 20 : CELL, beside = small ? 3 * 23 + 4 : 0;
+		int across = Math.max(1, (room + 1) / cell), rows = (icons.size() + across - 1) / across, top = this.top + 1;
+		addRenderableWidget(new Big(left, top));
+		box = addRenderableWidget(new Field(left + 34, top + 2, room - 34 - beside, 24, "Name", "What's it called?", null));
 		box.setMaxLength(Presets.LONGEST_NAME);
-		box.setHint(Component.literal("What's it called?").withStyle(EditBox.SEARCH_HINT_STYLE));
 		box.setValue(name);
 		box.setResponder(text -> name = text);
-		boolean mine = preset == null || preset.mine;
-		box.setEditable(mine);
-
-		int top = y + 48;
-		addRenderableWidget(new Still.Words(left, top, room, 9, Component.literal(mine ? "Pick a picture" : "By " + preset.by + ". Only they or the owner can change it."), Look.QUIET));
-		top += 12;
-		for (int i = 0; i < icons.size(); i++) {
-			String one = icons.get(i);
-			if (mine) addRenderableWidget(new Picture(left + i % across * CELL, top + i / across * CELL, one));
+		box.setEditable(mine());
+		top += 35;
+		if (mine()) {
+			for (int i = 0; i < icons.size(); i++) addRenderableWidget(new Picture(left + i % across * cell, top + i / across * cell, cell - 3, icons.get(i)));
+			top += rows * cell + (small ? 2 : 5);
 		}
-		top += (mine ? rows * CELL : 0) + 4;
-		String line = preset != null ? preset.line : what().summary().replace("  -  ", ", ");
-		addRenderableWidget(new Lines(left, top, room, Component.literal(preset != null ? "In it: " + line : "All your settings: " + line)));
-		top += 30;
+		String line = preset != null ? preset.line : what().summary();
+		addRenderableWidget(new Still.Words(left, top, room, small ? 14 : 26, Component.literal(line), Look.QUIET).type(Type.SMALL));
+		top += small ? 17 : 31;
 
 		if (preset != null) {
 			int third = (room - GAP * 2) / 3;
-			addRenderableWidget(able(Sure.button("Save changes", "Replaces it with your settings now.\n\nNow: " + MatchpointClient.settings().summary(), third, () -> does("update", false)).place(left, top), mine));
-			addRenderableWidget(Flat.builder(Component.literal("Copy as text"), b -> {
+			addRenderableWidget(able(Sure.button("Save changes", "Replaces it with your settings now", third, () -> does("update", false)).place(left, top), mine()));
+			addRenderableWidget(Flat.builder("Copy as text", b -> {
 				MatchpointClient.preset("text", preset.id, "", "", "");
 				b.setMessage(Component.literal("Copied!").withStyle(ChatFormatting.GREEN));
-			}).bounds(left + third + GAP, top, third, 20).tooltip(MatchpointScreen.tooltip("So a friend can paste it")).build());
-			addRenderableWidget(able(Sure.button("Delete", "You can undo this on the first page.", room - (third + GAP) * 2, () -> does("remove", true)).place(left + (third + GAP) * 2, top), mine));
-			top += 24;
-			addRenderableWidget(able(Flat.builder(Component.literal("Move to first"), b -> does("first", false)).bounds(left, top, third, 20).build(), mine));
-			addRenderableWidget(able(Flat.builder(Component.literal("Move left"), b -> does("earlier", false)).bounds(left + third + GAP, top, third, 20).build(), mine));
-			addRenderableWidget(able(Flat.builder(Component.literal("Move right"), b -> does("later", false)).bounds(left + (third + GAP) * 2, top, room - (third + GAP) * 2, 20).build(), mine));
+			}).bounds(left + third + GAP, top, third, 20).icon(Glyph.COPY).tip("So a friend can paste it").build());
+			addRenderableWidget(able(Sure.button("Delete", "You can undo this on the first page", room - (third + GAP) * 2, () -> does("remove", true)).icon(Glyph.TRASH_2).tone(Look.BAD).place(left + (third + GAP) * 2, top), mine()));
+			if (small) {
+				int x = left + room - 3 * 23 + 3, y = this.top + 5;
+				addRenderableWidget(able(Flat.builder("Move to first", b -> does("first", false)).bounds(x, y, 20, 20).icon(Glyph.CHEVRONS_LEFT).alone().tip("Move to first").build(), mine()));
+				addRenderableWidget(able(Flat.builder("Move left", b -> does("earlier", false)).bounds(x + 23, y, 20, 20).icon(Glyph.ARROW_LEFT).alone().tip("Move left").build(), mine()));
+				addRenderableWidget(able(Flat.builder("Move right", b -> does("later", false)).bounds(x + 46, y, 20, 20).icon(Glyph.ARROW_RIGHT).alone().tip("Move right").build(), mine()));
+			}
+			top += 25;
+			if (!small) addRenderableWidget(able(Flat.builder("Move to first", b -> does("first", false)).bounds(left, top, third, 20).build(), mine()));
+			if (!small) addRenderableWidget(able(Flat.builder("Move left", b -> does("earlier", false)).bounds(left + third + GAP, top, third, 20).icon(Glyph.ARROW_LEFT).build(), mine()));
+			if (!small) addRenderableWidget(able(Flat.builder("Move right", b -> does("later", false)).bounds(left + (third + GAP) * 2, top, room - (third + GAP) * 2, 20).icon(Glyph.ARROW_RIGHT).build(), mine()));
 		}
-		int foot = y + h - 25, half = (room - GAP) / 2;
-		if (preset != null) addRenderableWidget(Flat.builder(Component.literal("Use it"), b -> {
+		int half = (room + 4 - GAP) / 2;
+		if (preset != null) bar("Use it", 0, half, null, b -> {
 			keep();
 			MatchpointClient.preset("use", preset.id, "", "", "");
-			minecraft.gui.setScreen(parent);
-		}).bounds(left, foot, half, 20).tone(Look.GOOD).build());
-		else addRenderableWidget(Flat.builder(Component.literal("Save"), b -> save()).bounds(left, foot, half, 20).tone(Look.GOOD).build());
-		addRenderableWidget(Flat.builder(Component.literal(preset != null ? "Done" : "Cancel"), b -> onClose()).bounds(left + half + GAP, foot, room - half - GAP, 20).build());
+			back();
+		}).tone(Look.GOOD);
+		else bar("Save", 0, half, null, b -> save()).tone(Look.GOOD);
+		bar(preset != null ? "Done" : "Cancel", 1, half, null, b -> onClose());
 		if (preset == null) {
 			setInitialFocus(box);
 			box.moveCursorToEnd(false);
@@ -120,14 +138,14 @@ final class PresetScreen extends Screen {
 
 	private void does(String what, boolean gone) {
 		MatchpointClient.preset(what, preset.id, "", "", "");
-		if (gone) minecraft.gui.setScreen(parent);
+		if (gone) back();
 	}
 
 	private void save() {
 		if (pasted != null) MatchpointClient.preset("add", "", name, icon, pasted.toJson());
 		else MatchpointClient.preset("save", "", name, icon, "");
 		if (saved != null) saved.run();
-		minecraft.gui.setScreen(parent);
+		back();
 	}
 
 	/** The name and the picture of one that was there already are kept without asking. */
@@ -148,37 +166,40 @@ final class PresetScreen extends Screen {
 	}
 
 	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
 	public void onClose() {
 		keep();
-		minecraft.gui.setScreen(parent);
+		super.onClose();
 	}
 
-	/** The picture it has now, large. */
+	/** The picture it has now, a bit bigger. */
 	private final class Big extends Still {
-		Big(int x, int y, String icon) {
-			super(24, 24, Component.literal("Picture"));
+		private String before;
+		private double since;
+
+		Big(int x, int y) {
+			super(28, 28, Component.literal("Picture"));
 			setX(x);
 			setY(y);
 		}
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			Look.box(g, getX(), getY(), width, height, Look.CARD, Look.EDGE);
-			Look.item(g, Look.picture(icon), getX() + 2, getY() + 2, 1.25f);
+			if (!icon.equals(before)) since = Motion.now();
+			before = icon;
+			float size = 0.7f + 0.3f * Motion.back(Motion.since(since, 0.25));
+			Draw.round(g, getX(), getY(), 28, 28, 7, Look.mix(Look.CARD, Look.GOLD, 0.2f));
+			Draw.ring(g, getX(), getY(), 28, 28, 7, Look.fade(Look.GOLD, 0.5f));
+			Look.item(g, Look.picture(icon), getX() + 14 - 8 * size, getY() + 14 - 8 * size, size);
 		}
 	}
 
 	private final class Picture extends Piece {
 		private final String of;
 		private final ItemStack stack;
+		private final Motion.Glide lit = new Motion.Glide(0.15);
 
-		Picture(int x, int y, String of) {
-			super(CELL - 1, CELL - 1, Component.literal("Picture: " + of.replace('_', ' ')));
+		Picture(int x, int y, int size, String of) {
+			super(size, size, Component.literal("Picture: " + of.replace('_', ' ')));
 			this.of = of;
 			stack = Look.picture(of);
 			setX(x);
@@ -192,24 +213,10 @@ final class PresetScreen extends Screen {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			boolean on = of.equals(icon);
-			Look.box(g, getX(), getY(), width, height, on ? Look.mix(Look.CARD, Look.GOOD, 0.3f) : Look.mix(Look.CARD, Look.CARD_OVER, over), on ? Look.GOOD : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(stack, getX() + 1, getY() + 1);
-		}
-	}
-
-	/** Up to three quiet lines. */
-	private static final class Lines extends Still {
-		Lines(int x, int y, int width, Component text) {
-			super(width, 28, text);
-			setX(x);
-			setY(y);
-		}
-
-		@Override
-		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			List<FormattedCharSequence> lines = Look.font().split(getMessage(), width);
-			for (int i = 0; i < Math.min(3, lines.size()); i++) g.text(Look.font(), lines.get(i), getX(), getY() + i * 10, Look.QUIET, false);
+			float on = lit.to(of.equals(icon) ? 1 : 0);
+			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, Look.GOLD, 0.35f), on));
+			if (on + over > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(on > 0 ? Look.GOLD : Look.EDGE_OVER, Math.max(on, over * 0.7f)));
+			Look.item(g, stack, getX() + (width - 16) / 2f, getY() + (height - 16) / 2f, 1);
 		}
 	}
 }

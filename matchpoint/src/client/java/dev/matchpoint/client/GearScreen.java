@@ -68,21 +68,21 @@ final class GearScreen extends KitScreen {
 
 	@Override
 	void empty(int y) {
-		int half = (LoadoutView.WIDTH - 4) / 2;
+		int half = (LoadoutView.wide() - 4) / 2;
 		put("Make OP gear", "Netherite, totems and wild enchantments", left, y, half, () -> fill(best(), null)).tone(Look.PINK);
-		put("Copy what I carry", null, left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> fill(mine(), null));
+		put("Copy what I carry", null, left + half + 4, y, LoadoutView.wide() - half - 4, () -> fill(mine(), null));
 	}
 
 	@Override
 	void under(int y) {
 		int all = 78;
-		SettingSlider slider = addRenderableWidget(new SettingSlider("Level", "enchanted_book", LoadoutView.WIDTH - all - 4, LEVELS, level, 10, v -> "" + v, v -> level = v, () -> minecraft.gui.setScreen(new NumberScreen(this, "Enchantment level", 1, 255, level, 10, v -> "" + v, v -> {
+		SettingSlider slider = addRenderableWidget(new SettingSlider("Level", "enchanted_book", LoadoutView.wide() - all - 4, LEVELS, level, 10, v -> "" + v, v -> level = v, () -> minecraft.gui.setScreen(new NumberScreen(this, "Enchantment level", 1, 255, level, 10, v -> "" + v, v -> {
 			level = v;
 			again();
 		}))));
 		slider.setPosition(left, y);
-		slider.setTooltip(MatchpointScreen.tooltip("Normal enchanting stops at 5"));
-		put("Enchant all", "Adds every good enchantment", left + LoadoutView.WIDTH - all, y + 4, all, () -> fill(view.items().stream().map(this::enchanted).toList(), null));
+		slider.tip("Normal enchanting stops at 5");
+		put("Enchant all", "Adds every good enchantment", left + LoadoutView.wide() - all, y + 4, all, () -> fill(view.items().stream().map(this::enchanted).toList(), null));
 	}
 
 	@Override

@@ -26,7 +26,7 @@ abstract class KitScreen extends Sheet {
 	Loadout current;
 	LoadoutView view;
 	private ItemGrid grid;
-	private EditBox find;
+	private Field find;
 	private String searched = "";
 	private int group = -1;
 	private double scrolled;
@@ -57,11 +57,11 @@ abstract class KitScreen extends Sheet {
 
 	@Override
 	int most() {
-		return 600;
+		return 640;
 	}
 
 	@Override
-	void build() {
+	void fill() {
 		List<Loadout> all = from.all();
 		current = from.find(editing());
 		if (current == null && !all.isEmpty()) current = all.getFirst();
@@ -71,13 +71,12 @@ abstract class KitScreen extends Sheet {
 		view.onEnchant = this::enchant;
 
 		// All of them in a row, and one more place for the next.
-		int fit = (LoadoutView.WIDTH - TILE) / (TILE + 2), at = all.indexOf(current), first = Math.clamp(at - fit / 2, 0, Math.max(0, all.size() - fit));
+		int fit = (LoadoutView.wide() - TILE) / (TILE + 2), at = all.indexOf(current), first = Math.clamp(at - fit / 2, 0, Math.max(0, all.size() - fit));
 		for (int i = 0; i < Math.min(fit, all.size()); i++) addRenderableWidget(new Tile(left + i * (TILE + 2), top, all.get(first + i)));
 		addRenderableWidget(new Plus(left + Math.min(fit, all.size()) * (TILE + 2), top));
 
-		EditBox name = addRenderableWidget(new EditBox(font, left, top + 24, LoadoutView.WIDTH - 48, 20, Component.literal("Name")));
+		Field name = addRenderableWidget(new Field(left, top + 24, LoadoutView.wide() - 48, 20, "Name", current == null ? "Empty" : "Name", Glyph.PENCIL));
 		name.setMaxLength(24);
-		name.setHint(Component.literal(current == null ? "Empty" : "Name").withStyle(EditBox.SEARCH_HINT_STYLE));
 		name.setValue(current == null ? "" : current.name);
 		name.setEditable(current != null);
 		name.setResponder(text -> {
@@ -85,18 +84,17 @@ abstract class KitScreen extends Sheet {
 			open.name = text.trim();
 			from.save();
 		});
-		addRenderableWidget(new Still.Words(left + LoadoutView.WIDTH - 42, top + 24, 42, 20, Component.literal(current == null ? "" : at + 1 + " of " + all.size()), Look.QUIET));
+		addRenderableWidget(new Still.Words(left + LoadoutView.wide() - 42, top + 24, 42, 20, Component.literal(current == null ? "" : at + 1 + " of " + all.size()), Look.QUIET).type(Type.SMALL));
 
 		view.setX(left);
 		view.setY(top + 47);
 		addRenderableWidget(view);
-		int y = top + 47 + LoadoutView.HEIGHT + 3;
+		int y = top + 47 + LoadoutView.high() + 3;
 		if (view.isEmpty()) empty(y);
 		else under(y);
 
-		int x = left + LoadoutView.WIDTH + 8, w = room - LoadoutView.WIDTH - 8;
-		find = addRenderableWidget(new EditBox(font, x, top, w, 20, Component.literal("Search")));
-		find.setHint(Component.literal("Search...").withStyle(EditBox.SEARCH_HINT_STYLE));
+		int x = left + LoadoutView.wide() + 10, w = room - LoadoutView.wide() - 10;
+		find = addRenderableWidget(new Field(x, top, w, 20, "Search", "Search items", Glyph.SEARCH));
 		grid = new ItemGrid(w, tall - 47, panel.creativeItems()) {
 			@Override
 			int color(ItemStack stack) {
@@ -119,8 +117,8 @@ abstract class KitScreen extends Sheet {
 		};
 		// One kind of thing at a time, as many as there's room for.
 		List<ItemGroups.Group> groups = ItemGroups.ALL.stream().filter(g -> !g.icon().equals("command_block") && !g.icon().equals("netherite_ingot")).toList();
-		int shown = Math.min(groups.size(), w / 20 - 1);
-		for (int i = -1; i < shown; i++) addRenderableWidget(new Tab(x + (i + 1) * 20, top + 24, i, i < 0 ? null : groups.get(i)));
+		int shown = Math.min(groups.size(), w / 22 - 1);
+		for (int i = -1; i < shown; i++) addRenderableWidget(new Tab(x + (i + 1) * 22, top + 24, i, i < 0 ? null : groups.get(i)));
 		if (group >= shown) group = -1;
 		grid.setX(x);
 		grid.setY(top + 47);
@@ -132,9 +130,9 @@ abstract class KitScreen extends Sheet {
 			filter.run();
 		});
 		filter.run();
-		grid.setScrollAmount(scrolled);
+		grid.jump(scrolled);
 
-		int each = Math.min(76, (wide - 12) / 5 - 4);
+		int each = Math.min(80, (wide - 24) / 5 - 5);
 		bar("Done", 0, each, null, b -> onClose());
 		Flat away = bar("Delete", 1, each, null, b -> {
 			int next = from.all().indexOf(open);
@@ -206,7 +204,7 @@ abstract class KitScreen extends Sheet {
 	}
 
 	Flat put(String label, String help, int x, int y, int width, Runnable does) {
-		return addRenderableWidget(Flat.builder(Component.literal(label), b -> does.run()).bounds(x, y, width, 20).tooltip(MatchpointScreen.tooltip(help)).build());
+		return addRenderableWidget(Flat.builder(Component.literal(label), b -> does.run()).bounds(x, y, width, 20).tip(help).build());
 	}
 
 	@Override
@@ -239,7 +237,7 @@ abstract class KitScreen extends Sheet {
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
 		List<Loadout> all = from.all();
-		if (scrollY != 0 && all.size() > 1 && x >= left && x < left + LoadoutView.WIDTH && y >= top && y < top + TILE) {
+		if (scrollY != 0 && all.size() > 1 && x >= left && x < left + LoadoutView.wide() && y >= top && y < top + TILE) {
 			open(all.get(Math.floorMod(all.indexOf(current) + (scrollY > 0 ? -1 : 1), all.size())));
 			return true;
 		}
@@ -250,11 +248,13 @@ abstract class KitScreen extends Sheet {
 	private final class Tile extends Piece {
 		private final Loadout of;
 		private final ItemStack face;
+		private final Motion.Glide lit;
 
 		Tile(int x, int y, Loadout of) {
 			super(TILE, TILE, Component.literal(of.name));
 			this.of = of;
 			face = Kits.face(of.read(minecraft.level.registryAccess()));
+			lit = Motion.kept("kit " + of.id, 0.15);
 			setX(x);
 			setY(y);
 			tip(of.name);
@@ -267,9 +267,10 @@ abstract class KitScreen extends Sheet {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			boolean on = of == current;
-			Look.box(g, getX(), getY(), width, height, on ? Look.mix(Look.CARD, Look.ACCENT, 0.25f) : Look.mix(Look.CARD, Look.CARD_OVER, over), on ? Look.ACCENT : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(face, getX() + 3, getY() + 3);
+			float on = lit.to(of == current ? 1 : 0);
+			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, Look.accent(), 0.35f), on));
+			if (on + over > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(on > 0 ? Look.accent() : Look.EDGE_OVER, Math.max(on, over * 0.7f)));
+			Look.item(g, face, getX() + 2.5f, getY() + 2.5f, 1);
 		}
 	}
 
@@ -295,10 +296,8 @@ abstract class KitScreen extends Sheet {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, Look.fade(Look.CARD, 0x90), Look.mix(Look.EDGE, Look.GOOD, over));
-			int x = getX() + width / 2, y = getY() + height / 2, color = Look.mix(Look.QUIET, Look.GOOD, over);
-			g.fill(x - 4, y, x + 5, y + 1, color);
-			g.fill(x, y - 4, x + 1, y + 5, color);
+			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.fade(Look.CARD, 0x90), Look.mix(Look.CARD, Look.GOOD, 0.25f), over));
+			Type.TITLE.icon(g, Glyph.PLUS, getX() + width / 2f, getY() + height / 2f, Look.mix(Look.QUIET, Look.GOOD, over));
 		}
 	}
 
@@ -308,7 +307,7 @@ abstract class KitScreen extends Sheet {
 		private final ItemStack icon;
 
 		Tab(int x, int y, int index, ItemGroups.Group of) {
-			super(19, 20, Component.literal(of == null ? "Everything" : of.name()));
+			super(21, 20, Component.literal(of == null ? "Everything" : of.name()));
 			this.index = index;
 			icon = Look.picture(of == null ? "compass" : of.icon());
 			setX(x);
@@ -326,9 +325,8 @@ abstract class KitScreen extends Sheet {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			boolean on = group == index;
-			if (on || over > 0) g.fill(getX(), getY(), getRight(), getBottom(), Look.fade(on ? Look.ACCENT : Look.EDGE_OVER, on ? 0x40 : Math.round(over * 0x50)));
-			g.fakeItem(icon, getX() + 1, getY() + 2);
-			if (on) g.fill(getX(), getBottom() - 1, getRight(), getBottom(), Look.ACCENT);
+			if (on || over > 0) Draw.round(g, getX(), getY(), width, height, 5, on ? Look.mix(Look.CARD, Look.accent(), 0.35f) : Look.fade(Look.EDGE_OVER, over * 0.4f));
+			Look.item(g, icon, getX() + 2.5f, getY() + 2, 1);
 		}
 	}
 }

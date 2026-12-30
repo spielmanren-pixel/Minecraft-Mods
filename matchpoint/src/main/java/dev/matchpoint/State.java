@@ -71,6 +71,8 @@ public class State {
 	public List<PlayerInfo> players = new ArrayList<>();
 	/** Only for the owner: the last power they used that can be done again, such as "Launched Alex", or empty. */
 	public String again = "";
+	/** Where the game that's on is played, or empty. */
+	public String map = "";
 	/** How the round stands: time left, who's ready or still in. */
 	public String live = "";
 	/** Only for the owner: what they can make happen in this fight right now, by its key. */

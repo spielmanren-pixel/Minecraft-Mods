@@ -90,7 +90,7 @@ final class BedCompass {
 				page.put(at++, Chest.picture(may ? BedMaps.COLORS[t.index] + "_wool" : "gray_dye", Component.literal(t.name()).withStyle(may ? t.color() : ChatFormatting.GRAY),
 					on ? List.of(Chest.text("Your compass shows them", ChatFormatting.GREEN)) : List.of(Chest.text(Coin.EMERALD.many(PRICE), Coin.EMERALD.color))), () -> track(war, p, t));
 			}
-			page.put(49, Chest.picture("barrier", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
+			page.put(45, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
 		});
 	}
 

@@ -703,7 +703,7 @@ public final class Options {
 			toggle("returnItems", "Give items back", "Everyone gets back the items and XP they had before the game."))));
 
 	/** The same whatever you play. */
-	private static final Page DISPLAY = new Page("Display", "painting", "What everyone sees and hears", List.of(
+	public static final Page DISPLAY = new Page("Display", "painting", "What everyone sees and hears", List.of(
 		house("Fun with friends",
 			toggle("bets", "Bets", "Guess who wins before the fight, in chat or with /bet."),
 			toggle("shoutOuts", "Shout-outs", "First blood, revenge, double kills and streaks in chat."),
@@ -776,6 +776,12 @@ public final class Options {
 	public static final List<Page> PAGES = List.of(GOAL, ITEMS, EXTRAS, PLAYERS, RULES, WORLD, DISPLAY, OWNER);
 
 	/** Where a page is in the list, by its name. */
+	static int page(Option of) {
+		for (int i = 0; i < PAGES.size(); i++) for (Section section : PAGES.get(i).sections()) if (section.options().contains(of)) return i;
+		return 0;
+	}
+
+	/** Where a tab is, by its name. */
 	public static int page(String title) {
 		for (int i = 0; i < PAGES.size(); i++) if (PAGES.get(i).title().equals(title)) return i;
 		throw new IllegalArgumentException(title);

@@ -289,8 +289,8 @@ final class Boats extends Arcade {
 
 	private void tell(Contestant c, ServerPlayer p, Racer r) {
 		int place = 1 + (int) racers.entrySet().stream().filter(e -> e.getValue() != r && (e.getValue().place > 0 || e.getValue().turns > r.turns)).count();
-		game.steady(p, Component.literal(nth(place)).withStyle(place == 1 ? ChatFormatting.GOLD : ChatFormatting.WHITE, ChatFormatting.BOLD).append(Component.literal("  -  lap " + Math.min(r.lap, settings().raceLaps) + " of " + settings().raceLaps).withStyle(ChatFormatting.GRAY))
-			.append(r.has == null ? Component.empty() : Component.literal("  -  SPACE: " + r.has.label).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+		game.steady(p, Component.literal(nth(place)).withStyle(place == 1 ? ChatFormatting.GOLD : ChatFormatting.WHITE, ChatFormatting.BOLD).append(Component.literal(", lap " + Math.min(r.lap, settings().raceLaps) + " of " + settings().raceLaps).withStyle(ChatFormatting.GRAY))
+			.append(r.has == null ? Component.empty() : Component.literal(", SPACE: " + r.has.label).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
 	}
 
 	static String nth(int n) {

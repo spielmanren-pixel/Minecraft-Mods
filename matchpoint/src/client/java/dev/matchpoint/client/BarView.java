@@ -1,0 +1,117 @@
+package dev.matchpoint.client;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+
+/** What's going on, at the top of the screen, with the time that's left and a thin line that runs out. */
+final class BarView {
+	/** @param side the time or another number, or empty, @param full how much of the line is filled, @param hurry it's nearly over */
+	record Bar(Object id, Component text, String side, float full, int color, boolean hurry) {
+	}
+
+	static final float HIGH = 23;
+
+	private static final class One {
+		Bar bar;
+		Words words;
+		float wordsWide, sideWide;
+		boolean gone;
+		double lit = -10;
+		final Motion.Glide here = new Motion.Glide(0.25, 0), wide = new Motion.Glide(0.22), full = new Motion.Glide(0.35), y = new Motion.Glide(0.25);
+		int from, to;
+		double turned = -10;
+	}
+
+	private final Map<Object, One> all = new LinkedHashMap<>();
+
+	void show(List<Bar> bars) {
+		for (One one : all.values()) one.gone = true;
+		for (Bar bar : bars) {
+			One one = all.computeIfAbsent(bar.id, id -> new One());
+			one.gone = false;
+			if (one.bar == null || !one.bar.text.equals(bar.text)) {
+				one.words = new Words(bar.text);
+				one.wordsWide = Type.STRONG.width(one.words);
+			}
+			if (one.bar == null || one.bar.side.length() != bar.side.length()) one.sideWide = bar.side.isEmpty() ? 0 : Type.STRONG.clock(null, bar.side, 0, 0, 0);
+			if (one.bar == null) one.from = one.to = bar.color;
+			else if (bar.color != one.to) {
+				one.from = tone(one);
+				one.to = bar.color;
+				one.turned = Motion.now();
+			}
+			one.bar = bar;
+		}
+	}
+
+	private static int tone(One one) {
+		return Look.mix(one.from, one.to, Motion.smooth(Motion.since(one.turned, 0.4)));
+	}
+
+	/** What they say, for the tests. */
+	String words() {
+		return all.values().stream().filter(o -> !o.gone).map(o -> o.bar.text.getString() + " " + o.bar.side).toList().toString();
+	}
+
+	boolean visible() {
+		return !all.isEmpty();
+	}
+
+	/** Where the widest one ends, and the last one, so something beside them can keep out of their way. */
+	float right, bottom;
+
+	void forget() {
+		right = bottom = 0;
+		all.clear();
+	}
+
+	void draw(GuiGraphicsExtractor g, float screenWide, float screenHigh) {
+		float y = 7, before = Draw.alpha;
+		right = bottom = 0;
+		List<Object> over = new ArrayList<>();
+		for (Map.Entry<Object, One> e : all.entrySet()) {
+			One one = e.getValue();
+			float here = one.here.to(one.gone ? 0 : 1);
+			if (one.gone && here < 0.02f) {
+				over.add(e.getKey());
+				continue;
+			}
+			boolean side = one.sideWide > 0;
+			// Only as wide as in steps, so a word that changes doesn't make it tremble.
+			float needs = one.wordsWide + (side ? one.sideWide + 19 : 0) + 26;
+			float w = one.wide.to(Math.clamp((float) Math.ceil(needs / 6) * 6, 132, Math.max(132, screenWide * 0.6f))), x = (screenWide - w) / 2, at = one.y.to(y) - (1 - Motion.out(here)) * (HIGH + 10);
+			Draw.alpha = before * here;
+			Overlay.glass(g, x, at, w, HIGH, 9);
+			int tone = tone(one);
+			float middle = at + 9.5f, room = w - 26 - (side ? one.sideWide + 19 : 0);
+			if (side) {
+				words(g, one, x + 13, middle, room, false);
+				float right = x + w - 13 - one.sideWide, pulse = one.bar.hurry ? Motion.wave(1) : 0;
+				Draw.rect(g, right - 9.5f, middle - 4, 1 / (float) Type.scale, 8, 0x50FFFFFF);
+				Type.STRONG.clock(g, one.bar.side, right, middle + Type.STRONG.caps() / 2, one.bar.hurry ? Look.mix(Look.BAD, 0xFFFFFFFF, pulse * 0.55f) : 0xFFDCE4F0);
+			} else words(g, one, x + w / 2, middle, room, true);
+			float lx = x + 12, lw = w - 24, ly = at + HIGH - 5.5f, full = Math.clamp(one.full.to(one.bar.full), 0, 1);
+			Draw.round(g, lx, ly, lw, 2, 1, 0x38FFFFFF);
+			if (full * lw > 1) {
+				Draw.round(g, lx, ly, Math.max(2, full * lw), 2, 1, tone);
+				if (full < 0.995f) Draw.glow(g, lx + full * lw, ly + 1, 7, 5, Look.fade(tone, 0.55f));
+			}
+			if (!one.gone) {
+				y += HIGH + 5;
+				right = Math.max(right, x + w);
+				bottom = y;
+			}
+		}
+		over.forEach(all::remove);
+		Draw.alpha = before;
+	}
+
+	private static void words(GuiGraphicsExtractor g, One one, float x, float middle, float room, boolean mid) {
+		if (one.wordsWide <= room + 1) Type.STRONG.at(g, one.words, mid ? x - one.wordsWide / 2 : x, middle + Type.STRONG.caps() / 2, Look.TEXT);
+		else Type.STRONG.left(g, one.words, mid ? x - room / 2 : x, middle, room, Look.TEXT);
+	}
+}

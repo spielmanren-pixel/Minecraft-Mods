@@ -42,11 +42,11 @@ final class BetPage {
 			Stats.Line line = game.stats.of(c.id.toString());
 			if (line != null && line.rounds > 0) about.add(Chest.text("Won " + line.wins + " of " + line.rounds + (line.rounds == 1 ? " round" : " rounds"), ChatFormatting.GRAY));
 			if (!backers.isEmpty()) about.addAll(Chest.wrap(String.join(", ", backers), ChatFormatting.LIGHT_PURPLE));
-			ItemStack picture = Chest.picture(game.menus.you.head(game.player(c)), Component.literal(c.name).withStyle(yes ? ChatFormatting.GREEN : ChatFormatting.AQUA), about);
+			ItemStack picture = Chest.picture(YouPage.face(game.player(c)), Component.literal(c.name).withStyle(yes ? ChatFormatting.GREEN : ChatFormatting.AQUA), about);
 			picture.setCount(Math.max(1, backers.size()));
 			Runnable click = () -> {
 				String problem = game.bet(p, c.name);
-				if (problem != null) p.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.RED));
+				if (problem != null) Mark.tell(p, Component.literal(problem).withStyle(ChatFormatting.RED));
 			};
 			page.put(PLACES[i], yes ? Chest.shining(picture) : picture, open ? click : null);
 		}

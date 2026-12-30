@@ -337,12 +337,12 @@ final class Disguise extends Play {
 			boolean seeks = c.camp == Camp.SEEKERS;
 			ServerPlayer nearest = game.fighters().stream().filter(o -> o != c && (o.camp == Camp.HIDERS) == seeks).map(game::player).filter(o -> o.level() == p.level()).min(Comparator.comparingDouble(p::distanceToSqr)).orElse(null);
 			if (seeks) {
-				String warm = !late || nearest == null ? "" : "  -  " + warmth(nearest.distanceTo(p));
+				String warm = !late || nearest == null ? "" : ", " + warmth(nearest.distanceTo(p));
 				game.steady(p, Component.literal(hiders.size() + (hiders.size() == 1 ? " hider" : " hiders") + " left" + warm).withStyle(ChatFormatting.RED));
 			} else {
 				Prop prop = props.get(c.id);
 				game.steady(p, Component.literal("You're ").withStyle(ChatFormatting.GRAY).append(prop == null ? Component.empty() : prop.as.getBlock().getName().copy().withStyle(ChatFormatting.GREEN))
-					.append(Component.literal(nearest == null ? "" : "  -  seeker " + Math.round(nearest.distanceTo(p)) + " blocks away").withStyle(nearest != null && nearest.distanceTo(p) < 8 ? ChatFormatting.RED : ChatFormatting.GRAY)));
+					.append(Component.literal(nearest == null ? "" : ", seeker " + Math.round(nearest.distanceTo(p)) + " blocks away").withStyle(nearest != null && nearest.distanceTo(p) < 8 ? ChatFormatting.RED : ChatFormatting.GRAY)));
 			}
 		});
 		if (game.contestants.values().stream().noneMatch(c -> c.camp == Camp.SEEKERS)) return;

@@ -1,14 +1,18 @@
 package dev.matchpoint;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundCooldownPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.SimpleContainer;
@@ -21,10 +25,14 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.component.UseCooldown;
 
 /**
  * A page of pictures to click, made of a chest, so it works for everyone without anything installed. A click changes
  * something right away and the page shows it at once, just like the panel does.
+ *
+ * It moves too: a new page grows out of the click that opened it, a click flashes, and a light runs along the glass while
+ * a round is on. All of it is made of what every Minecraft can already show.
  */
 final class Chest extends ChestMenu {
 	static final int SLOTS = 54;
@@ -34,8 +42,22 @@ final class Chest extends ChestMenu {
 		void on(boolean right, boolean shift);
 	}
 
+	/** How far a page grows in one step, in places. A whole page takes about a quarter of a second. */
+	private static final double SPEED = 2.3;
+	/** When this many pictures change at once it's a different page, and it grows. */
+	private static final int MANY = 14;
+
+	/** What's on the screen. */
 	private final SimpleContainer box;
+	/** What belongs there now. While a page grows, the screen isn't that far everywhere. */
+	private final ItemStack[] wanted = new ItemStack[SLOTS];
 	private final Map<Integer, Click> clicks = new HashMap<>();
+	/** Where the last click was, and how far the page has grown from there. Below 0 nothing moves. */
+	private int from = 22;
+	private double grown = -1;
+	/** The row of glass a light runs along, or -1. */
+	private int lit = -1;
+	private int light;
 	private Consumer<Chest> page;
 	private String title;
 	private final ServerPlayer who;
@@ -46,6 +68,7 @@ final class Chest extends ChestMenu {
 		this.box = box;
 		this.who = who;
 		this.page = page;
+		grow();
 		draw();
 	}
 
@@ -65,6 +88,7 @@ final class Chest extends ChestMenu {
 			this.title = title;
 			who.connection.send(new ClientboundOpenScreenPacket(containerId, MenuType.GENERIC_9x6, Component.literal(title)));
 		}
+		grow();
 		draw();
 		sendAllDataToRemote();
 	}
@@ -87,15 +111,72 @@ final class Chest extends ChestMenu {
 	}
 
 	void draw() {
+		fill();
+		show();
+	}
+
+	private void fill() {
 		clicks.clear();
-		box.clearContent();
+		lit = -1;
+		Arrays.fill(wanted, ItemStack.EMPTY);
 		page.accept(this);
+	}
+
+	/** What belongs in a place, also when the page hasn't grown that far yet. */
+	ItemStack at(int slot) {
+		return wanted[slot];
+	}
+
+	/** From here on the page grows out of the last click. */
+	private void grow() {
+		grown = Matchpoint.game() == null || Matchpoint.game().prefs.on(who.getUUID(), Prefs.Pref.MOTION) ? 0.9 : -1;
+	}
+
+	/** Puts on the screen what belongs there, as far as the page has grown, with a thin edge of glass around that. */
+	private void show() {
+		for (int i = 0; i < SLOTS; i++) {
+			double far = grown < 0 ? -1 : Math.hypot((i / 9 - from / 9) * 1.3, i % 9 - from % 9) - grown;
+			if (far < 0) set(i, wanted[i]);
+			else if (far < 1.4 && (box.getItem(i).isEmpty() && wanted[i].isEmpty() || !ItemStack.matches(box.getItem(i), wanted[i]))) set(i, glass("light_blue"));
+			else if (far < 1.4) set(i, wanted[i]);
+		}
+	}
+
+	private void set(int slot, ItemStack picture) {
+		if (!ItemStack.matches(box.getItem(slot), picture)) box.setItem(slot, picture);
+	}
+
+	/** Twenty times a second, for whatever moves. */
+	private void step(int now) {
+		if (now % 10 == 0) draw();
+		if (grown >= 0) {
+			grown += SPEED;
+			show();
+			if (grown > 13) grown = -1;
+		} else if (lit >= 0 && now % 2 == 0) {
+			light = (light + 1) % 24;
+			for (int i = 0; i < 9; i++) {
+				int slot = lit * 9 + i;
+				if (blank(wanted[slot])) set(slot, i == light ? glass("white") : wanted[slot]);
+			}
+		}
+	}
+
+	private static boolean blank(ItemStack picture) {
+		return !picture.isEmpty() && picture.getHoverName().getString().isBlank();
 	}
 
 	/** Puts a picture somewhere, and says what a click on it does. */
 	void put(int slot, ItemStack picture, Click click) {
-		box.setItem(slot, picture);
-		if (click != null) clicks.put(slot, click);
+		wanted[slot] = picture;
+		if (click == null) return;
+		clicks.put(slot, click);
+		// Every place has a cooldown of its own. A click starts it, and the game draws that as a flash that drains away.
+		if (!picture.isEmpty()) picture.set(DataComponents.USE_COOLDOWN, new UseCooldown(1, Optional.of(flash(slot))));
+	}
+
+	private static Identifier flash(int slot) {
+		return Matchpoint.id("menu_" + slot);
 	}
 
 	void put(int slot, ItemStack picture, Runnable click) {
@@ -104,14 +185,24 @@ final class Chest extends ChestMenu {
 
 	/** A line of glass, to keep things apart. It says nothing when the mouse is on it. */
 	void line(int row, String color) {
-		for (int i = 0; i < 9; i++) if (box.getItem(row * 9 + i).isEmpty()) pane(row * 9 + i, color);
+		for (int i = 0; i < 9; i++) if (wanted[row * 9 + i].isEmpty()) pane(row * 9 + i, color);
+	}
+
+	/** The same with a light that runs along it, for when something's going on. */
+	void live(int row, String color) {
+		line(row, color);
+		if (Matchpoint.game().prefs.on(who.getUUID(), Prefs.Pref.MOTION)) lit = row;
 	}
 
 	/** One piece of glass that says nothing. */
 	void pane(int slot, String color) {
+		put(slot, glass(color), (Click) null);
+	}
+
+	private static ItemStack glass(String color) {
 		ItemStack glass = picture(color + "_stained_glass_pane", Component.literal(" "), List.of());
 		glass.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, true, new java.util.LinkedHashSet<>()));
-		put(slot, glass, (Click) null);
+		return glass;
 	}
 
 	@Override
@@ -130,9 +221,18 @@ final class Chest extends ChestMenu {
 		if (slot >= 0 && slot < SLOTS && (input == ContainerInput.PICKUP || input == ContainerInput.QUICK_MOVE)) {
 			Click click = clicks.get(slot);
 			if (click != null) {
+				from = slot;
 				Game.soundFor(who, SoundEvents.UI_BUTTON_CLICK.value(), 1);
+				if (Matchpoint.game().prefs.on(who.getUUID(), Prefs.Pref.MOTION)) who.connection.send(new ClientboundCooldownPacket(flash(slot), 6));
+				ItemStack[] before = wanted.clone();
 				click.on(button == 1, input == ContainerInput.QUICK_MOVE);
-				if (who.containerMenu == this) draw();
+				if (who.containerMenu == this) {
+					fill();
+					int changed = 0;
+					for (int i = 0; i < SLOTS; i++) if (!ItemStack.matches(before[i], wanted[i])) changed++;
+					if (changed > MANY && grown < 0) grow();
+					show();
+				}
 			}
 		}
 		if (who.containerMenu != this) return;
@@ -142,8 +242,8 @@ final class Chest extends ChestMenu {
 
 	/** Every page someone has open shows what's going on now. */
 	static void tick(net.minecraft.server.MinecraftServer server) {
-		if (server.getTickCount() % 10 != 0) return;
-		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (p.containerMenu instanceof Chest chest) chest.draw();
+		int now = server.getTickCount();
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (p.containerMenu instanceof Chest chest) chest.step(now);
 	}
 
 	// Pictures

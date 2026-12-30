@@ -784,7 +784,7 @@ final class BedWars extends Play {
 		game.broadcast(Component.empty());
 		game.eachContestant((c, p) -> {
 			if (c.team == t.index) {
-				game.titleFor(p, Component.literal("BED DESTROYED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("You can't respawn any more"), 60);
+				game.titleFor(p, Mark.on(Component.literal("BED DESTROYED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Mark.ALARM), Component.literal("You can't respawn any more"), 60);
 				Game.soundFor(p, SoundEvents.WITHER_DEATH, 1);
 			} else Game.soundFor(p, SoundEvents.ENDER_DRAGON_GROWL, 1);
 		});

@@ -1,0 +1,1 @@
+{"providers": [{"type": "ttf", "file": "matchpoint:rubik_medium.ttf", "shift": [0.0, 0.0], "size": 9.0, "oversample": 3.0}, {"type": "ttf", "file": "matchpoint:signs.ttf", "shift": [0.0, 0.0], "size": 9.0, "oversample": 3.0}, {"type": "ttf", "file": "matchpoint:icons.ttf", "shift": [0.0, 0.0], "size": 9.0, "oversample": 3.0}]}

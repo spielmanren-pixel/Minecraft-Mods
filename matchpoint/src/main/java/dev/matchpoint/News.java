@@ -9,22 +9,22 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** What came with the last big update, on one page where a click brings you there. Everyone hears about it once. */
 final class News {
-	static final String VERSION = "5.0";
+	static final String VERSION = "5.1";
 
 	/** @param menu whether it's in the menu for setting up games, which not everyone has */
 	private record Item(String icon, String name, String line, boolean menu, BiConsumer<Game, ServerPlayer> opens) {
 	}
 
 	private static final List<Item> ITEMS = List.of(
-		new Item("armor_stand", "Bots", "Play alone, or fill up a game", true, (g, p) -> g.menus.hub.tab(p, 0)),
-		new Item("slime_block", "9 new games", "Soccer, laser tag, boat races and more", true, (g, p) -> g.menus.hub.tab(p, Mode.GROUPS.indexOf(Settings.Goal.Kind.SPORT))),
-		new Item("filled_map", "4 new maps", "A carnival, a haunted house and more", true, (g, p) -> g.menus.find(p, "map")),
+		new Item("spyglass", "A whole new look", "Every page is clearer, and it moves", true, (g, p) -> g.menus.hub.tab(p, 0)),
+		new Item("painting", "Every setting in pictures", "No typing, just clicks", true, (g, p) -> g.menus.every.open(p, 0)),
+		new Item("clock", "No more waiting for maps", "The same map again starts right away", true, (g, p) -> g.menus.find(p, "map")),
+		new Item("feather", "Make it yours", "Moving menus, sounds and hints", false, (g, p) -> g.menus.you.settings(p)),
+		new Item("armor_stand", "Bots", "Play alone, or fill up a game", true, (g, p) -> g.menus.find(p, "bots")),
+		new Item("slime_block", "9 sports and party games", "Soccer, laser tag, boat races and more", true, (g, p) -> g.menus.hub.tab(p, Mode.GROUPS.indexOf(Settings.Goal.Kind.SPORT))),
 		new Item("ender_eye", "Spin for a game", "Luck picks one, in front of everyone", true, (g, p) -> g.menus.hub.tab(p, 0)),
-		new Item("leather_chestplate", "Wardrobe", "Looks, dances and titles you unlock", false, (g, p) -> g.wardrobe.open(p, Prefs.Pref.KILL)),
-		new Item("blaze_rod", "7 new heroes", "A pirate, a spider, a gambler...", true, (g, p) -> g.menus.find(p, "heroes")),
-		new Item("book", "14 new cards", "Some are even better together", true, (g, p) -> g.menus.find(p, "cards")),
-		new Item("firework_rocket", "13 new twists", "Lucky blocks, meteors, a hot potato...", true, (g, p) -> g.menus.hub.twists(p)),
-		new Item("clock", "Clip that!", "Keep a good moment for the replay", false, (g, p) -> g.menus.you.open(p)));
+		new Item("firework_rocket", "60 twists", "Lucky blocks, meteors, a hot potato...", true, (g, p) -> g.menus.hub.twists(p)),
+		new Item("leather_chestplate", "Wardrobe", "Looks, dances and titles you unlock", false, (g, p) -> g.wardrobe.open(p, Prefs.Pref.KILL)));
 
 	private News() {
 	}
@@ -39,12 +39,12 @@ final class News {
 	}
 
 	static void open(Game game, ServerPlayer p) {
-		Chest.open(p, "New in " + VERSION, page -> {
+		Chest.open(p, "What's new", page -> {
 			for (int i = 0; i < ITEMS.size(); i++) {
 				Item item = ITEMS.get(i);
 				page.put(PLACES[i], Chest.picture(item.icon, Component.literal(item.name).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Chest.hint(item.line)), item.menu && !game.menus.mayOpen(p) ? null : () -> item.opens.accept(game, p));
 			}
-			page.put(49, Chest.picture("oak_door", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
+			page.put(45, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
 		});
 	}
 

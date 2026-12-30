@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -22,7 +21,7 @@ final class SummaryEditor extends Sheet {
 	private final RecapInfo real;
 	private final Runnable after;
 	private double scrolled;
-	private ScrollableLayout scroll;
+	private Scroller scroll;
 	private Preview preview;
 	private boolean changed;
 
@@ -35,7 +34,7 @@ final class SummaryEditor extends Sheet {
 
 	@Override
 	int most() {
-		return 620;
+		return 700;
 	}
 
 	@Override
@@ -52,14 +51,14 @@ final class SummaryEditor extends Sheet {
 	}
 
 	@Override
-	void build() {
+	void fill() {
 		boolean beside = room >= 380;
-		int list = beside ? Math.min(250, room / 2) : room, half = (list - 4) / 2;
-		Flat round = addRenderableWidget(Flat.builder(Component.literal("After a round"), b -> show(false)).bounds(left, top, half, 18).icon("paper").build());
-		Flat match = addRenderableWidget(Flat.builder(Component.literal("After a match"), b -> show(true)).bounds(left + half + 4, top, half, 18).icon("golden_helmet").build());
+		int list = beside ? Math.min(270, room / 2) : room, half = (list - 5) / 2;
+		Flat round = addRenderableWidget(Flat.builder(Component.literal("After a round"), b -> show(false)).bounds(left, top, half, 20).icon(Glyph.FLAG).build());
+		Flat match = addRenderableWidget(Flat.builder(Component.literal("After a match"), b -> show(true)).bounds(left + half + 5, top, half, 20).icon(Glyph.TROPHY).build());
 		round.chosen = !whole;
 		match.chosen = whole;
-		int inner = list - 8;
+		int inner = list - Scroller.BAR - 4;
 		LinearLayout rows = LinearLayout.vertical().spacing(2);
 		rows.addChild(new Still.Heading(inner, "What's on it"));
 		List<Recap.Part> all = new ArrayList<>(parts());
@@ -69,27 +68,23 @@ final class SummaryEditor extends Sheet {
 		List<Recap.Column> columns = new ArrayList<>(s().summaryColumns);
 		for (Recap.Column column : Recap.Column.values()) if (!columns.contains(column)) columns.add(column);
 		for (Recap.Column column : columns) rows.addChild(new Row<>(inner, () -> s().summaryColumns, column, column.label, column.icon));
-		scroll = new ScrollableLayout(minecraft, rows, tall - 22);
-		scroll.arrangeElements();
-		scroll.setPosition(left, top + 22);
-		scroll.arrangeElements();
-		scroll.visitWidgets(this::addRenderableWidget);
-		scroll.setScrollAmount(scrolled);
+		scroll = addRenderableWidget(new Scroller(rows, left, top + 23, list, tall - 23));
+		scroll.jump(scrolled);
 		preview = null;
 		if (beside) {
-			preview = new Preview(room - list - 10, tall);
-			preview.setPosition(left + list + 10, top);
+			preview = new Preview(room - list - 12, tall);
+			preview.setPosition(left + list + 12, top);
 			addRenderableWidget(preview);
 		}
-		bar("Done", 0, 84, null, b -> onClose());
-		bar("Undo changes", 1, 116, null, b -> {
+		bar("Done", 0, 90, null, b -> onClose());
+		bar("Undo changes", 1, 90, null, b -> {
 			Settings start = new Settings();
 			if (whole) s().matchParts = start.matchParts;
 			else s().roundParts = start.roundParts;
 			s().summaryColumns = start.summaryColumns;
 			redo();
 		});
-		bar("Show all", 2, 64, null, b -> {
+		bar("Show all", 2, 90, null, b -> {
 			for (Recap.Part part : Recap.Part.values()) if (part.fits(whole) && !parts().contains(part)) parts().add(part);
 			for (Recap.Column column : Recap.Column.values()) if (!s().summaryColumns.contains(column)) s().summaryColumns.add(column);
 			redo();
@@ -124,18 +119,22 @@ final class SummaryEditor extends Sheet {
 		private final T what;
 		private final String label;
 		private final ItemStack icon;
+		/** It slides to its new place when it was moved. */
+		private final Motion.Glide shows, at;
 
 		Row(int width, Supplier<List<T>> on, T what, String label, String icon) {
-			super(width, 20, Component.literal(label + ": " + (on.get().contains(what) ? "on" : "off")));
+			super(width, 24, Component.literal(label + ": " + (on.get().contains(what) ? "on" : "off")));
 			this.on = on;
 			this.what = what;
 			this.label = label;
 			this.icon = Look.picture(icon);
+			shows = Motion.kept("part " + label, 0.16);
+			at = Motion.kept("place " + label, 0.16);
 		}
 
 		/** -1 on the arrow up, 1 on the one down, or 0. */
 		private int arrow(double x) {
-			return !on.get().contains(what) || x < getRight() - 34 ? 0 : x < getRight() - 18 ? -1 : 1;
+			return !on.get().contains(what) || x < getRight() - 40 ? 0 : x < getRight() - 21 ? -1 : 1;
 		}
 
 		private boolean canMove(int by) {
@@ -158,7 +157,7 @@ final class SummaryEditor extends Sheet {
 		@Override
 		public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 			if (isMouseOver(event.x(), event.y()) && event.button() == LEFT && arrow(event.x()) != 0) {
-				playDownSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
+				Sounds.click();
 				move(arrow(event.x()));
 				return true;
 			}
@@ -178,15 +177,20 @@ final class SummaryEditor extends Sheet {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			boolean lit = on.get().contains(what);
-			Look.box(g, getX(), getY(), width, height, Look.mix(lit ? Look.CARD : 0xFF151C29, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fill(getX() + 6, getY() + 7, getX() + 12, getY() + 13, lit ? Look.GOOD : 0xFF38445B);
-			g.fakeItem(icon, getX() + 17, getY() + 2);
-			if (!lit) g.fill(getX() + 17, getY() + 2, getX() + 33, getY() + 18, 0x90151C29);
-			Look.text(g, label, getX() + 38, getY() + 6, width - 76, lit ? Look.TEXT : Look.QUIET);
-			if (!lit) return;
-			int under = isHovered() ? arrow(g.mouseX()) : 0;
-			g.text(Look.font(), "\u25B2", getRight() - 30, getY() + 6, !canMove(-1) ? 0xFF2F3B52 : under < 0 ? Look.ACCENT : Look.QUIET, false);
-			g.text(Look.font(), "\u25BC", getRight() - 14, getY() + 6, !canMove(1) ? 0xFF2F3B52 : under > 0 ? Look.ACCENT : Look.QUIET, false);
+			float seen = shows.to(lit ? 1 : 0), middle = getY() + height / 2f, y = at.to(getY());
+			g.pose().pushMatrix();
+			g.pose().translate(0, y - getY());
+			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.mix(Look.DEEP, Look.CARD, seen), Look.CARD_OVER, over));
+			Cell.Switch.pill(g, getX() + 7, middle - 6.5f, seen, over, true);
+			Look.item(g, icon, getX() + 38, middle - 8, 1);
+			if (seen < 1) Draw.rect(g, getX() + 37, middle - 9, 18, 18, Look.fade(Look.mix(Look.DEEP, Look.CARD_OVER, over), 0.6f * (1 - seen)));
+			Type.STRONG.left(g, label, getX() + 60, middle, width - 104, Look.mix(Look.QUIET, Look.TEXT, seen));
+			if (lit) {
+				int under = isHovered() ? arrow(g.mouseX()) : 0;
+				Type.TITLE.icon(g, Glyph.CHEVRON_UP, getRight() - 30, middle, !canMove(-1) ? 0xFF2F3B52 : under < 0 ? Look.accent() : Look.QUIET);
+				Type.TITLE.icon(g, Glyph.CHEVRON_DOWN, getRight() - 12, middle, !canMove(1) ? 0xFF2F3B52 : under > 0 ? Look.accent() : Look.QUIET);
+			}
+			g.pose().popMatrix();
 		}
 	}
 
@@ -206,8 +210,8 @@ final class SummaryEditor extends Sheet {
 			info.parts = parts();
 			info.columns = s().summaryColumns;
 			title = info.recap.title;
-			SummaryParts parts = new SummaryParts(info, 0, false);
-			int room = Math.round((width - 12) / SIZE), narrow = Math.min(210, room * 2 / 5), broad = room - narrow - 8, left = 0, right = 0;
+			SummaryParts parts = new SummaryParts(info, -100, false);
+			int room = Math.round((width - 16) / SIZE), narrow = Math.min(230, room * 2 / 5), broad = room - narrow - 8, left = 0, right = 0;
 			for (Recap.Part part : info.parts) {
 				boolean aside = !part.wide;
 				for (Piece piece : parts.build(part, aside ? narrow : broad)) {
@@ -223,11 +227,11 @@ final class SummaryEditor extends Sheet {
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			Look.box(g, getX(), getY(), width, height, 0xFF0F1520, Look.EDGE);
-			Look.text(g, title, getX() + 6, getY() + 5, width - 12, Look.GOLD);
-			g.enableScissor(getX() + 1, getY() + 16, getRight() - 1, getBottom() - 1);
+			Draw.round(g, getX(), getY(), width, height, 7, Look.DEEP);
+			Type.TITLE.at(g, Type.TITLE.cut(title, width - 16), getX() + 9, getY() + 17, Look.GOLD);
+			g.enableScissor(getX() + 1, getY() + 24, getRight() - 1, getBottom() - 1);
 			g.pose().pushMatrix();
-			g.pose().translate(getX() + 6, getY() + 18);
+			g.pose().translate(getX() + 8, getY() + 25);
 			g.pose().scale(SIZE, SIZE);
 			for (Piece piece : pieces) if (piece.getY() * SIZE < height) piece.paint(g, 0);
 			g.pose().popMatrix();

@@ -25,7 +25,7 @@ final class YouPage {
 	}
 
 	/** A head with someone's own face. */
-	ItemStack head(ServerPlayer of) {
+	static ItemStack face(ServerPlayer of) {
 		ItemStack head = new ItemStack(Items.PLAYER_HEAD);
 		if (of != null) head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(of.getGameProfile()));
 		return head;
@@ -77,7 +77,7 @@ final class YouPage {
 		UUID id = p.getUUID();
 		Contestant c = game.contestants.get(id);
 		Phase phase = game.phase();
-		page.put(4, Chest.picture(head(p), Component.literal(p.getPlainTextName()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), about(p, c)), does(p, "stats"));
+		page.put(4, Chest.picture(face(p), Component.literal(p.getPlainTextName()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), about(p, c)), does(p, "stats"));
 		Row now = new Row(page, 9);
 		if (game.isBetweenRounds() && c != null) {
 			boolean ready = game.readyForNext(c.id);
@@ -137,7 +137,7 @@ final class YouPage {
 			UUID on = game.betOf(id);
 			for (Contestant o : game.contestants.values()) {
 				boolean mine = o.id.equals(on);
-				now.add(Chest.picture(head(game.player(o)), choice(mine, "Bet: ", mine ? "Bet: " + o.name : o.name, ChatFormatting.LIGHT_PURPLE), List.of(Chest.text(game.chance(o) + "% likely to win", ChatFormatting.GRAY), Chest.text("+" + game.worth(o) + " points if you're right", ChatFormatting.GOLD))), does(p, "bet:" + o.name));
+				now.add(Chest.picture(face(game.player(o)), choice(mine, "Bet: ", mine ? "Bet: " + o.name : o.name, ChatFormatting.LIGHT_PURPLE), List.of(Chest.text(game.chance(o) + "% likely to win", ChatFormatting.GRAY), Chest.text("+" + game.worth(o) + " points if you're right", ChatFormatting.GOLD))), does(p, "bet:" + o.name));
 			}
 		}
 		page.line(4, "cyan");
@@ -213,8 +213,8 @@ final class YouPage {
 			if (running && !game.twistsThisRound().isEmpty()) all.add("nether_star", Chest.text("This round's twists", ChatFormatting.AQUA), more(Chest.wrap(game.twistsThisRound(), ChatFormatting.LIGHT_PURPLE)), does(p, "twists"));
 			List<Component> here = new ArrayList<>();
 			for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (here.size() < 12) here.add(Component.literal(o.getPlainTextName() + "  ").withStyle(o == p ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal(game.doing(o)).withStyle(ChatFormatting.GRAY)));
-			all.add(Chest.picture(head(p), Chest.text("Who's here", ChatFormatting.AQUA), more(here)), does(p, "who"));
-			all.add("filled_map", Chest.text("This game", ChatFormatting.AQUA), more(Chest.wrap((running ? game.settings : menus.startSettings()).summary().replace("  -  ", ", "), ChatFormatting.GRAY)), does(p, "how"));
+			all.add(Chest.picture(face(p), Chest.text("Who's here", ChatFormatting.AQUA), more(here)), does(p, "who"));
+			all.add("filled_map", Chest.text("This game", ChatFormatting.AQUA), more(Chest.wrap((running ? game.settings : menus.startSettings()).summary(), ChatFormatting.GRAY)), does(p, "how"));
 			all.add("gold_ingot", Chest.text("Records", ChatFormatting.AQUA), more(List.of()), does(p, "records"));
 			all.add("name_tag", Chest.text("Commands", ChatFormatting.AQUA), more(List.of()), does(p, "commands"));
 			page.line(4, "cyan");
@@ -241,13 +241,14 @@ final class YouPage {
 			case TIPS -> "book";
 			case SUMMARY -> "paper";
 			case TITLES -> "name_tag";
+			case MOTION -> "feather";
 			default -> pref.icon;
 		};
 	}
 
 	void settings(ServerPlayer p) {
 		Chest.open(p, "Matchpoint: My settings", page -> {
-			page.put(4, Chest.picture(head(p), Chest.text("Only for you", ChatFormatting.GOLD), List.of()), (Chest.Click) null);
+			page.put(4, Chest.picture(face(p), Chest.text("Only for you", ChatFormatting.GOLD), List.of()), (Chest.Click) null);
 			int at = 18;
 			for (Prefs.Pref pref : Prefs.Pref.values()) {
 				if (pref.looks()) continue;

@@ -141,12 +141,20 @@ public final class TestWorld {
 		double[] at = context.computeOnClient(c -> {
 			AbstractWidget widget = find(c.gui.screen(), label);
 			check(widget != null, "There is a button called " + label);
+			tidy(c.gui.screen());
 			scrollTo(c.gui.screen(), widget);
 			double scale = c.getWindow().getGuiScale();
 			return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.getInput().pressMouse(button);
+	}
+
+	/** Every screen a test comes by has to be laid out well: nothing sticks out, and nothing lies on something else. */
+	private static void tidy(net.minecraft.client.gui.screens.Screen screen) {
+		if (!screen.getClass().getName().startsWith("dev.matchpoint")) return;
+		List<String> wrong = dev.matchpoint.client.Neat.problems(screen);
+		if (!wrong.isEmpty()) throw new AssertionError(screen.getClass().getSimpleName() + " isn't tidy: " + wrong.stream().limit(6).toList());
 	}
 
 	/** Scrolls until a button can really be clicked, the way a person would. */
@@ -164,6 +172,24 @@ public final class TestWorld {
 	private static boolean holds(ContainerEventHandler parent, AbstractWidget widget) {
 		for (GuiEventListener child : parent.children()) if (child == widget || child instanceof ContainerEventHandler inner && holds(inner, widget)) return true;
 		return false;
+	}
+
+	/** Everything on the screen that has words, for when something isn't there. */
+	static String labels(ClientGameTestContext context) {
+		return context.computeOnClient(c -> {
+			if (c.gui.screen() == null) return "no screen";
+			List<String> all = new java.util.ArrayList<>();
+			all.add(c.gui.screen().getClass().getSimpleName());
+			gather(c.gui.screen(), all);
+			return String.join(" | ", all);
+		});
+	}
+
+	private static void gather(ContainerEventHandler parent, List<String> all) {
+		for (GuiEventListener child : parent.children()) {
+			if (child instanceof AbstractWidget widget && !widget.getMessage().getString().isBlank()) all.add(widget.getMessage().getString());
+			if (child instanceof ContainerEventHandler inner) gather(inner, all);
+		}
 	}
 
 	static AbstractWidget find(ContainerEventHandler parent, String label) {

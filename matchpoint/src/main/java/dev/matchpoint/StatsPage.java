@@ -50,7 +50,7 @@ final class StatsPage {
 		});
 		page.put(1, tab(new ItemStack(Items.GOLDEN_HELMET), "Leaderboard", "Everyone who played here", view.tab.isEmpty()), () -> view.tab = "");
 		page.put(2, tab(new ItemStack(Items.ENDER_EYE), "Worldwide", "Everyone who plays Matchpoint", view.tab.equals("world")), () -> view.tab = "world");
-		page.put(8, Chest.picture("arrow", Chest.text(menus.mayOpen(p) || game.mayControl(p) ? "Back to the menu" : "Back to your page", ChatFormatting.WHITE), List.of()), () -> menus.click(p, menus.mayOpen(p) || game.mayControl(p) ? "main" : "me"));
+		page.put(45, Chest.picture("arrow", Chest.text(menus.mayOpen(p) || game.mayControl(p) ? "Back to the menu" : "Back to your page", ChatFormatting.WHITE), List.of()), () -> menus.click(p, menus.mayOpen(p) || game.mayControl(p) ? "main" : "me"));
 		if (view.tab.equals("you")) player(p, view, page);
 		else board(p, view, page);
 	}
@@ -125,6 +125,8 @@ final class StatsPage {
 				.append(Component.literal(tier == 0 ? "" : "  " + Stats.tierName(tier)).withStyle(ChatFormatting.GRAY)), tier == 3 ? Chest.wrap(badge.text(badge.gold()) + ". All done!", ChatFormatting.GRAY)
 				: List.of(Chest.text(badge.text(next), ChatFormatting.GRAY), progress(now / (double) next), Chest.text(now + " of " + next + " for " + Stats.tierName(tier + 1), ChatFormatting.DARK_GRAY)));
 			page.put(at++, tier == 3 ? Chest.shining(icon) : icon, (Chest.Click) null);
+			// That place is for going back, on every page.
+			if (at == 45) at++;
 		}
 		number(page, 51, "compass", "By game", best(l.goals, true).toArray(Component[]::new));
 		number(page, 52, "filled_map", "By map", best(l.maps, false).toArray(Component[]::new));
@@ -190,7 +192,7 @@ final class StatsPage {
 			if (lines.isEmpty() && board.problem == null) page.put(22, Chest.picture("clock", Chest.text(board.at == 0 ? "Loading..." : "Nobody yet", ChatFormatting.GRAY), List.of()), (Chest.Click) null);
 		} else lines = view.goal == null ? game.stats.board(view.sort) : ofGoal(game.stats.board(Stats.Sort.LEVEL), view.goal.name());
 		if (!world && lines.isEmpty()) page.put(22, Chest.picture("writable_book", Chest.text("Nobody yet", ChatFormatting.WHITE), Chest.hint("Play a round first")), (Chest.Click) null);
-		for (int i = 0; i < Math.min(45, lines.size()); i++) {
+		for (int i = 0; i < Math.min(44, lines.size()); i++) {
 			Stats.Line l = lines.get(i);
 			ChatFormatting color = i == 0 ? ChatFormatting.GOLD : i == 1 ? ChatFormatting.WHITE : i == 2 ? ChatFormatting.RED : l.id.equals(p.getStringUUID()) ? ChatFormatting.GREEN : ChatFormatting.GRAY;
 			boolean known = game.stats.of(l.id) != null;
@@ -202,7 +204,7 @@ final class StatsPage {
 				about.add(line("Kills", world ? l.kills : g.kills));
 			}
 			ItemStack picture = Chest.picture(head(l.id), Component.literal((i + 1) + ".  " + l.name).withStyle(color), about);
-			page.put(9 + i, l.id.equals(p.getStringUUID()) ? Chest.shining(picture) : picture, !known ? null : () -> {
+			page.put(i < 36 ? 9 + i : 10 + i, l.id.equals(p.getStringUUID()) ? Chest.shining(picture) : picture, !known ? null : () -> {
 				view.tab = "you";
 				view.who = l.id;
 			});

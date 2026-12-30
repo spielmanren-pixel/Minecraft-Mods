@@ -144,6 +144,47 @@ public class HostTest implements FabricClientGameTest {
 
 	// Friends
 
+	/** The settings in pictures: all of them are there, and one click changes one. */
+	private static void everySetting(Friend one, ServerPlayer p) {
+		for (int tab = 0; tab < Peek.tabs(); tab++) {
+			one.visit("every:" + tab);
+			StringBuilder all = new StringBuilder(one.says());
+			for (int i = 0; i < 40 && one.shows("Further down"); i++) {
+				one.click("Further down");
+				all.append('\n').append(one.says());
+			}
+			for (String label : Peek.labels(tab, Peek.menuSettings(p))) check(all.indexOf(label) >= 0, "In pictures too: " + label);
+		}
+		String before = Peek.menuSettings(p).toJson();
+		one.visit("every:0");
+		one.click("Goal: ");
+		check(one.shows("Most kills") && one.shows("Spleef"), "A long list has a page");
+		one.click("Back");
+		check(one.title().equals("Settings: Goal"), "And goes back to the settings: " + one.title());
+		one.click("Rules");
+		one.click("Fall damage: On");
+		check(one.shows("Fall damage: Off") && !Peek.menuSettings(p).fallDamage, "One click turns something off");
+		one.click("Fall damage: Off");
+		one.click("Players");
+		one.click("Who's playing...");
+		one.click("Friend2");
+		check(Peek.menuSettings(p).spectators.contains(friend(p.level().getServer(), "Friend2").getStringUUID()) && one.shows("Friend2: Watching"), "A click on someone changes what they do");
+		one.click("Friend2");
+		check(one.shows("Friend2: Playing"), "And another one changes it back");
+		one.click("Back");
+		one.click("Items");
+		one.click("Banned items...");
+		one.click("Shields: Fine");
+		check(one.shows("Shields: Banned") && Peek.menuSettings(p).items.contains("minecraft:shield"), "Whole kinds of items are one click");
+		one.click("Shields: Banned");
+		one.click("Back");
+		check(Peek.menuSettings(p).toJson().equals(before), "Everything can be put back with clicks");
+		one.click("Type exact numbers");
+		check(one.title().equals("Matchpoint: Items") && one.shows("In pictures"), "The form is still there for whoever likes to type");
+		one.click("In pictures");
+		check(one.title().equals("Settings: Items"), "And goes back to pictures");
+	}
+
 	private static void friends(ClientGameTestContext context, TestServerContext server) {
 		Friend[] friends = server.computeOnServer(s -> new Friend[] {new Friend(s, "Friend1"), new Friend(s, "Friend2")});
 		Friend one = friends[0], two = friends[1];
@@ -255,9 +296,10 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Fights");
 			one.click("Last one standing");
 			one.click("Every setting");
-			check(one.title().equals("Matchpoint: Goal") && one.shows("Go!"), "Every setting is one click further");
+			check(one.title().equals("Settings: Goal") && one.shows("Go!"), "Every setting is one click further");
 			for (String page : List.of("Goal", "Items", "Extras", "Players", "Rules", "World", "Display")) check(one.shows(page), "Friends have the " + page + " page");
 			check(!one.shows("Owner"), "Friends don't see the Owner page");
+			everySetting(one, friend(s, "Friend1"));
 			// The menu for friends who have the mod is the very same.
 			Matchpoint.game().onAction(friend(s, "Friend1"), "menu", "");
 			one.look();

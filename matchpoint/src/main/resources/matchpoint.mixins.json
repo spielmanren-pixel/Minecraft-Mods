@@ -15,6 +15,7 @@
 		"OldCombatMixin",
 		"PageMixin",
 		"ProjectileMixin",
+		"ShoulderAccess",
 		"SwingMixin",
 		"WatcherMixin"
 	],

@@ -105,7 +105,7 @@ final class LoadoutPage {
 				});
 			}
 			page.line(4, "light_blue");
-			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> menus.hub.game(p));
+			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> menus.hub.back(p));
 			if (all.size() > 1) {
 				String now = used ? s.loadout : "";
 				ItemStack own = Chest.picture("player_head", Chest.text("Everyone picks", now.equals(Settings.PLAYERS_CHOOSE) ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());

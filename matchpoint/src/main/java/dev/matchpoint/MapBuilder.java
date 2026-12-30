@@ -48,7 +48,7 @@ final class MapBuilder {
 	private int placed;
 
 	/** A finished map, in the order it's placed: one piece of the world after the other from the middle outwards, and each from the bottom up. */
-	private record Drawing(Sketch map, long[] keys, BlockState[] blocks) {
+	record Drawing(Sketch map, long[] keys, BlockState[] blocks) {
 	}
 
 	/** How far below the middle someone has left the map. Towers have floors under each other, so there it's further. */
@@ -58,11 +58,11 @@ final class MapBuilder {
 	}
 
 	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors) {
-		this(level, near, map, radius, players, floors, null);
+		this(level, near, map, radius, players, floors, null, null);
 	}
 
-	/** @param beds where everything is in Bed Wars, or null for any other map */
-	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors, BedPlan beds) {
+	/** @param beds where everything is in Bed Wars, or null for any other map, @param ahead what's drawn already, or null */
+	MapBuilder(ServerLevel level, BlockPos near, ArenaMap map, int radius, int players, int floors, BedPlan beds, Blueprints ahead) {
 		if (map == ArenaMap.MY_WORLD || map == ArenaMap.RANDOM || map == ArenaMap.VOTE) throw new IllegalArgumentException(map + " has nothing to build");
 		this.level = level;
 		this.map = map;
@@ -86,28 +86,33 @@ final class MapBuilder {
 			});
 			return;
 		}
-		if (map.special()) {
-			long seed = random.nextLong();
-			int[][] at = PartyMaps.starts(map.name(), players);
-			if (at != null) {
-				ownStarts = new ArrayList<>();
-				for (int[] spot : at) ownStarts.add(center.offset(spot[0], 0, spot[1]));
-			}
-			drawing = CompletableFuture.supplyAsync(() -> {
-				Sketch sketch = new Sketch(radius, players, startRadius, seed);
-				sketch.ownStarts = at;
-				PartyMaps.draw(map.name(), sketch, floors);
-				return inOrder(sketch);
-			}).whenComplete((done, e) -> {
-				if (e != null) Matchpoint.LOGGER.error("Drawing {} didn't work", map, e);
-			});
-			return;
+		int[][] at = map.special() ? PartyMaps.starts(map.name(), players) : null;
+		if (at != null) {
+			ownStarts = new ArrayList<>();
+			for (int[] spot : at) ownStarts.add(center.offset(spot[0], 0, spot[1]));
 		}
-		long seed = random.nextLong();
-		drawing = CompletableFuture.supplyAsync(() -> draw(map, radius, players, seed)).exceptionally(e -> {
+		Blueprints.Key key = new Blueprints.Key(map, radius, players, floors);
+		CompletableFuture<Drawing> before = ahead == null ? null : ahead.take(key);
+		drawing = before != null ? before : drawing(key);
+	}
+
+	/** Draws a map away from the game. */
+	static CompletableFuture<Drawing> drawing(Blueprints.Key key) {
+		ArenaMap map = key.map();
+		int radius = key.radius(), players = key.players();
+		long seed = RandomSource.create().nextLong();
+		if (map.special()) return CompletableFuture.supplyAsync(() -> {
+			Sketch sketch = new Sketch(radius, players, startRadius(map, radius), seed);
+			sketch.ownStarts = PartyMaps.starts(map.name(), players);
+			PartyMaps.draw(map.name(), sketch, key.floors());
+			return inOrder(sketch);
+		}).whenComplete((done, e) -> {
+			if (e != null) Matchpoint.LOGGER.error("Drawing {} didn't work", map, e);
+		});
+		return CompletableFuture.supplyAsync(() -> draw(map, radius, players, seed)).exceptionally(e -> {
 			// A plain floor still makes a round, and the log says what went wrong.
 			Matchpoint.LOGGER.error("Drawing {} didn't work", map, e);
-			Sketch plain = new Sketch(radius, players, startRadius, seed);
+			Sketch plain = new Sketch(radius, players, startRadius(map, radius), seed);
 			plain.ground(radius + 2, (x, z, d) -> 0, (x, y, z) -> "smooth_stone", (x, y, z) -> "stone");
 			plain.fence(plain.bottom);
 			plain.base();
@@ -115,7 +120,7 @@ final class MapBuilder {
 		});
 	}
 
-	static double startRadius(ArenaMap map, int radius) {
+		static double startRadius(ArenaMap map, int radius) {
 		// Maze starts sit in the middle of a corridor instead of inside a wall.
 		return map == ArenaMap.MAZE ? 8.5 + 5 * Math.round((radius * map.startDistance - 8.5) / 5) : radius * map.startDistance;
 	}

@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
@@ -23,10 +22,10 @@ final class Tour {
 	}
 
 	private static final List<Step> STEPS = List.of(
-		new Step("Pick a game", "Click one that sounds fun.", "ender_eye"),
-		new Step("Change it", "Click anything to change it.", "nether_star"),
-		new Step("Save it", "Next time it's one click away.", "writable_book"),
-		new Step("Press Go!", "Friends don't need the mod. Your world resets after the game.", "firework_rocket"));
+		new Step("Pick a game", "Click one that sounds fun.", Glyph.GAMEPAD_2),
+		new Step("Change it", "Click anything to change it.", Glyph.SLIDERS_HORIZONTAL),
+		new Step("Save it", "Next time it's one click away.", Glyph.BOOKMARK),
+		new Step("Press Go!", "Friends don't need the mod. Your world resets after the game.", Glyph.PLAY));
 
 	/** From 0 to 3, or -1 when nobody is being shown around. */
 	private static int step = -1;
@@ -36,7 +35,7 @@ final class Tour {
 	}
 
 	private static final List<Spark> SPARKS = new ArrayList<>();
-	private static final int[] COLORS = {Look.GOLD, Look.GOOD, Look.PINK, Look.ACCENT, 0xFFFFFFFF};
+	private static final int[] COLORS = {Look.GOLD, Look.GOOD, Look.PINK, Look.accent(), 0xFFFFFFFF};
 	private static final Random RANDOM = new Random();
 
 	private Tour() {
@@ -87,11 +86,14 @@ final class Tour {
 
 	/** Lies over the whole panel, but only what isn't lit up can't be clicked. It has to be the last thing on the screen. */
 	static final class Veil extends AbstractWidget {
-		private static final int CARD = 232, HIGH = 58;
+		private static final int CARD = 250, HIGH = 64;
 		/** What's lit up, as left, top, right and bottom. Null while that isn't on the page. */
 		private final Supplier<int[]> lit;
 		private final Runnable skip;
 		private int cardX, cardY;
+		/** The light and the card glide from one thing to the next. */
+		private static final Motion.Glide LEFT = new Motion.Glide(0.22), TOP = new Motion.Glide(0.22), RIGHT = new Motion.Glide(0.22), BOTTOM = new Motion.Glide(0.22), X = new Motion.Glide(0.24), Y = new Motion.Glide(0.24);
+		private static double seen = -10;
 
 		Veil(int width, int height, Supplier<int[]> lit, Runnable skip) {
 			super(0, 0, width, height, Component.literal("The tutorial is on"));
@@ -106,14 +108,14 @@ final class Tour {
 		}
 
 		private boolean onSkip(double x, double y) {
-			return x >= cardX + CARD - 32 && x < cardX + CARD && y >= cardY && y < cardY + 15;
+			return x >= cardX + CARD - 42 && x < cardX + CARD && y >= cardY && y < cardY + 20;
 		}
 
 		/** Whether a click there goes no further. */
 		boolean takes(double x, double y) {
 			if (step < 0) return false;
 			if (onSkip(x, y)) {
-				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
+				Sounds.click();
 				skip.run();
 				return true;
 			}
@@ -126,8 +128,8 @@ final class Tour {
 
 		private void place(int[] on) {
 			cardX = Math.clamp((on[0] + on[2] - CARD) / 2, 6, Math.max(6, width - CARD - 6));
-			if (on[1] - HIGH - 8 >= 2) cardY = on[1] - HIGH - 8;
-			else if (on[3] + 8 + HIGH <= height - 2) cardY = on[3] + 8;
+			if (on[1] - HIGH - 12 >= 4) cardY = on[1] - HIGH - 12;
+			else if (on[3] + 12 + HIGH <= height - 4) cardY = on[3] + 12;
 			else cardY = height - HIGH - 6;
 		}
 
@@ -139,36 +141,56 @@ final class Tour {
 			SPARKS.removeIf(s -> now - s.born > 900);
 			for (Spark s : SPARKS) {
 				float t = (now - s.born) / 1000f;
-				int x = Math.round(s.x + s.dx * t), y = Math.round(s.y + s.dy * t + 210 * t * t);
-				g.fill(x, y, x + 3, y + 3, Look.fade(s.color, Math.round(255 * (1 - t / 0.9f))));
+				Draw.circle(g, s.x + s.dx * t, s.y + s.dy * t + 210 * t * t, 1.8f * (1 - t * 0.6f), Look.fade(s.color, 1 - t / 0.9f));
 			}
 		}
 
 		private void paint(GuiGraphicsExtractor g, int[] on, long now) {
-			float in = Math.clamp((now - since) / 220f, 0, 1), out = 1 - (1 - in) * (1 - in);
-			int dark = Math.round(0xB4 * out) << 24;
-			g.fill(0, 0, width, on[1], dark);
-			g.fill(0, on[3], width, height, dark);
-			g.fill(0, on[1], on[0], on[3], dark);
-			g.fill(on[2], on[1], width, on[3], dark);
-			// It breathes, and wobbles when someone clicks next to it.
-			float breath = (float) (Math.sin(now / 260.0) + 1) / 2, wobble = Math.max(0, 1 - (now - bumped) / 350f);
-			int grow = 2 + Math.round(breath * 2 + wobble * 5);
-			int edge = Look.mix(Look.ACCENT, 0xFFFFFFFF, wobble > 0 ? wobble : breath * 0.4f);
-			for (int i = 0; i < 2; i++) g.outline(on[0] - grow + i, on[1] - grow + i, on[2] - on[0] + (grow - i) * 2, on[3] - on[1] + (grow - i) * 2, edge);
-
+			// The first time it's just there. After that it glides.
+			boolean fresh = Motion.now() - seen > 0.6;
+			seen = Motion.now();
+			if (fresh) {
+				LEFT.jump(on[0] - 60);
+				TOP.jump(on[1] - 60);
+				RIGHT.jump(on[2] + 60);
+				BOTTOM.jump(on[3] + 60);
+			}
 			place(on);
+			if (fresh) {
+				X.jump(cardX);
+				Y.jump(cardY + 14);
+			}
+			// It breathes, and wobbles when someone clicks next to it.
+			float breath = Motion.wave(1.6), wobble = Math.max(0, 1 - (now - bumped) / 350f), grow = 3 + breath * 1.5f + wobble * 5, in = Motion.out((now - since) / 260f);
+			float x0 = LEFT.to(on[0]) - grow, y0 = TOP.to(on[1]) - grow, x1 = RIGHT.to(on[2]) + grow, y1 = BOTTOM.to(on[3]) + grow;
+			int dark = 0xC805070C, edge = Look.mix(Look.accent(), 0xFFFFFFFF, wobble > 0 ? wobble : breath * 0.4f);
+			Draw.rect(g, 0, 0, width, y0, dark);
+			Draw.rect(g, 0, y1, width, height - y1, dark);
+			Draw.rect(g, 0, y0, x0, y1 - y0, dark);
+			Draw.rect(g, x1, y0, width - x1, y1 - y0, dark);
+			Draw.cut(g, x0, y0, x1 - x0, y1 - y0, 7, dark, Draw.ALL);
+			Draw.ring(g, x0, y0, x1 - x0, y1 - y0, 7, 3, edge);
+
 			Step s = STEPS.get(step);
-			int x = cardX, y = cardY + Math.round((1 - out) * 10);
-			g.fill(x + 3, y + 3, x + CARD + 3, y + HIGH + 3, 0x70000000);
-			Look.box(g, x, y, CARD, HIGH, 0xFF17303A, Look.ACCENT);
-			Look.item(g, Look.picture(s.icon), x + 8, y + 9 - Math.round(breath * 3), 2);
-			Look.big(g, s.title, x + 47, y + 9, Look.font().width(s.title) > 118 ? 1 : 1.25f, Look.TEXT);
-			List<FormattedCharSequence> lines = Look.font().split(Component.literal(s.line), CARD - 56);
-			for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(Look.font(), lines.get(i), x + 47, y + 24 + i * 10, 0xFFB9D8E2, false);
-			for (int i = 0; i < STEPS.size(); i++) g.fill(x + 8 + i * 9, y + HIGH - 8, x + 14 + i * 9, y + HIGH - 5, i < step ? Look.GOOD : i == step ? Look.ACCENT : 0xFF35525D);
-			boolean over = onSkip(g.mouseX(), g.mouseY());
-			g.text(Look.font(), "Skip", x + CARD - 27, y + 5, over ? Look.TEXT : 0xFF6F909C, false);
+			float x = X.to(cardX), y = Y.to(cardY), whole = Draw.alpha;
+			Draw.shadow(g, x, y + 4, CARD, HIGH, 18, 0xC0000000);
+			Draw.round(g, x, y, CARD, HIGH, 10, Look.mix(Look.CARD_OVER, Look.accent(), 0.14f));
+			Draw.ring(g, x, y, CARD, HIGH, 10, Look.fade(Look.accent(), 0.7f));
+			Draw.round(g, x + 10, y + 10, 36, 36, 10, Look.accent());
+			Type.HEAD.icon(g, s.icon, x + 28, y + 28 - breath * 1.5f, 0xFF0B1420);
+			Draw.alpha = whole * in;
+			Type.TITLE.at(g, s.title, x + 56 + (1 - in) * 8, y + 21, Look.TEXT);
+			List<FormattedCharSequence> lines = Type.BODY.lines(s.line, CARD - 68);
+			for (int i = 0; i < Math.min(2, lines.size()); i++) Type.BODY.at(g, lines.get(i), x + 56 + (1 - in) * 8, y + 34 + i * 11, 0xFFC4D0E0);
+			Draw.alpha = whole;
+			// How far along it is.
+			float dot = x + 56;
+			for (int i = 0; i < STEPS.size(); i++) {
+				float wide = i == step ? 14 : 5;
+				Draw.round(g, dot, y + HIGH - 9, wide, 3, 1.5f, i < step ? Look.GOOD : i == step ? Look.accent() : 0xFF46536A);
+				dot += wide + 3;
+			}
+			Type.SMALL.at(g, "Skip", x + CARD - 28, y + 15, onSkip(g.mouseX(), g.mouseY()) ? Look.TEXT : Look.QUIET);
 		}
 
 		@Override

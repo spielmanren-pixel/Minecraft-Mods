@@ -89,6 +89,24 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 		};
 	}
 
+	/** Its own color, for its picture, its lights and everything around it. */
+	public static int tint(Goal goal) {
+		return 0xFF000000 | switch (goal) {
+			case LAST_STANDING, DODGEBALL, ANVILS -> 0xFF7A66;
+			case MOST_KILLS, BEDWARS, MYSTERY -> 0xFF5D73;
+			case ARMS_RACE, HOT_POTATO, RISING -> 0xFF9F45;
+			case ONE_SHOT, HILL, KINGS, CRUMBLE, SIMON -> 0xFFC857;
+			case SUMO, SOCCER, INFECTION, SIEGE -> 0xA8E05F;
+			case GEMS, DISGUISE -> 0x4FD68B;
+			case ZONES, BUILD, GLASS -> 0x35D6C4;
+			case SKYWARS, SPLEEF, BOATS, FREEZE -> 0x4CC2FF;
+			case FLAG, BRIDGE -> 0x7AA2FF;
+			case JUGGERNAUT, SMASH, BOSS -> 0xA98BFF;
+			case ASSASSINS, PAINT, RANDOM -> 0xE383FF;
+			case COLORS, LASER -> 0xFF7EB6;
+		};
+	}
+
 	public static Mode of(Goal goal) {
 		for (Mode mode : ALL) if (mode.goal == goal) return mode;
 		throw new IllegalStateException("Nothing about " + goal);

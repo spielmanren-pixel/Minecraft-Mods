@@ -167,7 +167,7 @@ final class Zones extends Play {
 		}
 		Zone next = zones.stream().filter(z -> !c.side().equals(z.owner)).min(Comparator.comparingDouble(z -> p.distanceToSqr(Vec3.atCenterOf(z.at)))).orElse(null);
 		game.steady(p, Component.literal("You own " + mine + " of 3").withStyle(mine > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY)
-			.append(Component.literal(next == null ? "  -  keep them!" : "  -  " + next.name + " is " + Math.round(Math.sqrt(p.distanceToSqr(Vec3.atCenterOf(next.at)))) + " blocks " + Game.direction(p.position(), Vec3.atCenterOf(next.at))).withStyle(ChatFormatting.AQUA)));
+			.append(Component.literal(next == null ? ", keep them!" : ", " + next.name + " is " + Math.round(Math.sqrt(p.distanceToSqr(Vec3.atCenterOf(next.at)))) + " blocks " + Game.direction(p.position(), Vec3.atCenterOf(next.at))).withStyle(ChatFormatting.AQUA)));
 	}
 
 	@Override

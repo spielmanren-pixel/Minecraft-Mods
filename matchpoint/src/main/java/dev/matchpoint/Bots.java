@@ -32,7 +32,7 @@ import net.minecraft.world.level.GameType;
 public final class Bots {
 	/** Always in this order, so the same ones come back and people get to know them. */
 	static final List<String> NAMES = List.of("Nugget", "Waffles", "Pickle", "Gizmo", "Noodle", "Turbo", "Muffin", "Rusty", "Pixel", "Zappy", "Tofu", "Widget", "Biscuit", "Sprocket", "Mango", "Bonkers", "Dumpling", "Rocket", "Pancake", "Clanky");
-	static final int MOST = NAMES.size();
+	public static final int MOST = NAMES.size();
 	private static final List<String> WINS = List.of("gg", "gg everyone", "that was close", "I'm on fire", "beep boop, I win", "again?"), LOSES = List.of("gg", "gg wp", "next one's mine", "I was so close", "good game", "my batteries were low"),
 		DIES = List.of("ouch", "nooo", "how?", "nice one", "I'll be back", "didn't see that coming", "worth it", "lag. definitely lag"), KILLS = List.of("got you!", "sorry not sorry", "too easy", "boop", "next!", "nothing personal");
 

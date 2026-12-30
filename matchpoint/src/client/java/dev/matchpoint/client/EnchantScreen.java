@@ -3,7 +3,6 @@ package dev.matchpoint.client;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -40,7 +39,7 @@ final class EnchantScreen extends Sheet {
 
 	@Override
 	int most() {
-		return 520;
+		return 560;
 	}
 
 	@Override
@@ -58,11 +57,10 @@ final class EnchantScreen extends Sheet {
 	}
 
 	@Override
-	void build() {
-		int columns = Math.clamp(room / 124, 2, 4), each = (room - 4 * (columns - 1)) / columns;
-		EditBox name = addRenderableWidget(new EditBox(font, left, top, room - each - 4, 20, Component.literal("Its name")));
+	void fill() {
+		int columns = Math.clamp(room / 130, 2, 4), each = (room - 4 * (columns - 1)) / columns;
+		Field name = addRenderableWidget(new Field(left, top, room - each - 4, 20, "Its name", "Give it a name", Glyph.PENCIL));
 		name.setMaxLength(40);
-		name.setHint(Component.literal("Give it a name").withStyle(EditBox.SEARCH_HINT_STYLE));
 		name.setValue(stack.has(DataComponents.CUSTOM_NAME) ? stack.get(DataComponents.CUSTOM_NAME).getString() : "");
 		name.setResponder(text -> {
 			if (text.isBlank()) stack.remove(DataComponents.CUSTOM_NAME);
@@ -90,15 +88,15 @@ final class EnchantScreen extends Sheet {
 				rebuildWidgets();
 			}))));
 			slider.setPosition(left + i % columns * (each + 4), top + 24 + i / columns * (Cell.HEIGHT + 3));
-			slider.setTooltip(MatchpointScreen.tooltip("Normal limit: " + what.value().getMaxLevel()));
+			slider.tip("Normal limit: " + what.value().getMaxLevel());
 		}
-		bar("Done", 0, 72, null, b -> onClose());
-		bar("All of them", 1, 72, "Sets every enchantment to its normal limit", b -> {
+		bar("Done", 0, 80, null, b -> onClose());
+		bar("All of them", 1, 80, "Sets every enchantment to its normal limit", b -> {
 			for (Holder.Reference<Enchantment> what : all) if (what.unwrapKey().map(key -> !GearScreen.NEVER.contains(key)).orElse(true)) EnchantmentHelper.updateEnchantments(stack, now -> now.set(what, what.value().getMaxLevel()));
 			keep();
 			rebuildWidgets();
 		});
-		bar("None", 2, 72, null, b -> {
+		bar("None", 2, 80, null, b -> {
 			for (Holder.Reference<Enchantment> what : all) EnchantmentHelper.updateEnchantments(stack, now -> now.set(what, 0));
 			keep();
 			rebuildWidgets();

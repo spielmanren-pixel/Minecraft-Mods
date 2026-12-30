@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -77,6 +78,7 @@ public class MatchpointClient implements ClientModInitializer {
 			friendView = null;
 			friendSent = null;
 			ReplayHud.info = null;
+			Display.forget();
 		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		KeyMappingHelper.registerKeyMapping(YOU);
@@ -84,6 +86,7 @@ public class MatchpointClient implements ClientModInitializer {
 		KeyMappingHelper.registerKeyMapping(READY);
 		KeyMappingHelper.registerKeyMapping(PING);
 		KeyMappingHelper.registerKeyMapping(CLIP);
+		Display.register();
 		ReplayHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (OPEN.consumeClick()) {
@@ -276,14 +279,23 @@ public class MatchpointClient implements ClientModInitializer {
 	private static void addButton(Minecraft client, PauseScreen screen) {
 		List<AbstractWidget> widgets = Screens.getWidgets(screen);
 		AbstractWidget options = widgets.stream().filter(w -> w.getMessage().equals(OPTIONS)).findFirst().orElse(null);
-		SpriteIconButton button = SpriteIconButton.builder(Component.literal("Matchpoint"), b -> {
+		Runnable opens = () -> {
 			if (state.allowed && !state.replaying || friendMode()) {
 				client.gui.setScreen(new MatchpointScreen(screen));
 				return;
 			}
 			client.gui.setScreen(null);
 			send(state.allowed && state.replaying ? "replay" : state.allowed || state.menu ? "menu" : "me", "");
-		}, true)
+		};
+		// Next to the game's own buttons, at the top of them, when there's room for a real one.
+		int left = widgets.stream().filter(w -> w instanceof AbstractButton).mapToInt(AbstractWidget::getX).min().orElse(0), top = widgets.stream().filter(w -> w instanceof AbstractButton).mapToInt(AbstractWidget::getY).min().orElse(0), room = left - 16;
+		if (room >= PauseCard.LEAST) {
+			PauseCard card = new PauseCard(Math.min(room, PauseCard.MOST), opens);
+			card.setPosition(left - 8 - card.getWidth(), top);
+			widgets.add(card);
+			return;
+		}
+		SpriteIconButton button = SpriteIconButton.builder(Component.literal("Matchpoint"), b -> opens.run(), true)
 			.width(20).sprite(Matchpoint.id("icon"), 16, 16).build();
 		button.setTooltip(Tooltip.create(Component.literal("Matchpoint")));
 		if (options != null) button.setPosition(options.getX() - 24, options.getY());

@@ -6,9 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -62,7 +60,7 @@ final class Hud {
 		Screen s = screen(p);
 		s.momentUntil = server.getTickCount() + MOMENT;
 		s.last = null;
-		p.sendOverlayMessage(text);
+		p.sendOverlayMessage(Mark.on(text, Mark.MOMENT));
 	}
 
 	/** Something that goes on, like the ring or the tracker. Whoever sets it renews it at least every two seconds. */
@@ -109,7 +107,7 @@ final class Hud {
 			if (text.equals(s.last) && now - s.sentAt < AGAIN) continue;
 			s.last = text;
 			s.sentAt = now;
-			p.sendOverlayMessage(text);
+			p.sendOverlayMessage(Mark.on(text, Mark.PLAIN));
 		}
 	}
 
@@ -122,8 +120,7 @@ final class Hud {
 		}
 		if (parts.isEmpty()) return null;
 		if (parts.size() == 1) return parts.getFirst();
-		MutableComponent both = Component.empty().append(parts.get(0));
-		return both.append(Component.literal("   |   ").withStyle(ChatFormatting.DARK_GRAY)).append(parts.get(1));
+		return Mark.both(parts.get(0), parts.get(1));
 	}
 
 	/** What someone's line says now, for the tests. */

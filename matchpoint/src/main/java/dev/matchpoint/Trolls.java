@@ -581,9 +581,7 @@ public final class Trolls {
 	}
 
 	private static void title(ServerPlayer player, String big, net.minecraft.ChatFormatting color, String small, int stay) {
-		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0, stay, 10));
-		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(net.minecraft.network.chat.Component.literal(small).withStyle(net.minecraft.ChatFormatting.GRAY)));
-		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(net.minecraft.network.chat.Component.literal(big).withStyle(color, net.minecraft.ChatFormatting.BOLD)));
+		Mark.title(player, net.minecraft.network.chat.Component.literal(big).withStyle(color, net.minecraft.ChatFormatting.BOLD), net.minecraft.network.chat.Component.literal(small).withStyle(net.minecraft.ChatFormatting.GRAY), 0, stay);
 	}
 
 	/** Only blocks that are still what the prank put there go away, so nothing someone built is lost. */

@@ -218,9 +218,9 @@ public class FiveTest implements FabricClientGameTest {
 			// What's new, and everywhere it brings you.
 			for (String item : Peek.news()) {
 				s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp news");
-				check(one.look().title().equals("New in 5.0"), "What's new has a page: " + one.title());
+				check(one.look().title().equals("What's new"), "What's new has a page: " + one.title());
 				one.click(item);
-				check(!one.title().equals("New in 5.0"), item + " goes somewhere");
+				check(!one.title().equals("What's new"), item + " goes somewhere");
 			}
 		});
 		context.runOnClient(c -> c.gui.setScreen(new dev.matchpoint.client.MatchpointScreen(null)));

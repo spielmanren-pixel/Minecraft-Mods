@@ -5,17 +5,19 @@ import dev.matchpoint.Presets;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 /** A game or a preset to click. */
 final class Tile extends Piece {
-	static final int HEIGHT = 36;
+	static final int HEIGHT = 40;
 
 	private final ItemStack icon;
-	private final String line;
+	private final List<FormattedCharSequence> lines;
 	private final boolean now;
 	private final int tone;
 	private final Runnable onPress, onMore;
+	private final Motion.Glide lit = new Motion.Glide(0.2);
 	/** A small word in the corner, or null. */
 	private String corner;
 	private int cornerColor;
@@ -24,17 +26,26 @@ final class Tile extends Piece {
 	Tile(int width, String label, String line, String icon, int tone, boolean now, Runnable onPress, Runnable onMore) {
 		super(width, HEIGHT, Component.literal(label));
 		this.icon = Look.picture(icon);
-		this.line = line;
+		List<FormattedCharSequence> all = Type.SMALL.lines(line == null ? "" : line, width - 46);
+		lines = all.size() <= 2 ? all : List.of(all.getFirst(), Type.sharp(Component.literal(Type.SMALL.cut(rest(line, width - 46), width - 48))));
 		this.tone = tone;
 		this.now = now;
 		this.onPress = onPress;
 		this.onMore = onMore;
 	}
 
+	/** What's left of a line after what fits on the first one. */
+	private static String rest(String line, float room) {
+		String first = Type.SMALL.font.plainSubstrByWidth(line, (int) room);
+		int space = first.lastIndexOf(' ');
+		return line.substring(space > 0 ? space + 1 : first.length());
+	}
+
 	static Tile of(Mode mode, int width, boolean now, List<String> wanted, Runnable onPress) {
-		Tile tile = new Tile(width, mode.label(), mode.line(), mode.icon(), 0, now, onPress, null);
-		if (wanted != null && !wanted.isEmpty()) tile.corner("\u2665 " + wanted.size(), Look.PINK);
-		return wanted != null && !wanted.isEmpty() ? tile.tip(String.join(", ", wanted) + (wanted.size() == 1 ? " wants this" : " want this")) : tile.tip(tile.cutOff() ? mode.line() : null);
+		Tile tile = new Tile(width, mode.label(), mode.line(), mode.icon(), Mode.tint(mode.goal()), now, onPress, null);
+		if (wanted == null || wanted.isEmpty()) return tile;
+		tile.corner(Glyph.HEART + " " + wanted.size(), Look.PINK);
+		return tile.tip(String.join(", ", wanted) + (wanted.size() == 1 ? " wants this" : " want this"));
 	}
 
 	static Tile of(Presets.Shown preset, int width, boolean now, boolean changed, Runnable onPress, Runnable onMore) {
@@ -45,12 +56,7 @@ final class Tile extends Piece {
 
 	/** One of the last few games. */
 	static Tile lately(Presets.Shown game, int width, Runnable onPress) {
-		return new Tile(width, game.name, game.line, game.icon, 0, false, onPress, null);
-	}
-
-	/** The line under the name doesn't fit. */
-	private boolean cutOff() {
-		return Look.font().width(line) > width - 42;
+		return new Tile(width, game.name, game.line, game.icon, Look.SKY, false, onPress, null);
 	}
 
 	private void corner(String word, int color) {
@@ -70,16 +76,32 @@ final class Tile extends Piece {
 	}
 
 	@Override
+	float round() {
+		return 6;
+	}
+
+	@Override
 	void paint(GuiGraphicsExtractor g, float over) {
-		int own = now ? Look.GOOD : tone;
-		int fill = own == 0 ? Look.CARD : Look.mix(Look.CARD, own, 0.16f);
-		Look.box(g, getX(), getY(), width, height, active ? Look.mix(fill, Look.CARD_OVER, over * 0.8f) : Look.fade(fill, 0x90), own == 0 ? Look.mix(Look.EDGE, Look.EDGE_OVER, over) : Look.mix(Look.mix(Look.CARD, own, 0.55f), own, over));
-		// The picture grows a little under the mouse.
-		float size = 1.5f + over * 0.18f;
-		Look.item(g, icon, getX() + 6 - Math.round(over * 1.4f), getY() + 6 - Math.round(over * 1.4f), size);
-		int x = getX() + 36, room = getRight() - x - 6;
-		Look.text(g, getMessage(), x, getY() + 9, room - (corner == null ? 0 : Look.font().width(corner) + 4), own != 0 ? Look.mix(own, 0xFFFFFFFF, 0.35f) : Look.TEXT);
-		Look.text(g, line, x, getY() + 20, room, Look.QUIET);
-		if (corner != null) g.text(Look.font(), corner, getRight() - 5 - Look.font().width(corner), getY() + 4, cornerColor, false);
+		int x = getX(), y = getY();
+		float on = lit.to(now ? 1 : 0), most = Math.max(on, over);
+		if (!active) Draw.round(g, x, y, width, height, 6, Look.fade(Look.CARD, 0x80));
+		else Draw.round(g, x, y, width, height, 6, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, tone, 0.22f), on));
+		// Its own color comes up from the picture under the mouse.
+		if (most > 0 && active) {
+			Draw.only(g, x + 1, y + 1, width - 2, height - 2);
+			Draw.glow(g, x + 20, y + 20, 58, 34, Look.fade(tone, 0.26f * most));
+			g.disableScissor();
+			Draw.ring(g, x, y, width, height, 6, Look.fade(tone, 0.75f * most));
+		}
+		Draw.round(g, x + 7, y + 7, 26, 26, 7, Look.mix(Look.DEEP, Look.mix(Look.DEEP, tone, 0.30f), most));
+		float up = over * 1.5f, size = 1 + 0.12f * over;
+		Look.item(g, icon, x + 12 - 8 * (size - 1), y + 12 - 8 * (size - 1) - up, size);
+		float at = x + 40, room = width - 46 - (corner == null ? now ? 12 : 0 : Type.SMALL.width(corner) + 5);
+		boolean two = lines.size() > 1;
+		Type name = Type.STRONG.fit(getMessage(), room);
+		name.at(g, name.cut(getMessage(), room), at, y + (two ? 12.5f : 18), active ? Look.mix(Look.TEXT, Look.mix(tone, 0xFFFFFFFF, 0.55f), on) : Look.QUIET);
+		for (int i = 0; i < Math.min(2, lines.size()); i++) Type.SMALL.at(g, lines.get(i), at, y + (two ? 23 : 29) + i * 9.5f, active ? Look.mix(Look.QUIET, 0xFFC4CEDD, over) : Look.FAINT);
+		if (corner != null) Type.SMALL.at(g, corner, getRight() - 7 - Type.SMALL.width(corner), y + 12.5f, cornerColor);
+		else if (on > 0) Type.STRONG.icon(g, Glyph.CHECK, getRight() - 12, y + 10, Look.fade(tone, on));
 	}
 }

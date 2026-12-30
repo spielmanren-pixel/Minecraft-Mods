@@ -71,6 +71,6 @@ final class BracketPage {
 	}
 
 	private static ItemStack head(Game game, Bracket.Side side) {
-		return game.menus.you.head(game.server.getPlayerList().getPlayer(side.who.getFirst()));
+		return YouPage.face(game.server.getPlayerList().getPlayer(side.who.getFirst()));
 	}
 }

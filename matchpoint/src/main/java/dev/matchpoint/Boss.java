@@ -404,7 +404,7 @@ final class Boss extends Play {
 	@Override
 	String barText() {
 		if (boss == null) return "Get ready";
-		return kind.name + "  -  " + Math.round(100 * Math.max(0, boss.getHealth()) / boss.getMaxHealth()) + "%" + (guards.isEmpty() ? "" : "  -  " + guards.size() + (guards.size() == 1 ? " guard" : " guards"));
+		return kind.name + " " + Math.round(100 * Math.max(0, boss.getHealth()) / boss.getMaxHealth()) + "%" + (guards.isEmpty() ? "" : ", " + guards.size() + (guards.size() == 1 ? " guard" : " guards"));
 	}
 
 	@Override

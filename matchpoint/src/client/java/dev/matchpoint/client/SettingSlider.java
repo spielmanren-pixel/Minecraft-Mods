@@ -99,15 +99,22 @@ final class SettingSlider extends Cell {
 		return true;
 	}
 
+	private final Motion.Glide full = Motion.kept(label + " full", 0.1), grown = new Motion.Glide(0.12, 0);
+
 	@Override
 	void paint(GuiGraphicsExtractor g, float over) {
 		frame(g, dragging ? 1 : over);
-		int x = left(), right = getRight() - 7;
-		Look.text(g, label, x, getY() + 4, right - x, active ? Look.QUIET : Look.FAINT);
-		Look.text(g, value(), x, getY() + 13, right - x, !active ? Look.QUIET : changed ? Look.ACCENT : Look.TEXT);
-		int y = getY() + height - 5, at = stops.size() < 2 ? 0 : Math.round((right - x) * (float) nearest() / (stops.size() - 1));
-		g.fill(x, y, right, y + 2, 0xFF36435B);
-		g.fill(x, y, x + at, y + 2, active ? Look.ACCENT : 0xFF5B7288);
-		if (active) g.fill(x + at - 1, y - 1 - Math.round(over), x + at + 1, y + 3, Look.TEXT);
+		float x = left(), right = getRight() - 9, y = getY() + height - 6.5f;
+		String value = value();
+		float wide = Math.min(Type.STRONG.width(value), (right - x) * 0.7f);
+		Type.STRONG.right(g, value, right, getY() + 11, wide + 1, shade());
+		Type.SMALL.at(g, Type.SMALL.cut(label, right - x - wide - 5), x, getY() + 14, active ? Look.QUIET : Look.FAINT);
+		float at = full.to(stops.size() < 2 ? 0 : nearest() / (float) (stops.size() - 1)), knob = grown.to(dragging ? 1 : over * 0.7f);
+		Draw.round(g, x, y - 1, right - x, 2, 1, 0xFF344056);
+		Draw.round(g, x, y - 1, Math.max(2, (right - x) * at), 2, 1, active ? Look.accent() : 0xFF56637B);
+		if (!active) return;
+		float r = 2.6f + 1.3f * knob, kx = x + (right - x) * at;
+		if (knob > 0) Draw.circle(g, kx, y, r + 2.5f * knob, Look.fade(Look.accent(), 0.25f * knob));
+		Draw.circle(g, kx, y, r, 0xFFFFFFFF);
 	}
 }

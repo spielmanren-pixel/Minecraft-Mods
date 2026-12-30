@@ -25,7 +25,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
-import net.minecraft.client.gui.components.PopupScreen;
 import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -43,10 +42,11 @@ import net.minecraft.world.item.ItemStack;
  * The panel behind the pause menu button. The first page has your own presets and every kind of game, the second what
  * matters most about the one you picked, and the pages under those have every single setting there is.
  */
-public class MatchpointScreen extends Screen {
-	private static final int GAP = 4;
+public class MatchpointScreen extends Stage {
+	static final int GAP = 5;
+	/** The bar at the bottom, in a window that's too narrow for the card on the right. */
 	private static final int FOOTER = 32;
-	private static final int HEADER = 34;
+	private static final int HEADER = 46;
 	static final int HOME = 0, GAME = 1, STATS = 2, FIRST = 3;
 	/** The number of the Owner page, counted like {@link Options#PAGES}. */
 	static final int OWNER_TAB = Options.page("Owner");
@@ -58,7 +58,6 @@ public class MatchpointScreen extends Screen {
 	/** The same for the owner's own gear. */
 	private static final int QUICK_GEAR = 4;
 
-	private final Screen parent;
 	/** Kept between openings, so the panel opens where you left it. */
 	private static int at;
 	/** Which group of games the first page shows. */
@@ -81,15 +80,20 @@ public class MatchpointScreen extends Screen {
 	private Flat go;
 	private Flat middle;
 	private Flat reset;
+	private Flat back;
+	/** For the bots, on the card on the right. */
+	private Flat more, fewer;
+	private Poster poster;
 	private Still.Words status;
 	private Page page;
 
 	/** Where everything is. The window grows with the screen, up to a point. */
-	private int x0, y0, wide, high, side, columns, column;
+	private int x0, y0, wide, high, side, card, columns, column;
+	/** Which page was seen before this one, so the new one comes from the right side. */
+	private int came = -1;
 
 	public MatchpointScreen(Screen parent) {
-		super(Component.literal("Matchpoint"));
-		this.parent = parent;
+		super(parent, Component.literal("Matchpoint"));
 	}
 
 	private static Settings s() {
@@ -110,7 +114,7 @@ public class MatchpointScreen extends Screen {
 	}
 
 	@Override
-	protected void init() {
+	void build() {
 		MatchpointClient.send("state", "");
 		if (at == STATS) StatsTab.ask();
 		visible = Options.visible(s());
@@ -123,16 +127,17 @@ public class MatchpointScreen extends Screen {
 		at = Math.clamp(at, 0, pages() - 1);
 		lit.clear();
 		keep = null;
+		Look.tint(Mode.tint(s().goal));
 
-		wide = Math.min(width - 12, 860);
-		high = Math.min(height - 12, 500);
+		wide = Math.min(width - 16, 780);
+		high = Math.min(height - 14, 440);
 		x0 = (width - wide) / 2;
 		y0 = (height - high) / 2;
-		side = wide >= 400 ? 88 : 26;
-		int room = wide - side - 24;
-		columns = Math.clamp(room / 178, 2, 4);
-		column = (room - 8 - GAP * (columns - 1)) / columns;
-		addRenderableWidget(new Look.Window(x0, y0, wide, high, side, FOOTER));
+		side = wide >= 480 ? 92 : 30;
+		card = wide >= 540 ? Math.clamp(wide * 3 / 10, 160, 216) : 0;
+		int room = wide - side - 28 - (card == 0 ? 0 : card + 4);
+		columns = Math.clamp(room / 142, 1, 3);
+		column = (room - 6 - GAP * (columns - 1)) / columns;
 
 		addPages();
 		addHeader();
@@ -145,7 +150,9 @@ public class MatchpointScreen extends Screen {
 		page.show();
 		addFooter();
 		// It opens scrolled to where you left it, too.
-		if (scrolledTo.containsKey(at)) page.scroll.setScrollAmount(scrolledTo.get(at));
+		page.scroll.jump(scrolledTo.getOrDefault(at, 0.0));
+		if (came != at) page.scroll.come(came > at ? -1 : 1);
+		came = at;
 		if (Tour.step() != brought) {
 			brought = Tour.step();
 			bringLit();
@@ -155,6 +162,27 @@ public class MatchpointScreen extends Screen {
 			Tour.stop();
 			refresh();
 		}));
+	}
+
+	@Override
+	void ground(GuiGraphicsExtractor g) {
+		placeFooter();
+		Look.window(g, x0, y0, wide, high);
+		Draw.round(g, x0 + 1, y0 + 1, side, high - 2, 8, Look.SIDE, Draw.LEFT);
+		// A bit of the game's light falls in from the top.
+		Draw.only(g, x0 + side + 1, y0 + 1, wide - side - 2, high - 2);
+		float wander = Motion.wave(17) - 0.5f;
+		Draw.glow(g, x0 + side + (wide - side) * (0.35f + 0.2f * wander), y0 - 10, wide * 0.42f, 96, Look.fade(Look.accent(), 0.10f));
+		g.disableScissor();
+		// The name, with a light next to it that's on while a game is.
+		Phase phase = MatchpointClient.state.phase;
+		boolean on = phase != Phase.IDLE;
+		float beat = on ? Motion.wave(1.4) : 0;
+		float dx = x0 + (side > 40 ? 14 : side / 2f), dy = y0 + 17;
+		if (on) Draw.circle(g, dx, dy, 3 + 3 * beat, Look.fade(Look.accent(), 0.35f * (1 - beat)));
+		Draw.circle(g, dx, dy, 3, on ? Look.accent() : 0xFF46546E);
+		if (side > 40) Type.STRONG.left(g, Component.literal("Matchpoint"), dx + 9, dy, side - 24, Look.TEXT);
+		if (card == 0) Draw.rect(g, x0 + side + 1, y0 + high - FOOTER, wide - side - 2, 0.5f, Look.EDGE);
 	}
 
 	/** Shows someone around again, from the first page. */
@@ -201,27 +229,27 @@ public class MatchpointScreen extends Screen {
 		// Only what's in view, and with room for the card over it.
 		if (Tour.step() < 3) {
 			at[1] = Math.max(at[1], page.scroll.getY());
-			at[3] = Math.min(at[3], y0 + high - FOOTER);
-			if (at[3] - at[1] < 6) at[1] = at[3] = Math.clamp(at[1], page.scroll.getY(), y0 + high - FOOTER);
+			at[3] = Math.min(at[3], page.scroll.getBottom());
+			if (at[3] - at[1] < 6) at[1] = at[3] = Math.clamp(at[1], page.scroll.getY(), page.scroll.getBottom());
 		}
 		return at;
 	}
 
+	private static final List<String> PAGE_ICONS = List.of(Glyph.TARGET, Glyph.BACKPACK, Glyph.SPARKLES, Glyph.USERS, Glyph.SWORDS, Glyph.GLOBE, Glyph.EYE, Glyph.CROWN);
+
 	/** The strip on the left. */
 	private void addPages() {
-		int n = pages();
-		int title = 20, bottom = FOOTER;
-		int each = Math.clamp((high - title - bottom - 10) / n, 14, 24);
-		int y = y0 + title + 2;
-		addRenderableWidget(new Still.Words(x0 + 7, y0 + 7, side - 10, 9, Component.literal(side > 40 ? "Matchpoint" : "MP").withStyle(ChatFormatting.BOLD), Look.ACCENT));
+		int n = pages(), top = 32;
+		int each = Math.clamp((high - top - 14) / n, 13, 23);
+		int y = y0 + top;
 		for (int i = 0; i < n; i++) {
 			int to = i;
 			Options.Page of = i < FIRST ? null : Options.PAGES.get(i - FIRST);
-			String icon = i == HOME ? "oak_door" : i == GAME ? icon() : i == STATS ? "golden_helmet" : of.icon();
+			boolean owner = i == FIRST + OWNER_TAB;
 			// Every setting and what's only for the owner stand a little apart.
-			if (i == FIRST || of != null && i == FIRST + OWNER_TAB) y += 4;
-			Nav nav = new Nav(x0 + 1, y, side - 1, each, i == HOME ? "Home" : i == GAME ? "This game" : i == STATS ? "Stats" : of.title(), icon, i == at, of != null && i == FIRST + OWNER_TAB, () -> openPage(to));
-			nav.dot = of != null && i != FIRST + OWNER_TAB && changed(of);
+			if (i == FIRST || of != null && owner) y += 5;
+			Nav nav = new Nav(x0 + 6, y, side - 11, each - 1, i == HOME ? "Home" : i == GAME ? "This game" : i == STATS ? "Stats" : of.title(), i == HOME ? Glyph.HOUSE : i == GAME ? Glyph.GAMEPAD_2 : i == STATS ? Glyph.TROPHY : PAGE_ICONS.get(i - FIRST), i == at, owner ? Look.GOLD : 0, () -> openPage(to));
+			nav.dot = of != null && !owner && changed(of);
 			// On a small window there's only room for the pictures.
 			if (side <= 41) nav.tip(nav.getMessage().getString());
 			addRenderableWidget(nav);
@@ -229,29 +257,40 @@ public class MatchpointScreen extends Screen {
 		}
 	}
 
-	/** What this page is, and the two things you can do from everywhere. */
+	/** Where what's in the middle ends, and the card on the right begins. */
+	private int middleEnd() {
+		return x0 + wide - 12 - (card == 0 ? 0 : card + 2);
+	}
+
+	/** What this page is, and what you can do from everywhere. */
 	private void addHeader() {
-		int x = x0 + side + 12, right = x0 + wide - 12;
-		addRenderableWidget(flat("You", 44, b -> {
+		int x = x0 + side + 14, right = middleEnd(), y = y0 + 10;
+		if (card == 0) {
+			addRenderableWidget(icon("Done", Glyph.X, right - 20, y, "Close (Esc)", b -> onClose()));
+			right -= 24;
+		}
+		addRenderableWidget(icon("You", Glyph.USER, right - 20, y, "Your own page", b -> {
 			MatchpointClient.send("me", "");
 			onClose();
-		}, "Your own page: effects, sounds, ready and records.").place(right - 44, y0 + 8));
-		addRenderableWidget(flat("Find", 44, b -> minecraft.gui.setScreen(new FindScreen(this)), "Search for anything (Ctrl+F)").place(right - 92, y0 + 8));
-		int room = right - 100 - x;
+		}));
+		back = addRenderableWidget(icon("Undo the last change", Glyph.UNDO_2, right - 43, y, "Undo (Ctrl+Z)", b -> undo()));
+		back.active = !HISTORY.isEmpty();
+		addRenderableWidget(icon("Find", Glyph.SEARCH, right - 66, y, "Find anything (Ctrl+F)", b -> minecraft.gui.setScreen(new FindScreen(this))));
+		int room = right - 72 - x;
 		String title = at == HOME ? "Pick a game" : at == GAME ? name() : at == STATS ? StatsTab.title() : Options.PAGES.get(at - FIRST).title();
 		Mode now = Mode.of(s().goal);
-		String about = at == HOME ? "Pick a game and press Go." : at == GAME ? now.line() + ". " + now.players() + "." : at == STATS ? StatsTab.about() : Options.PAGES.get(at - FIRST).about();
-		addRenderableWidget(new Still.Words(x, y0 + 8, room, 9, Component.literal(title).withStyle(ChatFormatting.BOLD), Look.TEXT));
-		addRenderableWidget(new Still.Words(x, y0 + 20, room, 9, Component.literal(about), Look.QUIET));
+		String about = at == HOME ? "Then press Go. Everyone in your world joins in." : at == GAME ? now.players() + ". Change anything you like." : at == STATS ? StatsTab.about() : Options.PAGES.get(at - FIRST).about();
+		addRenderableWidget(new Still.Words(x, y0 + 9, room, 18, Component.literal(title), Look.TEXT).type(Type.HEAD.width(title) <= room ? Type.HEAD : Type.TITLE));
+		addRenderableWidget(new Still.Words(x, y0 + 28, card == 0 ? room : right - x, 10, Component.literal(about), Look.QUIET).type(Type.SMALL));
+	}
+
+	/** A small button with only a picture on it. */
+	private Flat icon(String name, String glyph, int x, int y, String tip, Flat.OnPress press) {
+		return Flat.builder(name, press).bounds(x, y, 20, 20).icon(glyph).alone().quiet().tip(tip).build();
 	}
 
 	private void addFooter() {
-		int y = y0 + high - FOOTER + 6;
-		int each = Math.min(72, (wide - 20) / 4 - GAP), x = x0 + wide - 8 - each * 4 - GAP * 3;
-		status = addRenderableWidget(new Still.Words(x0 + 8, y + 1, Math.max(0, x - x0 - 16), 18, Component.empty(), Look.QUIET));
-		statusTip = "";
-		go = addRenderableWidget(flat("Go!", each, b -> pressGo(), null).place(x, y)).tone(Look.GOOD);
-		middle = addRenderableWidget(flat("Stop", each, b -> {
+		Flat.OnPress stop = b -> {
 			// Ending a fight halfway can't be taken back, so that one asks once more.
 			if (MatchpointClient.state.phase == Phase.FIGHT && !stopArmed()) {
 				stopArmedUntil = System.currentTimeMillis() + 4000;
@@ -261,13 +300,30 @@ public class MatchpointScreen extends Screen {
 			stopArmedUntil = 0;
 			act(MatchpointClient.state.phase == Phase.GATHER ? "skip" : "stop");
 			close();
-		}, null).place(x + each + GAP, y));
-		reset = addRenderableWidget(flat("Reset", each, b -> askReset(), null).place(x + (each + GAP) * 2, y));
-		addRenderableWidget(flat("Done", each, b -> onClose(), null).place(x + (each + GAP) * 3, y));
+		};
+		statusTip = "";
+		if (card > 0) {
+			int x = x0 + wide - card - 8, y = y0 + 8, tall = high - 16, w = card - 16, bottom = y + tall - 8;
+			poster = addRenderableWidget(new Poster(x, y, card, tall, name(), s(), () -> openPage(GAME)));
+			status = addRenderableWidget(new Still.Words(x + 10, bottom - 78, w - 4, 20, Component.empty(), Look.mix(Look.accent(), 0xFFFFFFFF, 0.4f)).type(Type.SMALL));
+			go = addRenderableWidget(Flat.builder("Go!", b -> pressGo()).bounds(x + 8, bottom - 32, w, 32).tone(Look.GOOD).main().icon(Glyph.PLAY).build());
+			middle = addRenderableWidget(Flat.builder("Stop", stop).height(20).build());
+			reset = addRenderableWidget(Flat.builder("Reset", b -> askReset()).height(20).build());
+			more = addRenderableWidget(Flat.builder("One more bot", b -> bots(1)).bounds(x + card - 28, y, 18, 18).icon(Glyph.PLUS).alone().tip("One more bot").build());
+			fewer = addRenderableWidget(Flat.builder("One bot less", b -> bots(-1)).bounds(x + card - 50, y, 18, 18).icon(Glyph.MINUS).alone().tip("One bot less").build());
+			addRenderableWidget(Flat.builder("Done", b -> onClose()).bounds(x + card - 24, y + 5, 19, 19).icon(Glyph.X).alone().glass().tip("Close (Esc)").build());
+			return;
+		}
+		int left = x0 + side + 10, y = y0 + high - FOOTER + 6;
+		int each = Math.min(76, (wide - side - 20 - GAP * 2) / 3), x = x0 + wide - 10 - each * 3 - GAP * 2;
+		status = addRenderableWidget(new Still.Words(left, y, Math.max(0, x - left - 6), 20, Component.empty(), Look.QUIET).type(Type.SMALL));
+		go = addRenderableWidget(Flat.builder("Go!", b -> pressGo()).bounds(x + (each + GAP) * 2, y, each, 20).tone(Look.GOOD).main().icon(Glyph.PLAY).build());
+		middle = addRenderableWidget(Flat.builder("Stop", stop).bounds(x + each + GAP, y, each, 20).build());
+		reset = addRenderableWidget(Flat.builder("Reset", b -> askReset()).bounds(x, y, each, 20).build());
 	}
 
 	private Flat flat(String label, int width, Flat.OnPress onPress, String help) {
-		return Flat.builder(Component.literal(label), onPress).width(width).tooltip(tooltip(help)).build();
+		return Flat.builder(Component.literal(label), onPress).width(width).tip(help).build();
 	}
 
 	/** What a setting is now, to compare with how it starts. Lists and specials don't count. */
@@ -317,11 +373,6 @@ public class MatchpointScreen extends Screen {
 		close();
 	}
 
-	@Override
-	public void repositionElements() {
-		rebuildWidgets();
-	}
-
 	/** Shows or hides settings after a choice that affects others. */
 	private void refresh() {
 		refreshWanted = false;
@@ -339,6 +390,7 @@ public class MatchpointScreen extends Screen {
 	private void changed() {
 		s().clamp();
 		if (!Options.visible(s()).equals(visible) || !dots().equals(dotsShown)) refreshSoon();
+		if (back != null) back.active = true;
 		updateFooter();
 	}
 
@@ -435,92 +487,18 @@ public class MatchpointScreen extends Screen {
 		Settings s = s();
 		Presets.Shown now = MatchpointClient.presetNow();
 		boolean changed = MatchpointClient.state.presetChanged;
-		rows.wide(new Banner(full(), name(), (now == null ? "" : s.goal.label + (changed ? ", changed" : "") + ". ") + s.summary().replace("  -  ", ", "), icon(), () -> openPage(GAME)));
+		if (card == 0) rows.wide(new Banner(full(), name(), (now == null ? "" : s.goal.label + (changed ? ", changed" : "") + ". ") + s.summary(), icon(), Mode.tint(s.goal), () -> openPage(GAME)));
 
-		LinearLayout top = LinearLayout.horizontal().spacing(GAP);
-		int pair = (full() - GAP) / 2;
-		top.addChild(Flat.builder(Component.literal("Game Night..."), b -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "How many games?", NIGHTS, 0, n -> n + " games", n -> n == 3 ? "Quick" : n == 5 ? "Normal" : n == 7 ? "Long" : "Very long", n -> {
-			MatchpointClient.saveSettings();
-			MatchpointClient.send(friend() ? "friendnight" : "night", "" + n);
-			minecraft.gui.setScreen(null);
-		}))).width(pair).tone(Look.GOLD).icon("golden_helmet").tooltip(tooltip("Party games in a row, one winner")).build());
-		Flat poll = Flat.builder(Component.literal("Let everyone vote"), b -> {
-			MatchpointClient.saveSettings();
-			MatchpointClient.send("poll", "");
-		}).width(full() - pair - GAP).tone(Look.GOOD).icon("bell").tooltip(tooltip("The winner starts on its own")).build();
-		poll.active = mayChange() && (!friend() || MatchpointClient.state.mayStart);
-		top.addChild(poll);
-		rows.wide(top);
-		top = LinearLayout.horizontal().spacing(GAP);
-		Mode surprise = Mode.of(Settings.Goal.RANDOM);
-		int third = (full() - GAP * 2) / 3;
-		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(third).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line())).build()));
-		Flat spin = Flat.builder(Component.literal("Spin for a game"), b -> {
-			MatchpointClient.saveSettings();
-			MatchpointClient.send("spin", "");
-		}).width(third).tone(Look.PINK).icon("ender_eye").tooltip(tooltip("Luck picks one, in front of everyone")).build();
-		spin.active = poll.active;
-		top.addChild(spin);
-		top.addChild(able(Sure.button("Start over", "Resets all settings", full() - (third + GAP) * 2, () -> {
-			watchForChanges();
-			MatchpointClient.use(Mode.fresh(s()));
-			MatchpointClient.saveSettings();
-			refresh();
-		}).icon("water_bucket")));
-		rows.wide(top);
-
-		if (mayChange()) {
-			rows.label("Bots");
-			for (Options.Option option : Options.all()) if (List.of("bots", "botSkill").contains(option.key) && option.shown(s)) add(rows, option);
-		}
-
-		rows.label("My presets");
-		List<Presets.Shown> presets = MatchpointClient.presets;
-		for (Presets.Shown preset : everyPreset ? presets : presets.subList(0, Math.min(QUICK_PRESETS, presets.size()))) {
-			boolean chosen = preset == now;
-			rows.add(able(Tile.of(preset, column, chosen, chosen && changed, () -> {
-				if (!chosen) MatchpointClient.preset("use", preset.id, "", "", "");
-				else openPage(GAME);
-			}, () -> minecraft.gui.setScreen(PresetScreen.of(this, preset)))));
-		}
-		String gone = MatchpointClient.state.presetGone;
-		boolean more = presets.size() > QUICK_PRESETS, back = !friend() && gone != null && !gone.isEmpty();
-		int each = 2 + (more ? 1 : 0) + (back ? 1 : 0), wide = (full() - GAP * (each - 1)) / each;
-		LinearLayout own = LinearLayout.horizontal().spacing(GAP);
-		own.addChild(able(keeping(wide)));
-		own.addChild(able(Flat.builder(Component.literal("Paste one..."), b -> {
-			Settings text = Setups.read(minecraft.keyboardHandler.getClipboard());
-			if (text == null) b.setMessage(Component.literal("Nothing to paste").withStyle(ChatFormatting.RED));
-			else minecraft.gui.setScreen(PresetScreen.pasted(this, text));
-		}).width(wide).icon("paper").tooltip(tooltip("From text a friend sent you")).build()));
-		if (more) own.addChild(Flat.builder(Component.literal(everyPreset ? "Show fewer" : "All " + presets.size()), b -> {
-			everyPreset = !everyPreset;
-			refresh();
-		}).width(wide).icon("bookshelf").build());
-		if (back) own.addChild(Flat.builder(Component.literal("Undo delete: " + gone), b -> MatchpointClient.preset("back", "", "", "", "")).width(wide).icon("lead").build());
-		rows.wide(own);
-		if (presets.isEmpty()) rows.note("No presets yet. Set up a game and save it to play it again with one click.");
-
-		if (!MatchpointClient.lately.isEmpty()) {
-			rows.label("Played lately");
-			for (Presets.Shown one : MatchpointClient.lately.subList(0, Math.min(columns, MatchpointClient.lately.size()))) rows.add(able(Tile.lately(one, column, () -> {
-				watchForChanges();
-				MatchpointClient.preset("lately", one.id, "", "", "");
-				openPage(GAME);
-			})));
-		}
-
-		rows.label("Every game");
-		// A small window gets them in two rows, so their names still fit.
-		int count = Mode.GROUPS.size(), perRow = full() / count < 84 ? 3 : count;
+		// A narrow window gets the kinds of games in two rows, so their names still fit.
+		int count = Mode.GROUPS.size(), perRow = full() / count < 74 ? 3 : count;
 		LinearLayout chips = null;
 		for (int i = 0; i < count; i++) {
 			if (i % perRow == 0) rows.wide(chips = LinearLayout.horizontal().spacing(GAP));
-			int to = i, inRow = Math.min(perRow, count - i / perRow * perRow);
+			int to = i, inRow = Math.min(perRow, count - i / perRow * perRow), each = (full() - GAP * (inRow - 1)) / inRow;
 			Flat flat = Flat.builder(Component.literal(Mode.GROUPS.get(i).label), b -> {
 				group = to;
 				refresh();
-			}).width((full() - GAP * (inRow - 1)) / inRow).build();
+			}).width(i % perRow == inRow - 1 ? full() - (each + GAP) * (inRow - 1) : each).height(19).build();
 			flat.chosen = i == group;
 			chips.addChild(flat);
 			lit.add(flat);
@@ -530,12 +508,89 @@ public class MatchpointScreen extends Screen {
 			rows.add(tile);
 			lit.add(tile);
 		}
+
+		rows.label("Can't decide?");
+		Mode surprise = Mode.of(Settings.Goal.RANDOM);
+		Flat night = Flat.builder("Game Night...", b -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "How many games?", NIGHTS, 0, n -> n + " games", n -> n == 3 ? "Quick" : n == 5 ? "Normal" : n == 7 ? "Long" : "Very long", n -> {
+			MatchpointClient.saveSettings();
+			MatchpointClient.send(friend() ? "friendnight" : "night", "" + n);
+			minecraft.gui.setScreen(null);
+		}))).icon(Glyph.PARTY_POPPER).tone(Look.GOLD).tip("Party games in a row, one winner").build();
+		Flat poll = Flat.builder("Let everyone vote", b -> {
+			MatchpointClient.saveSettings();
+			MatchpointClient.send("poll", "");
+		}).icon(Glyph.VOTE).tone(Look.SKY).tip("The winner starts on its own").build();
+		poll.active = mayChange() && (!friend() || MatchpointClient.state.mayStart);
+		Flat spin = Flat.builder("Spin for a game", b -> {
+			MatchpointClient.saveSettings();
+			MatchpointClient.send("spin", "");
+		}).icon(Glyph.DICE_5).tone(Look.PINK).tip("Luck picks one, in front of everyone").build();
+		spin.active = poll.active;
+		Flat random = able(Flat.builder(surprise.label(), b -> choose(surprise)).icon(Glyph.SHUFFLE).tone(Mode.tint(Settings.Goal.RANDOM)).tip(surprise.line()).build());
+		int half = (full() - GAP) / 2;
+		for (List<Flat> pair : List.of(List.of(night, poll), List.of(spin, random))) {
+			LinearLayout row = LinearLayout.horizontal().spacing(GAP);
+			pair.getFirst().setWidth(half);
+			pair.getLast().setWidth(full() - half - GAP);
+			for (Flat one : pair) {
+				one.setHeight(24);
+				row.addChild(one);
+			}
+			rows.wide(row);
+		}
+
+		rows.label("My presets");
+		List<Presets.Shown> presets = MatchpointClient.presets;
+		if (presets.isEmpty()) rows.note("Set up a game the way you like it and save it. Next time it's one click.");
+		for (Presets.Shown preset : everyPreset ? presets : presets.subList(0, Math.min(QUICK_PRESETS, presets.size()))) {
+			boolean chosen = preset == now;
+			rows.add(able(Tile.of(preset, column, chosen, chosen && changed, () -> {
+				if (!chosen) MatchpointClient.preset("use", preset.id, "", "", "");
+				else openPage(GAME);
+			}, () -> minecraft.gui.setScreen(PresetScreen.of(this, preset)))));
+		}
+		String gone = MatchpointClient.state.presetGone;
+		boolean more = presets.size() > QUICK_PRESETS, undo = !friend() && gone != null && !gone.isEmpty();
+		int each = 2 + (more ? 1 : 0) + (undo ? 1 : 0), wide = (full() - GAP * (each - 1)) / each;
+		LinearLayout own = LinearLayout.horizontal().spacing(GAP);
+		own.addChild(able(keeping(wide)));
+		own.addChild(able(Flat.builder("Paste one...", b -> {
+			Settings text = Setups.read(minecraft.keyboardHandler.getClipboard());
+			if (text == null) b.setMessage(Component.literal("Nothing to paste").withStyle(ChatFormatting.RED));
+			else minecraft.gui.setScreen(PresetScreen.pasted(this, text));
+		}).width(wide).icon(Glyph.CLIPBOARD_PASTE).tip("From text a friend sent you").build()));
+		if (more) own.addChild(Flat.builder(everyPreset ? "Show fewer" : "All " + presets.size(), b -> {
+			everyPreset = !everyPreset;
+			refresh();
+		}).width(wide).icon(everyPreset ? Glyph.CHEVRON_UP : Glyph.CHEVRON_DOWN).build());
+		if (undo) own.addChild(Flat.builder("Undo delete: " + gone, b -> MatchpointClient.preset("back", "", "", "", "")).width(wide).icon(Glyph.UNDO_2).build());
+		rows.wide(own);
+
+		if (!MatchpointClient.lately.isEmpty()) {
+			rows.label("Played lately");
+			for (Presets.Shown one : MatchpointClient.lately.subList(0, Math.min(Math.max(2, columns), MatchpointClient.lately.size()))) rows.add(able(Tile.lately(one, column, () -> {
+				watchForChanges();
+				MatchpointClient.preset("lately", one.id, "", "", "");
+				openPage(GAME);
+			})));
+		}
+
+		if (mayChange()) {
+			rows.label("Bots");
+			for (Options.Option option : Options.all()) if (List.of("bots", "botSkill").contains(option.key) && option.shown(s)) add(rows, option);
+		}
+		rows.wide(able(Sure.button("Start over", "Resets all settings", full(), () -> {
+			watchForChanges();
+			MatchpointClient.use(Mode.fresh(s()));
+			MatchpointClient.saveSettings();
+			refresh();
+		}).icon(Glyph.ROTATE_CCW).quiet()));
 		return page;
 	}
 
 	/** The button that makes a preset of what's chosen now. */
 	private Flat keeping(int width) {
-		return Flat.builder(Component.literal("Save as a preset..."), b -> minecraft.gui.setScreen(PresetScreen.make(this, () -> Tour.did(2, null)))).width(width).tone(Look.GOOD).icon("writable_book").build();
+		return Flat.builder("Save as a preset...", b -> minecraft.gui.setScreen(PresetScreen.make(this, () -> Tour.did(2, null)))).width(width).tone(Look.GOOD).icon(Glyph.BOOKMARK).build();
 	}
 
 	/** Greyed out for a friend who may start games, but not change anything. */
@@ -570,8 +625,8 @@ public class MatchpointScreen extends Screen {
 		rows.note(s.goal.help);
 		LinearLayout own = LinearLayout.horizontal().spacing(GAP);
 		int parts = changed ? preset.mine ? 3 : 2 : 1, each = (full() - GAP * (parts - 1)) / parts;
-		if (changed && preset.mine) own.addChild(Flat.builder(Component.literal("Save changes"), b -> MatchpointClient.preset("update", preset.id, "", "", "")).width(each).tone(Look.GOOD).icon("lime_dye").build());
-		if (changed) own.addChild(Flat.builder(Component.literal("Undo changes"), b -> MatchpointClient.preset("use", preset.id, "", "", "")).width(each).icon("water_bucket").build());
+		if (changed && preset.mine) own.addChild(Flat.builder(Component.literal("Save changes"), b -> MatchpointClient.preset("update", preset.id, "", "", "")).width(each).tone(Look.GOOD).icon(Glyph.SAVE).build());
+		if (changed) own.addChild(Flat.builder(Component.literal("Undo changes"), b -> MatchpointClient.preset("use", preset.id, "", "", "")).width(each).icon(Glyph.UNDO_2).build());
 		Flat save = keeping(full() - (each + GAP) * (parts - 1));
 		keep = save;
 		own.addChild(save);
@@ -584,8 +639,8 @@ public class MatchpointScreen extends Screen {
 		});
 		LinearLayout more = LinearLayout.horizontal().spacing(GAP);
 		int half = (full() - GAP) / 2;
-		more.addChild(Flat.builder(Component.literal("Other games"), b -> openPage(HOME)).width(half).icon("oak_door").build());
-		more.addChild(Flat.builder(Component.literal("Every setting"), b -> openPage(FIRST)).width(full() - half - GAP).icon("comparator").build());
+		more.addChild(Flat.builder(Component.literal("Other games"), b -> openPage(HOME)).width(half).icon(Glyph.HOUSE).build());
+		more.addChild(Flat.builder(Component.literal("Every setting"), b -> openPage(FIRST)).width(full() - half - GAP).icon(Glyph.SLIDERS_HORIZONTAL).build());
 		rows.wide(more);
 		lock(page, true);
 		return page;
@@ -608,10 +663,38 @@ public class MatchpointScreen extends Screen {
 			rows.label(section.title());
 			for (Options.Option option : shown) add(rows, option);
 		}
+		List<Cell> own = from == Options.DISPLAY ? taste(rows) : List.of();
 		// One click back to how a page starts. The Owner page holds who may do what, so it's left alone.
 		if (from != Options.PAGES.get(OWNER_TAB)) rows.wide(sure("Reset this page", null, full(), () -> resetTab(from)));
 		lock(page, false);
+		for (Cell cell : own) cell.active = true;
 		return page;
+	}
+
+	/** How the mod looks on this computer. Everyone has their own, so friends can always change these. */
+	private List<Cell> taste(Rows rows) {
+		Taste taste = Taste.get();
+		rows.label("Only on your screen");
+		List<Cell> own = List.of(
+			new Cell.Switch("Sleek display", "painting", column, taste.display, true, on -> {
+				taste.display = on;
+				taste.keep();
+			}).tip("Off: Minecraft's own score and titles"),
+			new Cell.Switch("Animations", "feather", column, taste.motion, true, on -> {
+				taste.motion = on;
+				taste.keep();
+			}),
+			new Cell.Cycle<>("Menu size", "spyglass", column, List.of(-1, 0, 1), taste.size, 0, size -> size < 0 ? "Smaller" : size > 0 ? "Bigger" : "Normal", size -> null, size -> {
+				taste.size = size;
+				taste.keep();
+				refreshSoon();
+			}),
+			new Cell.Switch("Click sounds", "note_block", column, taste.clicks, true, on -> {
+				taste.clicks = on;
+				taste.keep();
+			}));
+		own.forEach(rows::add);
+		return own;
 	}
 
 	int full() {
@@ -719,7 +802,7 @@ public class MatchpointScreen extends Screen {
 			case "replays" -> rows.wide(Flat.builder(Component.literal("Watch the last match, or a saved one..."), b -> {
 				close();
 				MatchpointClient.send("replay", "");
-			}).width(full()).icon("spyglass").tooltip(tooltip("Everyone watches it")).build());
+			}).width(full()).icon(Glyph.FILM).tip("Everyone watches it").build());
 			default -> {
 			}
 		}
@@ -774,7 +857,7 @@ public class MatchpointScreen extends Screen {
 		return Flat.builder(Component.literal(what).append(name), b -> {
 			listening = key;
 			refresh();
-		}).width(width).tooltip(tooltip(!also.isEmpty() ? "Also used for: " + String.join(", ", also) : listening == key ? "Escape means no key" : help)).build();
+		}).width(width).tip(!also.isEmpty() ? "Also used for: " + String.join(", ", also) : listening == key ? "Escape means no key" : help).build();
 	}
 
 	private void bind(InputConstants.Key key) {
@@ -790,14 +873,14 @@ public class MatchpointScreen extends Screen {
 		if (choices.size() > 1) choices.addAll(List.of(Settings.RANDOM_LOADOUT, Settings.PLAYERS_CHOOSE));
 		if (choices.isEmpty() && friend()) {
 			Flat none = Flat.builder(Component.literal("No loadouts yet"), b -> {
-			}).width(width).tooltip(tooltip("Only the owner can make these")).build();
+			}).width(width).tip("Only the owner can make these").build();
 			none.active = false;
 			return none;
 		}
 		if (choices.isEmpty()) {
 			return Flat.builder(Component.literal("Make a loadout..."), b -> {
 				minecraft.gui.setScreen(new LoadoutsScreen(this));
-			}).width(width).height(Cell.HEIGHT).icon("armor_stand").build();
+			}).width(width).height(Cell.HEIGHT).icon(Glyph.SHIRT).build();
 		}
 		if (!choices.contains(s().loadout)) s().loadout = choices.getFirst();
 		return cycle("Everyone gets", "armor_stand", choices, s().loadout, null, this::loadoutName, id -> switch (id) {
@@ -852,7 +935,7 @@ public class MatchpointScreen extends Screen {
 			s().teamPicks.clear();
 			changed();
 			refresh();
-		}).width(column).tooltip(tooltip("Random teams at the start")).build());
+		}).width(column).tip("Random teams at the start").build());
 	}
 
 	private void addHandicaps(Rows rows) {
@@ -904,7 +987,7 @@ public class MatchpointScreen extends Screen {
 			MatchpointClient.sync();
 			close();
 			MatchpointClient.send("menu", "preview");
-		}).width(column).tooltip(tooltip("What they see without the mod")).build());
+		}).width(column).tip("What they see without the mod").build());
 	}
 
 	/** One click for everything in it. */
@@ -918,7 +1001,7 @@ public class MatchpointScreen extends Screen {
 			rows.add(Flat.builder(Component.literal("Get " + font.plainSubstrByWidth(gear.name, column - 40)).withStyle(ChatFormatting.LIGHT_PURPLE), b -> give(gear)).width(column).build());
 		}
 		rows.wide(Flat.builder(Component.literal(all.isEmpty() ? "Make my first gear..." : "Change or add gear..."), b -> minecraft.gui.setScreen(new GearScreen(this)))
-			.width(full()).tooltip(tooltip("Only for you")).build());
+			.width(full()).tip("Only for you").build());
 	}
 
 	static void power(String what, String player, String text) {
@@ -939,8 +1022,8 @@ public class MatchpointScreen extends Screen {
 		}
 		LinearLayout all = LinearLayout.horizontal().spacing(GAP);
 		int half = (full() - GAP) / 2;
-		all.addChild(Flat.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.ALL))).width(half).icon("nether_star").build());
-		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(half).icon("grass_block").tooltip(tooltip("Time, weather and game speed")).build());
+		all.addChild(Flat.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.ALL))).width(half).icon(Glyph.ZAP).build());
+		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(half).icon(Glyph.GLOBE).tip("Time, weather and game speed").build());
 		rows.wide(all);
 		for (State.PlayerInfo player : MatchpointClient.state.players) rows.add(new Person(column, player, () -> minecraft.gui.setScreen(new PowersScreen(this, player.id()))));
 		if (friends().isEmpty()) rows.note("Your friends show up here when they join. Click one to use your powers on them.");
@@ -971,13 +1054,11 @@ public class MatchpointScreen extends Screen {
 	private final class Page {
 		final GridLayout content = new GridLayout().spacing(GAP);
 		final Rows rows = new Rows(content.createRowHelper(columns));
-		final ScrollableLayout scroll = new ScrollableLayout(minecraft, content, Math.max(40, high - HEADER - FOOTER - 6));
+		Scroller scroll;
 
 		void show() {
-			scroll.arrangeElements();
-			scroll.setPosition(x0 + side + 12, y0 + HEADER + 2);
-			scroll.arrangeElements();
-			scroll.visitWidgets(MatchpointScreen.this::addRenderableWidget);
+			int left = x0 + side + 14, top = y0 + HEADER;
+			scroll = addRenderableWidget(new Scroller(content, left, top, middleEnd() - left + 2, y0 + high - (card == 0 ? FOOTER : 1) - top));
 		}
 	}
 
@@ -998,7 +1079,7 @@ public class MatchpointScreen extends Screen {
 
 		/** A quiet explanation, on as many lines as it needs. */
 		void note(String text) {
-			wide(new MultiLineTextWidget(Component.literal(text).withStyle(style -> style.withColor(Look.QUIET & 0xFFFFFF)), font).setMaxWidth(full()));
+			wide(new Still.Note(full(), Component.literal(text)));
 		}
 
 		void label(String text) {
@@ -1012,7 +1093,7 @@ public class MatchpointScreen extends Screen {
 		private final Runnable onPress;
 
 		Person(int width, State.PlayerInfo player, Runnable onPress) {
-			super(width, 28, Component.literal(player.name() + "..."));
+			super(width, Cell.HEIGHT, Component.literal(player.name() + "..."));
 			this.player = player;
 			this.onPress = onPress;
 			tip(PowersScreen.line(player) + "\n\nMove, heal, freeze or prank them, and more.");
@@ -1025,29 +1106,30 @@ public class MatchpointScreen extends Screen {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			Look.item(g, Look.head(player.id()), getX() + 3, getY() + 3, 1.35f);
-			Look.text(g, player.name() + (player.owner ? " (you)" : ""), getX() + 30, getY() + 5, width - 44, Look.TEXT);
-			Look.text(g, PowersScreen.about(player), getX() + 30, getY() + 16, width - 44, Look.QUIET);
-			g.text(Look.font(), ">", getRight() - 11 + Math.round(over * 2), getY() + 10, Look.mix(Look.FAINT, Look.TEXT, over), false);
+			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.CARD, Look.CARD_OVER, over));
+			if (over > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(Look.GOLD, over * 0.7f));
+			Look.face(g, player.id(), getX() + 8, getY() + 7, 16);
+			Type.STRONG.at(g, Type.STRONG.cut(player.name() + (player.owner ? " (you)" : ""), width - 50), getX() + 32, getY() + 12.5f, Look.TEXT);
+			Type.SMALL.at(g, Type.SMALL.cut(PowersScreen.about(player), width - 50), getX() + 32, getY() + 23, Look.QUIET);
+			Type.BODY.icon(g, Glyph.CHEVRON_RIGHT, getRight() - 10 + over, getY() + height / 2f, Look.mix(Look.FAINT, Look.TEXT, over));
 		}
 	}
 
-	/** The game that's chosen now, large. */
+	/** The game that's chosen now, large, where there's no room for {@link Poster}. */
 	private static final class Banner extends Piece {
-		private final String line;
+		private final String name, line;
 		private final ItemStack icon;
+		private final int tint;
 		private final Runnable onPress;
 
-		Banner(int width, String name, String line, String icon, Runnable onPress) {
-			super(width, 44, Component.literal("Chosen: " + name));
+		Banner(int width, String name, String line, String icon, int tint, Runnable onPress) {
+			super(width, 42, Component.literal("Chosen: " + name));
+			this.name = name;
 			this.line = line;
 			this.icon = Look.picture(icon);
+			this.tint = tint;
 			this.onPress = onPress;
-			this.name = name;
 		}
-
-		private final String name;
 
 		@Override
 		void press(int button) {
@@ -1055,15 +1137,19 @@ public class MatchpointScreen extends Screen {
 		}
 
 		@Override
+		float round() {
+			return 7;
+		}
+
+		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, Look.mix(0xFF17303A, 0xFF1E414D, over), Look.mix(0xFF2C6E7E, Look.ACCENT, over));
-			g.fill(getX() + 1, getY() + 1, getX() + 44, getBottom() - 1, 0x30000000);
-			Look.item(g, icon, getX() + 6, getY() + 6, 2);
-			String change = "Change it  >";
-			int end = getRight() - Look.font().width(change) - 10;
-			Look.big(g, name, getX() + 52, getY() + 9, 1.5f, Look.TEXT);
-			Look.text(g, line, getX() + 52, getY() + 27, getRight() - getX() - 60, 0xFF9FC3CF);
-			if (end > getX() + 60 + Look.font().width(name) * 1.5f) g.text(Look.font(), change, end + Math.round(over * 2), getY() + 11, Look.mix(0xFF7FB6C6, Look.TEXT, over), false);
+			Draw.round(g, getX(), getY(), width, height, 7, Look.mix(Look.CARD, tint, 0.18f + 0.06f * over));
+			Draw.ring(g, getX(), getY(), width, height, 7, Look.fade(tint, 0.4f + 0.4f * over));
+			Draw.round(g, getX() + 7, getY() + 7, 28, 28, 7, Look.mix(Look.DEEP, tint, 0.25f));
+			Look.item(g, icon, getX() + 13, getY() + 13, 1);
+			Type.TITLE.at(g, Type.TITLE.cut(name, width - 66), getX() + 43, getY() + 18, Look.TEXT);
+			Type.SMALL.at(g, Type.SMALL.cut(line, width - 56), getX() + 43, getY() + 31, Look.mix(Look.QUIET, tint, 0.3f));
+			Type.TITLE.icon(g, Glyph.CHEVRON_RIGHT, getRight() - 13 + over * 2, getY() + 14, Look.mix(Look.QUIET, Look.TEXT, over));
 		}
 	}
 
@@ -1120,10 +1206,6 @@ public class MatchpointScreen extends Screen {
 		return Sure.asking();
 	}
 
-	static Tooltip tooltip(String text) {
-		return text == null || text.isBlank() ? null : Tooltip.create(Component.literal(text));
-	}
-
 	// Footer
 
 	private void act(String action) {
@@ -1141,20 +1223,18 @@ public class MatchpointScreen extends Screen {
 	}
 
 	private void askReset() {
-		PopupScreen.Builder popup = new PopupScreen.Builder(this, Component.literal("Reset the world?")).setWidth(310)
-			.addMessage(Component.literal("Blocks, chests, mobs and players go back to how they were before the game."
-				+ (friend() ? "" : "\n\nKeep changes leaves the world as it is. Everyone still gets their items back.")))
-			.addButton(Component.literal("Reset world"), p -> {
-				act("reset");
-				close();
-			});
+		Question question = new Question(this, "Reset the world?", "Blocks, chests, mobs and players go back to how they were before the game." + (friend() ? "" : " Or keep the changes: the world stays as it is, and everyone still gets their items back."));
+		question.answer("Cancel", null, 0, null);
 		// Keeping the changes is the owner's call.
-		if (!friend()) popup.addButton(Component.literal("Keep changes"), p -> {
+		if (!friend()) question.answer("Keep changes", null, 0, () -> {
 			act("keep");
 			close();
 		});
-		popup.addButton(Component.literal("Cancel"), PopupScreen::onClose);
-		minecraft.gui.setScreen(popup.build());
+		question.answer("Reset world", null, Look.GOOD, () -> {
+			act("reset");
+			close();
+		});
+		minecraft.gui.setScreen(question);
 	}
 
 	private void close() {
@@ -1164,6 +1244,37 @@ public class MatchpointScreen extends Screen {
 	/** What the status line's tooltip says, so it's only replaced when it changes. */
 	private String statusTip = "";
 
+	/** The buttons on the card that do nothing right now aren't there, so nothing on it is grey. */
+	private void placeFooter() {
+		if (card == 0) return;
+		int x = x0 + wide - card, w = card - 16, bottom = y0 + high - 16;
+		boolean two = middle.active && reset.active, any = middle.active || reset.active;
+		middle.setVisible(middle.active);
+		reset.setVisible(reset.active);
+		int half = (w - GAP) / 2, top = bottom - 32 - (any ? 25 : 0);
+		middle.setPosition(x, bottom - 20);
+		middle.setWidth(two ? half : w);
+		reset.setPosition(two ? x + half + GAP : x, bottom - 20);
+		reset.setWidth(two ? w - half - GAP : w);
+		go.setPosition(x, top);
+		boolean live = MatchpointClient.state.phase != Phase.IDLE;
+		status.setVisible(live && !status.getMessage().getString().isEmpty());
+		status.setPosition(x + 3, top - 25);
+		poster.until(top - (live ? 28 : 4));
+		boolean may = mayChange() && !live && poster.botsAt() > 0;
+		more.setVisible(may);
+		fewer.setVisible(may && s().bots > 0);
+		more.setPosition(x + w - 20, poster.botsAt());
+		fewer.setPosition(x + w - 42, poster.botsAt());
+	}
+
+	/** From the card: a bot more or less. */
+	private void bots(int by) {
+		s().bots = Math.clamp(s().bots + by, 0, dev.matchpoint.Bots.MOST);
+		changed();
+		if (at == HOME || at == GAME) refresh();
+	}
+
 	private void updateFooter() {
 		if (go == null) return;
 		State state = MatchpointClient.state;
@@ -1172,7 +1283,7 @@ public class MatchpointScreen extends Screen {
 		boolean fighting = state.phase == Phase.FIGHT;
 		go.active = state.canExtend || fighting || !busy && !nothingAllowed() && !noLoadout;
 		// Only why it can't start. What it does is on it.
-		go.setTooltip(tooltip(go.active || busy ? null : noLoadout ? "Make a loadout on the Items page first" : nothingAllowed() ? "Allow an item on the Items page first" : null));
+		go.tip((go.active || busy ? null : noLoadout ? "Make a loadout on the Items page first" : nothingAllowed() ? "Allow an item on the Items page first" : null));
 		boolean island = state.phase == Phase.LOBBY;
 		String label = island ? "More time" : state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : state.phase == Phase.ENDED ? "Play again" : "Go!";
 		go.setMessage(Component.literal(label));
@@ -1180,7 +1291,7 @@ public class MatchpointScreen extends Screen {
 		middle.active = state.phase.running() || state.nextRound;
 		boolean asking = fighting && stopArmed();
 		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : island ? "End the night" : state.nextRound ? "End match" : "Stop"));
-		middle.setTooltip(tooltip(!middle.active ? null : island ? "Whoever has the most stars wins" : gathering || state.nextRound ? null : "Nobody wins"));
+		middle.tip((!middle.active ? null : island ? "Whoever has the most stars wins" : gathering || state.nextRound ? null : "Nobody wins"));
 		reset.active = state.canReset;
 		if (friend()) {
 			// Only what the owner lets them do.
@@ -1191,10 +1302,10 @@ public class MatchpointScreen extends Screen {
 				reset.active = false;
 			}
 		}
-		reset.setTooltip(tooltip(state.canReset ? "Puts the world back" : null));
+		reset.tip(state.canReset ? "Puts the world back" : null);
 		String live = state.live == null ? "" : state.live;
-		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? live.isEmpty() ? "The next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : "  -  " + live))
-			+ (state.changedBlocks > 0 ? "  -  " + state.changedBlocks + " blocks changed" : "");
+		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + ", ") + (state.nextRound ? live.isEmpty() ? "The next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : ", " + live))
+			+ (state.changedBlocks > 0 ? ", " + state.changedBlocks + " blocks changed" : "");
 		if (ticks - undoneAt < 40) text = "Change undone";
 		Component message = ticks - undoneAt < 40 ? Component.literal(text).withStyle(ChatFormatting.YELLOW) : Component.literal(text);
 		status.setMessage(message);
@@ -1202,14 +1313,14 @@ public class MatchpointScreen extends Screen {
 		String tip = font.width(text) <= status.getWidth() ? "" : text;
 		if (!tip.equals(statusTip)) {
 			statusTip = tip;
-			status.setTooltip(tip.isEmpty() ? null : tooltip(tip));
+			status.tip(tip.isEmpty() ? null : tip);
 		}
 	}
 
 	private String summary() {
 		long playing = MatchpointClient.state.players.stream().filter(p -> !s().spectators.contains(p.id())).count();
 		int bots = s().bots;
-		return playing + (playing == 1 ? " player" : " players") + (bots > 0 ? " and " + (s().botsMakeRoom ? Math.max(0, bots - Math.max(0, playing - 1)) : bots) + (bots == 1 ? " bot" : " bots") : "") + "  -  " + s().summary();
+		return playing + (playing == 1 ? " player" : " players") + (bots > 0 ? " and " + (s().botsMakeRoom ? Math.max(0, bots - Math.max(0, playing - 1)) : bots) + (bots == 1 ? " bot" : " bots") : "") + ", " + s().summary();
 	}
 
 	/** Everything the pages show that can change by itself. */

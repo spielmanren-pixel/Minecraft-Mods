@@ -3,7 +3,6 @@ package dev.matchpoint.client;
 import dev.matchpoint.ItemGroups;
 import dev.matchpoint.Settings;
 import java.util.List;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +27,7 @@ final class BannedScreen extends Sheet {
 
 	@Override
 	int most() {
-		return 560;
+		return 600;
 	}
 
 	@Override
@@ -37,12 +36,11 @@ final class BannedScreen extends Sheet {
 	}
 
 	@Override
-	void build() {
+	void fill() {
 		boolean ban = s().listMode == Settings.ListMode.BAN;
-		addRenderableWidget(Flat.builder(Component.literal(ban ? "Ban these" : "Only allow these"), b -> switchList(ban ? Settings.ListMode.ONLY_ALLOW : Settings.ListMode.BAN)).bounds(left, top, 100, 20)
-			.icon(ban ? "barrier" : "lime_dye").tooltip(MatchpointScreen.tooltip("Click to switch")).build());
-		EditBox search = addRenderableWidget(new EditBox(font, left + 104, top, room - 104 - 84, 20, Component.literal("Search")));
-		search.setHint(Component.literal("Search...").withStyle(EditBox.SEARCH_HINT_STYLE));
+		addRenderableWidget(Flat.builder(Component.literal(ban ? "Ban these" : "Only allow these"), b -> switchList(ban ? Settings.ListMode.ONLY_ALLOW : Settings.ListMode.BAN)).bounds(left, top, 112, 20)
+			.icon(ban ? Glyph.BAN : Glyph.CHECK).tone(ban ? Look.BAD : Look.GOOD).tip("Click to switch").build());
+		Field search = addRenderableWidget(new Field(left + 117, top, room - 117 - 89, 20, "Search", "Search items", Glyph.SEARCH));
 		search.setValue(typed);
 		search.setResponder(text -> {
 			typed = text;
@@ -51,9 +49,9 @@ final class BannedScreen extends Sheet {
 		selected = addRenderableWidget(Flat.builder(Component.empty(), b -> {
 			selectedOnly = !selectedOnly;
 			filter();
-		}).bounds(left + room - 80, top, 80, 20).build());
+		}).bounds(left + room - 84, top, 84, 20).build());
 
-		int groups = Math.min(150, room * 2 / 5), y = top + 24, h = tall - 24;
+		int groups = Math.min(170, room * 2 / 5), y = top + 26, h = tall - 26;
 		GroupList list = new GroupList(groups, h, () -> {
 			filter();
 			panel.changedElsewhere();
@@ -62,10 +60,10 @@ final class BannedScreen extends Sheet {
 		list.setY(y);
 		addRenderableWidget(list);
 		List<ItemStack> all = BuiltInRegistries.ITEM.stream().filter(i -> i != Items.AIR).map(ItemStack::new).toList();
-		grid = new ItemGrid(room - groups - 4, h, all) {
+		grid = new ItemGrid(room - groups - 6, h, all) {
 			@Override
 			int color(ItemStack stack) {
-				return !s().items.contains(ItemGroups.id(stack.getItem())) ? 0 : s().listMode == Settings.ListMode.BAN ? 0xFFFF5555 : 0xFF55FF55;
+				return !s().items.contains(ItemGroups.id(stack.getItem())) ? 0 : s().listMode == Settings.ListMode.BAN ? Look.BAD : Look.GOOD;
 			}
 
 			@Override
@@ -81,7 +79,7 @@ final class BannedScreen extends Sheet {
 				panel.changedElsewhere();
 			}
 		};
-		grid.setX(left + groups + 4);
+		grid.setX(left + groups + 6);
 		grid.setY(y);
 		addRenderableWidget(grid);
 		filter();
@@ -93,7 +91,7 @@ final class BannedScreen extends Sheet {
 			if (s().listMode == Settings.ListMode.BAN) s().items.addAll(ItemGroups.OPERATOR_ITEMS);
 			filter();
 			panel.changedElsewhere();
-		}).place(x0 + 8, y0 + high - BAR + 6));
+		}).icon(Glyph.TRASH_2).place(x0 + 12, y0 + high - BAR + 7));
 	}
 
 	private void filter() {

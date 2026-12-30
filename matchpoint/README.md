@@ -1,11 +1,14 @@
 <img src="art/banner.png" alt="Matchpoint: Gather. Fight. Reset. Repeat." width="640">
 
-# Matchpoint 5.0
+# Matchpoint 5.1
 
 A game night in your own Minecraft world: 36 games, 24 maps, bots, Bed Wars, heroes, tournaments and replays. When it's over, your world and everyone's items go back to exactly how they were.
 
-For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends can join with plain Minecraft and get the same menus as chests and chat. With the mod it all looks a little nicer.
+For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends can join with plain Minecraft and get the same menus as pictures in a chest. With the mod you also get a panel like this one, and a display that moves.
 
+<img src="art/panel.png" alt="Choosing a map" width="820">
+
+- [New in 5.1](#new-in-51)
 - [New in 5.0](#new-in-50)
 - [Install](#install)
 - [Your first game](#your-first-game)
@@ -17,6 +20,19 @@ For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends 
 - [Watching and replays](#watching-and-replays)
 - [For the owner](#for-the-owner)
 - [Commands](#commands)
+- [Credits](#credits)
+
+## New in 5.1
+
+The smoothening update. Hardly anything new to play, and nearly everything feels different.
+
+- **A whole new look.** Every page is drawn again with its own letters and icons, a color for each game, and pictures of the place you're about to play in. Everything glides, and it fits any window size.
+- **A display that moves**: the score, the kill feed, the countdown, bed alarms, results and the list of players.
+- **Without the mod too.** Pages grow out of the click you made, big words move, and every setting is one click in pictures. **You > My settings > Moving menus** turns the motion off.
+- **Maps are ready when you are.** They're drawn before you press Go!, and the same map again starts right away.
+- **A real button in the Esc menu**, with a picture and how the game is going.
+- **What you wear comes back.** Armor and what you held in your other hand used to be gone after a game. That's fixed, and so is what was on your crafting squares.
+- **Tested harder**: random games full of bots, one after another, with a check of every block, chest and pocket after each.
 
 ## New in 5.0
 
@@ -36,7 +52,7 @@ For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends 
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 or newer for Minecraft 26.4.1.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and the Matchpoint jar in your `mods` folder.
-3. Open a world and press **K**, or press Esc and click the small **M** button beside **Options**.
+3. Open a world and press **K**, or press Esc and click **Matchpoint**.
 
 Updating? Replace the old jar with the new one. Your settings, presets, loadouts, stats and replays stay.
 
@@ -289,3 +305,10 @@ Needs Java 25.
 ```
 
 The jar ends up in `build/libs`. The second command plays full games in a real game window.
+
+## Credits
+
+- Letters: [Rubik](https://github.com/googlefonts/rubik) and signs from [Noto Sans Symbols 2](https://github.com/notofonts/symbols), both under the SIL Open Font License 1.1.
+- Icons: [Lucide](https://lucide.dev), under the ISC License.
+
+Their licenses are in the jar, in the folder `licenses/matchpoint`.
