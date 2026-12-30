@@ -4006,11 +4006,11 @@ public class Game {
 			// Everyone for themselves: where they ended up, right away.
 			if (!again && settings.teams == 0 && c.camp == null && contestants.size() >= 3 && left >= 1 && lastOneWins())
 				flash(player, Component.literal("You came " + ordinal((int) left + 1) + " of " + contestants.size()).withStyle(ChatFormatting.GOLD));
-			if (settings.followKiller && player.getKillCredit() instanceof ServerPlayer killer && killer != player) follow.put(c.id, new Follow(killer.getUUID(), clock + 30));
 			offerWatching(player);
 			if (c.king) broadcast(Component.literal("The king of the " + teamNames.of(c.team) + " is dead! They can't respawn any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 			if (settings.bigMoments && !again && !pit.running()) bigMoment(c);
 		}
+		if (player.getKillCredit() instanceof ServerPlayer killer) killCam.died(player, killer);
 		// Teammates hear it right away, above the hotbar, so they know they're a player down.
 		if (settings.teams > 0 && c.team >= 0) {
 			boolean gone = c.lives <= 0;
@@ -4441,16 +4441,7 @@ public class Game {
 		});
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (!p.isSpectator() || replays.playing()) continue;
-			// Right after being knocked out, the view goes to whoever did it for a moment.
-			Follow pending = follow.get(p.getUUID());
-			if (pending != null && clock >= pending.at()) {
-				follow.remove(p.getUUID());
-				ServerPlayer killer = server.getPlayerList().getPlayer(pending.who());
-				if (killer != null && fighting.contains(killer) && p.getCamera() == p && watch(p, killer.getPlainTextName()) == null) {
-					flash(p, Component.literal("Watching " + killer.getPlainTextName() + ", who got you. Sneak to fly free").withStyle(ChatFormatting.AQUA));
-					continue;
-				}
-			}
+			if (killCam.watching(p.getUUID())) continue;
 			boolean ownerWatching = p.getUUID().equals(owner.watchedBy());
 			if (p.getCamera() instanceof ServerPlayer seen && seen != p && !ownerWatching && (!seen.isAlive() || seen.isSpectator() || !fighting.contains(seen))) {
 				ServerPlayer next = fighting.stream().filter(f -> f != p).findFirst().orElse(null);
@@ -4864,7 +4855,7 @@ public class Game {
 	/** Up to the platform, with nothing but what's handed out there. */
 	ServerPlayer enterPit(Contestant c, Vec3 at, float yaw) {
 		ServerPlayer p = revive(player(c));
-		follow.remove(c.id);
+		killCam.stop(c.id);
 		resetPlayer(p);
 		p.setGameMode(GameType.ADVENTURE);
 		moveTo(p, at, yaw);
@@ -5141,11 +5132,7 @@ public class Game {
 	/** Who already heard how to play which game, so a match doesn't explain the same one every round. */
 	/** Who already got the button to get ready this time. */
 	private final Set<UUID> nudged = new HashSet<>();
-	/** Who to watch after being knocked out, and from when. */
-	private record Follow(UUID who, int at) {
-	}
-
-	private final Map<UUID, Follow> follow = new HashMap<>();
+	final KillCam killCam = new KillCam(this);
 	/** Who is ready for the next round of a match. */
 	private final Set<UUID> breakReady = new HashSet<>();
 	/** The loadout each player picked last, offered first next time and used when they don't pick. */
@@ -5632,6 +5619,7 @@ public class Game {
 			if (player != null) placeRespawned(player);
 		}
 		respawned.clear();
+		killCam.tick();
 		pace.part("rest");
 		if (!tidied) {
 			tidied = true;

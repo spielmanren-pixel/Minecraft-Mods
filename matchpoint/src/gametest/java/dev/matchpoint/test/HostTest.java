@@ -794,11 +794,10 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			check(Matchpoint.game().rematch(friend(s, "Friend1")) == null && Matchpoint.game().phase() == Phase.ENDED, "One vote isn't enough for a rematch");
 			check(Matchpoint.game().rematch(friend(s, "Friend1")) != null, "Voting twice doesn't count twice");
-			Matchpoint.game().rematch(host(s));
 			Matchpoint.game().rematch(friend(s, "Friend2"));
-			check(Matchpoint.game().phase() == Phase.ENDED, "Still waiting for the last one");
-			Matchpoint.game().rematch(friend(s, "Friend3"));
-			check(Matchpoint.game().phase() != Phase.ENDED, "Once everyone wants it, the rematch starts");
+			check(Matchpoint.game().phase() == Phase.ENDED, "Two aren't either");
+			Matchpoint.game().rematch(host(s));
+			check(Matchpoint.game().phase() != Phase.ENDED, "Whoever may start games doesn't have to wait for anyone");
 		});
 		until(server, s -> Matchpoint.game().phase().running(), 1200);
 		action(server, "stop", null);

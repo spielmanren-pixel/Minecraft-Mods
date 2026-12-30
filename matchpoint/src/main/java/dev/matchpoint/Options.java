@@ -740,7 +740,7 @@ public final class Options {
 			toggle("hitInfo", "Hit info", "Shows your damage and their hearts after a hit."),
 			toggle("hitSound", "Hit sound", "A soft tick when you hit someone. Only you hear it."),
 			toggle("watcherNightVision", "Spectator night vision", "Spectators see in the dark."),
-			toggle("followKiller", "Kill cam", "See through your killer's eyes for a moment. Sneak to fly."),
+			toggle("followKiller", "Kill cam", "Your last seconds, through the killer's eyes."),
 			toggle("bigMoments", "Big moments", "Big words for the final two and the last one on a team."),
 			toggle("safeTimer", "Safe timer", "Shows how long you're safe after coming back."),
 			toggle("killFeed", "Kill feed", "Who killed whom, in chat."),

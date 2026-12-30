@@ -11,6 +11,7 @@
 		"CustomClickMixin",
 		"HandsMixin",
 		"HearMixin",
+		"HiddenMixin",
 		"LevelChunkMixin",
 		"OldCombatMixin",
 		"PageMixin",

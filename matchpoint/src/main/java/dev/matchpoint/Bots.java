@@ -31,7 +31,7 @@ import net.minecraft.world.level.GameType;
  */
 public final class Bots {
 	/** Always in this order, so the same ones come back and people get to know them. */
-	static final List<String> NAMES = List.of("Jaxonn04", "lilyrose_", "notmarcus", "TylerBTW", "Kaiden_H", "emmaa22", "SirRowan", "zoeplays", "Drewskii", "NovaLynx", "ethan_k7", "itsMaya", "Colby2012", "frostyy", "Harper_x", "frogwithahat", "BrookeLP", "leo_the3rd", "RyderGG", "avaa_b");
+	static final List<String> NAMES = List.of("Jaxonn04", "lilyrose_", "notmarcus", "TylerBTW", "Kaiden_H", "emmaa22", "SirRowan", "zoeplays", "Drewskii", "NovaLynx", "ethan_k7", "itsMaya", "Colby2012", "frostyy", "Harper_x", "justafrog", "BrookeLP", "leo_the3rd", "RyderGG", "avaa_b");
 	public static final int MOST = NAMES.size();
 
 	/** Above 0 while one of them comes or goes, and nobody has to read about it. */

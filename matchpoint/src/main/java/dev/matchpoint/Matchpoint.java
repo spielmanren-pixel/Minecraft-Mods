@@ -169,6 +169,11 @@ public class Matchpoint implements ModInitializer {
 		return player.containerMenu instanceof Chest;
 	}
 
+	/** Someone who's looking at how they went down doesn't see who's there now. */
+	public static boolean hidden(net.minecraft.world.entity.Entity what, ServerPlayer from) {
+		return game != null && game.killCam.hides(what, from);
+	}
+
 	/** Whether someone is watching a game, and so hidden from everyone. */
 	public static boolean unseen(ServerPlayer player) {
 		return game != null && game.unseen(player);

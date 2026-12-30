@@ -156,6 +156,11 @@ public final class Replays {
 		return open || playing != null;
 	}
 
+	/** What's being written down right now, or null. */
+	Recording current() {
+		return open && round != null && round.end < 0 && !tooMany ? last : null;
+	}
+
 	/** Every block change, from the world itself. */
 	public void onBlock(ServerLevel level, BlockPos pos, BlockState old, BlockState now) {
 		if (playing != null && playing.level == level) playing.stage.disturbed(pos);
