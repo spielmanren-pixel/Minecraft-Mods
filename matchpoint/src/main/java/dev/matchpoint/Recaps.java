@@ -182,6 +182,8 @@ final class Recaps {
 			p.triples = c.triples;
 			p.finals = c.finals;
 			p.beds = c.beds;
+			p.goals = c.goals;
+			p.combo = c.bestCombo;
 			p.close = p.won ? c.close : 0;
 			p.alive = Math.min(r.seconds, (c.infectedAt > 0 ? c.infectedAt : c.outAt >= 0 ? c.outAt : game.clock) / 20);
 			p.dealt = c.dealt;

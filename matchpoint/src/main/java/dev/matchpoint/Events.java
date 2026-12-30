@@ -23,6 +23,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -106,6 +107,24 @@ public final class Events {
 			Play.push(p, way.x * 1.6, 0.8, way.z * 1.6);
 		}));
 
+		event("pinata", "Pi\u00f1ata", "Hit it, and items fall out!", false, g -> g.settings.usesItems(), Events::pinata);
+		event("bat", "The golden bat", "Whoever catches it gets 3 golden apples.", false, g -> g.settings.usesItems(), Events::goldenBat);
+		event("bees", "Bees!", "They're angry. Run!", false, g -> g.settings.goal.kind != Settings.Goal.Kind.TOGETHER, e -> e.game.eachFighter((c, p) -> {
+			for (int i = 0; i < 2; i++) e.spawn(EntityTypes.BEE, p, 5 + i);
+			e.noise("entity.bee.loop_aggressive", 1);
+		}));
+		event("lottery", "Size lottery", "One player gets huge, and one gets tiny.", true, g -> g.fighters().size() > 2, Events::lottery);
+		event("next", "Next kill", "The next kill gives you full health and 2 golden apples.", false, g -> g.settings.usesItems(), e -> e.prize = true);
+		event("trade", "Health swap", "Everyone gets someone else's health.", false, g -> g.fighters().size() > 1, e -> e.game.twists.swapHealth());
+		event("nothing", "Absolutely nothing", "Nothing happens. Or does it?", true, null, e -> {
+			if (e.game.random().nextInt(3) > 0) e.later(100, () -> e.game.broadcast(Component.literal("See? Nothing.").withStyle(ChatFormatting.GRAY)));
+			else e.later(80, () -> {
+				List<Event> all = new ArrayList<>(e.possible());
+				all.removeIf(other -> other.key.equals("nothing"));
+				if (!all.isEmpty()) e.launch(all.getFirst(), "");
+			});
+		});
+
 		twist(Twist.MOON, 30, true);
 		twist(Twist.SPEED, 25, true);
 		twist(Twist.BOUNCY, 25, false);
@@ -127,6 +146,13 @@ public final class Events {
 		twist(Twist.ANVILS, 20, false);
 		twist(Twist.STORM, 25, false);
 		twist(Twist.PRESENTS, 32, false);
+		twist(Twist.CLIMB, 30, true);
+		twist(Twist.SHRINK, 30, false);
+		twist(Twist.JACKPOT, 30, false);
+		twist(Twist.CHAIN, 30, false);
+		twist(Twist.SWITCHEROO, 30, false);
+		twist(Twist.POTATO, 40, false);
+		twist(Twist.WIND, 30, true);
 
 		// Every map has something of its own up its sleeve.
 		onMap(ArenaMap.VOLCANO, "eruption", "Eruption", "Lava bombs are falling everywhere!", e -> {
@@ -276,6 +302,12 @@ public final class Events {
 	private final Map<UUID, Integer> stopped = new HashMap<>();
 	private Weather weather;
 	private UUID wanted;
+	/** The next kill is worth something. */
+	private boolean prize;
+	private Mob pinata, bat;
+	private float pinataHealth;
+	private int batGoes;
+	private static final net.minecraft.resources.Identifier LOTTERY = Matchpoint.id("lottery");
 	private int wantedUntil;
 	private int nextAt;
 	private List<Event> ballot = List.of();
@@ -304,6 +336,11 @@ public final class Events {
 		ballot = List.of();
 		weather = null;
 		wanted = null;
+		prize = false;
+		if (pinata != null) pinata.discard();
+		if (bat != null) bat.discard();
+		pinata = bat = null;
+		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) Game.setModifier(p, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, LOTTERY, 0, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		for (UUID id : List.copyOf(stopped.keySet())) {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 			if (p != null) release(p);
@@ -359,6 +396,7 @@ public final class Events {
 			if (game.phase() != Phase.FIGHT) return;
 		}
 		tickMeteors();
+		tickPrizes();
 		if (weather != null) {
 			if (game.clock >= weather.until) weather = null;
 			else {
@@ -543,7 +581,7 @@ public final class Events {
 		return (game.random().nextDouble() * 2 - 1) * by;
 	}
 
-	private void noise(String sound, float pitch) {
+	void noise(String sound, float pitch) {
 		net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(net.minecraft.resources.Identifier.withDefaultNamespace(sound)).ifPresent(s -> game.sound(s.value(), pitch));
 	}
 
@@ -556,7 +594,7 @@ public final class Events {
 		weather = new Weather(game.clock + ticks, looks, does);
 	}
 
-	private void meteors(int each) {
+	void meteors(int each) {
 		ServerLevel level = game.arenaLevel();
 		game.eachFighter((c, p) -> {
 			for (int i = 0; i < each; i++) {
@@ -583,7 +621,7 @@ public final class Events {
 		}
 	}
 
-	private void spawn(EntityType<? extends Mob> type, ServerPlayer near, double away) {
+	void spawn(EntityType<? extends Mob> type, ServerPlayer near, double away) {
 		double angle = game.random().nextDouble() * Math.TAU;
 		Vec3 at = near.position().add(Math.cos(angle) * away, 0, Math.sin(angle) * away);
 		ServerLevel level = near.level();
@@ -604,6 +642,92 @@ public final class Events {
 		}
 	}
 
+	// Things to catch
+
+	private Vec3 middle() {
+		return Vec3.atBottomCenterOf(game.surface(game.arenaLevel(), game.center));
+	}
+
+	private static void size(LivingEntity who, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> what, double value) {
+		var has = who.getAttribute(what);
+		if (has != null) has.setBaseValue(value);
+	}
+
+	/** A big pink sheep in the middle. Every hit makes something fall out of it. */
+	private void pinata() {
+		pinata = spawnAt(EntityTypes.SHEEP, middle().add(0, 1, 0));
+		if (pinata == null) return;
+		size(pinata, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, 2.2);
+		size(pinata, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 24 + game.fighters().size() * 6);
+		size(pinata, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, 0.34);
+		pinata.setHealth(pinata.getMaxHealth());
+		pinata.setCustomName(Component.literal("jeb_"));
+		pinata.setGlowingTag(true);
+		pinataHealth = pinata.getHealth();
+		noise("entity.sheep.ambient", 0.5f);
+	}
+
+	private void goldenBat() {
+		bat = spawnAt(EntityTypes.BAT, middle().add(0, 4, 0));
+		if (bat == null) return;
+		size(bat, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, 1.6);
+		bat.setGlowingTag(true);
+		batGoes = game.clock + 900;
+		noise("entity.bat.ambient", 0.8f);
+	}
+
+	private void drop(Vec3 at, ItemStack item) {
+		if (item.isEmpty()) return;
+		var thing = new net.minecraft.world.entity.item.ItemEntity(game.arenaLevel(), at.x, at.y, at.z, item);
+		thing.setDeltaMovement(spread(0.22), 0.35, spread(0.22));
+		thing.setPickUpDelay(12);
+		game.arenaLevel().addFreshEntity(thing);
+	}
+
+	private void tickPrizes() {
+		if (pinata != null) {
+			Vec3 at = pinata.position().add(0, 1.4, 0);
+			boolean gone = !pinata.isAlive();
+			if (gone || pinata.getHealth() < pinataHealth - 0.1f) {
+				for (int i = 0; i < (gone ? 6 : 1); i++) drop(at, game.itemRules.randomItem(game.random(), game.server.registryAccess()));
+				Flair.burst(game.arenaLevel(), at, "Confetti", gone ? 60 : 12);
+				if (gone) drop(at, new ItemStack(Items.GOLDEN_APPLE, 2));
+				pinataHealth = pinata.getHealth();
+			}
+			if (gone) {
+				noise("entity.player.levelup", 0.8f);
+				pinata = null;
+			}
+		}
+		if (bat == null) return;
+		if (bat.isAlive() && !bat.isRemoved()) {
+			if (game.clock % 3 == 0) game.arenaLevel().sendParticles(ParticleTypes.WAX_ON, bat.getX(), bat.getY() + 0.4, bat.getZ(), 3, 0.3, 0.3, 0.3, 0.5);
+			if (game.clock < batGoes) return;
+			bat.discard();
+			game.broadcast(Component.literal("The golden bat got away").withStyle(ChatFormatting.GRAY));
+		} else if (bat.getKillCredit() instanceof ServerPlayer p && game.contestants.containsKey(p.getUUID())) {
+			Game.hand(p, new ItemStack(Items.GOLDEN_APPLE, 3));
+			game.broadcast(Component.literal(p.getPlainTextName() + " caught the golden bat!").withStyle(ChatFormatting.GOLD));
+			Flair.burst(p.level(), bat.position(), "Confetti", 30);
+			noise("entity.player.levelup", 1.4f);
+		}
+		bat = null;
+	}
+
+	private void lottery() {
+		List<ServerPlayer> all = new ArrayList<>();
+		game.eachFighter((c, p) -> all.add(p));
+		if (all.size() < 2) return;
+		Collections.shuffle(all);
+		for (int i = 0; i < 2; i++) {
+			ServerPlayer p = all.get(i);
+			boolean big = i == 0;
+			Game.setModifier(p, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, LOTTERY, big ? 1.2 : -0.6, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			game.broadcast(Component.literal(p.getPlainTextName() + (big ? " is huge!" : " is tiny!")).withStyle(ChatFormatting.LIGHT_PURPLE));
+			later(500, () -> Game.setModifier(p, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, LOTTERY, 0, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		}
+	}
+
 	private void wanted() {
 		Contestant best = game.fighters().stream().max(java.util.Comparator.comparingInt((Contestant c) -> c.kills).thenComparingDouble(c -> c.dealt)).orElse(null);
 		if (best == null) return;
@@ -613,6 +737,12 @@ public final class Events {
 	}
 
 	void onKill(Contestant killer, Contestant victim) {
+		if (prize && game.player(killer) instanceof ServerPlayer lucky) {
+			prize = false;
+			lucky.setHealth(lucky.getMaxHealth());
+			Game.hand(lucky, new ItemStack(Items.GOLDEN_APPLE, 2));
+			game.broadcast(Component.literal(killer.name + " got the prize for the next kill").withStyle(ChatFormatting.GOLD));
+		}
 		if (!victim.id.equals(wanted)) return;
 		wanted = null;
 		ServerPlayer p = game.player(killer);

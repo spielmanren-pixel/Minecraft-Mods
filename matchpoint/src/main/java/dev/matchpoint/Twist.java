@@ -61,7 +61,20 @@ public enum Twist implements Settings.Named {
 	RADAR(Group.CLOCK, "Radar", "Everyone glows through walls for a moment.", seconds("Every", 5, 120, 20)),
 	SHUFFLE(Group.CLOCK, "Hotbar shuffle", "Everyone's hotbar gets mixed up.", seconds("Every", 5, 300, 25)),
 	MAGNET(Group.CLOCK, "Magnet", "Everyone is pulled toward the middle.", seconds("Every", 5, 300, 30)),
-	RED_LIGHT(Group.CLOCK, "Red light, green light", "Move on a red light and you lose a heart.", seconds("Every", 10, 300, 30));
+	RED_LIGHT(Group.CLOCK, "Red light, green light", "Move on a red light and you lose a heart.", seconds("Every", 10, 300, 30)),
+
+	CLIMB(Group.MOVING, "Climb walls", "Run into a wall to climb it. Sneak to let go.", null),
+	SHRINK(Group.SIZE, "Shrinking", "Every hit makes you smaller until you die.", percent("Every hit", 2, 30, 1, 6)),
+	COMBO(Group.FIGHTING, "Hot streak", "Each hit in a row does more damage, until someone hits you.", percent("Every hit", 5, 50, 5, 10)),
+	JACKPOT(Group.FIGHTING, "Lucky hits", "Some hits do triple damage.", new Power("One in", 2, 20, 1, 6, v -> "" + v)),
+	CHAIN(Group.FIGHTING, "Chain lightning", "Hits jump to someone else nearby.", percent("Of the damage", 10, 100, 10, 50)),
+	DISARM(Group.FIGHTING, "Disarm", "Some hits knock what you hold into your bag.", new Power("One in", 2, 20, 1, 5, v -> "" + v)),
+	SWITCHEROO(Group.FIGHTING, "Switcheroo", "Hit someone from far away and you swap places.", null),
+	POTATO(Group.FIGHTING, "Hot potato", "One player has a bomb. Hit someone to pass it on.", seconds("Goes off after", 5, 60, 15)),
+	METEORS(Group.SKY, "Meteors", "Burning rocks fall. Get off the marked ground!", seconds("Every", 2, 60, 6)),
+	CREEPERS(Group.CLOCK, "Creeper post", "Everyone gets a creeper.", seconds("Every", 10, 300, 40)),
+	WIND(Group.CLOCK, "Gusts", "The wind pushes everyone the same way.", seconds("Every", 3, 120, 12)),
+	HEARTS(Group.CLOCK, "Health swap", "Everyone gets someone else's health.", seconds("Every", 10, 300, 30));
 
 	public enum Group {
 		MOVING("Moving"), SIZE("Size"), FIGHTING("Fighting"), HIDING("Hiding"), SKY("From the sky"), CLOCK("Every so often");

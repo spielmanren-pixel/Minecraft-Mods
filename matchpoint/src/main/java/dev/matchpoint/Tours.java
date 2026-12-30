@@ -117,12 +117,12 @@ public final class Tours {
 		boolean[] tried = new boolean[1];
 		Chest.open(p, step(win ? 1 : 2, win ? "Pick your win effect" : "Pick your kill effect").getString(), page -> {
 			String now = game.prefs.shown(p.getUUID(), pref);
-			List<String> all = pref.choices.stream().filter(c -> !c.equals("Off")).toList();
+			List<String> all = pref.choices.stream().filter(c -> !c.equals("Off") && pref.level(c) == 1).toList();
 			int at = all.size() > 7 ? 19 : 28 - all.size() / 2 - 6;
 			for (int i = 0; i < all.size(); i++) {
 				String choice = all.get(i);
 				boolean on = tried[0] && choice.equals(now);
-				var picture = Chest.picture(LOOKS.getOrDefault(choice, "firework_rocket"), Chest.text(choice, on ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
+				var picture = Chest.picture(Wardrobe.icon(choice), Chest.text(choice, on ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
 				page.put(all.size() > 7 && i >= 7 ? 29 + i - 7 : at + i, on ? Chest.shining(picture) : picture, () -> {
 					tried[0] = true;
 					game.prefs.set(p.getUUID(), pref, choice);
@@ -140,9 +140,6 @@ public final class Tours {
 		// Opening it counts: whoever closes it doesn't get it again every time they join.
 		done(p);
 	}
-
-	private static final Map<String, String> LOOKS = Map.ofEntries(Map.entry("Fireworks", "firework_rocket"), Map.entry("Confetti", "cake"), Map.entry("Hearts", "poppy"), Map.entry("Notes", "note_block"), Map.entry("Petals", "cherry_sapling"),
-		Map.entry("Lightning", "lightning_rod"), Map.entry("Souls", "soul_lantern"), Map.entry("Sparks", "blaze_rod"), Map.entry("Embers", "magma_cream"), Map.entry("Magic", "enchanted_book"), Map.entry("Snow", "snowball"));
 
 	/** Three: what they'd like to play. Whoever sets up the games sees it on that game. Also on everyone's own page. */
 	void wish(ServerPlayer p, boolean first) {

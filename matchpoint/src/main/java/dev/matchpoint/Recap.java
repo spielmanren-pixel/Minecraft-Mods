@@ -151,7 +151,7 @@ public final class Recap {
 		public boolean won;
 		/** What the round was about, in words, such as "2 flags". */
 		public String score = "";
-		public int kills, deaths, assists, streak, hits, shot, walked, firsts, doubles, triples, finals, beds, close;
+		public int kills, deaths, assists, streak, hits, shot, walked, firsts, doubles, triples, finals, beds, close, combo, goals;
 		/** Seconds in the fight. */
 		public int alive;
 		/** In half hearts. */
@@ -346,6 +346,8 @@ public final class Recap {
 				sum.finals += p.finals;
 				sum.beds += p.beds;
 				sum.close += p.close;
+				sum.goals += p.goals;
+				sum.combo = Math.max(sum.combo, p.combo);
 				sum.alive += p.alive;
 				sum.points += p.points;
 				sum.dealt += p.dealt;
@@ -432,6 +434,8 @@ public final class Recap {
 		prize("Bed breaker", "red_bed", p -> p.beds, 1, p -> many(p.beds, "bed") + " broken");
 		prize("Three at once", "trident", p -> p.triples, 1, p -> many(p.triples, "triple kill"));
 		prize("Unstoppable", "blaze_powder", p -> p.streak, 3, p -> p.streak + " kills without dying");
+		prize("Top scorer", "slime_ball", p -> p.goals, 1, p -> many(p.goals, "goal"));
+		prize("Can't touch this", "feather", p -> p.combo, 5, p -> p.combo + " hits in a row without being hit");
 		prize("Eagle eye", "bow", p -> p.shot, 18, p -> "A kill from " + p.shot + " blocks away");
 		prize("Untouched", "totem_of_undying", p -> p.deaths == 0 && p.kills > 0 ? p.kills + p.dealt / 100 : 0, 1, p -> "Never died");
 		prize("Hits hardest", "netherite_axe", p -> p.dealt, 10, p -> half(p.dealt) + " hearts of damage");

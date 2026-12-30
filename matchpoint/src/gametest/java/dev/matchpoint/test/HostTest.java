@@ -166,7 +166,7 @@ public class HostTest implements FabricClientGameTest {
 			check(one.title().equals("Matchpoint: You") && one.shows("My stats") && one.shows("Sit out"), "Everyone has a page of their own");
 			one.click("My settings");
 			boolean on = one.shows("Hit info: On");
-			check(one.title().equals("Matchpoint: My settings") && one.shows("My win effect"), "With their own settings");
+			check(one.title().equals("Matchpoint: My settings") && one.shows("Wardrobe..."), "With their own settings");
 			one.click("Hit info");
 			check(one.shows(on ? "Hit info: Off" : "Hit info: On"), "One click changes one");
 			one.click("Hit info");

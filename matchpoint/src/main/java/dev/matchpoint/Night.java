@@ -484,6 +484,7 @@ final class Night {
 		game.sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
 		game.records.wonNight(best.getFirst().toString(), champion);
 		game.stats.night(game, best.getFirst().toString(), champion);
+		game.wardrobe.crowned(best.getFirst());
 	}
 
 	private void tickCeremony(int now) {

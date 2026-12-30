@@ -95,6 +95,10 @@ final class Typed {
 			g.tours.wish(p, false);
 			return null;
 		});
+		word(Kind.YOU, "wardrobe", null, false, "Your effects, trail, dance and title.", (g, p, t) -> {
+			g.wardrobe.open(p, Prefs.Pref.KILL);
+			return null;
+		});
 		word(Kind.YOU, "tour", null, false, "Play the tutorial again.", (g, p, t) -> {
 			g.menus.tour(p);
 			return null;

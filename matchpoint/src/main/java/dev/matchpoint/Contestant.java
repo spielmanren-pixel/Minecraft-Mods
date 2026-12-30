@@ -55,6 +55,8 @@ final class Contestant {
 	int levelKills;
 	/** Kills since coming back, for the twist that makes you grow. */
 	int grown;
+	/** Hits taken since coming back, for the twist that makes you shrink. */
+	int shrunk;
 	/** When they last got golden hearts from the twist. */
 	int lastGold;
 	boolean king;
@@ -93,6 +95,8 @@ final class Contestant {
 	/** How much each player has hurt them since they last came back, for the recap when they go down. */
 	final java.util.Map<UUID, Float> takenFrom = new java.util.HashMap<>();
 	/** When they last got a kill, and how many came close together, for double and triple kills. */
+	/** Hits in a row without being hit, when the last one was, and the longest row. */
+	int combo, comboAt = -1000, bestCombo;
 	int lastKillAt = -10000;
 	int quickKills;
 	/** Tick they lost their connection, or -1 while they're here. Their place is kept for a while. */

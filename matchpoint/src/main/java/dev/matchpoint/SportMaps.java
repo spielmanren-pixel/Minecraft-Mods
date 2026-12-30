@@ -35,14 +35,6 @@ final class SportMaps extends PartyMaps {
 		return new int[] {(int) Math.round(Math.cos(a) * far), (int) Math.round(Math.sin(a) * far)};
 	}
 
-	/** Nobody gets out of this box, and nobody sees why. */
-	private void cage(int x, int z, int from, int to) {
-		for (int y = from; y <= to; y++) {
-			for (int a = -x; a <= x; a++) for (int side : new int[] {-1, 1}) s.add(a, y, side * z, "barrier");
-			for (int b = -z; b <= z; b++) for (int side : new int[] {-1, 1}) s.add(side * x, y, b, "barrier");
-		}
-	}
-
 	/** A tall lamp with a wall of lights on top that looks at the middle. */
 	private void floodlight(int x, int y, int z, int tall) {
 		int in = x > 0 ? -1 : 1, on = z > 0 ? -1 : 1;

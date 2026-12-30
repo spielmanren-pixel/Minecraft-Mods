@@ -1216,6 +1216,10 @@ public class Menus {
 				you.settings(player);
 				return;
 			}
+			case "wardrobe" -> {
+				game.wardrobe.open(player, Prefs.Pref.KILL);
+				return;
+			}
 			case "info" -> {
 				you.info(player);
 				return;

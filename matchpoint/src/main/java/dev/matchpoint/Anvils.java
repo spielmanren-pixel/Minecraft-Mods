@@ -33,6 +33,9 @@ final class Anvils extends Arcade {
 
 	private final Map<BlockPos, Drop> drops = new HashMap<>();
 	private int next, wave;
+	/** How often someone was squashed. The third time is the last. */
+	private final Map<java.util.UUID, Integer> squashed = new HashMap<>();
+	private static final int MOST = 3;
 
 	Anvils(Game game) {
 		super(game);
@@ -69,6 +72,7 @@ final class Anvils extends Arcade {
 	void start() {
 		next = 50;
 		wave = 0;
+		squashed.clear();
 	}
 
 	@Override
@@ -78,12 +82,21 @@ final class Anvils extends Arcade {
 
 	@Override
 	void onHurt(Contestant by, Contestant c, ServerPlayer attacker, ServerPlayer victim, float amount) {
-		victim.setHealth(victim.getMaxHealth());
+		victim.setHealth(healthOf(c, victim));
+	}
+
+	private float healthOf(Contestant c, ServerPlayer p) {
+		return p.getMaxHealth() * (MOST - squashed.getOrDefault(c.id, 0)) / MOST;
+	}
+
+	@Override
+	String mark(Contestant c) {
+		return c.lives <= 0 ? "" : "\u2764".repeat(MOST - squashed.getOrDefault(c.id, 0));
 	}
 
 	/** Ticks someone has to get away. */
 	private int warning() {
-		return Math.max(16, 38 - wave);
+		return Math.max(17, 44 - wave);
 	}
 
 	private boolean floor(BlockPos at) {
@@ -97,7 +110,7 @@ final class Anvils extends Arcade {
 		if (game.clock >= next) {
 			wave++;
 			pattern();
-			next = game.clock + Math.max(14, 46 - wave * 2);
+			next = game.clock + Math.max(14, 50 - wave * 2);
 		}
 		ServerLevel level = game.arenaLevel();
 		for (Iterator<Drop> it = drops.values().iterator(); it.hasNext(); ) {
@@ -134,11 +147,27 @@ final class Anvils extends Arcade {
 
 	private void flat(Contestant c, ServerPlayer p) {
 		if (game.clock < c.safeUntil) return;
+		int times = squashed.merge(c.id, 1, Integer::sum);
+		if (times < MOST) {
+			// Flat as a pancake, for a moment.
+			c.safeUntil = game.clock + 36;
+			p.setHealth(healthOf(c, p));
+			Game.setModifier(p, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, SQUASH, -0.6, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			later(36, () -> Game.setModifier(p, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, SQUASH, 0, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+			p.connection.send(new net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket(p));
+			game.flash(p, net.minecraft.network.chat.Component.literal("Squashed! " + (MOST - times == 1 ? "Once more and you're out" : "2 hearts left")).withStyle(net.minecraft.ChatFormatting.RED));
+			Game.soundFor(p, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 1.4f);
+			Flair.send(p.level(), ParticleTypes.CLOUD, p.position().add(0, 0.4, 0), 12, 0.4, 0.1, 0.04);
+			game.showBoard();
+			return;
+		}
 		// Whoever pushed them there gets the point.
 		Contestant by = c.hurtBy.entrySet().stream().filter(e -> game.clock - e.getValue() < 60).max(Map.Entry.comparingByValue()).map(e -> game.contestants.get(e.getKey())).orElse(null);
 		if (by == null) strike(p, p.damageSources().anvil(p), 1000);
 		else strike(by, c);
 	}
+
+	private static final net.minecraft.resources.Identifier SQUASH = Matchpoint.id("squashed");
 
 	/** The floor has two colors of its own. */
 	static String plain(int x, int z) {
@@ -250,7 +279,11 @@ final class Anvils extends Arcade {
 			if (b.far(foe) < 2.8) b.hit(foe);
 			return true;
 		}
-		if (Math.hypot(b.me.getX() - middle().x, b.me.getZ() - middle().z) > reach() * 0.6) b.steer(middle(), false);
+		// Back toward the middle, but never onto something red.
+		Vec3 way = Play.away(b.me.position(), middle());
+		boolean clear = true;
+		for (double d = 0.5; d <= 2; d += 0.5) if (hot.test(BlockPos.containing(b.me.getX() + way.x * d, game.center.getY(), b.me.getZ() + way.z * d))) clear = false;
+		if (clear && Math.hypot(b.me.getX() - middle().x, b.me.getZ() - middle().z) > reach() * 0.6) b.steer(middle(), false);
 		return true;
 	}
 
@@ -258,5 +291,6 @@ final class Anvils extends Arcade {
 	void end() {
 		for (Drop d : drops.values()) Displays.remove(d.anvil);
 		drops.clear();
+		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) Game.setModifier(p, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, SQUASH, 0, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
 }

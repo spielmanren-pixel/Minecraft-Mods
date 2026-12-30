@@ -189,7 +189,16 @@ public final class Hints {
 			Twist.FLOATY, "Everyone floats up for a moment",
 			Twist.RADAR, "Everyone glows through walls for a moment",
 			Twist.MAGNET, "Pulls everyone to the middle",
-			Twist.RED_LIGHT, "Move on red and you lose a heart");
+			Twist.RED_LIGHT, "Move on red and you lose a heart",
+			Twist.CLIMB, "Run into a wall to climb it",
+			Twist.SHRINK, "Every hit makes you smaller",
+			Twist.COMBO, "Hits in a row do more and more damage",
+			Twist.JACKPOT, "Some hits do triple damage",
+			Twist.CHAIN, "Hits jump to someone else nearby",
+			Twist.DISARM, "Hits can knock things out of your hand",
+			Twist.SWITCHEROO, "Hit someone far away to swap places",
+			Twist.POTATO, "Hit someone to pass on the bomb",
+			Twist.HEARTS, "Everyone gets someone else's health");
 
 		values(
 			Prefs.Pref.HITS, "Your damage and their hearts",

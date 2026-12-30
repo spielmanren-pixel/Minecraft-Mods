@@ -59,6 +59,7 @@ public class Matchpoint implements ModInitializer {
 		// Nobody should stay stuck in spectator mode because the server stopped during a replay.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (game != null) game.replays.stop();
+			if (game != null) game.wardrobe.clear();
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			game = null;

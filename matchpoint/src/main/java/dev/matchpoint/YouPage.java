@@ -147,6 +147,7 @@ final class YouPage {
 		page.put(48, Chest.picture("ender_eye", Chest.text("Leaderboards...", ChatFormatting.GOLD), List.of()), does(p, "top"));
 		if (game.recaps.any()) page.put(49, Chest.picture("paper", Chest.text("The last round...", ChatFormatting.AQUA), List.of()), does(p, "summary"));
 		page.put(50, Chest.picture("knowledge_book", Chest.text("More info...", ChatFormatting.AQUA), List.of()), does(p, "info"));
+		page.put(53, Chest.picture("leather_chestplate", Chest.text("Wardrobe...", ChatFormatting.LIGHT_PURPLE), Chest.hint("Effects, trails, dances")), does(p, "wardrobe"));
 		page.put(51, Chest.picture("comparator", Chest.text("My settings...", ChatFormatting.AQUA), List.of()), does(p, "prefs"));
 	}
 
@@ -238,8 +239,7 @@ final class YouPage {
 			case TIPS -> "book";
 			case SUMMARY -> "paper";
 			case TITLES -> "name_tag";
-			case KILL -> "soul_lantern";
-			case WIN -> "firework_rocket";
+			default -> pref.icon;
 		};
 	}
 
@@ -248,17 +248,15 @@ final class YouPage {
 			page.put(4, Chest.picture(head(p), Chest.text("Only for you", ChatFormatting.GOLD), List.of()), (Chest.Click) null);
 			int at = 18;
 			for (Prefs.Pref pref : Prefs.Pref.values()) {
+				if (pref.looks()) continue;
 				String now = game.prefs.shown(p.getUUID(), pref);
 				boolean off = now.equals("Off");
 				List<Component> about = Chest.hint(Hints.value(pref));
-				page.put(at++, Chest.picture(off ? "gray_dye" : icon(pref), Component.literal(pref.label + ": ").withStyle(ChatFormatting.AQUA).append(Component.literal(now).withStyle(off ? ChatFormatting.GRAY : ChatFormatting.GREEN)), about), (right, shift) -> {
-					game.prefs.click(p, pref.name(), right ? -1 : 1);
-					// What it looks like, right away.
-					if (pref == Prefs.Pref.KILL || pref == Prefs.Pref.WIN) game.showEffect(p, pref);
-				});
+				page.put(at++, Chest.picture(off ? "gray_dye" : icon(pref), Component.literal(pref.label + ": ").withStyle(ChatFormatting.AQUA).append(Component.literal(now).withStyle(off ? ChatFormatting.GRAY : ChatFormatting.GREEN)), about), (right, shift) -> game.prefs.click(p, pref.name(), right ? -1 : 1));
 			}
 			page.line(4, "cyan");
 			page.put(45, back("Back"), () -> open(p));
+			page.put(53, Chest.picture("leather_chestplate", Chest.text("Wardrobe...", ChatFormatting.LIGHT_PURPLE), List.of()), () -> game.wardrobe.open(p, Prefs.Pref.KILL));
 		});
 	}
 }

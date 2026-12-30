@@ -224,7 +224,7 @@ abstract class Floors extends Play {
 				b.step = most < 3 ? 1 : 0;
 			}
 			Vec3 dir = b.spot, at = b.me.position();
-			b.steer(dir, true);
+			b.head(dir, true);
 			boolean hole = !whole(at.x + dir.x * 0.7, y, at.z + dir.z * 0.7);
 			if (!hole || !b.me.onGround()) return true;
 			if (whole(at.x + dir.x * 2, y, at.z + dir.z * 2) || whole(at.x + dir.x * 3, y, at.z + dir.z * 3)) b.jump();

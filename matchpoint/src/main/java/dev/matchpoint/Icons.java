@@ -37,7 +37,8 @@ public final class Icons {
 		options("snowball", "breakSnow");
 		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "zoneTarget", "gemTarget", "shotTarget", "assassinTarget", "goalTarget", "laserTarget", "bridgeTarget", "raceLaps", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("elytra", "flyover");
-		options("nether_star", "heroes", "highlights", "summaryAwards");
+		options("leather_chestplate", "allLooks");
+		options("nether_star", "heroes", "highlights", "summaryAwards", "slowFinish");
 		options("paper", "roundSummary", "resultsInChat");
 		options("golden_helmet", "matchSummary", "bracketThird");
 		options("player_head", "duelSize");
@@ -50,6 +51,7 @@ public final class Icons {
 		options("ender_pearl", "pearlSeconds", "reachMore", "zoneRadius", "hillRadius");
 		options("slime_ball", "knockback", "juggernautSize");
 		options("firework_rocket", "twists", "randomTwists", "chaos", "fireworks");
+		options("blaze_powder", "streakFlames");
 		options("furnace", "bedSpeed");
 		options("end_stone", "bedCover", "bedHeight", "building", "floors");
 		options("emerald", "bedSale", "gems");
@@ -74,7 +76,7 @@ public final class Icons {
 
 		String[] twists = {"feather", "iron_boots", "sugar", "slime_block", "ice", "lead", "elytra", "rabbit_foot", "blaze_powder", "poppy", "sunflower", "snowball", "chorus_fruit", "iron_axe", "stick", "piston", "ghast_tear", "glass", "blaze_rod", "flint_and_steel", "blue_ice", "glass_bottle",
 			"wither_rose", "totem_of_undying", "spectral_arrow", "netherite_axe", "lightning_rod", "creeper_head", "golden_apple", "arrow", "white_stained_glass", "ink_sac", "glowstone", "tnt", "arrow", "anvil", "trident", "chest", "music_disc_cat", "rabbit_foot", "potion", "phantom_membrane", "glistering_melon_slice",
-			"spyglass", "bundle", "iron_ingot", "redstone_lamp"};
+			"spyglass", "bundle", "iron_ingot", "redstone_lamp", "ladder", "red_mushroom", "blaze_powder", "gold_nugget", "copper_ingot", "crossbow", "ender_eye", "tnt_minecart", "fire_charge", "creeper_head", "wind_charge", "red_dye"};
 		for (Twist t : Twist.values()) TWISTS.put(t, t.ordinal() < twists.length ? twists[t.ordinal()] : "firework_star");
 
 		for (Mode m : Mode.ALL) GOALS.put(m.goal(), m.icon());
@@ -106,7 +108,7 @@ public final class Icons {
 			"glow", "glowstone_dust", "size", "cake", "givehand", "bundle", "surprise", "chest", "tell", "oak_sign", "say", "oak_hanging_sign", "out", "barrier", "in", "lime_dye", "empty", "lava_bucket", "kick", "iron_door", "undoall", "milk_bucket", "unlimit", "lime_concrete",
 			"supplies", "barrel", "wave", "zombie_head", "swap", "chorus_fruit", "swaptwo", "popped_chorus_fruit", "twist", "nether_star", "loot", "chest_minecart", "reveal", "spectral_arrow", "minute:more", "clock", "minute:less", "clock", "sudden", "wither_skeleton_skull", "finish", "golden_helmet",
 			"event", "tnt", "event:random", "ghast_tear", "event:meteors", "fire_charge", "event:supplies", "barrel", "event:monsters", "zombie_head", "event:creepers", "creeper_head", "event:chickens", "egg", "event:swap", "chorus_fruit", "event:apples", "golden_apple", "event:heal", "glistering_melon_slice",
-			"event:half", "paper", "event:wanted", "gold_ingot", "event:stop", "ice", "event:liftoff", "firework_rocket", "event:lights", "glowstone", "event:unseen", "glass", "event:butter", "honey_bottle", "event:gifts", "chest", "event:tornado", "wind_charge", "countdown", "repeater", "flip", "gold_nugget", "dice", "quartz_block", "pick", "name_tag", "show", "firework_rocket", "speed", "minecart", "day", "sunflower", "night", "black_bed", "clear", "feather", "rain", "water_bucket", "storm", "trident",
+			"event:half", "paper", "event:wanted", "gold_ingot", "event:stop", "ice", "event:liftoff", "firework_rocket", "event:lights", "glowstone", "event:unseen", "glass", "event:butter", "honey_bottle", "event:gifts", "chest", "event:tornado", "wind_charge", "event:pinata", "pink_wool", "event:bat", "gold_nugget", "event:bees", "honeycomb", "event:lottery", "red_mushroom", "event:next", "diamond_sword", "event:trade", "red_dye", "event:nothing", "gray_dye", "countdown", "repeater", "flip", "gold_nugget", "dice", "quartz_block", "pick", "name_tag", "show", "firework_rocket", "speed", "minecart", "day", "sunflower", "night", "black_bed", "clear", "feather", "rain", "water_bucket", "storm", "trident",
 			"limit:BUILD", "bricks", "limit:OPEN", "chest", "limit:ITEMS", "bow", "limit:FIGHT", "iron_sword", "limit:CHAT", "writable_book", "machine", "dispenser", "troll:random", "ghast_tear");
 		// Pranks
 		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:tnt", "tnt", "troll:hiss", "gunpowder", "troll:cave", "jukebox", "troll:dark", "black_concrete", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:thunder", "lightning_rod", "troll:spin", "music_disc_cat",

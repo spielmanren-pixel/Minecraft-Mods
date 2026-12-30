@@ -117,6 +117,8 @@ public class Game {
 	final Events events = new Events(this);
 	final Perks perks = new Perks(this);
 	final Heroes heroes = new Heroes(this);
+	final Feel feel = new Feel(this);
+	final Wardrobe wardrobe = new Wardrobe(this);
 	/** The game night that's on, or null. */
 	Night night;
 	/** The summaries of the last rounds, and who's looking at one. */
@@ -2702,6 +2704,11 @@ public class Game {
 		return sideName(side) + (many(side) ? " lead" : " leads");
 	}
 
+	/** The winner's name, with the title they chose for themselves. */
+	private String winnerName(Object side) {
+		return side instanceof UUID id && contestants.containsKey(id) ? wardrobe.full(id, contestants.get(id).name) : sideName(side);
+	}
+
 	String sideName(Object side) {
 		if (side instanceof Camp camp) return camp.label;
 		return side instanceof Integer team ? teamNames.of(team) : contestants.get(side).name;
@@ -3106,10 +3113,11 @@ public class Game {
 
 	void finish(Optional<Object> winner) {
 		if (phase != Phase.FIGHT) return;
+		feel.finish();
 		boolean siege = settings.goal.together();
 		// An empty line first, so the end of the fight stands apart from everything said during it.
 		if (contested || siege) broadcast(Component.empty());
-		if (contested) broadcast((winner.isPresent() ? Component.literal(sideName(winner.get()) + wins(winner.get())).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+		if (contested) broadcast((winner.isPresent() ? Component.literal(winnerName(winner.get()) + wins(winner.get())).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
 			: Component.literal("It's a draw!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
 			.append(Component.literal("  " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.map.label)).withStyle(st -> st.withColor(ChatFormatting.DARK_GRAY).withBold(false))));
 		if (siege) {
@@ -3147,6 +3155,7 @@ public class Game {
 		if (!champions.isEmpty()) {
 			matchRunning = false;
 			stats.match(this, contestants.values(), champions);
+			contestants.values().stream().filter(c -> champions.size() == 1 && c.name.equals(champions.getFirst())).findFirst().ifPresent(c -> wardrobe.crowned(c.id));
 			String names = String.join(" and ", champions);
 			String won = (champions.size() == 1 ? "wins" : "win") + (match.bracket != null ? " the tournament!" : " the match!");
 			champion = names + " " + won;
@@ -3157,7 +3166,7 @@ public class Game {
 			if (!awards.isEmpty()) broadcast(Component.literal(String.join("   ", awards)).withStyle(ChatFormatting.LIGHT_PURPLE));
 			title(Component.literal(champions.size() > 2 ? "It's a tie!" : names).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(champions.size() > 2 ? "Shared between " + champions.size() : won).withStyle(ChatFormatting.YELLOW), 100);
 		} else if (contested) {
-			Component text = winner.isPresent() ? Component.literal(sideName(winner.get()) + wins(winner.get())).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+			Component text = winner.isPresent() ? Component.literal(winnerName(winner.get()) + wins(winner.get())).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
 				: Component.literal("It's a draw!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
 			if (matchRunning && match.tied()) title(text, Component.literal("It's a tie. One more round!"), 80);
 			else {
@@ -3333,10 +3342,8 @@ public class Game {
 	private void celebrate(Optional<Object> winner) {
 		eachContestant((c, p) -> {
 			if (!won(c, winner)) return;
-			String effect = prefs.shown(c.id, Prefs.Pref.WIN);
-			if (effect.equals("Fireworks")) fireworks(p.level(), p.position(), 3);
-			else if (effect.equals("Lightning")) flash(p.level(), p.position());
-			else Flair.burst(p.level(), p.position().add(0, 1.5, 0), effect, 60);
+			wardrobe.win(p, p.position().add(0, 1.5, 0), prefs.shown(c.id, Prefs.Pref.WIN));
+			wardrobe.dance(p, prefs.shown(c.id, Prefs.Pref.DANCE));
 		});
 	}
 
@@ -3744,12 +3751,13 @@ public class Game {
 		Contestant by = contestants.get(attacker.getUUID());
 		if (phase != Phase.FIGHT || c == null || by == null || side(c).equals(side(by))) return;
 		c.busyAt = by.busyAt = clock;
+		if (amount > 0) feel.hit(by, c);
 		// How much the hit did, and what's left, right where the attacker looks.
 		if (settings.hitInfo && victim.isAlive() && amount >= 0.25f && prefs.on(by.id, Prefs.Pref.HITS)) flash(attacker, Component.literal(victim.getPlainTextName() + "  ").withStyle(ChatFormatting.WHITE)
-			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)));
+			.append(Component.literal("-" + halves(amount) + "  ").withStyle(ChatFormatting.RED)).append(Component.literal("\u2764 " + halves(victim.getHealth())).withStyle(ChatFormatting.GOLD)).append(by.combo >= 3 ? Component.literal("  " + by.combo + " in a row").withStyle(ChatFormatting.AQUA) : Component.empty()));
 		// Close up it's a sword or a fist. Arrows already ding by themselves.
 		if (settings.hitInfo && amount >= 0.25f && prefs.on(by.id, Prefs.Pref.NUMBERS)) numbers.show(attacker, victim, amount, !victim.isAlive());
-		if (settings.hitSound && amount > 0 && prefs.on(by.id, Prefs.Pref.TICK) && attacker.distanceToSqr(victim) < 36) soundFor(attacker, SoundEvents.NOTE_BLOCK_HAT.value(), victim.isAlive() ? 1.6f : 2f);
+		if (settings.hitSound && amount > 0 && prefs.on(by.id, Prefs.Pref.TICK) && attacker.distanceToSqr(victim) < 36) soundFor(attacker, SoundEvents.NOTE_BLOCK_HAT.value(), victim.isAlive() ? Feel.pitch(by) : 2f);
 		float counted = Math.min(amount, c.health);
 		lastHit = clock;
 		combat.onHurt(victim, attacker);
@@ -3824,13 +3832,16 @@ public class Game {
 		if (!freeDeath(c)) c.lives--;
 		c.diedAt = player.position();
 		c.deaths++;
+		c.combo = 0;
+		feel.blow();
+		feel.calm(c.id);
 		replays.knockedOut();
 		twists.onDeath(player);
 		perks.onDeath(c, player);
 		heroes.onDeath(c);
 		// A small puff of soul flames where they fell, so everyone nearby sees it happen.
 		String effect = !secret() && player.getKillCredit() instanceof ServerPlayer k && k != player ? prefs.shown(k.getUUID(), Prefs.Pref.KILL) : "Souls";
-		Flair.burst(player.level(), player.position().add(0, 1, 0), effect, 24);
+		wardrobe.kill(player.level(), player.position().add(0, 1, 0), effect, player);
 		c.backAt = 0;
 		recaps.down(c, player.getKillCredit() instanceof ServerPlayer k && contestants.containsKey(k.getUUID()) ? k : null, player.getKillCredit() instanceof ServerPlayer k ? k.getMainHandItem() : null);
 		boolean wasJuggernaut = c.id.equals(juggernaut);
@@ -4198,6 +4209,7 @@ public class Game {
 	/** This side has won, as soon as everything that happens now is over. */
 	void champion(Object side) {
 		pendingWinner = Optional.of(side);
+		feel.blow();
 	}
 
 	/** Someone broke a bed. */
@@ -4563,7 +4575,7 @@ public class Game {
 		// A small sign that it counted. Goals with their own messages write over it.
 		String toGo = settings.goal == Settings.Goal.MOST_KILLS && settings.killTarget > 0 ? "  -  " + c.kills + " of " + settings.killTarget : "";
 		flash(killer, Component.literal("You killed " + victim.name + toGo + (c.streak >= 2 ? "  -  " + c.streak + " in a row" : "") + (killer.getHealth() <= 2 && killer.isAlive() ? "  -  close one!" : "")).withStyle(ChatFormatting.GOLD));
-		soundFor(killer, SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f + Math.min(c.streak, 5) * 0.08f);
+		wardrobe.killed(killer, c.streak);
 		// Kills within 5 seconds of each other count up: double, triple, and so on.
 		c.quickKills = clock - c.lastKillAt <= 100 ? c.quickKills + 1 : 1;
 		c.lastKillAt = clock;
@@ -4625,7 +4637,7 @@ public class Game {
 		}
 		if (!fighting(c, killer)) return shouts;
 		twists.onKill(c, killer);
-		perks.onKill(c, killer);
+		perks.onKill(c, victim, killer);
 		heroes.onKill(c);
 		if (settings.bounty && victim.streak >= settings.bountyStreak) {
 			int times = settings.bountyGrows ? victim.streak - settings.bountyStreak + 1 : 1;
@@ -5063,7 +5075,7 @@ public class Game {
 		"Point at a kill in chat to see what did it.",
 		"Use the inventory search to find items fast.",
 		"Type /mp who to see how everyone's doing.",
-		"Pick your own win and kill effects on your page.",
+		"Pick your win dance, trail and more in your wardrobe: /mp wardrobe.",
 		"In a replay you can fly around or follow anyone.",
 		"Type /mp and a space to see everything it can do.");
 	private int lastTip = -1;
@@ -5168,7 +5180,9 @@ public class Game {
 	/** Shows someone what the effect they chose looks like. Not during a round, where it would show others where they are. */
 	void showEffect(ServerPlayer p, Prefs.Pref pref) {
 		if (phase.running()) return;
-		Flair.burst(p.level(), p.getEyePosition().add(p.getLookAngle().scale(3)), prefs.shown(p.getUUID(), pref), 20);
+		Vec3 at = p.getEyePosition().add(p.getLookAngle().scale(3));
+		if (pref == Prefs.Pref.WIN) wardrobe.win(p, at, prefs.shown(p.getUUID(), pref));
+		else wardrobe.kill(p.level(), at, prefs.shown(p.getUUID(), pref), p);
 	}
 
 	/** For /mp who: everyone here, and how each of them is doing. */
@@ -5529,6 +5543,8 @@ public class Game {
 	}
 
 	private void play() {
+		feel.tick();
+		wardrobe.tick();
 		tickUnseen();
 		if (flyover != null) {
 			if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN) flyover.tick();

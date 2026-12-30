@@ -399,9 +399,17 @@ final class Brain {
 		else glance();
 	}
 
-	/** Goes this way whatever is there. */
+	/** Straight to a spot, whatever is there. */
 	void steer(Vec3 where, boolean fast) {
-		heads = flat(where);
+		Vec3 way = where.subtract(me.position());
+		if (way.horizontalDistance() < 0.12) return;
+		heads = flat(way);
+		runs = fast;
+	}
+
+	/** Goes this way whatever is there. */
+	void head(Vec3 way, boolean fast) {
+		heads = flat(way);
 		runs = fast;
 	}
 

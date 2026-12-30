@@ -115,7 +115,7 @@ public class Settings {
 		DODGEBALL(Kind.SPORT, "Dodgeball", "One hit and you're out. Catch the ball, and whoever threw it is out.", ArenaMap.COURT, 0, Rule.LIVES, Rule.TEAMS, Rule.NO_ITEMS),
 		BOATS(Kind.SPORT, "Boat race", "Race over the ice. The boxes help you, or hurt someone else.", ArenaMap.ICE_TRACK, 6, Rule.ENDLESS, Rule.NO_ITEMS),
 		LASER(Kind.SPORT, "Laser tag", "Lasers hit at once and bounce off mirrors. Three hits is a tag.", ArenaMap.LASER_HALL, 4, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
-		ANVILS(Kind.PARTY, "Anvil rain", "Anvils fall wherever the floor turns red. Shove the others under one.", ArenaMap.ANVIL_YARD, 0, Rule.LIVES, Rule.NO_ITEMS),
+		ANVILS(Kind.PARTY, "Anvil rain", "Anvils fall wherever the floor turns red. The third hit is the last. You can shove.", ArenaMap.ANVIL_YARD, 0, Rule.LIVES, Rule.NO_ITEMS),
 		SIMON(Kind.PARTY, "Simon says", "Do what Simon says, and nothing else. Three mistakes and you're out.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
 		GLASS(Kind.PARTY, "Glass bridge", "Only one pane in each row holds. Be the first one across.", ArenaMap.GLASS_BRIDGE, 4, Rule.ENDLESS, Rule.NO_ITEMS),
 		INFECTION(Kind.SECRETS, "Infection", "One player starts infected. Whoever dies joins them. Survive until time runs out.", null, 5, Rule.ENDLESS, Rule.SIDES),
@@ -965,7 +965,7 @@ public class Settings {
 
 	public enum Heroes implements Named {
 		OFF("Off", null),
-		CHOOSE("Everyone picks", "Pick one of 14 heroes. F uses your power. Fighting charges a bigger one."),
+		CHOOSE("Everyone picks", "Pick one of 21 heroes. F uses your power. Fighting charges a bigger one."),
 		RANDOM("Random heroes", "A random hero every round. F uses your power. Fighting charges a bigger one.");
 
 		public final String label;
@@ -1233,6 +1233,12 @@ public class Settings {
 	public boolean watcherNightVision = true;
 	public boolean explainGoal = true;
 	public boolean bigMoments = true;
+	/** The last blow of a round in slow motion. */
+	public boolean slowFinish = true;
+	/** Everything in the wardrobe is there for everyone, whatever their level. */
+	public boolean allLooks;
+	/** Fire at the feet of whoever is on a streak. */
+	public boolean streakFlames = true;
 	public boolean safeTimer = true;
 	public boolean killFeed = true;
 	public boolean warnings = true;
@@ -1564,6 +1570,9 @@ public class Settings {
 		watcherNightVision = s.watcherNightVision;
 		explainGoal = s.explainGoal;
 		bigMoments = s.bigMoments;
+		slowFinish = s.slowFinish;
+		allLooks = s.allLooks;
+		streakFlames = s.streakFlames;
 		killFeed = s.killFeed;
 		warnings = s.warnings;
 		followKiller = s.followKiller;

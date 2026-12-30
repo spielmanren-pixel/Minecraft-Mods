@@ -416,6 +416,7 @@ public final class Stats {
 		if (p == null) return;
 		p.sendSystemMessage(Component.literal("Level " + l.level() + "!  ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal(title ? "You're a " + l.title().toLowerCase(java.util.Locale.ROOT) + " now. " : "").withStyle(st -> st.withBold(false)))
 			.append(Component.literal("[Your stats]").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/mp stats")))));
+		if (!Wardrobe.unlocks(before, l.level()).isEmpty() && !game.settings.allLooks) p.sendSystemMessage(Wardrobe.news(before, l.level()));
 		Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1);
 	}
 

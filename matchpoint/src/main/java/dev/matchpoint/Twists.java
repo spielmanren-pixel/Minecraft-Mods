@@ -57,7 +57,7 @@ class Twists {
 		Set<Twist> surprises = new LinkedHashSet<>();
 		for (int i = 0; i < settings.randomTwists; i++) {
 			List<Twist> choices = new ArrayList<>(List.of(Twist.values()));
-			choices.removeIf(t -> active.contains(t) || t.opposite() != null && active.contains(t.opposite()) || t == Twist.TNT_RAIN && !settings.tntExplodes);
+			choices.removeIf(t -> active.contains(t) || t.opposite() != null && active.contains(t.opposite()) || t == Twist.TNT_RAIN && !settings.tntExplodes || !fits(t));
 			// Not the same surprise twice in a row, as long as there is something else.
 			List<Twist> fresh = choices.stream().filter(t -> !last.contains(t)).toList();
 			if (!fresh.isEmpty()) choices = fresh;
@@ -67,6 +67,11 @@ class Twists {
 			surprises.add(twist);
 		}
 		last = surprises;
+	}
+
+	/** Without monsters in the world there's nothing to deliver. */
+	private boolean fits(Twist twist) {
+		return twist != Twist.CREEPERS || game.settings.difficulty != Settings.Difficulty.PEACEFUL;
 	}
 
 	String names() {
@@ -117,7 +122,7 @@ class Twists {
 	/** Adds a random one in the middle of the fight. Null when there's nothing left to add. */
 	Twist surprise() {
 		List<Twist> choices = new ArrayList<>(List.of(Twist.values()));
-		choices.removeIf(t -> active.contains(t) || FROM_THE_START.contains(t) || t.opposite() != null && active.contains(t.opposite()) || t == Twist.TNT_RAIN && !game.settings.tntExplodes);
+		choices.removeIf(t -> active.contains(t) || FROM_THE_START.contains(t) || t.opposite() != null && active.contains(t.opposite()) || t == Twist.TNT_RAIN && !game.settings.tntExplodes || !fits(t));
 		if (choices.isEmpty()) return null;
 		Twist twist = choices.get(game.random().nextInt(choices.size()));
 		active.add(twist);
@@ -191,6 +196,8 @@ class Twists {
 		stoodAt.clear();
 		spotlight = null;
 		redAt = -1;
+		potato = null;
+		potatoAt = -1;
 	}
 
 	/** How someone's sneak key and dash are doing. */
@@ -214,11 +221,16 @@ class Twists {
 
 	private final List<Bang> bangs = new ArrayList<>();
 	private java.util.UUID spotlight;
+	/** Who has the bomb, and when it goes off. Without one, when the next one comes. */
+	private java.util.UUID potato;
+	private int potatoAt = -1, passedAt;
 	/** When the light turned red, or -1. */
 	private int redAt = -1;
 
 	void prepare(Contestant c, ServerPlayer player) {
 		c.grown = 0;
+		c.shrunk = 0;
+		Game.setModifier(player, Attributes.SCALE, id(Twist.SHRINK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		c.stolenHearts = 0;
 		Game.setModifier(player, Attributes.MAX_HEALTH, id(Twist.HEART_STEAL), 0, AttributeModifier.Operation.ADD_VALUE);
 		stood.remove(player.getUUID());
@@ -235,6 +247,7 @@ class Twists {
 		for (var attribute : List.of(Attributes.SCALE, Attributes.ATTACK_DAMAGE)) Game.setModifier(player, attribute, id(Twist.SNOWBALL), 0, AttributeModifier.Operation.ADD_VALUE);
 		Game.setModifier(player, Attributes.ATTACK_DAMAGE, id(Twist.RAGE), 0, AttributeModifier.Operation.ADD_VALUE);
 		Game.setModifier(player, Attributes.MAX_HEALTH, id(Twist.HEART_STEAL), 0, AttributeModifier.Operation.ADD_VALUE);
+		Game.setModifier(player, Attributes.SCALE, id(Twist.SHRINK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		Game.setModifier(player, Attributes.SCALE, id(Twist.SHAPESHIFT), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		Game.setModifier(player, Attributes.MOVEMENT_SPEED, id(Twist.BERSERK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		Game.setModifier(player, Attributes.ATTACK_SPEED, id(Twist.BERSERK), 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
@@ -299,6 +312,7 @@ class Twists {
 			}
 			game.flash(attacker, Component.literal("Long shot! " + Math.round(far) + " blocks").withStyle(ChatFormatting.GOLD));
 		}
+		if (victim != null && amount > 0) extras(attacker, victim, amount, far);
 		if (on(Twist.MIRROR) && amount > 0) {
 			mirroring = true;
 			try {
@@ -307,6 +321,112 @@ class Twists {
 				mirroring = false;
 			}
 		}
+	}
+
+	/** What else a hit does. None of it sets off the others. */
+	private void extras(ServerPlayer attacker, ServerPlayer victim, float amount, double far) {
+		Contestant by = game.contestants.get(attacker.getUUID()), c = game.contestants.get(victim.getUUID());
+		if (by == null || c == null) return;
+		ServerLevel level = victim.level();
+		if (on(Twist.SHRINK) && victim.isAlive()) {
+			c.shrunk++;
+			Game.setModifier(victim, Attributes.SCALE, id(Twist.SHRINK), Math.max(-0.7, -c.shrunk * power(Twist.SHRINK) / 100.0), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		}
+		if (on(Twist.POTATO) && attacker.getUUID().equals(potato) && game.clock - passedAt > 10) carry(victim, attacker);
+		if (on(Twist.DISARM) && victim.isAlive() && game.random().nextInt(power(Twist.DISARM)) == 0) disarm(victim);
+		float more = 0;
+		if (on(Twist.COMBO)) more += Math.min(10, Math.max(0, by.combo - 1)) * power(Twist.COMBO) / 100f;
+		if (on(Twist.JACKPOT) && game.random().nextInt(power(Twist.JACKPOT)) == 0) {
+			more += 2;
+			game.flash(attacker, Component.literal("Lucky hit!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+			Game.soundFor(attacker, SoundEvents.NOTE_BLOCK_BELL.value(), 1.8f);
+			Flair.send(level, net.minecraft.core.particles.ParticleTypes.CRIT, victim.position().add(0, 1, 0), 30, 0.3, 0.5, 0.4);
+		}
+		mirroring = true;
+		try {
+			if (on(Twist.CHAIN)) game.fighters().stream().filter(o -> o != c && o != by && by.against(o)).map(game::player).filter(p -> p != null && p.isAlive() && p.distanceToSqr(victim) < 49)
+				.min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(victim))).ifPresent(next -> {
+					Flair.line(level, net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, victim.position().add(0, 1, 0), next.position().add(0, 1, 0), 0.25);
+					Play.exposed(next);
+					next.hurtServer(level, next.damageSources().playerAttack(attacker), amount * power(Twist.CHAIN) / 100);
+				});
+			if (more > 0 && victim.isAlive()) {
+				Play.exposed(victim);
+				victim.hurtServer(level, victim.damageSources().playerAttack(attacker), amount * more);
+			}
+		} finally {
+			mirroring = false;
+		}
+		if (on(Twist.SWITCHEROO) && far > 6 && victim.isAlive() && attacker.isAlive()) {
+			Vec3 there = victim.position();
+			victim.stopRiding();
+			attacker.stopRiding();
+			game.moveTo(victim, attacker.position(), victim.getYRot());
+			game.moveTo(attacker, there, attacker.getYRot());
+			for (ServerPlayer p : List.of(attacker, victim)) {
+				p.resetFallDistance();
+				Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1.2f);
+			}
+		}
+	}
+
+	/** What they hold trades places with something in their bag. Nothing is lost. */
+	private void disarm(ServerPlayer p) {
+		var bag = p.getInventory();
+		int hand = bag.getSelectedSlot(), to = 9 + game.random().nextInt(27);
+		ItemStack held = bag.getItem(hand);
+		if (held.isEmpty() || Goals.isPartOfGoal(held)) return;
+		bag.setItem(hand, bag.getItem(to));
+		bag.setItem(to, held);
+		game.flash(p, Component.literal("Disarmed! It's in your bag").withStyle(ChatFormatting.RED));
+		Game.soundFor(p, SoundEvents.NOTE_BLOCK_BASS.value(), 1.6f);
+	}
+
+	private void carry(ServerPlayer to, ServerPlayer from) {
+		potato = to.getUUID();
+		passedAt = game.clock;
+		game.flash(to, Component.literal("You have the bomb! Hit someone").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+		Game.soundFor(to, SoundEvents.TNT_PRIMED, 1.4f);
+		if (from != null) game.flash(from, Component.literal("You passed the bomb to " + to.getPlainTextName()).withStyle(ChatFormatting.GREEN));
+	}
+
+	private void tickPotato() {
+		if (!on(Twist.POTATO)) {
+			potato = null;
+			potatoAt = -1;
+			return;
+		}
+		ServerPlayer p = potato == null ? null : game.server.getPlayerList().getPlayer(potato);
+		boolean holds = p != null && p.isAlive() && game.fighters().stream().anyMatch(c -> c.id.equals(potato));
+		if (!holds) {
+			if (potato != null || potatoAt < 0) {
+				potato = null;
+				potatoAt = game.clock + 100;
+			}
+			if (game.clock < potatoAt || game.fighters().size() < 2 || game.clock < game.settings.graceSeconds * 20) return;
+			ServerPlayer first = game.player(game.fighters().get(game.random().nextInt(game.fighters().size())));
+			if (first == null) return;
+			potatoAt = game.clock + power(Twist.POTATO) * 20;
+			carry(first, null);
+			game.broadcast(Component.literal(first.getPlainTextName() + " has the bomb!").withStyle(ChatFormatting.RED));
+			return;
+		}
+		int left = potatoAt - game.clock;
+		if (left > 0) {
+			p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 10, 0, false, false));
+			if (left % 2 == 0) Flair.send(p.level(), net.minecraft.core.particles.ParticleTypes.SMOKE, p.position().add(0, p.getBbHeight() + 0.3, 0), 3, 0.1, 0.1, 0.01);
+			// It ticks faster and faster.
+			if (left % (left > 100 ? 20 : left > 40 ? 10 : 4) == 0) {
+				p.level().playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1, left > 40 ? 1 : 1.6f);
+				game.steady(p, Hud.Line.CROWD, Component.literal("You have the bomb! " + (left + 19) / 20 + "s").withStyle(ChatFormatting.RED));
+			}
+			return;
+		}
+		potato = null;
+		potatoAt = game.clock + 160;
+		p.level().explode(p, p.getX(), p.getY() + 0.5, p.getZ(), 2.2f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+		Play.exposed(p);
+		p.hurtServer(p.level(), p.damageSources().explosion(null, null), 18);
 	}
 
 	// What keeps happening
@@ -321,6 +441,19 @@ class Twists {
 		tickMoves();
 		if (active.isEmpty()) return;
 		RandomSource random = game.random();
+		tickPotato();
+		if (on(Twist.CLIMB)) game.eachFighter((c, p) -> Play.climb(p));
+		if (due(Twist.METEORS)) game.events.meteors(1);
+		if (due(Twist.CREEPERS)) game.eachFighter((c, p) -> game.events.spawn(EntityTypes.CREEPER, p, 6));
+		if (due(Twist.WIND)) {
+			double way = random.nextDouble() * Math.TAU;
+			game.eachFighter((c, p) -> {
+				push(p, Math.cos(way) * 1.1, 0.32, Math.sin(way) * 1.1);
+				for (int i = 0; i < 12; i++) p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX() - Math.cos(way) * 2 + random.nextGaussian(), p.getY() + 0.5 + random.nextDouble() * 1.5, p.getZ() - Math.sin(way) * 2 + random.nextGaussian(), 0, Math.cos(way), 0.05, Math.sin(way), 0.5);
+			});
+			game.events.noise("entity.breeze.wind_burst", 0.8f);
+		}
+		if (due(Twist.HEARTS)) swapHealth();
 		tickClockwork(random);
 		if (due(Twist.SWAP)) swapPlaces();
 		if (on(Twist.GHOSTS) && game.clock % 5 == 0) game.eachFighter((c, p) -> {
@@ -408,6 +541,7 @@ class Twists {
 					Vec3 look = p.getLookAngle();
 					push(p, look.x * 1.6, Math.clamp(look.y * 1.1 + 0.2, 0.15, 0.9), look.z * 1.6);
 					p.resetFallDistance();
+					game.perks.dashed(c, p);
 					m.ready = game.clock + power(Twist.DASH) * 20;
 					m.pressed = -100;
 					p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX(), p.getY() + 0.4, p.getZ(), 12, 0.3, 0.2, 0.3, 0.03);
@@ -576,6 +710,26 @@ class Twists {
 		FallingBlockEntity anvil = FallingBlockEntity.fall(level, from, Blocks.ANVIL.defaultBlockState());
 		anvil.setHurtsEntities(1, 20);
 		anvil.disableDrop();
+	}
+
+	/** Everyone gets the health of the next one, as a share of what they can have. */
+	void swapHealth() {
+		List<ServerPlayer> players = new ArrayList<>();
+		game.eachFighter((c, p) -> {
+			if (p.isAlive()) players.add(p);
+		});
+		if (players.size() < 2) return;
+		Collections.shuffle(players);
+		List<Float> shares = new ArrayList<>(players.stream().map(p -> p.getHealth() / p.getMaxHealth()).toList());
+		Collections.rotate(shares, 1);
+		for (int i = 0; i < players.size(); i++) {
+			ServerPlayer p = players.get(i);
+			float before = p.getHealth();
+			p.setHealth(Math.max(1, shares.get(i) * p.getMaxHealth()));
+			game.flash(p, Component.literal("You got " + players.get(Math.floorMod(i - 1, players.size())).getPlainTextName() + "'s health").withStyle(p.getHealth() >= before ? ChatFormatting.GREEN : ChatFormatting.RED));
+		}
+		game.title(Component.empty(), Component.literal("Health swap!").withStyle(ChatFormatting.LIGHT_PURPLE), 20);
+		game.sound(SoundEvents.PLAYER_TELEPORT, 1.6f);
 	}
 
 	/** Two of them, picked at random, trade places. */

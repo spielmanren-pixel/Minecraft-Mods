@@ -29,6 +29,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /** Cards you pick between the rounds of a match. They stay with you until the match is over, and pile up. */
 final class Perks {
@@ -71,6 +72,10 @@ final class Perks {
 		LUNCH(Rarity.COMMON, 3, "Packed lunch", "2 golden apples every round."),
 		PEARLS(Rarity.COMMON, 3, "Pocket pearls", "2 ender pearls every round."),
 		QUIVER(Rarity.COMMON, 2, "Full quiver", "A bow and 16 arrows every round."),
+		LIGHT(Rarity.COMMON, 1, "Light steps", "You sneak at full speed.", plus(Attributes.SNEAKING_SPEED, 0.7)),
+		SNOW(Rarity.COMMON, 2, "Snow day", "16 snowballs every round."),
+		ROD(Rarity.COMMON, 1, "Gone fishing", "A fishing rod every round."),
+		SHIELD(Rarity.COMMON, 1, "Shield", "A shield every round."),
 
 		LEECH(Rarity.RARE, 3, "Leech", "You heal 15% of the damage you do."),
 		PRICKLY(Rarity.RARE, 3, "Prickly", "Melee attackers take 20% of their damage."),
@@ -82,13 +87,23 @@ final class Perks {
 		SMOKE(Rarity.RARE, 1, "Smoke bomb", "Kills make you invisible for 5 seconds."),
 		DASH(Rarity.RARE, 1, "Dash", "Tap sneak twice to dash forward."),
 		MAGPIE(Rarity.RARE, 2, "Magpie", "Kills give you a random item."),
+		THUNDER(Rarity.RARE, 1, "Thunder fists", "Every 6th hit calls lightning."),
+		PATCH(Rarity.RARE, 2, "Patched up", "You heal when nobody hits you for 8 seconds."),
+		SLAYER(Rarity.RARE, 2, "Giant slayer", "25% more damage to anyone with more health than you."),
+		RHYTHM(Rarity.RARE, 1, "Rhythm", "Each hit in a row does 5% more damage, up to 40%."),
+		GRUDGE(Rarity.RARE, 1, "Grudge", "40% more damage to whoever killed you last."),
+		REFLEX(Rarity.RARE, 2, "Reflexes", "1 in 8 hits on you does nothing."),
 
 		AIR(Rarity.EPIC, 1, "Air step", "You can jump again in the air."),
 		CAT(Rarity.EPIC, 2, "Nine lives", "1 extra life, or 3 hearts if you always respawn."),
 		BANG(Rarity.EPIC, 1, "Last laugh", "You blow up when you die."),
 		HUGE(Rarity.EPIC, 1, "Huge", "6 more hearts, but you're bigger and slower.", times(Attributes.SCALE, 0.35), plus(Attributes.MAX_HEALTH, 12), times(Attributes.MOVEMENT_SPEED, -0.08)),
 		FINISH(Rarity.EPIC, 1, "Finisher", "50% more damage to anyone under 4 hearts."),
-		PHOENIX(Rarity.EPIC, 1, "Phoenix", "Survive a deadly hit with half your health, once per round.");
+		PHOENIX(Rarity.EPIC, 1, "Phoenix", "Survive a deadly hit with half your health, once per round."),
+		ECHO(Rarity.EPIC, 1, "Echo", "1 in 5 hits counts twice."),
+		GHOST(Rarity.EPIC, 1, "Ghost", "Sneak to turn invisible. Your armor still shows."),
+		THIEF(Rarity.EPIC, 1, "Thief", "Kills steal one of their cards."),
+		WILD(Rarity.EPIC, 2, "Wild card", "2 random common cards right away.");
 
 		final Rarity rarity;
 		final int most;
@@ -109,11 +124,53 @@ final class Perks {
 		}
 	}
 
+	/** Two cards that are better together. Having both does something more. */
+	enum Pair {
+		FIRE_ICE("Fire and ice", "both happen twice as often", Card.EMBER, Card.COLD),
+		JUGGERNAUT("Mountain", "nothing pushes you any more", Card.THICK, Card.HUGE),
+		COMET("Comet", "dashing burns whoever you hit", Card.QUICK, Card.DASH),
+		VAMPIRE("Vampire", "kills heal you completely", Card.LEECH, Card.FINISH),
+		FEATHER("Feather", "falling never hurts you", Card.AIR, Card.SPRINGY),
+		SUPERNOVA("Supernova", "you explode when you rise", Card.PHOENIX, Card.BANG),
+		NINJA("Ninja", "kills make you very fast too", Card.SMOKE, Card.PEARLS),
+		BOXER("Boxer", "15% more damage and speed with your fists and swords", Card.HANDS, Card.NIMBLE),
+		PICNIC("Picnic", "your second wind works twice", Card.LUNCH, Card.WIND),
+		STORM("Perfect storm", "lightning every 3rd hit", Card.THUNDER, Card.ECHO),
+		PRANKSTER("Snowball fight", "snowballs hurt and slow", Card.SNOW, Card.ROD),
+		PATIENCE("Wall", "you heal twice as fast", Card.SHIELD, Card.PATCH);
+
+		final String label, about;
+		final Card a, b;
+
+		Pair(String label, String about, Card a, Card b) {
+			this.label = label;
+			this.about = about;
+			this.a = a;
+			this.b = b;
+		}
+
+		Card other(Card card) {
+			return card == a ? b : card == b ? a : null;
+		}
+	}
+
+	boolean has(UUID id, Pair pair) {
+		return has(id, pair.a) && has(id, pair.b);
+	}
+
+	/** What this card would complete for someone, or null. */
+	private Pair completes(UUID id, Card card) {
+		if (has(id, card)) return null;
+		return Arrays.stream(Pair.values()).filter(p -> p.other(card) != null && has(id, p.other(card))).findFirst().orElse(null);
+	}
+
 	private final Game game;
 	private final Map<UUID, Map<Card, Integer>> owned = new HashMap<>();
 	private final Map<UUID, List<Card>> offered = new HashMap<>();
 	/** Once a life, and once a round. */
-	private final Set<UUID> winded = new HashSet<>();
+	private final Map<UUID, Integer> winded = new HashMap<>();
+	/** Hits since the last lightning. */
+	private final Map<UUID, Integer> hits = new HashMap<>();
 	private final Set<UUID> risen = new HashSet<>();
 	private int opensAt = -1;
 	private boolean extra;
@@ -133,6 +190,8 @@ final class Perks {
 		winded.clear();
 		risen.clear();
 		offered.clear();
+		hits.clear();
+		comets.clear();
 		opensAt = -1;
 	}
 
@@ -176,11 +235,13 @@ final class Perks {
 
 	private Card draw(UUID id, List<Card> not) {
 		List<Card> choices = Arrays.stream(Card.values()).filter(c -> !not.contains(c) && count(id, c) < c.most && useful(c)).toList();
-		int all = choices.stream().mapToInt(c -> c.rarity.weight).sum();
+		// A card that goes with one they have comes up more often.
+		java.util.function.ToIntFunction<Card> weight = c -> c.rarity.weight * (completes(id, c) == null ? 1 : 3);
+		int all = choices.stream().mapToInt(weight).sum();
 		if (all == 0) return null;
 		int at = game.random().nextInt(all);
 		for (Card card : choices) {
-			at -= card.rarity.weight;
+			at -= weight.applyAsInt(card);
 			if (at < 0) return card;
 		}
 		return choices.getLast();
@@ -190,7 +251,7 @@ final class Perks {
 	private boolean useful(Card card) {
 		boolean own = game.settings.goal.ownGear();
 		return switch (card) {
-			case LUNCH, PEARLS, QUIVER, MAGPIE -> !own;
+			case LUNCH, PEARLS, QUIVER, MAGPIE, SNOW, ROD, SHIELD -> !own;
 			default -> true;
 		};
 	}
@@ -236,7 +297,9 @@ final class Perks {
 			Card card = three.get(i);
 			int number = i + 1;
 			int have = count(p.getUUID(), card);
+			Pair pair = completes(p.getUUID(), card);
 			body.add(Menus.text(card.label + " (" + card.rarity.label.toLowerCase(java.util.Locale.ROOT) + "): " + card.about + (have > 0 ? " You have " + have + "." : ""), card.rarity.color));
+			if (pair != null) body.add(Menus.text("With " + pair.other(card).label + ": " + pair.about + ".", ChatFormatting.GOLD));
 			actions.add(Menus.action(named(card), card.about, Menus.WIDE_BUTTON, "card:" + number));
 			line.append(Component.literal("[" + card.label + "]").withStyle(s -> s.withColor(card.rarity.color).withClickEvent(new ClickEvent.RunCommand("/mp card " + number)).withHoverEvent(new HoverEvent.ShowText(Component.literal(card.about))))).append(" ");
 		}
@@ -261,11 +324,31 @@ final class Perks {
 
 	private void take(ServerPlayer p, Card card, boolean forThem) {
 		offered.remove(p.getUUID());
+		Pair pair = completes(p.getUUID(), card);
 		owned.computeIfAbsent(p.getUUID(), id -> new EnumMap<>(Card.class)).merge(card, 1, Integer::sum);
 		p.sendSystemMessage(Component.literal(forThem ? "Time's up, so you got " : "You picked ").withStyle(ChatFormatting.GRAY).append(named(card)).append(Component.literal(". " + card.about).withStyle(ChatFormatting.GRAY)));
 		for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (o != p) o.sendSystemMessage(Component.literal(p.getPlainTextName() + " has ").withStyle(ChatFormatting.DARK_GRAY).append(named(card).withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(Component.literal(card.about))))));
 		Game.soundFor(p, card.rarity == Rarity.EPIC ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value() : SoundEvents.PLAYER_LEVELUP, 1.4f);
 		p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 10 + 20 * card.rarity.ordinal(), 0.4, 0.6, 0.4, 0.2);
+		if (card == Card.WILD) for (int i = 0; i < 2; i++) {
+			List<Card> common = Arrays.stream(Card.values()).filter(c -> c.rarity == Rarity.COMMON && count(p.getUUID(), c) < c.most && useful(c)).toList();
+			if (!common.isEmpty()) gain(p, common.get(game.random().nextInt(common.size())), "Your wild card is ");
+		}
+		if (pair != null) paired(p, pair);
+	}
+
+	/** One more card, without choosing. */
+	private void gain(ServerPlayer p, Card card, String how) {
+		Pair pair = completes(p.getUUID(), card);
+		owned.computeIfAbsent(p.getUUID(), id -> new EnumMap<>(Card.class)).merge(card, 1, Integer::sum);
+		p.sendSystemMessage(Component.literal(how).withStyle(ChatFormatting.GRAY).append(named(card)).append(Component.literal(". " + card.about).withStyle(ChatFormatting.GRAY)));
+		if (pair != null) paired(p, pair);
+	}
+
+	private void paired(ServerPlayer p, Pair pair) {
+		p.sendSystemMessage(Component.literal(pair.label + "! ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(pair.a.label + " and " + pair.b.label + ": " + pair.about + ".").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
+		Game.soundFor(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1.2f);
+		p.level().sendParticles(ParticleTypes.FIREWORK, p.getX(), p.getY() + 1, p.getZ(), 40, 0.4, 0.8, 0.4, 0.12);
 	}
 
 	/** For /mp cards: what someone has. */
@@ -277,6 +360,7 @@ final class Perks {
 		}
 		p.sendSystemMessage(Component.literal("Your cards").withStyle(ChatFormatting.GOLD));
 		mine.forEach((card, count) -> p.sendSystemMessage(Component.literal(" ").append(named(card)).append(Component.literal((count > 1 ? " x" + count : "") + "  " + card.about).withStyle(ChatFormatting.GRAY))));
+		for (Pair pair : Pair.values()) if (has(p.getUUID(), pair)) p.sendSystemMessage(Component.literal(" " + pair.label + "  ").withStyle(ChatFormatting.GOLD).append(Component.literal(pair.a.label + " and " + pair.b.label + ": " + pair.about + ".").withStyle(ChatFormatting.GRAY)));
 	}
 
 	/** In one line, for hovering over a name. */
@@ -292,11 +376,24 @@ final class Perks {
 		Map<Card, Integer> mine = owned.getOrDefault(c.id, Map.of());
 		for (Card card : Card.values()) for (Change change : card.changes) Game.setModifier(p, change.attribute, card.id(), change.each * mine.getOrDefault(card, 0), change.operation);
 		Game.setModifier(p, Attributes.MAX_HEALTH, Card.CAT.id(), game.settings.usesLives() ? 0 : mine.getOrDefault(Card.CAT, 0) * 6, Operation.ADD_VALUE);
+		pairs(p, c.id);
 		int fresh = mine.getOrDefault(Card.FRESH, 0);
 		if (fresh > 0) p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 1200, fresh * 2 - 1, false, false));
 	}
 
+	private static final Identifier PAIR = Matchpoint.id("card_pair");
+
+	/** What two cards together change about someone. */
+	private void pairs(ServerPlayer p, UUID id) {
+		Game.setModifier(p, Attributes.KNOCKBACK_RESISTANCE, PAIR, id != null && has(id, Pair.JUGGERNAUT) ? 1 : 0, Operation.ADD_VALUE);
+		Game.setModifier(p, Attributes.FALL_DAMAGE_MULTIPLIER, PAIR, id != null && has(id, Pair.FEATHER) ? -1 : 0, Operation.ADD_MULTIPLIED_TOTAL);
+		Game.setModifier(p, Attributes.ATTACK_DAMAGE, PAIR, id != null && has(id, Pair.BOXER) ? 0.15 : 0, Operation.ADD_MULTIPLIED_TOTAL);
+		Game.setModifier(p, Attributes.ATTACK_SPEED, PAIR, id != null && has(id, Pair.BOXER) ? 0.15 : 0, Operation.ADD_MULTIPLIED_TOTAL);
+	}
+
 	static void clear(ServerPlayer p) {
+		for (var a : List.of(Attributes.FALL_DAMAGE_MULTIPLIER, Attributes.ATTACK_DAMAGE, Attributes.ATTACK_SPEED)) Game.setModifier(p, a, PAIR, 0, Operation.ADD_MULTIPLIED_TOTAL);
+		Game.setModifier(p, Attributes.KNOCKBACK_RESISTANCE, PAIR, 0, Operation.ADD_VALUE);
 		for (Card card : Card.values()) for (Change change : card.changes) Game.setModifier(p, change.attribute, card.id(), 0, change.operation);
 		Game.setModifier(p, Attributes.MAX_HEALTH, Card.CAT.id(), 0, Operation.ADD_VALUE);
 	}
@@ -315,18 +412,51 @@ final class Perks {
 			if (!p.getInventory().hasAnyMatching(s -> s.is(Items.BOW))) Game.hand(p, new ItemStack(Items.BOW));
 			Game.hand(p, new ItemStack(Items.ARROW, quiver * 16));
 		}
+		for (int i = 0; i < count(c.id, Card.SNOW); i++) Game.hand(p, new ItemStack(Items.SNOWBALL, 16));
+		if (has(c.id, Card.ROD) && !p.getInventory().hasAnyMatching(s -> s.is(Items.FISHING_ROD))) Game.hand(p, new ItemStack(Items.FISHING_ROD));
+		if (has(c.id, Card.SHIELD) && !p.getInventory().hasAnyMatching(s -> s.is(Items.SHIELD))) Game.hand(p, new ItemStack(Items.SHIELD));
+	}
+
+	/** What else a hit does on top, as a share of the hit itself. */
+	private float more(Contestant by, Contestant c, ServerPlayer attacker, ServerPlayer victim) {
+		float more = 0;
+		if (has(by.id, Card.FINISH) && victim.getHealth() <= 8) more += 0.5f;
+		if (has(by.id, Card.SLAYER) && victim.getHealth() > attacker.getHealth()) more += 0.25f * count(by.id, Card.SLAYER);
+		if (has(by.id, Card.RHYTHM)) more += Math.min(8, Math.max(0, by.combo - 1)) * 0.05f;
+		if (has(by.id, Card.GRUDGE) && c.id.equals(by.nemesis)) more += 0.4f;
+		if (has(by.id, Card.ECHO) && game.random().nextInt(5) == 0) {
+			more += 1;
+			victim.level().sendParticles(ParticleTypes.ENCHANTED_HIT, victim.getX(), victim.getY() + 1, victim.getZ(), 16, 0.3, 0.5, 0.3, 0.2);
+		}
+		return more;
 	}
 
 	void onHurt(Contestant by, Contestant c, ServerPlayer attacker, ServerPlayer victim, float amount) {
 		if (extra || amount <= 0) return;
 		if (has(by.id, Card.LEECH) && attacker.isAlive()) attacker.heal(amount * 0.15f * count(by.id, Card.LEECH));
-		if (has(by.id, Card.EMBER) && game.random().nextInt(4) < count(by.id, Card.EMBER)) victim.igniteForSeconds(4);
-		if (has(by.id, Card.COLD) && game.random().nextInt(4) < count(by.id, Card.COLD)) victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+		int often = has(by.id, Pair.FIRE_ICE) ? 2 : 4;
+		if (has(by.id, Card.EMBER) && game.random().nextInt(often) < count(by.id, Card.EMBER)) victim.igniteForSeconds(4);
+		if (has(by.id, Card.COLD) && game.random().nextInt(often) < count(by.id, Card.COLD)) victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+		if (has(c.id, Card.REFLEX) && victim.isAlive() && game.random().nextInt(8) < count(c.id, Card.REFLEX)) {
+			victim.heal(amount);
+			game.flash(victim, Component.literal("Dodged!").withStyle(ChatFormatting.GREEN));
+			victim.level().sendParticles(ParticleTypes.CLOUD, victim.getX(), victim.getY() + 1, victim.getZ(), 10, 0.3, 0.4, 0.3, 0.03);
+		}
 		extra = true;
 		try {
-			if (has(by.id, Card.FINISH) && victim.isAlive() && victim.getHealth() <= 8) {
+			float more = victim.isAlive() ? more(by, c, attacker, victim) : 0;
+			if (more > 0) {
 				Play.exposed(victim);
-				victim.hurtServer(victim.level(), victim.damageSources().playerAttack(attacker), amount * 0.5f);
+				victim.hurtServer(victim.level(), victim.damageSources().playerAttack(attacker), amount * more);
+			}
+			if (has(by.id, Card.THUNDER) && hits.merge(by.id, 1, Integer::sum) >= (has(by.id, Pair.STORM) ? 3 : 6)) {
+				hits.remove(by.id);
+				game.flash(victim.level(), victim.position());
+				if (victim.isAlive()) {
+					Play.exposed(victim);
+					victim.hurtServer(victim.level(), victim.damageSources().playerAttack(attacker), 4);
+					victim.igniteForSeconds(2);
+				}
 			}
 			if (has(c.id, Card.PRICKLY) && attacker.isAlive() && attacker.distanceToSqr(victim) < 25) attacker.hurtServer(attacker.level(), attacker.damageSources().thorns(victim), amount * 0.2f * count(c.id, Card.PRICKLY));
 		} finally {
@@ -334,7 +464,60 @@ final class Perks {
 		}
 	}
 
-	void onKill(Contestant c, ServerPlayer killer) {
+	/** A dash that burns. */
+	void dashed(Contestant c, ServerPlayer p) {
+		if (!has(c.id, Pair.COMET)) return;
+		Set<UUID> done = new HashSet<>();
+		comets.add(new Comet(c, done, game.clock + 9));
+	}
+
+	private record Comet(Contestant c, Set<UUID> done, int until) {
+	}
+
+	private final List<Comet> comets = new ArrayList<>();
+
+	private void tickComets() {
+		for (Comet comet : List.copyOf(comets)) {
+			ServerPlayer p = game.player(comet.c);
+			if (p == null || !p.isAlive() || game.clock >= comet.until) {
+				comets.remove(comet);
+				continue;
+			}
+			Flair.send(p.level(), ParticleTypes.FLAME, p.position().add(0, 0.8, 0), 8, 0.3, 0.4, 0.02);
+			game.eachFighter((o, other) -> {
+				if (!comet.c.against(o) || other.distanceToSqr(p) > 5 || !comet.done.add(o.id)) return;
+				Play.exposed(other);
+				other.hurtServer(other.level(), other.damageSources().playerAttack(p), 4);
+				other.igniteForSeconds(4);
+			});
+		}
+	}
+
+	/** Someone's snowball or bobber landed on someone. */
+	void pelted(Contestant by, Contestant c, ServerPlayer thrower, ServerPlayer victim) {
+		if (extra || !has(by.id, Pair.PRANKSTER) || !by.against(c) || !victim.isAlive()) return;
+		victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1));
+		extra = true;
+		try {
+			victim.hurtServer(victim.level(), victim.damageSources().playerAttack(thrower), 2);
+		} finally {
+			extra = false;
+		}
+	}
+
+	void onKill(Contestant c, Contestant victim, ServerPlayer killer) {
+		if (has(c.id, Pair.VAMPIRE)) killer.setHealth(killer.getMaxHealth());
+		if (has(c.id, Pair.NINJA)) killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 2, false, false));
+		if (has(c.id, Card.THIEF)) {
+			List<Card> theirs = owned.getOrDefault(victim.id, Map.of()).keySet().stream().filter(card -> card != Card.THIEF && card != Card.WILD && count(c.id, card) < card.most).toList();
+			if (!theirs.isEmpty()) {
+				Card card = theirs.get(game.random().nextInt(theirs.size()));
+				owned.get(victim.id).computeIfPresent(card, (k, n) -> n > 1 ? n - 1 : null);
+				gain(killer, card, "You stole ");
+				ServerPlayer lost = game.player(victim);
+				if (lost != null) lost.sendSystemMessage(Component.literal(c.name + " stole your ").withStyle(ChatFormatting.GRAY).append(named(card)));
+			}
+		}
 		if (has(c.id, Card.RUSH)) {
 			killer.addEffect(new MobEffectInstance(MobEffects.SPEED, 120, count(c.id, Card.RUSH) - 1));
 			killer.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, count(c.id, Card.RUSH)));
@@ -361,13 +544,26 @@ final class Perks {
 		p.level().sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 1, p.getZ(), 60, 0.5, 0.8, 0.5, 0.1);
 		game.broadcast(Component.literal(c.name + " rises from the ashes!").withStyle(ChatFormatting.GOLD));
 		game.sound(SoundEvents.TOTEM_USE, 1);
+		if (has(c.id, Pair.SUPERNOVA)) game.eachFighter((o, other) -> {
+			if (o == c || !c.against(o) || other.distanceToSqr(p) > 36) return;
+			Vec3 way = Play.away(p.position(), other.position());
+			Play.exposed(other);
+			other.hurtServer(other.level(), other.damageSources().playerAttack(p), 8);
+			Play.push(other, way.x * 1.2, 0.7, way.z * 1.2);
+		});
 		return true;
 	}
 
 	void tick() {
-		if (owned.isEmpty() || game.clock % 4 != 0) return;
+		if (owned.isEmpty()) return;
+		if (!comets.isEmpty()) tickComets();
+		if (game.clock % 4 != 0) return;
 		game.eachFighter((c, p) -> {
-			if (!has(c.id, Card.WIND) || p.getHealth() > 6 || p.getHealth() <= 0 || p.getMaxHealth() <= 6 || !winded.add(c.id)) return;
+			if (!p.isAlive()) return;
+			if (has(c.id, Card.GHOST) && p.isShiftKeyDown()) p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 10, 0, false, false));
+			if (has(c.id, Card.PATCH) && game.clock % 20 == 0 && game.clock - c.hurtBy.values().stream().mapToInt(i -> i).max().orElse(-1000) > 160 && p.getHealth() < p.getMaxHealth()) p.heal(count(c.id, Card.PATCH) * (has(c.id, Pair.PATIENCE) ? 1f : 0.5f));
+			if (!has(c.id, Card.WIND) || p.getHealth() > 6 || p.getMaxHealth() <= 6 || winded.getOrDefault(c.id, 0) >= (has(c.id, Pair.PICNIC) ? 2 : 1)) return;
+			winded.merge(c.id, 1, Integer::sum);
 			p.heal(8);
 			game.flash(p, Component.literal("Second wind!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
 			p.level().sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.5, p.getZ(), 6, 0.4, 0.4, 0.4, 0);

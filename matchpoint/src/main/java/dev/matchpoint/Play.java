@@ -70,6 +70,14 @@ abstract class Play {
 		};
 	}
 
+	/** Up a wall, for whoever walks into it. Sneaking lets go. */
+	static void climb(ServerPlayer p) {
+		if (!p.horizontalCollision || p.isShiftKeyDown() || p.isPassenger() || p.getAbilities().flying || !p.getLastClientInput().forward()) return;
+		Vec3 look = p.getLookAngle();
+		push(p, look.x * 0.08, 0.24, look.z * 0.08);
+		p.resetFallDistance();
+	}
+
 	// What it looks like
 
 	/** Under "GO!". */
