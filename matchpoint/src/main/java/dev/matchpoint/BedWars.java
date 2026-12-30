@@ -1657,7 +1657,7 @@ final class BedWars extends Play {
 	}
 
 	private void release(Team t) {
-		Mob dragon = game.events.spawnAt(EntityTypes.ENDER_DRAGON, spot(t, new int[] {0, 0}).add(0, 22, 0));
+		Mob dragon = game.events.spawnAt(EntityTypes.ENDER_DRAGON, Vec3.atBottomCenterOf(at(plan.home(t.index))).add(0, 22, 0));
 		if (dragon == null) return;
 		dragon.setCustomName(Component.literal(t.name() + " dragon").withStyle(t.color()));
 		dragons.add(new Dragon(dragon, t));
