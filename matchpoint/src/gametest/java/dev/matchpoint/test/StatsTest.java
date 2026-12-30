@@ -99,6 +99,7 @@ public class StatsTest implements FabricClientGameTest {
 			check(me.rounds == 1 && me.wins == 1 && me.kills == 1 && me.deaths == 0 && me.perfect == 1 && me.form.equals("W"), "A win counts for the winner");
 			check(one.wins == 0 && one.kills == 1 && one.deaths == 1 && one.firsts == 1 && one.took.get(two.id) == 1, "A kill counts for whoever got it, and who it was");
 			check(two.rounds == 1 && two.deaths == 1 && two.xp > 0 && me.xp > one.xp && one.xp > two.xp, "Everyone gets points, and the winner the most");
+			check(me.thisWeek() == me.xp && Stats.sorted(List.of(one, me, two), Stats.Sort.WEEK).getFirst() == me, "The points count for this week too");
 			check(me.goals.get("LAST_STANDING").wins == 1 && me.maps.get("COLOSSEUM").rounds == 1, "What was played, and where, counts too");
 			check(Peek.statsOnDisk("Player0").wins == 1, "It's saved right after the round");
 		});
@@ -128,6 +129,7 @@ public class StatsTest implements FabricClientGameTest {
 			check(Peek.pictures(p).get(9).startsWith("1.  Player0"), "It can be sorted every way there is, and for every kind of game");
 			Peek.press(p, 9);
 			check(Peek.pictures(p).get(4).startsWith("Player0"), "A click on someone shows theirs");
+			check(Peek.pictures(p).get(6).startsWith("You against Player0") && Peek.pictures(p).get(6).contains("Wins: 0 to 2"), "And how you compare: " + Peek.pictures(p).get(6));
 			Peek.press(p, 2);
 			check(Peek.pictures(p).get(22).startsWith("Not set up yet"), "Without a worldwide leaderboard it says so");
 			p.closeContainer();
@@ -156,11 +158,15 @@ public class StatsTest implements FabricClientGameTest {
 		check(shows(context, "Number 1: Player0"), "The leaderboard shows who's first");
 		click(context, "Best by: Level...");
 		context.waitTicks(3);
-		// The fourth in the list.
-		context.getInput().setCursorPos(300, 48 + 3 * 64 + 20);
+		// The fifth in the list.
+		context.getInput().setCursorPos(300, 48 + 4 * 64 + 20);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(10);
 		check(shows(context, "Best by: Kills..."), "It can be sorted by something else");
+		click(context, "Number 2: Friend1");
+		context.waitTicks(10);
+		check(shows(context, "You against Friend1"), "Someone else's page compares them with you");
+		context.takeScreenshot("stats-against");
 		tab(context, "Worldwide", "nowhere");
 		tab(context, "Home", "home");
 		tab(context, "Stats", "again");

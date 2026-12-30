@@ -184,6 +184,10 @@ public class PartyTest implements FabricClientGameTest {
 			settings.mapSize = Settings.MapSize.SMALL;
 			start(context, server, settings);
 			context.waitTicks(110);
+			if (skip) server.runOnServer(s -> {
+				ServerPlayer p = friend(s, "Friend3");
+				check(Peek.clip(p) == null && Peek.clip(p) != null, "Anyone can clip what just happened, but not twice at once");
+			});
 			slay(server, "Friend2", "Friend1");
 			context.waitTicks(30);
 			slay(server, "Friend3", "Friend1");
@@ -220,6 +224,14 @@ public class PartyTest implements FabricClientGameTest {
 			action(server, "reset", null);
 			waitFor(server, Phase.IDLE, 1200);
 		}
+		List<String> reel = server.computeOnServer(s -> Peek.reel());
+		check(reel.size() == 2 && reel.getFirst().equals("Clip by Friend3: Friend3"), "The best moments begin with what people clipped: " + reel);
+		server.runOnServer(s -> s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "replay best"));
+		server.waitFor(s -> Peek.highlighting(), 200);
+		context.waitTicks(80);
+		context.takeScreenshot("clip");
+		server.waitFor(s -> !Peek.highlighting(), 1200);
+		context.waitTicks(20);
 	}
 
 	private static long iceNear(net.minecraft.server.MinecraftServer s) {

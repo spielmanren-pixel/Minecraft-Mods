@@ -924,6 +924,14 @@ public final class Peek {
 		return play(Boats.class).boat(of(name).id);
 	}
 
+	public static String boatHas(String name) {
+		return play(Boats.class).has(of(name).id);
+	}
+
+	public static void boatBack(String name) {
+		play(Boats.class).back(of(name).id);
+	}
+
 	public static void boatItem(String name, String power) {
 		play(Boats.class).give(of(name).id, power);
 	}
@@ -1105,5 +1113,14 @@ public final class Peek {
 
 	public static String spinned() {
 		return Matchpoint.game().wheel.won().label();
+	}
+
+	/** Clips for this player, and what's wrong with it. */
+	public static String clip(ServerPlayer p) {
+		return Matchpoint.game().clip(p);
+	}
+
+	public static List<String> reel() {
+		return Matchpoint.game().replays.reel();
 	}
 }

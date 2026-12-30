@@ -237,10 +237,13 @@ public class SportTest implements FabricClientGameTest {
 		check(then > at + 0.02, "Holding W drives: " + at + " to " + then);
 		context.takeScreenshot("sport-boats-driving");
 		// What's in a box, with the space bar.
+		server.runOnServer(s -> Peek.boatBack(me));
+		context.waitTicks(12);
 		server.runOnServer(s -> Peek.boatItem(me, "TURBO"));
 		context.waitTicks(2);
 		context.getInput().holdKeyFor(o -> o.keyJump, 3);
-		context.waitTicks(4);
+		context.waitTicks(2);
+		server.runOnServer(s -> check(Peek.boatHas(me).isEmpty(), "The space bar uses what's in the box: " + Peek.boatHas(me)));
 		double fast = context.computeOnClient(c -> c.player.getVehicle().getDeltaMovement().horizontalDistance());
 		check(fast > 0.6, "A turbo is fast, on their own screen too: " + fast);
 		// Nobody gets out.

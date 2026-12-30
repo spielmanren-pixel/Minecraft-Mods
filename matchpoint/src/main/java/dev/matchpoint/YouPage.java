@@ -96,6 +96,7 @@ final class YouPage {
 				Chest.hint("First come, first served"), does(p, "team"));
 		}
 		if (game.canPutIn(p) && !game.settings.spectators.contains(p.getStringUUID())) now.add("oak_door", Chest.text("Ask to join", ChatFormatting.GREEN), List.of(), does(p, "join"));
+		if (phase == Phase.FIGHT) now.add("clock", Chest.text("Clip that!", ChatFormatting.LIGHT_PURPLE), Chest.hint("Puts it in the best moments"), does(p, "clip"));
 		if (p.isSpectator() && phase == Phase.FIGHT) {
 			now.add("spyglass", Chest.text("Watch the next player", ChatFormatting.AQUA), List.of(), does(p, "next"));
 			now.add("golden_helmet", Chest.text("Watch the leader", ChatFormatting.AQUA), Chest.hint("Whoever has the most kills"), does(p, "best"));

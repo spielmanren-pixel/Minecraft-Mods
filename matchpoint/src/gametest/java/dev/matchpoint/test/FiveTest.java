@@ -396,6 +396,8 @@ public class FiveTest implements FabricClientGameTest {
 		settings.twistPower.put(Twist.DISARM, 2);
 		start(context, server, settings);
 		server.waitFor(s -> s.getPlayerList().getPlayers().stream().anyMatch(p -> p.hasEffect(MobEffects.GLOWING)), 200);
+		// Nobody can give it right back.
+		context.waitTicks(14);
 		server.runOnServer(s -> {
 			ServerPlayer has = s.getPlayerList().getPlayers().stream().filter(p -> p.hasEffect(MobEffects.GLOWING)).findFirst().orElseThrow();
 			ServerPlayer next = s.getPlayerList().getPlayers().stream().filter(p -> p != has).findFirst().orElseThrow();

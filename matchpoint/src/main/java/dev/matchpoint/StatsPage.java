@@ -115,6 +115,9 @@ final class StatsPage {
 		number(page, 14, "bow", "Furthest kill: " + l.shot + " blocks", weapons(l));
 		number(page, 15, "red_bed", "Bed Wars", line("Beds broken", l.beds), line("Final kills", l.finals));
 		number(page, 16, "clock", Stats.time(l.seconds), line("First game", day(l.first)), line("Last game", day(l.seen)));
+		Stats.Line mine = game.stats.of(p.getStringUUID());
+		if (mine != null && mine != l && mine.rounds > 0) number(page, 6, "iron_sword", "You against " + l.name, Stats.versus(mine, l).stream().map(v -> Component.literal(v.label() + ": ").withStyle(ChatFormatting.GRAY)
+			.append(Component.literal(v.left()).withStyle(v.a() > v.b() ? ChatFormatting.GREEN : v.a() < v.b() ? ChatFormatting.RED : ChatFormatting.WHITE)).append(" to " + v.right())).toArray(Component[]::new));
 		int at = 18;
 		for (Stats.Badge badge : Stats.BADGES) {
 			int tier = badge.tier(l), next = badge.next(l), now = badge.now(l);
@@ -123,9 +126,9 @@ final class StatsPage {
 				: List.of(Chest.text(badge.text(next), ChatFormatting.GRAY), progress(now / (double) next), Chest.text(now + " of " + next + " for " + Stats.tierName(tier + 1), ChatFormatting.DARK_GRAY)));
 			page.put(at++, tier == 3 ? Chest.shining(icon) : icon, (Chest.Click) null);
 		}
-		number(page, 46, "compass", "By game", best(l.goals, true).toArray(Component[]::new));
-		number(page, 47, "filled_map", "By map", best(l.maps, false).toArray(Component[]::new));
-		number(page, 48, "skeleton_skull", "Rivals", rivals(l).toArray(Component[]::new));
+		number(page, 51, "compass", "By game", best(l.goals, true).toArray(Component[]::new));
+		number(page, 52, "filled_map", "By map", best(l.maps, false).toArray(Component[]::new));
+		number(page, 53, "skeleton_skull", "Rivals", rivals(l).toArray(Component[]::new));
 		page.line(5, "gray");
 	}
 
@@ -159,6 +162,7 @@ final class StatsPage {
 
 	private void board(ServerPlayer p, View view, Chest page) {
 		boolean world = view.tab.equals("world");
+		if (world && view.sort == Stats.Sort.WEEK) view.sort = Stats.Sort.LEVEL;
 		if (world && game.online.canReturn()) {
 			page.put(22, Chest.picture("ender_eye", Chest.text("Off", ChatFormatting.WHITE), Chest.hint(game.mayControl(p) ? "Type /mp leaderboard on to turn it on" : "The owner turned it off")), (Chest.Click) null);
 			return;
@@ -168,8 +172,8 @@ final class StatsPage {
 			return;
 		}
 		if (view.goal == null) page.put(4, Chest.picture("hopper", Component.literal("Best by: " + view.sort.label).withStyle(ChatFormatting.AQUA), List.of()), (right, shift) -> {
-			Stats.Sort[] all = Stats.Sort.values();
-			view.sort = all[Math.floorMod(view.sort.ordinal() + (right ? -1 : 1), all.length)];
+			List<Stats.Sort> all = Stats.Sort.all(world);
+			view.sort = all.get(Math.floorMod(all.indexOf(view.sort) + (right ? -1 : 1), all.size()));
 		});
 		List<Settings.Goal> goals = new ArrayList<>(List.of(Settings.Goal.values()));
 		goals.remove(Settings.Goal.RANDOM);

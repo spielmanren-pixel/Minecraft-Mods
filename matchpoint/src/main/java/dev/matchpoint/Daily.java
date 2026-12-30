@@ -124,11 +124,11 @@ public final class Daily {
 			if (now[i] < p.amount || before[i] >= p.amount) continue;
 			done.add(p.text());
 			l.dailies++;
-			l.xp += EACH;
+			l.gain(EACH);
 		}
 		l.day = today();
 		l.daily = now;
-		if (!done.isEmpty() && finished(l)) l.xp += ALL;
+		if (!done.isEmpty() && finished(l)) l.gain(ALL);
 		return done;
 	}
 

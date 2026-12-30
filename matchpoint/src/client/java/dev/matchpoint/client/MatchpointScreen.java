@@ -764,6 +764,7 @@ public class MatchpointScreen extends Screen {
 		rows.add(key(MatchpointClient.PING, "Mark a spot for my team: ", column, "Marks what you're looking at"));
 		rows.add(key(MatchpointClient.READY, "I'm ready: ", column, null));
 		rows.add(key(MatchpointClient.NEXT, "Watch the next player: ", column, "When you're out"));
+		rows.add(key(MatchpointClient.CLIP, "Clip that: ", column, "Puts it in the best moments"));
 		rows.add(key(MatchpointClient.YOU, "My own page: ", column, null));
 	}
 

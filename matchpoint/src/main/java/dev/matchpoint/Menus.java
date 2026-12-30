@@ -1180,6 +1180,13 @@ public class Menus {
 			case "quiet" -> game.toggleQuiet(player);
 			case "ready" -> message = game.markReady(player);
 			case "again" -> message = game.rematch(player);
+			case "clip" -> {
+				message = game.clip(player);
+				if (message == null) {
+					close(player);
+					return;
+				}
+			}
 			case "next", "free", "best", "auto" -> {
 				message = what.equals("next") ? game.watchNext(player) : what.equals("best") ? game.watchBest(player) : what.equals("auto") ? game.watchAuto(player) : game.watchFree(player);
 				if (message == null) {

@@ -84,6 +84,7 @@ final class StatsTab {
 			Flat button = Flat.builder(Component.literal(to.equals(YOU) ? "My stats" : to.equals(HERE) ? "Leaderboard" : "Worldwide"), b -> {
 				tab = to;
 				who = "";
+				if (to.equals(WORLD) && sort == Stats.Sort.WEEK) sort = Stats.Sort.LEVEL;
 				screen.again();
 			}).width(third).icon(to.equals(YOU) ? "player_head" : to.equals(HERE) ? "golden_helmet" : "ender_eye").build();
 			button.chosen = tab.equals(to) && (!to.equals(YOU) || who.isEmpty() || info != null && who.equals(info.me));
@@ -109,6 +110,8 @@ final class StatsTab {
 		int place = place(l.id);
 		wide.accept(new Person(full, l, place));
 		if (mine) challenges(wide, l, full);
+		Stats.Line me = mine ? null : line(info.me);
+		if (me != null && me.rounds > 0) wide.accept(new Against(full, me, l));
 		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "Most in a row: " + l.bestRow, columnOf(full, columns)));
 		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", number(l.wins) + " of " + number(l.rounds) + " rounds", columnOf(full, columns)));
 		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Assists: " + number(l.assists), columnOf(full, columns)));
@@ -246,7 +249,7 @@ final class StatsTab {
 				screen.again();
 			});
 		Cell.Pick best = new Cell.Pick("Best by", "hopper", half, goal.isEmpty() ? sort.label : "Wins", goal.isEmpty() && sort != Stats.Sort.LEVEL,
-			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Sort by", List.of(Stats.Sort.values()), sort, s -> s.label, s -> s == Stats.Sort.RATE || s == Stats.Sort.RATIO ? "Only players with 5 or more rounds" : "", s -> {
+			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Sort by", Stats.Sort.all(tab.equals(WORLD)), sort, s -> s.label, s -> s == Stats.Sort.RATE || s == Stats.Sort.RATIO ? "Only players with 5 or more rounds" : "", s -> {
 				sort = s;
 				ask();
 			})), () -> {
@@ -373,6 +376,39 @@ final class StatsTab {
 				g.text(Look.font(), text, end - Look.font().width(text), getY() + 10, medal(place), false);
 			}
 			for (int i = 0; i < l.form.length(); i++) g.fill(end - (l.form.length() - i) * 7 + 2, getY() + 25, end - (l.form.length() - i) * 7 + 7, getY() + 30, l.form.charAt(i) == 'W' ? Look.GOOD : 0xFF46556F);
+		}
+	}
+
+	/** You on the left, someone else on the right, and who has more of everything. */
+	private static final class Against extends Still {
+		private final Stats.Line a, b;
+		private final List<Stats.Versus> all;
+
+		Against(int width, Stats.Line a, Stats.Line b) {
+			super(width, 24 + Stats.versus(a, b).size() * 13, Component.literal("You against " + b.name));
+			this.a = a;
+			this.b = b;
+			all = Stats.versus(a, b);
+		}
+
+		@Override
+		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+			Look.box(g, getX(), getY(), width, height, Look.CARD, Look.EDGE);
+			int middle = getX() + width / 2, side = 62, y = getY() + 7;
+			g.text(Look.font(), "You", getX() + 8, y, Look.GOOD, false);
+			g.text(Look.font(), b.name, getRight() - 8 - Look.font().width(b.name), y, Look.GOLD, false);
+			for (Stats.Versus v : all) {
+				y += 13;
+				double most = Math.max(v.a(), v.b());
+				int room = width / 2 - side - 46;
+				Look.centered(g, Component.literal(v.label()), middle, y, side * 2 - 8, Look.QUIET);
+				g.text(Look.font(), v.left(), getX() + 8, y, v.a() >= v.b() ? Look.TEXT : Look.FAINT, false);
+				g.text(Look.font(), v.right(), getRight() - 8 - Look.font().width(v.right()), y, v.b() >= v.a() ? Look.TEXT : Look.FAINT, false);
+				if (room < 12 || most <= 0) continue;
+				int left = (int) Math.round(room * v.a() / most), right = (int) Math.round(room * v.b() / most);
+				g.fill(middle - side - left, y + 2, middle - side, y + 6, v.a() >= v.b() ? Look.GOOD : Look.mix(Look.CARD, Look.GOOD, 0.4f));
+				g.fill(middle + side, y + 2, middle + side + right, y + 6, v.b() >= v.a() ? Look.GOLD : Look.mix(Look.CARD, Look.GOLD, 0.4f));
+			}
 		}
 	}
 

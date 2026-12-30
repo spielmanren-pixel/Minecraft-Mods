@@ -4463,6 +4463,33 @@ public class Game {
 	}
 
 	/** For /watch next: the next player who's still in, after whoever they watch now. */
+	/** Whoever this is about: the one they watch, themselves, or whoever is closest. */
+	private Contestant scene(ServerPlayer p) {
+		Contestant own = contestants.get(p.getUUID());
+		if (own != null && own.lives > 0 && p.isAlive() && !p.isSpectator()) return own;
+		if (p.getCamera() instanceof ServerPlayer seen && seen != p && contestants.get(seen.getUUID()) instanceof Contestant c) return c;
+		Contestant[] near = new Contestant[1];
+		double[] least = {Double.MAX_VALUE};
+		eachFighter((c, o) -> {
+			double far = o.distanceToSqr(p);
+			if (o.isSpectator() || far >= least[0]) return;
+			least[0] = far;
+			near[0] = c;
+		});
+		return near[0] != null ? near[0] : own;
+	}
+
+	/** Someone wants to see that again: it's in the best moments of this match. */
+	String clip(ServerPlayer p) {
+		if (phase != Phase.FIGHT || replaying()) return "You can clip things during a fight.";
+		Contestant about = scene(p);
+		String problem = about == null ? "There's nothing to clip right now." : replays.clip(p, about.id);
+		if (problem != null) return problem;
+		broadcast(Component.literal(p.getPlainTextName() + " clipped that!").withStyle(ChatFormatting.GRAY));
+		for (ServerPlayer o : server.getPlayerList().getPlayers()) soundFor(o, SoundEvents.SPYGLASS_USE, 1.6f);
+		return null;
+	}
+
 	public String watchNext(ServerPlayer player) {
 		if (replays.playing()) return replays.lookNext(player);
 		if (!player.isSpectator()) return "You can only do that when you're out or watching.";

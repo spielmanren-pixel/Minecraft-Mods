@@ -27,7 +27,7 @@ final class Highlight extends Playback {
 	private static final int CARD = 26, LAST = 18;
 
 	/** One show by one player, from a little before to a little after. */
-	record Clip(int round, UUID star, List<Moment> moments, String what, int points, int from, int to) {
+	record Clip(int round, UUID star, List<Moment> moments, String what, int points, int from, int to, String by) {
 	}
 
 	private final List<Clip> clips;
@@ -78,10 +78,27 @@ final class Highlight extends Playback {
 		if (kills == 1 && what.isEmpty()) what = best.getLast().tick() >= round.end - 40 ? "The winning kill" : "A kill";
 		int from = Math.max(Math.max(round.fightOrStart(), track.first), Math.max(best.getFirst().tick() - 55, best.getLast().tick() - 200));
 		int to = Math.min(round.end - 1, best.getLast().tick() + 26);
-		return to <= from ? null : new Clip(index, best.getFirst().by(), best, what, bestPoints, from, to);
+		return to <= from ? null : new Clip(index, best.getFirst().by(), best, what, bestPoints, from, to, null);
 	}
 
-	/** The best show of every round, and of those the best three. The very best comes last. */
+	/** How far back a clip goes, and how many of them are shown. */
+	private static final int BACK = 170, MOST_CLIPS = 6;
+
+	/** What somebody wanted to see again, or null when it can't be shown. */
+	private static Clip marked(Recording rec, int index, Recording.Mark mark) {
+		Round round = rec.rounds.get(index);
+		Track track = round.tracks.get(mark.star());
+		if (track == null) return null;
+		int from = Math.max(Math.max(round.fightOrStart(), track.first), mark.tick() - BACK), to = Math.min(round.end - 1, mark.tick() + 8);
+		if (to - from < 20) return null;
+		List<Moment> all = round.moments.stream().filter(m -> m.by().equals(mark.star()) && m.tick() >= from && m.tick() <= to).toList();
+		int kills = all.size();
+		// With nothing to slow down for, it just runs until they pressed.
+		if (all.isEmpty()) all = List.of(new Moment(to, mark.star(), mark.star(), 0, ""));
+		return new Clip(index, mark.star(), all, kills == 0 ? "" : kills == 1 ? all.getFirst().how() : kills + " kills", 0, from, to, mark.name());
+	}
+
+	/** What people clipped, then the best show of every round, and of those the best three. The very best comes last. */
 	static List<Clip> reel(Recording rec) {
 		List<Clip> all = new ArrayList<>();
 		for (int i = 0; i < rec.rounds.size(); i++) {
@@ -89,7 +106,21 @@ final class Highlight extends Playback {
 			if (clip != null) all.add(clip);
 		}
 		all.sort(Comparator.comparingInt((Clip c) -> -c.points));
-		return new ArrayList<>(all.subList(0, Math.min(3, all.size()))).reversed();
+		List<Clip> best = new ArrayList<>(all.subList(0, Math.min(3, all.size()))).reversed();
+		List<Clip> shown = new ArrayList<>();
+		for (int i = 0; i < rec.rounds.size(); i++) for (Recording.Mark mark : rec.rounds.get(i).marks) {
+			Clip clip = marked(rec, i, mark);
+			// Nobody needs to see the same thing twice.
+			if (clip == null || shown.stream().anyMatch(c -> same(c, clip)) || best.stream().anyMatch(c -> same(c, clip))) continue;
+			shown.add(clip);
+		}
+		while (shown.size() > MOST_CLIPS) shown.removeFirst();
+		shown.addAll(best);
+		return shown;
+	}
+
+	private static boolean same(Clip a, Clip b) {
+		return a.round == b.round && a.star.equals(b.star) && Math.min(a.to, b.to) - Math.max(a.from, b.from) > (b.to - b.from) / 2;
 	}
 
 	private Clip clip() {
@@ -173,7 +204,7 @@ final class Highlight extends Playback {
 		look(1);
 		for (ServerPlayer p : watchers()) lens.give(p);
 		Clip clip = clip();
-		String title = clips.size() == 1 ? "Play of the game" : index == clips.size() - 1 ? "The best of the match" : "Number " + (clips.size() - index);
+		String title = clip.by != null ? "Clip by " + clip.by : clips.size() == 1 ? "Play of the game" : index == clips.size() - 1 ? "The best of the match" : "Number " + (clips.size() - index);
 		game.title(Component.literal(title).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(rec.nameOf(clip.star)).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD).append(Component.literal("  " + clip.what).withStyle(s -> s.withColor(ChatFormatting.YELLOW).withBold(false))), 45);
 		game.sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1.4f);
 	}
@@ -210,6 +241,7 @@ final class Highlight extends Playback {
 	private double pace(double at) {
 		List<Moment> moments = clip().moments;
 		for (int i = 0; i < moments.size(); i++) {
+			if (moments.get(i).points() == 0) continue;
 			double off = at - moments.get(i).tick();
 			boolean last = i == moments.size() - 1;
 			if (off < -16 || off > 14) continue;
@@ -225,7 +257,7 @@ final class Highlight extends Playback {
 	@Override
 	void passed(int t) {
 		List<Moment> moments = clip().moments;
-		for (int i = 0; i < moments.size(); i++) if (moments.get(i).tick() == t) hit(moments.get(i), i + 1);
+		for (int i = 0; i < moments.size(); i++) if (moments.get(i).tick() == t && moments.get(i).points() > 0) hit(moments.get(i), i + 1);
 	}
 
 	private void hit(Moment m, int count) {
@@ -267,7 +299,7 @@ final class Highlight extends Playback {
 			game.replays.stop();
 			return true;
 		}
-		String title = (clips.size() == 1 ? "Play of the game: " : "Best moments: ") + rec.nameOf(clip().star) + ", " + clip().what.toLowerCase(Locale.ROOT);
+		String title = (clip().by != null ? "Clip by " + clip().by + ": " : clips.size() == 1 ? "Play of the game: " : "Best moments: ") + rec.nameOf(clip().star) + (clip().what.isEmpty() ? "" : ", " + clip().what.toLowerCase(Locale.ROOT));
 		for (ServerPlayer p : all) p.sendOverlayMessage(Component.literal(title).withStyle(ChatFormatting.GOLD)
 			.append(Component.literal(enough.contains(p.getUUID()) ? "   Skips when half of you sneak (" + enough.size() + " of " + all.size() + ")" : "   Sneak to skip").withStyle(ChatFormatting.GRAY)));
 		return false;

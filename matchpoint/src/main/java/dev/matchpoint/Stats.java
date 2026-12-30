@@ -40,6 +40,8 @@ public final class Stats {
 		public long day;
 		public int[] daily = new int[3];
 		public int dailies;
+		/** Points in the week that number is about, and the most hits in a row ever. */
+		public int week, weekXp, combo;
 		public long seconds;
 		public double damage, taken;
 		/** The last ten rounds, newest last: W for a win, L for anything else. */
@@ -50,6 +52,20 @@ public final class Stats {
 		public Map<String, Integer> weapons = new HashMap<>();
 		/** How often they took out each other player. */
 		public Map<String, Integer> took = new HashMap<>();
+
+		/** Points, for the level and for this week. */
+		void gain(int points) {
+			int now = weekNow();
+			if (week != now) weekXp = 0;
+			week = now;
+			weekXp += points;
+			xp += points;
+		}
+
+		/** Points since Monday. */
+		public int thisWeek() {
+			return week == weekNow() ? weekXp : 0;
+		}
 
 		public double rate() {
 			return rounds == 0 ? 0 : wins / (double) rounds;
@@ -99,7 +115,30 @@ public final class Stats {
 		public int rounds, wins, kills;
 	}
 
+	/** Counts weeks. A new one begins on Monday. */
+	public static int weekNow() {
+		return (int) Math.floorDiv(java.time.LocalDate.now().toEpochDay() + 3, 7);
+	}
+
+	/** One thing two players have, side by side. */
+	public record Versus(String label, double a, double b, String left, String right) {
+		private static Versus of(String label, Line a, Line b, ToDoubleFunction<Line> by, java.util.function.Function<Line, String> text) {
+			return new Versus(label, by.applyAsDouble(a), by.applyAsDouble(b), text.apply(a), text.apply(b));
+		}
+	}
+
+	/** How two players compare. */
+	public static List<Versus> versus(Line a, Line b) {
+		java.util.function.Function<Double, String> plain = n -> String.format(java.util.Locale.ROOT, "%,d", Math.round(n));
+		int took = a.took.getOrDefault(b.id, 0), lost = b.took.getOrDefault(a.id, 0);
+		return List.of(new Versus("Killed each other", took, lost, "" + took, "" + lost), Versus.of("Level", a, b, l -> l.xp, l -> "" + l.level()), Versus.of("Wins", a, b, l -> l.wins, l -> plain.apply((double) l.wins)),
+			Versus.of("Win rate", a, b, Line::rate, l -> Math.round(l.rate() * 100) + "%"), Versus.of("Kills", a, b, l -> l.kills, l -> plain.apply((double) l.kills)), Versus.of("Kills per death", a, b, Line::ratio, l -> oneDecimal(l.ratio())),
+			Versus.of("Best streak", a, b, l -> l.streak, l -> "" + l.streak), Versus.of("Hits in a row", a, b, l -> l.combo, l -> "" + l.combo), Versus.of("This week", a, b, Line::thisWeek, l -> plain.apply((double) l.thisWeek())));
+	}
+
 	private static final class Data {
+		/** The week the last round was in. */
+		int week;
 		Map<String, Line> players = new LinkedHashMap<>();
 		/** Worlds whose older records are already in here. */
 		Set<String> brought = new HashSet<>();
@@ -107,12 +146,17 @@ public final class Stats {
 
 	/** Something to rank everyone by. */
 	public enum Sort {
-		LEVEL("Level", "xp", l -> l.xp), WINS("Wins", "wins", l -> l.wins), RATE("Win rate", "rate", l -> l.rounds < 5 ? -1 : l.rate()), KILLS("Kills", "kills", l -> l.kills),
+		LEVEL("Level", "xp", l -> l.xp), WEEK("This week", "week", Line::thisWeek), WINS("Wins", "wins", l -> l.wins), RATE("Win rate", "rate", l -> l.rounds < 5 ? -1 : l.rate()), KILLS("Kills", "kills", l -> l.kills),
 		RATIO("Kills per death", "ratio", l -> l.rounds < 5 ? -1 : l.ratio()), STREAK("Best streak", "streak", l -> l.streak), BEDS("Beds broken", "beds", l -> l.beds), NIGHTS("Game nights", "nights", l -> l.nights),
 		SHOT("Furthest kill", "shot", l -> l.shot), TIME("Time played", "seconds", l -> l.seconds);
 
 		public final String label, key;
 		public final ToDoubleFunction<Line> by;
+
+		/** The worldwide leaderboard knows no weeks. */
+		public static List<Sort> all(boolean world) {
+			return java.util.Arrays.stream(values()).filter(s -> !world || s != WEEK).toList();
+		}
 
 		Sort(String label, String key, ToDoubleFunction<Line> by) {
 			this.label = label;
@@ -124,6 +168,7 @@ public final class Stats {
 		public String text(Line l) {
 			return switch (this) {
 				case LEVEL -> "Level " + l.level();
+				case WEEK -> String.format(java.util.Locale.ROOT, "%,d points", l.thisWeek());
 				case RATE -> l.rounds < 5 ? "Too few rounds" : Math.round(l.rate() * 100) + "%";
 				case RATIO -> l.rounds < 5 ? "Too few rounds" : oneDecimal(l.ratio());
 				case SHOT -> l.shot + " blocks";
@@ -207,6 +252,7 @@ public final class Stats {
 		new Badge("perfect", "Untouched", "totem_of_undying", "Win % rounds without dying", l -> l.perfect, 3, 25, 100),
 		new Badge("shot", "Sharpshooter", "bow", "Kill someone from % blocks away", l -> l.shot, 20, 40, 70),
 		new Badge("first", "First blood", "redstone", "Get the first kill % times", l -> l.firsts, 5, 40, 200),
+		new Badge("combo", "Combo king", "firework_star", "Land % hits in a row", l -> l.combo, 5, 12, 25),
 		new Badge("double", "Two at once", "crossbow", "Get % double kills", l -> l.doubles, 3, 25, 100),
 		new Badge("triple", "Three at once", "trident", "Get % triple kills", l -> l.triples, 1, 10, 50),
 		new Badge("close", "By a hair", "golden_apple", "Win % fights with 1 heart left", l -> l.close, 3, 20, 100),
@@ -320,7 +366,7 @@ public final class Stats {
 	}
 
 	public static List<Line> sorted(Collection<Line> lines, Sort sort) {
-		return lines.stream().filter(l -> l.rounds > 0).sorted(Comparator.comparingDouble((Line l) -> -sort.by.applyAsDouble(l)).thenComparingInt(l -> -l.wins).thenComparingInt(l -> -l.kills).thenComparing(l -> l.name)).toList();
+		return lines.stream().filter(l -> l.rounds > 0 && (sort != Sort.WEEK || l.thisWeek() > 0)).sorted(Comparator.comparingDouble((Line l) -> -sort.by.applyAsDouble(l)).thenComparingInt(l -> -l.wins).thenComparingInt(l -> -l.kills).thenComparing(l -> l.name)).toList();
 	}
 
 	int place(String id, Sort sort) {
@@ -343,6 +389,7 @@ public final class Stats {
 		// Bots have no numbers of their own, and beating them counts half. It also stays here: the world only ranks real games.
 		boolean bots = all.stream().anyMatch(c -> Bots.is(c.id));
 		if (all.isEmpty()) return;
+		newWeek(game);
 		String goal = game.settings.goal.name(), map = game.settings.map == ArenaMap.MY_WORLD || game.settings.goal.arena != null ? null : game.settings.map.name();
 		int seconds = game.clock / 20;
 		List<Online.Played> played = new ArrayList<>();
@@ -354,7 +401,8 @@ public final class Stats {
 			int[] tiers = tiers(l);
 			int lasted = c.outAt >= 0 ? c.outAt / 20 : seconds, worth = worth(c, yes, seconds) / (bots ? 2 : 1);
 			earned.put(l.id, new int[] {l.xp, worth});
-			l.xp += worth;
+			l.gain(worth);
+			l.combo = Math.max(l.combo, c.bestCombo);
 			l.rounds++;
 			l.seconds += seconds;
 			l.kills += c.kills;
@@ -407,6 +455,16 @@ public final class Stats {
 		bets.clear();
 	}
 
+	/** The first round of a week: whoever was best in the one before hears it from everyone. */
+	private void newWeek(Game game) {
+		int now = weekNow(), before = data.week;
+		if (before == now) return;
+		data.week = now;
+		Line best = data.players.values().stream().filter(l -> l.week == before && l.weekXp > 0).max(Comparator.comparingInt(l -> l.weekXp)).orElse(null);
+		if (before == 0 || best == null) return;
+		game.broadcast(Component.literal("\u2605 ").withStyle(ChatFormatting.GOLD).append(Component.literal(best.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)).append(Component.literal(" was the best player of the last week, with " + String.format(java.util.Locale.ROOT, "%,d", best.weekXp) + " points. A new week starts now!").withStyle(ChatFormatting.YELLOW)));
+	}
+
 	/** Says so when someone is on a higher level than before. */
 	private void rose(Game game, Line l, int before) {
 		if (l.level() <= before) return;
@@ -454,7 +512,7 @@ public final class Stats {
 		l.bets++;
 		if (right) {
 			l.called++;
-			l.xp += worth;
+			l.gain(worth);
 			bets.merge(id, worth, Integer::sum);
 			rose(game, l, level);
 		}
@@ -475,7 +533,7 @@ public final class Stats {
 			if (!champions.contains(c.name) || Bots.is(c.id)) continue;
 			Line l = line(c.id.toString(), c.name);
 			l.matches++;
-			l.xp += 60;
+			l.gain(60);
 			if (all.stream().noneMatch(o -> Bots.is(o.id))) game.online.extra(l.id, l.name, 60, false);
 			any = true;
 		}
@@ -486,7 +544,7 @@ public final class Stats {
 		if (Bots.is(java.util.UUID.fromString(id))) return;
 		Line l = line(id, name);
 		l.nights++;
-		l.xp += 150;
+		l.gain(150);
 		save();
 		if (game.bots.all().isEmpty()) game.online.extra(id, name, 150, true);
 	}

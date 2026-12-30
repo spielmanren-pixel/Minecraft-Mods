@@ -54,6 +54,9 @@ final class Recording {
 	}
 
 	/** Someone took someone else out. The points say how much of a show it was. */
+	record Mark(int tick, UUID by, String name, UUID star) {
+	}
+
 	record Moment(int tick, UUID by, UUID victim, int points, String how) {
 	}
 
@@ -127,6 +130,8 @@ final class Recording {
 		final IntArrayList knockOuts = new IntArrayList();
 		/** Who took out whom, and how well, for the play of the game. */
 		final List<Moment> moments = new ArrayList<>();
+		/** What people wanted to see again. */
+		final List<Mark> marks = new ArrayList<>();
 
 		/** The last knock-out before tick t, or -1. */
 		int knockOutBefore(int t) {
@@ -333,6 +338,16 @@ final class Recording {
 				moments.add(mt);
 			}
 			t.put("moments", moments);
+			ListTag marks = new ListTag();
+			for (Mark m : round.marks) {
+				CompoundTag mt = new CompoundTag();
+				mt.putInt("t", m.tick());
+				mt.put("by", uuid(m.by()));
+				mt.putString("name", m.name());
+				mt.put("star", uuid(m.star()));
+				marks.add(mt);
+			}
+			t.put("marks", marks);
 			ListTag things = new ListTag();
 			for (Thing thing : round.things) {
 				CompoundTag tt = new CompoundTag();
@@ -482,6 +497,7 @@ final class Recording {
 			round.end = rt.getIntOr("end", 0);
 			for (int ko : rt.getIntArray("knockOuts").orElse(new int[0])) round.knockOuts.add(ko);
 			if (round.end <= round.start) continue;
+			for (Tag m : rt.getListOrEmpty("marks")) if (m instanceof CompoundTag c) round.marks.add(new Mark(c.getIntOr("t", 0), uuid(c, "by"), c.getStringOr("name", "Someone"), uuid(c, "star")));
 			for (Tag m : rt.getListOrEmpty("moments")) if (m instanceof CompoundTag c) round.moments.add(new Moment(c.getIntOr("t", 0), uuid(c, "by"), uuid(c, "victim"), c.getIntOr("points", 0), c.getStringOr("how", "")));
 			for (Tag tt : rt.getListOrEmpty("things")) {
 				if (!(tt instanceof CompoundTag c)) continue;

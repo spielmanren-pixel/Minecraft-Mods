@@ -411,7 +411,9 @@ final class Boats extends Arcade {
 		float yaw = r.boat.getYRot() * Mth.DEG_TO_RAD;
 		Vec3 looks = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
 		r.pushUntil = game.clock + 25;
-		drive(p, r, (looks.dot(now) > 0.3 ? looks : now).scale(speed));
+		double straight = looks.dot(now);
+		// Someone who's stuck against the wall goes along it instead of into it.
+		drive(p, r, (straight > 0.85 ? looks : straight > 0 ? looks.add(now.scale(1.6)).normalize() : now).scale(speed));
 		noise(p.position(), sound, 1, 1);
 		p.level().sendParticles(ParticleTypes.CLOUD, r.boat.getX(), r.boat.getY() + 0.3, r.boat.getZ(), 14, 0.4, 0.1, 0.4, 0.05);
 	}
@@ -497,6 +499,18 @@ final class Boats extends Arcade {
 
 	Entity boat(UUID id) {
 		return racers.get(id).boat;
+	}
+
+	/** For the tests: what they have, and back onto the middle of the track. */
+	String has(UUID id) {
+		Racer r = racers.get(id);
+		return r == null || r.has == null ? "" : r.has.name();
+	}
+
+	void back(UUID id) {
+		Contestant c = game.contestants.get(id);
+		Racer r = racers.get(id);
+		place(c, game.player(c), r, at(r.angle, 0, 0.2));
 	}
 
 	void give(UUID id, String power) {

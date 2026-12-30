@@ -134,6 +134,18 @@ public final class Replays {
 		if (open && round != null && round.end < 0 && round.fight >= 0) round.moments.add(new Moment(last.length, by, victim, points, how));
 	}
 
+	/** The most that can be clipped in one round. */
+	private static final int CLIPS = 12;
+
+	/** Keeps what just happened for the best moments. Gives back what went wrong, or null. */
+	String clip(ServerPlayer p, UUID star) {
+		if (!open || round == null || round.end >= 0 || round.fight < 0 || !round.tracks.containsKey(star)) return "There's nothing to clip right now.";
+		if (round.marks.size() >= CLIPS) return "This round has " + CLIPS + " clips already.";
+		for (Recording.Mark m : round.marks) if (m.by().equals(p.getUUID()) && last.length - m.tick() < 100) return "You just clipped that.";
+		round.marks.add(new Recording.Mark(last.length, p.getUUID(), p.getPlainTextName(), star));
+		return null;
+	}
+
 	/** The map was built somewhere else than where the round began, so the replay starts there. */
 	void arenaAt(BlockPos center) {
 		if (open && round != null && round.end < 0) round.center = center;
@@ -263,7 +275,8 @@ public final class Replays {
 		previous = null;
 		// Only the owner can show it, so only the owner hears about it.
 		boolean best = !Highlight.reel(last).isEmpty();
-		Component offer = Component.literal("The match was recorded. ").withStyle(ChatFormatting.GRAY)
+		int clips = last.rounds.stream().mapToInt(r -> r.marks.size()).sum();
+		Component offer = Component.literal("The match was recorded" + (clips == 0 ? ". " : clips == 1 ? ", with 1 clip. " : ", with " + clips + " clips. ")).withStyle(ChatFormatting.GRAY)
 			.append(link("[Watch it again]", "/replay watch", "Everyone watches it"))
 			.append(best ? Component.literal("  ").append(link("[Best moments]", "/replay best", "The best kills, in slow motion")) : Component.empty());
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (game.mayControl(p)) p.sendSystemMessage(offer);
@@ -494,6 +507,11 @@ public final class Replays {
 		if (last == null) return "There's no match to watch yet.";
 		if (open || game.matchHappening()) return "You can watch it after the match.";
 		return watch(last, true);
+	}
+
+	/** What the best moments of the last match are, in words. */
+	List<String> reel() {
+		return last == null ? List.of() : Highlight.reel(last).stream().map(c -> (c.by() == null ? c.what() : "Clip by " + c.by()) + ": " + last.nameOf(c.star())).toList();
 	}
 
 	/** Puts everyone back the way they were. */

@@ -115,6 +115,7 @@ final class Typed {
 			g.perks.tell(p);
 			return null;
 		});
+		word(Kind.PLAY, "clip", null, true, "Keep what just happened for the best moments.", (g, p, t) -> g.clip(p));
 		word(Kind.PLAY, "gg", null, false, "Say good game.", (g, p, t) -> g.sayGg(p));
 
 		word(Kind.KNOW, "how", null, false, "How this game works.", (g, p, t) -> {
