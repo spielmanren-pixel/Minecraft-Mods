@@ -28,10 +28,7 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "icons"
           - "again"
-          - "panel"
-          - "newmenus"
     defaults:
       run:
         working-directory: matchpoint

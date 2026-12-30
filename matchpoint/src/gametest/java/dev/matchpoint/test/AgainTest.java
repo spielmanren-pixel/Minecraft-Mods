@@ -9,11 +9,13 @@ import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import dev.matchpoint.client.MatchpointScreen;
 import dev.matchpoint.client.Saving;
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.server.level.ServerPlayer;
 
 /** Playing once more, with every button there is for it, and everything as it is for someone who just installed the mod. */
 public class AgainTest implements FabricClientGameTest {
@@ -77,11 +79,11 @@ public class AgainTest implements FabricClientGameTest {
 	private static void win(ClientGameTestContext context, TestServerContext server) {
 		waitFor(server, Phase.FIGHT, 2400);
 		context.waitTicks(10);
-		check(server.computeOnServer(s -> Peek.bots().size()) == 3, "Three bots play along");
+		check(server.computeOnServer(s -> s.getPlayerList().getPlayers().stream().filter(Peek::isBot).count()) == 3, "Three bots play along");
 		for (int i = 0; i < 20 && server.computeOnServer(s -> Matchpoint.game().phase()) == Phase.FIGHT; i++) {
 			server.runOnServer(s -> {
 				host(s).setHealth(host(s).getMaxHealth());
-				for (String name : Peek.bots()) if (friend(s, name) != null && !friend(s, name).isSpectator()) friend(s, name).hurtServer(friend(s, name).level(), friend(s, name).damageSources().playerAttack(host(s)), 10_000);
+				for (ServerPlayer p : List.copyOf(s.getPlayerList().getPlayers())) if (Peek.isBot(p) && !p.isSpectator()) p.hurtServer(p.level(), p.damageSources().playerAttack(host(s)), 10_000);
 			});
 			context.waitTicks(5);
 		}
