@@ -59,6 +59,8 @@ final class Contestant {
 	int shrunk;
 	/** When they last got golden hearts from the twist. */
 	int lastGold;
+	/** How many lucky blocks they've had this round. */
+	int lucky;
 	boolean king;
 	/** Who this assassin is after. */
 	UUID target;

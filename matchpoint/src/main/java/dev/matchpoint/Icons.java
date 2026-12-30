@@ -76,7 +76,7 @@ public final class Icons {
 
 		String[] twists = {"feather", "iron_boots", "sugar", "slime_block", "ice", "lead", "elytra", "rabbit_foot", "blaze_powder", "poppy", "sunflower", "snowball", "chorus_fruit", "iron_axe", "stick", "piston", "ghast_tear", "glass", "blaze_rod", "flint_and_steel", "blue_ice", "glass_bottle",
 			"wither_rose", "totem_of_undying", "spectral_arrow", "netherite_axe", "lightning_rod", "creeper_head", "golden_apple", "arrow", "white_stained_glass", "ink_sac", "glowstone", "tnt", "arrow", "anvil", "trident", "chest", "music_disc_cat", "rabbit_foot", "potion", "phantom_membrane", "glistering_melon_slice",
-			"spyglass", "bundle", "iron_ingot", "redstone_lamp", "ladder", "red_mushroom", "blaze_powder", "gold_nugget", "copper_ingot", "crossbow", "ender_eye", "tnt_minecart", "fire_charge", "creeper_head", "wind_charge", "red_dye"};
+			"spyglass", "bundle", "iron_ingot", "redstone_lamp", "ladder", "red_mushroom", "blaze_powder", "gold_nugget", "copper_ingot", "crossbow", "ender_eye", "tnt_minecart", "fire_charge", "creeper_head", "wind_charge", "red_dye", "yellow_shulker_box"};
 		for (Twist t : Twist.values()) TWISTS.put(t, t.ordinal() < twists.length ? twists[t.ordinal()] : "firework_star");
 
 		for (Mode m : Mode.ALL) GOALS.put(m.goal(), m.icon());

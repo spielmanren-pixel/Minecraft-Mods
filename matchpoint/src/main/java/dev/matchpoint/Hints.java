@@ -198,9 +198,11 @@ public final class Hints {
 			Twist.DISARM, "Hits can knock things out of your hand",
 			Twist.SWITCHEROO, "Hit someone far away to swap places",
 			Twist.POTATO, "Hit someone to pass on the bomb",
-			Twist.HEARTS, "Everyone gets someone else's health");
+			Twist.HEARTS, "Everyone gets someone else's health",
+			Twist.BLOCKS, "A surprise inside, good or bad");
 
 		values(
+			Prefs.Pref.MUSIC, "When a round gets close or ends",
 			Prefs.Pref.HITS, "Your damage and their hearts",
 			Prefs.Pref.NUMBERS, "They float up from whoever you hit",
 			Prefs.Pref.HEARTBEAT, "At 3 hearts",

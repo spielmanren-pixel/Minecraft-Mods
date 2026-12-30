@@ -232,6 +232,7 @@ final class YouPage {
 	private static String icon(Prefs.Pref pref) {
 		return switch (pref) {
 			case SOUNDS -> "note_block";
+			case MUSIC -> "music_disc_cat";
 			case HITS -> "iron_sword";
 			case TICK -> "bell";
 			case NUMBERS -> "redstone";

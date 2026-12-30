@@ -48,6 +48,9 @@ public class SpeedTest implements FabricClientGameTest {
 			settings.heroes = Settings.Heroes.RANDOM;
 			for (dev.matchpoint.Twist twist : dev.matchpoint.Twist.values()) if (settings.twists.size() < 6) settings.twists.add(twist);
 			fight(context, server, "A fight with heroes and six twists", settings, false);
+			settings = settings(Settings.Goal.MOST_KILLS, ArenaMap.HAUNTED_MANOR);
+			settings.bots = 8;
+			fight(context, server, "A fight with eight bots in a big house", settings, false);
 			fight(context, server, "Bed Wars with ten islands", beds(), false);
 			fight(context, server, "Paint war", settings(Settings.Goal.PAINT, ArenaMap.RANDOM), false);
 			fight(context, server, "Rising lava", settings(Settings.Goal.RISING, ArenaMap.RANDOM), false);

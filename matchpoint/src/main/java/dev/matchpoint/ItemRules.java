@@ -208,7 +208,7 @@ class ItemRules {
 	}
 
 	/** A ban applies here too. "Only allow these" is about gathering, so it doesn't. */
-	private boolean banned(Item item) {
+	boolean banned(Item item) {
 		return settings.listMode == Settings.ListMode.BAN && listApplies() && !isAllowed(item);
 	}
 

@@ -460,6 +460,11 @@ class Twists {
 			game.events.noise("entity.breeze.wind_burst", 0.8f);
 		}
 		if (due(Twist.HEARTS)) swapHealth();
+		if (on(Twist.BLOCKS)) {
+			// The first one comes right away, so nobody has to wait for the fun.
+			if (due(Twist.BLOCKS) || game.clock == 60) game.lucky.hand();
+			game.lucky.tick();
+		}
 		tickClockwork(random);
 		if (due(Twist.SWAP)) swapPlaces();
 		if (on(Twist.GHOSTS) && game.clock % 5 == 0) game.eachFighter((c, p) -> {
@@ -711,6 +716,11 @@ class Twists {
 	}
 
 	/** Hurts whoever it lands on, and is gone after that. */
+	/** Three of them, right above someone. */
+	void anvils(ServerPlayer p) {
+		for (int i = 0; i < 3; i++) dropAnvil(p.level(), BlockPos.containing(above(p, game.random(), 2, 12)));
+	}
+
 	private static void dropAnvil(ServerLevel level, BlockPos from) {
 		if (!level.getBlockState(from).isAir()) return;
 		FallingBlockEntity anvil = FallingBlockEntity.fall(level, from, Blocks.ANVIL.defaultBlockState());

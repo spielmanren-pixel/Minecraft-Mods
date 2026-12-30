@@ -435,5 +435,47 @@ public class FiveTest implements FabricClientGameTest {
 		context.takeScreenshot("climbing");
 		action(server, "stop", null);
 		reset(server);
+
+		// Everything that can be in a lucky block, one after the other.
+		settings = fight();
+		settings.lives = 99;
+		settings.respawnSeconds = 1;
+		settings.twists.add(Twist.BLOCKS);
+		start(context, server, settings);
+		server.waitFor(s -> Peek.luckyBlocks(friend(s, "Friend1")) == 1, 200);
+		server.runOnServer(s -> {
+			check(Peek.luckyBlocks(host(s)) == 1, "Everyone gets a lucky block");
+			check(Peek.openLucky(friend(s, "Friend1")) && Peek.luckyBlocks(friend(s, "Friend1")) == 0, "A right-click opens it");
+		});
+		for (String luck : server.computeOnServer(s -> Peek.lucks())) {
+			server.waitFor(s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.isAlive() && !p.isSpectator()), 200);
+			server.runOnServer(s -> {
+				for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setHealth(p.getMaxHealth());
+				check(Peek.luck(friend(s, "Friend1"), luck), "Inside: " + luck);
+			});
+			context.waitTicks(3);
+		}
+		context.takeScreenshot("lucky");
+		action(server, "stop", null);
+		reset(server);
+
+		// What plays when it gets close, and when it's over.
+		settings = fight();
+		settings.lives = 1;
+		start(context, server, settings);
+		context.waitTicks(20);
+		slay(server, "Friend1", "Player0");
+		context.waitTicks(10);
+		server.runOnServer(s -> check(Peek.tune(host(s)).isEmpty(), "Nothing plays with three left"));
+		slay(server, "Friend2", "Player0");
+		context.waitTicks(10);
+		server.runOnServer(s -> check(Peek.tune(host(s)).equals("SHOWDOWN") && Peek.tune(friend(s, "Friend1")).equals("SHOWDOWN"), "Everyone hears that it's between two: " + Peek.tune(host(s))));
+		slay(server, "Friend3", "Player0");
+		waitFor(server, dev.matchpoint.Phase.ENDED, 100);
+		server.runOnServer(s -> check(Peek.tune(host(s)).equals("VICTORY") && Peek.tune(friend(s, "Friend3")).equals("DEFEAT"), "The winner hears another tune than the rest: " + Peek.tune(host(s)) + ", " + Peek.tune(friend(s, "Friend3"))));
+		context.waitTicks(160);
+		server.runOnServer(s -> check(Peek.tune(host(s)).isEmpty(), "And then it's quiet again"));
+		action(server, "stop", null);
+		reset(server);
 	}
 }

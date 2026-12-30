@@ -74,7 +74,8 @@ public enum Twist implements Settings.Named {
 	METEORS(Group.SKY, "Meteors", "Burning rocks fall. Get off the marked ground!", seconds("Every", 2, 60, 6)),
 	CREEPERS(Group.CLOCK, "Creeper post", "Everyone gets a creeper.", seconds("Every", 10, 300, 40)),
 	WIND(Group.CLOCK, "Gusts", "The wind pushes everyone the same way.", seconds("Every", 3, 120, 12)),
-	HEARTS(Group.CLOCK, "Health swap", "Everyone gets someone else's health.", seconds("Every", 10, 300, 30));
+	HEARTS(Group.CLOCK, "Health swap", "Everyone gets someone else's health.", seconds("Every", 10, 300, 30)),
+	BLOCKS(Group.CLOCK, "Lucky blocks", "Everyone gets a block with a surprise inside, good or bad.", seconds("Every", 5, 300, 25));
 
 	public enum Group {
 		MOVING("Moving"), SIZE("Size"), FIGHTING("Fighting"), HIDING("Hiding"), SKY("From the sky"), CLOCK("Every so often");

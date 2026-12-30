@@ -1123,4 +1123,28 @@ public final class Peek {
 	public static List<String> reel() {
 		return Matchpoint.game().replays.reel();
 	}
+
+	public static int luckyBlocks(ServerPlayer p) {
+		return Lucky.count(p);
+	}
+
+	/** Right-clicks the first lucky block they have. */
+	public static boolean openLucky(ServerPlayer p) {
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (Lucky.is(p.getInventory().getItem(i))) return Matchpoint.game().onUse(p, p.getInventory().getItem(i));
+		return false;
+	}
+
+	public static List<String> lucks() {
+		return Lucky.all();
+	}
+
+	public static boolean luck(ServerPlayer p, String says) {
+		return Matchpoint.game().lucky.use(p, says);
+	}
+
+	/** The tune someone hears right now, or nothing. */
+	public static String tune(ServerPlayer p) {
+		for (Tunes.Tune t : Tunes.Tune.values()) if (Matchpoint.game().tunes.hears(p, t)) return t.name();
+		return "";
+	}
 }

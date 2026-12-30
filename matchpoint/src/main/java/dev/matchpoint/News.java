@@ -23,7 +23,7 @@ final class News {
 		new Item("leather_chestplate", "Wardrobe", "Looks, dances and titles you unlock", false, (g, p) -> g.wardrobe.open(p, Prefs.Pref.KILL)),
 		new Item("blaze_rod", "7 new heroes", "A pirate, a spider, a gambler...", true, (g, p) -> g.menus.find(p, "heroes")),
 		new Item("book", "14 new cards", "Some are even better together", true, (g, p) -> g.menus.find(p, "cards")),
-		new Item("firework_rocket", "12 new twists", "Climb walls, meteors, a hot potato...", true, (g, p) -> g.menus.hub.twists(p)),
+		new Item("firework_rocket", "13 new twists", "Lucky blocks, meteors, a hot potato...", true, (g, p) -> g.menus.hub.twists(p)),
 		new Item("clock", "Clip that!", "Keep a good moment for the replay", false, (g, p) -> g.menus.you.open(p)));
 
 	private News() {

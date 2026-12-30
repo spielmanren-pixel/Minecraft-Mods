@@ -118,6 +118,8 @@ public class Game {
 	final Perks perks = new Perks(this);
 	final Heroes heroes = new Heroes(this);
 	final Feel feel = new Feel(this);
+	final Tunes tunes = new Tunes(this);
+	final Lucky lucky = new Lucky(this);
 	final Wardrobe wardrobe = new Wardrobe(this);
 	/** The game night that's on, or null. */
 	Night night;
@@ -187,7 +189,7 @@ public class Game {
 	final Map<Object, Integer> held = new HashMap<>();
 	private boolean suddenDeath;
 	private int extraTicks;
-	private boolean paused;
+	boolean paused;
 	private final Map<UUID, Vec3> pausedAt = new HashMap<>();
 	private int mobs;
 	boolean contested;
@@ -746,6 +748,7 @@ public class Game {
 		broadcast(Component.literal(best.name() + won).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
 		title(Component.literal(best.name()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(won.strip()).withStyle(ChatFormatting.YELLOW), 100);
 		sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
+		tunes.playAll(Tunes.Tune.CROWN);
 	}
 
 	/** One of the two sides left just before it began. The other one goes on. */
@@ -2276,6 +2279,10 @@ public class Game {
 			int timeLimit = settings.fightMinutes * 1200;
 			if (timeLimit >= 2400 && !suddenDeath && (clock == timeLimit - 1200 || clock == timeLimit - 600)) headsUp(clock == timeLimit - 1200 ? "1 minute left" : "30 seconds left");
 		}
+		int last = settings.fightMinutes * 1200 - 600;
+		if (last >= 600 && !suddenDeath && clock == last || suddenDeath && clock == settings.fightMinutes * 1200 + 20) {
+			tunes.showdown();
+		}
 		if (settings.pointTheWay && clock % 100 == 0) pointTheWay();
 		// Most kills and arms race: where you stand next to whoever leads.
 		if ((settings.goal == Settings.Goal.MOST_KILLS || settings.goal == Settings.Goal.ARMS_RACE) && clock % 40 == 25 && settings.teams == 0) {
@@ -3184,7 +3191,8 @@ public class Game {
 					String mine = roundEnd.get(p.getUUID());
 					if (mine != null) p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(mine).withStyle(mine.equals("You won!") ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
 					// A sound of their own on top: bright for winners, a soft low note for everyone else who played.
-					if (mine != null) soundFor(p, mine.equals("You won!") ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_BASS.value(), mine.equals("You won!") ? 1.2f : 0.7f);
+					boolean tune = mine != null && tunes.play(p, mine.equals("You won!") ? Tunes.Tune.VICTORY : Tunes.Tune.DEFEAT);
+					if (mine != null && !tune) soundFor(p, mine.equals("You won!") ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_BASS.value(), mine.equals("You won!") ? 1.2f : 0.7f);
 					// Winners get a shower of sparks around them that everyone can see.
 					if ("You won!".equals(mine) && p.isAlive()) {
 						p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1.2, p.getZ(), 60, 0.6, 0.8, 0.6, 0.4);
@@ -3950,6 +3958,7 @@ public class Game {
 		boolean alone = settings.teams == 0 && contestants.values().stream().allMatch(o -> o.camp == null);
 		if (alone && in.size() == 2 && contestants.size() > 2 && lastOneWins()) {
 			title(Component.literal("Final two").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(in.get(0).name + " vs " + in.get(1).name), 50);
+			tunes.showdown();
 			sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1);
 			return;
 		}
@@ -4164,6 +4173,10 @@ public class Game {
 	/** True when using this item was all there is to it. */
 	public boolean onUse(ServerPlayer p, ItemStack held) {
 		Contestant c = playing(p);
+		if (c != null && Lucky.is(held)) {
+			lucky.open(p, held);
+			return true;
+		}
 		return c != null && !held.isEmpty() && play.uses(c, p, held);
 	}
 
@@ -5584,6 +5597,7 @@ public class Game {
 
 	private void play() {
 		feel.tick();
+		tunes.tick();
 		wardrobe.tick();
 		tickUnseen();
 		if (flyover != null) {

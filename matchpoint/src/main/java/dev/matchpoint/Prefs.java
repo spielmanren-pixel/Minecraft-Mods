@@ -17,6 +17,7 @@ final class Prefs {
 	/** Something to set, with its choices. The first one is what everyone starts with. */
 	enum Pref {
 		SOUNDS("Sounds", "Sounds from Matchpoint, like the countdown.", "On", "Quiet", "Off"),
+		MUSIC("Tunes", "Short tunes when a round gets close or ends.", "On", "Off"),
 		HITS("Hit info", "Your damage and their hearts after a hit.", "On", "Off"),
 		NUMBERS("Damage numbers", "A number floats up when you hit someone.", "On", "Off"),
 		TICK("Hit sound", "A soft tick when you hit someone.", "On", "Off"),
