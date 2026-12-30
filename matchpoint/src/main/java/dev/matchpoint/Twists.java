@@ -574,7 +574,7 @@ class Twists {
 				p.getAbilities().mayfly = false;
 				p.onUpdateAbilities();
 				Vec3 look = p.getLookAngle();
-				push(p, p.getDeltaMovement().x + look.x * 0.3, 0.62, p.getDeltaMovement().z + look.z * 0.3);
+				push(p, game.speed(p).x * 0.8 + look.x * 0.3, 0.62, game.speed(p).z * 0.8 + look.z * 0.3);
 				p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 8, 0.25, 0.05, 0.25, 0.02);
 				Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 1.4f);
 			} else if (!m.jumped && !p.getAbilities().mayfly) {

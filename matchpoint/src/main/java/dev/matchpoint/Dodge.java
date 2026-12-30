@@ -111,7 +111,7 @@ final class Dodge extends Arcade {
 			double over = (p.getX() - middle().x) * side(c);
 			if (over > 0.4) return;
 			if (over < -2.5) game.moveTo(p, new Vec3(middle().x + side(c) * 2, p.getY(), p.getZ()), p.getYRot());
-			else push(p, side(c) * 0.55, 0.12, p.getDeltaMovement().z);
+			else push(p, side(c) * 0.55, 0.12, game.speed(p).z);
 			game.flash(p, Component.literal("Stay on your own half").withStyle(ChatFormatting.RED));
 		});
 		if (every(40)) {

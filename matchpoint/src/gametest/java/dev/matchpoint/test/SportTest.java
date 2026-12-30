@@ -231,6 +231,8 @@ public class SportTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.getVehicle() == Peek.boat(p.getPlainTextName()) && p.getVehicle() != null, p.getPlainTextName() + " sits in a boat");
 		});
+		float aside = context.computeOnClient(c -> net.minecraft.util.Mth.degreesDifferenceAbs(c.player.getYRot(), c.player.getVehicle().getYRot()));
+		check(aside < 8, "Everyone looks down the track, on their own screen too: " + aside);
 		double at = server.computeOnServer(s -> Peek.turns(me));
 		context.getInput().holdKeyFor(o -> o.keyUp, 60);
 		double then = server.computeOnServer(s -> Peek.turns(me));

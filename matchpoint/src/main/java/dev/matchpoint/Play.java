@@ -223,6 +223,11 @@ abstract class Play {
 		return null;
 	}
 
+	/** Which way someone looks from there when it starts, or null for the middle. */
+	Float looks(Vec3 from) {
+		return null;
+	}
+
 	/** Someone swings their arm, whatever they hit. */
 	void swings(Contestant c, ServerPlayer p) {
 	}

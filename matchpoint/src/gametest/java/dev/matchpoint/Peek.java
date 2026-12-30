@@ -1142,6 +1142,11 @@ public final class Peek {
 		return Matchpoint.game().lucky.use(p, says);
 	}
 
+	/** How many blocks someone goes in a tick. */
+	public static double speed(ServerPlayer p) {
+		return Matchpoint.game().speed(p).horizontalDistance();
+	}
+
 	/** The tune someone hears right now, or nothing. */
 	public static String tune(ServerPlayer p) {
 		for (Tunes.Tune t : Tunes.Tune.values()) if (Matchpoint.game().tunes.hears(p, t)) return t.name();

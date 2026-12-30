@@ -427,8 +427,15 @@ public class FiveTest implements FabricClientGameTest {
 			host(s).teleportTo(s.overworld(), middle.x, middle.y, middle.z + 1, java.util.Set.of(), 0, 0, true);
 		});
 		context.waitTicks(10);
+		// The game knows how fast a real player goes, so a gust or a jump doesn't stop them in the middle of a run.
+		context.getInput().holdKey(o -> o.keyDown);
+		context.waitTicks(12);
+		server.runOnServer(s -> check(Peek.speed(host(s)) > 0.1, "Walking counts as walking: " + Peek.speed(host(s)) + ", and the server itself says " + host(s).getDeltaMovement()));
+		context.getInput().releaseKey(o -> o.keyDown);
+		context.waitTicks(12);
+		server.runOnServer(s -> check(Peek.speed(host(s)) < 0.02, "and standing as standing: " + Peek.speed(host(s))));
 		double low = server.computeOnServer(s -> host(s).getY());
-		context.getInput().holdKeyFor(o -> o.keyUp, 40);
+		context.getInput().holdKeyFor(o -> o.keyUp, 50);
 		double high = server.computeOnServer(s -> host(s).getY());
 		String how = server.computeOnServer(s -> host(s).position() + " of " + Peek.center() + ", " + host(s).getLastClientInput() + ", " + host(s).gameMode.getGameModeForPlayer() + ", " + Peek.twists()) + context.computeOnClient(c -> ", " + c.gui.screen() + ", " + c.player.position() + " " + c.player.getYRot());
 		check(high > low + 2, "Walking into a wall goes up it: " + low + " to " + high + ", " + how);

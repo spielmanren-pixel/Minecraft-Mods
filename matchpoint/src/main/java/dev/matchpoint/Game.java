@@ -1982,7 +1982,8 @@ public class Game {
 			Vec3 own = play == null ? null : play.startAt(c);
 			c.spot = own != null ? own : spots.get(i);
 			// Everyone looks at the middle. In the maze that's a wall, so there they look down the corridor.
-			c.yaw = yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0);
+			Float looks = play == null ? null : play.looks(c.spot);
+			c.yaw = looks != null ? looks : yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0);
 			ServerPlayer player = revive(player(c));
 			moveTo(player, c.spot, c.yaw);
 			prepareFighter(c, player);
@@ -5579,7 +5580,43 @@ public class Game {
 
 	// Tick
 
+	/**
+	 * How fast everyone is going, over the last few ticks. People's own computers move them, so the game itself doesn't
+	 * know: {@code getDeltaMovement} only has what the server last pushed them with.
+	 */
+	private final Map<UUID, Vec3> was = new HashMap<>(), going = new HashMap<>();
+
+	private void measure() {
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			Vec3 now = p.position(), before = was.put(p.getUUID(), now);
+			// Nobody walks three blocks in one tick. They were moved.
+			Vec3 step = before == null || before.distanceToSqr(now) > 9 ? Vec3.ZERO : now.subtract(before);
+			going.merge(p.getUUID(), step, (a, b) -> a.scale(0.5).add(b.scale(0.5)));
+		}
+		if (was.size() > 200) {
+			was.clear();
+			going.clear();
+		}
+	}
+
+	Vec3 speed(ServerPlayer p) {
+		return going.getOrDefault(p.getUUID(), Vec3.ZERO);
+	}
+
+	/** On top of how fast they're already going. */
+	void nudge(ServerPlayer p, double x, double y, double z) {
+		Vec3 now = speed(p);
+		Play.push(p, now.x + x, now.y + y, now.z + z);
+	}
+
+	/** Up into the air, and on in the same direction. */
+	void lift(ServerPlayer p, double up) {
+		Vec3 now = speed(p);
+		Play.push(p, now.x, up, now.z);
+	}
+
 	public void tick() {
+		measure();
 		pace.begin();
 		pace.part("online");
 		online.tick();

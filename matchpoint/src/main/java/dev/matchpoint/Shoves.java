@@ -296,7 +296,7 @@ abstract class Shoves extends Play {
 				percent.put(c.id, Math.max(0, percent(c.id) - 60));
 				Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1.5f);
 			} else if (held.is(Items.FIREWORK_ROCKET)) {
-				push(p, p.getDeltaMovement().x, 1.5, p.getDeltaMovement().z);
+				game.lift(p, 1.5);
 				Game.soundFor(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 1);
 			} else if (held.is(Items.SLIME_BALL)) {
 				p.level().sendParticles(ParticleTypes.EXPLOSION_EMITTER, p.getX(), p.getY() + 1, p.getZ(), 1, 0, 0, 0, 0);

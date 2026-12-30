@@ -392,7 +392,7 @@ final class Heroes {
 				}
 				if (hero == Hero.RANGER && Play.count(p, s -> s.is(Items.ARROW)) < 8) Game.hand(p, new ItemStack(Items.ARROW, 4));
 			}
-			if (hero == Hero.ANGEL && p.getDeltaMovement().y < -0.5 && !p.onGround()) p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, false, false));
+			if (hero == Hero.ANGEL && game.speed(p).y < -0.5 && !p.onGround()) p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, false, false));
 			if (hero == Hero.BERSERKER) Game.setModifier(p, Attributes.ATTACK_DAMAGE, PASSIVE, 0.4 * (1 - Math.clamp(p.getHealth() / p.getMaxHealth(), 0f, 1f)), Operation.ADD_MULTIPLIED_TOTAL);
 			int wait = Math.max(0, charge.readyAt - game.clock + 19) / 20;
 			p.connection.send(new ClientboundSetExperiencePacket(Math.min(0.999f, charge.full / FULL), p.totalExperience, wait));
@@ -642,7 +642,7 @@ final class Heroes {
 			}
 			case ANGEL -> {
 				for (ServerPlayer f : friends(c, p.position(), 5)) {
-					Play.push(f, f.getDeltaMovement().x, 1.25, f.getDeltaMovement().z);
+					game.lift(f, 1.25);
 					f.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, false, false));
 				}
 				Flair.ring(level, ParticleTypes.CLOUD, p.position().add(0, 0.2, 0), 2, 24);

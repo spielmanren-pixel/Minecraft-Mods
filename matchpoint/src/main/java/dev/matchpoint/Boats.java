@@ -159,13 +159,19 @@ final class Boats extends Arcade {
 			p.startRiding(r.boat, true, true);
 			return;
 		}
-		double angle = angleOf(p.position());
-		double[] way = way(angle);
 		int wood = Math.floorMod(new ArrayList<>(game.contestants.keySet()).indexOf(c.id), WOOD.size());
-		r.boat = Displays.boat(game.arenaLevel(), new Vec3(p.getX(), middle().y + 0.1, p.getZ()), (float) Math.toDegrees(Math.atan2(-way[0], way[1])), WOOD.get(wood));
+		r.boat = Displays.boat(game.arenaLevel(), new Vec3(p.getX(), middle().y + 0.1, p.getZ()), looks(p.position()), WOOD.get(wood));
 		if (r.boat == null) return;
+		// They may have looked around while they waited. Now it's eyes on the road.
+		game.moveTo(p, p.position(), r.boat.getYRot());
 		p.startRiding(r.boat, true, true);
-		p.setYRot(r.boat.getYRot());
+	}
+
+	/** Along the track, not at the hill in the middle of it. */
+	@Override
+	Float looks(Vec3 from) {
+		double[] way = way(angleOf(from));
+		return (float) Math.toDegrees(Math.atan2(-way[0], way[1]));
 	}
 
 	@Override

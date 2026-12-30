@@ -122,7 +122,7 @@ abstract class Floors extends Play {
 			if (far > 3.4) b.go(near.position(), 2.8);
 			else b.move(new Vec3(near.getZ() - b.me.getZ(), 0, b.me.getX() - near.getX()).scale(b.now / 40 % 2 == 0 ? 1 : -1), true);
 			if (far > 5 || b.now < b.actAt) return true;
-			Vec3 at = near.position().add(b.bots.pace(near).scale(b.level * 2));
+			Vec3 at = near.position().add(game.speed(near).scale(b.level * 2));
 			BlockPos under = BlockPos.containing(at.x, near.getY() - 0.5, at.z);
 			if (!game.arenaLevel().getBlockState(under).is(Blocks.SNOW_BLOCK) || under.closerToCenterThan(b.me.position(), 1.2)) return true;
 			b.look(Vec3.atCenterOf(under));

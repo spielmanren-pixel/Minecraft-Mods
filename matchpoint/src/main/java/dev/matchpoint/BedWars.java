@@ -1362,7 +1362,7 @@ final class BedWars extends Play {
 			if (!p.isAlive()) return;
 			if (!friend && from != null) game.blame(p, from);
 			double out = (0.55 + near) * push, up = 0.42 + near * 0.62 * push;
-			Vec3 speed = p.getDeltaMovement();
+			Vec3 speed = game.speed(p);
 			push(p, speed.x * 0.3 + flat.x * out, Math.max(up, speed.y * 0.3 + up), speed.z * 0.3 + flat.z * out);
 			p.resetFallDistance();
 		});

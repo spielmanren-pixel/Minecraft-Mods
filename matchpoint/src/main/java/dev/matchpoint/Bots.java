@@ -24,7 +24,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * Players the computer plays, so there's always someone to play against. They come when a round begins, take a place
@@ -42,7 +41,6 @@ public final class Bots {
 
 	private final Game game;
 	private final Map<UUID, Brain> brains = new LinkedHashMap<>();
-	private final Map<UUID, Vec3> was = new HashMap<>(), pace = new HashMap<>();
 	private int searches, idle, saidAt;
 	/** How long they thought, in how many ticks, for the tests. */
 	long thought;
@@ -141,8 +139,6 @@ public final class Bots {
 
 	private void leave(Brain b) {
 		brains.remove(b.id);
-		was.remove(b.id);
-		pace.remove(b.id);
 		ServerPlayer bot = here(b.id);
 		if (bot == null) return;
 		hush++;
@@ -181,12 +177,6 @@ public final class Bots {
 		}
 		idle = 0;
 		searches = 3;
-		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) {
-			Vec3 now = p.position(), before = was.put(p.getUUID(), now);
-			Vec3 step = before == null || before.distanceToSqr(now) > 9 ? Vec3.ZERO : now.subtract(before);
-			pace.merge(p.getUUID(), step, (a, b) -> a.scale(0.6).add(b.scale(0.4)));
-		}
-		if (was.size() > 200) was.clear();
 		long began = System.nanoTime();
 		for (Brain b : List.copyOf(brains.values())) {
 			ServerPlayer bot = here(b.id);
@@ -211,11 +201,6 @@ public final class Bots {
 	/** Only a few of them look for a way in the same tick. */
 	boolean maySearch() {
 		return searches-- > 0;
-	}
-
-	/** How fast someone has been going, over the last few ticks. */
-	Vec3 pace(ServerPlayer p) {
-		return pace.getOrDefault(p.getUUID(), Vec3.ZERO);
 	}
 
 	private final Map<UUID, Integer> prey = new HashMap<>();

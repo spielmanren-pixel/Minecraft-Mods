@@ -161,13 +161,13 @@ public final class Events {
 			for (int wave = 0; wave < 5; wave++) e.later(wave * 30, () -> e.meteors(1));
 		});
 		onMap(ArenaMap.FROZEN_LAKE, "blizzard", "Blizzard", "Keep moving or you'll freeze.", e -> e.weather(300, ParticleTypes.SNOWFLAKE, p -> {
-			p.setTicksFrozen(Math.min(200, p.getTicksFrozen() + 12));
+			p.setTicksFrozen(e.game.speed(p).horizontalDistance() < 0.05 ? Math.min(200, p.getTicksFrozen() + 12) : Math.max(0, p.getTicksFrozen() - 8));
 			if (e.game.clock % 60 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 35, 0, false, false));
 		}));
 		onMap(ArenaMap.SKY_ISLANDS, "gusts", "Gusts", "Strong wind! Don't get blown off.", e -> {
 			for (int gust = 0; gust < 4; gust++) e.later(gust * 60, () -> {
 				double angle = e.game.random().nextDouble() * Math.TAU;
-				e.game.eachFighter((c, p) -> Play.push(p, p.getDeltaMovement().x + Math.cos(angle) * 0.7, 0.3, p.getDeltaMovement().z + Math.sin(angle) * 0.7));
+				e.game.eachFighter((c, p) -> Play.push(p, e.game.speed(p).x + Math.cos(angle) * 0.7, 0.3, e.game.speed(p).z + Math.sin(angle) * 0.7));
 				e.noise("entity.breeze.wind_burst", 1);
 			});
 		});
@@ -175,7 +175,7 @@ public final class Events {
 			for (int wave = 0; wave < 6; wave++) e.later(wave * 25, () -> e.meteors(1));
 		});
 		onMap(ArenaMap.JUNGLE, "mist", "Poison mist", "Don't stand still, the mist hurts.", e -> e.weather(240, ParticleTypes.WITCH, p -> {
-			if (e.game.clock % 40 == 0 && p.getDeltaMovement().horizontalDistanceSqr() < 0.001) p.addEffect(new MobEffectInstance(MobEffects.POISON, 45, 0, false, false));
+			if (e.game.clock % 40 == 0 && e.game.speed(p).horizontalDistance() < 0.03) p.addEffect(new MobEffectInstance(MobEffects.POISON, 45, 0, false, false));
 		}));
 		onMap(ArenaMap.MAZE, "walls", "The lights go out", "Something is in here with you.", e -> {
 			e.game.twists.borrow(Twist.BLACKOUT, 300);
@@ -202,7 +202,7 @@ public final class Events {
 		});
 		onMap(ArenaMap.DESERT, "sandstorm", "Sandstorm", "You can hardly see for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
 			if (e.game.clock % 40 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false));
-			if (e.game.clock % 10 == 0) Play.push(p, p.getDeltaMovement().x + 0.12, p.getDeltaMovement().y, p.getDeltaMovement().z + 0.05);
+			if (e.game.clock % 10 == 0) e.game.nudge(p, 0.12, 0, 0.05);
 		}));
 		onMap(ArenaMap.COLOSSEUM, "beasts", "Release the beasts", "Wild animals run into the arena!", e -> {
 			for (int i = 0; i < Math.max(2, e.game.fighters().size()); i++) {
@@ -247,19 +247,19 @@ public final class Events {
 		onMap(ArenaMap.SUNKEN_CITY, "maelstrom", "Maelstrom", "A whirlpool pulls everyone in the water to the middle.", e -> e.weather(160, ParticleTypes.BUBBLE, p -> {
 			if (!p.isInWater() || e.game.clock % 4 != 0) return;
 			Vec3 way = Play.away(p.position(), Vec3.atCenterOf(e.game.center));
-			Play.push(p, way.x * 0.45 - way.z * 0.3, p.getDeltaMovement().y, way.z * 0.45 + way.x * 0.3);
+			Play.push(p, way.x * 0.45 - way.z * 0.3, e.game.speed(p).y, way.z * 0.45 + way.x * 0.3);
 		}));
 		onMap(ArenaMap.ROOFTOPS, "helicopter", "Helicopter", "The wind pushes everyone around!", e -> {
 			for (int gust = 0; gust < 8; gust++) e.later(gust * 20, () -> {
 				e.noise("entity.phantom.flap", 0.6f);
 				e.game.eachFighter((c, p) -> {
 					Vec3 way = Play.away(Vec3.atCenterOf(e.game.center), p.position());
-					Play.push(p, p.getDeltaMovement().x + way.x * 0.35, p.getDeltaMovement().y + 0.05, p.getDeltaMovement().z + way.z * 0.35);
+					e.game.nudge(p, way.x * 0.35, 0.05, way.z * 0.35);
 				});
 			});
 		});
 		onMap(ArenaMap.MOON, "nogravity", "Zero gravity", "Everyone floats for a few seconds.", e -> e.game.eachFighter((c, p) -> {
-			Play.push(p, p.getDeltaMovement().x, 0.6, p.getDeltaMovement().z);
+			e.game.lift(p, 0.6);
 			p.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 60, 0, false, false));
 			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 240, 0, false, false));
 		}));
@@ -269,7 +269,7 @@ public final class Events {
 				e.later(step * 24, () -> {
 					e.noise("entity.generic.explode", 0.5f);
 					e.game.eachFighter((c, p) -> {
-						if (p.onGround()) Play.push(p, p.getDeltaMovement().x, loud, p.getDeltaMovement().z);
+						if (p.onGround()) e.game.lift(p, loud);
 					});
 				});
 			}
@@ -280,7 +280,7 @@ public final class Events {
 		onMap(ArenaMap.CARNIVAL, "showtime", "Showtime", "Fireworks carry everyone into the air, three times.", e -> {
 			for (int i = 0; i < 3; i++) e.later(i * 50, () -> e.game.eachFighter((c, p) -> {
 				e.game.fireworks(p.level(), p.position(), 1);
-				Play.push(p, p.getDeltaMovement().x * 1.5, 1.15, p.getDeltaMovement().z * 1.5);
+				e.game.lift(p, 1.15);
 				p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false));
 			}));
 		});

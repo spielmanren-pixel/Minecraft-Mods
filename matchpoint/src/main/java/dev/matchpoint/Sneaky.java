@@ -14,7 +14,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
@@ -277,15 +276,13 @@ public final class Sneaky {
 			case "peckish" -> player.causeFoodExhaustion(1.5f);
 			case "hiccups" -> {
 				if (!player.onGround()) return;
-				player.setDeltaMovement(player.getDeltaMovement().add(0, 0.32, 0));
-				player.connection.send(new ClientboundSetEntityMotionPacket(player));
+				game.lift(player, 0.32);
 				hear(player, SoundEvents.ITEM_PICKUP, 0.7f, 0.6f, player.position());
 			}
 			case "sneeze" -> {
 				hear(player, SoundEvents.PANDA_SNEEZE, 1, 1.2f, player.position());
 				Vec3 back = player.getLookAngle().multiply(-0.5, 0, -0.5);
-				player.setDeltaMovement(player.getDeltaMovement().add(back.x, 0.1, back.z));
-				player.connection.send(new ClientboundSetEntityMotionPacket(player));
+				game.nudge(player, back.x, 0.1, back.z);
 			}
 			case "footsteps" -> {
 				Vec3 behind = player.position().subtract(player.getLookAngle().multiply(3, 0, 3));
