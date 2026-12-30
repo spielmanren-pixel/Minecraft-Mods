@@ -218,6 +218,21 @@ abstract class Play {
 		return null;
 	}
 
+	/** Lines of that list which are different for everyone. */
+	List<Board.Row> board(ServerPlayer p) {
+		return List.of();
+	}
+
+	/** This game has the list at the side everyone knows, and nothing at the top of the screen. */
+	boolean plain() {
+		return false;
+	}
+
+	/** What someone reads when they come back, or null for the usual. */
+	Component backText() {
+		return null;
+	}
+
 	/** Where someone starts, or null for the next free spot. */
 	Vec3 startAt(Contestant c) {
 		return null;

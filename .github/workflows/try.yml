@@ -25,16 +25,13 @@ jobs:
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           P="$J:$C"
-          unzip -l $C | awk '{print $4}' | grep -E "entity/projectile/|protocol/status/|entity/decoration/|world/item/component/" | grep -v '\$[0-9]'
-          for n in LargeFireball Fireball AbstractHurtingProjectile Projectile ProjectileDeflection ThrownEnderpearl ServerStatus 'ServerStatus$Players' 'ServerStatus$Version' 'ServerStatus$Favicon' ServerStatusPacketListenerImpl PlayerEnderChestContainer UseCooldown WindCharge AbstractWindCharge Snowball Mannequin ResolvableProfile ItemCooldowns; do
+          for n in ServerStatus 'ServerStatus$Players' 'ServerStatus$Version' ServerStatusPacketListenerImpl ClientboundSetScorePacket ClientboundTabListPacket ClientboundPlayerInfoUpdatePacket 'ClientboundPlayerInfoUpdatePacket$Entry' DisplaySlot ObjectContents PlayerSprite SpringPlayer; do
             c=$(unzip -l $C | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .)
-            echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -v 'lambda' | head -80
+            echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -v 'lambda' | head -60
           done
           echo CLASS server; javap -p -cp "$P" net.minecraft.server.MinecraftServer | grep -iE "status|motd|sample|onlinePlay|getPlayerCount|getMaxPlayers"
-          javap -p -cp "$P" net.minecraft.server.players.PlayerList | head -120
-          javap -p -cp "$P" net.minecraft.server.level.ServerPlayer | grep -iE "tab|swing|attack|ender|cooldown"
-          javap -p -cp "$P" net.minecraft.world.entity.player.Player | grep -iE "swing|attack|enderchest|cooldown|resetAttack"
-          javap -p -cp "$P" net.minecraft.world.entity.LivingEntity | grep -iE "swing|deflect"
+          for n in Hud Gui PlayerTabOverlay; do c=$(unzip -l $J | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .); echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -iE "score|sidebar|class" | head -30; done
+          unzip -l $C | awk '{print $4}' | grep -iE "network/chat/contents"
   play-test:
     runs-on: ubuntu-24.04
     strategy:
@@ -43,7 +40,15 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
+          - "bedwars"
+          - "bedteams"
+          - "bedextras"
+          - "bedlooks"
+          - "botbeds botislands"
+          - "panel"
           - "owner"
+          - "round stats"
+          - "friends"
     defaults:
       run:
         working-directory: matchpoint

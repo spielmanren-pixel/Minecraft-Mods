@@ -214,6 +214,7 @@ final class YouPage {
 				List<Component> about = Chest.hint(Hints.value(pref));
 				page.put(at++, Chest.picture(off ? "gray_dye" : icon(pref), Component.literal(pref.label + ": ").withStyle(ChatFormatting.AQUA).append(Component.literal(now).withStyle(off ? ChatFormatting.GRAY : ChatFormatting.GREEN)), about), (right, shift) -> game.prefs.click(p, pref.name(), right ? -1 : 1));
 			}
+			page.put(at, Chest.picture("chest", Chest.text("Hotbar", ChatFormatting.AQUA), List.of()), () -> Slots.open(p, () -> settings(p)));
 			page.line(4, "cyan");
 			page.put(45, back("Back"), () -> open(p));
 		});

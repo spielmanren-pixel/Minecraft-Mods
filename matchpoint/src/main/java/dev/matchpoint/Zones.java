@@ -93,7 +93,7 @@ final class Zones extends Play {
 
 	/** The ring and the letter over it in its owner's color. */
 	private void paint(Zone zone) {
-		Hue hue = zone.owner == null ? Hue.ALL.get(7) : Hue.of(game, zone.owner);
+		Hue hue = zone.owner == null ? Hue.ALL.get(5) : Hue.of(game, zone.owner);
 		for (BlockPos pos : zone.ring) set(pos, hue.block("concrete"));
 		Displays.remove(zone.letter);
 		zone.letter = Displays.text(game.arenaLevel(), Vec3.atBottomCenterOf(zone.at).add(0, 4.5, 0), Component.literal(zone.name).withStyle(hue.chat(), ChatFormatting.BOLD), 5);

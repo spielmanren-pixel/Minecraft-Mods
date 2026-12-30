@@ -32,7 +32,6 @@ public final class Stats {
 		public int rounds, wins, matches, nights, kills, deaths, assists, finals, beds, scored, firsts, doubles, triples, close;
 		/** Most kills in a row, furthest kill in blocks, wins in a row now and the most ever, wins without going down. */
 		public int streak, shot, row, bestRow, perfect;
-		/** Bets on who wins: how many, how many were right, and right in a row now. */
 		/** The most hits in a row ever. */
 		public int combo;
 		public long seconds;
@@ -41,6 +40,7 @@ public final class Stats {
 		public String form = "";
 		public Map<String, Goal> goals = new LinkedHashMap<>();
 		public Map<String, Goal> maps = new LinkedHashMap<>();
+		public Bed bed = new Bed();
 		/** What they took people out with. */
 		public Map<String, Integer> weapons = new HashMap<>();
 		/** How often they took out each other player. */
@@ -65,6 +65,7 @@ public final class Stats {
 			if (form == null) form = "";
 			if (goals == null) goals = new LinkedHashMap<>();
 			if (maps == null) maps = new LinkedHashMap<>();
+			if (bed == null) bed = new Bed();
 			if (weapons == null) weapons = new HashMap<>();
 			if (took == null) took = new HashMap<>();
 			return this;
@@ -73,6 +74,19 @@ public final class Stats {
 
 	public static final class Goal {
 		public int rounds, wins, kills;
+	}
+
+	/** Everything that only counts in Bed Wars. Kills and deaths here are the ones someone came back from. */
+	public static final class Bed {
+		public int rounds, wins, row, bestRow, broken, lost, finals, finalDeaths, kills, deaths;
+
+		public int losses() {
+			return rounds - wins;
+		}
+
+		public double ratio() {
+			return finals / (double) Math.max(1, finalDeaths);
+		}
 	}
 
 	/** One thing two players have, side by side. */
@@ -275,6 +289,19 @@ public final class Stats {
 				l.bestRow = Math.max(l.bestRow, l.row);
 				if (c.deaths == 0 && all.size() > 1) l.perfect++;
 			} else l.row = 0;
+			if (game.settings.goal == Settings.Goal.BEDWARS) {
+				boolean out = c.lives <= 0;
+				l.bed.rounds++;
+				l.bed.broken += c.beds;
+				l.bed.finals += c.finals;
+				l.bed.kills += Math.max(0, c.kills - c.finals);
+				l.bed.deaths += Math.max(0, c.deaths - (out ? 1 : 0));
+				if (out) l.bed.finalDeaths++;
+				if (c.bedless) l.bed.lost++;
+				if (yes) l.bed.wins++;
+				l.bed.row = yes ? l.bed.row + 1 : 0;
+				l.bed.bestRow = Math.max(l.bed.bestRow, l.bed.row);
+			}
 			l.form = (l.form + (yes ? "W" : "L")).substring(Math.max(0, l.form.length() - 9));
 			for (Goal g : map == null ? List.of(l.goal(l.goals, goal)) : List.of(l.goal(l.goals, goal), l.goal(l.maps, map))) {
 				g.rounds++;

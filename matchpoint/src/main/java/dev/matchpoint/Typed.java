@@ -77,6 +77,7 @@ final class Typed {
 			g.toggleTeamChat(p);
 			return null;
 		});
+		word(Kind.PLAY, "shout", "message...", true, "Talk to everyone when your chat goes to your team.", (g, p, t) -> g.shout(p, t));
 		word(Kind.PLAY, "team", "?color", false, "Pick your team.", (g, p, t) -> g.wishTeam(p, t));
 		word(Kind.PLAY, "teamname", "?name...", true, "Name your team.", (g, p, t) -> g.nameTeam(p, t));
 		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
@@ -89,6 +90,10 @@ final class Typed {
 		word(Kind.PLAY, "poll", null, false, "Let everyone vote on the next game.", (g, p, t) -> g.poll.start(p));
 		word(Kind.PLAY, "find", "?word...", false, "Search for a map, game, twist or setting.", (g, p, t) -> g.menus.find(p, t));
 		word(Kind.PLAY, "saveloadout", "?name...", false, "Save what you're carrying as a loadout.", (g, p, t) -> g.menus.addLoadout(p, t, false));
+		word(Kind.YOU, "hotbar", null, false, "Choose where things go in your hotbar.", (g, p, t) -> {
+			Slots.open(p, null);
+			return null;
+		});
 		word(Kind.YOU, "tour", null, false, "Play the tutorial again.", (g, p, t) -> {
 			g.menus.tour(p);
 			return null;

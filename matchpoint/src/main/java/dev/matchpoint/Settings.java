@@ -792,6 +792,28 @@ public class Settings {
 		}
 	}
 
+	/** What the last page of the Bed Wars shop sells. */
+	public enum Rotating implements Named {
+		WEEKLY("This week's", "Two items a week, sometimes an upgrade."), ALL("All of them", null), NONE("None", null);
+
+		public final String label, help;
+
+		Rotating(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
 	public enum BedDistance implements Named {
 		CLOSE("Close", 0.86), NORMAL("Normal", 1), FAR("Far", 1.3);
 
@@ -1327,6 +1349,7 @@ public class Settings {
 	public BedDistance bedDistance = BedDistance.NORMAL;
 	public BedCover bedCover = BedCover.NONE;
 	public BedStart bedStart = BedStart.NOTHING;
+	public Rotating bedExtras = Rotating.WEEKLY;
 	public int bedRespawn = 5;
 	/** How high above the islands anyone can build. */
 	public int bedHeight = 24;

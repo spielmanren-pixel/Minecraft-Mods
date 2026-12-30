@@ -172,6 +172,39 @@ public final class Peek {
 	}
 
 	/** Jumps to just before something happens, counted in seconds from the start. */
+	/** The biggest one there is. */
+	public static void bedMega(net.minecraft.world.phys.Vec3 at) {
+		beds().blast(at, null, 7, 1, 0, 0, BedWars.Blast.MEGA);
+	}
+
+	/** Everything on the last page of the shop. */
+	public static List<String> bedExtras() {
+		return java.util.Arrays.stream(BedExtras.Extra.values()).map(BedExtras.Extra::key).toList();
+	}
+
+	public static net.minecraft.world.item.ItemStack bedExtra(String key) {
+		return java.util.Arrays.stream(BedExtras.Extra.values()).filter(e -> e.key().equals(key)).findFirst().orElseThrow().make().copyWithCount(1);
+	}
+
+	/** They can throw the next thing right away. */
+	public static void bedReady(ServerPlayer p) {
+		beds().kit(p).lastThrow = -100;
+	}
+
+	public static net.minecraft.core.BlockPos enderAt(int team) {
+		return beds().block(beds().teams.get(team), BedPlan.ENDER);
+	}
+
+	public static String bedStats(String name) {
+		Stats.Bed b = Matchpoint.game().stats.named(name).bed;
+		return b.rounds + " played, " + b.broken + " broken, " + b.lost + " lost, " + b.finals + " final, " + b.finalDeaths + " final deaths";
+	}
+
+	/** What goes where in someone's hotbar. */
+	public static void slots(ServerPlayer p, String... kinds) {
+		Matchpoint.game().prefs.bar(p.getUUID(), List.of(kinds));
+	}
+
 	public static void bedClock(int seconds) {
 		Matchpoint.game().clock = seconds * 20;
 	}

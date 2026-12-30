@@ -5,7 +5,7 @@ import dev.matchpoint.BedPlan.Base;
 /** The islands for Bed Wars, in nine looks. Every team gets the same one, in its own color. */
 final class BedMaps extends Craft {
 	/** The colors of the teams, in the order of their names, as the game calls them on wool and beds. */
-	static final String[] COLORS = {"red", "blue", "lime", "yellow", "light_blue", "pink", "orange", "white", "gray", "purple"};
+	static final String[] COLORS = {"red", "blue", "lime", "yellow", "light_blue", "white", "pink", "gray", "orange", "purple"};
 
 	/**
 	 * What everything is made of.

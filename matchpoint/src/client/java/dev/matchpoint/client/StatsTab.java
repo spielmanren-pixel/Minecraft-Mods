@@ -113,10 +113,20 @@ final class StatsTab {
 		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Kills without dying", columnOf(full, columns)));
 		add.accept(new Fact("red_dye", number(Math.round(l.damage)), "hearts of damage", "Taken: " + number(Math.round(l.taken)), columnOf(full, columns)));
 		add.accept(new Fact("bow", l.shot == 0 ? "None yet" : l.shot + " blocks", "furthest kill", weapon(l), columnOf(full, columns)));
-		add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", "Final kills: " + number(l.finals), columnOf(full, columns)));
+		if (l.bed == null || l.bed.rounds == 0) add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", "Final kills: " + number(l.finals), columnOf(full, columns)));
 		add.accept(new Fact("clock", Stats.time(l.seconds), "played", null, columnOf(full, columns)));
 		// Someone from another leaderboard: that's all there is to know about them.
 		if (l.goals.isEmpty() && l.weapons.isEmpty() && info.players.stream().noneMatch(o -> o.id.equals(l.id))) return;
+		if (l.bed != null && l.bed.rounds > 0) {
+			Stats.Bed b = l.bed;
+			wide.accept(new Still.Heading(full, "Bed Wars"));
+			add.accept(new Fact("gold_ingot", number(b.wins), b.wins == 1 ? "win" : "wins", "Losses: " + number(b.losses()), columnOf(full, columns)));
+			add.accept(new Fact("blaze_powder", number(b.row), "win streak", "Best: " + b.bestRow, columnOf(full, columns)));
+			add.accept(new Fact("red_bed", number(b.broken), b.broken == 1 ? "bed broken" : "beds broken", "Beds lost: " + number(b.lost), columnOf(full, columns)));
+			add.accept(new Fact("diamond_sword", number(b.finals), b.finals == 1 ? "final kill" : "final kills", "Final deaths: " + number(b.finalDeaths), columnOf(full, columns)));
+			add.accept(new Fact("skeleton_skull", oneDecimal(b.ratio()), "final kills per death", null, columnOf(full, columns)));
+			add.accept(new Fact("iron_sword", number(b.kills), b.kills == 1 ? "kill" : "kills", "Deaths: " + number(b.deaths), columnOf(full, columns)));
+		}
 		if (!l.goals.isEmpty()) {
 			wide.accept(new Still.Heading(full, "Games"));
 			top(l.goals).forEach(e -> add.accept(new Share(goalIcon(e.getKey()), goalName(e.getKey()), e.getValue(), columnOf(full, columns))));

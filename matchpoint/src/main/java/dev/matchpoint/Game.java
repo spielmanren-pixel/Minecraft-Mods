@@ -105,9 +105,9 @@ public class Game {
 	private static final List<Item> LADDER = List.of(Items.NETHERITE_SWORD, Items.MACE, Items.DIAMOND_SWORD, Items.TRIDENT, Items.DIAMOND_AXE, Items.BOW, Items.IRON_SWORD, Items.CROSSBOW, Items.IRON_AXE,
 		Items.IRON_SPEAR, Items.COPPER_SWORD, Items.STONE_SWORD, Items.STONE_AXE, Items.GOLDEN_SWORD, Items.WOODEN_AXE, Items.WOODEN_SWORD, Items.STONE_SHOVEL, Items.WOODEN_PICKAXE, Items.WOODEN_HOE, Items.STICK);
 	private static final String TEAM_PREFIX = "matchpoint_";
-	private static final List<TeamColor> TEAM_COLORS = List.of(TeamColor.RED, TeamColor.BLUE, TeamColor.GREEN, TeamColor.YELLOW, TeamColor.AQUA, TeamColor.LIGHT_PURPLE, TeamColor.GOLD, TeamColor.WHITE, TeamColor.GRAY, TeamColor.DARK_PURPLE);
-	static final List<ChatFormatting> TEAM_CHAT = List.of(ChatFormatting.RED, ChatFormatting.BLUE, ChatFormatting.GREEN, ChatFormatting.YELLOW, ChatFormatting.AQUA, ChatFormatting.LIGHT_PURPLE, ChatFormatting.GOLD, ChatFormatting.WHITE, ChatFormatting.GRAY, ChatFormatting.DARK_PURPLE);
-	public static final List<String> TEAM_NAMES = List.of("Red", "Blue", "Green", "Yellow", "Aqua", "Pink", "Orange", "White", "Gray", "Purple");
+	private static final List<TeamColor> TEAM_COLORS = List.of(TeamColor.RED, TeamColor.BLUE, TeamColor.GREEN, TeamColor.YELLOW, TeamColor.AQUA, TeamColor.WHITE, TeamColor.LIGHT_PURPLE, TeamColor.GRAY, TeamColor.GOLD, TeamColor.DARK_PURPLE);
+	static final List<ChatFormatting> TEAM_CHAT = List.of(ChatFormatting.RED, ChatFormatting.BLUE, ChatFormatting.GREEN, ChatFormatting.YELLOW, ChatFormatting.AQUA, ChatFormatting.WHITE, ChatFormatting.LIGHT_PURPLE, ChatFormatting.GRAY, ChatFormatting.GOLD, ChatFormatting.DARK_PURPLE);
+	public static final List<String> TEAM_NAMES = List.of("Red", "Blue", "Green", "Yellow", "Aqua", "White", "Pink", "Gray", "Orange", "Purple");
 
 	final MinecraftServer server;
 	/** The line above each player's hotbar. */
@@ -1290,6 +1290,18 @@ public class Game {
 		return true;
 	}
 
+	/** /shout: everyone hears it, also when chat goes to your team. */
+	public String shout(ServerPlayer player, String text) {
+		if (refuses(player, Limit.CHAT)) return null;
+		String message = text.strip();
+		if (message.isEmpty()) return null;
+		Contestant c = contestants.get(player.getUUID());
+		MutableComponent line = Component.literal("[SHOUT] ").withStyle(ChatFormatting.GOLD);
+		if (c != null && c.team >= 0 && settings.teams > 0) line.append(Component.literal("[" + TEAM_NAMES.get(c.team).toUpperCase(java.util.Locale.ROOT) + "] ").withStyle(TEAM_CHAT.get(c.team)));
+		broadcast(line.append(Component.literal(player.getPlainTextName() + ": " + (message.length() > 200 ? message.substring(0, 200) : message)).withStyle(ChatFormatting.WHITE)));
+		return null;
+	}
+
 	/**
 	 * With "Private spectator chat", a chat line from someone who is out goes only to whoever is out or watching.
 	 * Says whether the line was handled here.
@@ -1451,6 +1463,7 @@ public class Game {
 	private void setItems(ServerPlayer player, List<ItemStack> items) {
 		for (int i = 0; i < Math.min(items.size(), player.getInventory().getContainerSize()); i++) player.getInventory().setItem(i, items.get(i).copy());
 		arrangeHotbar(player);
+		Slots.arrange(player);
 	}
 
 	/** Where each player kept each kind of item on their hotbar last round, so a loadout comes the way they like it. */
@@ -2391,6 +2404,7 @@ public class Game {
 			// Until anyone can be hurt, that's all that matters.
 			bar.setName(grace > 0 ? Mark.bar("Fighting starts in", clockText(grace)) : Mark.bar(text, limit > 0 ? clockText(left) : ""));
 			bar.setColor(BossEvent.BossBarColor.RED);
+			if (play != null && play.plain()) bar.setVisible(!settings.scoreboard);
 			bar.setProgress(play != null && play.progress() >= 0 ? play.progress() : limit > 0 ? Math.clamp((float) left / limit, 0f, 1f) : settings.goal == Settings.Goal.HOT_POTATO ? goals.potatoProgress() : settings.goal.counted() ? Math.clamp((float) held.values().stream().mapToInt(i -> i).max().orElse(0) / settings.target(), 0f, 1f)
 				: contestants.isEmpty() ? 0 : (float) alive / contestants.size());
 		}
@@ -2980,7 +2994,8 @@ public class Game {
 		if (!settings.scoreboard) return;
 		List<Board.Row> own = play == null || phase != Phase.FIGHT ? null : play.board();
 		if (own != null) {
-			board.show(Component.literal(match.single() ? settings.goal.label.toUpperCase(java.util.Locale.ROOT) : match.label()).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), own);
+			board.show(Component.literal(match.single() ? settings.goal.label.toUpperCase(java.util.Locale.ROOT) : match.label()).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), own, play.plain());
+			if (play.plain()) for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!Bots.is(p)) board.mine(p, play.board(p));
 			return;
 		}
 		List<Contestant> all = new ArrayList<>(contestants.values());
@@ -3024,7 +3039,7 @@ public class Game {
 			rows.add(new Board.Row("~next", order--, Component.literal(next.what).withStyle(ChatFormatting.GRAY), Component.literal(clockText(next.in)).withStyle(next.in <= 200 ? ChatFormatting.RED : ChatFormatting.WHITE)));
 		}
 		String title = match.single() ? settings.goal.label : match.label();
-		board.show(Component.literal(title).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), rows);
+		board.show(Component.literal(title).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), rows, false);
 	}
 
 	/** Not when the summary says it all anyway. */
@@ -3929,9 +3944,9 @@ public class Game {
 			if (c.king) broadcast(Component.literal("The king of the " + teamNames.of(c.team) + " is dead! They can't respawn any more.").withStyle(TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
 			if (settings.bigMoments && !again && !pit.running()) bigMoment(c);
 		}
-		if (player.getKillCredit() instanceof ServerPlayer killer) killCam.died(player, killer);
+		if (player.getKillCredit() instanceof ServerPlayer killer && (play == null || !play.plain() || c.lives <= 0)) killCam.died(player, killer);
 		// Teammates hear it right away, above the hotbar, so they know they're a player down.
-		if (settings.teams > 0 && c.team >= 0) {
+		if (settings.teams > 0 && c.team >= 0 && (play == null || !play.plain())) {
 			boolean gone = c.lives <= 0;
 			eachFighter((o, p) -> {
 				if (o != c && o.team == c.team && p.isAlive()) flash(p, Component.literal(gone ? "Your teammate " + c.name + " is out" : "Your teammate " + c.name + " died").withStyle(TEAM_CHAT.get(c.team)));
@@ -4754,7 +4769,7 @@ public class Game {
 		c.safeUntil = clock + settings.safeSeconds * 20;
 		// A clear sign they're back in, and how many tries are left.
 		boolean last = settings.usesLives() && c.lives == 1 && c.deaths > 0;
-		Mark.title(player, Component.literal(last ? "Last life!" : "You're back!").withStyle(last ? ChatFormatting.RED : ChatFormatting.GREEN), Component.literal(last ? "One more and you're out" : settings.usesLives() ? c.lives + (c.lives == 1 ? " life left" : " lives left") : "Go get them").withStyle(ChatFormatting.GRAY), 0, last ? 35 : 25);
+		Mark.title(player, play != null && play.backText() != null ? play.backText() : Component.literal(last ? "Last life!" : "You're back!").withStyle(last ? ChatFormatting.RED : ChatFormatting.GREEN), Component.literal(last ? "One more and you're out" : settings.usesLives() ? c.lives + (c.lives == 1 ? " life left" : " lives left") : "").withStyle(ChatFormatting.GRAY), 0, last ? 35 : 25);
 		soundFor(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
 		if (paused) pausedAt.put(c.id, at.spot);
 		if (suddenDeath) reveal(player);
@@ -5318,6 +5333,7 @@ public class Game {
 		if (settings.goal == Settings.Goal.ARMS_RACE) giveWeapon(c, p);
 		else if (play == null || settings.usesItems()) itemRules.giveStarterGear(p);
 		if (play != null) play.equip(c, p);
+		Slots.arrange(p);
 		perks.equip(c, p);
 		giveTracker(p);
 		c.gear = copyItems(p);
@@ -5876,6 +5892,7 @@ public class Game {
 			team.setDisplayName(Component.literal(teamNames.named(i) ? teamNames.of(i) : TEAM_NAMES.get(i)));
 			team.setColor(Optional.of(TEAM_COLORS.get(i)));
 			team.setAllowFriendlyFire(settings.friendlyFire);
+			if (settings.goal == Settings.Goal.BEDWARS) team.setPlayerPrefix(Component.literal(BedWars.LETTERS.charAt(i) + " ").withStyle(TEAM_CHAT.get(i), ChatFormatting.BOLD));
 			teams.add(team);
 		}
 		List<Contestant> shuffled = new ArrayList<>(contestants.values());

@@ -1,10 +1,13 @@
 package dev.matchpoint;
 
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.numbers.FixedFormat;
+import net.minecraft.network.protocol.game.ClientboundSetScorePacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreAccess;
@@ -15,6 +18,8 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 /** The list at the side of the screen. It uses the normal scoreboard, so friends without the mod see it too. */
 class Board {
 	static final String NAME = "matchpoint";
+	/** The same list for games that want it the way the game itself draws it. */
+	static final String PLAIN = "bedwars";
 	private static final String HEALTH = "matchpoint_health";
 	private final MinecraftServer server;
 	/** What the world was showing there before, to put back afterwards. */
@@ -30,12 +35,14 @@ class Board {
 		this.server = server;
 	}
 
-	void show(Component title, List<Row> rows) {
+	void show(Component title, List<Row> rows, boolean plain) {
 		Scoreboard scoreboard = server.getScoreboard();
-		Objective objective = scoreboard.getObjective(NAME);
+		String name = plain ? PLAIN : NAME;
+		Objective objective = scoreboard.getObjective(name), other = scoreboard.getObjective(plain ? NAME : PLAIN);
 		if (objective == null) {
-			previous = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
-			objective = scoreboard.addObjective(NAME, ObjectiveCriteria.DUMMY, title, ObjectiveCriteria.RenderType.INTEGER, false, null);
+			if (other == null) previous = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
+			else scoreboard.removeObjective(other);
+			objective = scoreboard.addObjective(name, ObjectiveCriteria.DUMMY, title, ObjectiveCriteria.RenderType.INTEGER, false, null);
 			scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, objective);
 		}
 		if (!objective.getDisplayName().equals(title)) objective.setDisplayName(title);
@@ -51,6 +58,11 @@ class Board {
 			score.display(row.name);
 			score.numberFormatOverride(new FixedFormat(row.value));
 		}
+	}
+
+	/** Lines only one player sees, on top of the ones everyone has. */
+	void mine(ServerPlayer p, List<Row> rows) {
+		for (Row row : rows) p.connection.send(new ClientboundSetScorePacket(row.player, PLAIN, row.order, Optional.of(row.name), Optional.of(new FixedFormat(row.value))));
 	}
 
 	/** Hearts under everyone's name. */
@@ -76,7 +88,7 @@ class Board {
 			previousBelow = null;
 			previousList = null;
 		}
-		Objective objective = scoreboard.getObjective(NAME);
+		Objective objective = scoreboard.getObjective(scoreboard.getObjective(NAME) != null ? NAME : PLAIN);
 		if (objective == null) return;
 		scoreboard.removeObjective(objective);
 		if (previous != null && scoreboard.getObjectives().contains(previous)) scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, previous);

@@ -39,6 +39,8 @@ public final class Prefs {
 	private final Map<UUID, Map<Pref, Integer>> all = new HashMap<>();
 	/** What everyone put on the first page of the Bed Wars shop. */
 	private final Map<UUID, List<String>> quick = new HashMap<>();
+	/** What goes in which place of their hotbar. */
+	private final Map<UUID, List<String>> bar = new HashMap<>();
 	private boolean changed;
 
 	Prefs(Path file) {
@@ -50,11 +52,8 @@ public final class Prefs {
 			for (var e : saved.entrySet()) {
 				if (!e.getValue().isJsonObject()) continue;
 				Map<Pref, Integer> mine = new EnumMap<>(Pref.class);
-				if (e.getValue().getAsJsonObject().get("QUICK") instanceof com.google.gson.JsonArray page) {
-					List<String> keys = new java.util.ArrayList<>();
-					page.forEach(k -> keys.add(k.getAsString()));
-					quick.put(UUID.fromString(e.getKey()), keys);
-				}
+				list(e, "QUICK", quick);
+				list(e, "BAR", bar);
 				for (Pref pref : Pref.values()) {
 					var choice = e.getValue().getAsJsonObject().get(pref.name());
 					if (choice == null || !choice.isJsonPrimitive()) continue;
@@ -77,18 +76,36 @@ public final class Prefs {
 			mine.forEach((pref, i) -> one.addProperty(pref.name(), pref.choices.get(i)));
 			if (!mine.isEmpty()) saved.add(id.toString(), one);
 		});
-		quick.forEach((id, keys) -> {
+		Map.of("QUICK", quick, "BAR", bar).forEach((what, lists) -> lists.forEach((id, keys) -> {
 			JsonObject one = saved.get(id.toString()) instanceof JsonObject had ? had : new JsonObject();
 			com.google.gson.JsonArray page = new com.google.gson.JsonArray();
 			keys.forEach(page::add);
-			one.add("QUICK", page);
+			one.add(what, page);
 			saved.add(id.toString(), one);
-		});
+		}));
 		try {
 			Files.writeString(file, Settings.GSON.toJson(saved));
 		} catch (IOException e) {
 			Matchpoint.LOGGER.warn("Could not save {}", file, e);
 		}
+	}
+
+	private static void list(Map.Entry<String, com.google.gson.JsonElement> e, String what, Map<UUID, List<String>> into) {
+		if (!(e.getValue().getAsJsonObject().get(what) instanceof com.google.gson.JsonArray page)) return;
+		List<String> keys = new java.util.ArrayList<>();
+		page.forEach(k -> keys.add(k.getAsString()));
+		into.put(UUID.fromString(e.getKey()), keys);
+	}
+
+	/** What goes where in someone's hotbar, or null when they never chose. */
+	List<String> bar(UUID id) {
+		return bar.get(id);
+	}
+
+	void bar(UUID id, List<String> kinds) {
+		if (kinds.isEmpty()) bar.remove(id);
+		else bar.put(id, List.copyOf(kinds));
+		changed = true;
 	}
 
 	/** Someone's first page in the shop, or null when they never changed it. */

@@ -499,6 +499,7 @@ public final class Options {
 			choice("bedDistance", "Island distance", Settings.BedDistance.values()).when(Options::beds),
 			choice("bedCover", "Bed cover", Settings.BedCover.values()).when(Options::beds),
 			choice("bedStart", "Starting gear", Settings.BedStart.values()).when(Options::beds),
+			choice("bedExtras", "Rotating items", Settings.Rotating.values()).when(Options::beds),
 			number("bedRespawn", "Respawn time", Unit.SECONDS, "No wait", 0, 30, 1).when(Options::beds),
 			number("bedHeight", "Build limit", Unit.BLOCKS, null, 6, 26, 2).help("Counted from the islands up.").when(Options::beds),
 			toggle("bedBridges", "Ready-made bridges", "Every island is already connected to the middle.").when(Options::beds),

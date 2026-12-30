@@ -53,6 +53,7 @@ public final class Icons {
 		options("emerald", "bedSale", "gems");
 		options("oak_planks", "bedBridges");
 		options("hopper", "bedShare");
+		options("clock", "bedExtras");
 		options("iron_pickaxe", "bedKeepTools");
 		options("red_bed", "bedGone");
 		options("dragon_head", "bedDragons");

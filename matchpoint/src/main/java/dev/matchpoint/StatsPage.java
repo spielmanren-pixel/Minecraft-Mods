@@ -52,6 +52,7 @@ final class StatsPage {
 		page.put(2, tab(new ItemStack(Items.ENDER_EYE), "Worldwide", view.tab.equals("world")), () -> view.tab = "world");
 		page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> menus.click(p, menus.mayOpen(p) || game.mayControl(p) ? "main" : "me"));
 		if (view.tab.equals("you")) player(p, view, page);
+		else if (view.tab.equals("bed")) bed(view, page);
 		else board(p, view, page);
 	}
 
@@ -105,7 +106,7 @@ final class StatsPage {
 		number(page, 12, "blaze_powder", "Best streak: " + l.streak, line("First kills of a round", l.firsts), line("Won with 1 heart left", l.close), line("Rounds without dying", l.perfect));
 		number(page, 13, "red_dye", "Damage", line("Dealt", Math.round(l.damage) + " hearts"), line("Taken", Math.round(l.taken) + " hearts"));
 		number(page, 14, "bow", "Furthest kill: " + l.shot + " blocks", weapons(l));
-		number(page, 15, "red_bed", "Bed Wars", line("Beds broken", l.beds), line("Final kills", l.finals));
+		page.put(15, Chest.picture("red_bed", Chest.text("Bed Wars", ChatFormatting.AQUA), List.of(line("Wins", l.bed.wins), line("Win streak", l.bed.row), line("Beds broken", l.beds), line("Final kills", l.finals))), l.bed.rounds == 0 ? null : (Chest.Click) (right, shift) -> view.tab = "bed");
 		number(page, 16, "clock", Stats.time(l.seconds), line("First game", day(l.first)), line("Last game", day(l.seen)));
 		Stats.Line mine = game.stats.of(p.getStringUUID());
 		if (mine != null && mine != l && mine.rounds > 0) number(page, 6, "iron_sword", "You against " + l.name, Stats.versus(mine, l).stream().map(v -> Component.literal(v.label() + ": ").withStyle(ChatFormatting.GRAY)
@@ -113,6 +114,20 @@ final class StatsPage {
 		number(page, 30, "compass", "By game", best(l.goals, true).toArray(Component[]::new));
 		number(page, 31, "filled_map", "By map", best(l.maps, false).toArray(Component[]::new));
 		number(page, 32, "skeleton_skull", "Rivals", rivals(l).toArray(Component[]::new));
+		page.line(5, "gray");
+	}
+
+	/** Only Bed Wars, one number to a picture. */
+	private void bed(View view, Chest page) {
+		Stats.Line l = game.stats.of(view.who);
+		if (l == null) return;
+		Stats.Bed b = l.bed;
+		page.put(4, Chest.picture(head(l.id), Component.literal(l.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), List.of()), () -> view.tab = "you");
+		number(page, 10, "gold_ingot", b.wins + (b.wins == 1 ? " win" : " wins"), line("Losses", b.losses()), line("Games", b.rounds));
+		number(page, 11, "blaze_powder", "Win streak: " + b.row, line("Best", b.bestRow));
+		number(page, 13, "red_bed", b.broken + (b.broken == 1 ? " bed broken" : " beds broken"), line("Beds lost", b.lost));
+		number(page, 15, "diamond_sword", b.finals + (b.finals == 1 ? " final kill" : " final kills"), line("Final deaths", b.finalDeaths), line("Final kills per final death", Stats.oneDecimal(b.ratio())));
+		number(page, 16, "iron_sword", b.kills + (b.kills == 1 ? " kill" : " kills"), line("Deaths", b.deaths));
 		page.line(5, "gray");
 	}
 
