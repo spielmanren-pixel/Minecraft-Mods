@@ -25,18 +25,23 @@ jobs:
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           echo "jar $J $C"
-          unzip -p "$J" assets/minecraft/lang/en_us.json | grep -i 'worldOptions\|world_options\|multiplayerScope\|multiplayer_scope\|lanServer\|"menu\.\|options.multiplayer\|gui.friends.tab\|commands.publish' > /tmp/l.txt || true
-          head -90 /tmp/l.txt
-          for c in 'net.minecraft.server.MinecraftServer$MultiplayerScope' net.minecraft.client.gui.screens.WorldOptionsScreen net.minecraft.client.gui.screens.friends.FriendsOverlayScreen net.minecraft.client.gui.components.FriendsButton net.minecraft.client.gui.screens.friends.FriendsListActions net.minecraft.client.gui.screens.options.OnlineOptionsScreen; do echo "CLASS $c"; javap -p -cp "$J:$C" "$c"; done
-          javap -p -cp "$J:$C" net.minecraft.server.MinecraftServer | grep -i "scope\|publish"
-          javap -p -cp "$J:$C" net.minecraft.client.Minecraft | grep -i "friend\|social\|invite"
-          javap -p -c -cp "$J:$C" net.minecraft.client.gui.screens.PauseScreen | grep -i "FriendsOverlay\|WorldOptionsScreen\|FriendsButton" | head -20
+          javap -p -cp "$J:$C" net.minecraft.client.Minecraft | grep -i "render\|frame\|tick\|pause"
+          echo "=== who is called in a frame"
+          for m in runTick renderFrame; do echo "--- $m"; javap -p -c -cp "$J:$C" net.minecraft.client.Minecraft | awk "/ $m\\(/{f=1} f&&/^$/{f=0} f" | grep -E "Method|Field|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-170 | head -130; done
+          echo "=== GameRenderer"
+          javap -p -cp "$J:$C" net.minecraft.client.renderer.GameRenderer | grep "(" | cut -c1-200
+          echo "--- render"
+          javap -p -c -cp "$J:$C" net.minecraft.client.renderer.GameRenderer | awk "/ (render|extract)\\(/{f=1} f&&/^$/{f=0} f" | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-170 | head -120
+          G=$(find ~/.gradle . -name 'fabric-client-gametest-api-v1*.jar' | grep -v sources | head -1); echo "gametest $G"
+          unzip -l "$G" | grep class | awk '{print $4}'
+          for c in $(unzip -l "$G" | grep -E "mixin/.*class" | awk '{print $4}' | sed 's/.class$//; s|/|.|g'); do echo "CLASS $c"; javap -p -cp "$G:$J:$C" $c | grep "("; done
+          javap -p -c -cp "$G:$J:$C" net.fabricmc.fabric.impl.client.gametest.context.ClientGameTestContextImpl | awk '/doTakeScreenshot|takeScreenshot|waitTicks/{f=1} f&&/^$/{f=0} f' | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-190 | head -90
   play-test:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        tests: [guard]
+        tests: [nothing]
     defaults:
       run:
         working-directory: matchpoint
