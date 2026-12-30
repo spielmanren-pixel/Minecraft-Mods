@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [monkey1, monkey2, monkey3, monkey4, monkey5, monkey6]
+        tests: [monkey1, monkey2, monkey3, monkey4, monkey5, monkey6, monkey7, monkey8, monkey9, monkey10, monkey11, monkey12]
     defaults:
       run:
         working-directory: matchpoint

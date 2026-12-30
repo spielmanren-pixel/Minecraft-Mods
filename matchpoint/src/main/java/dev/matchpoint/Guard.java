@@ -9,6 +9,8 @@ import java.util.function.Supplier;
 public final class Guard {
 	/** The play tests want to hear about every mistake at once, so for them nothing is caught. */
 	public static boolean strict;
+	/** Every mistake goes to the log, not only the first few. */
+	public static boolean loud;
 	/** This many in a row, and it can't be helped from in here. What has to come back is on the disk by then. */
 	private static final int MOST = 60;
 	private static int row;
@@ -53,7 +55,7 @@ public final class Guard {
 	/** Remembers it, and says whether it's too much. */
 	private static boolean failed(String what, Throwable e) {
 		if (strict) return true;
-		if (row < 3 || row % 200 == 0) Matchpoint.LOGGER.error("Something went wrong in Matchpoint: {}", what, e);
+		if (loud || row < 3 || row % 200 == 0) Matchpoint.LOGGER.error("Something went wrong in Matchpoint: {}", what, e);
 		trouble = true;
 		return ++row > MOST && Matchpoint.JOURNAL.isActive();
 	}

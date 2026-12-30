@@ -139,7 +139,7 @@ abstract class Stage extends Screen {
 		} catch (RuntimeException e) {
 			if (Guard.strict) throw e;
 			// The log says it often enough, but not twenty times a second.
-			if (!broken && mistakes++ < 5) Matchpoint.LOGGER.error("Something went wrong on a page of Matchpoint", e);
+			if (!broken && (Guard.loud || mistakes++ < 5)) Matchpoint.LOGGER.error("Something went wrong on a page of Matchpoint", e);
 			broken = true;
 			leaving = null;
 			tip = null;

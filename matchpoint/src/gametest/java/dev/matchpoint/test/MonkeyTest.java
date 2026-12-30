@@ -3,6 +3,7 @@ package dev.matchpoint.test;
 import static dev.matchpoint.test.TestWorld.*;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.matchpoint.Guard;
 import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
@@ -27,6 +28,9 @@ import net.minecraft.server.level.ServerPlayer;
 public class MonkeyTest implements FabricClientGameTest {
 	private static final int[] KEYS = {InputConstants.KEY_TAB, InputConstants.KEY_RETURN, InputConstants.KEY_UP, InputConstants.KEY_DOWN, InputConstants.KEY_LEFT, InputConstants.KEY_RIGHT, InputConstants.KEY_1, InputConstants.KEY_5, InputConstants.KEY_A, InputConstants.KEY_BACKSPACE, InputConstants.KEY_ESCAPE, InputConstants.KEY_PAGEDOWN, InputConstants.KEY_DELETE};
 
+	/** What it did last. */
+	private static final List<String> LAST = new ArrayList<>();
+
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		int seed = IntStream.rangeClosed(1, 30).filter(i -> wanted("monkey" + i) && System.getenv("MATCHPOINT_TESTS") != null).findFirst().orElse(0);
@@ -34,8 +38,12 @@ public class MonkeyTest implements FabricClientGameTest {
 		SoakTest.listen();
 		Random random = new Random(seed * 77L);
 		long end = System.nanoTime() + 5L * 60 * 1_000_000_000;
-		int clicks = 0;
-		List<String> last = new ArrayList<>();
+		int clicks = 0, seen = 0;
+		LAST.clear();
+		List<String> wrong = new ArrayList<>();
+		// It goes on after a mistake, so all of them are found in one go.
+		Guard.strict = false;
+		Guard.loud = true;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
@@ -47,16 +55,24 @@ public class MonkeyTest implements FabricClientGameTest {
 			Friend friend = server.computeOnServer(s -> new Friend(s, "Friend1"));
 			while (System.nanoTime() < end) {
 				try {
-					last.add(seed % 2 == 1 ? panel(context, random) : pages(context, server, friend, random));
+					String did = seed % 2 == 1 ? panel(context, random) : pages(context, server, friend, random);
+					if (seed % 2 == 0) LAST.add(did);
 				} catch (Throwable e) {
-					throw new AssertionError("After " + clicks + " clicks, the last ones on " + last, e);
+					throw new AssertionError("After " + clicks + " clicks, the last ones on " + LAST, e);
 				}
-				if (last.size() > 12) last.removeFirst();
-				if (!SoakTest.TROUBLE.isEmpty()) throw new AssertionError("Something went wrong after " + clicks + " clicks, the last ones on " + last + ": " + SoakTest.TROUBLE.stream().limit(3).toList());
+				while (LAST.size() > 8) LAST.removeFirst();
+				for (; seen < SoakTest.TROUBLE.size(); seen++) {
+					String trouble = SoakTest.TROUBLE.get(seen), kind = trouble.lines().limit(3).toList().toString();
+					if (wrong.stream().noneMatch(w -> w.startsWith(kind))) wrong.add(kind + "\nafter " + LAST + "\n" + trouble);
+				}
 				if (++clicks % 150 == 0) calm(context, server);
 			}
 			calm(context, server);
+		} finally {
+			Guard.strict = true;
 		}
+		for (String w : wrong) Matchpoint.LOGGER.info("MONKEY found: {}", w);
+		check(wrong.isEmpty(), wrong.size() + " things went wrong in " + clicks + " clicks");
 		Matchpoint.LOGGER.info("MONKEY: {} clicks without anything going wrong", clicks);
 		check(clicks > 200, "Many clicks: " + clicks);
 	}
@@ -110,6 +126,7 @@ public class MonkeyTest implements FabricClientGameTest {
 			reach(c.gui.screen(), w);
 			return new Found(c.gui.screen().getClass().getSimpleName() + ": " + w.getMessage().getString().lines().findFirst().orElse(""), (w.getX() + w.getWidth() * (0.1 + random.nextDouble() * 0.8)) * scale, (w.getY() + w.getHeight() / 2.0) * scale);
 		});
+		LAST.add(at.name);
 		context.getInput().setCursorPos(at.x, at.y);
 		context.getInput().pressMouse(dice < 20 ? InputConstants.MOUSE_BUTTON_RIGHT : dice < 24 ? InputConstants.MOUSE_BUTTON_MIDDLE : InputConstants.MOUSE_BUTTON_LEFT);
 		return at.name;
