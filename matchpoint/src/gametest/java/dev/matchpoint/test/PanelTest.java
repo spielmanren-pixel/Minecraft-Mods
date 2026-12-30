@@ -93,7 +93,8 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
 		context.waitForScreen(MatchpointScreen.class);
 		context.waitTicks(2);
-		check(shows(context, "Open this menu with: K"), "And opens where it is");
+		// The key for the menu itself was changed further up.
+		check(shows(context, "Mark for my team: B"), "And opens where it is");
 		context.runOnClient(c -> Saving.use(new Settings()));
 		context.setScreen(() -> null);
 	}
