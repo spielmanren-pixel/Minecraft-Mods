@@ -78,9 +78,9 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.getKey("key.keyboard.enter"));
 		context.waitTicks(2);
 		check(!context.computeOnClient(c -> Saving.settings().twists).contains(Twist.VAMPIRE), "And once more turns it off again");
-		looking(context, "pvp");
-		context.takeScreenshot("find-pvp");
-		check(shows(context, "Fighting"), "Words that people use find what's called something else");
+		looking(context, "cps");
+		context.takeScreenshot("find-cps");
+		check(shows(context, "PvP style"), "Words that people use find what's called something else");
 		looking(context, "");
 		check(shows(context, "Vampires") && shows(context, "Volcano Island"), "What was picked last is still there");
 		looking(context, "bed wars");
