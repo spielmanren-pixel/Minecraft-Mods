@@ -5,26 +5,27 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * One setting: a picture, what it's called, and what it is now. A small light shows when it isn't how it starts, and
+ * One setting: a picture, what it's called, and what it is now. Its value lights up when it isn't how it starts, and
  * a middle click puts it back.
  */
 abstract class Cell extends Piece {
-	static final int HEIGHT = 28;
+	static final int HEIGHT = 30;
 
 	final String label;
 	private final ItemStack icon;
 	/** Isn't how it starts. */
 	boolean changed;
+	private final Motion.Glide lit;
 
 	Cell(String label, String icon, int width) {
 		super(width, HEIGHT, Component.empty());
 		this.label = label;
 		this.icon = icon == null ? null : Look.picture(icon);
+		lit = Motion.kept(label + " lit", 0.2);
 	}
 
 	abstract String value();
@@ -40,20 +41,27 @@ abstract class Cell extends Piece {
 	}
 
 	int left() {
-		return getX() + (icon == null ? 7 : 26);
+		return getX() + (icon == null ? 9 : 33);
 	}
 
 	void frame(GuiGraphicsExtractor g, float over) {
-		int fill = active ? Look.mix(Look.CARD, Look.CARD_OVER, over) : Look.fade(Look.CARD, 0x90);
-		Look.box(g, getX(), getY(), width, height, fill, Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-		if (icon != null) g.fakeItem(icon, getX() + 5, getY() + (height - 16) / 2);
-		if (changed) g.fill(getX(), getY() + 6, getX() + 2, getY() + height - 6, Look.ACCENT);
+		Draw.round(g, getX(), getY(), width, height, 5, active ? Look.mix(Look.CARD, Look.CARD_OVER, over) : Look.fade(Look.CARD, 0x90));
+		if (over > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(Look.EDGE_OVER, over * 0.8f));
+		if (icon == null) return;
+		Draw.round(g, getX() + 5, getY() + 5, 20, 20, 5, Look.mix(Look.DEEP, Look.WINDOW, over * 0.5f));
+		Look.item(g, icon, getX() + 7, getY() + 7, 1);
+	}
+
+	/** What color its value has now. */
+	int shade() {
+		float on = lit.to(changed ? 1 : 0);
+		return active ? Look.mix(Look.TEXT, Look.mix(Look.accent(), 0xFFFFFFFF, 0.25f), on) : Look.QUIET;
 	}
 
 	/** The name small on top, the value under it. */
-	void words(GuiGraphicsExtractor g, String value, int color, int room) {
-		Look.text(g, label, left(), getY() + 5, room, active ? Look.QUIET : Look.FAINT);
-		Look.text(g, value, left(), getY() + 15, room, active ? color : Look.QUIET);
+	void words(GuiGraphicsExtractor g, String value, float room) {
+		Type.SMALL.at(g, Type.SMALL.cut(label, room), left(), getY() + 12, active ? Look.QUIET : Look.FAINT);
+		Type.STRONG.at(g, Type.STRONG.cut(value, room), left(), getY() + 23, shade());
 	}
 
 	/** On or off. */
@@ -61,14 +69,14 @@ abstract class Cell extends Piece {
 		private boolean on;
 		private final boolean normal;
 		private final Consumer<Boolean> onChange;
-		private float slid;
+		private final Motion.Glide slid;
 
 		Switch(String label, String icon, int width, boolean on, boolean normal, Consumer<Boolean> onChange) {
 			super(label, icon, width);
 			this.on = on;
 			this.normal = normal;
 			this.onChange = onChange;
-			slid = on ? 1 : 0;
+			slid = Motion.kept(label + " slid", 0.16);
 			changed = on != normal;
 			rename();
 		}
@@ -90,13 +98,20 @@ abstract class Cell extends Piece {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			frame(g, over);
-			slid += Math.clamp((on ? 1 : 0) - slid, -0.25f, 0.25f);
-			int x = getRight() - 28, y = getY() + (height - 10) / 2;
-			Look.box(g, x, y, 22, 10, Look.mix(0xFF39445A, active ? 0xFF2F9E5B : 0xFF3B6B50, slid), Look.mix(0xFF4B5873, active ? Look.GOOD : 0xFF4F8064, slid));
-			int knob = x + 1 + Math.round(slid * 11);
-			g.fill(knob, y + 1, knob + 9, y + 9, active ? 0xFFF4F7FC : 0xFF9AA5B8);
-			List<net.minecraft.util.FormattedCharSequence> lines = Look.font().split(Component.literal(label), x - left() - 4);
-			for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(Look.font(), lines.get(i), left(), getY() + (lines.size() == 1 ? 10 : 5 + i * 10), active ? Look.TEXT : Look.QUIET, false);
+			float at = slid.to(on ? 1 : 0);
+			pill(g, getRight() - 32, getY() + height / 2f - 6.5f, at, over, active);
+			List<net.minecraft.util.FormattedCharSequence> lines = Type.STRONG.lines(label, getRight() - 38 - left());
+			int color = active ? Look.mix(0xFFC9D2E0, Look.TEXT, Math.max(at, over)) : Look.QUIET;
+			if (lines.size() == 1) Type.STRONG.at(g, lines.getFirst(), left(), getY() + height / 2f + Type.STRONG.caps() / 2, color);
+			else for (int i = 0; i < 2; i++) Type.STRONG.at(g, lines.get(i), left(), getY() + 13 + i * 10, color);
+		}
+
+		/** The switch itself. Its knob gets wider on its way, like something that's really pushed. */
+		static void pill(GuiGraphicsExtractor g, float x, float y, float at, float over, boolean active) {
+			int full = active ? Look.accent() : Look.mix(Look.CARD, Look.accent(), 0.4f);
+			Draw.round(g, x, y, 24, 13, 6.5f, Look.mix(Look.mix(0xFF343F55, 0xFF445270, over), full, at));
+			float stretch = 4 * (0.25f - (at - 0.5f) * (at - 0.5f)) * 4, wide = 9 + stretch;
+			Draw.round(g, x + 2 + at * (24 - 4 - wide), y + 2, wide, 9, 4.5f, active ? 0xFFFFFFFF : 0xFF97A3B8);
 		}
 	}
 
@@ -107,6 +122,10 @@ abstract class Cell extends Piece {
 		private final T normal;
 		private final Function<T, String> name, help;
 		private final Consumer<T> onChange;
+		private String before = "";
+		private double since = -10;
+		private int way = 1;
+		private final Motion.Glide dot;
 
 		Cycle(String label, String icon, int width, List<T> values, T now, T normal, Function<T, String> name, Function<T, String> help, Consumer<T> onChange) {
 			super(label, icon, width);
@@ -116,14 +135,14 @@ abstract class Cell extends Piece {
 			this.name = name;
 			this.help = help;
 			this.onChange = onChange;
+			dot = Motion.kept(label + " dot", 0.15);
 			show();
 		}
 
 		private void show() {
 			changed = normal != null && !Objects.equals(now, normal);
 			rename();
-			String text = help.apply(now);
-			setTooltip(text == null || text.isBlank() ? null : Tooltip.create(Component.literal(text)));
+			tip(help.apply(now));
 		}
 
 		@Override
@@ -135,6 +154,9 @@ abstract class Cell extends Piece {
 		void press(int button) {
 			T next = button == MIDDLE ? normal : values.get(Math.floorMod(values.indexOf(now) + (button == RIGHT ? -1 : 1), values.size()));
 			if (next == null || next.equals(now)) return;
+			before = value();
+			since = Motion.now();
+			way = button == RIGHT ? -1 : 1;
 			now = next;
 			show();
 			onChange.accept(now);
@@ -143,12 +165,25 @@ abstract class Cell extends Piece {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			frame(g, over);
-			words(g, value(), changed ? Look.ACCENT : Look.TEXT, getRight() - left() - 14);
-			// One dot for every choice, so it's clear how many there are.
 			int n = values.size();
+			float room = getRight() - left() - 20, x = left(), t = Motion.out(Motion.since(since, 0.2));
+			Type.SMALL.at(g, Type.SMALL.cut(label, room), x, getY() + 12, active ? Look.QUIET : Look.FAINT);
+			// The old value slides out while the new one slides in.
+			float whole = Draw.alpha;
+			int shade = shade();
+			if (t < 1) {
+				Draw.alpha = whole * (1 - t) * (1 - t);
+				Type.STRONG.at(g, Type.STRONG.cut(before, room), x - way * 9 * t, getY() + 23, shade);
+				Draw.alpha = whole * t;
+			}
+			Type.STRONG.at(g, Type.STRONG.cut(value(), room), x + way * 9 * (1 - t), getY() + 23, shade);
+			Draw.alpha = whole;
+			Type.BODY.icon(g, Glyph.CHEVRON_RIGHT, getRight() - 10 + over, getY() + height / 2f, Look.mix(Look.FAINT, Look.TEXT, over));
+			// One dot for every choice, so it's clear how many there are.
 			if (n > 8 || n < 2) return;
-			int x = getRight() - 6 - n * 4, y = getY() + 6;
-			for (int i = 0; i < n; i++) g.fill(x + i * 4, y, x + i * 4 + 2, y + 2, i == values.indexOf(now) ? Look.ACCENT : 0xFF3D4A62);
+			float dx = x + 0.5f, y = getY() + height - 3.5f, here = dot.to(values.indexOf(now));
+			for (int i = 0; i < n; i++) Draw.rect(g, dx + i * 5, y, 3.5f, 1, 0xFF344056);
+			Draw.rect(g, dx + here * 5, y, 3.5f, 1, active ? Look.accent() : Look.FAINT);
 		}
 	}
 
@@ -180,8 +215,8 @@ abstract class Cell extends Piece {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			frame(g, over);
-			words(g, value, changed ? Look.ACCENT : Look.TEXT, getRight() - left() - 14);
-			g.text(Look.font(), ">", getRight() - 11 + Math.round(over * 2), getY() + 10, Look.mix(Look.FAINT, Look.TEXT, over), false);
+			words(g, value, getRight() - left() - 20);
+			Type.BODY.icon(g, Glyph.LAYERS, getRight() - 11, getY() + height / 2f, Look.mix(Look.FAINT, Look.TEXT, over));
 		}
 	}
 }

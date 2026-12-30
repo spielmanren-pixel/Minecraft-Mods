@@ -93,38 +93,36 @@ final class ReplayHud {
 		};
 	}
 
-	/** The line itself: how far it is, when the fight began and when someone went down. */
-	static void line(GuiGraphicsExtractor g, int x, int y, int w, int h, double at) {
-		int length = Math.max(1, info.length);
-		Look.box(g, x, y, w, h, Look.CARD, Look.EDGE);
-		int to = (int) Math.round((w - 2) * at / length);
-		g.fill(x + 1, y + 1, x + 1 + to, y + h - 1, info.paused ? Look.GOLD : Look.ACCENT);
-		int fight = x + 1 + (int) ((w - 3) * (double) info.fight / length);
-		if (info.fight > 0) g.fill(fight, y - 2, fight + 1, y + h + 2, Look.GOLD);
-		for (int mark : info.marks) {
-			int mx = x + 1 + (int) ((w - 3) * (double) mark / length);
-			g.fill(mx, y - 1, mx + 1, y + h + 1, Look.BAD);
+	/** The line itself: how far it is, when the fight began and when someone went down. @param y its middle */
+	static void line(GuiGraphicsExtractor g, float x, float y, float w, float h, double at, float knob) {
+		int length = Math.max(1, info.length), tone = info.paused ? Look.GOLD : Look.accent();
+		float to = (float) (w * at / length);
+		Draw.round(g, x, y - h / 2, w, h, h / 2, 0x50FFFFFF);
+		// What comes before the fight is quieter.
+		float fight = info.fight > 0 ? w * info.fight / length : 0;
+		if (to > 0.5f) Draw.round(g, x, y - h / 2, Math.max(h, to), h, h / 2, tone);
+		if (fight > 2) Draw.rect(g, x + fight - 0.5f, y - h / 2 - 2, 1, h + 4, Look.GOLD);
+		for (int mark : info.marks) Draw.circle(g, x + w * mark / length, y, h / 2 + 0.8f, Look.BAD);
+		if (knob > 0) {
+			Draw.circle(g, x + to, y, 3 + knob * 1.4f, 0xFFFFFFFF);
+			Draw.circle(g, x + to, y, 1.6f + knob * 0.6f, tone);
 		}
-		g.fill(x + to, y - 2, x + to + 2, y + h + 2, Look.TEXT);
 	}
 
 	private static void draw(GuiGraphicsExtractor g) {
-		Minecraft client = Minecraft.getInstance();
-		if (info == null || client.gui.screen() instanceof ReplayScreen) return;
-		int wide = client.getWindow().getGuiScaledWidth(), high = client.getWindow().getGuiScaledHeight();
-		int w = Math.min(wide - 24, 380), x = (wide - w) / 2, y = high - 38;
-		Look.box(g, x, y, w, 32, Look.fade(Look.WINDOW, 0xC0), Look.fade(Look.EDGE, 0xC0));
-		String title = info.rounds.isEmpty() ? "Replay" : info.rounds.get(Math.clamp(info.round, 0, info.rounds.size() - 1));
-		Look.text(g, title, x + 8, y + 5, w / 2 - 12, Look.TEXT);
-		String right = speed() + ", " + camera().toLowerCase(java.util.Locale.ROOT);
-		int rw = Math.min(w / 2, Look.font().width(right));
-		Look.text(g, right, x + w - 8 - rw, y + 5, w / 2, info.paused ? Look.GOLD : Look.QUIET);
-		double at = now();
-		String left = clock(at), end = clock(info.length);
-		Look.text(g, left, x + 8, y + 19, 40, Look.TEXT);
-		Look.text(g, end, x + w - 8 - Look.font().width(end), y + 19, 40, Look.QUIET);
-		line(g, x + 40, y + 20, w - 80, 6, at);
-		String help = MatchpointClient.OPEN.getTranslatedKeyMessage().getString() + (info.controls ? ": controls   Arrows: time and speed   Enter: pause   C: camera" : ": cameras   C: next camera");
-		Look.centered(g, net.minecraft.network.chat.Component.literal(help), wide / 2, y - 11, w, Look.fade(Look.QUIET, 0xB0));
+		if (info == null || Minecraft.getInstance().gui.screen() instanceof ReplayScreen) return;
+		Overlay.scaled(g, (wide, high) -> {
+			float w = Math.min(wide - 32, 460), x = (wide - w) / 2, y = high - 50;
+			Overlay.glass(g, x, y, w, 36, 9);
+			String title = info.rounds.isEmpty() ? "Replay" : info.rounds.get(Math.clamp(info.round, 0, info.rounds.size() - 1)), state = speed() + ", " + camera().toLowerCase(java.util.Locale.ROOT);
+			Type.STRONG.left(g, title, x + 12, y + 11, w / 2 - 16, Look.TEXT);
+			Type.BODY.right(g, state, x + w - 12, y + 11, w / 2 - 16, info.paused ? Look.GOLD : 0xFFC3CDDD);
+			double at = now();
+			Type.STRONG.clock(g, clock(at), x + 12, y + 28.5f, Look.TEXT);
+			Type.BODY.right(g, clock(info.length), x + w - 12, y + 25.5f, 40, 0xFFC3CDDD);
+			line(g, x + 44, y + 25.5f, w - 88, 4, at, 0.4f);
+			String help = MatchpointClient.OPEN.getTranslatedKeyMessage().getString() + (info.controls ? ": controls     Arrows: time and speed     Enter: pause     C: camera" : ": cameras     C: next camera");
+			Type.SMALL.mid(g, help, wide / 2f, y - 8, w, 0xB0FFFFFF);
+		});
 	}
 }

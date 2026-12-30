@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.network.chat.Component;
@@ -21,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 /** The page with lifetime stats: one player's, everyone's who ever played here, and everyone's in the world. */
 final class StatsTab {
 	static final String YOU = "you", HERE = "", WORLD = "world";
-	private static final int GAP = 4;
+	private static final int GAP = 5;
 
 	/** What the server sent last, or null before it did. */
 	static StatsInfo info;
@@ -86,7 +87,7 @@ final class StatsTab {
 				who = "";
 				if (to.equals(WORLD) && sort == Stats.Sort.WEEK) sort = Stats.Sort.LEVEL;
 				screen.again();
-			}).width(third).icon(to.equals(YOU) ? "player_head" : to.equals(HERE) ? "golden_helmet" : "ender_eye").build();
+			}).width(third).height(22).icon(to.equals(YOU) ? Glyph.USER : to.equals(HERE) ? Glyph.TROPHY : Glyph.GLOBE).build();
 			button.chosen = tab.equals(to) && (!to.equals(YOU) || who.isEmpty() || info != null && who.equals(info.me));
 			tabs.addChild(button);
 		}
@@ -162,7 +163,7 @@ final class StatsTab {
 		private final int now;
 
 		Challenge(dev.matchpoint.Daily.Shown what, int now, int width) {
-			super(width, 44, Component.literal(what.text + ", " + now + " of " + what.amount));
+			super(width, 50, Component.literal(what.text + ", " + now + " of " + what.amount));
 			this.what = what;
 			this.now = now;
 			tip("+" + dev.matchpoint.Daily.EACH + " points");
@@ -180,15 +181,15 @@ final class StatsTab {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			boolean done = now >= what.amount;
-			Look.box(g, getX(), getY(), width, height, done ? Look.mix(Look.CARD, Look.GOOD, 0.18f) : Look.mix(Look.CARD, Look.CARD_OVER, over), done ? Look.mix(Look.CARD, Look.GOOD, 0.7f) : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(Look.picture(done ? "lime_dye" : what.icon), getX() + 5, getY() + 6);
-			var lines = Look.font().split(Component.literal(what.text), width - 32);
-			for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(Look.font(), lines.get(i), getX() + 26, getY() + (lines.size() == 1 ? 11 : 6) + i * 10, Look.TEXT, false);
+			Draw.round(g, getX(), getY(), width, height, 7, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.GOOD, done ? 0.16f : 0));
+			Draw.round(g, getX() + 6, getY() + 7, 22, 22, 6, Look.mix(Look.DEEP, done ? Look.GOOD : Look.GOLD, 0.16f));
+			Look.item(g, Look.picture(what.icon), getX() + 9, getY() + 10, 1);
+			var lines = Type.STRONG.lines(what.text, width - 40);
+			for (int i = 0; i < Math.min(2, lines.size()); i++) Type.STRONG.at(g, lines.get(i), getX() + 34, getY() + (lines.size() == 1 ? 21 : 15.5f) + i * 11, Look.TEXT);
 			String count = done ? "Done" : now + "/" + what.amount;
-			int wide = Look.font().width(count), x = getX() + 6, room = width - 18 - wide;
-			g.fill(x, getY() + 34, x + room, getY() + 37, 0xFF20262E);
-			g.fill(x, getY() + 34, x + Math.round(room * Math.min(1f, now / (float) what.amount)), getY() + 37, done ? Look.GOOD : Look.GOLD);
-			g.text(Look.font(), count, getRight() - 6 - wide, getY() + 32, done ? Look.GOOD : Look.QUIET, false);
+			float wide = Type.SMALL.width(count);
+			bar(g, getX() + 8, getY() + 38, width - 24 - wide, now / (double) what.amount, done ? Look.GOOD : Look.GOLD);
+			Type.SMALL.right(g, count, getRight() - 8, getY() + 40, wide + 2, done ? Look.GOOD : Look.QUIET);
 		}
 	}
 
@@ -326,12 +327,18 @@ final class StatsTab {
 	}
 
 	private static int medal(int place) {
-		return place == 1 ? Look.GOLD : place == 2 ? 0xFFC9D3E3 : place == 3 ? 0xFFD98E5B : Look.QUIET;
+		return SummaryParts.medal(place);
 	}
 
-	private static void bar(GuiGraphicsExtractor g, int x, int y, int width, double done, int color) {
-		g.fill(x, y, x + width, y + 3, 0xFF2B364C);
-		g.fill(x, y, x + (int) Math.round(width * Math.clamp(done, 0, 1)), y + 3, color);
+	/** It fills up the first time it's seen. */
+	private static void bar(GuiGraphicsExtractor g, float x, float y, float width, double done, int color) {
+		Draw.round(g, x, y, width, 4, 2, 0xFF2B364C);
+		float full = width * (float) Math.clamp(done, 0, 1);
+		if (full > 0.5f) Draw.round(g, x, y, Math.max(4, full), 4, 2, color);
+	}
+
+	private static void card(GuiGraphicsExtractor g, AbstractWidget of, float over, int tone, float strength) {
+		Draw.round(g, of.getX(), of.getY(), of.getWidth(), of.getHeight(), 7, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), tone, strength));
 	}
 
 	/** A few quiet words, on as many lines as they need. */
@@ -339,14 +346,26 @@ final class StatsTab {
 		private final List<net.minecraft.util.FormattedCharSequence> lines;
 
 		Words(int width, String text) {
-			super(width, 4 + 10 * Look.font().split(Component.literal(text), width - 4).size(), Component.literal(text));
-			lines = Look.font().split(getMessage(), width - 4);
+			super(width, 6 + 12 * Type.BODY.lines(text, width - 4).size(), Component.literal(text));
+			lines = Type.BODY.lines(text, width - 4);
 		}
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			for (int i = 0; i < lines.size(); i++) g.text(Look.font(), lines.get(i), getX() + 2, getY() + 3 + i * 10, Look.QUIET, false);
+			for (int i = 0; i < lines.size(); i++) Type.BODY.at(g, lines.get(i), getX() + 2, getY() + 12 + i * 12, Look.QUIET);
 		}
+	}
+
+	private static String seen = "";
+	private static double seenSince;
+
+	/** Since when this player's page has been open. */
+	private static double first(Stats.Line l) {
+		if (!l.id.equals(seen)) {
+			seen = l.id;
+			seenSince = Motion.now();
+		}
+		return seenSince;
 	}
 
 	/** Who it is: their head, level and how the last rounds went. */
@@ -355,27 +374,29 @@ final class StatsTab {
 		private final int place;
 
 		Person(int width, Stats.Line l, int place) {
-			super(width, 56, Component.literal(l.name + ", level " + l.level() + ", " + l.title()));
+			super(width, 70, Component.literal(l.name + ", level " + l.level() + ", " + l.title()));
 			this.l = l;
 			this.place = place;
 		}
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			Look.box(g, getX(), getY(), width, height, 0xFF17303A, 0xFF2C6E7E);
-			g.fill(getX() + 1, getY() + 1, getX() + 55, getBottom() - 1, 0x30000000);
-			Look.item(g, Look.head(l.id), getX() + 4, getY() + 4, 3);
-			int x = getX() + 62, end = getRight() - 10;
-			Look.big(g, l.name, x, getY() + 8, 1.5f, Look.TEXT);
+			int accent = Look.accent();
+			card(g, this, 0, accent, 0.10f);
+			Draw.only(g, getX(), getY(), width, height);
+			Draw.glow(g, getX() + 36, getY() + 30, 120, 80, Look.fade(accent, 0.28f));
+			g.disableScissor();
+			Draw.cut(g, getX(), getY(), width, height, 7, Look.WINDOW, Draw.LEFT);
+			Look.item(g, Look.head(l.id), getX() + 13, getY() + 11, 3);
+			float x = getX() + 76, end = getRight() - 14;
+			String text = place > 0 ? "Number " + place + " here" : "";
+			Type.HEAD.at(g, Type.HEAD.cut(l.name, end - x - Type.STRONG.width(text) - 10), x, getY() + 25, Look.TEXT);
+			Type.STRONG.right(g, text, end, getY() + 19, 120, medal(place));
 			int level = l.level();
-			Look.text(g, "Level " + level + "  " + l.title(), x, getY() + 24, end - x - 90, Look.GOLD);
-			bar(g, x, getY() + 37, end - x, l.toNext(), Look.ACCENT);
-			Look.text(g, number(Stats.needed(level + 1) - l.xp) + " points to level " + (level + 1), x, getY() + 44, end - x, 0xFF9FC3CF);
-			if (place > 0) {
-				String text = "Number " + place + " here";
-				g.text(Look.font(), text, end - Look.font().width(text), getY() + 10, medal(place), false);
-			}
-			for (int i = 0; i < l.form.length(); i++) g.fill(end - (l.form.length() - i) * 7 + 2, getY() + 25, end - (l.form.length() - i) * 7 + 7, getY() + 30, l.form.charAt(i) == 'W' ? Look.GOOD : 0xFF46556F);
+			Type.STRONG.at(g, "Level " + level + ", " + l.title(), x, getY() + 39, Look.GOLD);
+			bar(g, x, getY() + 45, end - x, l.toNext() * Motion.out(Motion.since(first(l), 0.8)), accent);
+			Type.SMALL.at(g, number(Stats.needed(level + 1) - l.xp) + " points to level " + (level + 1), x, getY() + 60, Look.QUIET);
+			for (int i = 0; i < l.form.length(); i++) Draw.circle(g, end - (l.form.length() - 1 - i) * 8 - 3, getY() + 36, 2.5f, l.form.charAt(i) == 'W' ? Look.GOOD : 0xFF46556F);
 		}
 	}
 
@@ -385,7 +406,7 @@ final class StatsTab {
 		private final List<Stats.Versus> all;
 
 		Against(int width, Stats.Line a, Stats.Line b) {
-			super(width, 24 + Stats.versus(a, b).size() * 13, Component.literal("You against " + b.name));
+			super(width, 28 + Stats.versus(a, b).size() * 14, Component.literal("You against " + b.name));
 			this.a = a;
 			this.b = b;
 			all = Stats.versus(a, b);
@@ -393,21 +414,20 @@ final class StatsTab {
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			Look.box(g, getX(), getY(), width, height, Look.CARD, Look.EDGE);
-			int middle = getX() + width / 2, side = 62, y = getY() + 7;
-			g.text(Look.font(), "You", getX() + 8, y, Look.GOOD, false);
-			g.text(Look.font(), b.name, getRight() - 8 - Look.font().width(b.name), y, Look.GOLD, false);
+			card(g, this, 0, 0, 0);
+			float middle = getX() + width / 2f, side = 58, y = getY() + 13, room = width / 2f - side - 50, t = Motion.out(Motion.since(first(b), 0.6));
+			Type.TITLE.left(g, "You", getX() + 10, y, room, Look.GOOD);
+			Type.TITLE.right(g, b.name, getRight() - 10, y, width / 2f, Look.GOLD);
 			for (Stats.Versus v : all) {
-				y += 13;
+				y += 14;
 				double most = Math.max(v.a(), v.b());
-				int room = width / 2 - side - 46;
-				Look.centered(g, Component.literal(v.label()), middle, y, side * 2 - 8, Look.QUIET);
-				g.text(Look.font(), v.left(), getX() + 8, y, v.a() >= v.b() ? Look.TEXT : Look.FAINT, false);
-				g.text(Look.font(), v.right(), getRight() - 8 - Look.font().width(v.right()), y, v.b() >= v.a() ? Look.TEXT : Look.FAINT, false);
+				Type.SMALL.mid(g, v.label(), middle, y, side * 2 - 8, Look.QUIET);
+				Type.STRONG.left(g, v.left(), getX() + 10, y, 44, v.a() >= v.b() ? Look.TEXT : Look.FAINT);
+				Type.STRONG.right(g, v.right(), getRight() - 10, y, 44, v.b() >= v.a() ? Look.TEXT : Look.FAINT);
 				if (room < 12 || most <= 0) continue;
-				int left = (int) Math.round(room * v.a() / most), right = (int) Math.round(room * v.b() / most);
-				g.fill(middle - side - left, y + 2, middle - side, y + 6, v.a() >= v.b() ? Look.GOOD : Look.mix(Look.CARD, Look.GOOD, 0.4f));
-				g.fill(middle + side, y + 2, middle + side + right, y + 6, v.b() >= v.a() ? Look.GOLD : Look.mix(Look.CARD, Look.GOLD, 0.4f));
+				float left = Math.max(3, (float) (room * v.a() / most) * t), right = Math.max(3, (float) (room * v.b() / most) * t);
+				Draw.round(g, middle - side - left, y - 1.5f, left, 3, 1.5f, v.a() >= v.b() ? Look.GOOD : Look.mix(Look.CARD, Look.GOOD, 0.4f));
+				Draw.round(g, middle + side, y - 1.5f, right, 3, 1.5f, v.b() >= v.a() ? Look.GOLD : Look.mix(Look.CARD, Look.GOLD, 0.4f));
 			}
 		}
 	}
@@ -418,7 +438,7 @@ final class StatsTab {
 		private final String value, label;
 
 		Fact(String icon, String value, String label, String more, int width) {
-			super(width, 30, Component.literal(value + " " + label));
+			super(width, 36, Component.literal(value + " " + label));
 			this.icon = Look.picture(icon);
 			this.value = value;
 			this.label = label;
@@ -436,10 +456,12 @@ final class StatsTab {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(icon, getX() + 7, getY() + 7);
-			Look.big(g, value, getX() + 29, getY() + 4, 1.25f, Look.TEXT);
-			Look.text(g, label, getX() + 29, getY() + 18, width - 34, Look.QUIET);
+			card(g, this, over, 0, 0);
+			Draw.round(g, getX() + 7, getY() + 7, 22, 22, 6, Look.DEEP);
+			Look.item(g, icon, getX() + 10, getY() + 10, 1);
+			Type big = Type.HEAD.width(value) <= width - 44 ? Type.HEAD : Type.TITLE;
+			big.at(g, big.cut(value, width - 42), getX() + 36, getY() + 18.5f, Look.TEXT);
+			Type.SMALL.at(g, Type.SMALL.cut(label, width - 42), getX() + 36, getY() + 30, Look.QUIET);
 		}
 	}
 
@@ -449,7 +471,7 @@ final class StatsTab {
 		private final double done;
 
 		Medal(Stats.Badge badge, Stats.Line l, int width) {
-			super(width, 26, Component.literal(badge.name() + ": " + Stats.tierName(badge.tier(l))));
+			super(width, 32, Component.literal(badge.name() + ": " + Stats.tierName(badge.tier(l))));
 			icon = Look.picture(badge.icon());
 			tier = badge.tier(l);
 			int now = badge.now(l), next = badge.next(l);
@@ -471,12 +493,14 @@ final class StatsTab {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			int color = tier == 3 ? Look.GOLD : tier == 2 ? 0xFFC9D3E3 : tier == 1 ? 0xFFD98E5B : Look.FAINT;
-			Look.box(g, getX(), getY(), width, height, Look.mix(tier == 0 ? 0xFF161E2C : Look.mix(Look.CARD, color, 0.14f), Look.CARD_OVER, over * 0.7f), tier == 0 ? Look.EDGE : Look.mix(Look.CARD, color, 0.6f));
-			g.fakeItem(icon, getX() + 5, getY() + 5);
-			if (tier == 0) g.fill(getX() + 4, getY() + 4, getX() + 22, getY() + 22, 0x90161E2C);
-			Look.text(g, name, getX() + 26, getY() + 6, width - 32, tier == 0 ? Look.QUIET : color);
-			bar(g, getX() + 26, getY() + 18, width - 34, done, color);
+			int color = tier == 0 ? Look.FAINT : medal(4 - tier);
+			card(g, this, over * 0.7f, color, tier == 0 ? 0 : 0.10f);
+			Draw.round(g, getX() + 5, getY() + 5, 22, 22, 11, Look.mix(Look.DEEP, color, tier == 0 ? 0 : 0.3f));
+			if (tier > 0) Draw.ring(g, getX() + 5, getY() + 5, 22, 22, 11, color);
+			Look.item(g, icon, getX() + 8, getY() + 8, 1);
+			if (tier == 0) Draw.circle(g, getX() + 16, getY() + 16, 11, 0xA0131823);
+			Type.STRONG.at(g, Type.STRONG.cut(name, width - 42), getX() + 33, getY() + 14, tier == 0 ? Look.QUIET : color);
+			bar(g, getX() + 33, getY() + 20, width - 42, done, color);
 		}
 	}
 
@@ -487,7 +511,7 @@ final class StatsTab {
 		private final Stats.Goal of;
 
 		Share(String icon, String name, Stats.Goal of, int width) {
-			super(width, 26, Component.literal(name + ": " + of.wins + " of " + of.rounds + " won"));
+			super(width, 32, Component.literal(name + ": " + of.wins + " of " + of.rounds + " won"));
 			this.icon = Look.picture(icon);
 			this.name = name;
 			this.of = of;
@@ -504,13 +528,13 @@ final class StatsTab {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(icon, getX() + 5, getY() + 5);
-			String won = of.wins + " / " + of.rounds;
-			int room = Look.font().width(won);
-			g.text(Look.font(), won, getRight() - room - 8, getY() + 6, Look.QUIET, false);
-			Look.text(g, name, getX() + 26, getY() + 6, width - 40 - room, Look.TEXT);
-			bar(g, getX() + 26, getY() + 18, width - 34, of.rounds == 0 ? 0 : of.wins / (double) of.rounds, Look.GOOD);
+			card(g, this, over, 0, 0);
+			Look.item(g, icon, getX() + 9, getY() + 8, 1);
+			String won = of.wins + " of " + of.rounds;
+			float room = Type.SMALL.width(won);
+			Type.SMALL.right(g, won, getRight() - 9, getY() + 11, room + 2, Look.QUIET);
+			Type.STRONG.at(g, Type.STRONG.cut(name, width - 50 - room), getX() + 33, getY() + 14, Look.TEXT);
+			bar(g, getX() + 33, getY() + 20, width - 42, of.rounds == 0 ? 0 : of.wins / (double) of.rounds, Look.GOOD);
 		}
 	}
 
@@ -520,7 +544,7 @@ final class StatsTab {
 		private final Runnable onPress;
 
 		Rival(Stats.Line other, int got, int lost, int width, Runnable onPress) {
-			super(width, 26, Component.literal(other.name + ": " + got + " to " + lost));
+			super(width, 32, Component.literal(other.name + ": " + got + " to " + lost));
 			this.other = other;
 			this.got = got;
 			this.lost = lost;
@@ -534,16 +558,29 @@ final class StatsTab {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(Look.head(other.id), getX() + 5, getY() + 4);
-			String score = got + " - " + lost;
-			int room = Look.font().width(score);
-			g.text(Look.font(), score, getRight() - room - 8, getY() + 6, got > lost ? Look.GOOD : got < lost ? Look.BAD : Look.QUIET, false);
-			Look.text(g, other.name, getX() + 26, getY() + 6, width - 40 - room, Look.TEXT);
-			int from = getX() + 26, long_ = width - 34, split = (int) Math.round(long_ * (got / (double) (got + lost)));
-			g.fill(from, getY() + 18, from + split, getY() + 21, Look.GOOD);
-			g.fill(from + split, getY() + 18, from + long_, getY() + 21, Look.BAD);
+			card(g, this, over, 0, 0);
+			Look.face(g, other.id, getX() + 7, getY() + 7, 18);
+			String score = got + " : " + lost;
+			float room = Type.STRONG.width(score);
+			Type.STRONG.right(g, score, getRight() - 9, getY() + 11, room + 2, got > lost ? Look.GOOD : got < lost ? Look.BAD : Look.QUIET);
+			Type.STRONG.at(g, Type.STRONG.cut(other.name, width - 50 - room), getX() + 33, getY() + 14, Look.TEXT);
+			float from = getX() + 33, all = width - 42, split = all * got / (got + lost);
+			Draw.round(g, from, getY() + 20, all, 4, 2, Look.BAD);
+			if (split >= 1) Draw.round(g, from, getY() + 20, split, 4, 2, Look.GOOD);
 		}
+	}
+
+	private static String board = "";
+	private static double boardSince;
+
+	/** Since when this leaderboard has been open. */
+	private static double podium() {
+		String now = tab + sort + goal;
+		if (!now.equals(board)) {
+			board = now;
+			boardSince = Motion.now();
+		}
+		return boardSince;
 	}
 
 	/** One of the best three, on their step. */
@@ -554,7 +591,7 @@ final class StatsTab {
 		private final Runnable onPress;
 
 		Step(int width, int place, Stats.Line l, String value, Runnable onPress) {
-			super(width, 92, Component.literal("Number " + place + ": " + l.name));
+			super(width, 118, Component.literal("Number " + place + ": " + l.name));
 			this.place = place;
 			this.l = l;
 			this.value = value;
@@ -568,13 +605,14 @@ final class StatsTab {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			int color = medal(place), step = place == 1 ? 26 : place == 2 ? 17 : 10, floor = getBottom(), x = getX(), top = floor - step - 58;
-			g.fill(x, floor - step, x + width, floor, Look.mix(0xFF151D2B, color, 0.28f + over * 0.2f));
-			g.fill(x, floor - step, x + width, floor - step + 1, color);
-			Look.centered(g, Component.literal(String.valueOf(place)), x + width / 2, floor - Math.min(step - 1, 10), width, color);
-			Look.item(g, Look.head(l.id), x + width / 2 - 16, top + 2 - Math.round(over * 2), 2);
-			Look.centered(g, Component.literal(l.name), x + width / 2, top + 36, width - 6, l.id.equals(info.me) ? Look.GOOD : Look.TEXT);
-			Look.centered(g, Component.literal(value), x + width / 2, top + 47, width - 6, color);
+			int color = medal(place);
+			float t = Motion.out(Motion.since(podium() + (3 - place) * 0.12, 0.4)), step = (place == 1 ? 38 : place == 2 ? 26 : 17) * t, floor = getBottom(), top = floor - step, mid = getX() + width / 2f;
+			if (place == 1) Draw.glow(g, mid, top - 26, width * 0.6f, 50, Look.fade(Look.GOLD, 0.2f * t));
+			Draw.round(g, getX(), top, width, step, 7, Look.mix(Look.WINDOW, color, 0.17f + over * 0.12f), Draw.TOP);
+			if (step > 12) (place == 1 ? Type.HEAD : Type.TITLE).mid(g, String.valueOf(place), mid, top + step / 2, width, color);
+			Look.item(g, Look.head(l.id), mid - 17, top - 60 - over * 2, 2.1f);
+			Type.STRONG.mid(g, l.name, mid, top - 19, width - 6, l.id.equals(info.me) ? Look.GOOD : Look.TEXT);
+			Type.SMALL.mid(g, value, mid, top - 8, width - 6, color);
 		}
 	}
 
@@ -586,7 +624,7 @@ final class StatsTab {
 		private final Runnable onPress;
 
 		Row(int width, int place, Stats.Line l, String value, boolean own, Runnable onPress) {
-			super(width, 20, Component.literal(place + ". " + l.name + ": " + value));
+			super(width, 24, Component.literal(place + ". " + l.name + ": " + value));
 			this.place = place;
 			this.l = l;
 			this.value = value;
@@ -601,17 +639,15 @@ final class StatsTab {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, Look.mix(own ? 0xFF1B3A2C : Look.CARD, Look.CARD_OVER, over), own ? 0xFF2F7F55 : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			String number = String.valueOf(place);
-			g.text(Look.font(), number, getX() + 22 - Look.font().width(number), getY() + 6, Look.QUIET, false);
-			g.fakeItem(Look.head(l.id), getX() + 27, getY() + 1);
-			int end = getRight() - 8 - Look.font().width(value);
-			g.text(Look.font(), value, end, getY() + 6, Look.ACCENT, false);
-			int x = getX() + 48;
-			Look.text(g, l.name, x, getY() + 6, end - x - 6, own ? Look.GOOD : Look.TEXT);
+			card(g, this, over, Look.GOOD, own ? 0.14f : 0);
+			float middle = getY() + height / 2f, x = getX() + 52, end = getRight() - 11 - Type.STRONG.width(value);
+			Type.STRONG.right(g, String.valueOf(place), getX() + 24, middle, 20, Look.QUIET);
+			Look.face(g, l.id, getX() + 30, getY() + 4, 16);
+			Type.STRONG.right(g, value, getRight() - 10, middle, width / 2f, Look.accent());
+			Type.STRONG.left(g, l.name, x, middle, end - x - 6, own ? Look.GOOD : Look.TEXT);
 			String more = "Level " + l.level() + " " + l.title() + ", " + l.wins + (l.wins == 1 ? " win" : " wins") + ", " + l.kills + (l.kills == 1 ? " kill" : " kills");
-			int from = x + Math.max(90, Look.font().width(l.name) + 10);
-			if (from + Look.font().width(more) < end - 10) g.text(Look.font(), more, from, getY() + 6, Look.FAINT, false);
+			float from = x + Math.max(96, Type.STRONG.width(l.name) + 12);
+			if (from + Type.SMALL.width(more) < end - 10) Type.SMALL.left(g, more, from, middle, end - from, Look.FAINT);
 		}
 	}
 }

@@ -108,7 +108,7 @@ public enum ArenaMap implements Settings.Named {
 	}
 
 	/** Belongs to a goal, so it can't be chosen by itself. */
-	boolean special() {
+	public boolean special() {
 		return ordinal() > RANDOM.ordinal();
 	}
 

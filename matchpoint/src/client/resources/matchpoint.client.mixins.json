@@ -3,6 +3,7 @@
 	"package": "dev.matchpoint.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"FontAccess",
 		"GhostMixin"
 	],
 	"injectors": {

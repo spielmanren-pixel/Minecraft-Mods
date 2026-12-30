@@ -1,6 +1,7 @@
 package dev.matchpoint.client;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -12,18 +13,35 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-/** How the whole panel looks: its colors, and a few ways to draw that everything on it shares. */
+/** How everything of the mod looks: its colors, and a few ways to draw that all of its screens share. */
 final class Look {
-	static final int WINDOW = 0xF0131926, SIDE = 0xFF0D121C, BAR = 0xFF0D121C;
-	static final int CARD = 0xFF1C2536, CARD_OVER = 0xFF2A3750, EDGE = 0xFF2B374D, EDGE_OVER = 0xFF4A6086;
-	static final int TEXT = 0xFFEAF0FA, QUIET = 0xFF8E9BB3, FAINT = 0xFF56637B;
-	static final int ACCENT = 0xFF4CC2FF, GOOD = 0xFF4FD67B, GOLD = 0xFFFFC94D, BAD = 0xFFFF6B6B, PINK = 0xFFE68CFF;
+	static final int WINDOW = 0xFF10141D, SIDE = 0xFF0C0F16;
+	static final int CARD = 0xFF1A202D, CARD_OVER = 0xFF252D3F, DEEP = 0xFF131823, EDGE = 0xFF2A3345, EDGE_OVER = 0xFF4C5C7A;
+	static final int TEXT = 0xFFF2F5FA, QUIET = 0xFF9CA8BC, FAINT = 0xFF606D84;
+	static final int GOOD = 0xFF3DD68C, GOLD = 0xFFFFC857, BAD = 0xFFFF6470, PINK = 0xFFF08CFF, SKY = 0xFF4CC2FF;
 
 	private Look() {
 	}
 
 	static Font font() {
-		return Minecraft.getInstance().font;
+		return Type.BODY.font;
+	}
+
+	// The color of whatever game is chosen, which the whole panel takes on
+
+	private static int tint = SKY, tintFrom = SKY;
+	private static double tinted;
+
+	static void tint(int color) {
+		if (color == tint) return;
+		tintFrom = accent();
+		tint = color;
+		tinted = Motion.now();
+	}
+
+	static int accent() {
+		float t = Motion.smooth(Motion.since(tinted, 0.35));
+		return t >= 1 ? tint : mix(tintFrom, tint, t);
 	}
 
 	/** Something between two colors. */
@@ -40,33 +58,32 @@ final class Look {
 		return color & 0xFFFFFF | alpha << 24;
 	}
 
-	/** A box with its corners taken off, and an edge around it. */
+	static int fade(int color, float alpha) {
+		return fade(color, Math.round(255 * Math.clamp(alpha, 0, 1)));
+	}
+
+	/** A card with round corners and a thin edge. */
 	static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int edge) {
-		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
-		g.fill(x + 1, y, x + w - 1, y + 1, edge);
-		g.fill(x + 1, y + h - 1, x + w - 1, y + h, edge);
-		g.fill(x, y + 1, x + 1, y + h - 1, edge);
-		g.fill(x + w - 1, y + 1, x + w, y + h - 1, edge);
+		Draw.round(g, x, y, w, h, 4, fill);
+		Draw.ring(g, x, y, w, h, 4, edge);
 	}
 
 	/** Cut off with dots when it doesn't fit, in its own color. */
 	static Component cut(Component text, int room) {
-		Font font = font();
-		if (font.width(text) <= room) return text;
-		return Component.literal(font.plainSubstrByWidth(text.getString(), Math.max(0, room - font.width("..."))).stripTrailing() + "...").withStyle(text.getStyle());
+		return Type.BODY.cut(text, room);
 	}
 
+	/** On one line, with the top of its letters at y. */
 	static void text(GuiGraphicsExtractor g, Component text, int x, int y, int room, int color) {
-		g.text(font(), cut(text, room).getVisualOrderText(), x, y, color, false);
+		Type.BODY.at(g, cut(text, room), x, y + 7, color);
 	}
 
 	static void text(GuiGraphicsExtractor g, String text, int x, int y, int room, int color) {
-		text(g, Component.literal(text), x, y, room, color);
+		Type.BODY.at(g, Type.BODY.cut(text, room), x, y + 7, color);
 	}
 
 	static void centered(GuiGraphicsExtractor g, Component text, int x, int y, int room, int color) {
-		Component shown = cut(text, room);
-		g.text(font(), shown.getVisualOrderText(), x - font().width(shown) / 2, y, color, false);
+		Type.BODY.mid(g, text, x, y + 4, room, color);
 	}
 
 	private static final Map<String, ItemStack> PICTURES = new HashMap<>();
@@ -99,27 +116,84 @@ final class Look {
 		});
 	}
 
-	static void item(GuiGraphicsExtractor g, ItemStack stack, int x, int y, float size) {
-		if (size == 1) {
-			g.fakeItem(stack, x, y);
+	/** An item. They can't be seen through, so while a page comes or goes they grow or shrink instead. */
+	static void item(GuiGraphicsExtractor g, ItemStack stack, float x, float y, float size) {
+		if (Draw.alpha < 0.25f) return;
+		float there = Draw.alpha >= 1 ? 1 : 0.6f + 0.4f * Motion.smooth((Draw.alpha - 0.25f) / 0.75f);
+		if (size == 1 && there >= 1 && x == (int) x && y == (int) y) {
+			g.fakeItem(stack, (int) x, (int) y);
 			return;
 		}
 		g.pose().pushMatrix();
-		g.pose().translate(x, y);
-		g.pose().scale(size, size);
-		g.fakeItem(stack, 0, 0);
+		g.pose().translate(Draw.snap(x) + 8 * size, Draw.snap(y) + 8 * size);
+		g.pose().scale(size * there, size * there);
+		g.fakeItem(stack, -8, -8);
 		g.pose().popMatrix();
 	}
 
 	static void big(GuiGraphicsExtractor g, String text, int x, int y, float size, int color) {
+		Type type = size < 1.2f ? Type.STRONG : size < 1.7f ? Type.TITLE : size < 2.6f ? Type.HEAD : Type.HERO;
+		type.at(g, text, x, y + 7 * size, color);
+	}
+
+	/** What an item says about itself, in our letters. */
+	static List<net.minecraft.util.FormattedCharSequence> words(List<Component> lines) {
+		return lines.stream().flatMap(line -> Type.SMALL.lines(line, 210).stream()).toList();
+	}
+
+	/** An item in its place, with how many there are. It gets a little bigger under the mouse. */
+	static void slot(GuiGraphicsExtractor g, ItemStack stack, int x, int y, int cell, float over, int mark) {
+		if (mark != 0) {
+			Draw.round(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, 4, mix(DEEP, mark, 0.28f + 0.1f * over));
+			Draw.ring(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, 4, fade(mark, 0.8f));
+		} else if (over > 0) Draw.round(g, x + 0.5f, y + 0.5f, cell - 1, cell - 1, 4, fade(EDGE_OVER, 0.75f * over));
+		if (stack.isEmpty()) return;
+		float size = 1 + 0.14f * over;
+		item(g, stack, x + cell / 2f - 8 * size, y + cell / 2f - 8 * size, size);
+	}
+
+	/** Someone's face, flat and with round corners. Always sharp, however big it is. */
+	static void face(GuiGraphicsExtractor g, String id, float x, float y, float size) {
+		int shown = Draw.faded(0xFFFFFFFF);
+		if (shown >>> 24 < 6) return;
+		net.minecraft.world.entity.player.PlayerSkin skin = skin(id);
 		g.pose().pushMatrix();
-		g.pose().translate(x, y);
-		g.pose().scale(size, size);
-		g.text(font(), text, 0, 0, color, false);
+		g.pose().translate(Draw.snap(x), Draw.snap(y));
+		// Every dot of it is a whole number of pixels.
+		float dot = Math.max(1, Math.round(size / 8 * Type.scale)) / (float) Type.scale;
+		g.pose().translate((size - dot * 8) / 2, (size - dot * 8) / 2);
+		g.pose().scale(dot, dot);
+		net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, skin, 0, 0, 8, shown);
 		g.pose().popMatrix();
 	}
 
-	/** The window everything lies on. It only draws, so clicks go right through it. */
+	private static net.minecraft.world.entity.player.PlayerSkin skin(String id) {
+		Minecraft client = Minecraft.getInstance();
+		java.util.UUID uuid;
+		try {
+			uuid = java.util.UUID.fromString(id);
+		} catch (IllegalArgumentException e) {
+			uuid = new java.util.UUID(0, 0);
+		}
+		net.minecraft.client.multiplayer.PlayerInfo here = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(uuid);
+		if (here != null) return here.getSkin();
+		net.minecraft.world.item.component.ResolvableProfile profile = head(id).get(net.minecraft.core.component.DataComponents.PROFILE);
+		return profile == null ? net.minecraft.client.resources.DefaultPlayerSkin.get(uuid) : client.playerSkinRenderCache().getOrDefault(profile).playerSkin();
+	}
+
+	/** The window everything lies on: a shadow around it, and a thin light along its edge. */
+	static void window(GuiGraphicsExtractor g, float x, float y, float w, float h) {
+		window(g, x, y, w, h, 1);
+	}
+
+	/** @param solid below 1 for one that whatever is behind it shines through */
+	static void window(GuiGraphicsExtractor g, float x, float y, float w, float h, float solid) {
+		Draw.shadow(g, x, y + 5, w, h, 24, 0xC0000000);
+		Draw.round(g, x, y, w, h, 9, fade(WINDOW, solid));
+		Draw.ring(g, x, y, w, h, 9, 0xFF2C3548);
+	}
+
+	/** The same as something on a screen. It only draws, so clicks go right through it. */
 	static final class Window extends AbstractWidget {
 		private final int side, bar;
 
@@ -138,13 +212,9 @@ final class Look {
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			int x = getX(), y = getY();
-			g.fill(x + 3, y + 3, getRight() + 3, getBottom() + 3, 0x50000000);
-			box(g, x, y, width, height, WINDOW, EDGE);
-			if (side > 0) g.fill(x + 1, y + 1, x + side, getBottom() - 1, SIDE);
-			if (side > 0) g.fill(x + side, y + 1, x + side + 1, getBottom() - bar, EDGE);
-			if (bar > 0) g.fill(x + 1, getBottom() - bar, getRight() - 1, getBottom() - 1, BAR);
-			if (bar > 0) g.fill(x + 1, getBottom() - bar, getRight() - 1, getBottom() - bar + 1, EDGE);
+			window(g, getX(), getY(), width, height);
+			if (side > 0) Draw.round(g, getX() + 1, getY() + 1, side, height - 2, 8, SIDE, Draw.LEFT);
+			if (bar > 0) Draw.rect(g, getX() + 1, getBottom() - bar, width - 2, 0.5f, EDGE);
 		}
 
 		@Override

@@ -33,7 +33,7 @@ final class Sure {
 			}
 			b.setMessage(Component.literal("Sure?").withStyle(ChatFormatting.RED));
 			ASKING.add(new Asking(b, name, System.currentTimeMillis() + WAIT));
-		}).width(width).tooltip(help == null ? null : Tooltip.create(Component.literal(help))).build();
+		}).width(width).tip(help).build();
 	}
 
 	/** Whether one is waiting for its second click. Redrawing the screen would take it away. */

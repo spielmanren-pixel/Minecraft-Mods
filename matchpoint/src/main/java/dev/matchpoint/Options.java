@@ -703,7 +703,7 @@ public final class Options {
 			toggle("returnItems", "Give items back", "Everyone gets back the items and XP they had before the game."))));
 
 	/** The same whatever you play. */
-	private static final Page DISPLAY = new Page("Display", "painting", "What everyone sees and hears", List.of(
+	public static final Page DISPLAY = new Page("Display", "painting", "What everyone sees and hears", List.of(
 		house("Fun with friends",
 			toggle("bets", "Bets", "Guess who wins before the fight, in chat or with /bet."),
 			toggle("shoutOuts", "Shout-outs", "First blood, revenge, double kills and streaks in chat."),

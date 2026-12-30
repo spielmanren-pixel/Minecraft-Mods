@@ -25,3 +25,18 @@ jobs:
           for j in $JARS; do unzip -l "$j" | awk '{print $4}' | grep -E '^net/minecraft/client/gui/|^net/minecraft/client/renderer/state/gui|^net/minecraft/client/renderer/texture|^net/minecraft/client/gui/font|^assets/minecraft/(shaders|font)/' | grep -v '\$[0-9]' ; done | sort -u | sed 's/^/LIST /'
           CP=$(find ~/.gradle .gradle -name "*.jar" | grep -v sources | paste -sd:)
           for c in $(cat ../api.txt); do P=-protected; case $c in *!) P=-p; c=${c%!};; esac; echo "CLASS $c"; javap $P -cp "$CP" "$c" 2>&1 | grep -v "^Compiled\|^Warning"; done
+  compile:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: matchpoint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: ./gradlew help > /dev/null 2>&1 || true
+      - name: Compile
+        run: ./gradlew -I ../more.gradle compileJava compileClientJava --continue --console=plain 2>&1 | tail -n 4000

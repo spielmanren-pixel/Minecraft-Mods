@@ -1684,12 +1684,12 @@ public class Settings {
 		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "surprise goal" : goal.label.toLowerCase(java.util.Locale.ROOT);
 		String match = goal.together() ? "" : switch (matchMode) {
 			case SINGLE -> "";
-			case ROUNDS -> "  -  " + matchTarget + " rounds";
-			case KNOCKOUT -> "  -  tournament" + (duelSize > 1 ? " of " + duelSize + "s" : "");
-			case FIRST_TO -> "  -  first to " + (winBy == WinBy.SURVIVAL ? duration(matchTarget * 10) : matchTarget);
+			case ROUNDS -> ", " + matchTarget + " rounds";
+			case KNOCKOUT -> ", tournament" + (duelSize > 1 ? " of " + duelSize + "s" : "");
+			case FIRST_TO -> ", first to " + (winBy == WinBy.SURVIVAL ? duration(matchTarget * 10) : matchTarget);
 		};
 		int odd = twists.size() + randomTwists;
-		return gather + "  -  " + (goal.arena != null ? goal.arena.label : map.label) + "  -  " + win + match + (odd == 0 ? "" : odd == 1 ? "  -  1 twist" : "  -  " + odd + " twists");
+		return gather + ", " + (goal.arena != null ? goal.arena.label : map.label) + ", " + win + match + (odd == 0 ? "" : odd == 1 ? ", 1 twist" : ", " + odd + " twists");
 	}
 
 	/** Splits seconds the way people say them: 45s, 3 min, 2:30. */

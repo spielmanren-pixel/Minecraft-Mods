@@ -23,6 +23,7 @@ abstract class Still extends AbstractWidget {
 	/** Text on one line, or on two when there's room for that. */
 	static final class Words extends Still {
 		private final int color;
+		private Type type = Type.BODY;
 
 		Words(int x, int y, int width, int height, Component text, int color) {
 			super(width, height, text);
@@ -31,16 +32,31 @@ abstract class Still extends AbstractWidget {
 			this.color = color;
 		}
 
+		Words type(Type type) {
+			this.type = type;
+			return this;
+		}
+
+		private String tip;
+
+		/** What to say about it when the mouse stays on it, or null. */
+		void tip(String text) {
+			tip = text;
+		}
+
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+			if (tip != null && isHovered()) Stage.tip(this, tip);
 			var own = getMessage().getStyle().getColor();
 			int shade = own == null ? color : own.getValue() | 0xFF000000;
-			if (height < 18 || Look.font().width(getMessage()) <= width) {
-				Look.text(g, getMessage(), getX(), getY() + (height - 9) / 2, width, shade);
+			float tall = type.size + 1.5f;
+			if (height < tall * 2 - 2 || type.width(getMessage()) <= width) {
+				type.left(g, getMessage(), getX(), getY() + height / 2f, width, shade);
 				return;
 			}
-			List<FormattedCharSequence> lines = Look.font().split(getMessage(), width);
-			for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(Look.font(), lines.get(i), getX(), getY() + i * 10 - 1, shade, false);
+			List<FormattedCharSequence> lines = type.lines(getMessage(), width);
+			int n = Math.min(2, lines.size());
+			for (int i = 0; i < n; i++) type.at(g, lines.get(i), getX(), getY() + height / 2f + type.caps() / 2 + (i - (n - 1) / 2f) * tall, shade);
 		}
 	}
 
@@ -55,17 +71,31 @@ abstract class Still extends AbstractWidget {
 		}
 	}
 
-	/** The name of a part of a page, with a line after it. */
+	/** The name of a part of a page. */
 	static final class Heading extends Still {
 		Heading(int width, String text) {
-			super(width, 14, Component.literal(text));
+			super(width, 19, Component.literal(text));
 		}
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			g.text(Look.font(), getMessage().getVisualOrderText(), getX() + 1, getY() + 5, Look.ACCENT, false);
-			int from = getX() + 7 + Look.font().width(getMessage());
-			if (from < getRight()) g.fill(from, getY() + 9, getRight(), getY() + 10, Look.EDGE);
+			Type.TITLE.at(g, getMessage(), getX() + 1, getBottom() - 4, Look.TEXT);
+		}
+	}
+
+	/** A few quiet lines that explain something. */
+	static final class Note extends Still {
+		private final List<FormattedCharSequence> lines;
+
+		Note(int width, Component text) {
+			super(width, 0, text);
+			lines = Type.BODY.lines(text, width - 2);
+			height = lines.size() * 11 + 3;
+		}
+
+		@Override
+		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+			for (int i = 0; i < lines.size(); i++) Type.BODY.at(g, lines.get(i), getX() + 1, getY() + 8.5f + i * 11, Look.QUIET);
 		}
 	}
 }

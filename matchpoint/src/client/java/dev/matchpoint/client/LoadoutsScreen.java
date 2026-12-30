@@ -42,9 +42,9 @@ final class LoadoutsScreen extends KitScreen {
 
 	@Override
 	void empty(int y) {
-		int half = (LoadoutView.WIDTH - 4) / 2;
+		int half = (LoadoutView.wide() - 4) / 2;
 		put("Copy what I carry", null, left, y, half, () -> fill(mine(), current == null || current.name.startsWith("Loadout") ? Kits.name(mine()) : null));
-		put("Surprise me", "Random items that fit together", left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> {
+		put("Surprise me", "Random items that fit together", left + half + 4, y, LoadoutView.wide() - half - 4, () -> {
 			Loadout made = Kits.surprise(minecraft.level.registryAccess(), RandomSource.create());
 			fill(made.read(minecraft.level.registryAccess()), made.name);
 		}).tone(Look.PINK);
@@ -53,13 +53,13 @@ final class LoadoutsScreen extends KitScreen {
 	@Override
 	void under(int y) {
 		if (s().gatherMode == Settings.GatherMode.LOADOUT) {
-			var who = panel.loadoutChoice(LoadoutView.WIDTH);
+			var who = panel.loadoutChoice(LoadoutView.wide());
 			who.setX(left);
 			who.setY(y);
 			addRenderableWidget(who);
 			return;
 		}
-		put("Use loadouts in the next round", "Everyone gets this one", left, y, LoadoutView.WIDTH, () -> {
+		put("Use loadouts in the next round", "Everyone gets this one", left, y, LoadoutView.wide(), () -> {
 			s().gatherMode = Settings.GatherMode.LOADOUT;
 			s().loadout = editing;
 			panel.changedElsewhere();

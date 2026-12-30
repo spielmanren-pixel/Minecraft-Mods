@@ -1,21 +1,25 @@
 package dev.matchpoint.client;
 
 import dev.matchpoint.ReplayInfo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** The controls of a replay, under the picture, which keeps playing. Friends get their own cameras here. */
-final class ReplayScreen extends Screen {
-	private static final int ROW = 20, GAP = 4;
+final class ReplayScreen extends Stage {
+	private static final int ROW = 22, GAP = 5;
 	private String shape = "";
 	private Flat pause;
+	private int x0, y0, wide, high;
 
 	ReplayScreen() {
-		super(Component.literal("Replay"));
+		super(null, Component.literal("Replay"));
 	}
 
 	private static ReplayInfo info() {
@@ -43,38 +47,35 @@ final class ReplayScreen extends Screen {
 
 	private void label() {
 		pause.setMessage(Component.literal(info().paused ? "Play" : "Pause"));
-		pause.icon(info().paused ? "lime_dye" : "clock");
+		pause.icon(info().paused ? Glyph.PLAY : Glyph.PAUSE);
 	}
 
 	@Override
-	protected void init() {
+	void build() {
 		if (info() == null) return;
 		ReplayInfo i = info();
 		shape = shape();
 		pause = null;
-		int wide = Math.min(width - 12, 460), left = (width - wide) / 2, room = wide - 16;
-		int each = 84, columns = Math.max(1, (room + GAP) / (each + GAP)), cameras = i.players.size() + 2, rows = (cameras + columns - 1) / columns;
+		wide = Math.min(width - 16, 560);
+		int left = (width - wide) / 2 + 12, room = wide - 24;
+		int each = 92, columns = Math.max(1, (room + GAP) / (each + GAP)), cameras = i.players.size() + 2, rows = (cameras + columns - 1) / columns;
 		each = (room - GAP * (columns - 1)) / columns;
-		int high = 10 + (i.controls ? 22 + (ROW + GAP) * 2 : 0) + 12 + rows * (ROW + GAP) + 4, top = height - high - 6;
-		addRenderableWidget(new Look.Window(left, top, wide, high, 0, 0));
-		int y = top + 8;
+		high = 12 + (i.controls ? 24 + 32 + (tight(room) ? 25 : 0) : 0) + rows * (ROW + GAP) + 16 + 6;
+		x0 = (width - wide) / 2;
+		y0 = height - high - 10;
+		int y = y0 + 11;
 		if (i.controls) {
-			addRenderableWidget(new Line(left + 8, y, room));
-			y += 22;
-			y = row(left + 8, y, room, new String[][] {{"Last kill", "lastko", null}, {"-10 s", "back", null}, {"Slower", "slower", null}, {"Pause", "pause", null}, {"Faster", "faster", null}, {"+10 s", "forward", null},
-				{"Next kill", "nextko", null}});
-			y = row(left + 8, y, room, i.rounds.size() > 1
-				? new String[][] {{"Round...", "rounds", null}, {"Best moments", "best", "The best kills, in slow motion"}, {"Save round", "saveround", null}, {"Save match", "savematch", null}, {"Hearts", "hearts", "Next to everyone's name"}, {"Stop", "stop", null}}
-				: new String[][] {{"Best moment", "best", "The best kills, in slow motion"}, {"Save it", "saveround", null}, {"Hearts", "hearts", "Next to everyone's name"}, {"Stop", "stop", null}});
+			addRenderableWidget(new Line(left, y, room));
+			y += 24;
+			transport(left, y, room);
+			y += tight(room) ? 57 : 32;
 		}
-		addRenderableWidget(new Still.Words(left + 8, y, room, 9, Component.literal("Pick your camera. Right-click a player to see through their eyes."), Look.QUIET));
-		y += 12;
 		for (int n = 0; n < cameras; n++) {
-			int x = left + 8 + n % columns * (each + GAP), cy = y + n / columns * (ROW + GAP);
+			int x = left + n % columns * (each + GAP), cy = y + n / columns * (ROW + GAP);
 			if (n < 2) {
 				boolean free = n == 0;
-				Flat flat = addRenderableWidget(Flat.builder(Component.literal(free ? "Fly around" : "Auto camera"), b -> MatchpointClient.send("look", free ? "free" : "director")).bounds(x, cy, each, ROW)
-					.tooltip(MatchpointScreen.tooltip(free ? null : "Follows the action")).build());
+				Flat flat = addRenderableWidget(Flat.builder(free ? "Fly around" : "Auto camera", b -> MatchpointClient.send("look", free ? "free" : "director")).bounds(x, cy, each, ROW)
+					.icon(free ? Glyph.WIND : Glyph.VIDEO).tip(free ? null : "Follows the action").build());
 				flat.chosen = i.camera.equals(free ? "FREE" : "DIRECTOR");
 				continue;
 			}
@@ -83,64 +84,107 @@ final class ReplayScreen extends Screen {
 			head.setX(x);
 			head.setY(cy);
 		}
+		y += rows * (ROW + GAP);
+		addRenderableWidget(new Still.Words(left, y, room, 10, Component.literal("Click a player to follow them. Right-click to see through their eyes."), Look.QUIET).type(Type.SMALL));
 	}
 
-	private int row(int x, int y, int room, String[][] buttons) {
-		int total = 0;
-		int[] wide = new int[buttons.length];
-		for (int n = 0; n < buttons.length; n++) total += wide[n] = font.width(buttons[n][0]) + 14;
-		double more = Math.max(-6, (room - GAP * (buttons.length - 1) - total) / (double) buttons.length);
-		double at = x;
-		for (int n = 0; n < buttons.length; n++) {
-			String what = buttons[n][1];
-			int from = (int) Math.round(at), to = (int) Math.round(at + wide[n] + more);
-			Flat flat = Flat.builder(Component.literal(buttons[n][0]), b -> {
-				if (what.equals("rounds")) rounds();
-				else press(what);
-				if (what.equals("stop") || what.equals("best")) onClose();
-			}).bounds(from, y, to - from, ROW).tooltip(MatchpointScreen.tooltip(buttons[n][2])).tone(what.equals("stop") ? Look.BAD : what.equals("best") ? Look.GOLD : what.equals("pause") ? Look.GOOD : 0).build();
-			addRenderableWidget(flat);
-			if (what.equals("pause")) {
-				pause = flat;
-				label();
-			}
-			at += wide[n] + more + GAP;
+	/** Not enough room for everything next to each other. */
+	private static boolean tight(int room) {
+		return room < 470;
+	}
+
+	/** Like on any video player: the big button in the middle, back on its left, and on on its right. */
+	private void transport(int x, int y, int room) {
+		ReplayInfo i = info();
+		int middle = x + room / 2;
+		pause = addRenderableWidget(Flat.builder("Pause", b -> press("pause")).bounds(middle - 15, y - 3, 30, 26).alone().tone(Look.accent()).main().icon(Glyph.PAUSE).tip("Enter").build());
+		label();
+		record Button(String label, String what, String icon) {
 		}
-		return y + ROW + GAP;
+		List<Button> before = List.of(new Button("Slower", "slower", Glyph.MINUS), new Button("-10 s", "back", Glyph.REWIND), new Button("Last kill", "lastko", Glyph.SKIP_BACK)),
+			after = List.of(new Button("Faster", "faster", Glyph.PLUS), new Button("+10 s", "forward", Glyph.FAST_FORWARD), new Button("Next kill", "nextko", Glyph.SKIP_FORWARD));
+		for (int n = 0; n < 3; n++) {
+			Button b = before.get(n), a = after.get(n);
+			addRenderableWidget(Flat.builder(b.label, f -> press(b.what)).bounds(middle - 15 - (n + 1) * 27, y, 24, 20).icon(b.icon).alone().quiet().tip(b.label).build());
+			addRenderableWidget(Flat.builder(a.label, f -> press(a.what)).bounds(middle + 18 + n * 27, y, 24, 20).icon(a.icon).alone().quiet().tip(a.label).build());
+		}
+		// What to watch on the left, and what to do with it on the right.
+		boolean many = i.rounds.size() > 1, tight = tight(room);
+		if (tight) y += 27;
+		int side = tight ? room - 62 - (many ? 3 : 2) * (24 + GAP) - GAP : room / 2 - 100, at = x, list = many ? 66 : 0;
+		if (many) {
+			addRenderableWidget(Flat.builder("Round...", f -> rounds()).bounds(at, y, list, 20).icon(Glyph.LIST).build());
+			at += list + GAP;
+		}
+		addRenderableWidget(Flat.builder(many ? "Best moments" : "Best moment", f -> {
+			press("best");
+			onClose();
+		}).bounds(at, y, x + side - at, 20).icon(Glyph.STAR).tone(Look.GOLD).tip("The best kills, in slow motion").build());
+		List<Flat> right = new ArrayList<>();
+		right.add(Flat.builder("Hearts", f -> press("hearts")).icon(Glyph.HEART).tip("Hearts next to every name").alone().build());
+		right.add(Flat.builder(many ? "Save round" : "Save it", f -> press("saveround")).icon(Glyph.SAVE).tip(many ? "Save this round" : "Save it").alone().build());
+		if (many) right.add(Flat.builder("Save match", f -> press("savematch")).icon(Glyph.FILM).tip("Save the whole match").alone().build());
+		int end = x + room - 62;
+		addRenderableWidget(Flat.builder("Stop", f -> {
+			press("stop");
+			onClose();
+		}).bounds(end, y, 62, 20).icon(Glyph.SQUARE).tone(Look.BAD).build());
+		for (int n = 0; n < right.size(); n++) {
+			Flat flat = addRenderableWidget(right.get(right.size() - 1 - n));
+			flat.setWidth(24);
+			flat.place(end - (n + 1) * (24 + GAP), y);
+		}
 	}
 
 	private void rounds() {
-		java.util.List<Integer> all = java.util.stream.IntStream.range(0, info().rounds.size()).boxed().toList();
-		java.util.List<String> names = java.util.List.copyOf(info().rounds);
+		List<Integer> all = IntStream.range(0, info().rounds.size()).boxed().toList();
+		List<String> names = List.copyOf(info().rounds);
 		minecraft.gui.setScreen(new ChoiceScreen<>(null, "Which round?", all, info().round, names::get, n -> "", n -> {
 			press("round:" + n);
 			minecraft.gui.setScreen(new ReplayScreen());
 		}));
 	}
 
-	/** The picture goes on behind it, without a blur or a shadow over it. The game calls one of these two. */
+	@Override
+	void ground(GuiGraphicsExtractor g) {
+		if (info() != null) Look.window(g, x0, y0, wide, high, 0.9f);
+	}
+
+	/** The picture goes on behind it, without a blur or a shadow over it. */
+	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
 	}
 
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-	}
-
 	@Override
-	public boolean isPauseScreen() {
-		return false;
+	public boolean keyPressed(KeyEvent event) {
+		// The same keys that work without this open.
+		if (info() != null && info().controls && !event.hasShiftDown()) {
+			String what = event.isConfirmation() ? "pause" : event.isLeft() ? "back5" : event.isRight() ? "forward5" : event.isUp() ? "faster" : event.isDown() ? "slower" : null;
+			if (what != null) {
+				press(what);
+				return true;
+			}
+		}
+		if (MatchpointClient.OPEN.matches(event) || minecraft.options.keyInventory.matches(event)) {
+			onClose();
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	/** Someone to follow. */
 	private static final class Head extends Piece {
 		private final ReplayInfo.Who who;
+		private final Motion.Glide lit;
 		private final boolean chosen;
 
 		Head(ReplayInfo.Who who, int width, boolean chosen) {
 			super(width, ROW, Component.literal(who.name));
 			this.who = who;
 			this.chosen = chosen;
+			lit = Motion.kept("camera " + who.id, 0.15);
 			active = who.here;
-			tip(who.here ? "Click to follow " + who.name + ". Right-click to see through their eyes." : who.name + " isn't there right now.");
+			if (!who.here) tip(who.name + " isn't there right now");
 		}
 
 		@Override
@@ -155,9 +199,12 @@ final class ReplayScreen extends Screen {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Look.box(g, getX(), getY(), width, height, chosen ? Look.CARD_OVER : Look.mix(Look.CARD, Look.CARD_OVER, over), chosen ? Look.GOOD : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(Look.picture("player_head"), getX() + 2, getY() + 2);
-			Look.text(g, getMessage(), getX() + 21, getY() + 6, width - 25, active ? Look.TEXT : Look.FAINT);
+			float on = lit.to(chosen ? 1 : 0), middle = getY() + height / 2f;
+			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(active ? Look.mix(Look.CARD, Look.CARD_OVER, over) : Look.DEEP, Look.mix(Look.CARD, Look.accent(), 0.32f), on));
+			if (on > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(Look.accent(), on));
+			Look.face(g, who.id, getX() + 4, middle - 7, 14);
+			if (!active) Draw.rect(g, getX() + 4, middle - 7, 14, 14, Look.fade(Look.DEEP, 0.7f));
+			Type.STRONG.left(g, getMessage(), getX() + 23, middle, width - 28, active ? Look.TEXT : Look.FAINT);
 		}
 	}
 
@@ -166,13 +213,18 @@ final class ReplayScreen extends Screen {
 		private boolean dragging;
 		private double wanted;
 		private long sent;
+		private final Motion.Glide over = new Motion.Glide(0.12, 0);
 
 		Line(int x, int y, int width) {
 			super(x, y, width, 16, Component.literal("Time line"));
 		}
 
+		private double there(double mouse) {
+			return Math.clamp((mouse - getX() - 38) / (width - 76), 0, 1) * info().length;
+		}
+
 		private void to(double mouse) {
-			wanted = Math.clamp((mouse - getX() - 41) / (width - 82), 0, 1) * info().length;
+			wanted = there(mouse);
 			long now = System.currentTimeMillis();
 			if (now - sent < 150) return;
 			sent = now;
@@ -207,14 +259,13 @@ final class ReplayScreen extends Screen {
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
 			if (info() == null) return;
 			double at = dragging ? wanted : ReplayHud.now();
-			String left = ReplayHud.clock(at), end = ReplayHud.clock(info().length);
-			Look.text(g, left, getX(), getY() + 4, 38, Look.TEXT);
-			Look.text(g, end, getRight() - Look.font().width(end), getY() + 4, 38, Look.QUIET);
-			ReplayHud.line(g, getX() + 40, getY() + 4, width - 80, 8, at);
-			if (isHovered() && !dragging) {
-				double there = Math.clamp((g.mouseX() - getX() - 41.0) / (width - 82), 0, 1) * info().length;
-				setTooltip(MatchpointScreen.tooltip(ReplayHud.clock(there)));
-			}
+			boolean on = isHovered() || dragging;
+			float middle = getY() + 8, lit = over.to(on ? 1 : 0);
+			Type.STRONG.clock(g, ReplayHud.clock(at), getX(), middle + 3, Look.TEXT);
+			String end = ReplayHud.clock(info().length);
+			Type.BODY.right(g, end, getRight(), middle, 40, Look.QUIET);
+			ReplayHud.line(g, getX() + 38, middle, width - 76, 4 + 2 * lit, at, 1 + lit);
+			if (isHovered() && !dragging) Stage.tipNow(this, Type.SMALL.lines(ReplayHud.clock(there(g.mouseX())), 60));
 		}
 
 		@Override

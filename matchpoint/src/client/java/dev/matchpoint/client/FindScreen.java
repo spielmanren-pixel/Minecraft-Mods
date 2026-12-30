@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -24,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
  * Enter picks the map, so nobody has to remember where something lives. Ctrl+F in the panel opens it.
  */
 final class FindScreen extends Sheet {
-	private static final int ROW = 21;
+	private static final int ROW = 24;
 	private static String typed = "";
 	/** What was picked last, for when nothing is typed. */
 	private static final List<String> RECENT = new ArrayList<>();
@@ -41,6 +40,7 @@ final class FindScreen extends Sheet {
 	private List<Entry> found = List.of();
 	private int chosen, first, fit;
 	private Still.Words note;
+	private final Motion.Glide light = new Motion.Glide(0.1);
 
 	FindScreen(MatchpointScreen panel) {
 		super(panel, "Find anything");
@@ -49,14 +49,13 @@ final class FindScreen extends Sheet {
 
 	@Override
 	int most() {
-		return 400;
+		return 430;
 	}
 
 	@Override
-	void build() {
-		EditBox box = addRenderableWidget(new EditBox(font, left, top, room, 20, Component.literal("Search for")));
+	void fill() {
+		Field box = addRenderableWidget(new Field(left, top, room, 24, "Search for", "Maps, games, twists, settings, friends", Glyph.SEARCH));
 		box.setMaxLength(40);
-		box.setHint(Component.literal("Maps, games, twists, settings, friends...").withStyle(EditBox.SEARCH_HINT_STYLE));
 		box.setValue(typed);
 		box.setResponder(text -> {
 			typed = text;
@@ -65,10 +64,10 @@ final class FindScreen extends Sheet {
 		});
 		setInitialFocus(box);
 		rows.clear();
-		fit = Math.max(1, (tall - 24) / ROW);
-		for (int i = 0; i < fit; i++) rows.add(addRenderableWidget(new Row(left, top + 24 + i * ROW, room, i)));
-		note = addRenderableWidget(new Still.Words(left, y0 + high - BAR + 11, room - 90, 9, Component.empty(), Look.QUIET));
-		bar("Done", 0, 72, null, b -> onClose());
+		fit = Math.max(1, (tall - 30) / ROW);
+		for (int i = 0; i < fit; i++) rows.add(addRenderableWidget(new Row(left, top + 30 + i * ROW, room, i)));
+		note = addRenderableWidget(new Still.Words(left, y0 + high - BAR + 12, room - 90, 10, Component.empty(), Look.QUIET));
+		bar("Done", 0, 80, null, b -> onClose());
 		search();
 	}
 
@@ -77,7 +76,7 @@ final class FindScreen extends Sheet {
 	}
 
 	private void back(Runnable then) {
-		minecraft.gui.setScreen(panel);
+		back();
 		then.run();
 	}
 
@@ -144,13 +143,22 @@ final class FindScreen extends Sheet {
 		List<Entry> all = all();
 		if (typed.isBlank()) {
 			found = RECENT.stream().flatMap(key -> all.stream().filter(e -> e.key().equals(key)).limit(1)).toList();
-			note.setMessage(Component.literal(found.isEmpty() ? "Try volcano, pvp or tournament" : "Last searches"));
+			note.setMessage(Component.literal("Type anything, such as volcano, pvp or tournament"));
+			// Below what they looked for last, a few of everything there is.
+			List<Entry> ideas = new ArrayList<>(found);
+			for (String kind : List.of("Game", "Map", "Twist")) all.stream().filter(e -> e.kind().equals(kind) && e.value().isEmpty() && !ideas.contains(e)).skip(day(kind)).limit(3).forEach(ideas::add);
+			found = ideas;
 		} else {
 			found = all.stream().filter(e -> place(e) < 9).sorted(Comparator.comparingInt(FindScreen::place)).toList();
 			note.setMessage(Component.literal(found.isEmpty() ? "Nothing found" : found.size() + " found"));
 		}
 		chosen = Math.clamp(chosen, 0, Math.max(0, found.size() - 1));
 		show();
+	}
+
+	/** Other ideas every day. */
+	private static int day(String kind) {
+		return (int) (System.currentTimeMillis() / 86_400_000 * 5 % (kind.equals("Game") ? 20 : 12));
 	}
 
 	private static int place(Entry e) {
@@ -203,7 +211,7 @@ final class FindScreen extends Sheet {
 		private ItemStack icon;
 
 		Row(int x, int y, int width, int index) {
-			super(width, ROW - 1, Component.empty());
+			super(width, ROW - 2, Component.empty());
 			this.index = index;
 			setX(x);
 			setY(y);
@@ -226,13 +234,17 @@ final class FindScreen extends Sheet {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			if (entry == null) return;
-			boolean on = first + index == chosen;
-			Look.box(g, getX(), getY(), width, height, Look.mix(Look.CARD, Look.CARD_OVER, on ? 1 : over), on ? Look.ACCENT : Look.mix(Look.EDGE, Look.EDGE_OVER, over));
-			g.fakeItem(icon, getX() + 4, getY() + 2);
-			int kind = Look.font().width(entry.kind), value = Math.min(110, Look.font().width(entry.value)), right = getRight() - 7;
-			Look.text(g, entry.kind, right - kind, getY() + 6, kind + 2, Look.FAINT);
-			if (!entry.value.isEmpty()) Look.text(g, entry.value, right - kind - 8 - value, getY() + 6, value + 2, entry.value.equals("OFF") ? Look.QUIET : Look.GOOD);
-			Look.text(g, entry.name, getX() + 25, getY() + 6, right - kind - 14 - value - getX() - 25, Look.TEXT);
+			// The light behind the chosen one glides from row to row.
+			if (first + index == chosen) {
+				float at = light.to(getY());
+				Draw.round(g, getX(), at, width, height, 5, Look.mix(Look.CARD, Look.accent(), 0.24f));
+				Draw.round(g, getX(), at + height / 2f - 6, 2, 12, 1, Look.accent());
+			} else if (over > 0) Draw.round(g, getX(), getY(), width, height, 5, Look.fade(Look.CARD_OVER, over));
+			Look.item(g, icon, getX() + 7, getY() + 3, 1);
+			float middle = getY() + height / 2f, right = getRight() - 9, kind = Type.SMALL.width(entry.kind), value = Math.min(120, Type.STRONG.width(entry.value));
+			Type.SMALL.at(g, entry.kind, right - kind, middle + 3, Look.FAINT);
+			if (!entry.value.isEmpty()) Type.STRONG.left(g, entry.value, right - kind - 9 - value, middle, value + 2, entry.value.equals("OFF") ? Look.QUIET : Look.GOOD);
+			Type.STRONG.left(g, entry.name, getX() + 29, middle, right - kind - 18 - value - getX() - 29, Look.TEXT);
 		}
 	}
 }
