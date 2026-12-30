@@ -72,8 +72,12 @@ abstract class Play {
 
 	/** Up a wall, for whoever walks into it. Sneaking lets go. */
 	static void climb(ServerPlayer p) {
-		if (!p.horizontalCollision || p.isShiftKeyDown() || p.isPassenger() || p.getAbilities().flying || !p.getLastClientInput().forward()) return;
+		if (p.isShiftKeyDown() || p.isPassenger() || p.getAbilities().flying || !p.getLastClientInput().forward()) return;
 		Vec3 look = p.getLookAngle();
+		// Something as high as a step doesn't count, or stairs would throw everyone into the air.
+		double flat = Math.max(0.01, look.horizontalDistance());
+		var chest = p.getBoundingBox().move(look.x / flat * 0.14, 0, look.z / flat * 0.14).setMinY(p.getY() + 0.7);
+		if (p.level().noCollision(p, chest)) return;
 		push(p, look.x * 0.08, 0.24, look.z * 0.08);
 		p.resetFallDistance();
 	}

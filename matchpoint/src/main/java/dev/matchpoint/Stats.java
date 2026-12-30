@@ -270,7 +270,7 @@ public final class Stats {
 		new Badge("match", "Match winner", "gold_ingot", "Win % matches", l -> l.matches, 3, 25, 100),
 		new Badge("bets", "Crystal ball", "amethyst_shard", "Guess % winners right", l -> l.called, 3, 25, 150),
 		new Badge("goals", "Tries everything", "compass", "Play % different games", l -> l.goals.size(), 5, 18, 34),
-		new Badge("maps", "Traveler", "filled_map", "Play on % different maps", l -> l.maps.size(), 5, 12, 20),
+		new Badge("maps", "Traveler", "filled_map", "Play on % different maps", l -> l.maps.size(), 5, 14, 24),
 		new Badge("weapons", "Whatever works", "wooden_axe", "Kill with % different things", l -> l.weapons.size(), 5, 15, 40),
 		new Badge("time", "One more round", "jukebox", "Play for % hours", l -> l.seconds / 3600.0, 1, 10, 50));
 

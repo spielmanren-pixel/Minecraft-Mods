@@ -277,6 +277,39 @@ public final class Events {
 	}
 
 	static {
+		onMap(ArenaMap.CARNIVAL, "showtime", "Showtime", "Fireworks carry everyone into the air, three times.", e -> {
+			for (int i = 0; i < 3; i++) e.later(i * 50, () -> e.game.eachFighter((c, p) -> {
+				e.game.fireworks(p.level(), p.position(), 1);
+				Play.push(p, p.getDeltaMovement().x * 1.5, 1.15, p.getDeltaMovement().z * 1.5);
+				p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false));
+			}));
+		});
+		onMap(ArenaMap.WINTER_VILLAGE, "presents", "Presents!", "Everyone unwraps something.", e -> e.game.eachFighter((c, p) -> {
+			ItemStack item = e.game.itemRules.randomItem(e.game.random(), p.registryAccess());
+			if (item.isEmpty()) return;
+			Game.hand(p, item);
+			p.heal(6);
+			p.level().sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX(), p.getY() + 1, p.getZ(), 14, 0.5, 0.6, 0.5, 0);
+			e.game.flash(p, Component.literal("You unwrapped ").append(item.getHoverName()).withStyle(ChatFormatting.LIGHT_PURPLE));
+		}));
+		onMap(ArenaMap.HAUNTED_MANOR, "midnight", "Midnight", "Everyone disappears for 10 seconds.", e -> {
+			for (int i = 0; i < 4; i++) e.later(i * 18, () -> e.noise("block.bell.use", 0.5f));
+			e.game.eachFighter((c, p) -> {
+				p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 200, 0, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 90, 0, false, false));
+			});
+		});
+		onMap(ArenaMap.CANDY_ISLAND, "sugar", "Sugar rush", "Everyone runs fast and jumps high for 15 seconds.", e -> {
+			e.noise("entity.player.burp", 1.4f);
+			e.game.eachFighter((c, p) -> {
+				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 300, 2, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 300, 1, false, false));
+			});
+		});
+		ONLY.merge("presents", g -> g.settings.usesItems(), java.util.function.Predicate::and);
+	}
+
+	static {
 		// Without monsters in the world these would be over before anyone saw them.
 		for (String key : List.of("raid", "witches", "beasts")) ONLY.merge(key, g -> g.settings.difficulty != Settings.Difficulty.PEACEFUL, java.util.function.Predicate::and);
 	}

@@ -394,12 +394,13 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		context.takeScreenshot("maps");
 		String moon = dev.matchpoint.ArenaMap.MOON.label + ". " + dev.matchpoint.ArenaMap.MOON.description;
+		String most = dev.matchpoint.ArenaMap.BUILT.size() - 1 + " of " + dev.matchpoint.ArenaMap.BUILT.size() + " can come up. Allow all";
 		click(context, moon, InputConstants.MOUSE_BUTTON_RIGHT);
 		context.waitTicks(3);
-		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.MOON)) && Saving.settings().mapsIn().size() == 19 && shows(context, "19 of 20 can come up. Allow all"), "A right-click keeps a map out of votes and surprises");
+		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.MOON)) && Saving.settings().mapsIn().size() == dev.matchpoint.ArenaMap.BUILT.size() - 1 && shows(context, most), "A right-click keeps a map out of votes and surprises");
 		context.waitTicks(10);
 		context.takeScreenshot("maps-out");
-		click(context, "19 of 20 can come up. Allow all");
+		click(context, most);
 		context.waitTicks(3);
 		check(Saving.settings().mapsOut.isEmpty() && open(context, "MapScreen"), "And they can all come back at once");
 		click(context, moon);

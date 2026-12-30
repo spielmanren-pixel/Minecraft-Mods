@@ -227,10 +227,10 @@ public class PartyTest implements FabricClientGameTest {
 		List<String> reel = server.computeOnServer(s -> Peek.reel());
 		check(reel.size() == 2 && reel.getFirst().equals("Clip by Friend3: Friend3"), "The best moments begin with what people clipped: " + reel);
 		server.runOnServer(s -> s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "replay best"));
-		server.waitFor(s -> Peek.highlighting(), 200);
+		server.waitFor(s -> Peek.replaying(), 200);
 		context.waitTicks(80);
 		context.takeScreenshot("clip");
-		server.waitFor(s -> !Peek.highlighting(), 1200);
+		server.waitFor(s -> !Peek.replaying(), 1200);
 		context.waitTicks(20);
 	}
 

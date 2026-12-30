@@ -40,8 +40,10 @@ public final class Air {
 	private static String biome(ArenaMap map) {
 		return switch (map) {
 			case FROZEN_LAKE, SNOW_TOWER, ICE_TRACK -> "ice_spikes";
-			case STADIUM, COURT -> "flower_forest";
-			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE -> "cherry_grove";
+			case STADIUM, COURT, CARNIVAL -> "flower_forest";
+			case WINTER_VILLAGE -> "snowy_taiga";
+			case HAUNTED_MANOR -> "pale_garden";
+			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE, CANDY_ISLAND -> "cherry_grove";
 			case LAVA_BRIDGES -> "crimson_forest";
 			case JUNGLE -> "jungle";
 			case COLOSSEUM, MAZE, TOWN, CASTLE, PLOTS -> "flower_forest";
@@ -59,7 +61,8 @@ public final class Air {
 	/** What floats around in it. */
 	private static ParticleOptions dust(ArenaMap map) {
 		return switch (map) {
-			case FROZEN_LAKE, SNOW_TOWER, ICE_TRACK -> ParticleTypes.SNOWFLAKE;
+			case FROZEN_LAKE, SNOW_TOWER, ICE_TRACK, WINTER_VILLAGE -> ParticleTypes.SNOWFLAKE;
+			case HAUNTED_MANOR -> ParticleTypes.ASH;
 			case ANVIL_YARD, VOLCANO, LAVA_BRIDGES -> ParticleTypes.WHITE_ASH;
 			case MUSHROOMS -> ParticleTypes.MYCELIUM;
 			case JUNGLE, SWAMP -> ParticleTypes.FIREFLY;

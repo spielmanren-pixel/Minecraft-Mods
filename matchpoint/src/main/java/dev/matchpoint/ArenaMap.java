@@ -23,6 +23,10 @@ public enum ArenaMap implements Settings.Named {
 	ROOFTOPS("Rooftops", "Neon lights, trampolines and big gaps. Don't look down.", 0.75),
 	MOON("The Moon", "A moon base, a rocket and a crashed saucer. Every jump is huge.", 0.75),
 	GIANTS_ROOM("Giant's Room", "You're as small as a mouse. Climb the bed, the desk and the toys.", 0.75),
+	CARNIVAL("The Carnival", "A roller coaster you can run on, a big wheel and a circus tent.", 0.8),
+	WINTER_VILLAGE("Winter Village", "Snowy streets, an ice rink, a train and a giant tree full of lights.", 0.8),
+	HAUNTED_MANOR("Haunted Manor", "A big old house, a graveyard, and a secret way in.", 0.8),
+	CANDY_ISLAND("Candy Island", "A gingerbread castle, donuts to run through and bouncy jelly.", 0.78),
 	VOTE("Players vote", "Everyone votes between a few random maps.", 0),
 	RANDOM("Surprise me", "A random map every round.", 0),
 
@@ -46,7 +50,7 @@ public enum ArenaMap implements Settings.Named {
 	LOBBY("The lobby", "Where you wait between games.", 0.5);
 
 	/** The maps that get built in the sky. */
-	public static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE, DESERT, HARBOR, CASTLE, SWAMP, CRYSTAL_CAVERN, SUNKEN_CITY, ROOFTOPS, MOON, GIANTS_ROOM);
+	public static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, FROZEN_LAKE, SKY_ISLANDS, LAVA_BRIDGES, JUNGLE, MAZE, CANYON, TOWN, MUSHROOMS, VOLCANO, CHERRY_GROVE, DESERT, HARBOR, CASTLE, SWAMP, CRYSTAL_CAVERN, SUNKEN_CITY, ROOFTOPS, MOON, GIANTS_ROOM, CARNIVAL, WINTER_VILLAGE, HAUNTED_MANOR, CANDY_ISLAND);
 
 	/** What you can choose: everything but the places that belong to a goal. */
 	static ArenaMap[] choices() {
@@ -76,6 +80,10 @@ public enum ArenaMap implements Settings.Named {
 			case ROOFTOPS -> "Leaps and trampolines";
 			case MOON -> "Huge jumps";
 			case GIANTS_ROOM -> "Climb everything";
+			case CARNIVAL -> "Fight on the rides";
+			case WINTER_VILLAGE -> "Street to street";
+			case HAUNTED_MANOR -> "Room to room";
+			case CANDY_ISLAND -> "Bounce and climb";
 			default -> "";
 		};
 	}
@@ -85,7 +93,8 @@ public enum ArenaMap implements Settings.Named {
 		return switch (this) {
 			case MOON, COLOR_FLOOR, LASER_HALL -> 18000;
 			case GLASS_BRIDGE -> 14000;
-			case ANVIL_YARD -> 12300;
+			case ANVIL_YARD, CARNIVAL, WINTER_VILLAGE -> 12300;
+			case HAUNTED_MANOR -> 12600;
 			case ICE_TRACK, COURT -> 9000;
 			case ROOFTOPS, LAVA_BRIDGES -> 13000;
 			case SWAMP -> 12200;

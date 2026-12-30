@@ -145,7 +145,7 @@ final class MapScreen extends Screen {
 		scroll.visitWidgets(this::addRenderableWidget);
 		if (big) addRenderableWidget(new Preview(side, high - HEAD - BAR - 8)).setPosition(x0 + wide - side - 8, y0 + HEAD + 4);
 		int out = settings.get().mapsOut.size();
-		Flat back = addRenderableWidget(Flat.builder(Component.literal(out == 0 ? "All 20 can come up" : (ArenaMap.BUILT.size() - out) + " of " + ArenaMap.BUILT.size() + " can come up. Allow all"), b -> {
+		Flat back = addRenderableWidget(Flat.builder(Component.literal(out == 0 ? "All " + ArenaMap.BUILT.size() + " can come up" : (ArenaMap.BUILT.size() - out) + " of " + ArenaMap.BUILT.size() + " can come up. Allow all"), b -> {
 			settings.get().mapsOut.clear();
 			changed.run();
 			again();

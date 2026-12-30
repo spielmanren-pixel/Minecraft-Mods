@@ -27,6 +27,10 @@ final class Maps {
 			case "MUSHROOMS" -> new MushroomMap(s).draw();
 			case "SWAMP" -> new SwampMap(s).draw();
 			case "CRYSTAL_CAVERN" -> new CrystalMap(s).draw();
+			case "CARNIVAL" -> new CarnivalMap(s).draw();
+			case "WINTER_VILLAGE" -> new WinterMap(s).draw();
+			case "CANDY_ISLAND" -> new CandyMap(s).draw();
+			case "HAUNTED_MANOR" -> new ManorMap(s).draw();
 			default -> throw new IllegalArgumentException(map + " has nothing to build");
 		}
 		// Nothing in anyone's way where they start.

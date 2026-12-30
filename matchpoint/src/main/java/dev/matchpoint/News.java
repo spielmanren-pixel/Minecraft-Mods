@@ -18,11 +18,13 @@ final class News {
 	private static final List<Item> ITEMS = List.of(
 		new Item("armor_stand", "Bots", "Play alone, or fill up a game", true, (g, p) -> g.menus.hub.tab(p, 0)),
 		new Item("slime_block", "9 new games", "Soccer, laser tag, boat races and more", true, (g, p) -> g.menus.hub.tab(p, Mode.GROUPS.indexOf(Settings.Goal.Kind.SPORT))),
+		new Item("filled_map", "4 new maps", "A carnival, a haunted house and more", true, (g, p) -> g.menus.find(p, "map")),
 		new Item("ender_eye", "Spin for a game", "Luck picks one, in front of everyone", true, (g, p) -> g.menus.hub.tab(p, 0)),
 		new Item("leather_chestplate", "Wardrobe", "Looks, dances and titles you unlock", false, (g, p) -> g.wardrobe.open(p, Prefs.Pref.KILL)),
 		new Item("blaze_rod", "7 new heroes", "A pirate, a spider, a gambler...", true, (g, p) -> g.menus.find(p, "heroes")),
 		new Item("book", "14 new cards", "Some are even better together", true, (g, p) -> g.menus.find(p, "cards")),
-		new Item("firework_rocket", "12 new twists", "Climb walls, meteors, a hot potato...", true, (g, p) -> g.menus.hub.twists(p)));
+		new Item("firework_rocket", "12 new twists", "Climb walls, meteors, a hot potato...", true, (g, p) -> g.menus.hub.twists(p)),
+		new Item("clock", "Clip that!", "Keep a good moment for the replay", false, (g, p) -> g.menus.you.open(p)));
 
 	private News() {
 	}
