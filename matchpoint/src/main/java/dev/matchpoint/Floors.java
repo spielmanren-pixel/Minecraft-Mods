@@ -101,7 +101,7 @@ abstract class Floors extends Play {
 
 		@Override
 		String subtitle() {
-			return "Dig the snow out from under them";
+			return "Dig the snow away under them";
 		}
 
 		@Override
@@ -244,7 +244,7 @@ abstract class Floors extends Play {
 
 		@Override
 		String subtitle() {
-			return "Run to the color that's called";
+			return "Run to the right color";
 		}
 
 		@Override
@@ -308,7 +308,7 @@ abstract class Floors extends Play {
 			called = choices.get(game.random().nextInt(choices.size()));
 			goesAt = game.clock + ticks();
 			Component name = Component.literal(called.name() + "!").withStyle(called.chat(), ChatFormatting.BOLD);
-			game.title(name, Component.literal(round == 5 ? "From now on you can push" : "").withStyle(ChatFormatting.GRAY), Math.min(40, ticks()));
+			game.title(name, Component.literal(round == 5 ? "You can push each other now" : "").withStyle(ChatFormatting.GRAY), Math.min(40, ticks()));
 			game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1 + Math.min(round, 10) * 0.08f);
 			game.eachFighter((c, p) -> {
 				for (int i = 0; i < 9; i++) {

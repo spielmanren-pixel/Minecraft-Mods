@@ -84,8 +84,8 @@ final class Lens {
 
 	/** What a watcher looks at, and how. */
 	enum Kind {
-		FREE("Fly around", "Look around freely, the way you normally watch."), DIRECTOR("Director", "Always looks at the best part, and knows what's coming."),
-		FOLLOW("Follow", "Stays close behind one player."), EYES("Through their eyes", "See what one player saw.");
+		FREE("Fly around", "Look around freely."), DIRECTOR("Auto camera", "Always follows the action."),
+		FOLLOW("Follow", "Stays behind one player."), EYES("Through their eyes", "See what one player saw.");
 
 		final String label, about;
 

@@ -100,8 +100,8 @@ final class BedWars extends Play {
 
 	/** Waits on an island for the first enemy who comes close. */
 	enum Trap {
-		BLIND("Blindness trap", "Slow and blind for 8 seconds", "tripwire_hook"), COUNTER("Counter-offensive trap", "Speed and high jumps for your team", "feather"),
-		ALARM("Reveal trap", "Shows invisible enemies", "redstone_torch"), FATIGUE("Miner fatigue trap", "They hardly break anything for 10 seconds", "iron_pickaxe");
+		BLIND("Blindness trap", "They're slow and blind for 8 seconds", "tripwire_hook"), COUNTER("Counter-offensive trap", "Speed and high jumps for your team", "feather"),
+		ALARM("Reveal trap", "Shows invisible enemies", "redstone_torch"), FATIGUE("Miner fatigue trap", "They break blocks very slowly for 10 seconds", "iron_pickaxe");
 
 		final String label, about, icon;
 
@@ -486,7 +486,7 @@ final class BedWars extends Play {
 			Game.hand(p, new ItemStack(Coin.DIAMOND.item(), 8));
 			Game.hand(p, new ItemStack(Coin.EMERALD.item(), 4));
 		});
-		if (!game.contested) game.broadcast(Component.literal("You're alone, so this is practice. Break the other beds, try the shop, nothing ends until you say so.").withStyle(ChatFormatting.AQUA));
+		if (!game.contested) game.broadcast(Component.literal("You're alone, so this is practice. Try the shop and break the other beds.").withStyle(ChatFormatting.AQUA));
 		level.playSound(null, game.center, SoundEvents.ENDER_DRAGON_GROWL, net.minecraft.sounds.SoundSource.PLAYERS, 0.4f, 1.6f);
 	}
 
@@ -670,11 +670,11 @@ final class BedWars extends Play {
 					t.bed = false;
 					removeBed(t);
 				}
-				game.title(Component.literal("All beds are gone").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("Nobody comes back any more"), 60);
+				game.title(Component.literal("All beds are gone").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("Nobody respawns any more"), 60);
 				game.sound(SoundEvents.WITHER_DEATH, 1);
 			}
 			case DRAGONS -> {
-				game.title(Component.literal("Sudden death").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), Component.literal("Every team's dragon is hunting the others"), 60);
+				game.title(Component.literal("Sudden death").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), Component.literal("Dragons are hunting everyone"), 60);
 				game.sound(SoundEvents.ENDER_DRAGON_GROWL, 1);
 				for (Team t : teams) {
 					if (t.gone || standing(t) == 0 && game.contested) continue;
@@ -747,7 +747,7 @@ final class BedWars extends Play {
 		game.broadcast(Component.empty());
 		game.eachContestant((c, p) -> {
 			if (c.team == t.index) {
-				game.titleFor(p, Component.literal("BED DESTROYED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("You won't come back any more"), 60);
+				game.titleFor(p, Component.literal("BED DESTROYED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("You can't respawn any more"), 60);
 				Game.soundFor(p, SoundEvents.WITHER_DEATH, 1);
 			} else Game.soundFor(p, SoundEvents.ENDER_DRAGON_GROWL, 1);
 		});
@@ -822,7 +822,7 @@ final class BedWars extends Play {
 		game.eachContestant((c, p) -> {
 			int left = (c.backAt - game.clock + 19) / 20;
 			if (c.lives > 0 && c.backAt > 0 && left > 0 && every(20))
-				game.titleFor(p, Component.literal("YOU DIED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("You're back in ").withStyle(ChatFormatting.YELLOW).append(Component.literal(String.valueOf(Math.max(1, left))).withStyle(ChatFormatting.RED)).append(Component.literal(left == 1 ? " second" : " seconds").withStyle(ChatFormatting.YELLOW)), 25);
+				game.titleFor(p, Component.literal("YOU DIED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.literal("You respawn in ").withStyle(ChatFormatting.YELLOW).append(Component.literal(String.valueOf(Math.max(1, left))).withStyle(ChatFormatting.RED)).append(Component.literal(left == 1 ? " second" : " seconds").withStyle(ChatFormatting.YELLOW)), 25);
 		});
 	}
 
@@ -1015,7 +1015,7 @@ final class BedWars extends Play {
 	void onHurt(Contestant by, Contestant c, ServerPlayer attacker, ServerPlayer victim, float amount) {
 		if (victim.hasEffect(MobEffects.INVISIBILITY)) {
 			victim.removeEffect(MobEffects.INVISIBILITY);
-			game.flash(victim, Component.literal("You were hit, so everyone sees you again").withStyle(ChatFormatting.RED));
+			game.flash(victim, Component.literal("You got hit, so you're visible again").withStyle(ChatFormatting.RED));
 		}
 	}
 
@@ -1023,9 +1023,9 @@ final class BedWars extends Play {
 
 	/** Whether the map says no, and why. */
 	private String refuses(BlockPos pos) {
-		if (pos.getY() > game.center.getY() + settings().bedHeight) return "That's as high as you can build.";
+		if (pos.getY() > game.center.getY() + settings().bedHeight) return "You can't build any higher.";
 		double dx = pos.getX() - game.center.getX(), dz = pos.getZ() - game.center.getZ();
-		if (dx * dx + dz * dz > (double) plan.radius() * plan.radius() || pos.getY() < game.center.getY() - 20) return "That's too far out.";
+		if (dx * dx + dz * dz > (double) plan.radius() * plan.radius() || pos.getY() < game.center.getY() - 20) return "You can't build any further out.";
 		for (Zone z : zones) if (z.box.contains(Vec3.atCenterOf(pos))) return "You can't build so close to " + z.about + ".";
 		return null;
 	}
@@ -1169,7 +1169,7 @@ final class BedWars extends Play {
 			case "golem" -> helper(c, EntityTypes.IRON_GOLEM, p.position().add(look.x * 2, 0, look.z * 2), 240, "Dream defender");
 			case "milk" -> {
 				k.milkUntil = game.clock + 600;
-				p.sendSystemMessage(Component.literal("Traps don't see you for 30 seconds").withStyle(ChatFormatting.GREEN));
+				p.sendSystemMessage(Component.literal("Traps can't see you for 30 seconds").withStyle(ChatFormatting.GREEN));
 				noise(eye, "entity.generic.drink", 1, 1);
 			}
 			default -> {

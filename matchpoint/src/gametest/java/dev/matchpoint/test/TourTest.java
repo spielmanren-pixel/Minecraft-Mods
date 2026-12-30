@@ -53,13 +53,13 @@ public class TourTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			one.look();
 			check(one.hasMenu() && one.title().startsWith("1/3"), "Someone new gets to pick how their wins look");
-			check(!one.shows("That's me!"), "There's nothing to skip past before they tried one");
+			check(!one.shows("Done"), "There's nothing to skip past before they tried one");
 			one.click("Hearts");
-			check(Peek.pref(friend(s, "Friend1"), "WIN").equals("Hearts") && one.shows("That's me!"), "One click tries one, and it's theirs");
-			one.click("That's me!");
+			check(Peek.pref(friend(s, "Friend1"), "WIN").equals("Hearts") && one.shows("Done"), "One click tries one, and it's theirs");
+			one.click("Done");
 			check(one.title().startsWith("2/3"), "Then their kills");
 			one.click("Snow");
-			one.click("That's me!");
+			one.click("Done");
 			check(one.title().startsWith("3/3") && one.shows("Sumo"), "Then what they'd like to play");
 			one.click("Sumo");
 			check(friend(s, "Friend1").containerMenu == friend(s, "Friend1").inventoryMenu && Peek.pref(friend(s, "Friend1"), "KILL").equals("Snow"), "And that's it");
@@ -67,7 +67,7 @@ public class TourTest implements FabricClientGameTest {
 			check(one.chat.stream().anyMatch(m -> m.contains("You're all set")), "They hear the few things worth knowing");
 			check(!Peek.newcomer(friend(s, "Friend1")), "It never comes back");
 			one.visit("me");
-			one.click("What do you want to play");
+			one.click("Suggest a game");
 			one.click("Bed Wars");
 			check(Peek.wanted(Settings.Goal.SUMO).isEmpty() && Peek.wanted(Settings.Goal.BEDWARS).contains("Friend1"), "They can say something else any time");
 			friend(s, "Friend1").closeContainer();
@@ -80,10 +80,10 @@ public class TourTest implements FabricClientGameTest {
 		context.waitForScreen(MatchpointScreen.class);
 		context.waitTicks(10);
 		context.takeScreenshot("tour-1");
-		check(shows(context, "Being shown around") && Saving.tour() == 0, "The first time, the panel shows how it works");
+		check(shows(context, "The tutorial is on") && Saving.tour() == 0, "The first time, the panel shows how it works");
 		click(context, "Game Night...");
 		context.waitTicks(3);
-		check(shows(context, "Being shown around") && shows(context, "Game Night..."), "Only what's lit up can be clicked");
+		check(shows(context, "The tutorial is on") && shows(context, "Game Night..."), "Only what's lit up can be clicked");
 		click(context, "Last one standing");
 		context.waitTicks(10);
 		context.takeScreenshot("tour-2");
@@ -110,11 +110,11 @@ public class TourTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.KEY_K);
 		context.waitForScreen(MatchpointScreen.class);
 		context.waitTicks(5);
-		check(!shows(context, "Being shown around"), "Nobody is shown around twice");
+		check(!shows(context, "The tutorial is on"), "Nobody is shown around twice");
 		context.setScreen(() -> null);
 		server.runOnServer(s -> s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "mp tour"));
 		context.waitTicks(10);
-		check(shows(context, "Being shown around") && Saving.tour() == 0, "Unless they ask for it");
+		check(shows(context, "The tutorial is on") && Saving.tour() == 0, "Unless they ask for it");
 		Settings open = new Settings();
 		open.friendsMenu = true;
 		context.runOnClient(c -> Saving.use(open));

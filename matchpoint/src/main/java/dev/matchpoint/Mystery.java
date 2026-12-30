@@ -103,7 +103,7 @@ final class Mystery extends Play {
 				arm(p, "Detective's bow");
 			}
 			String role = murders ? "You're the murderer" : solves ? "You're the detective" : "You're innocent";
-			String how = murders ? "You get your knife in 10 seconds. Don't get caught" : solves ? "You have a bow. Find the murderer" : "Collect " + settings().goldForBow + " gold for a bow. Trust nobody";
+			String how = murders ? "You get a knife in 10 seconds. Don't get caught" : solves ? "You have a bow. Find the murderer" : "Collect " + settings().goldForBow + " gold for a bow. Trust nobody";
 			game.titleFor(p, Component.literal(role).withStyle(murders ? ChatFormatting.RED : solves ? ChatFormatting.AQUA : ChatFormatting.GREEN, ChatFormatting.BOLD), Component.literal(how).withStyle(ChatFormatting.GRAY), 100);
 			p.sendSystemMessage(Component.literal(role + ". ").withStyle(murders ? ChatFormatting.RED : solves ? ChatFormatting.AQUA : ChatFormatting.GREEN).append(Component.literal(how + ".").withStyle(ChatFormatting.GRAY)));
 		}
@@ -162,7 +162,7 @@ final class Mystery extends Play {
 		kill(victim, source);
 		if (wrong && attacker != null) {
 			guilty = by.id;
-			attacker.sendSystemMessage(Component.literal(c.name + " was innocent. That's on you.").withStyle(ChatFormatting.RED));
+			attacker.sendSystemMessage(Component.literal(c.name + " was innocent!").withStyle(ChatFormatting.RED));
 			kill(attacker, attacker.damageSources().generic());
 		}
 		return false;
@@ -201,7 +201,7 @@ final class Mystery extends Play {
 	@Override
 	void onKill(Contestant killer, Contestant victim) {
 		ServerPlayer p = game.player(killer);
-		if (p != null) game.flash(p, Component.literal(murderers.contains(killer.id) ? "Nobody saw that. Hopefully" : murderers.contains(victim.id) ? "You got the murderer!" : "They were innocent").withStyle(ChatFormatting.GOLD));
+		if (p != null) game.flash(p, Component.literal(murderers.contains(killer.id) ? "Hope nobody saw that" : murderers.contains(victim.id) ? "You got the murderer!" : "They were innocent").withStyle(ChatFormatting.GOLD));
 	}
 
 	@Override
@@ -231,8 +231,8 @@ final class Mystery extends Play {
 	Component deathText(Contestant c) {
 		long left = game.contestants.values().stream().filter(o -> o.lives > 0).count();
 		if (murderers.contains(c.id)) return Component.literal(c.name + " was " + (murderers.size() == 1 ? "the murderer!" : "a murderer!")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
-		if (c.id.equals(guilty)) return Component.literal(c.name + " shot someone innocent, and couldn't live with it").withStyle(ChatFormatting.YELLOW);
-		return Component.literal(c.name + " was found dead").withStyle(ChatFormatting.RED).append(Component.literal(c.id.equals(detective) ? "  They were the detective. Their bow is still lying there" : "  " + left + " left").withStyle(ChatFormatting.GRAY));
+		if (c.id.equals(guilty)) return Component.literal(c.name + " shot an innocent player and died too").withStyle(ChatFormatting.YELLOW);
+		return Component.literal(c.name + " was found dead").withStyle(ChatFormatting.RED).append(Component.literal(c.id.equals(detective) ? "  They were the detective. Pick up their bow!" : "  " + left + " left").withStyle(ChatFormatting.GRAY));
 	}
 
 	@Override
@@ -241,7 +241,7 @@ final class Mystery extends Play {
 		if (game.clock == CALM) game.eachFighter((c, p) -> {
 			if (!murderers.contains(c.id)) return;
 			put(p, 1, knife());
-			game.flash(p, Component.literal("You have your knife now. Holding it gives you away").withStyle(ChatFormatting.RED));
+			game.flash(p, Component.literal("You have your knife. Don't let anyone see it").withStyle(ChatFormatting.RED));
 			Game.soundFor(p, SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f);
 		});
 		gold.removeIf(item -> !item.isAlive());
@@ -285,7 +285,7 @@ final class Mystery extends Play {
 			}
 			collected.merge(c.id, cost, Integer::sum);
 			arm(p, "Your bow");
-			game.flash(p, Component.literal(armed ? "One more arrow" : "You have a bow with one arrow. Aim well").withStyle(ChatFormatting.GOLD));
+			game.flash(p, Component.literal(armed ? "One more arrow" : "You have a bow with 1 arrow. Aim well").withStyle(ChatFormatting.GOLD));
 			Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1.2f);
 		});
 		if (every(20)) game.eachFighter((c, p) -> {

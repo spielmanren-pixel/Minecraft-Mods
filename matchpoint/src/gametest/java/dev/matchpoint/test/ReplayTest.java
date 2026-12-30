@@ -218,19 +218,19 @@ public class ReplayTest implements FabricClientGameTest {
 		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_K);
 		context.waitTicks(5);
 		context.takeScreenshot("replay-controls");
-		check(shows(context, "Next knock-out") && shows(context, "Director") && shows(context, "Friend1"), "K opens the controls");
+		check(shows(context, "Next kill") && shows(context, "Auto camera") && shows(context, "Friend1"), "K opens the controls");
 		context.runOnClient(c -> c.gui.setScreen(null));
 		server.runOnServer(s -> {
 			Friend one = new Friend(s, "Friend1");
 			one.look();
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "watch");
 			one.look();
-			check(one.title().equals("Choose your camera") && one.shows("Director") && !one.shows("Pause") && !one.shows("Stop"), "Friends without the mod choose their own camera, and nothing else");
-			one.click("Director");
+			check(one.title().equals("Choose your camera") && one.shows("Auto camera") && !one.shows("Pause") && !one.shows("Stop"), "Friends without the mod choose their own camera, and nothing else");
+			one.click("Auto camera");
 			check(Peek.camera("Friend1").equals("DIRECTOR") && Peek.camera("Friend2").equals("FREE"), "Everyone has their own");
 			Peek.replay(friend(s, "Friend1"), "x");
 			Peek.openReplay(host(s));
-			check(Peek.pictures(host(s)).values().stream().anyMatch(p -> p.startsWith("Pause") || p.startsWith("Play")) && Peek.pictures(host(s)).values().stream().anyMatch(p -> p.contains("knock-out")), "The owner has the time line, also without the mod");
+			check(Peek.pictures(host(s)).values().stream().anyMatch(p -> p.startsWith("Pause") || p.startsWith("Play")) && Peek.pictures(host(s)).values().stream().anyMatch(p -> p.matches("(?s).*[0-9] kills?.*")), "The owner has the time line, also without the mod");
 		});
 		context.waitTicks(5);
 		context.takeScreenshot("replay-page");

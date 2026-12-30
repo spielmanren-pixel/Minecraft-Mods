@@ -213,11 +213,11 @@ public class StatsTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		context.takeScreenshot("stats-world");
 		check(shows(context, "Number 1: Someone"), "The best in the world are on the page");
-		click(context, "I'm on it: ON");
+		click(context, "Show me on it: ON");
 		server.waitFor(s -> last("/hide") != null && Peek.waiting() == 0, 200);
 		check(last("/hide").json().get("hidden").getAsBoolean(), "Anyone can take themselves off it");
 		context.waitTicks(10);
-		check(shows(context, "I'm on it: OFF"), "And the page shows it");
+		check(shows(context, "Show me on it: OFF"), "And the page shows it");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTicks(3);
 		server.runOnServer(s -> Peek.stats(friend(s, "Friend2"), "world"));
@@ -249,7 +249,7 @@ public class StatsTest implements FabricClientGameTest {
 		type(server, null, "mp leaderboard none");
 		check(server.computeOnServer(s -> Peek.leaderboard().isEmpty() && Peek.leaderboardNext().isEmpty()), "Without a leaderboard it stays that way in the next world");
 		server.runOnServer(s -> Peek.stats(friend(s, "Friend2"), "world"));
-		server.waitFor(s -> Peek.pictures(friend(s, "Friend2")).getOrDefault(22, "").startsWith("Turned off here"), 100);
+		server.waitFor(s -> Peek.pictures(friend(s, "Friend2")).getOrDefault(22, "").startsWith("Off"), 100);
 		check(true, "And the page says so");
 		server.runOnServer(s -> friend(s, "Friend2").closeContainer());
 		type(server, null, "mp leaderboard on");

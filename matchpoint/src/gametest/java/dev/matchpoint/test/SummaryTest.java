@@ -181,7 +181,7 @@ public class SummaryTest implements FabricClientGameTest {
 
 		fight(context, server);
 		context.waitTicks(80);
-		check(open(context, "SummaryScreen") && shows(context, "Every round") && shows(context, "Round after round") && shows(context, "Round 1: Last one standing, Player0"), "After the last round the whole match is summed up");
+		check(open(context, "SummaryScreen") && shows(context, "Every round") && shows(context, "Round by round") && shows(context, "Round 1: Last one standing, Player0"), "After the last round the whole match is summed up");
 		look(context, "match");
 		context.getInput().setCursorPos(300, 300);
 		context.getInput().scroll(-20);

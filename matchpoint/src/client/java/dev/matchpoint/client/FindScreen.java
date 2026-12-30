@@ -54,9 +54,9 @@ final class FindScreen extends Sheet {
 
 	@Override
 	void build() {
-		EditBox box = addRenderableWidget(new EditBox(font, left, top, room, 20, Component.literal("What to find")));
+		EditBox box = addRenderableWidget(new EditBox(font, left, top, room, 20, Component.literal("Search for")));
 		box.setMaxLength(40);
-		box.setHint(Component.literal("A map, a game, a twist, a setting, a friend...").withStyle(EditBox.SEARCH_HINT_STYLE));
+		box.setHint(Component.literal("Maps, games, twists, settings, friends...").withStyle(EditBox.SEARCH_HINT_STYLE));
 		box.setValue(typed);
 		box.setResponder(text -> {
 			typed = text;
@@ -133,9 +133,9 @@ final class FindScreen extends Sheet {
 		}
 		all.add(new Entry("Stats and leaderboards", "Page", "golden_helmet", "", "records level badges wins kills challenges", null, false, () -> back(() -> panel.openPage(MatchpointScreen.STATS))));
 		if (MatchpointClient.state.allowed) {
-			all.add(new Entry("Loadouts", "Page", "armor_stand", "", "kits gear make", "Put together what everyone fights with.", false, () -> minecraft.gui.setScreen(new LoadoutsScreen(panel))));
-			all.add(new Entry("My gear", "Page", "netherite_chestplate", "", "op items give", "Gear only you can get.", false, () -> minecraft.gui.setScreen(new GearScreen(panel))));
-			for (State.PlayerInfo p : MatchpointClient.state.players) all.add(new Entry(p.name, "Player", "player_head", "", "powers friend freeze heal prank", "Everything you can do for them, or to them.", false, () -> minecraft.gui.setScreen(new PowersScreen(panel, p.id))));
+			all.add(new Entry("Loadouts", "Page", "armor_stand", "", "kits gear make", "Make sets of items to fight with", false, () -> minecraft.gui.setScreen(new LoadoutsScreen(panel))));
+			all.add(new Entry("My gear", "Page", "netherite_chestplate", "", "op items give", "Gear only for you", false, () -> minecraft.gui.setScreen(new GearScreen(panel))));
+			for (State.PlayerInfo p : MatchpointClient.state.players) all.add(new Entry(p.name, "Player", "player_head", "", "powers friend freeze heal prank", "Your powers on them", false, () -> minecraft.gui.setScreen(new PowersScreen(panel, p.id))));
 		}
 		return all;
 	}
@@ -144,10 +144,10 @@ final class FindScreen extends Sheet {
 		List<Entry> all = all();
 		if (typed.isBlank()) {
 			found = RECENT.stream().flatMap(key -> all.stream().filter(e -> e.key().equals(key)).limit(1)).toList();
-			note.setMessage(Component.literal(found.isEmpty() ? "Try volcano, pvp or tournament" : "What you picked last"));
+			note.setMessage(Component.literal(found.isEmpty() ? "Try volcano, pvp or tournament" : "Last searches"));
 		} else {
 			found = all.stream().filter(e -> place(e) < 9).sorted(Comparator.comparingInt(FindScreen::place)).toList();
-			note.setMessage(Component.literal(found.isEmpty() ? "Nothing like that" : found.size() + " found. Arrows and Enter work too"));
+			note.setMessage(Component.literal(found.isEmpty() ? "Nothing found" : found.size() + " found"));
 		}
 		chosen = Math.clamp(chosen, 0, Math.max(0, found.size() - 1));
 		show();

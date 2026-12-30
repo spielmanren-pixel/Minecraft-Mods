@@ -171,8 +171,8 @@ public class HostTest implements FabricClientGameTest {
 			check(one.shows(on ? "Hit info: Off" : "Hit info: On"), "One click changes one");
 			one.click("Hit info");
 			one.click("Back");
-			one.click("Look something up");
-			check(one.title().equals("Matchpoint: Look something up") && one.says().contains("Friend2"), "The answers are right on the page");
+			one.click("More info");
+			check(one.title().equals("Matchpoint: More info") && one.says().contains("Friend2"), "The answers are right on the page");
 			check(p.containerMenu == page, "The mouse stays where it is from page to page");
 			one.click("Who's here");
 			check(one.chat.stream().anyMatch(m -> m.contains("players here")) && p.containerMenu == p.inventoryMenu, "A click puts one in chat");
@@ -232,7 +232,7 @@ public class HostTest implements FabricClientGameTest {
 			check(one.title().equals("Lava giants") && one.shows("Lives: 2") && one.shows("Map: Volcano Island") && one.says().contains("Giants"), "One click brings a preset back");
 			one.click("Lives: 2");
 			check(one.shows("Lives: 3") && Peek.presetNow(friend(s, "Friend1")).equals("Lava giants, changed"), "It says when it isn't the same any more");
-			one.click("Back to how it was saved");
+			one.click("Undo changes");
 			check(one.shows("Lives: 2") && Peek.presetNow(friend(s, "Friend1")).equals("Lava giants"), "And goes back");
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp mode sumo");
 			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.SUMO, "A game can be typed too");
@@ -272,7 +272,7 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Save", Map.of("healing", StringTag.valueOf("2"), "killItem", StringTag.valueOf("1")));
 			check(one.asks("killItems") && one.says().contains("Saved"), "And show up once they matter");
 			one.click("Save", Map.of("killItems", StringTag.valueOf("3 diamond, 1 nonsense")));
-			check(one.says().contains("an item I don't know"), "A typing mistake is explained");
+			check(one.says().contains("I don't know one of these items"), "A typing mistake is explained");
 			one.click("Rules", Map.of("killItems", StringTag.valueOf("3 diamond, bow")));
 			check(one.asks("fallDamage"), "Switching tabs keeps what was filled in, and opens the other tab");
 			one.visit("tab:" + winning);
@@ -695,16 +695,16 @@ public class HostTest implements FabricClientGameTest {
 		context.takeScreenshot("owner-players");
 		context.runOnClient(c -> Saving.openPlayer("Friend1"));
 		context.waitTicks(25);
-		check(shows(context, "Put in") && !shows(context, "Take out"), "A player's page only offers what makes sense now");
+		check(shows(context, "Add to round") && !shows(context, "Remove from round"), "A player's page only offers what makes sense now");
 		context.takeScreenshot("owner-powers");
 		// The page is long now, so all the way down to This round.
 		context.getInput().setCursorPos(420, 300);
 		context.getInput().scroll(-60);
 		context.waitTicks(3);
 		context.takeScreenshot("owner-powers-2");
-		click(context, "Put in");
+		click(context, "Add to round");
 		context.waitTicks(30);
-		check(shows(context, "Take out"), "The page follows along");
+		check(shows(context, "Remove from round"), "The page follows along");
 		context.runOnClient(c -> Saving.openEveryone());
 		context.waitTicks(10);
 		check(shows(context, "Bring all") && shows(context, "Heal all"), "Everyone at once has its own page");

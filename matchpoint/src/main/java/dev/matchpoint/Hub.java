@@ -27,7 +27,7 @@ final class Hub {
 	private final Map<UUID, Integer> turned = new HashMap<>();
 	/** Which of the four steps someone is at who's being shown around. */
 	private final Map<UUID, Integer> steps = new HashMap<>();
-	private static final List<String> STEPS = List.of("1/4  Pick what to play", "2/4  Change anything you like", "3/4  Keep it. Click the book", "4/4  Friends here? Press Go!");
+	private static final List<String> STEPS = List.of("1/4  Pick a game", "2/4  Change what you like", "3/4  Click the book to save it", "4/4  Friends here? Press Go!");
 	private static final String[] GROUP_ICONS = {"iron_sword", "red_bed", "slime_ball", "spyglass", "wither_skeleton_skull"};
 
 	Hub(Game game, Menus menus) {
@@ -123,11 +123,11 @@ final class Hub {
 			}
 			Mode surprise = Mode.of(Settings.Goal.RANDOM);
 			page.put(6, Chest.picture(surprise.icon(), Chest.text(surprise.label(), ChatFormatting.LIGHT_PURPLE), Chest.hint(surprise.line())), () -> choose(p, surprise));
-			page.put(7, Chest.picture("water_bucket", Chest.text("Start over", ChatFormatting.WHITE), lines(Chest.hint("Every setting, back to normal"), hint("Shift-click to do it"))), (right, shift) -> {
+			page.put(7, Chest.picture("water_bucket", Chest.text("Start over", ChatFormatting.WHITE), lines(Chest.hint("Resets all settings"), hint("Shift-click to do it"))), (right, shift) -> {
 				if (shift && may(p)) menus.replace(p, Mode.fresh(settings(p)));
 			});
-			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), Chest.hint("Party games in a row, with one winner"))), () -> menus.click(p, "night"));
-			if (menus.mayChange(p) && menus.mayStart(p)) page.put(9, Chest.picture("bell", Chest.text("Let everyone vote", ChatFormatting.LIGHT_PURPLE), Chest.hint("The winner starts by itself")), () -> {
+			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), Chest.hint("Party games in a row, one winner"))), () -> menus.click(p, "night"));
+			if (menus.mayChange(p) && menus.mayStart(p)) page.put(9, Chest.picture("bell", Chest.text("Let everyone vote", ChatFormatting.LIGHT_PURPLE), Chest.hint("The winner starts on its own")), () -> {
 				String problem = game.poll.start(p);
 				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
 			});
@@ -140,7 +140,7 @@ final class Hub {
 					page.put(PLACES[i], card(p, mode), () -> choose(p, mode));
 				}
 			}
-			page.put(35, Chest.picture("knowledge_book", Chest.text("How this works", ChatFormatting.AQUA), List.of(Chest.text("Shift-click: everything you can type", ChatFormatting.GRAY))), (right, shift) -> {
+			page.put(35, Chest.picture("knowledge_book", Chest.text("How this works", ChatFormatting.AQUA), List.of(Chest.text("Shift-click for all commands", ChatFormatting.GRAY))), (right, shift) -> {
 				if (!shift && menus.mayChange(p) && menus.mayStart(p)) {
 					around(p);
 					return;
@@ -159,7 +159,7 @@ final class Hub {
 			Presets.Preset preset = presets.get(at * each + i);
 			Settings now = settings(p);
 			boolean chosen = preset.id.equals(now.preset);
-			List<Component> about = lines(Chest.hint(preset.name.equals(preset.look().goal.label) ? null : preset.look().goal.label), chosen && game.presets.changed(now) ? Chest.text("Changed since", ChatFormatting.YELLOW) : List.of(), Chest.text("Shift-click to change it", ChatFormatting.DARK_GRAY));
+			List<Component> about = lines(Chest.hint(preset.name.equals(preset.look().goal.label) ? null : preset.look().goal.label), chosen && game.presets.changed(now) ? Chest.text("Changed", ChatFormatting.YELLOW) : List.of(), Chest.text("Shift-click to change it", ChatFormatting.DARK_GRAY));
 			page.put(PLACES[i], tabbed(Chest.picture(preset.picture(), Component.literal(preset.name).withStyle(chosen ? ChatFormatting.GREEN : ChatFormatting.GOLD, ChatFormatting.BOLD), about), chosen), (right, shift) -> {
 				if (!may(p)) return;
 				if (shift || right) {
@@ -170,11 +170,11 @@ final class Hub {
 				game(p);
 			});
 		}
-		if (at > 0) page.put(18, Chest.picture("arrow", Chest.text("Earlier ones", ChatFormatting.WHITE), List.of()), () -> turned.put(p.getUUID(), at - 1));
+		if (at > 0) page.put(18, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> turned.put(p.getUUID(), at - 1));
 		if (at < pages - 1) page.put(26, Chest.picture("arrow", Chest.text("More", ChatFormatting.WHITE), List.of()), () -> turned.put(p.getUUID(), at + 1));
 		if (menus.mayChange(p)) page.put(presets.isEmpty() ? 22 : PLACES[each], saving(p, false), () -> menus.namePreset(p, null));
 		String gone = game.mayControl(p) ? game.presets.gone() : "";
-		if (!gone.isEmpty()) page.put(27, Chest.picture("lead", Chest.text("Bring back " + gone, ChatFormatting.WHITE), List.of()), () -> menus.preset(p, "back", "", "", "", ""));
+		if (!gone.isEmpty()) page.put(27, Chest.picture("lead", Chest.text("Undo delete: " + gone, ChatFormatting.WHITE), List.of()), () -> menus.preset(p, "back", "", "", "", ""));
 	}
 
 	private ItemStack saving(ServerPlayer p, boolean shining) {
@@ -197,17 +197,17 @@ final class Hub {
 				game(p);
 			});
 			if (mine) {
-				page.put(20, Chest.picture("writable_book", Chest.text("Save over it", ChatFormatting.AQUA), Chest.hint("With what you've chosen now")), () -> menus.preset(p, "update", id, "", "", ""));
-				page.put(21, Chest.picture("name_tag", Chest.text("Another name", ChatFormatting.AQUA), List.of()), () -> menus.namePreset(p, preset));
-				page.put(22, Chest.picture("painting", Chest.text("Another picture", ChatFormatting.AQUA), List.of()), () -> pictures(p, id));
-				page.put(23, Chest.picture("arrow", Chest.text("Further to the front", ChatFormatting.AQUA), List.of(hint("Shift-click: all the way"))), (right, shift) -> menus.preset(p, shift ? "first" : "earlier", id, "", "", ""));
-				page.put(24, Chest.picture("spectral_arrow", Chest.text("Further to the back", ChatFormatting.AQUA), List.of()), () -> menus.preset(p, "later", id, "", "", ""));
-				page.put(25, Chest.picture("lava_bucket", Chest.text(sure ? "Really throw it away?" : "Throw it away", ChatFormatting.RED), sure ? List.of(hint("Click once more")) : List.of()), () -> {
+				page.put(20, Chest.picture("writable_book", Chest.text("Save changes", ChatFormatting.AQUA), Chest.hint("Replaces it with your settings now")), () -> menus.preset(p, "update", id, "", "", ""));
+				page.put(21, Chest.picture("name_tag", Chest.text("Rename", ChatFormatting.AQUA), List.of()), () -> menus.namePreset(p, preset));
+				page.put(22, Chest.picture("painting", Chest.text("Change picture", ChatFormatting.AQUA), List.of()), () -> pictures(p, id));
+				page.put(23, Chest.picture("arrow", Chest.text("Move left", ChatFormatting.AQUA), List.of(hint("Shift-click for first"))), (right, shift) -> menus.preset(p, shift ? "first" : "earlier", id, "", "", ""));
+				page.put(24, Chest.picture("spectral_arrow", Chest.text("Move right", ChatFormatting.AQUA), List.of()), () -> menus.preset(p, "later", id, "", "", ""));
+				page.put(25, Chest.picture("lava_bucket", Chest.text(sure ? "Really delete it?" : "Delete", ChatFormatting.RED), sure ? List.of(hint("Click once more")) : List.of()), () -> {
 					if (sure) menus.preset(p, "remove", id, "", "", "");
 					if (sure) open(p);
 					else one(p, id, true);
 				});
-			} else page.put(22, Chest.picture("paper", Chest.text("By " + preset.byName, ChatFormatting.WHITE), Chest.hint("Only they and the owner can change it")), (Chest.Click) null);
+			} else page.put(22, Chest.picture("paper", Chest.text("By " + preset.byName, ChatFormatting.WHITE), Chest.hint("Only they or the owner can change it")), (Chest.Click) null);
 			page.put(31, Chest.picture("clock", Chest.text("Number " + (game.presets.all().indexOf(preset) + 1) + " of " + game.presets.all().size(), ChatFormatting.WHITE), List.of(Chest.text(preset.played == 1 ? "Played once" : "Played " + preset.played + " times", ChatFormatting.GRAY))), (Chest.Click) null);
 			page.line(4, "light_blue");
 			page.put(49, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> open(p));
@@ -283,8 +283,8 @@ final class Hub {
 		if (start) {
 			int here = playing(s);
 			boolean few = here < now.least();
-			page.put(at--, tabbed(Chest.picture("lime_concrete", Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), lines(few ? hint("Better with " + now.least() + " or more") : List.of(), menus.asksFirst(p) ? Chest.hint("The owner has to agree first") : List.of())), step(p) == 4), () -> {
-					if (step(p) == 4) p.sendSystemMessage(Component.literal("That's all there is to it! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("/mp opens this again.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY))));
+			page.put(at--, tabbed(Chest.picture("lime_concrete", Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), lines(few ? hint("Better with " + now.least() + " or more") : List.of(), menus.asksFirst(p) ? Chest.hint("The owner has to say yes") : List.of())), step(p) == 4), () -> {
+					if (step(p) == 4) p.sendSystemMessage(Component.literal("You're all set! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("/mp opens this again.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GRAY))));
 					steps.remove(p.getUUID());
 					p.closeContainer();
 					menus.click(p, "start");
@@ -294,15 +294,15 @@ final class Hub {
 			if (game.phase().running() || game.isBetweenRounds()) page.put(at--, control("red_concrete", "Stop", null), () -> act(p, "stop"));
 			if (game.phase() == Phase.FIGHT) page.put(at--, control(game.isPaused() ? "lime_dye" : "gray_dye", game.isPaused() ? "Resume" : "Pause", null), () -> game.control(p, "pause"));
 			if (game.phase() == Phase.GATHER) page.put(at--, control("iron_sword", "Fight now", null), () -> act(p, "skip"));
-			if (game.phase() == Phase.LOBBY && game.canExtend()) page.put(at--, control("lime_dye", "Start now", "Whatever has the most people on it"), () -> act(p, "skip"));
+			if (game.phase() == Phase.LOBBY && game.canExtend()) page.put(at--, control("lime_dye", "Start now", "The game with the most players"), () -> act(p, "skip"));
 			if (game.canExtend()) page.put(at--, control("clock", game.phase() == Phase.LOBBY ? "More time" : "+1 minute", null), () -> game.control(p, "more"));
-			if (game.canReset()) page.put(at--, control("tnt", "Reset", "Puts the world back to before the game"), () -> act(p, "reset"));
+			if (game.canReset()) page.put(at--, control("tnt", "Reset", "Puts the world back"), () -> act(p, "reset"));
 		}
-		if (step(p) > 0) page.put(44, Chest.picture("feather", Chest.text("I'll find my way", ChatFormatting.GRAY), List.of()), () -> {
+		if (step(p) > 0) page.put(44, Chest.picture("feather", Chest.text("Skip", ChatFormatting.GRAY), List.of()), () -> {
 			steps.remove(p.getUUID());
 			open(p);
 		});
-		if (busy || game.replaying()) page.put(40, Chest.picture("lime_stained_glass_pane", Component.literal(game.replaying() ? "A replay is playing" : game.isBetweenRounds() ? "Between rounds" : game.isPaused() ? "Paused" : game.phase().label).withStyle(ChatFormatting.GREEN), live.isEmpty() ? List.of() : Chest.wrap(live.replace("  -  ", ", "), ChatFormatting.GRAY)), (Chest.Click) null);
+		if (busy || game.replaying()) page.put(40, Chest.picture("lime_stained_glass_pane", Component.literal(game.replaying() ? "A replay is on" : game.isBetweenRounds() ? "Between rounds" : game.isPaused() ? "Paused" : game.phase().label).withStyle(ChatFormatting.GREEN), live.isEmpty() ? List.of() : Chest.wrap(live.replace("  -  ", ", "), ChatFormatting.GRAY)), (Chest.Click) null);
 	}
 
 	private static ItemStack control(String icon, String name, String about) {
@@ -323,11 +323,11 @@ final class Hub {
 			Mode now = Mode.of(s.goal);
 			Presets.Preset preset = game.presets.of(s);
 			boolean changed = game.presets.changed(s);
-			List<Component> about = lines(preset == null ? List.of() : Chest.text(now.label() + (changed ? ", changed since" : ""), changed ? ChatFormatting.YELLOW : ChatFormatting.WHITE), Chest.hint(now.line()));
+			List<Component> about = lines(preset == null ? List.of() : Chest.text(now.label() + (changed ? ", changed" : ""), changed ? ChatFormatting.YELLOW : ChatFormatting.WHITE), Chest.hint(now.line()));
 			page.put(4, Chest.shining(Chest.picture(icon(s), Component.literal(name(s)).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), about)), (Chest.Click) null);
 			if (menus.mayChange(p)) {
 				if (preset != null && changed && game.presets.mine(p, preset, game.mayControl(p))) page.put(6, Chest.picture("lime_dye", Chest.text("Save the changes to " + preset.name, ChatFormatting.GREEN), List.of()), () -> menus.preset(p, "update", preset.id, "", "", ""));
-				if (preset != null && changed) page.put(7, Chest.picture("water_bucket", Chest.text("Back to how it was saved", ChatFormatting.WHITE), List.of()), () -> menus.usePreset(p, preset.id));
+				if (preset != null && changed) page.put(7, Chest.picture("water_bucket", Chest.text("Undo changes", ChatFormatting.WHITE), List.of()), () -> menus.usePreset(p, preset.id));
 				page.put(8, saving(p, step(p) == 3), () -> menus.namePreset(p, null));
 			}
 			List<Option> options = now.options(s);
@@ -412,7 +412,7 @@ final class Hub {
 
 	/** Says so when a map can't come up in votes and surprises. */
 	private List<Component> mix(ServerPlayer p, Object value) {
-		return value instanceof ArenaMap map && settings(p).mapsOut.contains(map) ? List.of(Chest.text("Kept out of votes and surprises", ChatFormatting.RED)) : List.of();
+		return value instanceof ArenaMap map && settings(p).mapsOut.contains(map) ? List.of(Chest.text("Won't come up in votes", ChatFormatting.RED)) : List.of();
 	}
 
 	/** Everything that has to do with a word, and a click does what it would do on its own page. */
@@ -447,9 +447,9 @@ final class Hub {
 			// The order never depends on what's chosen, so nothing moves away from under the mouse.
 			List<Hit> found = hits.stream().filter(hit -> hit.place < Finder.NO).sorted(java.util.Comparator.comparingInt(Hit::place)).limit(45).toList();
 			for (int i = 0; i < found.size(); i++) page.put(i, found.get(i).picture, found.get(i).click);
-			if (found.isEmpty()) page.put(22, Chest.picture("cobweb", Chest.text("Nothing like that", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
+			if (found.isEmpty()) page.put(22, Chest.picture("cobweb", Chest.text("Nothing found", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
 			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> open(p));
-			page.put(49, Chest.picture("spyglass", Chest.text("Another word", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
+			page.put(49, Chest.picture("spyglass", Chest.text("Search again", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
 		});
 	}
 
@@ -464,7 +464,7 @@ final class Hub {
 				page.put(i, tabbed(Chest.picture(Icons.twist(twist), Component.literal(twist.label).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA), Chest.hint(Hints.value(twist))), on),
 					() -> menus.change(p, c -> Twist.toggle(c.twists, twist)));
 			}
-			page.put(51, Chest.picture("ender_eye", Chest.text("Surprise me", ChatFormatting.LIGHT_PURPLE), Chest.hint("Three that go together")), () -> menus.change(p, Menus::randomTwists));
+			page.put(51, Chest.picture("ender_eye", Chest.text("Surprise me", ChatFormatting.LIGHT_PURPLE), Chest.hint("3 random twists")), () -> menus.change(p, Menus::randomTwists));
 			page.put(52, Chest.picture("water_bucket", Chest.text("All off", ChatFormatting.WHITE), List.of()), () -> menus.change(p, c -> c.twists.clear()));
 			page.put(53, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> game(p));
 		});

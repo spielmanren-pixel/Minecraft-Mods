@@ -45,7 +45,7 @@ final class EnchantScreen extends Sheet {
 
 	@Override
 	String about() {
-		return "Drag, scroll with the arrow keys, or right-click to type a level.";
+		return "Drag to set a level, or right-click to type it.";
 	}
 
 	private void keep() {
@@ -62,7 +62,7 @@ final class EnchantScreen extends Sheet {
 		int columns = Math.clamp(room / 124, 2, 4), each = (room - 4 * (columns - 1)) / columns;
 		EditBox name = addRenderableWidget(new EditBox(font, left, top, room - each - 4, 20, Component.literal("Its name")));
 		name.setMaxLength(40);
-		name.setHint(Component.literal("Give it a name of its own").withStyle(EditBox.SEARCH_HINT_STYLE));
+		name.setHint(Component.literal("Give it a name").withStyle(EditBox.SEARCH_HINT_STYLE));
 		name.setValue(stack.has(DataComponents.CUSTOM_NAME) ? stack.get(DataComponents.CUSTOM_NAME).getString() : "");
 		name.setResponder(text -> {
 			if (text.isBlank()) stack.remove(DataComponents.CUSTOM_NAME);
@@ -90,10 +90,10 @@ final class EnchantScreen extends Sheet {
 				rebuildWidgets();
 			}))));
 			slider.setPosition(left + i % columns * (each + 4), top + 24 + i / columns * (Cell.HEIGHT + 3));
-			slider.setTooltip(MatchpointScreen.tooltip("Normally up to " + what.value().getMaxLevel()));
+			slider.setTooltip(MatchpointScreen.tooltip("Normal limit: " + what.value().getMaxLevel()));
 		}
 		bar("Done", 0, 72, null, b -> onClose());
-		bar("All of them", 1, 72, "As high as they normally go", b -> {
+		bar("All of them", 1, 72, "Sets every enchantment to its normal limit", b -> {
 			for (Holder.Reference<Enchantment> what : all) if (what.unwrapKey().map(key -> !GearScreen.NEVER.contains(key)).orElse(true)) EnchantmentHelper.updateEnchantments(stack, now -> now.set(what, what.value().getMaxLevel()));
 			keep();
 			rebuildWidgets();

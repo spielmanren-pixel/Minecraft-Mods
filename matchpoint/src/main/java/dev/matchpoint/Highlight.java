@@ -75,7 +75,7 @@ final class Highlight extends Playback {
 		if (track == null) return null;
 		int kills = best.size();
 		String what = kills == 2 ? "Double kill" : kills == 3 ? "Triple kill" : kills > 3 ? kills + " in a row" : best.getFirst().how();
-		if (kills == 1 && what.isEmpty()) what = best.getLast().tick() >= round.end - 40 ? "The one that ended it" : "A clean hit";
+		if (kills == 1 && what.isEmpty()) what = best.getLast().tick() >= round.end - 40 ? "The winning kill" : "A kill";
 		int from = Math.max(Math.max(round.fightOrStart(), track.first), Math.max(best.getFirst().tick() - 55, best.getLast().tick() - 200));
 		int to = Math.min(round.end - 1, best.getLast().tick() + 26);
 		return to <= from ? null : new Clip(index, best.getFirst().by(), best, what, bestPoints, from, to);
@@ -269,7 +269,7 @@ final class Highlight extends Playback {
 		}
 		String title = (clips.size() == 1 ? "Play of the game: " : "Best moments: ") + rec.nameOf(clip().star) + ", " + clip().what.toLowerCase(Locale.ROOT);
 		for (ServerPlayer p : all) p.sendOverlayMessage(Component.literal(title).withStyle(ChatFormatting.GOLD)
-			.append(Component.literal(enough.contains(p.getUUID()) ? "   Skipping once half of you want to (" + enough.size() + " of " + all.size() + ")" : "   Sneak to skip").withStyle(ChatFormatting.GRAY)));
+			.append(Component.literal(enough.contains(p.getUUID()) ? "   Skips when half of you sneak (" + enough.size() + " of " + all.size() + ")" : "   Sneak to skip").withStyle(ChatFormatting.GRAY)));
 		return false;
 	}
 
@@ -281,7 +281,7 @@ final class Highlight extends Playback {
 		}
 		close();
 		if (!fresh) return;
-		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (game.mayControl(p) && started) p.sendSystemMessage(Component.literal("Want to keep that round? ").withStyle(ChatFormatting.GRAY)
+		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (game.mayControl(p) && started) p.sendSystemMessage(Component.literal("Want to save that round? ").withStyle(ChatFormatting.GRAY)
 			.append(Component.literal("[Save it]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand("/mp savelast")))));
 		game.highlightOver();
 	}

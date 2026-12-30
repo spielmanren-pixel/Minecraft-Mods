@@ -438,7 +438,7 @@ class Playback {
 				aim(view, lens, 1);
 				lens.give(p);
 			}
-			if (views.containsKey(p.getUUID())) p.sendOverlayMessage(Component.literal((view.kind() == Kind.DIRECTOR ? "The director chooses." : (view.kind() == Kind.EYES ? "Through the eyes of " : "Following ") + rec.nameOf(view.whom()) + ".") + " Sneak to fly again").withStyle(ChatFormatting.AQUA));
+			if (views.containsKey(p.getUUID())) p.sendOverlayMessage(Component.literal((view.kind() == Kind.DIRECTOR ? "The camera picks who to follow." : (view.kind() == Kind.EYES ? "Through the eyes of " : "Following ") + rec.nameOf(view.whom()) + ".") + " Sneak to fly again").withStyle(ChatFormatting.AQUA));
 		}
 		lenses.keySet().removeIf(v -> !views.containsValue(v));
 	}
@@ -459,7 +459,7 @@ class Playback {
 			UUID whom = e.getValue().whom();
 			if (whom != null && !cast.on(whom) && (e.getValue().kind() == Kind.EYES || cast.lastPlace(whom, cursor) == null)) {
 				view(p, new View(Kind.DIRECTOR, null));
-				p.sendOverlayMessage(Component.literal(rec.nameOf(whom) + " is out, so the director chooses. Sneak to fly again").withStyle(ChatFormatting.AQUA));
+				p.sendOverlayMessage(Component.literal(rec.nameOf(whom) + " is out, so the camera picks someone else. Sneak to fly").withStyle(ChatFormatting.AQUA));
 				continue;
 			}
 			Lens lens = lenses.get(e.getValue());

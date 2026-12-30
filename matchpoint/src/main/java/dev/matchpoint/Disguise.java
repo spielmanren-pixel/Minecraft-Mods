@@ -81,7 +81,7 @@ final class Disguise extends Play {
 
 	@Override
 	String subtitle() {
-		return "Hide in plain sight";
+		return "Look like a block";
 	}
 
 	private int head() {
@@ -104,7 +104,7 @@ final class Disguise extends Play {
 				p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, head(), 0, false, false));
 			}
 			game.titleFor(p, Component.literal(seeks ? "You're seeking" : "Hide!").withStyle(seeks ? ChatFormatting.RED : ChatFormatting.GREEN, ChatFormatting.BOLD),
-				Component.literal(seeks ? "Wait until they've hidden" : "Right-click any block to look like it").withStyle(ChatFormatting.GRAY), 80);
+				Component.literal(seeks ? "Wait until they're hidden" : "Right-click a block to turn into it").withStyle(ChatFormatting.GRAY), 80);
 		}
 		game.showBoard();
 	}
@@ -169,7 +169,7 @@ final class Disguise extends Play {
 		p.getCooldowns().addCooldown(held, 160);
 		int now = dares.merge(c.id, 1, Integer::sum);
 		noise(p);
-		game.flash(p, Component.literal("Dare " + now + ". Every dare counts at the end").withStyle(ChatFormatting.LIGHT_PURPLE));
+		game.flash(p, Component.literal("Dare " + now + ". Dares count at the end").withStyle(ChatFormatting.LIGHT_PURPLE));
 		return true;
 	}
 
@@ -315,7 +315,7 @@ final class Disguise extends Play {
 		if (game.clock < head) {
 			if (every(10)) game.eachFighter((c, p) -> {
 				int left = (head - game.clock + 19) / 20;
-				game.steady(p, c.camp == Camp.SEEKERS ? Component.literal("They're hiding. You can go in " + left).withStyle(ChatFormatting.YELLOW) : Component.literal("Right-click a block to look like it. " + left + "s left to hide").withStyle(ChatFormatting.GREEN));
+				game.steady(p, c.camp == Camp.SEEKERS ? Component.literal("They're hiding. You start in " + left).withStyle(ChatFormatting.YELLOW) : Component.literal("Right-click a block to turn into it. " + left + "s left to hide").withStyle(ChatFormatting.GREEN));
 			});
 			return;
 		}

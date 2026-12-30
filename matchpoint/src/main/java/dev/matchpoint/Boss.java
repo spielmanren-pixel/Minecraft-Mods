@@ -114,7 +114,7 @@ final class Boss extends Play {
 		dress();
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, boss.getX(), boss.getY() + 2, boss.getZ(), 1, 0, 0, 0, 0);
 		noise(boss.position(), "entity.wither.spawn", 3, 0.8f);
-		game.title(Component.literal(kind.name).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), Component.literal("Watch the ground: it shows where it will hit").withStyle(ChatFormatting.GRAY), 70);
+		game.title(Component.literal(kind.name).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), Component.literal("The ground shows where it will hit").withStyle(ChatFormatting.GRAY), 70);
 	}
 
 	private void dress() {
@@ -207,11 +207,11 @@ final class Boss extends Play {
 		aim = doing == Attack.SLAM || doing == Attack.ROAR || doing == Attack.CALL ? boss.position() : at.position();
 		doesAt = game.clock + (angry ? 22 : 30);
 		String says = switch (doing) {
-			case SLAM -> "It raises its fists. Jump or run!";
-			case LEAP -> "It's about to leap at " + at.getPlainTextName() + "!";
+			case SLAM -> "Fists up! Jump or run!";
+			case LEAP -> "It's going to jump on " + at.getPlainTextName() + "!";
 			case CALL -> "It calls for help!";
 			case HAIL -> "Look up!";
-			case ROAR -> "It takes a deep breath...";
+			case ROAR -> "It's taking a deep breath...";
 			case CHARGE -> "It's going to charge at " + at.getPlainTextName() + "!";
 		};
 		for (ServerPlayer p : targets) game.flash(p, Component.literal(says).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
@@ -237,7 +237,7 @@ final class Boss extends Play {
 				p.heal(6);
 			}
 			game.arenaLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, boss.getX(), boss.getY() + kind.size, boss.getZ(), 60, 1, 1, 1, 0.3);
-			game.broadcast(Component.literal("It staggers! Everyone gets a golden apple and some health back.").withStyle(ChatFormatting.GOLD));
+			game.broadcast(Component.literal("It's hurt! Everyone gets a golden apple and some health.").withStyle(ChatFormatting.GOLD));
 			game.sound(SoundEvents.PLAYER_LEVELUP, 1);
 		}
 		if (angry || least > 0.34f) return;

@@ -36,7 +36,7 @@ final class OneShot extends Play {
 	@Override
 	void equip(Contestant c, ServerPlayer p) {
 		empty(p);
-		put(p, 0, tool(Items.STONE_SWORD, "Backup plan", ChatFormatting.GRAY));
+		put(p, 0, tool(Items.STONE_SWORD, "Backup sword", ChatFormatting.GRAY));
 		put(p, 1, tool(Items.BOW, "Your one shot", ChatFormatting.GOLD));
 		put(p, 2, arrow());
 	}

@@ -67,20 +67,20 @@ final class Heroes {
 	}
 
 	enum Hero {
-		BLAZE("Blaze", ChatFormatting.GOLD, "Fire can't hurt you.", 6, "Fireball", "Blows up where it lands.", "Inferno", "A ring of fire around you burns everyone near for 5 seconds."),
-		FROST("Frost", ChatFormatting.AQUA, "You walk on through slowness and cold.", 12, "Ice wall", "A wall of ice in front of you, for 6 seconds.", "Deep freeze", "Everyone within 10 blocks can't move for 3 seconds."),
-		SHADOW("Shadow", ChatFormatting.DARK_PURPLE, "You run a bit faster.", 7, "Blink", "You jump 10 blocks the way you're looking.", "Vanish", "Nobody sees you for 7 seconds, not even your armor.", times(Attributes.MOVEMENT_SPEED, 0.08)),
-		TITAN("Titan", ChatFormatting.RED, "Four more hearts, but a bit slower.", 9, "Ground slam", "You leap up and crash down. Everyone near you flies off.", "Colossus", "You're a giant for 10 seconds.", plus(Attributes.MAX_HEALTH, 8), times(Attributes.MOVEMENT_SPEED, -0.06)),
-		MEDIC("Medic", ChatFormatting.GREEN, "You heal slowly, all the time.", 12, "Bandage", "Heals you and your team near you by 3 hearts.", "Sanctuary", "A circle that heals and protects your side for 8 seconds."),
-		STORM("Storm", ChatFormatting.YELLOW, "You jump a bit higher.", 7, "Lightning", "Strikes where you look.", "Thunderstorm", "Lightning keeps striking your enemies for 5 seconds.", times(Attributes.JUMP_STRENGTH, 0.15)),
-		RANGER("Ranger", ChatFormatting.DARK_GREEN, "You always have arrows.", 6, "Volley", "Five arrows at once.", "Arrow rain", "Arrows pour down where you look, and you see everyone through walls."),
-		ENGINEER("Engineer", ChatFormatting.GRAY, "You start every life with two golden hearts.", 16, "Turret", "It shoots at whoever comes near, for 12 seconds.", "Rocket barrage", "Eight rockets come down where you look."),
-		TRICKSTER("Trickster", ChatFormatting.LIGHT_PURPLE, "Falling never hurts you.", 10, "Switcheroo", "You trade places with whoever you look at.", "Decoys", "Six copies of you appear, and you slip away unseen.", times(Attributes.FALL_DAMAGE_MULTIPLIER, -1)),
-		GRAVITY("Gravity", ChatFormatting.BLUE, "You fall slower and jump further.", 9, "Pull", "Drags everyone within 12 blocks towards you.", "Black hole", "Sucks everyone in where you look, for 5 seconds.", times(Attributes.GRAVITY, -0.25)),
-		BERSERKER("Berserker", ChatFormatting.DARK_RED, "The less health you have, the harder you hit.", 7, "Charge", "You dash forward and hurt whoever is in your way.", "Rage", "Faster, stronger, and every hit heals you, for 8 seconds."),
-		BEASTMASTER("Beastmaster", ChatFormatting.WHITE, "Your hands hit harder than anyone's.", 16, "Wolves", "Two wolves hunt your nearest enemy for 15 seconds.", "Guardian", "An iron golem fights for you for 20 seconds.", plus(Attributes.ATTACK_DAMAGE, 1)),
-		BOMBER("Bomber", ChatFormatting.DARK_GRAY, "Explosions hardly push you.", 7, "Bomb", "Throw it. It goes off when it lands.", "Carpet", "A row of explosions in front of you.", plus(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, 0.7)),
-		ANGEL("Angel", ChatFormatting.WHITE, "You never fall hard. You float down.", 8, "Updraft", "Shoots you and your team near you up into the air.", "Wings", "You can fly for 6 seconds.");
+		BLAZE("Blaze", ChatFormatting.GOLD, "Fire can't hurt you.", 6, "Fireball", "Shoots a fireball.", "Inferno", "Burns everyone near you for 5 seconds."),
+		FROST("Frost", ChatFormatting.AQUA, "Cold and slowness don't work on you.", 12, "Ice wall", "Puts up a wall for 6 seconds.", "Deep freeze", "Freezes everyone near you for 3 seconds."),
+		SHADOW("Shadow", ChatFormatting.DARK_PURPLE, "You run faster.", 7, "Blink", "Jumps you 10 blocks forward.", "Vanish", "Makes you fully invisible for 7 seconds.", times(Attributes.MOVEMENT_SPEED, 0.08)),
+		TITAN("Titan", ChatFormatting.RED, "4 more hearts, but a bit slower.", 9, "Ground slam", "Leap up, crash down and throw everyone back.", "Colossus", "Makes you a giant for 10 seconds.", plus(Attributes.MAX_HEALTH, 8), times(Attributes.MOVEMENT_SPEED, -0.06)),
+		MEDIC("Medic", ChatFormatting.GREEN, "You keep healing slowly.", 12, "Bandage", "Heals you and teammates near you by 3 hearts.", "Sanctuary", "A circle that heals and protects your team for 8 seconds."),
+		STORM("Storm", ChatFormatting.YELLOW, "You jump higher.", 7, "Lightning", "Strikes where you're looking.", "Thunderstorm", "Lightning hits your enemies for 5 seconds.", times(Attributes.JUMP_STRENGTH, 0.15)),
+		RANGER("Ranger", ChatFormatting.DARK_GREEN, "You always have arrows.", 6, "Volley", "Shoots 5 arrows at once.", "Arrow rain", "Arrows rain where you're looking, and you see everyone through walls."),
+		ENGINEER("Engineer", ChatFormatting.GRAY, "You start every life with 2 golden hearts.", 16, "Turret", "Shoots enemies nearby for 12 seconds.", "Rocket barrage", "Drops 8 rockets where you're looking."),
+		TRICKSTER("Trickster", ChatFormatting.LIGHT_PURPLE, "Falling never hurts you.", 10, "Switcheroo", "Swaps you with the player you're looking at.", "Decoys", "Makes 6 copies of you while you turn invisible.", times(Attributes.FALL_DAMAGE_MULTIPLIER, -1)),
+		GRAVITY("Gravity", ChatFormatting.BLUE, "You fall slowly and jump further.", 9, "Pull", "Pulls everyone near you closer.", "Black hole", "Sucks everyone in for 5 seconds.", times(Attributes.GRAVITY, -0.25)),
+		BERSERKER("Berserker", ChatFormatting.DARK_RED, "The lower your health, the harder you hit.", 7, "Charge", "Dash forward and hurt anyone in the way.", "Rage", "Faster, stronger, and hits heal you for 8 seconds."),
+		BEASTMASTER("Beastmaster", ChatFormatting.WHITE, "You hit a bit harder.", 16, "Wolves", "2 wolves hunt the nearest enemy for 15 seconds.", "Guardian", "An iron golem fights for you for 20 seconds.", plus(Attributes.ATTACK_DAMAGE, 1)),
+		BOMBER("Bomber", ChatFormatting.DARK_GRAY, "Explosions hardly push you.", 7, "Bomb", "Throws a bomb that explodes when it lands.", "Carpet", "A line of explosions in front of you.", plus(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, 0.7)),
+		ANGEL("Angel", ChatFormatting.WHITE, "Falling never hurts you.", 8, "Updraft", "Throws you and teammates near you into the air.", "Wings", "You can fly for 6 seconds.");
 
 		final String label;
 		final ChatFormatting color;
@@ -213,27 +213,27 @@ final class Heroes {
 		Hero mine = heroes.get(p.getUUID());
 		List<ActionButton> actions = new ArrayList<>();
 		for (Hero hero : Hero.values()) actions.add(Menus.action(Component.literal(hero.label).withStyle(hero.color), hero.about(), Menus.BUTTON, "hero:" + hero.name()));
-		List<DialogBody> body = List.of(Menus.text("Your power is on the key that swaps hands, F if you never changed it. Sneak and press it for the big one, once it's full.", ChatFormatting.GRAY),
-			Menus.text(mine == null ? "Point at one to read what it does." : "You're " + mine.label + " until you choose. Point at one to read what it does.", ChatFormatting.WHITE));
-		Menus.show(p, "Who are you?", body, List.of(), actions, Menus.action("Surprise me", "Keeps whoever you are now.", "close"), false, 3);
+		List<DialogBody> body = List.of(Menus.text("Press F for your power. Fight to charge the big one, then press Sneak + F.", ChatFormatting.GRAY),
+			Menus.text(mine == null ? "Point at a hero to see what it does." : "You're " + mine.label + ". Point at a hero to see what it does.", ChatFormatting.WHITE));
+		Menus.show(p, "Pick your hero", body, List.of(), actions, Menus.action(mine == null ? "Random hero" : "Stay " + mine.label, null, "close"), false, 3);
 	}
 
 	/** For /mp hero and a click in the list. Gives back what went wrong, or null. */
 	String pick(ServerPlayer p, String name) {
-		if (game.settings.heroes == Settings.Heroes.OFF && game.phase().running()) return "This round is played without heroes.";
-		if (game.settings.heroes == Settings.Heroes.RANDOM && game.phase().running()) return "Heroes are handed out by chance this time.";
+		if (game.settings.heroes == Settings.Heroes.OFF && game.phase().running()) return "There are no heroes in this round.";
+		if (game.settings.heroes == Settings.Heroes.RANDOM && game.phase().running()) return "Heroes are random this time.";
 		if (name.isEmpty()) {
 			show(p);
 			return null;
 		}
 		String wanted = name.toLowerCase(java.util.Locale.ROOT);
 		Hero hero = Arrays.stream(Hero.values()).filter(h -> h.name().toLowerCase(java.util.Locale.ROOT).startsWith(wanted)).findFirst().orElse(null);
-		if (hero == null) return "There's no hero called " + name + ". Type /mp hero for the list.";
+		if (hero == null) return "There's no hero called " + name + ". Type /mp hero to see them all.";
 		boolean fighting = game.phase() == Phase.FIGHT && game.contestants.containsKey(p.getUUID()) && p.isAlive() && !p.isSpectator();
 		picked.add(p.getUUID());
 		if (fighting) {
 			next.put(p.getUUID(), hero);
-			p.sendSystemMessage(Component.literal("You're ").append(Component.literal(hero.label).withStyle(hero.color)).append(" the next time you come back.").withStyle(ChatFormatting.GRAY));
+			p.sendSystemMessage(Component.literal("You're ").append(Component.literal(hero.label).withStyle(hero.color)).append(" after you respawn.").withStyle(ChatFormatting.GRAY));
 		} else {
 			heroes.put(p.getUUID(), hero);
 			introduce(p);
@@ -255,7 +255,7 @@ final class Heroes {
 	private void introduce(ServerPlayer p) {
 		Hero hero = heroes.get(p.getUUID());
 		if (hero == null) return;
-		MutableComponent line = Component.literal("You're ").withStyle(ChatFormatting.GRAY).append(named(hero)).append(Component.literal(". Swap hands (F): " + hero.power + ". Sneak and F: " + hero.big + ", once it's full.").withStyle(ChatFormatting.GRAY));
+		MutableComponent line = Component.literal("You're ").withStyle(ChatFormatting.GRAY).append(named(hero)).append(Component.literal(". F: " + hero.power + ". Sneak + F: " + hero.big + ", when it's charged").withStyle(ChatFormatting.GRAY));
 		if (game.settings.heroes == Settings.Heroes.CHOOSE) line.append(Component.literal(" [Change]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp hero"))));
 		p.sendSystemMessage(line);
 	}
@@ -336,7 +336,7 @@ final class Heroes {
 		charge.told = true;
 		ServerPlayer p = game.player(c);
 		if (p == null) return;
-		game.titleFor(p, Component.empty(), Component.literal(of(c.id).big + " is ready! Sneak and swap hands").withStyle(of(c.id).color), 40);
+		game.titleFor(p, Component.empty(), Component.literal(of(c.id).big + " is ready! Press Sneak + F").withStyle(of(c.id).color), 40);
 		Game.soundFor(p, SoundEvents.TOTEM_USE, 1.6f);
 	}
 
@@ -384,7 +384,7 @@ final class Heroes {
 		if (game.handsTied(p)) return true;
 		if (p.isShiftKeyDown()) {
 			if (charge.full < FULL) {
-				game.flash(p, Component.literal(hero.big + " is at " + (int) charge.full + "%. Fighting fills it up").withStyle(ChatFormatting.GRAY));
+				game.flash(p, Component.literal(hero.big + " is at " + (int) charge.full + "%. Fight to charge it").withStyle(ChatFormatting.GRAY));
 				return true;
 			}
 			if (!cast(() -> big(hero, c, p))) return true;
@@ -501,7 +501,7 @@ final class Heroes {
 				Vec3 to = aim(p, 10);
 				Vec3 at = to.subtract(look.scale(0.6));
 				Flair.send(level, ParticleTypes.WITCH, p.position().add(0, 1, 0), 30, 0.3, 0.6, 0.1);
-				if (!level.getBlockState(BlockPos.containing(at)).getCollisionShape(level, BlockPos.containing(at)).isEmpty()) return miss(p, "There's no room there");
+				if (!level.getBlockState(BlockPos.containing(at)).getCollisionShape(level, BlockPos.containing(at)).isEmpty()) return miss(p, "There's no room");
 				if (!level.getBlockState(BlockPos.containing(at).above()).getCollisionShape(level, BlockPos.containing(at).above()).isEmpty()) at = at.add(0, -1, 0);
 				game.moveTo(p, at, p.getYRot());
 				p.resetFallDistance();
@@ -555,11 +555,11 @@ final class Heroes {
 			}
 			case TRICKSTER -> {
 				LivingEntity e = looksAt(c, p, 30);
-				if (e == null) return miss(p, "Look at someone first");
+				if (e == null) return miss(p, "Look at a player first");
 				Vec3 there = e.position(), here = p.position();
 				if (e instanceof ServerPlayer o) {
 					game.moveTo(o, here, o.getYRot());
-					game.flash(o, Component.literal(c.name + " traded places with you!").withStyle(ChatFormatting.LIGHT_PURPLE));
+					game.flash(o, Component.literal(c.name + " swapped places with you!").withStyle(ChatFormatting.LIGHT_PURPLE));
 				} else e.snapTo(here);
 				game.moveTo(p, there, p.getYRot());
 				p.resetFallDistance();
@@ -648,7 +648,7 @@ final class Heroes {
 			});
 			case FROST -> {
 				List<LivingEntity> all = foes(c, p.position(), 10);
-				if (all.isEmpty()) return miss(p, "Nobody is close enough to freeze");
+				if (all.isEmpty()) return miss(p, "Nobody is close enough");
 				for (LivingEntity e : all) {
 					if (e instanceof ServerPlayer o) game.events.hold(o, 60);
 					else e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 6));

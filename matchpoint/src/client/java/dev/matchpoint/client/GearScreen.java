@@ -63,7 +63,7 @@ final class GearScreen extends KitScreen {
 
 	@Override
 	String about() {
-		return "Only for you. Click an item to add it, then take all of it whenever you like.";
+		return "Only for you. Click items to add them.";
 	}
 
 	@Override
@@ -82,7 +82,7 @@ final class GearScreen extends KitScreen {
 		}))));
 		slider.setPosition(left, y);
 		slider.setTooltip(MatchpointScreen.tooltip("Normal enchanting stops at 5"));
-		put("Enchant all", "Every good enchantment, at this level", left + LoadoutView.WIDTH - all, y + 4, all, () -> fill(view.items().stream().map(this::enchanted).toList(), null));
+		put("Enchant all", "Adds every good enchantment", left + LoadoutView.WIDTH - all, y + 4, all, () -> fill(view.items().stream().map(this::enchanted).toList(), null));
 	}
 
 	@Override

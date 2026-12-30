@@ -27,8 +27,8 @@ final class BetPage {
 			return;
 		}
 		int left = game.betSeconds();
-		page.put(4, Chest.picture(open ? "clock" : "barrier", Chest.text(!open ? "No more bets" : left < 0 ? "Bets are open" : left + (left == 1 ? " second left" : " seconds left"), !open ? ChatFormatting.RED : left >= 0 && left <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW),
-			Chest.hint(open ? "Someone unlikely is worth more" : null)), (Runnable) null);
+		page.put(4, Chest.picture(open ? "clock" : "barrier", Chest.text(!open ? "Bets are closed" : left < 0 ? "Bets are open" : left + (left == 1 ? " second left" : " seconds left"), !open ? ChatFormatting.RED : left >= 0 && left <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW),
+			Chest.hint(open ? "Riskier bets give more points" : null)), (Runnable) null);
 		UUID mine = game.betOf(p.getUUID());
 		List<Contestant> all = new ArrayList<>(game.contestants.values());
 		all.sort(Comparator.comparingInt((Contestant c) -> -game.chance(c)));

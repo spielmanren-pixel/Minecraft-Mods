@@ -32,9 +32,9 @@ public class Settings {
 	}
 
 	public enum Summary implements Named {
-		OPEN("Opens by itself", "Everyone sees it once the round is over and the best moment has been shown. It closes by itself too."),
-		CHAT("A button in chat", "It's one click away, and never in the way."),
-		OFF("Off", "There is none.");
+		OPEN("Opens by itself", "Shows up after the round's best moment."),
+		CHAT("A button in chat", "One click in chat."),
+		OFF("Off", null);
 
 		public final String label, help;
 
@@ -55,12 +55,12 @@ public class Settings {
 	}
 
 	public enum GatherMode implements Named {
-		TIMER("Timer", "Everyone grabs as much as they can before time runs out."),
-		ITEM_LIMIT("Item limit", "Everyone picks a set number of items. Starts once everyone is ready."),
-		LOADOUT("Loadouts", "No gathering. Everyone gets a loadout you made on the Items page."),
-		KIT("Copy my kit", "No gathering. Everyone gets a copy of what you're carrying right now. Playing again uses the same kit, so reset first to change it."),
-		RANDOM("Random loot", "No gathering. Completely random: every allowed item is just as likely."),
-		NOTHING("Only starter gear", "No gathering. Everyone fights with the starter gear, so you're in the fight right away.");
+		TIMER("Timer", "Grab all you can before time runs out."),
+		ITEM_LIMIT("Item limit", "Pick a set number of items. It starts when everyone's ready."),
+		LOADOUT("Loadouts", "Everyone gets a loadout you made."),
+		KIT("Copy my kit", "Everyone gets a copy of what you're carrying now."),
+		RANDOM("Random loot", "Everyone gets random items."),
+		NOTHING("Only starter gear", "Everyone fights with just the starter gear.");
 
 		public final String label;
 		public final String help;
@@ -88,34 +88,34 @@ public class Settings {
 
 	/** How a round is won. */
 	public enum Goal implements Named {
-		LAST_STANDING(Kind.FIGHTS, "Last one standing", "Run out of lives and you're out. The last player or team left wins.", Rule.LIVES),
-		MOST_KILLS(Kind.FIGHTS, "Most kills", "You keep coming back. Most kills when time runs out wins, or be first to a number of kills.", Rule.ENDLESS),
-		ONE_SHOT(Kind.FIGHTS, "One in the chamber", "You get one arrow, and it always kills. A kill gives you another. Miss, and all you have left is a sword. First to enough kills wins.", Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
-		ARMS_RACE(Kind.FIGHTS, "Arms race", "Everyone starts with the same weapon. Each kill gives you the next, worse one. Get a kill with the last one to win.", Rule.ENDLESS, Rule.NO_ITEMS),
-		JUGGERNAUT(Kind.FIGHTS, "Juggernaut", "One player is huge, strong and always outlined. Kill them to take over. Be the juggernaut for long enough to win.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
-		ASSASSINS(Kind.FIGHTS, "Assassins", "Everyone gets a secret target. Only killing your target counts, and then you get a new one.", Rule.ENDLESS, Rule.COUNTED),
-		HILL(Kind.TAKE, "King of the hill", "You keep coming back. Hold the ring, alone or with your team, for long enough.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
-		ZONES(Kind.TAKE, "Three zones", "Stand in a zone to make it yours. Every zone you own keeps scoring, also while you're somewhere else. First to enough points wins.", Rule.ENDLESS, Rule.COUNTED),
-		FLAG(Kind.TAKE, "Capture the flag", "Teams. Walk into the other team's flag to grab it, then run it back to your own base.", Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS),
-		KINGS(Kind.TAKE, "Protect the king", "Teams. Everyone keeps coming back for as long as their king lives. Kill the other king, then finish the team.", Rule.TEAMS),
-		BEDWARS(Kind.TAKE, "Bed Wars", "Your team has an island, a forge and a bed. You keep coming back while the bed stands. Buy gear at the shop, cross the void, and break everyone else's bed.", ArenaMap.BED_ISLANDS, 0, Rule.TEAMS, Rule.NO_ITEMS),
-		GEMS(Kind.TAKE, "Emerald rush", "Emeralds keep appearing. Carry enough of them to win. Die and you drop them all.", Rule.ENDLESS, Rule.COUNTED),
-		HOT_POTATO(Kind.PARTY, "Hot potato", "Hit someone to pass on the potato. Whoever holds it when time runs out explodes. Last one left wins.", Rule.NO_ITEMS),
-		SMASH(Kind.PARTY, "Knock-off", "Nobody loses hearts. Every hit you take makes the next one throw you further, until someone sends you off the edge.", ArenaMap.STAGE, 0, Rule.LIVES, Rule.NO_ITEMS),
-		SUMO(Kind.PARTY, "Sumo", "Push everyone off the ring. It keeps getting smaller. Last one on it wins.", ArenaMap.RING, 0, Rule.LIVES, Rule.NO_ITEMS),
-		SPLEEF(Kind.PARTY, "Spleef", "Dig the snow out from under each other. Fall through the last floor and you're out.", ArenaMap.SNOW_TOWER, 0, Rule.NO_ITEMS),
-		CRUMBLE(Kind.PARTY, "Crumbling floor", "The floor falls away behind you, so never stop running. Drop off the last floor and you're out.", ArenaMap.SAND_TOWER, 0, Rule.NO_ITEMS),
-		COLORS(Kind.PARTY, "Color call", "A color is called. Get onto it before the rest of the floor vanishes. It gets faster every time.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
-		PAINT(Kind.PARTY, "Paint war", "Every block you walk on turns your color. Whoever has painted most of the floor when time runs out wins.", ArenaMap.WHITE_HALL, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
-		RISING(Kind.PARTY, "Rising lava", "The lava keeps rising. Climb, build and knock others in. The last one out of it wins."),
-		BUILD(Kind.PARTY, "Build battle", "Everyone builds the same thing on a plot of their own. Then you visit them all together and give stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
-		INFECTION(Kind.SECRETS, "Infection", "Someone starts infected. Whoever dies joins them. Survive until time runs out, or be the last to turn.", null, 5, Rule.ENDLESS, Rule.SIDES),
-		FREEZE(Kind.SECRETS, "Freeze tag", "Taggers freeze whoever they hit. Stand next to a frozen friend to thaw them. Freeze everyone, or hold out until time runs out.", null, 4, Rule.ENDLESS, Rule.SIDES, Rule.NO_ITEMS),
-		DISGUISE(Kind.SECRETS, "Prop hunt", "Hiders turn into blocks and seekers have to find them. Whoever is found starts seeking too.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
-		MYSTERY(Kind.SECRETS, "Murder mystery", "One of you is the murderer and only they know it. Collect gold for a bow and work out who. Shoot the wrong one and you're out too.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
-		SIEGE(Kind.TOGETHER, "Monster siege", "Everyone together against waves of monsters. Survive them all to win. Also good on your own.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
-		BOSS(Kind.TOGETHER, "Boss battle", "All of you against one giant boss that slams, charges and calls for help. It gets angrier the less health it has.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
-		RANDOM(Kind.ANY, "Surprise me", "A different goal every round.", null, 5, Rule.LIVES);
+		LAST_STANDING(Kind.FIGHTS, "Last one standing", "Be the last player or team alive.", Rule.LIVES),
+		MOST_KILLS(Kind.FIGHTS, "Most kills", "Get the most kills before time runs out. You always respawn.", Rule.ENDLESS),
+		ONE_SHOT(Kind.FIGHTS, "One in the chamber", "Your one arrow kills with a single hit. Every kill gives you a new one.", Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		ARMS_RACE(Kind.FIGHTS, "Arms race", "Every kill gives you the next, worse weapon. Get a kill with the last one to win.", Rule.ENDLESS, Rule.NO_ITEMS),
+		JUGGERNAUT(Kind.FIGHTS, "Juggernaut", "One player is huge and strong. Kill them to become the juggernaut, and stay it long enough to win.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
+		ASSASSINS(Kind.FIGHTS, "Assassins", "You have a secret target. Only that kill counts. Then you get a new one.", Rule.ENDLESS, Rule.COUNTED),
+		HILL(Kind.TAKE, "King of the hill", "Stand in the ring longer than anyone else. You always respawn.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
+		ZONES(Kind.TAKE, "Three zones", "Stand in a zone to take it. Every zone you own keeps earning points.", Rule.ENDLESS, Rule.COUNTED),
+		FLAG(Kind.TAKE, "Capture the flag", "Grab the other team's flag and run it back to your base.", Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS),
+		KINGS(Kind.TAKE, "Protect the king", "You respawn as long as your king is alive. Kill the other king, then finish the team.", Rule.TEAMS),
+		BEDWARS(Kind.TAKE, "Bed Wars", "You respawn as long as your bed stands. Buy gear, cross the void and break every other bed.", ArenaMap.BED_ISLANDS, 0, Rule.TEAMS, Rule.NO_ITEMS),
+		GEMS(Kind.TAKE, "Emerald rush", "Collect enough emeralds to win. If you die, you drop them all.", Rule.ENDLESS, Rule.COUNTED),
+		HOT_POTATO(Kind.PARTY, "Hot potato", "Hit someone to pass on the potato before it explodes. Last one left wins.", Rule.NO_ITEMS),
+		SMASH(Kind.PARTY, "Knock-off", "Knock everyone off the edge. The more hits you take, the further you fly.", ArenaMap.STAGE, 0, Rule.LIVES, Rule.NO_ITEMS),
+		SUMO(Kind.PARTY, "Sumo", "Push everyone off the ring. It keeps shrinking.", ArenaMap.RING, 0, Rule.LIVES, Rule.NO_ITEMS),
+		SPLEEF(Kind.PARTY, "Spleef", "Dig the snow away under the others. Fall through the last floor and you're out.", ArenaMap.SNOW_TOWER, 0, Rule.NO_ITEMS),
+		CRUMBLE(Kind.PARTY, "Crumbling floor", "The floor falls away under your feet, so keep running.", ArenaMap.SAND_TOWER, 0, Rule.NO_ITEMS),
+		COLORS(Kind.PARTY, "Color call", "Get to the right color before the rest of the floor vanishes. It gets faster.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
+		PAINT(Kind.PARTY, "Paint war", "Every block you walk on turns your color. Paint the most to win.", ArenaMap.WHITE_HALL, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		RISING(Kind.PARTY, "Rising lava", "The lava keeps rising. Climb, build and knock the others in."),
+		BUILD(Kind.PARTY, "Build battle", "Everyone builds the same thing. Then you visit every plot and give stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		INFECTION(Kind.SECRETS, "Infection", "One player starts infected. Whoever dies joins them. Survive until time runs out.", null, 5, Rule.ENDLESS, Rule.SIDES),
+		FREEZE(Kind.SECRETS, "Freeze tag", "Taggers freeze whoever they hit. Stand next to a frozen friend to free them.", null, 4, Rule.ENDLESS, Rule.SIDES, Rule.NO_ITEMS),
+		DISGUISE(Kind.SECRETS, "Prop hunt", "Hiders turn into blocks. Seekers have to find them all.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
+		MYSTERY(Kind.SECRETS, "Murder mystery", "One of you is secretly the murderer. Collect gold for a bow and work out who it is.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
+		SIEGE(Kind.TOGETHER, "Monster siege", "All of you against waves of monsters. Survive them all.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
+		BOSS(Kind.TOGETHER, "Boss battle", "All of you against one giant boss. It gets angrier as it loses health.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
+		RANDOM(Kind.ANY, "Surprise me", "A different game every round.", null, 5, Rule.LIVES);
 
 		/** What the list of goals is grouped by. */
 		public enum Kind {
@@ -219,10 +219,10 @@ public class Settings {
 	}
 
 	public enum MatchMode implements Named {
-		SINGLE("Just one round", "Play one round at a time."),
-		ROUNDS("Set number of rounds", "Play this many rounds. The best total wins. A tie means extra rounds."),
-		FIRST_TO("First to a score", "Keep playing rounds until someone gets there."),
-		KNOCKOUT("Tournament", "Two sides at a time, while everyone else watches and bets. Whoever wins goes on, until one is left.");
+		SINGLE("Just one round", null),
+		ROUNDS("Set number of rounds", "The best total after these rounds wins. A tie means an extra round."),
+		FIRST_TO("First to a score", "Play until someone reaches the score."),
+		KNOCKOUT("Tournament", "One duel at a time while everyone else watches. The winner goes on.");
 
 		public final String label;
 		public final String help;
@@ -245,11 +245,11 @@ public class Settings {
 
 	/** What decides a match. */
 	public enum WinBy implements Named {
-		WINS("Rounds won", "Each round won counts as one."),
-		KILLS("Most kills", "Kills from all rounds added up."),
-		POINTS("Points", "Points for placing well and for kills. You decide how many."),
-		SURVIVAL("Longest alive", "Time spent alive in all rounds added up. Good for careful players."),
-		DAMAGE("Most damage", "Damage done to other players, added up. Rewards fighting, not hiding.");
+		WINS("Rounds won", null),
+		KILLS("Most kills", "Kills from all rounds."),
+		POINTS("Points", "Points for your place and your kills."),
+		SURVIVAL("Longest alive", "Time alive in all rounds."),
+		DAMAGE("Most damage", "Damage to other players in all rounds.");
 
 		public final String label;
 		public final String help;
@@ -272,9 +272,9 @@ public class Settings {
 
 	/** What helps whoever is behind. */
 	public enum Underdog implements Named {
-		HEARTS("Extra hearts", "More health."),
-		SPEED("Speed", "They run faster."),
-		DAMAGE("Stronger hits", "Their melee hits do more damage.");
+		HEARTS("Extra hearts", null),
+		SPEED("Speed", null),
+		DAMAGE("Stronger hits", null);
 
 		public final String label;
 		public final String help;
@@ -297,9 +297,9 @@ public class Settings {
 
 	/** What happens to your items when you die and come back. */
 	public enum AfterDying implements Named {
-		REFILL("Fresh gear", "You come back with everything you started the fight with. Nothing drops."),
-		KEEP("Keep items", "You come back with what you had."),
-		DROP("Lose items", "Your items drop, and you come back with only the starter gear.");
+		REFILL("Fresh gear", "You respawn with the gear you started with."),
+		KEEP("Keep items", "You respawn with everything you had."),
+		DROP("Lose items", "Your items drop. You respawn with the starter gear.");
 
 		public final String label;
 		public final String help;
@@ -322,9 +322,9 @@ public class Settings {
 
 	/** Health for a kill. */
 	public enum Healing implements Named {
-		NONE("Off", "Kills don't heal you."),
-		SOME("Some hearts", "Choose how many hearts a kill gives back."),
-		FULL("To full health", "Every kill fills your health all the way up.");
+		NONE("Off", null),
+		SOME("Some hearts", null),
+		FULL("To full health", null);
 
 		public final String label;
 		public final String help;
@@ -348,9 +348,9 @@ public class Settings {
 	/** Something handed out for a kill. */
 	public enum KillItem implements Named {
 		NONE("Nothing", null),
-		PICKED("Items you pick", "Every kill gives all of the items you pick."),
-		ONE_OF("One of your picks", "Every kill gives one of the items you pick, at random."),
-		RANDOM("Random item", "Any allowed item at all.");
+		PICKED("Items you pick", null),
+		ONE_OF("One of your picks", "One of them, at random."),
+		RANDOM("Random item", null);
 
 		public final String label;
 		public final String help;
@@ -406,11 +406,11 @@ public class Settings {
 	}
 
 	public enum StarterGear implements Named {
-		NONE("Nothing", "Only what players got for themselves."),
-		FOOD("Food", "Everyone also gets 16 steak when the fight starts."),
-		IRON("Iron set", "Everyone also gets iron armor, a sword, a shield, a bow and food. Never replaces armor they already wear."),
-		DIAMOND("Diamond set", "Everyone also gets diamond armor, a sword, a shield, a bow and food. Never replaces armor they already wear."),
-		CUSTOM("Items you pick", "Everyone also gets the items you pick. Armor is put on if that spot is empty.");
+		NONE("Nothing", null),
+		FOOD("Food", "16 steak for everyone."),
+		IRON("Iron set", "Iron armor, sword, shield, bow and food. Armor you already wear stays on."),
+		DIAMOND("Diamond set", "Diamond armor, sword, shield, bow and food. Armor you already wear stays on."),
+		CUSTOM("Items you pick", null);
 
 		public final String label;
 		public final String help;
@@ -487,7 +487,7 @@ public class Settings {
 
 	public enum Time implements Named {
 		KEEP("Don't change", null),
-		FITS("Fits the map", "Noon in most places, sunset over the volcano, evening on the rooftops. Never so dark that it's hard to see."),
+		FITS("Fits the map", "The time each map looks best at."),
 		DAY("Always day", null),
 		NIGHT("Always night", null),
 		CYCLE("Day and night", null);
@@ -538,12 +538,12 @@ public class Settings {
 
 	/** What comes in a wave. */
 	public enum Monsters implements Named {
-		MIXED("A mix", "Husks and spiders, with vindicators from the third wave on."),
+		MIXED("A mix", "Husks and spiders, later vindicators too."),
 		ZOMBIES("Zombies", null),
 		SKELETONS("Skeletons", null),
 		SPIDERS("Spiders", null),
 		CREEPERS("Creepers", null),
-		ILLAGERS("Pillagers", "Pillagers with crossbows and vindicators with axes."),
+		ILLAGERS("Pillagers", "Pillagers and vindicators."),
 		NETHER("Nether mobs", "Blazes, wither skeletons and piglin brutes.");
 
 		public final String label;
@@ -567,11 +567,11 @@ public class Settings {
 
 	/** Who you fight in a boss battle. */
 	public enum BossKind implements Named {
-		RANDOM("Surprise me", "A different one every time."),
-		COLOSSUS("The Colossus", "A giant of iron. Slow, but its slams shake the whole arena."),
-		BROODMOTHER("The Broodmother", "A giant spider that leaps across the arena and calls her brood."),
-		WARLORD("The Warlord", "A huge brute that charges whoever runs, and brings his guards."),
-		FROST_KING("The Frost King", "Shoots from afar, freezes the ground and calls down hail.");
+		RANDOM("Surprise me", null),
+		COLOSSUS("The Colossus", "A giant of iron. Slow, but its slams shake the ground."),
+		BROODMOTHER("The Broodmother", "A giant spider that leaps far and calls her young."),
+		WARLORD("The Warlord", "A huge brute that charges at you and brings guards."),
+		FROST_KING("The Frost King", "Shoots from far away, freezes the ground and calls hail.");
 
 		public final String label;
 		public final String help;
@@ -593,9 +593,9 @@ public class Settings {
 	}
 
 	public enum SupplyLoot implements Named {
-		USEFUL("Useful things", "Weapons, armor, potions and food. Never anything banned."),
-		ANYTHING("Anything", "Any allowed item at all."),
-		PICKED("Items you pick", "Every drop has exactly these.");
+		USEFUL("Useful things", "Weapons, armor, potions and food."),
+		ANYTHING("Anything", null),
+		PICKED("Items you pick", null);
 
 		public final String label;
 		public final String help;
@@ -618,8 +618,8 @@ public class Settings {
 
 	/** Whose settings friends change. */
 	public enum MenuKind implements Named {
-		SHARED("Shared with everyone", "Everyone changes the same settings, yours included. You see their changes right away."),
-		OWN("Everyone has their own", "Each friend has settings of their own, starting from yours. Whoever starts a game plays it with theirs. Yours never change.");
+		SHARED("Shared with everyone", "Friends change the same settings as you."),
+		OWN("Everyone has their own", "Friends start from a copy of yours. Yours never change.");
 
 		public final String label;
 		public final String help;
@@ -642,9 +642,9 @@ public class Settings {
 
 	/** Which fighting it is: the one from before 1.9, or today's. */
 	public enum Pvp implements Named {
-		FITS("What fits", "1.8.9 in Bed Wars, modern everywhere else."),
-		MODERN("Modern", "Hits need a moment to charge, axes break shields, swords sweep."),
-		OLD("1.8.9", "Click as fast as you like, block with your sword, and keep people in the air with every hit. Rods, snowballs and eggs push.");
+		FITS("What fits", "1.8.9 in Bed Wars, modern in everything else."),
+		MODERN("Modern", "Like the game today: hits charge up and axes break shields."),
+		OLD("1.8.9", "The old way: click fast, block with your sword, and combo.");
 
 		public final String label, help;
 
@@ -666,7 +666,7 @@ public class Settings {
 
 	/** How far a hit throws someone. */
 	public enum Knockback implements Named {
-		NONE("None", "Hits don't push at all."), LESS("Less", "About half."), NORMAL("Normal", null), MORE("More", "Every hit counts, near an edge."), HUGE("Huge", "People fly.");
+		NONE("None", null), LESS("Less", null), NORMAL("Normal", null), MORE("More", null), HUGE("Huge", null);
 
 		public final String label, help;
 
@@ -780,7 +780,7 @@ public class Settings {
 	}
 
 	public enum BedCover implements Named {
-		NONE("Nothing", "You build it yourself."), WOOL("Wool", "One layer of wool."), FORT("A small fort", "Wood, wool and end stone, for a game that goes on longer.");
+		NONE("Nothing", null), WOOL("Wool", null), FORT("A small fort", "Wood, wool and end stone. For longer games.");
 
 		public final String label, help;
 
@@ -801,7 +801,7 @@ public class Settings {
 	}
 
 	public enum BedStart implements Named {
-		NOTHING("Nothing", "Just a wooden sword."), SOME("A head start", "24 iron and 6 gold."), RICH("Loaded", "64 iron, 32 gold, 8 diamonds and 4 emeralds.");
+		NOTHING("Nothing", "A wooden sword."), SOME("A head start", "24 iron and 6 gold."), RICH("Loaded", "64 iron, 32 gold, 8 diamonds and 4 emeralds.");
 
 		public final String label, help;
 
@@ -851,11 +851,11 @@ public class Settings {
 
 	/** When players are outlined through walls. */
 	public enum Reveal implements Named {
-		NEVER("Never", "Nobody can be seen through walls."),
-		FLASHING("Flashing", "Every so often everyone flashes a few times and can be seen through walls. Then they're hidden again."),
-		LAST_TWO("Last two", "The last two players are outlined through walls, so nobody can hide forever."),
-		LEADER("The leader", "Whoever is winning is outlined through walls. Get them!"),
-		ALWAYS("Always", "Everyone is always outlined through walls.");
+		NEVER("Never", null),
+		FLASHING("Flashing", "Everyone shows through walls for a moment, now and then."),
+		LAST_TWO("Last two", "The last two players show through walls."),
+		LEADER("The leader", "Whoever is winning shows through walls."),
+		ALWAYS("Always", "Everyone shows through walls.");
 
 		public final String label;
 		public final String help;
@@ -881,9 +881,9 @@ public class Settings {
 	public int version = 0;
 	public MatchMode matchMode = MatchMode.SINGLE;
 	public enum Chaos implements Named {
-		OFF("Off", "Only what you set up yourself."),
-		CROWD("The crowd decides", "Whoever is out or watching votes on what happens next: meteors, moon gravity, a swap, a chicken rain. With nobody watching, nothing happens."),
-		RANDOM("By chance", "Every so often something happens, and nobody knows what.");
+		OFF("Off", null),
+		CROWD("Spectators vote", "Spectators vote on what happens next, like meteors or moon gravity."),
+		RANDOM("Random", "Something random happens now and then.");
 
 		public final String label;
 		public final String help;
@@ -905,9 +905,9 @@ public class Settings {
 	}
 
 	public enum Cards implements Named {
-		OFF("No cards", "Everyone stays the same all match."),
-		LOSERS("Everyone but the winner", "After each round, everyone who didn't win picks one of three cards that make them stronger for the rest of the match."),
-		EVERYONE("Everyone", "After each round, everyone picks one of three cards that make them stronger for the rest of the match.");
+		OFF("Off", null),
+		LOSERS("Everyone but the winner", "Everyone except the winner picks 1 of 3 cards after a round. Cards make you stronger for the match."),
+		EVERYONE("Everyone", "Everyone picks 1 of 3 cards after a round. Cards make you stronger for the match.");
 
 		public final String label;
 		public final String help;
@@ -929,9 +929,9 @@ public class Settings {
 	}
 
 	public enum Heroes implements Named {
-		OFF("Everyone's the same", "No special powers."),
-		CHOOSE("Everyone picks a hero", "14 heroes, each with a power on the swap-hands key (F) and a much bigger one that fills up by fighting."),
-		RANDOM("Heroes by chance", "Everyone gets a random hero every round, with a power on the swap-hands key (F) and a much bigger one that fills up by fighting.");
+		OFF("Off", null),
+		CHOOSE("Everyone picks", "Pick one of 14 heroes. F uses your power. Fighting charges a bigger one."),
+		RANDOM("Random heroes", "A random hero every round. F uses your power. Fighting charges a bigger one.");
 
 		public final String label;
 		public final String help;

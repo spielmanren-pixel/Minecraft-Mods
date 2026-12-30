@@ -75,7 +75,7 @@ final class PresetScreen extends Screen {
 		box.setEditable(mine);
 
 		int top = y + 48;
-		addRenderableWidget(new Still.Words(left, top, room, 9, Component.literal(mine ? "Pick a picture" : "By " + preset.by + ". Only the owner and whoever made it can change it."), Look.QUIET));
+		addRenderableWidget(new Still.Words(left, top, room, 9, Component.literal(mine ? "Pick a picture" : "By " + preset.by + ". Only they or the owner can change it."), Look.QUIET));
 		top += 12;
 		for (int i = 0; i < icons.size(); i++) {
 			String one = icons.get(i);
@@ -83,21 +83,21 @@ final class PresetScreen extends Screen {
 		}
 		top += (mine ? rows * CELL : 0) + 4;
 		String line = preset != null ? preset.line : what().summary().replace("  -  ", ", ");
-		addRenderableWidget(new Lines(left, top, room, Component.literal(preset != null ? "In it: " + line : "Everything you've chosen, on every page: " + line)));
+		addRenderableWidget(new Lines(left, top, room, Component.literal(preset != null ? "In it: " + line : "All your settings: " + line)));
 		top += 30;
 
 		if (preset != null) {
 			int third = (room - GAP * 2) / 3;
-			addRenderableWidget(able(Sure.button("Save over it", "What you've chosen now takes its place.\n\nNow: " + MatchpointClient.settings().summary(), third, () -> does("update", false)).place(left, top), mine));
+			addRenderableWidget(able(Sure.button("Save changes", "Replaces it with your settings now.\n\nNow: " + MatchpointClient.settings().summary(), third, () -> does("update", false)).place(left, top), mine));
 			addRenderableWidget(Flat.builder(Component.literal("Copy as text"), b -> {
 				MatchpointClient.preset("text", preset.id, "", "", "");
 				b.setMessage(Component.literal("Copied!").withStyle(ChatFormatting.GREEN));
-			}).bounds(left + third + GAP, top, third, 20).tooltip(MatchpointScreen.tooltip("As text, for a friend to paste")).build());
-			addRenderableWidget(able(Sure.button("Throw away", "You can bring back the last one on the first page.", room - (third + GAP) * 2, () -> does("remove", true)).place(left + (third + GAP) * 2, top), mine));
+			}).bounds(left + third + GAP, top, third, 20).tooltip(MatchpointScreen.tooltip("So a friend can paste it")).build());
+			addRenderableWidget(able(Sure.button("Delete", "You can undo this on the first page.", room - (third + GAP) * 2, () -> does("remove", true)).place(left + (third + GAP) * 2, top), mine));
 			top += 24;
-			addRenderableWidget(able(Flat.builder(Component.literal("To the front"), b -> does("first", false)).bounds(left, top, third, 20).build(), mine));
-			addRenderableWidget(able(Flat.builder(Component.literal("One earlier"), b -> does("earlier", false)).bounds(left + third + GAP, top, third, 20).build(), mine));
-			addRenderableWidget(able(Flat.builder(Component.literal("One later"), b -> does("later", false)).bounds(left + (third + GAP) * 2, top, room - (third + GAP) * 2, 20).build(), mine));
+			addRenderableWidget(able(Flat.builder(Component.literal("Move to first"), b -> does("first", false)).bounds(left, top, third, 20).build(), mine));
+			addRenderableWidget(able(Flat.builder(Component.literal("Move left"), b -> does("earlier", false)).bounds(left + third + GAP, top, third, 20).build(), mine));
+			addRenderableWidget(able(Flat.builder(Component.literal("Move right"), b -> does("later", false)).bounds(left + (third + GAP) * 2, top, room - (third + GAP) * 2, 20).build(), mine));
 		}
 		int foot = y + h - 25, half = (room - GAP) / 2;
 		if (preset != null) addRenderableWidget(Flat.builder(Component.literal("Use it"), b -> {

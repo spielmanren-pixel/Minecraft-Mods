@@ -59,36 +59,36 @@ final class Perks {
 
 	/** Every card there is. The number says how often one player can have it. */
 	enum Card {
-		THICK(Rarity.COMMON, 5, "Thick skin", "Two more hearts.", plus(Attributes.MAX_HEALTH, 4)),
+		THICK(Rarity.COMMON, 5, "Thick skin", "2 more hearts.", plus(Attributes.MAX_HEALTH, 4)),
 		QUICK(Rarity.COMMON, 4, "Quick feet", "You run 10% faster.", times(Attributes.MOVEMENT_SPEED, 0.1)),
 		HANDS(Rarity.COMMON, 5, "Heavy hands", "Your hits do 12% more damage.", times(Attributes.ATTACK_DAMAGE, 0.12)),
 		NIMBLE(Rarity.COMMON, 3, "Fast hands", "You swing 20% faster.", times(Attributes.ATTACK_SPEED, 0.2)),
-		SPRINGY(Rarity.COMMON, 2, "Springy legs", "You jump higher, and falling hurts half as much.", times(Attributes.JUMP_STRENGTH, 0.25), times(Attributes.FALL_DAMAGE_MULTIPLIER, -0.5)),
-		LONG(Rarity.COMMON, 3, "Long arms", "You reach almost a block further.", plus(Attributes.ENTITY_INTERACTION_RANGE, 0.8)),
+		SPRINGY(Rarity.COMMON, 2, "Springy legs", "You jump higher and take half the fall damage.", times(Attributes.JUMP_STRENGTH, 0.25), times(Attributes.FALL_DAMAGE_MULTIPLIER, -0.5)),
+		LONG(Rarity.COMMON, 3, "Long arms", "You hit from almost a block further.", plus(Attributes.ENTITY_INTERACTION_RANGE, 0.8)),
 		ROOTED(Rarity.COMMON, 2, "Rooted", "Hits hardly push you.", plus(Attributes.KNOCKBACK_RESISTANCE, 0.4)),
-		SLIM(Rarity.COMMON, 2, "Slim", "You're a bit smaller, so you're harder to hit.", times(Attributes.SCALE, -0.15)),
-		CLIMBER(Rarity.COMMON, 1, "Mountain goat", "You walk up whole blocks.", plus(Attributes.STEP_HEIGHT, 0.6)),
-		LUNCH(Rarity.COMMON, 3, "Packed lunch", "Two golden apples at the start of every round."),
-		PEARLS(Rarity.COMMON, 3, "Pocket pearls", "Two ender pearls at the start of every round."),
-		QUIVER(Rarity.COMMON, 2, "Full quiver", "A bow and 16 arrows at the start of every round."),
+		SLIM(Rarity.COMMON, 2, "Slim", "You're smaller and harder to hit.", times(Attributes.SCALE, -0.15)),
+		CLIMBER(Rarity.COMMON, 1, "Mountain goat", "You walk up blocks without jumping.", plus(Attributes.STEP_HEIGHT, 0.6)),
+		LUNCH(Rarity.COMMON, 3, "Packed lunch", "2 golden apples every round."),
+		PEARLS(Rarity.COMMON, 3, "Pocket pearls", "2 ender pearls every round."),
+		QUIVER(Rarity.COMMON, 2, "Full quiver", "A bow and 16 arrows every round."),
 
-		LEECH(Rarity.RARE, 3, "Leech", "15% of the damage you do heals you."),
-		PRICKLY(Rarity.RARE, 3, "Prickly", "Whoever hits you up close gets 20% back."),
-		EMBER(Rarity.RARE, 2, "Ember fists", "One hit in four sets them on fire."),
-		COLD(Rarity.RARE, 2, "Cold touch", "One hit in four slows them down."),
-		WIND(Rarity.RARE, 1, "Second wind", "Once a life, dropping to three hearts gives you four back."),
-		FRESH(Rarity.RARE, 2, "Fresh start", "Four golden hearts every time you start or come back."),
-		RUSH(Rarity.RARE, 2, "Rush", "Every kill gives you speed and healing for six seconds."),
-		SMOKE(Rarity.RARE, 1, "Smoke bomb", "After a kill nobody sees you for five seconds. Armor still shows."),
-		DASH(Rarity.RARE, 1, "Dash", "Tap sneak twice to shoot off the way you're looking."),
-		MAGPIE(Rarity.RARE, 2, "Magpie", "Every kill gives you a random item."),
+		LEECH(Rarity.RARE, 3, "Leech", "You heal 15% of the damage you do."),
+		PRICKLY(Rarity.RARE, 3, "Prickly", "Melee attackers take 20% of their damage."),
+		EMBER(Rarity.RARE, 2, "Ember fists", "1 in 4 hits sets them on fire."),
+		COLD(Rarity.RARE, 2, "Cold touch", "1 in 4 hits slows them down."),
+		WIND(Rarity.RARE, 1, "Second wind", "At 3 hearts you heal 4, once per life."),
+		FRESH(Rarity.RARE, 2, "Fresh start", "4 golden hearts at the start of every life."),
+		RUSH(Rarity.RARE, 2, "Rush", "Kills give you speed and healing for 6 seconds."),
+		SMOKE(Rarity.RARE, 1, "Smoke bomb", "Kills make you invisible for 5 seconds."),
+		DASH(Rarity.RARE, 1, "Dash", "Tap sneak twice to dash forward."),
+		MAGPIE(Rarity.RARE, 2, "Magpie", "Kills give you a random item."),
 
-		AIR(Rarity.EPIC, 1, "Air step", "Press jump again in the air."),
-		CAT(Rarity.EPIC, 2, "Nine lives", "One more life, when lives count. Otherwise three more hearts."),
-		BANG(Rarity.EPIC, 1, "Last laugh", "When you go down, you blow up."),
-		HUGE(Rarity.EPIC, 1, "Huge", "Bigger, six more hearts, but a bit slower.", times(Attributes.SCALE, 0.35), plus(Attributes.MAX_HEALTH, 12), times(Attributes.MOVEMENT_SPEED, -0.08)),
-		FINISH(Rarity.EPIC, 1, "Finisher", "Anyone under four hearts takes half as much again from you."),
-		PHOENIX(Rarity.EPIC, 1, "Phoenix", "Once a round, what would have killed you leaves you with half your health.");
+		AIR(Rarity.EPIC, 1, "Air step", "You can jump again in the air."),
+		CAT(Rarity.EPIC, 2, "Nine lives", "1 extra life, or 3 hearts if you always respawn."),
+		BANG(Rarity.EPIC, 1, "Last laugh", "You blow up when you die."),
+		HUGE(Rarity.EPIC, 1, "Huge", "6 more hearts, but you're bigger and slower.", times(Attributes.SCALE, 0.35), plus(Attributes.MAX_HEALTH, 12), times(Attributes.MOVEMENT_SPEED, -0.08)),
+		FINISH(Rarity.EPIC, 1, "Finisher", "50% more damage to anyone under 4 hearts."),
+		PHOENIX(Rarity.EPIC, 1, "Phoenix", "Survive a deadly hit with half your health, once per round.");
 
 		final Rarity rarity;
 		final int most;
@@ -226,7 +226,7 @@ final class Perks {
 		MutableComponent line = Component.literal("Pick a card: ").withStyle(ChatFormatting.GOLD);
 		List<ActionButton> actions = new ArrayList<>();
 		List<DialogBody> body = new ArrayList<>();
-		body.add(Menus.text("It stays with you for the rest of the match.", ChatFormatting.GRAY));
+		body.add(Menus.text("You keep it for the whole match.", ChatFormatting.GRAY));
 		for (int i = 0; i < three.size(); i++) {
 			Card card = three.get(i);
 			int number = i + 1;
@@ -236,7 +236,7 @@ final class Perks {
 			line.append(Component.literal("[" + card.label + "]").withStyle(s -> s.withColor(card.rarity.color).withClickEvent(new ClickEvent.RunCommand("/mp card " + number)).withHoverEvent(new HoverEvent.ShowText(Component.literal(card.about))))).append(" ");
 		}
 		p.sendSystemMessage(line);
-		Menus.show(p, "Pick a card", body, List.of(), actions, Menus.action("Later", "The cards stay in chat.", "close"), false);
+		Menus.show(p, "Pick a card", body, List.of(), actions, Menus.action("Later", "You can still pick in chat.", "close"), false);
 		Game.soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
 	}
 
@@ -248,8 +248,8 @@ final class Perks {
 	/** For a click or /mp card: gives back what went wrong, or null. */
 	String pick(ServerPlayer p, int number) {
 		List<Card> three = offered.get(p.getUUID());
-		if (three == null) return "You have no cards to pick from right now. You get some between the rounds of a match.";
-		if (number < 1 || number > three.size()) return "Choose a card from 1 to " + three.size() + ".";
+		if (three == null) return "You can't pick a card right now. You get them between rounds.";
+		if (number < 1 || number > three.size()) return "Pick a card from 1 to " + three.size() + ".";
 		take(p, three.get(number - 1), false);
 		return null;
 	}
@@ -257,7 +257,7 @@ final class Perks {
 	private void take(ServerPlayer p, Card card, boolean forThem) {
 		offered.remove(p.getUUID());
 		owned.computeIfAbsent(p.getUUID(), id -> new EnumMap<>(Card.class)).merge(card, 1, Integer::sum);
-		p.sendSystemMessage(Component.literal(forThem ? "You ran out of time, so you get " : "You took ").withStyle(ChatFormatting.GRAY).append(named(card)).append(Component.literal(". " + card.about).withStyle(ChatFormatting.GRAY)));
+		p.sendSystemMessage(Component.literal(forThem ? "Time's up, so you got " : "You picked ").withStyle(ChatFormatting.GRAY).append(named(card)).append(Component.literal(". " + card.about).withStyle(ChatFormatting.GRAY)));
 		for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (o != p) o.sendSystemMessage(Component.literal(p.getPlainTextName() + " has ").withStyle(ChatFormatting.DARK_GRAY).append(named(card).withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(Component.literal(card.about))))));
 		Game.soundFor(p, card.rarity == Rarity.EPIC ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value() : SoundEvents.PLAYER_LEVELUP, 1.4f);
 		p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 10 + 20 * card.rarity.ordinal(), 0.4, 0.6, 0.4, 0.2);
@@ -267,7 +267,7 @@ final class Perks {
 	void tell(ServerPlayer p) {
 		Map<Card, Integer> mine = owned.getOrDefault(p.getUUID(), Map.of());
 		if (mine.isEmpty()) {
-			p.sendSystemMessage(Component.literal("You have no cards. In a match, you pick one between rounds.").withStyle(ChatFormatting.GRAY));
+			p.sendSystemMessage(Component.literal("You have no cards yet. You pick them between rounds.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		p.sendSystemMessage(Component.literal("Your cards").withStyle(ChatFormatting.GOLD));

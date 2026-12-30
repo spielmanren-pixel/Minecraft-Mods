@@ -51,9 +51,9 @@ final class Poll {
 			show(p);
 			return null;
 		}
-		if (game.phase() != Phase.IDLE && game.phase() != Phase.ENDED || game.night != null || game.isBetweenRounds() || game.replaying()) return "That works once this game is over.";
+		if (game.phase() != Phase.IDLE && game.phase() != Phase.ENDED || game.night != null || game.isBetweenRounds() || game.replaying()) return "You can do that after this game.";
 		game.menus.begin(p);
-		if (!game.menus.mayChange(p) || !game.menus.mayStart(p)) return "Only whoever may set up and start games can ask everyone. Say what you'd like with /mp wish.";
+		if (!game.menus.mayChange(p) || !game.menus.mayStart(p)) return "Only players who can start games can do that. Tell everyone what you want with /mp wish.";
 		int here = (int) players().count();
 		List<Choice> all = new ArrayList<>();
 		// What people said they'd like comes first, then the presets that are played most, then whatever fits this many.
@@ -123,8 +123,8 @@ final class Poll {
 					Chest.text(who.isEmpty() ? "No votes yet" : who.size() == 1 ? "1 vote" : who.size() + " votes", who.isEmpty() ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN), List.of()), () -> vote(p, number));
 			}
 			if (!p.getUUID().equals(by) && !game.mayControl(p)) return;
-			page.put(48, Chest.picture("lime_dye", Chest.text("That's enough", ChatFormatting.GREEN), Chest.hint("Starts whatever is ahead")), () -> left = Math.min(left, 1));
-			page.put(50, Chest.picture("barrier", Chest.text("Never mind", ChatFormatting.RED), Chest.hint("Nothing starts")), () -> {
+			page.put(48, Chest.picture("lime_dye", Chest.text("End the vote", ChatFormatting.GREEN), Chest.hint("Starts the winner")), () -> left = Math.min(left, 1));
+			page.put(50, Chest.picture("barrier", Chest.text("Cancel", ChatFormatting.RED), Chest.hint("No game starts")), () -> {
 				close();
 				game.broadcast(Component.literal(p.getPlainTextName() + " ended the vote").withStyle(ChatFormatting.GRAY));
 			});
@@ -156,7 +156,7 @@ final class Poll {
 		close();
 		ServerPlayer starter = game.server.getPlayerList().getPlayer(by);
 		if (votes.isEmpty()) {
-			game.broadcast(Component.literal("Nobody voted, so nothing starts.").withStyle(ChatFormatting.GRAY));
+			game.broadcast(Component.literal("Nobody voted.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		int[] count = new int[asked.size()];
@@ -165,13 +165,13 @@ final class Poll {
 		List<Choice> best = new ArrayList<>();
 		for (int i = 0; i < count.length; i++) if (count[i] == most) best.add(asked.get(i));
 		Choice won = best.get(game.random().nextInt(best.size()));
-		game.title(Component.literal(won.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(best.size() > 1 ? "It was a tie, so luck decided" : most + " of " + votes.size() + " voted for it").withStyle(ChatFormatting.GRAY), 50);
+		game.title(Component.literal(won.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(best.size() > 1 ? "It was a tie, so a random one won" : most + " of " + votes.size() + " voted for it").withStyle(ChatFormatting.GRAY), 50);
 		game.broadcast(Component.literal("Next up: ").withStyle(ChatFormatting.GRAY).append(Component.literal(won.label).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
 		game.sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1.3f);
 		// Whoever asked may have left. Then it starts for someone else who can.
 		if (!can(starter)) starter = game.server.getPlayerList().getPlayers().stream().filter(this::can).findFirst().orElse(null);
 		if (starter == null) {
-			game.broadcast(Component.literal("Nobody who's here may start it, so it has to wait for the owner.").withStyle(ChatFormatting.GRAY));
+			game.broadcast(Component.literal("The owner has to start it.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		if (won.preset != null) game.menus.usePreset(starter, won.preset);

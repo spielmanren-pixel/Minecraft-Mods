@@ -12,11 +12,11 @@ import java.util.List;
 public final class BedPlan {
 	/** What the islands look like. */
 	public enum Theme implements Settings.Named {
-		RANDOM("Surprise me", "Different islands every round."),
+		RANDOM("Surprise me", "Random islands every round."),
 		BLOSSOM("Cherry blossom", "Pink trees, red gates and paper lanterns."),
 		OASIS("Desert temple", "Sandstone, palms and a pyramid with gold on top."),
 		FROST("Frozen peaks", "Snowy pines and a spire of ice."),
-		RUINS("Jungle ruins", "Mossy stone, vines and a temple the jungle took back."),
+		RUINS("Jungle ruins", "Mossy stone, vines and an old temple."),
 		EMBER("Ember keep", "Black stone and basalt over glowing lava."),
 		ENDLESS("The end", "Pale stone, purple towers and crystals."),
 		CANDY("Candy land", "Lollipops, frosting and a giant cake.");

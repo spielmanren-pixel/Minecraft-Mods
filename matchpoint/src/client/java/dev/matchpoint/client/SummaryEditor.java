@@ -27,7 +27,7 @@ final class SummaryEditor extends Sheet {
 	private boolean changed;
 
 	SummaryEditor(Screen parent, boolean whole, RecapInfo real, Runnable after) {
-		super(parent, "What the summaries show");
+		super(parent, "What summaries show");
 		this.whole = whole;
 		this.real = real;
 		this.after = after;
@@ -40,7 +40,7 @@ final class SummaryEditor extends Sheet {
 
 	@Override
 	String about() {
-		return "Click to turn something on or off. The arrows move it up or down.";
+		return "Click to turn a part on or off. Move it with the arrows.";
 	}
 
 	private static Settings s() {
@@ -82,14 +82,14 @@ final class SummaryEditor extends Sheet {
 			addRenderableWidget(preview);
 		}
 		bar("Done", 0, 84, null, b -> onClose());
-		bar("Back to how it was", 1, 116, null, b -> {
+		bar("Undo changes", 1, 116, null, b -> {
 			Settings start = new Settings();
 			if (whole) s().matchParts = start.matchParts;
 			else s().roundParts = start.roundParts;
 			s().summaryColumns = start.summaryColumns;
 			redo();
 		});
-		bar("All of it", 2, 64, null, b -> {
+		bar("Show all", 2, 64, null, b -> {
 			for (Recap.Part part : Recap.Part.values()) if (part.fits(whole) && !parts().contains(part)) parts().add(part);
 			for (Recap.Column column : Recap.Column.values()) if (!s().summaryColumns.contains(column)) s().summaryColumns.add(column);
 			redo();
@@ -197,7 +197,7 @@ final class SummaryEditor extends Sheet {
 		private final String title;
 
 		Preview(int width, int height) {
-			super(width, height, Component.literal("How it will look"));
+			super(width, height, Component.literal("Preview"));
 			RecapInfo info = new RecapInfo();
 			boolean mine = real != null && real.recap.whole == whole;
 			info.recap = mine ? real.recap : Recap.example(whole);

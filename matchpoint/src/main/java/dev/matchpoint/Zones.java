@@ -88,7 +88,7 @@ final class Zones extends Play {
 			zones.add(zone);
 			paint(zone);
 		}
-		game.broadcast(Component.literal("Three zones: stand in one for 4 seconds to take it.").withStyle(ChatFormatting.AQUA));
+		game.broadcast(Component.literal("Stand in a zone for 4 seconds to take it.").withStyle(ChatFormatting.AQUA));
 	}
 
 	/** The ring and the letter over it in its owner's color. */
@@ -147,7 +147,7 @@ final class Zones extends Play {
 		int mine = (int) zones.stream().filter(z -> c.side().equals(z.owner)).count();
 		Zone here = zones.stream().filter(z -> in(p, z)).findFirst().orElse(null);
 		if (here != null) {
-			game.steady(p, here.contested ? Component.literal(here.name + " is contested! Push them out").withStyle(ChatFormatting.RED)
+			game.steady(p, here.contested ? Component.literal(here.name + " has an enemy in it! Push them out").withStyle(ChatFormatting.RED)
 				: c.side().equals(here.owner) ? Component.literal(here.name + " is yours. You own " + mine + " of 3").withStyle(ChatFormatting.GREEN)
 				: Component.literal("Taking " + here.name + ": " + Math.min(99, here.taken * 100 / TAKES) + "%").withStyle(ChatFormatting.YELLOW));
 			return;

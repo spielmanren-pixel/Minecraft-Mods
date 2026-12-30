@@ -96,7 +96,7 @@ public final class Tours {
 			// Whoever sets up the games is shown around in the menu itself, so all they need is the way there.
 			boolean panel = ServerPlayNetworking.canSend(p, Net.StateMessage.TYPE);
 			game.titleFor(p, (panel ? Component.literal("Press ").append(Component.keybind("key.matchpoint.open")) : Component.literal("Type /mp")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-				Component.literal("Your first game is four clicks away").withStyle(ChatFormatting.WHITE), 120);
+				Component.literal("Your first game is 4 clicks away").withStyle(ChatFormatting.WHITE), 120);
 		}
 	}
 
@@ -115,7 +115,7 @@ public final class Tours {
 	private void looks(ServerPlayer p, Prefs.Pref pref) {
 		boolean win = pref == Prefs.Pref.WIN;
 		boolean[] tried = new boolean[1];
-		Chest.open(p, step(win ? 1 : 2, win ? "You win! What happens?" : "And when you get a kill?").getString(), page -> {
+		Chest.open(p, step(win ? 1 : 2, win ? "Pick your win effect" : "Pick your kill effect").getString(), page -> {
 			String now = game.prefs.shown(p.getUUID(), pref);
 			List<String> all = pref.choices.stream().filter(c -> !c.equals("Off")).toList();
 			int at = all.size() > 7 ? 19 : 28 - all.size() / 2 - 6;
@@ -129,7 +129,7 @@ public final class Tours {
 					game.showEffect(p, pref);
 				});
 			}
-			if (tried[0]) page.put(49, Chest.shining(Chest.picture("lime_concrete", Chest.text("That's me!", ChatFormatting.GREEN), List.of())), () -> {
+			if (tried[0]) page.put(49, Chest.shining(Chest.picture("lime_concrete", Chest.text("Done", ChatFormatting.GREEN), List.of())), () -> {
 				Game.soundFor(p, SoundEvents.EXPERIENCE_ORB_PICKUP, win ? 1 : 1.2f);
 				if (win) looks(p, Prefs.Pref.KILL);
 				else wish(p, true);
@@ -174,8 +174,8 @@ public final class Tours {
 		p.closeContainer();
 		Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1.3f);
 		game.showEffect(p, Prefs.Pref.WIN);
-		p.sendSystemMessage(Component.literal("You're all set! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("You'll get a countdown when a game starts.").withStyle(s -> s.withBold(false).withColor(ChatFormatting.WHITE))));
-		p.sendSystemMessage(button("/mp me", "Everything that's just for you. ").append(button("/ready", "You're done, go! ")).append(button("/t", "Talk to your team.")));
+		p.sendSystemMessage(Component.literal("You're all set! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("You'll see a countdown when a game starts.").withStyle(s -> s.withBold(false).withColor(ChatFormatting.WHITE))));
+		p.sendSystemMessage(button("/mp me", "Your own page. ").append(button("/ready", "Say you're ready. ")).append(button("/t", "Talk to your team.")));
 	}
 
 	private static net.minecraft.network.chat.MutableComponent button(String command, String about) {

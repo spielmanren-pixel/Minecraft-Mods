@@ -133,13 +133,13 @@ final class PowersScreen extends Screen {
 		people();
 		State.PlayerInfo p = info();
 		name.setMessage(Component.literal(target.equals(ALL) ? "Everyone" : target.equals(WORLD) ? "The world" : p == null ? "Not here any more" : p.name() + (p.owner ? " (you)" : "")).withStyle(ChatFormatting.BOLD));
-		about.setMessage(Component.literal(target.equals(ALL) ? "Everyone at once." : target.equals(WORLD) ? "Time, weather and how fast everything goes." : p == null ? "" : about(p)));
+		about.setMessage(Component.literal(target.equals(ALL) ? "Everyone at once." : target.equals(WORLD) ? "Time, weather and game speed." : p == null ? "" : about(p)));
 		again();
 		List<State.PowerGroup> groups = known() ? new ArrayList<>(MatchpointClient.state.powers) : List.of();
 		if (p != null && !p.owner && s().friendsMenu && known()) {
 			State.PowerGroup menu = new State.PowerGroup();
 			menu.name = "Their menu";
-			menu.help = "What they may do in the menu for friends.";
+			menu.help = "What they can do in the friends' menu.";
 			groups.add(menu);
 		}
 		int x = x0 + side + 10, room = wide - side - 20, y = y0 + 34;
@@ -195,7 +195,7 @@ final class PowersScreen extends Screen {
 			// The next group starts on a line of its own.
 			while (used++ % columns != 0) rows.addChild(new Still.Gap(column, 28));
 		}
-		if (!any) put(new Still.Words(x + 2, y + 6, room, 20, Component.literal(!known() ? "" : groups.isEmpty() ? "They left. Pick someone else on the left." : "Nothing found for \"" + find.strip() + "\"."), Look.QUIET));
+		if (!any) put(new Still.Words(x + 2, y + 6, room, 20, Component.literal(!known() ? "" : groups.isEmpty() ? "They left. Pick someone else." : "Nothing found for \"" + find.strip() + "\"."), Look.QUIET));
 		scroll = new ScrollableLayout(minecraft, content, Math.max(40, y0 + high - BAR - 5 - y));
 		scroll.arrangeElements();
 		scroll.setPosition(x, y);

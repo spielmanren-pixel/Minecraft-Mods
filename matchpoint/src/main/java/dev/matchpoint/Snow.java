@@ -61,7 +61,7 @@ final class Snow {
 				game.moveTo(p, c.spot, c.yaw);
 				p.setGameMode(GameType.ADVENTURE);
 			}
-			game.flash(p, Component.literal("Snowball fight! Every swing throws one").withStyle(ChatFormatting.AQUA));
+			game.flash(p, Component.literal("Snowball fight! Swing to throw").withStyle(ChatFormatting.AQUA));
 		}
 	}
 
@@ -94,7 +94,7 @@ final class Snow {
 
 	/** For the message about the break. */
 	String invites() {
-		return game.settings.breakSnow && game.settings.goal.arena == null && game.settings.goal != Settings.Goal.RISING ? " Until then, every swing throws a snowball." : "";
+		return game.settings.breakSnow && game.settings.goal.arena == null && game.settings.goal != Settings.Goal.RISING ? " Until then, swing to throw snowballs." : "";
 	}
 
 	/** The break is over. Whoever hit the most is named, and all of it starts again next time. */

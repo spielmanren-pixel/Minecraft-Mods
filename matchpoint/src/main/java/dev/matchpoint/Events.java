@@ -64,30 +64,30 @@ public final class Events {
 	}
 
 	static {
-		event("meteors", "Meteor shower", "Burning rocks come down near everyone. The ground shows where.", false, null, e -> e.meteors(5));
-		event("supplies", "Supply drop", "A chest full of loot.", false, g -> g.settings.usesItems(), e -> e.game.dropSupplies());
-		event("monsters", "Monsters", "A wave of them joins the fight.", false, g -> !g.settings.goal.together() && g.settings.difficulty != Settings.Difficulty.PEACEFUL, e -> e.game.waveNow());
-		event("creepers", "Creeper delivery", "Everyone gets a creeper of their own.", false, g -> g.settings.difficulty != Settings.Difficulty.PEACEFUL, e -> e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CREEPER, p, 5)));
-		event("chickens", "Chicken rain", "Nobody knows where they come from.", true, null, e -> e.game.eachFighter((c, p) -> {
+		event("meteors", "Meteor shower", "Burning rocks fall. Get off the marked ground!", false, null, e -> e.meteors(5));
+		event("supplies", "Supply drop", "A chest full of loot lands on the map.", false, g -> g.settings.usesItems(), e -> e.game.dropSupplies());
+		event("monsters", "Monsters", "A group of monsters attacks.", false, g -> !g.settings.goal.together() && g.settings.difficulty != Settings.Difficulty.PEACEFUL, e -> e.game.waveNow());
+		event("creepers", "Creeper delivery", "Everyone gets a creeper.", false, g -> g.settings.difficulty != Settings.Difficulty.PEACEFUL, e -> e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CREEPER, p, 5)));
+		event("chickens", "Chicken rain", "It's raining chickens.", true, null, e -> e.game.eachFighter((c, p) -> {
 			for (int i = 0; i < 6; i++) e.spawnAt(EntityTypes.CHICKEN, p.position().add(e.spread(3), 7 + i, e.spread(3)));
 		}));
-		event("swap", "Musical chairs", "Everyone trades places.", true, g -> g.fighters().size() > 1, e -> e.game.swapNow());
+		event("swap", "Musical chairs", "Everyone swaps places.", true, g -> g.fighters().size() > 1, e -> e.game.swapNow());
 		event("apples", "Golden apples", "One for everyone.", false, g -> g.settings.usesItems(), e -> e.game.eachFighter((c, p) -> Game.hand(p, new ItemStack(Items.GOLDEN_APPLE))));
-		event("heal", "Second wind", "Everyone is back to full health.", false, null, e -> e.game.eachFighter((c, p) -> {
+		event("heal", "Second wind", "Everyone has full health again.", false, null, e -> e.game.eachFighter((c, p) -> {
 			p.setHealth(p.getMaxHealth());
 			p.level().sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.5, p.getZ(), 8, 0.4, 0.4, 0.4, 0);
 		}));
-		event("half", "Paper hearts", "Everyone drops to three hearts.", false, g -> g.settings.goal.kind != Settings.Goal.Kind.TOGETHER, e -> e.game.eachFighter((c, p) -> p.setHealth(Math.min(p.getHealth(), 6))));
-		event("wanted", "Wanted", "Whoever is doing best lights up, and is worth three golden apples.", false, g -> g.settings.usesItems() && g.fighters().size() > 2, Events::wanted);
-		event("stop", "Everybody freeze", "Nobody can move for three seconds.", true, null, e -> {
+		event("half", "Paper hearts", "Everyone drops to 3 hearts.", false, g -> g.settings.goal.kind != Settings.Goal.Kind.TOGETHER, e -> e.game.eachFighter((c, p) -> p.setHealth(Math.min(p.getHealth(), 6))));
+		event("wanted", "Wanted", "Whoever is winning glows. Kill them for 3 golden apples.", false, g -> g.settings.usesItems() && g.fighters().size() > 2, Events::wanted);
+		event("stop", "Everybody freeze", "Nobody can move for 3 seconds.", true, null, e -> {
 			e.game.eachFighter((c, p) -> e.hold(p, 60));
 		});
-		event("liftoff", "Lift-off", "Everyone goes up. Coming down is slower.", true, null, e -> e.game.eachFighter((c, p) -> {
+		event("liftoff", "Lift-off", "Everyone shoots up and floats down.", true, null, e -> e.game.eachFighter((c, p) -> {
 			Play.push(p, 0, 1.5, 0);
 			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 120, 0, false, false));
 		}));
-		event("lights", "Everyone lights up", "You can all be seen through walls for 15 seconds.", true, null, e -> e.game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 300, 0, false, false))));
-		event("unseen", "Nobody is here", "Everyone is invisible for 12 seconds. Armor still shows.", true, null, e -> e.game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 240, 0, false, false))));
+		event("lights", "Everyone lights up", "Everyone glows through walls for 15 seconds.", true, null, e -> e.game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 300, 0, false, false))));
+		event("unseen", "Nobody is here", "Everyone is invisible for 12 seconds.", true, null, e -> e.game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 240, 0, false, false))));
 		event("butter", "Butterfingers", "Everyone drops what they're holding.", false, g -> g.settings.usesItems(), e -> e.game.eachFighter((c, p) -> {
 			ItemStack held = p.getMainHandItem();
 			if (held.isEmpty() || Goals.isPartOfGoal(held)) return;
@@ -95,13 +95,13 @@ public final class Events {
 			held.setCount(0);
 			p.spawnAtLocation(p.level(), dropped);
 		}));
-		event("gifts", "Lucky dip", "Everyone gets something random.", false, g -> g.settings.usesItems(), e -> e.game.eachFighter((c, p) -> {
+		event("gifts", "Lucky dip", "Everyone gets a random item.", false, g -> g.settings.usesItems(), e -> e.game.eachFighter((c, p) -> {
 			ItemStack item = e.game.itemRules.randomItem(e.game.random(), p.registryAccess());
 			if (item.isEmpty()) return;
 			Game.hand(p, item);
 			e.game.flash(p, Component.literal("You got ").append(item.getHoverName()).withStyle(ChatFormatting.LIGHT_PURPLE));
 		}));
-		event("tornado", "Whirlwind", "Everyone is thrown towards the middle.", false, null, e -> e.game.eachFighter((c, p) -> {
+		event("tornado", "Whirlwind", "Everyone flies to the middle.", false, null, e -> e.game.eachFighter((c, p) -> {
 			Vec3 way = Play.away(p.position(), Vec3.atCenterOf(e.game.center));
 			Play.push(p, way.x * 1.6, 0.8, way.z * 1.6);
 		}));
@@ -129,33 +129,33 @@ public final class Events {
 		twist(Twist.PRESENTS, 32, false);
 
 		// Every map has something of its own up its sleeve.
-		onMap(ArenaMap.VOLCANO, "eruption", "Eruption", "The volcano wakes up. Lava bombs everywhere!", e -> {
+		onMap(ArenaMap.VOLCANO, "eruption", "Eruption", "Lava bombs are falling everywhere!", e -> {
 			e.rumble();
 			e.game.arenaLevel().sendParticles(ParticleTypes.LAVA, e.game.center.getX() + 0.5, e.game.center.getY() + 10, e.game.center.getZ() + 0.5, 200, 2, 3, 2, 0);
 			for (int wave = 0; wave < 5; wave++) e.later(wave * 30, () -> e.meteors(1));
 		});
-		onMap(ArenaMap.FROZEN_LAKE, "blizzard", "Blizzard", "Snow in your eyes and ice in your bones for 15 seconds. Keep moving.", e -> e.weather(300, ParticleTypes.SNOWFLAKE, p -> {
+		onMap(ArenaMap.FROZEN_LAKE, "blizzard", "Blizzard", "Keep moving or you'll freeze.", e -> e.weather(300, ParticleTypes.SNOWFLAKE, p -> {
 			p.setTicksFrozen(Math.min(200, p.getTicksFrozen() + 12));
 			if (e.game.clock % 60 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 35, 0, false, false));
 		}));
-		onMap(ArenaMap.SKY_ISLANDS, "gusts", "Gusts", "The wind picks up. Hold on to your island!", e -> {
+		onMap(ArenaMap.SKY_ISLANDS, "gusts", "Gusts", "Strong wind! Don't get blown off.", e -> {
 			for (int gust = 0; gust < 4; gust++) e.later(gust * 60, () -> {
 				double angle = e.game.random().nextDouble() * Math.TAU;
 				e.game.eachFighter((c, p) -> Play.push(p, p.getDeltaMovement().x + Math.cos(angle) * 0.7, 0.3, p.getDeltaMovement().z + Math.sin(angle) * 0.7));
 				e.noise("entity.breeze.wind_burst", 1);
 			});
 		});
-		onMap(ArenaMap.LAVA_BRIDGES, "geysers", "Geysers", "The lava spits at whoever is near it.", e -> {
+		onMap(ArenaMap.LAVA_BRIDGES, "geysers", "Geysers", "Stay away from the lava!", e -> {
 			for (int wave = 0; wave < 6; wave++) e.later(wave * 25, () -> e.meteors(1));
 		});
-		onMap(ArenaMap.JUNGLE, "mist", "Poison mist", "It hurts to stand still for the next 12 seconds.", e -> e.weather(240, ParticleTypes.WITCH, p -> {
+		onMap(ArenaMap.JUNGLE, "mist", "Poison mist", "Don't stand still, the mist hurts.", e -> e.weather(240, ParticleTypes.WITCH, p -> {
 			if (e.game.clock % 40 == 0 && p.getDeltaMovement().horizontalDistanceSqr() < 0.001) p.addEffect(new MobEffectInstance(MobEffects.POISON, 45, 0, false, false));
 		}));
 		onMap(ArenaMap.MAZE, "walls", "The lights go out", "Something is in here with you.", e -> {
 			e.game.twists.borrow(Twist.BLACKOUT, 300);
 			if (e.game.settings.difficulty != Settings.Difficulty.PEACEFUL) e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CAVE_SPIDER, p, 8));
 		});
-		onMap(ArenaMap.CANYON, "stampede", "Stampede", "Get out of the way! Or up on something.", e -> {
+		onMap(ArenaMap.CANYON, "stampede", "Stampede", "Get out of the way!", e -> {
 			double angle = e.game.random().nextDouble() * Math.TAU;
 			e.rumble();
 			for (int i = 0; i < 10; i++) {
@@ -174,11 +174,11 @@ public final class Events {
 				e.later(130, horse::discard);
 			}
 		});
-		onMap(ArenaMap.DESERT, "sandstorm", "Sandstorm", "You can hardly see your own hands for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
+		onMap(ArenaMap.DESERT, "sandstorm", "Sandstorm", "You can hardly see for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
 			if (e.game.clock % 40 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false));
 			if (e.game.clock % 10 == 0) Play.push(p, p.getDeltaMovement().x + 0.12, p.getDeltaMovement().y, p.getDeltaMovement().z + 0.05);
 		}));
-		onMap(ArenaMap.COLOSSEUM, "beasts", "Release the beasts", "The gates open.", e -> {
+		onMap(ArenaMap.COLOSSEUM, "beasts", "Release the beasts", "Wild animals run into the arena!", e -> {
 			for (int i = 0; i < Math.max(2, e.game.fighters().size()); i++) {
 				double angle = Math.TAU * i / Math.max(2, e.game.fighters().size());
 				Mob beast = e.spawnAt(i % 3 == 2 ? EntityTypes.RAVAGER : EntityTypes.POLAR_BEAR, Vec3.atBottomCenterOf(e.game.center).add(Math.cos(angle) * 8, 0, Math.sin(angle) * 8));
@@ -187,43 +187,43 @@ public final class Events {
 			}
 			e.rumble();
 		});
-		onMap(ArenaMap.TOWN, "raid", "Raid", "The bell rings. Pillagers in the streets!", e -> {
+		onMap(ArenaMap.TOWN, "raid", "Raid", "Pillagers attack the town!", e -> {
 			e.noise("block.bell.use", 0.8f);
 			for (int i = 0; i < 2 + e.game.fighters().size(); i++) e.spawnAt(i % 3 == 0 ? EntityTypes.VINDICATOR : EntityTypes.PILLAGER, Vec3.atBottomCenterOf(e.game.supplySpot(e.game.arenaLevel())));
 		});
-		onMap(ArenaMap.MUSHROOMS, "spores", "Spores", "The mushrooms puff. Everyone floats and sees double.", e -> e.game.eachFighter((c, p) -> {
+		onMap(ArenaMap.MUSHROOMS, "spores", "Spores", "Everyone floats and feels dizzy.", e -> e.game.eachFighter((c, p) -> {
 			p.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 50, 1, false, false));
 			p.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 200, 0, false, false));
 			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 200, 0, false, false));
 		}));
-		onMap(ArenaMap.CHERRY_GROVE, "blossom", "Blossom storm", "Petals everywhere. They heal you, but you can't see much.", e -> e.weather(240, ParticleTypes.CHERRY_LEAVES, p -> {
+		onMap(ArenaMap.CHERRY_GROVE, "blossom", "Blossom storm", "The petals heal you, but it's hard to see.", e -> e.weather(240, ParticleTypes.CHERRY_LEAVES, p -> {
 			if (e.game.clock % 40 == 0) p.heal(2);
 		}));
-		onMap(ArenaMap.HARBOR, "broadside", "Broadside", "The ships open fire. Watch the ground!", e -> {
+		onMap(ArenaMap.HARBOR, "broadside", "Broadside", "The ships are shooting! Watch the ground.", e -> {
 			for (int wave = 0; wave < 4; wave++) e.later(wave * 35, () -> {
 				e.noise("entity.generic.explode", 0.7f);
 				e.meteors(2);
 			});
 		});
-		onMap(ArenaMap.CASTLE, "siege", "Under siege", "Arrows over the wall! Find a roof.", e -> e.game.twists.borrow(Twist.ARROW_RAIN, 260));
-		onMap(ArenaMap.SWAMP, "witches", "The witch is back", "And she didn't come alone.", e -> {
+		onMap(ArenaMap.CASTLE, "siege", "Under siege", "Arrows are raining down! Find a roof.", e -> e.game.twists.borrow(Twist.ARROW_RAIN, 260));
+		onMap(ArenaMap.SWAMP, "witches", "The witch is back", "Witches attack!", e -> {
 			for (int i = 0; i < 1 + e.game.fighters().size() / 2; i++) e.spawnAt(EntityTypes.WITCH, Vec3.atBottomCenterOf(e.game.supplySpot(e.game.arenaLevel())));
 			e.weather(200, ParticleTypes.WITCH, p -> {
 			});
 		});
-		onMap(ArenaMap.CRYSTAL_CAVERN, "resonance", "Resonance", "The crystals hum. Everyone is faster, and everyone can be seen.", e -> {
+		onMap(ArenaMap.CRYSTAL_CAVERN, "resonance", "Resonance", "Everyone is faster and glows through walls.", e -> {
 			e.noise("block.amethyst_block.resonate", 1.2f);
 			e.game.eachFighter((c, p) -> {
 				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 240, 1, false, false));
 				p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 240, 0, false, false));
 			});
 		});
-		onMap(ArenaMap.SUNKEN_CITY, "maelstrom", "Maelstrom", "A whirlpool drags everyone in the water to the middle.", e -> e.weather(160, ParticleTypes.BUBBLE, p -> {
+		onMap(ArenaMap.SUNKEN_CITY, "maelstrom", "Maelstrom", "A whirlpool pulls everyone in the water to the middle.", e -> e.weather(160, ParticleTypes.BUBBLE, p -> {
 			if (!p.isInWater() || e.game.clock % 4 != 0) return;
 			Vec3 way = Play.away(p.position(), Vec3.atCenterOf(e.game.center));
 			Play.push(p, way.x * 0.45 - way.z * 0.3, p.getDeltaMovement().y, way.z * 0.45 + way.x * 0.3);
 		}));
-		onMap(ArenaMap.ROOFTOPS, "helicopter", "Helicopter", "It hovers over the pad. Hold on to something!", e -> {
+		onMap(ArenaMap.ROOFTOPS, "helicopter", "Helicopter", "The wind pushes everyone around!", e -> {
 			for (int gust = 0; gust < 8; gust++) e.later(gust * 20, () -> {
 				e.noise("entity.phantom.flap", 0.6f);
 				e.game.eachFighter((c, p) -> {
@@ -232,12 +232,12 @@ public final class Events {
 				});
 			});
 		});
-		onMap(ArenaMap.MOON, "nogravity", "Zero gravity", "For a few seconds you weigh nothing at all.", e -> e.game.eachFighter((c, p) -> {
+		onMap(ArenaMap.MOON, "nogravity", "Zero gravity", "Everyone floats for a few seconds.", e -> e.game.eachFighter((c, p) -> {
 			Play.push(p, p.getDeltaMovement().x, 0.6, p.getDeltaMovement().z);
 			p.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 60, 0, false, false));
 			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 240, 0, false, false));
 		}));
-		onMap(ArenaMap.GIANTS_ROOM, "footsteps", "Somebody's coming", "Thump. Thump. THUMP. Every step throws you in the air.", e -> {
+		onMap(ArenaMap.GIANTS_ROOM, "footsteps", "Somebody's coming", "Every giant step throws you into the air.", e -> {
 			for (int step = 0; step < 6; step++) {
 				float loud = 0.5f + step * 0.12f;
 				e.later(step * 24, () -> {
@@ -405,15 +405,15 @@ public final class Events {
 		votes.clear();
 		closesAt = game.clock + VOTING;
 		for (ServerPlayer p : crowd()) ask(p);
-		game.eachFighter((c, p) -> game.flash(p, Component.literal("The crowd is deciding what happens next...").withStyle(ChatFormatting.LIGHT_PURPLE)));
+		game.eachFighter((c, p) -> game.flash(p, Component.literal("The spectators are choosing what happens next...").withStyle(ChatFormatting.LIGHT_PURPLE)));
 		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 0.8f);
 	}
 
 	// The crowd
 
 	private void ask(ServerPlayer p) {
-		MutableComponent text = Component.literal("What should happen next? ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD);
-		p.sendSystemMessage(text.append(Component.literal("Click one, or type its number").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
+		MutableComponent text = Component.literal("What happens next? ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD);
+		p.sendSystemMessage(text.append(Component.literal("Click one or type its number").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
 		for (int i = 0; i < ballot.size(); i++) {
 			Event e = ballot.get(i);
 			int number = i + 1;
@@ -427,8 +427,8 @@ public final class Events {
 			int left = Math.max(0, closesAt - game.clock + 19) / 20;
 			for (ServerPlayer p : crowd()) {
 				Integer mine = votes.get(p.getUUID());
-				game.steady(p, Hud.Line.CROWD, mine == null ? Component.literal("Type 1, 2 or 3 to choose what happens. " + left + "s").withStyle(ChatFormatting.LIGHT_PURPLE)
-					: Component.literal("You chose " + ballot.get(mine).label + ". " + left + "s").withStyle(ChatFormatting.GREEN));
+				game.steady(p, Hud.Line.CROWD, mine == null ? Component.literal("Type 1, 2 or 3 to vote. " + left + "s").withStyle(ChatFormatting.LIGHT_PURPLE)
+					: Component.literal("You voted for " + ballot.get(mine).label + ". " + left + "s").withStyle(ChatFormatting.GREEN));
 			}
 		}
 		// No need to wait once everyone has spoken.
@@ -445,16 +445,16 @@ public final class Events {
 		votes.values().forEach(i -> count[i]++);
 		int best = 0;
 		for (int i = 0; i < count.length; i++) if (count[i] > count[best] || count[i] == count[best] && game.random().nextBoolean()) best = i;
-		launch(asked.get(best), votes.size() == 1 ? "The crowd chose this" : count[best] + " of " + votes.size() + " in the crowd chose this");
+		launch(asked.get(best), votes.size() == 1 ? "The spectators chose this" : count[best] + " of " + votes.size() + " spectators chose this");
 	}
 
 	/** Someone's vote, clicked or typed. Gives back what went wrong, or null. */
 	String vote(ServerPlayer p, int number) {
-		if (game.phase() != Phase.FIGHT || ballot.isEmpty()) return "There's nothing to vote on right now.";
-		if (!watches(p)) return "Only whoever is out decides what happens.";
-		if (number < 1 || number > ballot.size()) return "Choose a number from 1 to " + ballot.size() + ".";
+		if (game.phase() != Phase.FIGHT || ballot.isEmpty()) return "There's no vote right now.";
+		if (!watches(p)) return "Only spectators can vote.";
+		if (number < 1 || number > ballot.size()) return "Pick a number from 1 to " + ballot.size() + ".";
 		votes.put(p.getUUID(), number - 1);
-		game.steady(p, Hud.Line.CROWD, Component.literal("You chose " + ballot.get(number - 1).label).withStyle(ChatFormatting.GREEN));
+		game.steady(p, Hud.Line.CROWD, Component.literal("You voted for " + ballot.get(number - 1).label).withStyle(ChatFormatting.GREEN));
 		Game.soundFor(p, SoundEvents.NOTE_BLOCK_PLING.value(), 1.2f);
 		return null;
 	}
@@ -506,11 +506,11 @@ public final class Events {
 
 	/** The owner makes something happen. Gives back what went wrong, or null. */
 	String now(String text) {
-		if (game.phase() != Phase.FIGHT) return "That only works during a fight.";
+		if (game.phase() != Phase.FIGHT) return "You can only do that during a fight.";
 		Event event;
 		if (text.equalsIgnoreCase("random")) event = possible().stream().findFirst().orElse(null);
 		else event = find(text);
-		if (event == null) return text.equalsIgnoreCase("random") ? "Nothing sudden can happen with this goal." : "There's nothing called " + text + ". Type /mp event for the list.";
+		if (event == null) return text.equalsIgnoreCase("random") ? "Surprises don't work with this goal." : "There's nothing called " + text + ". Type /mp event to see them all.";
 		if (!can(event)) return event.label + " can't happen in this round.";
 		launch(event, "");
 		return null;
@@ -609,7 +609,7 @@ public final class Events {
 		if (best == null) return;
 		wanted = best.id;
 		wantedUntil = game.clock + 900;
-		game.broadcast(Component.literal(best.name + " is wanted. Three golden apples for whoever gets them!").withStyle(ChatFormatting.GOLD));
+		game.broadcast(Component.literal(best.name + " is wanted! Kill them for 3 golden apples.").withStyle(ChatFormatting.GOLD));
 	}
 
 	void onKill(Contestant killer, Contestant victim) {
@@ -617,6 +617,6 @@ public final class Events {
 		wanted = null;
 		ServerPlayer p = game.player(killer);
 		if (p != null) Game.hand(p, new ItemStack(Items.GOLDEN_APPLE, 3));
-		game.broadcast(Component.literal(killer.name + " collected the reward for " + victim.name).withStyle(ChatFormatting.GOLD));
+		game.broadcast(Component.literal(killer.name + " got the reward for killing " + victim.name).withStyle(ChatFormatting.GOLD));
 	}
 }

@@ -138,7 +138,7 @@ final class SummaryScreen extends Screen {
 			beside |= aside && !pieces.isEmpty();
 			if (!pieces.isEmpty()) (aside ? right : left).addChild(new Still.Gap(10, 3));
 		}
-		if (!any) left.addChild(new Still.Words(0, 0, room, 20, Component.literal("Nothing is turned on for this page. What's on it? is at the bottom."), Look.QUIET));
+		if (!any) left.addChild(new Still.Words(0, 0, room, 20, Component.literal("This page is empty. Click What's on it? below to add parts."), Look.QUIET));
 		body.addChild(left);
 		if (beside) body.addChild(right);
 		scroll = new ScrollableLayout(minecraft, body, Math.max(40, high - head - BAR - 4));
@@ -181,12 +181,12 @@ final class SummaryScreen extends Screen {
 		record Button(String label, String help, int tone, Consumer<Flat> press) {
 		}
 		List<Button> all = new ArrayList<>();
-		if (info.next > 0 && info.ready && !saidReady) all.add(new Button("I'm ready", "Starts once everyone is", Look.GOOD, b -> {
+		if (info.next > 0 && info.ready && !saidReady) all.add(new Button("I'm ready", "Starts when everyone is ready", Look.GOOD, b -> {
 			saidReady = true;
 			minecraft.player.connection.sendCommand("ready");
 			onClose();
 		}));
-		else if (info.again) all.add(new Button("Play again", "Once everyone wants it", Look.GOOD, b -> {
+		else if (info.again) all.add(new Button("Play again", "Starts when everyone clicks it", Look.GOOD, b -> {
 			minecraft.player.connection.sendCommand("mp again");
 			onClose();
 		}));
@@ -201,7 +201,7 @@ final class SummaryScreen extends Screen {
 			onClose();
 			minecraft.player.connection.sendCommand("replay best");
 		}));
-		all.add(new Button("Copy", "As text, for your friends", 0, b -> {
+		all.add(new Button("Copy", "Copies it as text", 0, b -> {
 			minecraft.keyboardHandler.setClipboard(recap().copied(info.awards));
 			b.setMessage(Component.literal("Copied!"));
 		}));

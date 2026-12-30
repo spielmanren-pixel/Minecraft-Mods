@@ -145,7 +145,7 @@ final class MapScreen extends Screen {
 		scroll.visitWidgets(this::addRenderableWidget);
 		if (big) addRenderableWidget(new Preview(side, high - HEAD - BAR - 8)).setPosition(x0 + wide - side - 8, y0 + HEAD + 4);
 		int out = settings.get().mapsOut.size();
-		Flat back = addRenderableWidget(Flat.builder(Component.literal(out == 0 ? "All 20 can come up" : (ArenaMap.BUILT.size() - out) + " of " + ArenaMap.BUILT.size() + " can come up. All back in"), b -> {
+		Flat back = addRenderableWidget(Flat.builder(Component.literal(out == 0 ? "All 20 can come up" : (ArenaMap.BUILT.size() - out) + " of " + ArenaMap.BUILT.size() + " can come up. Allow all"), b -> {
 			settings.get().mapsOut.clear();
 			changed.run();
 			again();
@@ -270,7 +270,7 @@ final class MapScreen extends Screen {
 			if (!out() && over == 0) return;
 			Look.box(g, getRight() - 13, getY() + 2, 11, 11, onTick ? Look.CARD_OVER : 0xE0131926, onTick ? Look.ACCENT : Look.EDGE);
 			g.text(Look.font(), out() ? "x" : "\u2714", getRight() - (out() ? 10 : 11), getY() + (out() ? 3 : 4), out() ? Look.BAD : Look.GOOD, false);
-			if (onTick) g.setComponentTooltipForNextFrame(Look.font(), List.of(Component.literal(out() ? "Kept out of votes and surprises" : "Comes up in votes and surprises")), g.mouseX(), g.mouseY());
+			if (onTick) g.setComponentTooltipForNextFrame(Look.font(), List.of(Component.literal(out() ? "Won't come up in votes" : "Can come up in votes")), g.mouseX(), g.mouseY());
 		}
 	}
 

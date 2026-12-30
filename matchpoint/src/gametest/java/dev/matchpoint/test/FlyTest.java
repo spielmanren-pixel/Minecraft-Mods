@@ -96,6 +96,9 @@ public class FlyTest implements FabricClientGameTest {
 			parts.append(" /");
 		}
 		Matchpoint.LOGGER.info("FLY: {}: where it changed:{}", map, parts);
+		float zoom = context.computeOnClient(c -> c.player.getFieldOfViewModifier(true, 1));
+		Matchpoint.LOGGER.info("FLY: {}: the view is {} times as wide as always", map, zoom);
+		check(Math.abs(zoom - 1) < 0.01, "Nobody looks through a telescope before GO: " + zoom);
 		if (flyover) check(changed < 0.05, "Everything is drawn the moment they stand on the map: " + changed);
 		waitFor(server, Phase.FIGHT, 1200);
 		reset(server);

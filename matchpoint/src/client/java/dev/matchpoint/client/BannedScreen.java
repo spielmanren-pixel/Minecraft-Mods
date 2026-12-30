@@ -40,7 +40,7 @@ final class BannedScreen extends Sheet {
 	void build() {
 		boolean ban = s().listMode == Settings.ListMode.BAN;
 		addRenderableWidget(Flat.builder(Component.literal(ban ? "Ban these" : "Only allow these"), b -> switchList(ban ? Settings.ListMode.ONLY_ALLOW : Settings.ListMode.BAN)).bounds(left, top, 100, 20)
-			.icon(ban ? "barrier" : "lime_dye").tooltip(MatchpointScreen.tooltip("Click to turn it around")).build());
+			.icon(ban ? "barrier" : "lime_dye").tooltip(MatchpointScreen.tooltip("Click to switch")).build());
 		EditBox search = addRenderableWidget(new EditBox(font, left + 104, top, room - 104 - 84, 20, Component.literal("Search")));
 		search.setHint(Component.literal("Search...").withStyle(EditBox.SEARCH_HINT_STYLE));
 		search.setValue(typed);
@@ -88,7 +88,7 @@ final class BannedScreen extends Sheet {
 
 		bar("Done", 0, 80, null, b -> onClose());
 		// A whole list is a lot of clicks to make again, so it asks once more.
-		addRenderableWidget(MatchpointScreen.sure("Clear", "Start over. Only operator items stay banned.", 80, () -> {
+		addRenderableWidget(MatchpointScreen.sure("Clear", "Clears the list. Operator items stay banned.", 80, () -> {
 			s().items.clear();
 			if (s().listMode == Settings.ListMode.BAN) s().items.addAll(ItemGroups.OPERATOR_ITEMS);
 			filter();

@@ -130,7 +130,7 @@ abstract class Shoves extends Play {
 			if (reach <= 2 || game.clock < 400 || (game.clock - 400) % 160 != 0) return;
 			for (BlockPos pos : edge()) if (!game.arenaLevel().getBlockState(pos).isAir()) set(pos, block("red_concrete"));
 			goesAt = game.clock + 50;
-			game.headsUp("The edge is going. Move in!");
+			game.headsUp("The ring shrinks. Move in!");
 		}
 	}
 
@@ -139,7 +139,7 @@ abstract class Shoves extends Play {
 		private record Power(String name, Item item, String about) {
 		}
 
-		private static final List<Power> POWERS = List.of(new Power("Cool down", Items.GOLDEN_APPLE, "Right-click: 60% less"), new Power("Home run", Items.BLAZE_ROD, "Hit someone with it, once"),
+		private static final List<Power> POWERS = List.of(new Power("Cool down", Items.GOLDEN_APPLE, "Right-click: 60% less"), new Power("Home run", Items.BLAZE_ROD, "Hit someone once"),
 			new Power("Rocket", Items.FIREWORK_ROCKET, "Right-click to shoot up"), new Power("Big hug", Items.SLIME_BALL, "Right-click: everyone near you flies off"));
 
 		private final Map<UUID, Integer> percent = new HashMap<>();
@@ -165,7 +165,7 @@ abstract class Shoves extends Play {
 
 		@Override
 		String subtitle() {
-			return "Knock them off. Jump twice to get back";
+			return "Knock them off. Double jump to get back";
 		}
 
 		@Override

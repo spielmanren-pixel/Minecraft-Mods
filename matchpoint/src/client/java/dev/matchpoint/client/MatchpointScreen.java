@@ -235,12 +235,12 @@ public class MatchpointScreen extends Screen {
 		addRenderableWidget(flat("You", 44, b -> {
 			MatchpointClient.send("me", "");
 			onClose();
-		}, "Just for you: how to play, your sounds, getting ready, watching someone, your records. /mp me does it too.").place(right - 44, y0 + 8));
-		addRenderableWidget(flat("Find", 44, b -> minecraft.gui.setScreen(new FindScreen(this)), "Find anything by a word: a map, a game, a twist, a setting, a friend. Ctrl+F does it too.").place(right - 92, y0 + 8));
+		}, "Your own page: effects, sounds, ready and records.").place(right - 44, y0 + 8));
+		addRenderableWidget(flat("Find", 44, b -> minecraft.gui.setScreen(new FindScreen(this)), "Search for anything (Ctrl+F)").place(right - 92, y0 + 8));
 		int room = right - 100 - x;
-		String title = at == HOME ? "What are we playing?" : at == GAME ? name() : at == STATS ? StatsTab.title() : Options.PAGES.get(at - FIRST).title();
+		String title = at == HOME ? "Pick a game" : at == GAME ? name() : at == STATS ? StatsTab.title() : Options.PAGES.get(at - FIRST).title();
 		Mode now = Mode.of(s().goal);
-		String about = at == HOME ? "Pick one, change as much as you like, and press Go." : at == GAME ? now.line() + ". " + now.players() + "." : at == STATS ? StatsTab.about() : Options.PAGES.get(at - FIRST).about();
+		String about = at == HOME ? "Pick a game and press Go." : at == GAME ? now.line() + ". " + now.players() + "." : at == STATS ? StatsTab.about() : Options.PAGES.get(at - FIRST).about();
 		addRenderableWidget(new Still.Words(x, y0 + 8, room, 9, Component.literal(title).withStyle(ChatFormatting.BOLD), Look.TEXT));
 		addRenderableWidget(new Still.Words(x, y0 + 20, room, 9, Component.literal(about), Look.QUIET));
 	}
@@ -435,26 +435,26 @@ public class MatchpointScreen extends Screen {
 		Settings s = s();
 		Presets.Shown now = MatchpointClient.presetNow();
 		boolean changed = MatchpointClient.state.presetChanged;
-		rows.wide(new Banner(full(), name(), (now == null ? "" : s.goal.label + (changed ? ", changed since you saved it" : "") + ". ") + s.summary().replace("  -  ", ", "), icon(), () -> openPage(GAME)));
+		rows.wide(new Banner(full(), name(), (now == null ? "" : s.goal.label + (changed ? ", changed" : "") + ". ") + s.summary().replace("  -  ", ", "), icon(), () -> openPage(GAME)));
 
 		LinearLayout top = LinearLayout.horizontal().spacing(GAP);
 		int pair = (full() - GAP) / 2;
-		top.addChild(Flat.builder(Component.literal("Game Night..."), b -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "How many games?", NIGHTS, 0, n -> n + " games", n -> n == 3 ? "A quick one." : n == 5 ? "Just right." : n == 7 ? "The whole evening." : "Nobody goes to bed.", n -> {
+		top.addChild(Flat.builder(Component.literal("Game Night..."), b -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "How many games?", NIGHTS, 0, n -> n + " games", n -> n == 3 ? "Quick" : n == 5 ? "Normal" : n == 7 ? "Long" : "Very long", n -> {
 			MatchpointClient.saveSettings();
 			MatchpointClient.send(friend() ? "friendnight" : "night", "" + n);
 			minecraft.gui.setScreen(null);
-		}))).width(pair).tone(Look.GOLD).icon("golden_helmet").tooltip(tooltip("Party games in a row, with one winner")).build());
+		}))).width(pair).tone(Look.GOLD).icon("golden_helmet").tooltip(tooltip("Party games in a row, one winner")).build());
 		Flat poll = Flat.builder(Component.literal("Let everyone vote"), b -> {
 			MatchpointClient.saveSettings();
 			MatchpointClient.send("poll", "");
-		}).width(full() - pair - GAP).tone(Look.GOOD).icon("bell").tooltip(tooltip("The winner starts by itself")).build();
+		}).width(full() - pair - GAP).tone(Look.GOOD).icon("bell").tooltip(tooltip("The winner starts on its own")).build();
 		poll.active = mayChange() && (!friend() || MatchpointClient.state.mayStart);
 		top.addChild(poll);
 		rows.wide(top);
 		top = LinearLayout.horizontal().spacing(GAP);
 		Mode surprise = Mode.of(Settings.Goal.RANDOM);
 		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(pair).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line())).build()));
-		top.addChild(able(Sure.button("Start over", "Every setting, back to normal", full() - pair - GAP, () -> {
+		top.addChild(able(Sure.button("Start over", "Resets all settings", full() - pair - GAP, () -> {
 			watchForChanges();
 			MatchpointClient.use(Mode.fresh(s()));
 			MatchpointClient.saveSettings();
@@ -480,14 +480,14 @@ public class MatchpointScreen extends Screen {
 			Settings text = Setups.read(minecraft.keyboardHandler.getClipboard());
 			if (text == null) b.setMessage(Component.literal("Nothing to paste").withStyle(ChatFormatting.RED));
 			else minecraft.gui.setScreen(PresetScreen.pasted(this, text));
-		}).width(wide).icon("paper").tooltip(tooltip("From text that a friend sent you")).build()));
+		}).width(wide).icon("paper").tooltip(tooltip("From text a friend sent you")).build()));
 		if (more) own.addChild(Flat.builder(Component.literal(everyPreset ? "Show fewer" : "All " + presets.size()), b -> {
 			everyPreset = !everyPreset;
 			refresh();
 		}).width(wide).icon("bookshelf").build());
-		if (back) own.addChild(Flat.builder(Component.literal("Bring back " + gone), b -> MatchpointClient.preset("back", "", "", "", "")).width(wide).icon("lead").build());
+		if (back) own.addChild(Flat.builder(Component.literal("Undo delete: " + gone), b -> MatchpointClient.preset("back", "", "", "", "")).width(wide).icon("lead").build());
 		rows.wide(own);
-		if (presets.isEmpty()) rows.note("Pick a game, make it yours, and save it. It's one click away from then on.");
+		if (presets.isEmpty()) rows.note("No presets yet. Set up a game and save it to play it again with one click.");
 
 		rows.label("Every game");
 		// A small window gets them in two rows, so their names still fit.
@@ -692,13 +692,13 @@ public class MatchpointScreen extends Screen {
 			case "gear" -> addGear(rows);
 			case "powers" -> addPowers(rows);
 			case "summary" -> {
-				rows.add(new Cell.Pick("What the summaries show", "comparator", column, s().roundParts.size() + " after a round, " + s().matchParts.size() + " after a match", !s().sameSummaries(new Settings()), () -> minecraft.gui.setScreen(new SummaryEditor(this, false, null, null)), null));
+				rows.add(new Cell.Pick("What summaries show", "comparator", column, s().roundParts.size() + " after a round, " + s().matchParts.size() + " after a match", !s().sameSummaries(new Settings()), () -> minecraft.gui.setScreen(new SummaryEditor(this, false, null, null)), null));
 				rows.add(new Cell.Pick("The last summary", "paper", column, "Look at it again", false, () -> MatchpointClient.send("recap", "round"), null));
 			}
 			case "replays" -> rows.wide(Flat.builder(Component.literal("Watch the last match, or a saved one..."), b -> {
 				close();
 				MatchpointClient.send("replay", "");
-			}).width(full()).icon("spyglass").tooltip(tooltip("Everyone watches together")).build());
+			}).width(full()).icon("spyglass").tooltip(tooltip("Everyone watches it")).build());
 			default -> {
 			}
 		}
@@ -717,14 +717,14 @@ public class MatchpointScreen extends Screen {
 		int n = Loadouts.GAME.all().size();
 		Cell.Pick loadouts = new Cell.Pick("Loadouts", "armor_stand", full() - half - GAP, n == 0 ? "None yet" : n + " made", false, () -> minecraft.gui.setScreen(new LoadoutsScreen(this)), null);
 		loadouts.active = !friend();
-		row.addChild(loadouts.tip(friend() ? "Only the owner makes these" : "Full sets of items to fight with"));
+		row.addChild(loadouts.tip(friend() ? "Only the owner can make these" : "Full sets of items to fight with"));
 		rows.wide(row);
 	}
 
 	private void addTwists(Rows rows) {
 		String names = s().twists.isEmpty() ? "None" : s().twists.size() > 3 ? s().twists.size() + " on" : String.join(", ", s().twists.stream().map(t -> t.label).toList());
 		List<Twist> byGroup = java.util.Arrays.stream(Twist.values()).sorted(java.util.Comparator.comparing((Twist t) -> t.group)).toList();
-		rows.wide(new Cell.Pick("Twists", s().twists.isEmpty() ? "firework_rocket" : Icons.twist(s().twists.iterator().next()), full(), names, !s().twists.isEmpty(), () -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "Twists: pick as many as you like", byGroup, t -> s().twists.contains(t), t -> t.group.label, t -> t.label, t -> t.description, t -> {
+		rows.wide(new Cell.Pick("Twists", s().twists.isEmpty() ? "firework_rocket" : Icons.twist(s().twists.iterator().next()), full(), names, !s().twists.isEmpty(), () -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "Pick as many twists as you want", byGroup, t -> s().twists.contains(t), t -> t.group.label, t -> t.label, t -> t.description, t -> {
 			Twist.toggle(s().twists, t);
 			changed();
 		}, () -> {
@@ -739,10 +739,10 @@ public class MatchpointScreen extends Screen {
 
 	/** The keys of the mod itself, so nobody has to look for them among all the others. */
 	private void addKeys(Rows rows) {
-		rows.wide(key(MatchpointClient.OPEN, "Open this menu with: ", full(), null));
-		rows.add(key(MatchpointClient.PING, "Mark for my team: ", column, "On whatever you look at"));
+		rows.wide(key(MatchpointClient.OPEN, "Open this menu: ", full(), null));
+		rows.add(key(MatchpointClient.PING, "Mark a spot for my team: ", column, "Marks what you're looking at"));
 		rows.add(key(MatchpointClient.READY, "I'm ready: ", column, null));
-		rows.add(key(MatchpointClient.NEXT, "Watch the next player: ", column, "Once you're out"));
+		rows.add(key(MatchpointClient.NEXT, "Watch the next player: ", column, "When you're out"));
 		rows.add(key(MatchpointClient.YOU, "My own page: ", column, null));
 	}
 
@@ -768,7 +768,7 @@ public class MatchpointScreen extends Screen {
 		if (choices.size() > 1) choices.addAll(List.of(Settings.RANDOM_LOADOUT, Settings.PLAYERS_CHOOSE));
 		if (choices.isEmpty() && friend()) {
 			Flat none = Flat.builder(Component.literal("No loadouts yet"), b -> {
-			}).width(width).tooltip(tooltip("Only the owner makes these")).build();
+			}).width(width).tooltip(tooltip("Only the owner can make these")).build();
 			none.active = false;
 			return none;
 		}
@@ -779,9 +779,9 @@ public class MatchpointScreen extends Screen {
 		}
 		if (!choices.contains(s().loadout)) s().loadout = choices.getFirst();
 		return cycle("Everyone gets", "armor_stand", choices, s().loadout, null, this::loadoutName, id -> switch (id) {
-			case Settings.RANDOM_LOADOUT -> "One loadout for everyone, picked at random each round.";
-			case Settings.PLAYERS_CHOOSE -> "Players click the one they want in chat.";
-			default -> "To give someone a different one, go to the Players page.";
+			case Settings.RANDOM_LOADOUT -> "A random loadout each round, the same for everyone.";
+			case Settings.PLAYERS_CHOOSE -> "Players pick one in chat.";
+			default -> "To give someone a different one, open the Players page.";
 		}, id -> s().loadout = id, width);
 	}
 
@@ -811,13 +811,13 @@ public class MatchpointScreen extends Screen {
 			List<String> ids = new ArrayList<>(List.of(""));
 			Loadouts.GAME.all().forEach(l -> ids.add(l.id));
 			String own = s().loadoutPicks.getOrDefault(player.id(), "");
-			rows.add(cycle(player.name() + "'s loadout", "armor_stand", ids, ids.contains(own) ? own : "", "", this::loadoutName, id -> id.isEmpty() ? "Gets the loadout chosen on the Items page." : "Only " + player.name() + " gets this one.", id -> {
+			rows.add(cycle(player.name() + "'s loadout", "armor_stand", ids, ids.contains(own) ? own : "", "", this::loadoutName, id -> id.isEmpty() ? "Uses the loadout from the Items page." : "Only " + player.name() + " gets this one.", id -> {
 				if (id.isEmpty()) s().loadoutPicks.remove(player.id());
 				else s().loadoutPicks.put(player.id(), id);
 			}, column));
 		}
 		if (MatchpointClient.state.players.size() < 2) {
-			rows.note("Open your world to LAN so friends can join. They don't need this mod.");
+			rows.note("Open your world to LAN so friends can join. They don't need the mod.");
 			return;
 		}
 		// One click instead of going through everyone.
@@ -826,11 +826,11 @@ public class MatchpointScreen extends Screen {
 			changed();
 			refresh();
 		}).width(column).build());
-		if (teams > 0) rows.add(Flat.builder(Component.literal("Teams: any for all"), b -> {
+		if (teams > 0) rows.add(Flat.builder(Component.literal("Teams: all random"), b -> {
 			s().teamPicks.clear();
 			changed();
 			refresh();
-		}).width(column).tooltip(tooltip("Teams get made at the start")).build());
+		}).width(column).tooltip(tooltip("Random teams at the start")).build());
 	}
 
 	private void addHandicaps(Rows rows) {
@@ -850,7 +850,7 @@ public class MatchpointScreen extends Screen {
 	private void addRecords(Rows rows) {
 		List<String> records = MatchpointClient.state.records;
 		if (records.isEmpty()) {
-			rows.note("Wins and kills are kept here once you've finished a round. Friends can see them with /records.");
+			rows.note("No records yet. Play a round first.");
 			return;
 		}
 		records.forEach(rows::note);
@@ -864,13 +864,13 @@ public class MatchpointScreen extends Screen {
 		return MatchpointClient.state.players.stream().filter(p -> !p.id().equals(me)).toList();
 	}
 
-	private static final List<String> ACCESS = List.of("Just play", "Start games", "Change settings", "Start and change");
+	private static final List<String> ACCESS = List.of("Just play", "Start games", "Change settings", "Start games and change settings");
 
 	/** What friends may do, in one line. Each friend's own page can say something else for them. */
 	private void addAccess(Rows rows) {
 		int now = (s().allMayStart ? 1 : 0) + (s().allMayChange ? 2 : 0);
 		String who = friends().isEmpty() ? "Friends can" : "New friends can";
-		rows.wide(cycle(who, "oak_sign", List.of(0, 1, 2, 3), now, 3, ACCESS::get, k -> friends().isEmpty() ? null : "For one friend: click their name below", k -> {
+		rows.wide(cycle(who, "oak_sign", List.of(0, 1, 2, 3), now, 3, ACCESS::get, k -> friends().isEmpty() ? null : "For just one friend, click their name below", k -> {
 			s().allMayStart = (k & 1) != 0;
 			s().allMayChange = (k & 2) != 0;
 		}, full()));
@@ -882,7 +882,7 @@ public class MatchpointScreen extends Screen {
 			MatchpointClient.sync();
 			close();
 			MatchpointClient.send("menu", "preview");
-		}).width(column).tooltip(tooltip("The one they get without the mod")).build());
+		}).width(column).tooltip(tooltip("What they see without the mod")).build());
 	}
 
 	/** One click for everything in it. */
@@ -896,7 +896,7 @@ public class MatchpointScreen extends Screen {
 			rows.add(Flat.builder(Component.literal("Get " + font.plainSubstrByWidth(gear.name, column - 40)).withStyle(ChatFormatting.LIGHT_PURPLE), b -> give(gear)).width(column).build());
 		}
 		rows.wide(Flat.builder(Component.literal(all.isEmpty() ? "Make my first gear..." : "Change or add gear..."), b -> minecraft.gui.setScreen(new GearScreen(this)))
-			.width(full()).tooltip(tooltip("Only for you, in every world")).build());
+			.width(full()).tooltip(tooltip("Only for you")).build());
 	}
 
 	static void power(String what, String player, String text) {
@@ -921,7 +921,7 @@ public class MatchpointScreen extends Screen {
 		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(half).icon("grass_block").tooltip(tooltip("Time, weather and game speed")).build());
 		rows.wide(all);
 		for (State.PlayerInfo player : MatchpointClient.state.players) rows.add(new Person(column, player, () -> minecraft.gui.setScreen(new PowersScreen(this, player.id()))));
-		if (friends().isEmpty()) rows.note("When friends join, each gets a line here. Click it for everything you can do to them.");
+		if (friends().isEmpty()) rows.note("Your friends show up here when they join. Click one to use your powers on them.");
 	}
 
 	/** Every item the creative menu can find, so potions and enchanted books come in all their kinds. */
@@ -993,7 +993,7 @@ public class MatchpointScreen extends Screen {
 			super(width, 28, Component.literal(player.name() + "..."));
 			this.player = player;
 			this.onPress = onPress;
-			tip(PowersScreen.line(player) + "\n\nMove, heal, freeze or prank them, stop them from building, chests, items, fighting or chatting, and more.");
+			tip(PowersScreen.line(player) + "\n\nMove, heal, freeze or prank them, and more.");
 		}
 
 		@Override
@@ -1120,8 +1120,8 @@ public class MatchpointScreen extends Screen {
 
 	private void askReset() {
 		PopupScreen.Builder popup = new PopupScreen.Builder(this, Component.literal("Reset the world?")).setWidth(310)
-			.addMessage(Component.literal("Everything goes back to how it was when you pressed Go: blocks, chests, animals and mobs, rules, and where everyone was."
-				+ (friend() ? "" : "\n\nKeep changes leaves the world as it is now, but still gives players their things back.")))
+			.addMessage(Component.literal("Blocks, chests, mobs and players go back to how they were before the game."
+				+ (friend() ? "" : "\n\nKeep changes leaves the world as it is. Everyone still gets their items back.")))
 			.addButton(Component.literal("Reset world"), p -> {
 				act("reset");
 				close();
@@ -1150,7 +1150,7 @@ public class MatchpointScreen extends Screen {
 		boolean fighting = state.phase == Phase.FIGHT;
 		go.active = state.canExtend || fighting || !busy && !nothingAllowed() && !noLoadout;
 		// Only why it can't start. What it does is on it.
-		go.setTooltip(tooltip(go.active || busy ? null : noLoadout ? "First make a loadout on the Items page" : nothingAllowed() ? "First allow an item on the Items page" : null));
+		go.setTooltip(tooltip(go.active || busy ? null : noLoadout ? "Make a loadout on the Items page first" : nothingAllowed() ? "Allow an item on the Items page first" : null));
 		boolean island = state.phase == Phase.LOBBY;
 		String label = island ? "More time" : state.canExtend ? "+1 minute" : fighting ? state.paused ? "Resume" : "Pause" : state.nextRound ? "Next round" : state.phase == Phase.ENDED ? "Play again" : "Go!";
 		go.setMessage(Component.literal(label));
@@ -1171,9 +1171,9 @@ public class MatchpointScreen extends Screen {
 		}
 		reset.setTooltip(tooltip(state.canReset ? "Puts the world back" : null));
 		String live = state.live == null ? "" : state.live;
-		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? live.isEmpty() ? "Next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : "  -  " + live))
+		String text = state.phase == Phase.IDLE ? summary() : (state.match.isEmpty() ? "" : state.match + "  -  ") + (state.nextRound ? live.isEmpty() ? "The next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : "  -  " + live))
 			+ (state.changedBlocks > 0 ? "  -  " + state.changedBlocks + " blocks changed" : "");
-		if (ticks - undoneAt < 40) text = "Undid your last change";
+		if (ticks - undoneAt < 40) text = "Change undone";
 		Component message = ticks - undoneAt < 40 ? Component.literal(text).withStyle(ChatFormatting.YELLOW) : Component.literal(text);
 		status.setMessage(message);
 		// The line can be cut off on a small window, so hovering shows all of it.

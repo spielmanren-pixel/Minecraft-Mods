@@ -30,37 +30,37 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 	}
 
 	public static final List<Mode> ALL = List.of(
-		of(Goal.LAST_STANDING, "Out of lives is out. Be the last one left", "iron_sword", 2, "map", "lives", "teams", "gatherMode", "gatherSeconds", "itemSlots", "loadout", "randomItems", "starterGear", "matchMode", "matchTarget", "secondChance", "passItOn", "lootChests", "borderMinutes", "heroes", "combat"),
-		of(Goal.MOST_KILLS, "You keep coming back. Most kills wins", "diamond_sword", 2, "map", "killTarget", "fightMinutes"),
-		of(Goal.ONE_SHOT, "One arrow, one kill", "arrow", 2, "shotTarget", "map", "teams", "fightMinutes"),
+		of(Goal.LAST_STANDING, "Be the last one alive", "iron_sword", 2, "map", "lives", "teams", "gatherMode", "gatherSeconds", "itemSlots", "loadout", "randomItems", "starterGear", "matchMode", "matchTarget", "secondChance", "passItOn", "lootChests", "borderMinutes", "heroes", "combat"),
+		of(Goal.MOST_KILLS, "Most kills wins", "diamond_sword", 2, "map", "killTarget", "fightMinutes"),
+		of(Goal.ONE_SHOT, "One arrow, one hit, one kill", "arrow", 2, "shotTarget", "map", "teams", "fightMinutes"),
 		of(Goal.ARMS_RACE, "Every kill gives you a worse weapon", "wooden_sword", 2, "weapons", "killsPerWeapon", "armsArmor", "map"),
-		of(Goal.JUGGERNAUT, "One giant against everybody", "netherite_chestplate", 3, "hillSeconds", "juggernautHearts", "juggernautDamage", "juggernautSize", "map", "fightMinutes"),
-		of(Goal.ASSASSINS, "A secret target, and someone after you", "compass", 3, "assassinTarget", "map", "fightMinutes"),
+		of(Goal.JUGGERNAUT, "One giant against everyone", "netherite_chestplate", 3, "hillSeconds", "juggernautHearts", "juggernautDamage", "juggernautSize", "map", "fightMinutes"),
+		of(Goal.ASSASSINS, "Hunt your target. Someone is hunting you", "compass", 3, "assassinTarget", "map", "fightMinutes"),
 
-		small(Goal.BEDWARS, "Guard your bed, buy gear, break theirs", "red_bed", 2, "bedLineup", "bedTheme", "combat", "bedSpeed", "bedPace", "bedStart", "bedCover", "bedDistance", "bedRespawn", "bedSale", "bedBridges"),
-		of(Goal.FLAG, "Grab theirs, bring it home", "red_banner", 2, "flagTarget", "flagGround", "flagHome", "map", "teams", "fightMinutes"),
-		of(Goal.HILL, "Hold the ring in the middle", "golden_helmet", 2, "hillSeconds", "hillRadius", "hillMoveSeconds", "map", "teams", "fightMinutes"),
-		of(Goal.ZONES, "Take them, keep them", "beacon", 2, "zoneTarget", "zoneRadius", "map", "teams", "fightMinutes"),
-		of(Goal.KINGS, "Lose yours and nobody comes back", "totem_of_undying", 4, "kingHearts", "map", "teams", "fightMinutes"),
-		of(Goal.GEMS, "Carry enough of them and don't die", "emerald", 2, "gemTarget", "gemSeconds", "map", "teams", "fightMinutes"),
+		small(Goal.BEDWARS, "Guard your bed and break theirs", "red_bed", 2, "bedLineup", "bedTheme", "combat", "bedSpeed", "bedPace", "bedStart", "bedCover", "bedDistance", "bedRespawn", "bedSale", "bedBridges"),
+		of(Goal.FLAG, "Bring their flag to your base", "red_banner", 2, "flagTarget", "flagGround", "flagHome", "map", "teams", "fightMinutes"),
+		of(Goal.HILL, "Hold the ring the longest", "golden_helmet", 2, "hillSeconds", "hillRadius", "hillMoveSeconds", "map", "teams", "fightMinutes"),
+		of(Goal.ZONES, "Take zones and keep them", "beacon", 2, "zoneTarget", "zoneRadius", "map", "teams", "fightMinutes"),
+		of(Goal.KINGS, "Your team respawns while your king lives", "totem_of_undying", 4, "kingHearts", "map", "teams", "fightMinutes"),
+		of(Goal.GEMS, "Collect emeralds and don't die", "emerald", 2, "gemTarget", "gemSeconds", "map", "teams", "fightMinutes"),
 
 		small(Goal.SMASH, "Every hit throws you further", "mace", 2, "lives", "teams"),
-		small(Goal.SPLEEF, "Dig the floor out from under them", "diamond_shovel", 2, "floors"),
+		small(Goal.SPLEEF, "Dig away the floor under them", "diamond_shovel", 2, "floors"),
 		small(Goal.SUMO, "Push everyone off the ring", "slime_ball", 2, "lives"),
-		small(Goal.CRUMBLE, "Never stop running", "sand", 2, "floors"),
+		small(Goal.CRUMBLE, "The floor falls away, so keep running", "sand", 2, "floors"),
 		small(Goal.COLORS, "Get to the right color in time", "pink_wool", 2, "colorSeconds"),
-		small(Goal.PAINT, "Cover the floor in your color", "brush", 2, "teams", "fightMinutes"),
-		of(Goal.RISING, "Climb, build and don't look down", "lava_bucket", 2, "lavaSeconds", "map"),
-		small(Goal.HOT_POTATO, "Pass it on before it blows up", "baked_potato", 3, "fuseSeconds", "potatoSpeed", "map"),
-		small(Goal.BUILD, "Build it, then judge each other", "bricks", 2, "fightMinutes"),
+		small(Goal.PAINT, "Paint the most floor to win", "brush", 2, "teams", "fightMinutes"),
+		of(Goal.RISING, "Climb faster than the lava", "lava_bucket", 2, "lavaSeconds", "map"),
+		small(Goal.HOT_POTATO, "Pass it on before it explodes", "baked_potato", 3, "fuseSeconds", "potatoSpeed", "map"),
+		small(Goal.BUILD, "Build, then rate each other", "bricks", 2, "fightMinutes"),
 
-		small(Goal.MYSTERY, "One of you did it", "spyglass", 3, "hunters", "goldForBow", "map", "fightMinutes"),
-		small(Goal.DISGUISE, "Hide as a block. Hold still", "barrel", 3, "hideSeconds", "hunters", "map", "fightMinutes"),
-		of(Goal.INFECTION, "Get caught and you join them", "zombie_head", 3, "firstInfected", "infectedSpeed", "map", "fightMinutes"),
-		small(Goal.FREEZE, "Thaw your friends before it's too late", "blue_ice", 3, "hunters", "map", "fightMinutes"),
+		small(Goal.MYSTERY, "One of you is the murderer", "spyglass", 3, "hunters", "goldForBow", "map", "fightMinutes"),
+		small(Goal.DISGUISE, "Hide as a block", "barrel", 3, "hideSeconds", "hunters", "map", "fightMinutes"),
+		of(Goal.INFECTION, "If they catch you, you join them", "zombie_head", 3, "firstInfected", "infectedSpeed", "map", "fightMinutes"),
+		small(Goal.FREEZE, "Free your frozen friends", "blue_ice", 3, "hunters", "map", "fightMinutes"),
 
 		of(Goal.BOSS, "All of you against one giant", "wither_skeleton_skull", 1, "boss", "bossHealth", "lives", "map"),
-		of(Goal.SIEGE, "Wave after wave. How long can you last?", "creeper_head", 1, "siegeWaves", "siegeBreak", "waveSize", "waveGrowth", "waveMonsters", "lives", "map"),
+		of(Goal.SIEGE, "Survive waves of monsters together", "creeper_head", 1, "siegeWaves", "siegeBreak", "waveSize", "waveGrowth", "waveMonsters", "lives", "map"),
 		of(Goal.RANDOM, "A different game every round", "ender_eye", 2, "matchMode", "matchTarget", "randomTwists", "map"));
 
 	/** What they're grouped by on the first page. The last one, a surprise, has a button of its own. */
@@ -68,12 +68,12 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 
 	public static String about(Goal.Kind kind) {
 		return switch (kind) {
-			case FIGHTS -> "Last one standing, in all kinds of ways.";
-			case TAKE -> "Bases, beds, flags and kings. Good with teams.";
-			case PARTY -> "Quick, silly and easy to explain.";
-			case SECRETS -> "Someone isn't who you think.";
-			case TOGETHER -> "You against the monsters. Also good on your own.";
-			case ANY -> "Whatever comes up.";
+			case FIGHTS -> "Fight each other";
+			case TAKE -> "Good with teams";
+			case PARTY -> "Quick and silly";
+			case SECRETS -> "Someone is hiding something";
+			case TOGETHER -> "You against monsters, also alone";
+			case ANY -> "Something random";
 		};
 	}
 

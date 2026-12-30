@@ -151,7 +151,7 @@ class Owner {
 	void claim(ServerPlayer player) {
 		if (!game.server.isDedicatedServer() || ownerId != null || !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return;
 		handOver(player);
-		player.sendSystemMessage(Component.literal("You're the owner of Matchpoint on this server. Only you get the owner's panel and powers, even if others have the mod or are operators. To hand it to someone else: /matchpoint owner <name>").withStyle(ChatFormatting.AQUA));
+		player.sendSystemMessage(Component.literal("You're the owner of Matchpoint here. Only you have the owner powers. To give them to someone else: /matchpoint owner <name>").withStyle(ChatFormatting.AQUA));
 	}
 
 	void handOver(ServerPlayer to) {
@@ -276,7 +276,7 @@ class Owner {
 		}
 		if (players.isEmpty()) {
 			// A power, or an Again button, for someone who has left since.
-			if (json.has("player")) owner.sendOverlayMessage(Component.literal("They aren't here any more").withStyle(ChatFormatting.GRAY));
+			if (json.has("player")) owner.sendOverlayMessage(Component.literal("They left").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		// For everyone at once, all of them end up the same.
@@ -289,10 +289,10 @@ class Owner {
 		if (worked == 0) {
 			// Saying it worked when it didn't would only confuse.
 			result = switch (what) {
-				case "life", "lesslife" -> game.phase() != Phase.FIGHT ? "Lives only count during a fight" : !game.settings.usesLives() ? "Nobody has lives with this goal" : "That can't be done for " + whom + " right now";
+				case "life", "lesslife" -> game.phase() != Phase.FIGHT ? "You can only do that during a fight" : !game.settings.usesLives() ? "There are no lives in this game" : "That can't be done for " + whom + " right now";
 				case "in" -> "Can't put " + whom + " in right now";
 				case "out" -> "Not in the round right now: " + whom;
-				case "start" -> "No starting spot to go back to for " + whom;
+				case "start" -> "There's no start to go back to for " + whom;
 				case "givehand" -> owner.getMainHandItem().isEmpty() ? "Hold something first" : "Can't give that to " + whom + " right now";
 				case "repair" -> "Nothing to repair for " + whom;
 				case "troll" -> "That one doesn't work on " + whom + " right now";
@@ -505,7 +505,7 @@ class Owner {
 			}
 			case "kick" -> {
 				if (player == owner || isOwner(player)) return false;
-				player.connection.disconnect(Component.literal("The owner took you out of the game"));
+				player.connection.disconnect(Component.literal("The owner took you out of this round"));
 			}
 			case "boost" -> {
 				var effect = BOOSTS.get(text);
@@ -623,10 +623,10 @@ class Owner {
 				if (inFight()) game.swapNow();
 			}
 			case "swaptwo" -> {
-				if (inFight() && !game.twists.swapTwo()) result = "It takes two to swap";
+				if (inFight() && !game.twists.swapTwo()) result = "You need 2 players for that";
 			}
 			case "twist" -> {
-				if (inFight() && game.twists.surprise() == null) result = "Every twist is on already";
+				if (inFight() && game.twists.surprise() == null) result = "Every twist is already on";
 			}
 			case "event" -> {
 				if (!inFight()) break;
@@ -642,7 +642,7 @@ class Owner {
 			case "loot" -> {
 				if (inFight()) game.eachFighter((c, p) -> {
 					for (int i = 0; i < 3; i++) Game.hand(p, game.itemRules.randomItem(p.getRandom(), p.level().registryAccess()));
-					tell(p, "Three random items from the owner");
+					tell(p, "3 random items from the owner");
 				});
 			}
 			case "show" -> showLeft = 200;
@@ -652,10 +652,10 @@ class Owner {
 				result = "Counting down from " + from;
 			}
 			case "flip" -> {
-				spinning = new Spin(List.of("Heads", "Tails"), "The coin says ", 24);
+				spinning = new Spin(List.of("Heads", "Tails"), "It's ", 24);
 			}
 			case "dice" -> {
-				spinning = new Spin(List.of("1", "2", "3", "4", "5", "6"), "The die says ", 24);
+				spinning = new Spin(List.of("1", "2", "3", "4", "5", "6"), "It's a ", 24);
 			}
 			case "pick" -> {
 				List<String> names = game.server.getPlayerList().getPlayers().stream().map(ServerPlayer::getPlainTextName).toList();
@@ -664,7 +664,7 @@ class Owner {
 			case "machine" -> {
 				machine = !machine;
 				nextPrank = game.server.getTickCount() + 600;
-				result = machine ? "The prank machine is on: a small random prank on a random friend every few minutes" : "The prank machine is off";
+				result = machine ? "The prank machine is on: a small prank every few minutes" : "The prank machine is off";
 				owner.sendOverlayMessage(Component.literal(result).withStyle(machine ? ChatFormatting.GREEN : ChatFormatting.GRAY));
 			}
 			case "speed" -> {
@@ -703,13 +703,13 @@ class Owner {
 				sneaky.clear(null);
 				trolls.undo(null);
 				if (watched != null) stopWatching();
-				owner.sendOverlayMessage(Component.literal("Undid all your powers on everyone").withStyle(ChatFormatting.GREEN));
+				owner.sendOverlayMessage(Component.literal("All your powers are off").withStyle(ChatFormatting.GREEN));
 			}
 			case "unlimit" -> {
 				// Lets everyone do everything again, also who isn't here right now.
 				limits.clear();
 				save();
-				for (ServerPlayer player : game.server.getPlayerList().getPlayers()) if (!isOwner(player)) tell(player, "The owner let everyone do everything again");
+				for (ServerPlayer player : game.server.getPlayerList().getPlayers()) if (!isOwner(player)) tell(player, "You can do everything again");
 			}
 			default -> {
 				return false;
@@ -720,7 +720,7 @@ class Owner {
 
 	private boolean inFight() {
 		if (game.phase() == Phase.FIGHT) return true;
-		result = "That only works during a fight";
+		result = "You can only do that during a fight";
 		return false;
 	}
 
@@ -855,7 +855,7 @@ class Owner {
 		}
 		Contestant mine = game.contestants.get(owner.getUUID());
 		if (watched == null && mine != null && mine.in() && game.phase().running()) {
-			owner.sendOverlayMessage(Component.literal("You're in the round. Watch them once you're out or the round is over.").withStyle(ChatFormatting.YELLOW));
+			owner.sendOverlayMessage(Component.literal("You're playing. You can watch them when you're out.").withStyle(ChatFormatting.YELLOW));
 			return;
 		}
 		if (watched == null) beforeWatching = new Before(owner.gameMode(), owner.level().dimension(), owner.position(), owner.getYRot(), owner.getXRot());
@@ -863,7 +863,7 @@ class Owner {
 		owner.setGameMode(GameType.SPECTATOR);
 		owner.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), player.getYRot(), player.getXRot(), true);
 		owner.setCamera(player);
-		owner.sendOverlayMessage(Component.literal("Watching " + player.getPlainTextName() + ". Click Stop watching on their page to come back.").withStyle(ChatFormatting.AQUA));
+		owner.sendOverlayMessage(Component.literal("Watching " + player.getPlainTextName() + ". Click Stop watching to come back.").withStyle(ChatFormatting.AQUA));
 	}
 
 	private ServerPlayer ownerOnline() {
@@ -914,6 +914,7 @@ class Owner {
 	private static void hold(ServerPlayer player, boolean on) {
 		Game.setModifier(player, Attributes.MOVEMENT_SPEED, FREEZE, on ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		Game.setModifier(player, Attributes.JUMP_STRENGTH, FREEZE, on ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		Game.wideView(player, on);
 	}
 
 	private static void resize(ServerPlayer player, int size) {

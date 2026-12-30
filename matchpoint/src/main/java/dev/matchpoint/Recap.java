@@ -20,17 +20,17 @@ import java.util.function.ToDoubleFunction;
 public final class Recap {
 	/** What a summary is made of. Which of these it shows, and in which order, is up to the settings. */
 	public enum Part implements Settings.Named {
-		BRACKET("Tournament tree", "Who fights whom and who's still in it. Only in a tournament.", "oak_sapling", true, true, true),
-		PODIUM("Podium", "The best three, large, on top.", "golden_helmet", true, true, true),
-		TABLE("Everyone's scores", "One line for each player, with the numbers you choose.", "paper", true, true, true),
-		STORY("How it went", "After a round: who went down when, on a line. After a match: everyone's score, round by round.", "clock", true, true, true),
-		ROUNDS("Round by round", "Every round of the match: what was played, where, and who won.", "filled_map", true, false, true),
-		YOU("Your own round", "Only about whoever looks: their place, their numbers next to what they usually do, and their level.", "player_head", false, true, true),
-		AWARDS("Awards", "Most kills, furthest shot, best helper and many more.", "nether_star", false, true, true),
-		MOMENT("Best moment", "The play of the round, in words.", "spyglass", false, true, true),
-		DUELS("Who got whom", "Which two went after each other most, and how that ended.", "iron_sword", false, true, true),
-		TEAMS("Teams", "What each team did together.", "white_banner", false, true, true),
-		NEWS("New records and badges", "Personal bests, badges and new levels.", "experience_bottle", false, true, true);
+		BRACKET("Tournament tree", "Only in a tournament.", "oak_sapling", true, true, true),
+		PODIUM("Podium", "The top 3.", "golden_helmet", true, true, true),
+		TABLE("Everyone's scores", "A line per player. You pick the numbers.", "paper", true, true, true),
+		STORY("How it went", "Who died when, or the score round by round.", "clock", true, true, true),
+		ROUNDS("Round by round", "Every round and who won it.", "filled_map", true, false, true),
+		YOU("Your own round", "Your place, your numbers and your level.", "player_head", false, true, true),
+		AWARDS("Awards", "Most kills, longest shot and more.", "nether_star", false, true, true),
+		MOMENT("Best moment", "The best play of the round.", "spyglass", false, true, true),
+		DUELS("Who killed whom", "The biggest rivals.", "iron_sword", false, true, true),
+		TEAMS("Teams", "The numbers of each team.", "white_banner", false, true, true),
+		NEWS("New records and badges", "New records, badges and levels.", "experience_bottle", false, true, true);
 
 		public final String label, help, icon;
 		/** Needs room, so it goes in the wide column. */
@@ -63,19 +63,19 @@ public final class Recap {
 
 	/** A number in everyone's line. */
 	public enum Column implements Settings.Named {
-		SCORE("Score", "Score", "How far they got at what the round was about.", "compass"),
-		KILLS("Kills", "Kills", "How many players they took out.", "iron_sword"),
-		DEATHS("Deaths", "Deaths", "How often they went down.", "skeleton_skull"),
+		SCORE("Score", "Score", "Their score in the game.", "compass"),
+		KILLS("Kills", "Kills", "Players they killed.", "iron_sword"),
+		DEATHS("Deaths", "Deaths", "Times they died.", "skeleton_skull"),
 		ASSISTS("Assists", "Helps", "Kills they helped with.", "shield"),
-		RATIO("Kills per death", "K/D", "Kills for each time they went down.", "comparator"),
-		DAMAGE("Damage done", "Dealt", "Hearts they took from others.", "red_dye"),
-		TAKEN("Damage taken", "Taken", "Hearts others took from them.", "gray_dye"),
-		HITS("Hits", "Hits", "How often they hit someone.", "arrow"),
-		STREAK("Best streak", "Streak", "Most kills without going down.", "blaze_powder"),
-		ALIVE("Time alive", "Alive", "How long they were in the fight.", "totem_of_undying"),
-		SHOT("Furthest kill", "Furthest", "How far away they were for their furthest kill, in blocks.", "bow"),
-		WALKED("Distance", "Walked", "How far they ran, in blocks.", "leather_boots"),
-		POINTS("Level points", "Points", "What the round added to their level.", "experience_bottle");
+		RATIO("Kills per death", "K/D", "Kills divided by deaths.", "comparator"),
+		DAMAGE("Damage done", "Dealt", "In hearts.", "red_dye"),
+		TAKEN("Damage taken", "Taken", "In hearts.", "gray_dye"),
+		HITS("Hits", "Hits", "Times they hit someone.", "arrow"),
+		STREAK("Best streak", "Streak", "Most kills without dying.", "blaze_powder"),
+		ALIVE("Time alive", "Alive", "Time they were in the fight.", "totem_of_undying"),
+		SHOT("Furthest kill", "Furthest", "In blocks.", "bow"),
+		WALKED("Distance", "Walked", "In blocks.", "leather_boots"),
+		POINTS("Level points", "Points", "Points toward their next level.", "experience_bottle");
 
 		public final String label, head, help, icon;
 
@@ -431,17 +431,17 @@ public final class Recap {
 		prize("Star of the show", "nether_star", p -> p.kills * 10 + p.assists * 4 + p.dealt / 2 + p.beds * 25 + p.finals * 8 + (p.won ? 12 : 0) - p.deaths * 2, 14, p -> many(p.kills, "kill") + " and " + half(p.dealt) + " hearts of damage");
 		prize("Bed breaker", "red_bed", p -> p.beds, 1, p -> many(p.beds, "bed") + " broken");
 		prize("Three at once", "trident", p -> p.triples, 1, p -> many(p.triples, "triple kill"));
-		prize("Unstoppable", "blaze_powder", p -> p.streak, 3, p -> p.streak + " kills without going down");
+		prize("Unstoppable", "blaze_powder", p -> p.streak, 3, p -> p.streak + " kills without dying");
 		prize("Eagle eye", "bow", p -> p.shot, 18, p -> "A kill from " + p.shot + " blocks away");
-		prize("Untouched", "totem_of_undying", p -> p.deaths == 0 && p.kills > 0 ? p.kills + p.dealt / 100 : 0, 1, p -> "Never went down");
+		prize("Untouched", "totem_of_undying", p -> p.deaths == 0 && p.kills > 0 ? p.kills + p.dealt / 100 : 0, 1, p -> "Never died");
 		prize("Hits hardest", "netherite_axe", p -> p.dealt, 10, p -> half(p.dealt) + " hearts of damage");
 		prize("Best friend", "shield", p -> p.assists, 2, p -> "Helped with " + many(p.assists, "kill"));
 		prize("Two at once", "crossbow", p -> p.doubles, 1, p -> many(p.doubles, "double kill"));
 		prize("First blood", "redstone", p -> p.firsts, 1, p -> p.firsts == 1 ? "The first kill" : "The first kill, " + p.firsts + " times");
-		prize("By a hair", "golden_apple", p -> p.close, 1, p -> "Won a fight with a heart left");
+		prize("By a hair", "golden_apple", p -> p.close, 1, p -> "Won a fight with 1 heart left");
 		prize("Final word", "netherite_sword", p -> p.finals, 1, p -> many(p.finals, "final kill"));
 		prize("Tough one", "iron_chestplate", p -> p.taken, 20, p -> "Took " + half(p.taken) + " hearts and kept going");
-		prize("Never gives up", "phantom_membrane", p -> p.deaths, 3, p -> "Came back " + p.deaths + " times");
+		prize("Never gives up", "phantom_membrane", p -> p.deaths, 3, p -> "Respawned " + p.deaths + " times");
 		prize("Quick hands", "feather", p -> p.hits, 25, p -> p.hits + " hits");
 		silly("Marathon", "leather_boots", p -> p.walked, 250, p -> "Ran " + p.walked + " blocks");
 		silly("Peace lover", "poppy", p -> p.hits == 0 && p.dealt == 0 && p.alive >= 30 ? p.alive : 0, 30, p -> "Didn't hurt anyone");
@@ -496,7 +496,7 @@ public final class Recap {
 		}
 		alone.entrySet().stream().filter(e -> e.getValue() >= 2).max(Map.Entry.comparingByValue()).ifPresent(e -> {
 			Person p = of.of(e.getKey());
-			if (p != null) all.add(new Award("Their own worst enemy", "cactus", p, "Went down " + e.getValue() + " times without any help", true));
+			if (p != null) all.add(new Award("Their own worst enemy", "cactus", p, "Died " + e.getValue() + " times without anyone's help", true));
 		});
 		String who = null, whose = null;
 		int most = 2;
@@ -506,9 +506,9 @@ public final class Recap {
 			whose = k.getKey();
 		}
 		Person victim = who == null ? null : of.of(who), hunter = whose == null ? null : of.of(whose);
-		if (victim != null && hunter != null) all.add(new Award(hunter.name + "'s favorite", "target", victim, "Taken out by " + hunter.name + " " + most + " times", true));
+		if (victim != null && hunter != null) all.add(new Award(hunter.name + "'s favorite", "target", victim, "Killed by " + hunter.name + " " + most + " times", true));
 		Person early = of.whole ? null : of.of(of.downs.getFirst().who);
-		if (early != null && of.downs.getFirst().at <= 20) all.add(new Award("Quickest exit", "rabbit_foot", early, "Down after " + many(of.downs.getFirst().at, "second"), true));
+		if (early != null && of.downs.getFirst().at <= 20) all.add(new Award("Quickest exit", "rabbit_foot", early, "Died after " + many(of.downs.getFirst().at, "second"), true));
 	}
 
 	private static final List<String> KIND = List.of("Good sport", "Next one's yours", "Heart of gold", "Always up for it", "Secret weapon");

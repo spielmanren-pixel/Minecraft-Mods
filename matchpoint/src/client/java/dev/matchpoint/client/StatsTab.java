@@ -72,7 +72,7 @@ final class StatsTab {
 	}
 
 	static String about() {
-		return tab.equals(HERE) ? "Everyone who ever played here, in any of your worlds." : tab.equals(WORLD) ? "Everyone who plays Matchpoint anywhere." : "Everything you ever did, in any world. It's saved after every round.";
+		return tab.equals(HERE) ? "Everyone who played here" : tab.equals(WORLD) ? "Everyone who plays Matchpoint" : "Your stats from every world";
 	}
 
 	// The page
@@ -91,7 +91,7 @@ final class StatsTab {
 		}
 		wide.accept(tabs);
 		if (info == null) {
-			wide.accept(new Words(full, "Getting it..."));
+			wide.accept(new Words(full, "Loading..."));
 			return;
 		}
 		if (tab.equals(YOU)) player(wide, add, full, columns, screen);
@@ -102,7 +102,7 @@ final class StatsTab {
 		Stats.Line l = line(who.isEmpty() ? info.me : who);
 		boolean mine = who.isEmpty() || who.equals(info.me);
 		if (l == null || l.rounds == 0) {
-			wide.accept(new Words(full, "Finish a round, and everything you do is kept here for good: wins, kills, streaks, badges and your level."));
+			wide.accept(new Words(full, "No stats yet. Play a round first."));
 			if (mine) challenges(wide, l, full);
 			return;
 		}
@@ -111,9 +111,9 @@ final class StatsTab {
 		if (mine) challenges(wide, l, full);
 		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "Most in a row: " + l.bestRow, columnOf(full, columns)));
 		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", number(l.wins) + " of " + number(l.rounds) + " rounds", columnOf(full, columns)));
-		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Helped with " + number(l.assists) + " more", columnOf(full, columns)));
-		add.accept(new Fact("skeleton_skull", oneDecimal(l.ratio()), "kills for each time down", "Went down " + number(l.deaths) + (l.deaths == 1 ? " time" : " times"), columnOf(full, columns)));
-		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Kills without going down", columnOf(full, columns)));
+		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Assists: " + number(l.assists), columnOf(full, columns)));
+		add.accept(new Fact("skeleton_skull", oneDecimal(l.ratio()), "kills per death", "Died " + number(l.deaths) + (l.deaths == 1 ? " time" : " times"), columnOf(full, columns)));
+		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Kills without dying", columnOf(full, columns)));
 		add.accept(new Fact("red_dye", number(Math.round(l.damage)), "hearts of damage", "Taken: " + number(Math.round(l.taken)), columnOf(full, columns)));
 		add.accept(new Fact("bow", l.shot == 0 ? "None yet" : l.shot + " blocks", "furthest kill", weapon(l), columnOf(full, columns)));
 		add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", "Final kills: " + number(l.finals), columnOf(full, columns)));
@@ -209,7 +209,7 @@ final class StatsTab {
 
 	private static String weapon(Stats.Line l) {
 		List<Map.Entry<String, Integer>> all = l.weapons.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(5).toList();
-		StringBuilder text = new StringBuilder(all.isEmpty() ? "" : "Took people out with:");
+		StringBuilder text = new StringBuilder(all.isEmpty() ? "" : "Killed with:");
 		for (var e : all) text.append("\n").append(e.getKey().isEmpty() ? "Bare hands" : Look.picture(e.getKey()).getHoverName().getString()).append(": ").append(e.getValue());
 		return text.toString();
 	}
@@ -225,12 +225,12 @@ final class StatsTab {
 	private static void board(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int column, MatchpointScreen screen) {
 		boolean world = tab.equals(WORLD);
 		if (world && info.canReturn) {
-			wide.accept(new Words(full, "The worldwide leaderboard is off here." + (MatchpointClient.state.allowed ? " Type /mp leaderboard on to turn it back on." : "")));
+			wide.accept(new Words(full, "The worldwide leaderboard is off." + (MatchpointClient.state.allowed ? " Type /mp leaderboard on to turn it back on." : "")));
 			return;
 		}
 		if (world && !info.online) {
-			wide.accept(new Words(full, "There's no worldwide leaderboard yet. Once there is one, everyone who plays Matchpoint anywhere is on it, and every round counts by itself."));
-			if (MatchpointClient.state.allowed) wide.accept(new Words(full, "To set one up for free, follow the steps in the leaderboard folder on the mod's page. Then type /mp leaderboard and its address."));
+			wide.accept(new Words(full, "There's no worldwide leaderboard yet."));
+			if (MatchpointClient.state.allowed) wide.accept(new Words(full, "To set one up for free, follow the steps in the leaderboard folder on the mod's page."));
 			return;
 		}
 		List<String> goals = new ArrayList<>(List.of(""));
@@ -238,7 +238,7 @@ final class StatsTab {
 		int half = (full - GAP) / 2;
 		LinearLayout choose = LinearLayout.horizontal().spacing(GAP);
 		Cell.Pick games = new Cell.Pick("Games", goal.isEmpty() ? "compass" : goalIcon(goal), half, goal.isEmpty() ? "All of them" : goalName(goal), !goal.isEmpty(),
-			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Which games?", goals, goal, g -> g.isEmpty() ? "All of them" : goalName(g), g -> g.isEmpty() ? "Everything counts." : Settings.Goal.valueOf(g).help, g -> {
+			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Which games?", goals, goal, g -> g.isEmpty() ? "All of them" : goalName(g), g -> g.isEmpty() ? "All games" : Settings.Goal.valueOf(g).help, g -> {
 				goal = g;
 				ask();
 			})), () -> {
@@ -246,7 +246,7 @@ final class StatsTab {
 				screen.again();
 			});
 		Cell.Pick best = new Cell.Pick("Best by", "hopper", half, goal.isEmpty() ? sort.label : "Wins", goal.isEmpty() && sort != Stats.Sort.LEVEL,
-			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Best by what?", List.of(Stats.Sort.values()), sort, s -> s.label, s -> s == Stats.Sort.RATE || s == Stats.Sort.RATIO ? "For everyone who played at least 5 rounds." : "", s -> {
+			() -> Minecraft.getInstance().gui.setScreen(new ChoiceScreen<>(screen, "Sort by", List.of(Stats.Sort.values()), sort, s -> s.label, s -> s == Stats.Sort.RATE || s == Stats.Sort.RATIO ? "Only players with 5 or more rounds" : "", s -> {
 				sort = s;
 				ask();
 			})), () -> {
@@ -260,7 +260,7 @@ final class StatsTab {
 		List<Stats.Line> lines = world ? info.world == null ? List.of() : info.world.players : goal.isEmpty() ? Stats.sorted(info.players, sort)
 			: info.players.stream().filter(l -> l.goals.containsKey(goal)).sorted(Comparator.comparingInt((Stats.Line l) -> -l.goals.get(goal).wins).thenComparingInt(l -> -l.goals.get(goal).kills)).toList();
 		if (world && info.world != null && info.world.problem != null) wide.accept(new Words(full, info.world.problem));
-		if (lines.isEmpty()) wide.accept(new Words(full, world && (info.world == null || info.world.problem == null) ? "Getting it..." : world ? "" : goal.isEmpty() ? "Nobody has finished a round yet." : "Nobody has played this yet."));
+		if (lines.isEmpty()) wide.accept(new Words(full, world && (info.world == null || info.world.problem == null) ? "Loading..." : world ? "" : goal.isEmpty() ? "Nobody has played a round yet." : "Nobody has played this yet."));
 		else {
 			// The best in the middle, with the next two beside them.
 			LinearLayout podium = LinearLayout.horizontal().spacing(GAP);
@@ -279,10 +279,10 @@ final class StatsTab {
 			if (world && info.world.total > lines.size()) wide.accept(new Words(full, "And " + number(info.world.total - lines.size()) + " more players."));
 		}
 		if (!world) return;
-		wide.accept(new Still.Heading(full, "What's on it"));
-		add.accept(new Cell.Switch("I'm on it", "name_tag", column, !info.hidden, true, on -> MatchpointClient.send("stats", on ? "show" : "hide")).tip("Your name and scores, for everyone to see"));
+		wide.accept(new Still.Heading(full, "Settings"));
+		add.accept(new Cell.Switch("Show me on it", "name_tag", column, !info.hidden, true, on -> MatchpointClient.send("stats", on ? "show" : "hide")).tip("Everyone can see your name and scores"));
 		if (MatchpointClient.state.allowed) add.accept(new Cell.Switch("Games here count", "ender_eye", column, info.shares, true, on -> MatchpointClient.send("stats", on ? "share" : "alone")).tip("On the worldwide leaderboard"));
-		if (info.waiting > 0) wide.accept(new Words(full, info.waiting + (info.waiting == 1 ? " round is" : " rounds are") + " still on the way there."));
+		if (info.waiting > 0) wide.accept(new Words(full, info.waiting + (info.waiting == 1 ? " round is" : " rounds are") + " still being sent."));
 	}
 
 	private static String value(Stats.Line l) {

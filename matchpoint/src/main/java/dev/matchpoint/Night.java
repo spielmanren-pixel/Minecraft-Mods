@@ -56,31 +56,31 @@ final class Night {
 	}
 
 	static final List<Idea> IDEAS = List.of(
-		idea("Knock-off", "Every hit throws you further. Stay on!", 2, Settings.Goal.SMASH, s -> s.lives = 3),
+		idea("Knock-off", "Every hit throws you further.", 2, Settings.Goal.SMASH, s -> s.lives = 3),
 		idea("Sumo", "Push everyone off a shrinking ring.", 2, Settings.Goal.SUMO, s -> s.lives = 2),
-		idea("Spleef", "Dig the floor out from under them.", 2, Settings.Goal.SPLEEF, s -> {
+		idea("Spleef", "Dig away the floor under the others.", 2, Settings.Goal.SPLEEF, s -> {
 		}),
-		idea("Crumbling floor", "The floor falls away behind you. Run!", 1, Settings.Goal.CRUMBLE, s -> {
+		idea("Crumbling floor", "The floor falls away. Keep running!", 1, Settings.Goal.CRUMBLE, s -> {
 		}),
-		idea("Color call", "Find the right color before the rest is gone.", 1, Settings.Goal.COLORS, s -> {
+		idea("Color call", "Get to the right color in time.", 1, Settings.Goal.COLORS, s -> {
 		}),
-		idea("Paint war", "Paint more of the floor than anyone else.", 2, Settings.Goal.PAINT, s -> s.fightMinutes = 2),
-		idea("Rising lava", "Climb. It keeps coming.", 1, Settings.Goal.RISING, s -> {
+		idea("Paint war", "Paint the most floor to win.", 2, Settings.Goal.PAINT, s -> s.fightMinutes = 2),
+		idea("Rising lava", "Climb faster than the lava.", 1, Settings.Goal.RISING, s -> {
 		}),
 		idea("One in the chamber", "One arrow, one kill.", 2, Settings.Goal.ONE_SHOT, s -> s.shotTarget = 8),
-		idea("Prop hunt", "Hide as a block, or find who did.", 3, Settings.Goal.DISGUISE, s -> s.fightMinutes = 4),
-		idea("Murder mystery", "One of you did it. Who?", 4, Settings.Goal.MYSTERY, s -> s.fightMinutes = 4),
-		idea("Freeze tag", "Tagged is frozen. Friends can thaw you.", 3, Settings.Goal.FREEZE, s -> s.fightMinutes = 3),
-		idea("Infection", "It spreads. Be the last one standing.", 4, Settings.Goal.INFECTION, s -> s.fightMinutes = 4),
-		idea("Hot potato", "Get rid of it before it blows.", 3, Settings.Goal.HOT_POTATO, s -> {
+		idea("Prop hunt", "Hide as a block, or find the hiders.", 3, Settings.Goal.DISGUISE, s -> s.fightMinutes = 4),
+		idea("Murder mystery", "Find out who the murderer is.", 4, Settings.Goal.MYSTERY, s -> s.fightMinutes = 4),
+		idea("Freeze tag", "Get tagged and you freeze. Friends can free you.", 3, Settings.Goal.FREEZE, s -> s.fightMinutes = 3),
+		idea("Infection", "If they catch you, you join them.", 4, Settings.Goal.INFECTION, s -> s.fightMinutes = 4),
+		idea("Hot potato", "Pass it on before it explodes.", 3, Settings.Goal.HOT_POTATO, s -> {
 		}),
-		idea("Build battle", "Same theme, three minutes, then you vote.", 2, Settings.Goal.BUILD, s -> s.fightMinutes = 3),
-		idea("Hero brawl", "Everyone's a random hero. Most kills wins.", 2, Settings.Goal.MOST_KILLS, s -> {
+		idea("Build battle", "3 minutes to build, then you vote.", 2, Settings.Goal.BUILD, s -> s.fightMinutes = 3),
+		idea("Hero brawl", "Random heroes. Most kills wins.", 2, Settings.Goal.MOST_KILLS, s -> {
 			s.heroes = Settings.Heroes.RANDOM;
 			s.starterGear = Settings.StarterGear.IRON;
 			s.killTarget = 8;
 		}),
-		idea("Hero showdown", "Pick a hero. Two lives. Last one wins.", 2, Settings.Goal.LAST_STANDING, s -> {
+		idea("Hero showdown", "Pick a hero. 2 lives each.", 2, Settings.Goal.LAST_STANDING, s -> {
 			s.heroes = Settings.Heroes.CHOOSE;
 			s.starterGear = Settings.StarterGear.IRON;
 			s.lives = 2;
@@ -90,34 +90,34 @@ final class Night {
 			s.twists.add(Twist.ENDLESS_ARROWS);
 			s.killTarget = 8;
 		}),
-		idea("Tiny chaos", "Everyone's tiny, and something happens every 20 seconds.", 2, Settings.Goal.LAST_STANDING, s -> {
+		idea("Tiny chaos", "Everyone's tiny, with a surprise every 20 seconds.", 2, Settings.Goal.LAST_STANDING, s -> {
 			s.twists.add(Twist.TINY);
 			s.starterGear = Settings.StarterGear.IRON;
 			s.chaos = Settings.Chaos.RANDOM;
 			s.chaosSeconds = 20;
 			s.lives = 3;
 		}),
-		idea("Clash of giants", "Huge, heavy, and easy to hit.", 2, Settings.Goal.LAST_STANDING, s -> {
+		idea("Clash of giants", "Everyone is huge and hits hard.", 2, Settings.Goal.LAST_STANDING, s -> {
 			s.twists.add(Twist.GIANT);
 			s.twists.add(Twist.KNOCKBACK);
 			s.starterGear = Settings.StarterGear.IRON;
 			s.lives = 2;
 		}),
 		idea("Arms race", "Every kill gives you a worse weapon.", 2, Settings.Goal.ARMS_RACE, s -> s.weapons = 6),
-		idea("Capture the flag", "Two teams, two flags.", 4, Settings.Goal.FLAG, s -> {
+		idea("Capture the flag", "Bring their flag to your base.", 4, Settings.Goal.FLAG, s -> {
 			s.starterGear = Settings.StarterGear.IRON;
 			s.flagTarget = 2;
 		}),
-		idea("Three zones", "Teams. Hold more zones than they do.", 4, Settings.Goal.ZONES, s -> {
+		idea("Three zones", "Hold more zones than the other team.", 4, Settings.Goal.ZONES, s -> {
 			s.teams = 2;
 			s.starterGear = Settings.StarterGear.IRON;
 			s.zoneTarget = 100;
 		}),
-		idea("Boss battle", "All together against something very big.", 1, Settings.Goal.BOSS, s -> {
+		idea("Boss battle", "All of you against one giant boss.", 1, Settings.Goal.BOSS, s -> {
 			s.starterGear = Settings.StarterGear.DIAMOND;
 			s.lives = 3;
 		}),
-		idea("Juggernaut", "One giant against everyone. Take them down to take over.", 3, Settings.Goal.JUGGERNAUT, s -> s.starterGear = Settings.StarterGear.IRON));
+		idea("Juggernaut", "Kill the giant to become the giant.", 3, Settings.Goal.JUGGERNAUT, s -> s.starterGear = Settings.StarterGear.IRON));
 
 	private final Game game;
 	final UUID host;
@@ -220,10 +220,10 @@ final class Night {
 		offered = List.copyOf(choices.subList(0, Math.min(3, choices.size())));
 		closesAt = CHOOSING;
 		game.title(Component.literal(number == 0 ? "Game Night" : "Game " + (number + 1) + " of " + games).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal("Stand on the game you want to play").withStyle(ChatFormatting.GRAY), 60);
-		MutableComponent line = Component.literal("What's next? ").withStyle(ChatFormatting.GOLD);
+		MutableComponent line = Component.literal("Pick the next game: ").withStyle(ChatFormatting.GOLD);
 		for (int i = 0; i < offered.size(); i++) line.append(Component.literal(i > 0 ? "  or  " : "").withStyle(ChatFormatting.DARK_GRAY)).append(Component.literal(offered.get(i).name).withStyle(COLORS.get(i)));
 		game.broadcast(line);
-		game.broadcast(Component.literal("Run onto its circle. And whoever rings the bell at the top of the stairs first gets a star.").withStyle(ChatFormatting.GRAY));
+		game.broadcast(Component.literal("Stand on its circle. The first to ring the bell up the stairs gets a star.").withStyle(ChatFormatting.GRAY));
 		game.nightButtons();
 	}
 
@@ -357,7 +357,7 @@ final class Night {
 	private void tickNext(int now) {
 		if (now < startsAt) return;
 		if (game.journal().tidying()) {
-			if (now % 10 == 0) game.bar.setName(Component.literal("Clearing the stage..."));
+			if (now % 10 == 0) game.bar.setName(Component.literal("Getting the island ready..."));
 			return;
 		}
 		Idea idea = next;
@@ -430,7 +430,7 @@ final class Night {
 		if (after % 20 == 0) {
 			game.bar.setVisible(true);
 			game.bar.setColor(BossEvent.BossBarColor.PURPLE);
-			game.bar.setName(Component.literal(number >= games ? "And now, the winner of the night..." : "Back to the island in " + Math.max(0, AFTER - after) / 20 + "s"));
+			game.bar.setName(Component.literal(number >= games ? "And the winner is..." : "Back to the island in " + Math.max(0, AFTER - after) / 20 + "s"));
 			game.bar.setProgress(Math.clamp(1 - (float) after / AFTER, 0f, 1f));
 		}
 		if (after >= AFTER) game.enterLobby();

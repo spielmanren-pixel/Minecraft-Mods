@@ -78,7 +78,7 @@ class ItemRules {
 			ItemStack problem = checkList ? notAllowed(stack) : null;
 			if (problem != null) {
 				String name = problem.getHoverName().getString();
-				message = problem == stack ? name + " is banned this round" : stack.getHoverName().getString() + " has something banned inside: " + name;
+				message = problem == stack ? name + " is banned this round" : stack.getHoverName().getString() + " has a banned item inside: " + name;
 				inventory.setItem(i, ItemStack.EMPTY);
 			} else if (settings.noEnchantments && listApplies()) {
 				plain(stack);

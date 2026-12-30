@@ -86,7 +86,7 @@ final class ReplayHud {
 	static String camera() {
 		String who = info.players.stream().filter(p -> p.id.equals(info.whom)).map(p -> p.name).findFirst().orElse("?");
 		return switch (info.camera) {
-			case "DIRECTOR" -> "Director";
+			case "DIRECTOR" -> "Auto camera";
 			case "FOLLOW" -> "Following " + who;
 			case "EYES" -> "Through the eyes of " + who;
 			default -> "Flying around";

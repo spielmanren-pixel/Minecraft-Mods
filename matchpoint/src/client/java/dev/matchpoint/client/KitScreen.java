@@ -77,7 +77,7 @@ abstract class KitScreen extends Sheet {
 
 		EditBox name = addRenderableWidget(new EditBox(font, left, top + 24, LoadoutView.WIDTH - 48, 20, Component.literal("Name")));
 		name.setMaxLength(24);
-		name.setHint(Component.literal(current == null ? "Nothing here yet" : "Name").withStyle(EditBox.SEARCH_HINT_STYLE));
+		name.setHint(Component.literal(current == null ? "Empty" : "Name").withStyle(EditBox.SEARCH_HINT_STYLE));
 		name.setValue(current == null ? "" : current.name);
 		name.setEditable(current != null);
 		name.setResponder(text -> {
@@ -136,7 +136,7 @@ abstract class KitScreen extends Sheet {
 
 		int each = Math.min(76, (wide - 12) / 5 - 4);
 		bar("Done", 0, each, null, b -> onClose());
-		Flat away = bar("Throw away", 1, each, null, b -> {
+		Flat away = bar("Delete", 1, each, null, b -> {
 			int next = from.all().indexOf(open);
 			from.delete(open);
 			gone(open);
@@ -145,7 +145,7 @@ abstract class KitScreen extends Sheet {
 		});
 		away.active = current != null;
 		undo = bar("Undo", 2, each, null, b -> undo());
-		enchant = bar("Enchant...", 3, each, "First click an item above", b -> enchant(view.selected()));
+		enchant = bar("Enchant...", 3, each, "Click an item above first", b -> enchant(view.selected()));
 		extra(4, each);
 		look();
 	}
@@ -279,7 +279,7 @@ abstract class KitScreen extends Sheet {
 			super(TILE, TILE, Component.literal("New"));
 			setX(x);
 			setY(y);
-			tip("Right-click: a copy of this one");
+			tip("Right-click to copy this one");
 		}
 
 		@Override

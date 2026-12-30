@@ -200,16 +200,16 @@ public final class Stats {
 
 	public static final List<Badge> BADGES = List.of(
 		new Badge("winner", "Winner", "golden_helmet", "Win % rounds", l -> l.wins, 5, 50, 250),
-		new Badge("fighter", "Fighter", "iron_sword", "Take out % players", l -> l.kills, 25, 250, 1500),
+		new Badge("fighter", "Fighter", "iron_sword", "Kill % players", l -> l.kills, 25, 250, 1500),
 		new Badge("regular", "Always here", "clock", "Play % rounds", l -> l.rounds, 25, 200, 1000),
 		new Badge("streak", "Unstoppable", "blaze_powder", "% kills in a row", l -> l.streak, 5, 10, 20),
 		new Badge("row", "On a roll", "firework_rocket", "Win % rounds in a row", l -> l.bestRow, 3, 5, 10),
-		new Badge("perfect", "Untouched", "totem_of_undying", "Win % rounds without going down once", l -> l.perfect, 3, 25, 100),
-		new Badge("shot", "Sharpshooter", "bow", "Take someone out from % blocks away", l -> l.shot, 20, 40, 70),
+		new Badge("perfect", "Untouched", "totem_of_undying", "Win % rounds without dying", l -> l.perfect, 3, 25, 100),
+		new Badge("shot", "Sharpshooter", "bow", "Kill someone from % blocks away", l -> l.shot, 20, 40, 70),
 		new Badge("first", "First blood", "redstone", "Get the first kill % times", l -> l.firsts, 5, 40, 200),
 		new Badge("double", "Two at once", "crossbow", "Get % double kills", l -> l.doubles, 3, 25, 100),
 		new Badge("triple", "Three at once", "trident", "Get % triple kills", l -> l.triples, 1, 10, 50),
-		new Badge("close", "By a hair", "golden_apple", "Win % fights with one heart left", l -> l.close, 3, 20, 100),
+		new Badge("close", "By a hair", "golden_apple", "Win % fights with 1 heart left", l -> l.close, 3, 20, 100),
 		new Badge("helper", "Good friend", "shield", "Help with % kills", l -> l.assists, 10, 100, 500),
 		new Badge("beds", "Bed breaker", "red_bed", "Break % beds", l -> l.beds, 3, 25, 150),
 		new Badge("finals", "Final word", "netherite_sword", "Get % final kills in Bed Wars", l -> l.finals, 5, 50, 300),
@@ -220,11 +220,11 @@ public final class Stats {
 		new Badge("boss", "Monster hunter", "wither_skeleton_skull", "Beat the boss or a siege % times", l -> won(l, "BOSS", "SIEGE"), 1, 10, 50),
 		new Badge("night", "Night owl", "nether_star", "Win % game nights", l -> l.nights, 1, 5, 25),
 		new Badge("match", "Match winner", "gold_ingot", "Win % matches", l -> l.matches, 3, 25, 100),
-		new Badge("bets", "Crystal ball", "amethyst_shard", "Bet on % winners", l -> l.called, 3, 25, 150),
-		new Badge("goals", "Tries everything", "compass", "Play % different kinds of games", l -> l.goals.size(), 5, 15, 25),
+		new Badge("bets", "Crystal ball", "amethyst_shard", "Guess % winners right", l -> l.called, 3, 25, 150),
+		new Badge("goals", "Tries everything", "compass", "Play % different games", l -> l.goals.size(), 5, 15, 25),
 		new Badge("maps", "Traveler", "filled_map", "Play on % different maps", l -> l.maps.size(), 5, 12, 20),
-		new Badge("weapons", "Whatever works", "wooden_axe", "Take people out with % different things", l -> l.weapons.size(), 5, 15, 40),
-		new Badge("time", "One more round", "jukebox", "Fight for % hours", l -> l.seconds / 3600.0, 1, 10, 50));
+		new Badge("weapons", "Whatever works", "wooden_axe", "Kill with % different things", l -> l.weapons.size(), 5, 15, 40),
+		new Badge("time", "One more round", "jukebox", "Play for % hours", l -> l.seconds / 3600.0, 1, 10, 50));
 
 	public static String tierName(int tier) {
 		return tier == 3 ? "gold" : tier == 2 ? "silver" : tier == 1 ? "bronze" : "not yet";
@@ -388,7 +388,7 @@ public final class Stats {
 			for (String what : done) news.add(l.name + " did a daily challenge: " + what);
 			if (p != null && !done.isEmpty()) {
 				for (String what : done) p.sendSystemMessage(Component.literal("\u2714 Daily challenge: ").withStyle(ChatFormatting.GREEN).append(Component.literal(what).withStyle(ChatFormatting.WHITE)).append(Component.literal("  +" + Daily.EACH + " points").withStyle(ChatFormatting.GOLD)));
-				if (Daily.finished(l)) p.sendSystemMessage(Component.literal("That's all three of today's challenges! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("+" + Daily.ALL + " points. New ones come at midnight.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GOLD))));
+				if (Daily.finished(l)) p.sendSystemMessage(Component.literal("You finished all of today's challenges! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("+" + Daily.ALL + " points. New ones at midnight.").withStyle(st -> st.withBold(false).withColor(ChatFormatting.GOLD))));
 				Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1.6f);
 			}
 			rose(game, l, level);

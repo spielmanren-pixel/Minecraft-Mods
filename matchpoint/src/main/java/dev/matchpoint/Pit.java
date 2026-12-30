@@ -40,7 +40,7 @@ final class Pit {
 	private static final List<Kit> KITS = List.of(
 		new Kit("Swords", p -> List.of(new ItemStack(Items.IRON_SWORD))),
 		new Kit("Axes", p -> List.of(new ItemStack(Items.STONE_AXE))),
-		new Kit("Knockback sticks. Off you go!", p -> List.of(Play.enchanted(p, new ItemStack(Items.STICK), Enchantments.KNOCKBACK, 2))),
+		new Kit("Knockback sticks", p -> List.of(Play.enchanted(p, new ItemStack(Items.STICK), Enchantments.KNOCKBACK, 2))),
 		new Kit("Bare fists", p -> List.of()),
 		new Kit("Wind charges", p -> List.of(new ItemStack(Items.WOODEN_SWORD), new ItemStack(Items.WIND_CHARGE, 24))),
 		new Kit("Snowballs and a shovel", p -> List.of(Play.enchanted(p, new ItemStack(Items.WOODEN_SHOVEL), Enchantments.KNOCKBACK, 1), new ItemStack(Items.SNOWBALL, 16), new ItemStack(Items.SNOWBALL, 16))));
@@ -119,7 +119,7 @@ final class Pit {
 		if (in <= READY && in % 20 == 0) {
 			String text = in == READY ? "GO!" : String.valueOf((READY - in) / 20);
 			for (ServerPlayer p : List.of(pa, pb)) {
-				game.titleFor(p, Component.literal(text).withStyle(in == READY ? ChatFormatting.GOLD : ChatFormatting.YELLOW, ChatFormatting.BOLD), Component.literal(in == READY ? "Win, and you're back in" : "Second chance against " + (p == pa ? b.name : a.name)).withStyle(ChatFormatting.GRAY), 25);
+				game.titleFor(p, Component.literal(text).withStyle(in == READY ? ChatFormatting.GOLD : ChatFormatting.YELLOW, ChatFormatting.BOLD), Component.literal(in == READY ? "Win to get back in" : "Second chance against " + (p == pa ? b.name : a.name)).withStyle(ChatFormatting.GRAY), 25);
 				Game.soundFor(p, SoundEvents.NOTE_BLOCK_PLING.value(), in == READY ? 2 : 1);
 			}
 			if (in < READY) for (ServerPlayer p : List.of(pa, pb)) game.moveTo(p, corner(p == pa), p == pa ? -90 : 90);
@@ -171,9 +171,9 @@ final class Pit {
 			List<ItemStack> items = kit.items.apply(p);
 			for (int i = 0; i < items.size(); i++) p.getInventory().setItem(i, items.get(i));
 			ARMOR.forEach((slot, item) -> p.setItemSlot(slot, new ItemStack(item)));
-			p.sendSystemMessage(Component.literal("Second chance! ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD).append(Component.literal(kit.name + ". Beat " + other(c).name + " and you're back in. There's no railing.").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
+			p.sendSystemMessage(Component.literal("Second chance! ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD).append(Component.literal(kit.name + ". Beat " + other(c).name + " to get back in.").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
 		}
-		game.broadcast(Component.literal(a.name + " and " + b.name + " fight for a second chance, high above the map!").withStyle(ChatFormatting.LIGHT_PURPLE));
+		game.broadcast(Component.literal(a.name + " and " + b.name + " fight for a second chance!").withStyle(ChatFormatting.LIGHT_PURPLE));
 	}
 
 	private void decide(Contestant winner) {
@@ -184,7 +184,7 @@ final class Pit {
 		game.leavePit(loser);
 		game.backFromPit(winner);
 		ServerPlayer p = game.player(loser);
-		if (p != null) p.sendSystemMessage(Component.literal("That was your second chance. You can fly around and watch the rest.").withStyle(ChatFormatting.GRAY));
+		if (p != null) p.sendSystemMessage(Component.literal("You lost your second chance. Fly around and watch.").withStyle(ChatFormatting.GRAY));
 		game.broadcast(Component.literal(winner.name + " won a second chance and is back in!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
 	}
 

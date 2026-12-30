@@ -20,7 +20,7 @@ final class BracketPage {
 		if (bracket == null) return;
 		int row = bracket.stages.size() > 4 ? 0 : 1;
 		if (row == 1) page.put(4, Chest.shining(Chest.picture("golden_helmet", Component.literal(bracket.champion() == null ? "Tournament" : bracket.champion().name()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), List.of(
-			gray(bracket.champion() != null ? "Won all of it!" : bracket.next() == null ? "It's decided" : "Next: " + bracket.line(bracket.next())),
+			gray(bracket.champion() != null ? "Won the tournament!" : bracket.next() == null ? "The tournament is over" : "Next: " + bracket.line(bracket.next())),
 			gray(bracket.needed > 1 ? "Whoever wins " + bracket.needed + " rounds goes on" : "One round each")))), (Chest.Click) null);
 		for (List<Bracket.Tie> stage : bracket.stages) {
 			for (int from = 0; from < stage.size(); from += 8) {
@@ -51,9 +51,9 @@ final class BracketPage {
 		String label = bracket.label(tie);
 		if (tie.a == null || tie.b == null) {
 			Bracket.Side only = tie.a != null ? tie.a : tie.b;
-			if (tie.free && only != null) return Chest.picture(head(game, only), Component.literal(only.name()).withStyle(ChatFormatting.YELLOW), List.of(gray(label), gray("Straight on to the next one")));
-			if (only != null) lines.add(gray(only.name() + " is waiting for someone"));
-			else lines.add(gray("Nobody is here yet"));
+			if (tie.free && only != null) return Chest.picture(head(game, only), Component.literal(only.name()).withStyle(ChatFormatting.YELLOW), List.of(gray(label), gray("Goes straight to the next round")));
+			if (only != null) lines.add(gray(only.name() + " is waiting for an opponent"));
+			else lines.add(gray("Nobody yet"));
 			return Chest.picture("gray_dye", Chest.text(label, ChatFormatting.GRAY), lines);
 		}
 		boolean played = tie.winsA + tie.winsB > 0;
@@ -65,7 +65,7 @@ final class BracketPage {
 			ItemStack sword = Chest.picture(next ? "iron_sword" : "wooden_sword", Component.literal(label).withStyle(next ? ChatFormatting.AQUA : ChatFormatting.WHITE), lines);
 			return next ? Chest.shining(sword) : sword;
 		}
-		if (tie.free) lines.add(gray("Without a fight"));
+		if (tie.free) lines.add(gray("No fight needed"));
 		lines.addFirst(gray(label));
 		return Chest.picture(head(game, tie.winner), Component.literal(tie.winner.name()).withStyle(ChatFormatting.GOLD), lines);
 	}

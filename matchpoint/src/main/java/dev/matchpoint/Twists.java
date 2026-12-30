@@ -76,7 +76,7 @@ class Twists {
 	/** For /mp twists: what's on this round, and what each one does. */
 	void tell(ServerPlayer player) {
 		if (active.isEmpty()) {
-			player.sendSystemMessage(Component.literal(game.phase().running() ? "No twists this round." : "No round is on. The panel's Twists button picks them.").withStyle(ChatFormatting.GRAY));
+			player.sendSystemMessage(Component.literal(game.phase().running() ? "No twists this round." : "No round is on.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		for (Twist twist : active) player.sendSystemMessage(Component.literal(twist.label + ": ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(twist.description).withStyle(ChatFormatting.GRAY)));

@@ -3,7 +3,7 @@ package dev.matchpoint;
 /** Something the owner can stop one player from doing. It lasts until the owner allows it again, also after a restart. */
 public enum Limit {
 	BUILD("Building", "breaking or placing blocks"),
-	OPEN("Opening chests", "opening chests, barrels, furnaces and other containers"),
+	OPEN("Opening chests", "opening chests and other containers"),
 	ITEMS("Using items", "eating, drinking, throwing and shooting"),
 	FIGHT("Fighting", "hurting players and mobs"),
 	CHAT("Chatting", "talking in chat");

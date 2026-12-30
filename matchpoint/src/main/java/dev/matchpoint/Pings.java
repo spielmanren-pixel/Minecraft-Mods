@@ -36,14 +36,14 @@ final class Pings {
 	/** Marks whatever someone looks at. Gives back what went wrong, or null. */
 	String point(ServerPlayer p) {
 		Contestant c = game.contestants.get(p.getUUID());
-		if (game.phase() != Phase.FIGHT || c == null || c.lives <= 0 || p.isSpectator() || !p.isAlive()) return "You can point things out for your team during a fight.";
-		if (c.team < 0 && c.camp == null || game.secret()) return "You can point things out once you're on a team.";
+		if (game.phase() != Phase.FIGHT || c == null || c.lives <= 0 || p.isSpectator() || !p.isAlive()) return "You can only ping during a fight.";
+		if (c.team < 0 && c.camp == null || game.secret()) return "You need a team to ping.";
 		if (game.refuses(p, Limit.CHAT)) return null;
 		int now = game.server.getTickCount();
 		if (now - last.getOrDefault(c.id, -100) < APART) return null;
 		ServerPlayer foe = foe(c, p);
 		HitResult hit = p.pick(REACH, 1, false);
-		if (foe == null && hit.getType() == HitResult.Type.MISS) return "That's too far away to point at.";
+		if (foe == null && hit.getType() == HitResult.Type.MISS) return "That's too far away.";
 		last.put(c.id, now);
 		Vec3 at = foe != null ? foe.position().add(0, foe.getBbHeight() + 0.4, 0) : hit.getLocation().add(0, 0.7, 0);
 		take(c.id);
@@ -53,7 +53,7 @@ final class Pings {
 			ServerPlayer mate = game.player(o);
 			if (mate == null || !o.side().equals(c.side()) || mate.level() != p.level()) continue;
 			mark(new Mark(c.id, mate, null, at, text, color, now + STAYS));
-			if (mate != p) game.flash(mate, Component.literal(foe != null ? c.name + " sees " + foe.getPlainTextName() + "!" : c.name + " points something out").withStyle(color));
+			if (mate != p) game.flash(mate, Component.literal(foe != null ? c.name + " sees " + foe.getPlainTextName() + "!" : c.name + " marked a spot").withStyle(color));
 			Game.soundFor(mate, foe != null ? SoundEvents.NOTE_BLOCK_BIT.value() : SoundEvents.NOTE_BLOCK_PLING.value(), foe != null ? 0.8f : 1.6f);
 		}
 		return null;

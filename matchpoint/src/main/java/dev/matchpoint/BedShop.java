@@ -121,7 +121,7 @@ final class BedShop extends ChestMenu {
 	private static final int[] TOOL_PRICE = {10, 10, 3, 6};
 
 	private static void tool(String key, String name, boolean pick) {
-		good(new Good(key, Tab.TOOLS, name, "Better every time you buy it", l -> BedWars.tool(l.p, pick, Math.min(4, (pick ? l.kit.pick : l.kit.axe) + 1)), l -> TOOL_COIN[Math.min(3, pick ? l.kit.pick : l.kit.axe)], l -> TOOL_PRICE[Math.min(3, pick ? l.kit.pick : l.kit.axe)],
+		good(new Good(key, Tab.TOOLS, name, "Gets better each time you buy it", l -> BedWars.tool(l.p, pick, Math.min(4, (pick ? l.kit.pick : l.kit.axe) + 1)), l -> TOOL_COIN[Math.min(3, pick ? l.kit.pick : l.kit.axe)], l -> TOOL_PRICE[Math.min(3, pick ? l.kit.pick : l.kit.axe)],
 			l -> (pick ? l.kit.pick : l.kit.axe) >= 4 ? "You have the best one" : null, (war, p, hotbar) -> {
 				Kit k = war.kit(p);
 				int now = pick ? k.pick : k.axe;
@@ -186,13 +186,13 @@ final class BedShop extends ChestMenu {
 		item("invisibility", Tab.POTIONS, "Invisibility potion", "30 seconds, or until you get hit", Coin.EMERALD, 2, l -> potion(MobEffects.INVISIBILITY, 30, 0, 0x7F8392, "Invisibility potion"));
 
 		item("golden_apple", Tab.UTILITY, "Golden apple", "", Coin.GOLD, 3, l -> new ItemStack(Items.GOLDEN_APPLE));
-		item("bedbug", Tab.UTILITY, "Bedbug", "Throw it, and a silverfish comes out", Coin.IRON, 24, l -> named(new ItemStack(Items.SNOWBALL), "bug", "Bedbug"));
+		item("bedbug", Tab.UTILITY, "Bedbug", "Throw it to spawn a silverfish", Coin.IRON, 24, l -> named(new ItemStack(Items.SNOWBALL), "bug", "Bedbug"));
 		item("golem", Tab.UTILITY, "Dream defender", "An iron golem, for 4 minutes", Coin.IRON, 120, l -> named(new ItemStack(Items.IRON_GOLEM_SPAWN_EGG), "golem", "Dream defender"));
 		item("fireball", Tab.UTILITY, "Fireball", "Right-click shoots it", Coin.IRON, 40, l -> named(new ItemStack(Items.FIRE_CHARGE), null, "Fireball"));
-		item("tnt", Tab.UTILITY, "TNT", "Lights by itself", Coin.GOLD, 4, 8, l -> new ItemStack(Items.TNT));
+		item("tnt", Tab.UTILITY, "TNT", "Lights itself", Coin.GOLD, 4, 8, l -> new ItemStack(Items.TNT));
 		item("pearl", Tab.UTILITY, "Ender pearl", "", Coin.EMERALD, 4, l -> new ItemStack(Items.ENDER_PEARL));
 		item("water", Tab.UTILITY, "Water bucket", "", Coin.GOLD, 2, 3, l -> new ItemStack(Items.WATER_BUCKET));
-		item("bridge", Tab.UTILITY, "Bridge egg", "Throw it, and it builds a bridge", Coin.EMERALD, 1, l -> named(new ItemStack(Items.EGG), "bridge", "Bridge egg"));
+		item("bridge", Tab.UTILITY, "Bridge egg", "Throw it to build a bridge", Coin.EMERALD, 1, l -> named(new ItemStack(Items.EGG), "bridge", "Bridge egg"));
 		item("milk", Tab.UTILITY, "Magic milk", "No traps for 30 seconds", Coin.GOLD, 4, l -> named(new ItemStack(Items.MILK_BUCKET), "milk", "Magic milk"));
 		item("sponge", Tab.UTILITY, "Sponge", "", Coin.GOLD, 2, 3, l -> new ItemStack(Items.SPONGE, 4));
 		item("tower", Tab.UTILITY, "Pop-up tower", "Builds a tower in a second", Coin.IRON, 24, l -> named(new ItemStack(Items.TRAPPED_CHEST), "tower", "Pop-up tower"));
@@ -306,18 +306,18 @@ final class BedShop extends ChestMenu {
 		List<String> mine = new ArrayList<>(quick());
 		if (tab == Tab.QUICK) {
 			mine.set(mine.indexOf(key), "");
-			who.sendSystemMessage(Component.literal(GOODS.get(key).name + " is off your quick buy page").withStyle(ChatFormatting.YELLOW));
+			who.sendSystemMessage(Component.literal(GOODS.get(key).name + " was taken off quick buy").withStyle(ChatFormatting.YELLOW));
 		} else if (mine.contains(key)) {
-			who.sendSystemMessage(Component.literal(GOODS.get(key).name + " is on your quick buy page already").withStyle(ChatFormatting.YELLOW));
+			who.sendSystemMessage(Component.literal(GOODS.get(key).name + " is already in quick buy").withStyle(ChatFormatting.YELLOW));
 			return;
 		} else {
 			int free = mine.indexOf("");
 			if (free < 0) {
-				who.sendSystemMessage(Component.literal("Your quick buy page is full. Shift-click something there to take it off first.").withStyle(ChatFormatting.RED));
+				who.sendSystemMessage(Component.literal("Quick buy is full. Shift-click an item there to remove it first.").withStyle(ChatFormatting.RED));
 				return;
 			}
 			mine.set(free, key);
-			who.sendSystemMessage(Component.literal(GOODS.get(key).name + " is on your quick buy page now").withStyle(ChatFormatting.GREEN));
+			who.sendSystemMessage(Component.literal(GOODS.get(key).name + " was added to quick buy").withStyle(ChatFormatting.GREEN));
 		}
 		war.game.prefs.quick(who.getUUID(), mine);
 		Game.soundFor(who, SoundEvents.UI_BUTTON_CLICK.value(), 1.4f);
@@ -430,7 +430,7 @@ final class BedShop extends ChestMenu {
 			case "buff" -> t.buff;
 			case "boots" -> t.boots >= 2;
 			default -> t.traps.size() >= 3;
-		} ? key.startsWith("trap") ? "Three traps are waiting already" : "Your team has all of it" : null;
+		} ? key.startsWith("trap") ? "You already have 3 traps" : "Your team has the best one" : null;
 	}
 
 	/** Buys something for the team. Gives back why not, or null. */
@@ -477,7 +477,7 @@ final class BedShop extends ChestMenu {
 		offer(19, "forge", new ItemStack(Items.FURNACE), "Better forge", "", 4, t.forge, new String[] {"+50% iron and gold", "+100% iron and gold", "Emeralds too", "+200% iron and gold"});
 		offer(20, "pool", new ItemStack(Items.BEACON), "Heal pool", "Heals you on your own island", 1, t.pool ? 1 : 0, null);
 		offer(21, "boots", new ItemStack(Items.DIAMOND_BOOTS), "Cushioned boots", "", 2, t.boots, new String[] {"Feather falling I", "Feather falling II"});
-		offer(22, "buff", new ItemStack(Items.DRAGON_EGG), "Dragon buff", "A second dragon at the end", 1, t.buff ? 1 : 0, null);
+		offer(22, "buff", new ItemStack(Items.DRAGON_EGG), "Dragon buff", "A second dragon in sudden death", 1, t.buff ? 1 : 0, null);
 		int slot = 14;
 		for (Trap trap : Trap.values()) {
 			offer(slot, "trap:" + trap.name(), new ItemStack(Play.item(trap.icon)), trap.label, trap.about, 0, 0, null);

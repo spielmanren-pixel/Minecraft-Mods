@@ -95,13 +95,13 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitForScreen(MatchpointScreen.class);
 		context.waitTicks(2);
 		// The key for the menu itself was changed further up.
-		check(shows(context, "Mark for my team: B"), "And opens where it is");
+		check(shows(context, "Mark a spot for my team: B"), "And opens where it is");
 		context.runOnClient(c -> Saving.use(new Settings()));
 		context.setScreen(() -> null);
 	}
 
 	private static void looking(ClientGameTestContext context, String text) {
-		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "What to find")).setValue(text));
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Search for")).setValue(text));
 		context.waitTicks(2);
 	}
 
@@ -260,7 +260,7 @@ public class PanelTest implements FabricClientGameTest {
 		check(shows(context, "saturday 2") && Saving.settings().gatherSeconds == 137, "A copied one can be pasted, and no two have the same name");
 		rightClick(context, "saturday 2");
 		context.waitTicks(3);
-		click(context, "Throw away");
+		click(context, "Delete");
 		click(context, "Sure?");
 		context.waitTicks(25);
 		check(!shows(context, "saturday 2") && shows(context, "Bring back saturday 2"), "One can be thrown away");
@@ -272,12 +272,12 @@ public class PanelTest implements FabricClientGameTest {
 		use(context, new Settings());
 
 		nav(context, "Display");
-		click(context, "Open this menu with: K");
+		click(context, "Open this menu: K");
 		context.waitTicks(2);
 		context.getInput().pressKey(InputConstants.KEY_J);
 		context.waitTicks(3);
-		check(shows(context, "Open this menu with: J") && Saving.key().equals("key.keyboard.j"), "The shortcut can be changed in the menu");
-		check(shows(context, "Mark for my team: B") && shows(context, "I'm ready: no key"), "And so can the others");
+		check(shows(context, "Open this menu: J") && Saving.key().equals("key.keyboard.j"), "The shortcut can be changed in the menu");
+		check(shows(context, "Mark a spot for my team: B") && shows(context, "I'm ready: no key"), "And so can the others");
 		context.takeScreenshot("key-changed");
 		context.getInput().pressKey(InputConstants.KEY_J);
 		context.waitTicks(3);
@@ -374,7 +374,7 @@ public class PanelTest implements FabricClientGameTest {
 		pages(context, "full");
 		use(context, new Settings());
 		tab(context, "Players", "players-again");
-		check(!shows(context, "Handicaps: ON") && !shows(context, "After a streak of: 3"), "Details stay hidden until they matter");
+		check(!shows(context, "Handicaps: ON") && !shows(context, "Streak needed: 3"), "Details stay hidden until they matter");
 		click(context, "Handicaps: OFF");
 		context.waitTicks(3);
 		check(shows(context, "Friend1: None"), "Handicaps show a slider for each player");
@@ -460,7 +460,7 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Friends' menu: OFF");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-on");
-		check(shows(context, "Settings: Shared with everyone") && shows(context, "New friends can: Start and change") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
+		check(shows(context, "Settings: Shared with everyone") && shows(context, "New friends can: Start games and change settings") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
 		use(context, new Settings());
 	}
 
@@ -513,7 +513,7 @@ public class PanelTest implements FabricClientGameTest {
 		tab(context, "Items", "items-loadouts");
 		click(context, "Loadouts: 1 made...");
 		context.waitTicks(3);
-		click(context, "Throw away");
+		click(context, "Delete");
 		context.waitTicks(3);
 		check(!readLoadouts().contains("diamond_helmet"), "Throwing one away really does");
 		click(context, "Undo");
@@ -522,16 +522,16 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Duplicate");
 		context.waitTicks(3);
 		check(Saving.kits().size() == 2, "A copy is one click");
-		click(context, "Throw away");
+		click(context, "Delete");
 		context.waitTicks(3);
-		click(context, "Throw away");
+		click(context, "Delete");
 		context.waitTicks(3);
 		click(context, "Surprise me");
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-surprise");
 		check(Saving.kits().size() == 1 && Saving.kits().getFirst() > 5, "One made up on the spot has everything it takes: " + Saving.kits());
 		for (int i = 0; i < 40; i++) context.runOnClient(c -> Saving.surprise());
-		click(context, "Throw away");
+		click(context, "Delete");
 		context.waitTicks(3);
 		context.setScreen(() -> null);
 	}

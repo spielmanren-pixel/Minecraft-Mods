@@ -90,8 +90,8 @@ public class MatchpointClient implements ClientModInitializer {
 				if (ReplayHud.info != null) client.gui.setScreen(new ReplayScreen());
 				else if (state.allowed && state.replaying) send("replay", "");
 				else if (state.allowed || friendMode()) client.gui.setScreen(new MatchpointScreen(null));
-				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE) && ClientPlayNetworking.canSend(Net.OLD_ACTION)) client.player.sendSystemMessage(Component.literal("The Matchpoint on this server is older than yours. Its own menu opens with /mp.").withStyle(ChatFormatting.GRAY));
-				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("Matchpoint isn't on this server, so there's no menu here.").withStyle(ChatFormatting.GRAY));
+				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE) && ClientPlayNetworking.canSend(Net.OLD_ACTION)) client.player.sendSystemMessage(Component.literal("This server has an older Matchpoint. Type /mp to open its menu.").withStyle(ChatFormatting.GRAY));
+				else if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) client.player.sendSystemMessage(Component.literal("This server doesn't have Matchpoint.").withStyle(ChatFormatting.GRAY));
 				else {
 					// Right after joining the server may not have said yet that this is the owner. It answers either way.
 					wantsPanel = true;
@@ -199,7 +199,7 @@ public class MatchpointClient implements ClientModInitializer {
 		if (!toastShown && mc.player != null && (state.allowed || state.menu)) {
 			toastShown = true;
 			mc.player.sendSystemMessage(Component.literal("Matchpoint: press ").withStyle(ChatFormatting.GRAY).append(OPEN.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW))
-				.append(Component.literal(" for " + (state.allowed ? "the panel" : "the menu") + ", or click the button in the Esc menu.").withStyle(ChatFormatting.GRAY)));
+				.append(Component.literal(" for " + (state.allowed ? "the panel" : "the menu") + ", or click its button in the Esc menu.").withStyle(ChatFormatting.GRAY)));
 		}
 		if (!state.menu) friendView = null;
 		MapScreen.voting(state.vote);
@@ -283,7 +283,7 @@ public class MatchpointClient implements ClientModInitializer {
 
 	static void send(String action, String data) {
 		if (data.length() > Net.MAX_TEXT) {
-			Minecraft.getInstance().player.sendSystemMessage(Component.literal("Matchpoint: the loadouts are too big to send. Take out some full shulker boxes or books."));
+			Minecraft.getInstance().player.sendSystemMessage(Component.literal("Matchpoint: your loadouts are too big. Take out some full shulker boxes or books."));
 			return;
 		}
 		if (ClientPlayNetworking.canSend(Net.Action.TYPE)) ClientPlayNetworking.send(new Net.Action(action, data));

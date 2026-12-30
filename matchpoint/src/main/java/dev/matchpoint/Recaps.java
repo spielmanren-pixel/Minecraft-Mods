@@ -353,11 +353,11 @@ final class Recaps {
 			case "round", "match", "all" -> open(p, what, 0, false);
 			case "copy" -> {
 				Recap r = find(ROUND, 0);
-				if (r == null) yield "No round has been finished yet.";
+				if (r == null) yield "No round has been played yet.";
 				p.sendSystemMessage(copied(r));
 				yield null;
 			}
-			default -> "Type /mp summary, or add match, all, copy, or a number: 2 is the round before the last one.";
+			default -> "Type /mp summary, or add match, all or copy.";
 		};
 	}
 
@@ -380,7 +380,7 @@ final class Recaps {
 	/** Shows someone a summary. Gives back what's wrong, or null. */
 	String open(ServerPlayer p, String tab, int id, boolean byItself) {
 		Recap r = find(tab, id);
-		if (r == null) return tab.equals(MATCH) ? "No match has been finished yet. A match is more than one round: choose that on the Goal page." : tab.equals(ALL) ? "There's nothing to add up yet. Play another round first." : "No round has been finished yet.";
+		if (r == null) return tab.equals(MATCH) ? "No match has been played yet. A match has more than one round." : tab.equals(ALL) ? "Play one more round first." : "No round has been played yet.";
 		View view = views.computeIfAbsent(p.getUUID(), i -> new View());
 		view.tab = tab;
 		view.id = r.id;
@@ -497,12 +497,12 @@ final class Recaps {
 		});
 		if (parts.contains(Part.STORY)) page.put(at++, Chest.picture("clock", Chest.text("How it went", ChatFormatting.AQUA), r.whole ? race(r) : story(r)), (Chest.Click) null);
 		if (parts.contains(Part.ROUNDS) && r.whole) page.put(at++, Chest.picture("filled_map", Chest.text("Round by round", ChatFormatting.AQUA), rounds(r)), (Chest.Click) null);
-		if (parts.contains(Part.DUELS) && !r.duels().isEmpty()) page.put(at++, Chest.picture("iron_sword", Chest.text("Who got whom", ChatFormatting.AQUA), r.duels().stream().limit(10).map(d -> (Component) Component.literal(d.a().name + "  ").withStyle(ChatFormatting.WHITE)
+		if (parts.contains(Part.DUELS) && !r.duels().isEmpty()) page.put(at++, Chest.picture("iron_sword", Chest.text("Who killed whom", ChatFormatting.AQUA), r.duels().stream().limit(10).map(d -> (Component) Component.literal(d.a().name + "  ").withStyle(ChatFormatting.WHITE)
 			.append(Component.literal(d.won() + " to " + d.lost()).withStyle(ChatFormatting.YELLOW)).append(Component.literal("  " + d.b().name).withStyle(ChatFormatting.WHITE))).toList()), (Chest.Click) null);
 		if (parts.contains(Part.TEAMS) && !r.teams().isEmpty()) page.put(at++, Chest.picture("white_banner", Chest.text("Teams", ChatFormatting.AQUA), r.teams().stream().map(t -> (Component) Component.literal(t.name + (t.won ? " \u2605" : "") + "  ").withStyle(st -> st.withColor(t.color))
 			.append(gray(Recap.many(t.kills, "kill") + ", " + Recap.half(t.dealt) + " hearts of damage"))).toList()), (Chest.Click) null);
 		if (parts.contains(Part.NEWS) && !r.news.isEmpty()) page.put(at++, Chest.picture("experience_bottle", Chest.text("New records and badges", ChatFormatting.AQUA), r.news.stream().limit(12).map(Recaps::gray).toList()), (Chest.Click) null);
-		page.put(44, Chest.picture("writable_book", Chest.text("Copy it", ChatFormatting.AQUA), Chest.hint("As text, for your friends")), () -> {
+		page.put(44, Chest.picture("writable_book", Chest.text("Copy it", ChatFormatting.AQUA), Chest.hint("Copies it as text")), () -> {
 			p.closeContainer();
 			p.sendSystemMessage(copied(r));
 		});
@@ -514,7 +514,7 @@ final class Recaps {
 		page.put(8, Chest.picture("bell", Chest.text(game.prefs.on(p.getUUID(), Prefs.Pref.SUMMARY) ? "Opens by itself" : "Only when you ask", ChatFormatting.WHITE), Chest.hint("After a round, just for you")), () -> game.prefs.click(p, "SUMMARY", 1));
 		if (info.now) page.put(52, Chest.picture("respawn_anchor", Chest.text("Next round now", ChatFormatting.GOLD), List.of()), () -> game.control(p, "skip"));
 		if (info.next > 0) page.put(53, Chest.picture(info.ready ? "lime_concrete" : "clock", Chest.text(info.ready ? "I'm ready" : "Next round in " + Game.clockText(info.next), ChatFormatting.GREEN), info.ready ? List.of(gray("Or in " + Game.clockText(info.next))) : List.of()), info.ready ? () -> game.markReady(p) : null);
-		else if (info.again) page.put(53, Chest.picture("lime_concrete", Chest.text("Play again", ChatFormatting.GREEN), List.of(gray("Once everyone wants it"))), () -> {
+		else if (info.again) page.put(53, Chest.picture("lime_concrete", Chest.text("Play again", ChatFormatting.GREEN), List.of(gray("Starts when everyone clicks it"))), () -> {
 			p.closeContainer();
 			game.rematch(p);
 		});
@@ -581,9 +581,9 @@ final class Recaps {
 		for (Down d : r.downs.subList(from, r.downs.size())) {
 			Person who = r.of(d.who), by = r.of(d.by);
 			if (who == null) continue;
-			lines.add(Component.literal(Recap.time(d.at) + "  ").withStyle(ChatFormatting.DARK_GRAY).append(Component.literal(by == null ? who.name + " went down" : by.name + " got " + who.name).withStyle(d.last ? ChatFormatting.RED : ChatFormatting.GRAY)));
+			lines.add(Component.literal(Recap.time(d.at) + "  ").withStyle(ChatFormatting.DARK_GRAY).append(Component.literal(by == null ? who.name + " died" : by.name + " killed " + who.name).withStyle(d.last ? ChatFormatting.RED : ChatFormatting.GRAY)));
 		}
-		return lines.isEmpty() ? List.of(gray("Nobody went down.")) : lines;
+		return lines.isEmpty() ? List.of(gray("Nobody died.")) : lines;
 	}
 
 	private static List<Component> race(Recap r) {
@@ -604,8 +604,8 @@ final class Recaps {
 			Settings s = game.menus.settingsOf(p);
 			page.put(0, tabbed(Chest.picture("paper", Chest.text("After a round", whole ? ChatFormatting.WHITE : ChatFormatting.GREEN), List.of()), !whole), () -> arrange(p, false));
 			page.put(1, tabbed(Chest.picture("golden_helmet", Chest.text("After a match", whole ? ChatFormatting.GREEN : ChatFormatting.WHITE), List.of()), whole), () -> arrange(p, true));
-			page.put(4, Chest.picture("comparator", Chest.text("What a summary shows", ChatFormatting.GOLD), Chest.hint("Right-click moves one to the front")), (Chest.Click) null);
-			page.put(8, Chest.picture("water_bucket", Chest.text("Back to how it was", ChatFormatting.WHITE), List.of()), () -> change(p, c -> {
+			page.put(4, Chest.picture("comparator", Chest.text("What a summary shows", ChatFormatting.GOLD), Chest.hint("Right-click to move one to the front")), (Chest.Click) null);
+			page.put(8, Chest.picture("water_bucket", Chest.text("Undo changes", ChatFormatting.WHITE), List.of()), () -> change(p, c -> {
 				Settings start = new Settings();
 				if (whole) c.matchParts = start.matchParts;
 				else c.roundParts = start.roundParts;
@@ -649,6 +649,6 @@ final class Recaps {
 
 	private void change(ServerPlayer p, Consumer<Settings> what) {
 		if (game.menus.mayChange(p)) game.menus.change(p, what);
-		else p.sendSystemMessage(gray("Only whoever may change the settings can do that."));
+		else p.sendSystemMessage(gray("You can't change the settings here."));
 	}
 }

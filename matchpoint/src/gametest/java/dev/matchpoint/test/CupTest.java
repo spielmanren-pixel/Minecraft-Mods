@@ -98,7 +98,7 @@ public class CupTest implements FabricClientGameTest {
 					ServerPlayer p = friend(s, "Friend4");
 					s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), "mp bracket");
 					Map<Integer, String> page = Peek.pictures(p);
-					check(page.getOrDefault(4, "").startsWith("Tournament") && page.values().stream().anyMatch(x -> x.contains("Straight on")) && page.values().stream().anyMatch(x -> x.startsWith("Final") || x.contains("Final")), "/mp bracket shows everyone, also who went straight on");
+					check(page.getOrDefault(4, "").startsWith("Tournament") && page.values().stream().anyMatch(x -> x.contains("Goes straight")) && page.values().stream().anyMatch(x -> x.startsWith("Final") || x.contains("Final")), "/mp bracket shows everyone, also who went straight on");
 					p.closeContainer();
 				});
 			}

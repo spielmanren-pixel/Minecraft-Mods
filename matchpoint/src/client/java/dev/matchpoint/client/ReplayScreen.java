@@ -61,20 +61,20 @@ final class ReplayScreen extends Screen {
 		if (i.controls) {
 			addRenderableWidget(new Line(left + 8, y, room));
 			y += 22;
-			y = row(left + 8, y, room, new String[][] {{"Last knock-out", "lastko", null}, {"-10 s", "back", null}, {"Slower", "slower", null}, {"Pause", "pause", null}, {"Faster", "faster", null}, {"+10 s", "forward", null},
-				{"Next knock-out", "nextko", null}});
+			y = row(left + 8, y, room, new String[][] {{"Last kill", "lastko", null}, {"-10 s", "back", null}, {"Slower", "slower", null}, {"Pause", "pause", null}, {"Faster", "faster", null}, {"+10 s", "forward", null},
+				{"Next kill", "nextko", null}});
 			y = row(left + 8, y, room, i.rounds.size() > 1
-				? new String[][] {{"Round...", "rounds", null}, {"Best moments", "best", "The best kills, in slow motion"}, {"Keep round", "saveround", null}, {"Keep match", "savematch", null}, {"Hearts", "hearts", "Next to everyone's name"}, {"Stop", "stop", null}}
-				: new String[][] {{"Best moment", "best", "The best kills, in slow motion"}, {"Keep it", "saveround", null}, {"Hearts", "hearts", "Next to everyone's name"}, {"Stop", "stop", null}});
+				? new String[][] {{"Round...", "rounds", null}, {"Best moments", "best", "The best kills, in slow motion"}, {"Save round", "saveround", null}, {"Save match", "savematch", null}, {"Hearts", "hearts", "Next to everyone's name"}, {"Stop", "stop", null}}
+				: new String[][] {{"Best moment", "best", "The best kills, in slow motion"}, {"Save it", "saveround", null}, {"Hearts", "hearts", "Next to everyone's name"}, {"Stop", "stop", null}});
 		}
-		addRenderableWidget(new Still.Words(left + 8, y, room, 9, Component.literal("Your camera. Right-click someone to see through their eyes. Sneak to fly again."), Look.QUIET));
+		addRenderableWidget(new Still.Words(left + 8, y, room, 9, Component.literal("Pick your camera. Right-click a player to see through their eyes."), Look.QUIET));
 		y += 12;
 		for (int n = 0; n < cameras; n++) {
 			int x = left + 8 + n % columns * (each + GAP), cy = y + n / columns * (ROW + GAP);
 			if (n < 2) {
 				boolean free = n == 0;
-				Flat flat = addRenderableWidget(Flat.builder(Component.literal(free ? "Fly around" : "Director"), b -> MatchpointClient.send("look", free ? "free" : "director")).bounds(x, cy, each, ROW)
-					.tooltip(MatchpointScreen.tooltip(free ? null : "Follows the best part by itself")).build());
+				Flat flat = addRenderableWidget(Flat.builder(Component.literal(free ? "Fly around" : "Auto camera"), b -> MatchpointClient.send("look", free ? "free" : "director")).bounds(x, cy, each, ROW)
+					.tooltip(MatchpointScreen.tooltip(free ? null : "Follows the action")).build());
 				flat.chosen = i.camera.equals(free ? "FREE" : "DIRECTOR");
 				continue;
 			}
@@ -140,7 +140,7 @@ final class ReplayScreen extends Screen {
 			this.who = who;
 			this.chosen = chosen;
 			active = who.here;
-			tip(who.here ? "Click to follow " + who.name + ". Right-click to see through their eyes." : who.name + " isn't in the picture right now.");
+			tip(who.here ? "Click to follow " + who.name + ". Right-click to see through their eyes." : who.name + " isn't there right now.");
 		}
 
 		@Override

@@ -44,12 +44,12 @@ final class StatsPage {
 
 	private void draw(ServerPlayer p, View view, Chest page) {
 		boolean own = view.tab.equals("you") && view.who.equals(p.getStringUUID());
-		page.put(0, tab(head(p.getStringUUID()), "My stats", "Your level, badges and everything you ever did.", own), () -> {
+		page.put(0, tab(head(p.getStringUUID()), "My stats", "Your level, badges and records", own), () -> {
 			view.tab = "you";
 			view.who = p.getStringUUID();
 		});
-		page.put(1, tab(new ItemStack(Items.GOLDEN_HELMET), "Leaderboard", "Everyone who ever played here, in any world.", view.tab.isEmpty()), () -> view.tab = "");
-		page.put(2, tab(new ItemStack(Items.ENDER_EYE), "Worldwide", "Everyone who plays Matchpoint anywhere.", view.tab.equals("world")), () -> view.tab = "world");
+		page.put(1, tab(new ItemStack(Items.GOLDEN_HELMET), "Leaderboard", "Everyone who played here", view.tab.isEmpty()), () -> view.tab = "");
+		page.put(2, tab(new ItemStack(Items.ENDER_EYE), "Worldwide", "Everyone who plays Matchpoint", view.tab.equals("world")), () -> view.tab = "world");
 		page.put(8, Chest.picture("arrow", Chest.text(menus.mayOpen(p) || game.mayControl(p) ? "Back to the menu" : "Back to your page", ChatFormatting.WHITE), List.of()), () -> menus.click(p, menus.mayOpen(p) || game.mayControl(p) ? "main" : "me"));
 		if (view.tab.equals("you")) player(p, view, page);
 		else board(p, view, page);
@@ -101,7 +101,7 @@ final class StatsPage {
 	private void player(ServerPlayer p, View view, Chest page) {
 		Stats.Line l = game.stats.of(view.who);
 		if (l == null || l.rounds == 0) {
-			page.put(22, Chest.picture("writable_book", Chest.text(view.who.equals(p.getStringUUID()) ? "Nothing yet" : "Nothing to show", ChatFormatting.WHITE), Chest.hint("Finish a round first")), (Chest.Click) null);
+			page.put(22, Chest.picture("writable_book", Chest.text(view.who.equals(p.getStringUUID()) ? "Nothing yet" : "Nothing to show", ChatFormatting.WHITE), Chest.hint("Play a round first")), (Chest.Click) null);
 			return;
 		}
 		int level = l.level();
@@ -109,8 +109,8 @@ final class StatsPage {
 			line("Here", "number " + game.stats.place(l.id, Stats.Sort.LEVEL)), line("Last rounds", "").copy().append(form(l.form))));
 		page.put(4, Chest.picture(head(l.id), Component.literal(l.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal("  " + l.title()).withStyle(st -> st.withBold(false).withColor(ChatFormatting.YELLOW))), about), (Chest.Click) null);
 		number(page, 10, "gold_ingot", l.wins + (l.wins == 1 ? " win" : " wins"), line("Rounds", l.rounds), line("Win rate", Math.round(l.rate() * 100) + "%"), line("Matches won", l.matches), line("Game nights won", l.nights), line("Best row", l.bestRow + " in a row"));
-		number(page, 11, "iron_sword", l.kills + (l.kills == 1 ? " kill" : " kills"), line("Went down", l.deaths), line("For each time you went down", Stats.oneDecimal(l.ratio())), line("Helped with", l.assists), line("Double kills", l.doubles), line("Triple kills", l.triples));
-		number(page, 12, "blaze_powder", "Best streak: " + l.streak, line("First kills of a round", l.firsts), line("Won with a heart left", l.close), line("Rounds without going down", l.perfect));
+		number(page, 11, "iron_sword", l.kills + (l.kills == 1 ? " kill" : " kills"), line("Deaths", l.deaths), line("Kills per death", Stats.oneDecimal(l.ratio())), line("Assists", l.assists), line("Double kills", l.doubles), line("Triple kills", l.triples));
+		number(page, 12, "blaze_powder", "Best streak: " + l.streak, line("First kills of a round", l.firsts), line("Won with 1 heart left", l.close), line("Rounds without dying", l.perfect));
 		number(page, 13, "red_dye", "Damage", line("Dealt", Math.round(l.damage) + " hearts"), line("Taken", Math.round(l.taken) + " hearts"));
 		number(page, 14, "bow", "Furthest kill: " + l.shot + " blocks", weapons(l));
 		number(page, 15, "red_bed", "Bed Wars", line("Beds broken", l.beds), line("Final kills", l.finals));
@@ -160,7 +160,7 @@ final class StatsPage {
 	private void board(ServerPlayer p, View view, Chest page) {
 		boolean world = view.tab.equals("world");
 		if (world && game.online.canReturn()) {
-			page.put(22, Chest.picture("ender_eye", Chest.text("Turned off here", ChatFormatting.WHITE), Chest.hint(game.mayControl(p) ? "/mp leaderboard on brings it back" : "Whoever hosts did that")), (Chest.Click) null);
+			page.put(22, Chest.picture("ender_eye", Chest.text("Off", ChatFormatting.WHITE), Chest.hint(game.mayControl(p) ? "Type /mp leaderboard on to turn it on" : "The owner turned it off")), (Chest.Click) null);
 			return;
 		}
 		if (world && game.online.address().isEmpty()) {
@@ -181,11 +181,11 @@ final class StatsPage {
 			Online.Board board = game.online.board(p, view.goal == null ? view.sort.key : "wins", view.goal == null ? "" : view.goal.name());
 			lines = board.players;
 			boolean hidden = game.online.hides(p.getStringUUID());
-			page.put(7, Chest.picture(hidden ? "gray_dye" : "lime_dye", Chest.text(hidden ? "You're not on it" : "You're on it", hidden ? ChatFormatting.GRAY : ChatFormatting.GREEN), Chest.hint(hidden ? "Click to be on it again" : "Click to take yourself off")), () -> game.online.hide(p, !hidden));
-			if (board.problem != null) page.put(6, Chest.picture("barrier", Chest.text("Not up to date", ChatFormatting.YELLOW), Chest.wrap(board.problem, ChatFormatting.GRAY)), (Chest.Click) null);
-			if (lines.isEmpty() && board.problem == null) page.put(22, Chest.picture("clock", Chest.text(board.at == 0 ? "Getting it..." : "Nobody yet", ChatFormatting.GRAY), List.of()), (Chest.Click) null);
+			page.put(7, Chest.picture(hidden ? "gray_dye" : "lime_dye", Chest.text(hidden ? "You're hidden" : "You're on the list", hidden ? ChatFormatting.GRAY : ChatFormatting.GREEN), Chest.hint(hidden ? "Click to show yourself" : "Click to hide yourself")), () -> game.online.hide(p, !hidden));
+			if (board.problem != null) page.put(6, Chest.picture("barrier", Chest.text("Maybe out of date", ChatFormatting.YELLOW), Chest.wrap(board.problem, ChatFormatting.GRAY)), (Chest.Click) null);
+			if (lines.isEmpty() && board.problem == null) page.put(22, Chest.picture("clock", Chest.text(board.at == 0 ? "Loading..." : "Nobody yet", ChatFormatting.GRAY), List.of()), (Chest.Click) null);
 		} else lines = view.goal == null ? game.stats.board(view.sort) : ofGoal(game.stats.board(Stats.Sort.LEVEL), view.goal.name());
-		if (!world && lines.isEmpty()) page.put(22, Chest.picture("writable_book", Chest.text("Nobody yet", ChatFormatting.WHITE), Chest.hint("Finish a round first")), (Chest.Click) null);
+		if (!world && lines.isEmpty()) page.put(22, Chest.picture("writable_book", Chest.text("Nobody yet", ChatFormatting.WHITE), Chest.hint("Play a round first")), (Chest.Click) null);
 		for (int i = 0; i < Math.min(45, lines.size()); i++) {
 			Stats.Line l = lines.get(i);
 			ChatFormatting color = i == 0 ? ChatFormatting.GOLD : i == 1 ? ChatFormatting.WHITE : i == 2 ? ChatFormatting.RED : l.id.equals(p.getStringUUID()) ? ChatFormatting.GREEN : ChatFormatting.GRAY;

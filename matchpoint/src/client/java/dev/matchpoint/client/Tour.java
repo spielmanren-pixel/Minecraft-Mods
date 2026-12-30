@@ -23,10 +23,10 @@ final class Tour {
 	}
 
 	private static final List<Step> STEPS = List.of(
-		new Step("What are we playing?", "Click whatever sounds fun.", "ender_eye"),
-		new Step("Make it yours", "Click anything here to change it. Go wild.", "nether_star"),
-		new Step("Keep it", "Save it, and it's one click away next time.", "writable_book"),
-		new Step("Friends here? Press Go!", "They don't need the mod. Your world goes back to normal after.", "firework_rocket"));
+		new Step("Pick a game", "Click one that sounds fun.", "ender_eye"),
+		new Step("Change it", "Click anything to change it.", "nether_star"),
+		new Step("Save it", "Next time it's one click away.", "writable_book"),
+		new Step("Press Go!", "Friends don't need the mod. Your world resets after the game.", "firework_rocket"));
 
 	/** From 0 to 3, or -1 when nobody is being shown around. */
 	private static int step = -1;
@@ -94,7 +94,7 @@ final class Tour {
 		private int cardX, cardY;
 
 		Veil(int width, int height, Supplier<int[]> lit, Runnable skip) {
-			super(0, 0, width, height, Component.literal("Being shown around"));
+			super(0, 0, width, height, Component.literal("The tutorial is on"));
 			this.lit = lit;
 			this.skip = skip;
 			active = false;

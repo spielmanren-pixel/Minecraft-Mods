@@ -322,13 +322,13 @@ public class Menus {
 	String addLoadout(ServerPlayer player, String name, boolean surprise) {
 		begin(player);
 		if (shared == null || !mayChange(player)) return ONLY_START;
-		if (shared.loadouts.size() >= MOST_LOADOUTS) return "That's a lot of loadouts. Throw one away first.";
+		if (shared.loadouts.size() >= MOST_LOADOUTS) return "You have too many loadouts. Delete one first.";
 		Loadout made = surprise ? Kits.surprise(player.registryAccess(), game.random()) : new Loadout();
 		if (!surprise) {
 			List<net.minecraft.world.item.ItemStack> mine = new ArrayList<>();
 			for (int i = 0; i < Loadout.SLOTS; i++) mine.add(player.getInventory().getItem(i));
 			made.write(mine, player.registryAccess());
-			if (made.slots.isEmpty()) return "You aren't wearing or carrying anything.";
+			if (made.slots.isEmpty()) return "You aren't carrying anything.";
 			made.name = Kits.name(mine);
 		}
 		if (!name.isBlank()) made.name = name.strip().replaceAll("\\s+", " ");
@@ -349,7 +349,7 @@ public class Menus {
 			c.gatherMode = Settings.GatherMode.LOADOUT;
 			c.loadout = made.id;
 		});
-		player.sendSystemMessage(Component.literal("Made the loadout ").withStyle(ChatFormatting.GREEN).append(Component.literal(made.name).withStyle(ChatFormatting.WHITE)));
+		player.sendSystemMessage(Component.literal("Saved the loadout ").withStyle(ChatFormatting.GREEN).append(Component.literal(made.name).withStyle(ChatFormatting.WHITE)));
 		if (owner() != null) game.sendState(owner());
 		return null;
 	}
@@ -411,7 +411,7 @@ public class Menus {
 	String usePreset(ServerPlayer player, String id) {
 		if (shared == null || !mayChange(player)) return ONLY_START;
 		Presets.Preset preset = game.presets.find(id);
-		if (preset == null) return "That preset isn't there any more.";
+		if (preset == null) return "That preset was deleted.";
 		Settings before = settingsOf(player), after = Presets.use(preset, before);
 		if (!hasOwn(player)) brought = new ArrayList<>(preset.read().loadouts);
 		if (brought != null && brought.isEmpty()) brought = null;
@@ -465,7 +465,7 @@ public class Menus {
 	}
 
 	String preset(ServerPlayer player, String what, String id, String name, String icon, String settings) {
-		if (!mayOpen(player)) return "The owner hasn't turned on the menu for you.";
+		if (!mayOpen(player)) return "The owner hasn't given you the menu yet.";
 		boolean owner = game.mayControl(player);
 		if (what.equals("bring")) {
 			if (owner) game.presets.bring(settings);
@@ -475,13 +475,13 @@ public class Menus {
 		Presets presets = game.presets;
 		switch (what) {
 			case "save" -> {
-				if (savePreset(player, name, icon) == null) return "There's no room for more presets. Throw one away first.";
+				if (savePreset(player, name, icon) == null) return "You have too many presets. Delete one first.";
 				return null;
 			}
 			case "add" -> {
 				Settings s = Settings.fromJson(settings);
 				Presets.Preset made = presets.add(player, name, icon, s);
-				return made == null ? "There's no room for more presets. Throw one away first." : usePreset(player, made.id);
+				return made == null ? "You have too many presets. Delete one first." : usePreset(player, made.id);
 			}
 			case "back" -> {
 				if (owner) presets.bringBack();
@@ -491,14 +491,14 @@ public class Menus {
 			}
 		}
 		Presets.Preset preset = presets.find(id);
-		if (preset == null) return "That preset isn't there any more.";
+		if (preset == null) return "That preset was deleted.";
 		if (what.equals("use")) return usePreset(player, id);
 		if (what.equals("text")) {
 			copied = preset.settings.toString();
 			copiedFor = player.getUUID();
 			return null;
 		}
-		if (!presets.mine(player, preset, owner)) return "Only the owner and whoever made it can change that preset.";
+		if (!presets.mine(player, preset, owner)) return "Only the owner or whoever made it can change it.";
 		switch (what) {
 			case "update" -> {
 				Settings now = settingsOf(player).copy();
@@ -525,7 +525,7 @@ public class Menus {
 		String wanted = name.strip().toLowerCase(java.util.Locale.ROOT);
 		Mode mode = Mode.ALL.stream().filter(m -> m.label().toLowerCase(java.util.Locale.ROOT).equals(wanted)).findFirst().orElse(null);
 		if (mode == null) mode = Mode.ALL.stream().filter(m -> m.label().toLowerCase(java.util.Locale.ROOT).startsWith(wanted)).findFirst().orElse(null);
-		if (mode == null) return "There's no game called " + name + ". They are: " + String.join(", ", Mode.ALL.stream().map(Mode::label).toList()) + ".";
+		if (mode == null) return "There's no game called " + name + ". You can pick from: " + String.join(", ", Mode.ALL.stream().map(Mode::label).toList()) + ".";
 		replace(player, Mode.pick(settingsOf(player), mode.goal()));
 		player.sendSystemMessage(Component.literal(mode.label() + " it is. ").withStyle(ChatFormatting.GREEN).append(mayStart(player) ? game.mayControl(player) ? run("[Go!]", "/mp go") : button("[Go!]", "start", null) : Component.empty()));
 		return null;
@@ -537,9 +537,9 @@ public class Menus {
 
 	/** For /mp preset. */
 	String presetCommand(ServerPlayer player, String name) {
-		if (shared == null || !mayOpen(player)) return "The owner hasn't turned on the menu for you.";
+		if (shared == null || !mayOpen(player)) return "The owner hasn't given you the menu yet.";
 		List<Presets.Preset> all = game.presets.all();
-		if (all.isEmpty()) return "There are no presets yet. Set a game up in the menu, and save it there or with /mp savepreset.";
+		if (all.isEmpty()) return "No presets yet. Set up a game in the menu and save it there.";
 		if (name.isBlank()) {
 			player.sendSystemMessage(Component.literal(all.size() == 1 ? "One preset" : all.size() + " presets").withStyle(ChatFormatting.AQUA));
 			for (Presets.Preset p : all) player.sendSystemMessage(Component.literal(p.name).withStyle(p.id.equals(settingsOf(player).preset) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal("  " + p.look().summary().replace("  -  ", ", ")).withStyle(ChatFormatting.DARK_GRAY)).append("  ")
@@ -557,8 +557,8 @@ public class Menus {
 	/** For /mp savepreset. */
 	String saveCommand(ServerPlayer player, String name) {
 		Presets.Preset made = savePreset(player, name, "");
-		if (made == null) return shared == null || !mayChange(player) ? ONLY_START : "There's no room for more presets. Throw one away first.";
-		player.sendSystemMessage(Component.literal("Saved as " + made.name + ". ").withStyle(ChatFormatting.GREEN).append(Component.literal("/mp preset " + made.name + " brings it back.").withStyle(ChatFormatting.GRAY)));
+		if (made == null) return shared == null || !mayChange(player) ? ONLY_START : "You have too many presets. Delete one first.";
+		player.sendSystemMessage(Component.literal("Saved as " + made.name + ". ").withStyle(ChatFormatting.GREEN).append(Component.literal("/mp preset " + made.name + " loads it.").withStyle(ChatFormatting.GRAY)));
 		game.sendState(player);
 		return null;
 	}
@@ -580,15 +580,15 @@ public class Menus {
 	/** Without the mod: a small page to type a name on. */
 	void namePreset(ServerPlayer player, Presets.Preset preset) {
 		String now = preset != null ? preset.name : game.presets.suggest(settingsOf(player));
-		show(player, preset == null ? "Save as a preset" : "A new name for " + preset.name, List.of(text(preset == null ? "Everything you've chosen, on every page, one click away from now on. What's it called?" : "What should it be called?", ChatFormatting.WHITE)),
+		show(player, preset == null ? "Save as a preset" : "A new name for " + preset.name, List.of(text(preset == null ? "Saves all your settings, so you can load them with one click. What's it called?" : "What's the new name?", ChatFormatting.WHITE)),
 			List.of(new Input("name", new TextInput(WIDTH, Component.literal("Name"), true, now, Presets.LONGEST_NAME, Optional.empty()))),
 			List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, "preset:" + (preset == null ? "save" : "rename:" + preset.id))), action("Back", null, "main"));
 	}
 
 	/** Asks for the word to look for. */
 	void askFind(ServerPlayer player) {
-		show(player, "Find anything", List.of(text("A map, a game, a twist or a setting, such as volcano, pvp or hearts.", ChatFormatting.GRAY)),
-			List.of(new Input("word", new TextInput(WIDTH, Component.literal("What to find"), true, "", 40, Optional.empty()))),
+		show(player, "Find anything", List.of(text("Search for a map, game, twist or setting.", ChatFormatting.GRAY)),
+			List.of(new Input("word", new TextInput(WIDTH, Component.literal("Search for"), true, "", 40, Optional.empty()))),
 			List.of(action(Component.literal("Find").withStyle(ChatFormatting.GREEN), null, BUTTON, "find")), action("Back", null, "main"));
 	}
 
@@ -633,7 +633,7 @@ public class Menus {
 		begin(player);
 		if (shared == null || !mayOpen(player)) {
 			String owner = game.ownerName();
-			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't turned on the Matchpoint menu for you. They can, in the Friends part of their Owner page. Your own page is open instead.").withStyle(ChatFormatting.GRAY));
+			player.sendSystemMessage(Component.literal((owner.isEmpty() ? "The owner" : owner + ", the owner,") + " hasn't given you the menu yet. Here's your own page instead.").withStyle(ChatFormatting.GRAY));
 			me(player, new String[] {"me"});
 			return;
 		}
@@ -745,7 +745,7 @@ public class Menus {
 			case "control" -> {
 				// Ending a fight halfway can't be taken back, so that one asks once more, like the panel does.
 				if (parts.length == 2 && parts[1].equals("stop") && mayStop(player) && game.phase() == Phase.FIGHT) {
-					show(player, "Matchpoint: End this round?", List.of(text("The fight stops right away, without a winner. Reset puts everything back after.", ChatFormatting.WHITE)), List.of(),
+					show(player, "Matchpoint: End this round?", List.of(text("The fight stops with no winner.", ChatFormatting.WHITE)), List.of(),
 						List.of(action(Component.literal("Yes, end it").withStyle(ChatFormatting.RED), null, BUTTON, "control:surestop")), action("Back", null, "main"));
 					return;
 				}
@@ -768,9 +768,9 @@ public class Menus {
 				if (!mayChange(player) || p < 0 || p >= pages(player).size()) main(player, null);
 				else if (parts[0].equals("sureresettab")) {
 					resetTab(player, p);
-					tab(player, p, "Everything on this page is back to how it starts");
+					tab(player, p, "This page is back to normal");
 				} else {
-					show(player, "Matchpoint: Reset this page?", List.of(text("Every setting on the " + pages(player).get(p).title() + " page goes back to how it starts.", ChatFormatting.WHITE)), List.of(),
+					show(player, "Matchpoint: Reset this page?", List.of(text("All settings on the " + pages(player).get(p).title() + " page go back to normal.", ChatFormatting.WHITE)), List.of(),
 						List.of(action(Component.literal("Yes, reset it").withStyle(ChatFormatting.RED), null, BUTTON, "sureresettab:" + p)), action("Back", null, "tab:" + p));
 				}
 			}
@@ -885,7 +885,7 @@ public class Menus {
 				case Options.Number number -> {
 					Integer value = numberIn(data, key);
 					if (value != null) number.set(after, value);
-					else if (data.contains(key)) problem = option.label(before) + " has to be a number";
+					else if (data.contains(key)) problem = option.label(before) + " needs a number";
 				}
 				case Options.Choice<?> choice -> data.getString(key).ifPresent(index -> choose(choice, after, number(index)));
 				case Options.Items items -> {
@@ -893,7 +893,7 @@ public class Menus {
 					// Untouched lists keep enchantments and names, which don't fit in the text.
 					if (text == null || text.length() > LONGEST_LIST || text.equals(Stacks.text(items.get(before)))) continue;
 					List<JsonElement> list = Stacks.parse(text);
-					if (list == null) problem = option.label(before) + ": there is an item I don't know. Write it like 2 golden apple, 16 arrow";
+					if (list == null) problem = option.label(before) + ": I don't know one of these items. Write it like 2 golden apple, 16 arrow";
 					else items.set(after, list);
 				}
 				default -> {
@@ -993,13 +993,13 @@ public class Menus {
 		if (shared == null || !mayStart(player)) problem = "You can't start games here.";
 		else if (shared.askFirst && !game.mayControl(player)) {
 			ServerPlayer owner = owner();
-			if (owner == null) problem = "The owner has to agree first, but they aren't here.";
+			if (owner == null) problem = "The owner has to say yes first, but they aren't here.";
 			else {
 				String many = games.matches("[0-9]{1,2}") ? games : "5";
-				owner.sendSystemMessage(Component.literal(player.getPlainTextName() + " wants a game night. ").withStyle(ChatFormatting.AQUA)
+				owner.sendSystemMessage(Component.literal(player.getPlainTextName() + " wants a Game Night. ").withStyle(ChatFormatting.AQUA)
 					.append(Component.literal("[Start " + many + " games]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/mp night " + many)))));
 				owner.playSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1, 1);
-				player.sendSystemMessage(Component.literal("Asked the owner. It starts when they agree.").withStyle(ChatFormatting.GRAY));
+				player.sendSystemMessage(Component.literal("Asked the owner. It starts when they say yes.").withStyle(ChatFormatting.GRAY));
 			}
 		} else problem = game.startNight(player, games);
 		if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
@@ -1008,7 +1008,7 @@ public class Menus {
 	private void night(ServerPlayer player) {
 		List<ActionButton> actions = new ArrayList<>();
 		for (int games : new int[] {3, 5, 7, 10}) actions.add(action(games + " games", null, "night:" + games));
-		show(player, "Matchpoint: Game Night", List.of(text("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.", ChatFormatting.WHITE), text("How many games?", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "main"));
+		show(player, "Matchpoint: Game Night", List.of(text("Party games in a row. You choose the next game by running to it. Win stars, and whoever has the most at the end gets the crown.", ChatFormatting.WHITE), text("How many games?", ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "main"));
 	}
 
 	/** From the panel, a reason goes in chat, so the panel isn't replaced by this menu. */
@@ -1022,22 +1022,22 @@ public class Menus {
 			return;
 		}
 		if (game.replaying()) {
-			no.accept("A replay is playing. Games can start once the owner stops it.");
+			no.accept("A replay is on. You can start a game after it.");
 			return;
 		}
 		if (game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds()) {
-			no.accept("There is a game going on already.");
+			no.accept("A game is already going on.");
 			return;
 		}
 		ServerPlayer owner = owner();
 		Settings settings = settingsOf(player).copy();
 		if (shared.askFirst && !game.mayControl(player)) {
 			if (owner == null) {
-				no.accept("The owner has to agree first, but they aren't here.");
+				no.accept("The owner has to say yes first, but they aren't here.");
 				return;
 			}
 			close(player);
-			player.sendSystemMessage(Component.literal("Asked the owner. The game starts when they agree.").withStyle(ChatFormatting.GRAY));
+			player.sendSystemMessage(Component.literal("Asked the owner. It starts when they say yes.").withStyle(ChatFormatting.GRAY));
 			if (requests.put(player.getUUID(), settings) != null) return;
 			owner.sendSystemMessage(Component.literal(player.getPlainTextName() + " wants to start: ").withStyle(ChatFormatting.AQUA).append(Component.literal(settings.summary() + " ").withStyle(ChatFormatting.GRAY))
 				.append(button("[Start]", "allow:" + player.getStringUUID(), null)).append(" ").append(button("[No]", "deny:" + player.getStringUUID(), null)));
@@ -1059,15 +1059,15 @@ public class Menus {
 		ServerPlayer player = game.server.getPlayerList().getPlayers().stream().filter(p -> p.getStringUUID().equals(id)).findFirst().orElse(null);
 		Settings settings = player == null ? null : requests.remove(player.getUUID());
 		if (settings == null) {
-			owner.sendSystemMessage(Component.literal("That request is gone.").withStyle(ChatFormatting.GRAY));
+			owner.sendSystemMessage(Component.literal("That request is too old.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		if (!yes) {
-			player.sendSystemMessage(Component.literal("The owner said no to starting a game.").withStyle(ChatFormatting.GRAY));
+			player.sendSystemMessage(Component.literal("The owner said no.").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		requests.clear();
-		if (game.phase().running() || game.phase() == Phase.RESTORING) owner.sendSystemMessage(Component.literal("There is a game going on already.").withStyle(ChatFormatting.GRAY));
+		if (game.phase().running() || game.phase() == Phase.RESTORING) owner.sendSystemMessage(Component.literal("A game is already going on.").withStyle(ChatFormatting.GRAY));
 		else start(player, settings);
 	}
 
@@ -1157,8 +1157,8 @@ public class Menus {
 			case "teamchat" -> game.toggleTeamChat(player);
 			case "team" -> message = game.nextWish(player);
 			case "sitout" -> game.toggleSitOut(player);
-			case "sameitems" -> message = game.sameItems(player) == null ? "Your items from last round are back" : "You can do this while gathering items";
-			case "here" -> message = game.shareSpot(player) == null ? "Your team can see where you are" : "You can share where you are once you're on a team";
+			case "sameitems" -> message = game.sameItems(player) == null ? "Your items from last round are back" : "You can only do that while gathering";
+			case "here" -> message = game.shareSpot(player) == null ? "Your team sees where you are" : "You need a team for that";
 			case "gg" -> message = game.sayGg(player) == null ? "You said gg" : "You already said gg this round";
 			case "stats", "top" -> {
 				game.openStats(player, what.equals("top") ? "" : player.getStringUUID(), what.equals("top") ? "" : "you");
@@ -1207,25 +1207,25 @@ public class Menus {
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING;
 		long playing = game.server.getPlayerList().getPlayers().stream().filter(p -> !settings.spectators.contains(p.getStringUUID())).count();
 		String live = game.liveLine();
-		body.add(text(game.replaying() ? "A replay is playing. Games can start once the owner stops it." : game.isBetweenRounds() ? live.isEmpty() ? "The next round starts in a moment." : live : busy ? (game.isPaused() ? "Paused" : game.phase().label) + (live.isEmpty() || game.isPaused() ? "" : "  -  " + live) : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
-		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These settings are your own." : "Everyone shares these settings.", ChatFormatting.GRAY));
-		if (previewing.contains(player.getUUID())) body.add(text("This is what friends see. Your own powers aren't in it.", ChatFormatting.GRAY));
+		body.add(text(game.replaying() ? "A replay is on. You can start a game after it." : game.isBetweenRounds() ? live.isEmpty() ? "The next round starts in a moment." : live : busy ? (game.isPaused() ? "Paused" : game.phase().label) + (live.isEmpty() || game.isPaused() ? "" : "  -  " + live) : playing + (playing == 1 ? " player" : " players") + "  -  " + settings.summary(), ChatFormatting.WHITE));
+		if (mayChange(player) && !game.mayControl(player)) body.add(text(hasOwn(player) ? "These are your own settings." : "Everyone changes these settings together.", ChatFormatting.GRAY));
+		if (previewing.contains(player.getUUID())) body.add(text("This is what your friends see.", ChatFormatting.GRAY));
 	}
 
 	/** The same buttons as at the bottom of the owner's panel. */
 	private void controls(ServerPlayer player, String save, List<ActionButton> actions) {
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds();
-		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to agree first" : null, BUTTON, save + "start"));
-		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal("Game Night...").withStyle(ChatFormatting.GOLD), "Party games in a row, with one winner", BUTTON, save + "night"));
+		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal(game.phase() == Phase.ENDED ? "Play again" : "Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to say yes" : null, BUTTON, save + "start"));
+		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal("Game Night...").withStyle(ChatFormatting.GOLD), "Party games in a row, one winner", BUTTON, save + "night"));
 		if (!mayStop(player)) return;
 		if (game.phase() == Phase.LOBBY && game.canExtend()) {
 			actions.add(action("More time", null, save + "control:more"));
-			actions.add(action("Start now", "Whatever has the most people on it", save + "control:skip"));
+			actions.add(action("Start now", "The game with the most players", save + "control:skip"));
 		} else if (game.canExtend()) actions.add(action("+1 minute", null, save + "control:more"));
 		if (game.phase() == Phase.GATHER) actions.add(action("Fight now", null, save + "control:skip"));
 		if (game.phase() == Phase.FIGHT) actions.add(action(game.isPaused() ? "Resume" : "Pause", null, save + "control:pause"));
 		if (game.phase().running() || game.isBetweenRounds()) actions.add(action("Stop", null, save + "control:stop"));
-		if (game.canReset()) actions.add(action("Reset", "Puts the world back to before the game", save + "control:reset"));
+		if (game.canReset()) actions.add(action("Reset", "Puts the world back", save + "control:reset"));
 	}
 
 	/** The games to pick from. Whatever there is to say goes in chat, where it stays to read. */
@@ -1333,7 +1333,7 @@ public class Menus {
 			}
 			case "powers" -> actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), null, BUTTON, "save:" + p + ":powers"));
 			case "replays" -> actions.add(action("Replays...", null, "save:" + p + ":replay"));
-			case "summary" -> actions.add(action("What the summaries show...", null, "save:" + p + ":arrange"));
+			case "summary" -> actions.add(action("What summaries show...", null, "save:" + p + ":arrange"));
 			case "seeMenu" -> actions.add(action("See their menu", null, "save:" + p + ":preview"));
 			case "loadout" -> {
 				List<String> choices = loadoutChoices(settings);
@@ -1377,10 +1377,10 @@ public class Menus {
 	/** What someone may do in the menu, as one choice. The letters say which: c for changing, s for starting. */
 	private static SingleOptionInput access(String label, boolean change, boolean start, boolean likeAll, boolean like) {
 		List<SingleOptionInput.Entry> entries = new ArrayList<>();
-		if (likeAll) entries.add(entry("like", "Like everyone", like));
-		entries.add(entry("cs", "Start and change", !like && change && start));
-		entries.add(entry("s", "Only start", !like && !change && start));
-		entries.add(entry("c", "Only change", !like && change && !start));
+		if (likeAll) entries.add(entry("like", "Same as everyone", like));
+		entries.add(entry("cs", "Start games and change settings", !like && change && start));
+		entries.add(entry("s", "Only start games", !like && !change && start));
+		entries.add(entry("c", "Only change settings", !like && change && !start));
 		entries.add(entry("no", "Nothing", !like && !change && !start));
 		return new SingleOptionInput(WIDTH, entries, Component.literal(label), true);
 	}
@@ -1401,9 +1401,9 @@ public class Menus {
 			actions.add(action(Component.literal((other == group ? "\u25B6 " : "") + other.label + (on > 0 ? " (" + on + ")" : "")).withStyle(other == group ? ChatFormatting.YELLOW : on > 0 ? ChatFormatting.GREEN : ChatFormatting.WHITE), null, BUTTON, here + other.name()));
 		}
 		if (!settings.twists.isEmpty()) actions.add(action("All off", null, "settwists:" + p + ":none"));
-		actions.add(action(Component.literal("Surprise me").withStyle(ChatFormatting.LIGHT_PURPLE), "Three that go together", BUTTON, "settwists:" + p + ":random"));
+		actions.add(action(Component.literal("Surprise me").withStyle(ChatFormatting.LIGHT_PURPLE), "3 random twists", BUTTON, "settwists:" + p + ":random"));
 		actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, here + "done"));
-		String on = settings.twists.isEmpty() ? "None on yet. Pick as many as you like." : "On: " + String.join(", ", settings.twists.stream().map(t -> t.label).toList());
+		String on = settings.twists.isEmpty() ? "No twists yet. Pick as many as you want." : "On: " + String.join(", ", settings.twists.stream().map(t -> t.label).toList());
 		show(player, "Twists: " + group.label, List.of(text(on, settings.twists.isEmpty() ? ChatFormatting.GRAY : ChatFormatting.GREEN)), inputs, actions, action("Back without saving", null, "tab:" + p));
 	}
 

@@ -64,7 +64,7 @@ final class SummaryParts {
 			case STORY -> {
 				if (recap.whole) {
 					if (recap.rounds.size() < 2 || recap.people.isEmpty()) return all;
-					all.add(new Title(width, "Round after round"));
+					all.add(new Title(width, "Round by round"));
 					all.add(new Graph(width));
 				} else {
 					if (recap.people.isEmpty()) return all;
@@ -96,7 +96,7 @@ final class SummaryParts {
 			case DUELS -> {
 				List<Recap.Duel> duels = recap.duels();
 				if (duels.isEmpty()) return all;
-				all.add(new Title(width, "Who got whom"));
+				all.add(new Title(width, "Who killed whom"));
 				for (Recap.Duel d : duels.subList(0, Math.min(5, duels.size()))) all.add(new Versus(width, d));
 			}
 			case TEAMS -> {
@@ -463,7 +463,7 @@ final class SummaryParts {
 
 		Lanes(int width) {
 			super(width, 8 + Math.min(MOST, recap.people.size()) * EACH + 14, "");
-			setMessage(words(recap.downs.size() + (recap.downs.size() == 1 ? " player went down" : " times someone went down") + " in " + Recap.time(recap.seconds)));
+			setMessage(words(recap.downs.size() + (recap.downs.size() == 1 ? " player died" : " deaths") + " in " + Recap.time(recap.seconds)));
 			int most = 30;
 			for (Recap.Person p : people) most = Math.max(most, Look.font().width(p.name));
 			names = Math.min(most, width / 4) + 12;
@@ -510,7 +510,7 @@ final class SummaryParts {
 			}
 			if (near != null) {
 				Recap.Person who = recap.of(near.who), by = recap.of(near.by);
-				String text = who == null ? "Someone went down" : by == null ? who.name + " went down on their own" : by.name + " got " + who.name;
+				String text = who == null ? "Someone died" : by == null ? who.name + " died on their own" : by.name + " killed " + who.name;
 				List<Component> lines = new ArrayList<>(List.of(words(text), words("At " + Recap.time(near.at) + (by == null ? "" : ", with " + item(near.with))).withStyle(ChatFormatting.GRAY)));
 				if (near.last) lines.add(words("They were out after this").withStyle(ChatFormatting.RED));
 				hover(g, lines);
@@ -604,7 +604,7 @@ final class SummaryParts {
 		Played(int width, Recap.Played round) {
 			super(width, 20, "Round " + round.number + ": " + round.goal + ", " + (round.winner.isEmpty() ? "a draw" : round.winner));
 			this.round = round;
-			if (live && onRound != null && info.ids.contains(round.id)) tip("Click for that round");
+			if (live && onRound != null && info.ids.contains(round.id)) tip("Click to see that round");
 		}
 
 		@Override
@@ -643,7 +643,7 @@ final class SummaryParts {
 		}
 
 		private String title() {
-			return me.won ? recap.whole ? "You won it all!" : "You won!" : me.place > 0 ? "You came " + ordinal(me.place) + " of " + recap.people.size() : "Next time!";
+			return me.won ? recap.whole ? "You won the match!" : "You won!" : me.place > 0 ? "You came " + ordinal(me.place) + " of " + recap.people.size() : "Next time!";
 		}
 
 		private void number(GuiGraphicsExtractor g, int x, int room, String value, String label, double now, double usual) {

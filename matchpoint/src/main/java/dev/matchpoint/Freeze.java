@@ -51,7 +51,7 @@ final class Freeze extends Play {
 
 	@Override
 	String subtitle() {
-		return "Run, freeze, thaw";
+		return "Run and freeze";
 	}
 
 	@Override
@@ -72,7 +72,7 @@ final class Freeze extends Play {
 		ServerPlayer p = game.player(c);
 		boolean tags = c.camp == Camp.TAGGERS;
 		game.titleFor(p, Component.literal(tags ? "You're a tagger" : "Run!").withStyle(tags ? ChatFormatting.RED : ChatFormatting.GREEN, ChatFormatting.BOLD),
-			Component.literal(tags ? "Hit runners to freeze them" : "Stand next to frozen friends to thaw them").withStyle(ChatFormatting.GRAY), 60);
+			Component.literal(tags ? "Hit runners to freeze them" : "Stand next to frozen friends to free them").withStyle(ChatFormatting.GRAY), 60);
 	}
 
 	private void dress(Contestant c, ServerPlayer p) {
@@ -112,7 +112,7 @@ final class Freeze extends Play {
 		long left = game.contestants.values().stream().filter(o -> o.camp == Camp.RUNNERS && !frozen.containsKey(o.id) && o.lives > 0).count();
 		game.broadcast(Component.literal(by.name).withStyle(ChatFormatting.RED).append(Component.literal(" froze ").withStyle(ChatFormatting.GRAY)).append(Component.literal(c.name).withStyle(ChatFormatting.AQUA))
 			.append(Component.literal(left > 0 ? "  " + left + " still running" : "").withStyle(ChatFormatting.GRAY)));
-		game.titleFor(p, Component.literal("Frozen!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Component.literal("A friend can thaw you").withStyle(ChatFormatting.GRAY), 40);
+		game.titleFor(p, Component.literal("Frozen!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Component.literal("A friend can free you").withStyle(ChatFormatting.GRAY), 40);
 		game.showBoard();
 	}
 
@@ -124,7 +124,7 @@ final class Freeze extends Play {
 		c.safeUntil = game.clock + 40;
 		if (by != null) {
 			saved.merge(by.id, 1, Integer::sum);
-			game.broadcast(Component.literal(by.name + " thawed " + c.name).withStyle(ChatFormatting.GREEN));
+			game.broadcast(Component.literal(by.name + " freed " + c.name).withStyle(ChatFormatting.GREEN));
 		}
 		game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
 		game.showBoard();
@@ -137,7 +137,7 @@ final class Freeze extends Play {
 			game.eachFighter((c, p) -> {
 				if (c.camp != Camp.TAGGERS) return;
 				if (game.clock == 1) Game.freeze(p, true);
-				if (every(10)) game.steady(p, Component.literal("They're running. You can go in " + (HEAD_START - game.clock + 19) / 20).withStyle(ChatFormatting.YELLOW));
+				if (every(10)) game.steady(p, Component.literal("They're running. You start in " + (HEAD_START - game.clock + 19) / 20).withStyle(ChatFormatting.YELLOW));
 			});
 			return;
 		}
@@ -161,7 +161,7 @@ final class Freeze extends Play {
 			Contestant friend = game.fighters().stream().filter(o -> o != c && o.camp == Camp.RUNNERS && !frozen.containsKey(o.id) && game.player(o).distanceTo(p) < 2.5).findFirst().orElse(null);
 			ice.thawed = friend == null ? Math.max(0, ice.thawed - 2) : ice.thawed + 5;
 			if (friend != null) {
-				Component text = Component.literal("Thawing " + c.name + ": " + Math.min(99, ice.thawed * 100 / THAWS) + "%").withStyle(ChatFormatting.AQUA);
+				Component text = Component.literal("Getting free " + c.name + ": " + Math.min(99, ice.thawed * 100 / THAWS) + "%").withStyle(ChatFormatting.AQUA);
 				game.flash(p, text);
 				game.flash(game.player(friend), text);
 				p.level().sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX(), p.getY() + 1, p.getZ(), 4, 0.4, 0.6, 0.4, 0);
@@ -175,7 +175,7 @@ final class Freeze extends Play {
 			} else if (!frozen.containsKey(c.id)) {
 				ServerPlayer help = nearest(p, o -> frozen.containsKey(o.id));
 				game.steady(p, help == null ? Component.literal("Nobody is frozen. Keep running").withStyle(ChatFormatting.GREEN)
-					: Component.literal(help.getPlainTextName() + " needs you: " + Math.round(help.distanceTo(p)) + " blocks " + Game.direction(p.position(), help.position())).withStyle(ChatFormatting.AQUA));
+					: Component.literal(help.getPlainTextName() + " is frozen: " + Math.round(help.distanceTo(p)) + " blocks " + Game.direction(p.position(), help.position())).withStyle(ChatFormatting.AQUA));
 			} else game.steady(p, Component.literal("You're frozen. Wait for a friend").withStyle(ChatFormatting.AQUA));
 		});
 		if (game.contestants.values().stream().noneMatch(c -> c.camp == Camp.TAGGERS)) return;
@@ -221,7 +221,7 @@ final class Freeze extends Play {
 
 	@Override
 	String score(Contestant c) {
-		return c.camp == Camp.TAGGERS ? c.kills + " frozen" : saved.getOrDefault(c.id, 0) + " thawed";
+		return c.camp == Camp.TAGGERS ? c.kills + " frozen" : saved.getOrDefault(c.id, 0) + " freed";
 	}
 
 	@Override

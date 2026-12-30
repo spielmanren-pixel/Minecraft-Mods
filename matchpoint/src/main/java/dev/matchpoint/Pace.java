@@ -121,16 +121,16 @@ final class Pace {
 		Runtime java = Runtime.getRuntime();
 		long used = (java.totalMemory() - java.freeMemory()) >> 20, room = java.maxMemory() >> 20;
 		boolean behind = perSecond < 18.5, close = all > ROOM * 0.7;
-		MutableComponent text = Component.literal(behind ? "The world can't keep up. " : close ? "It's busy, but it keeps up. " : "The world runs smoothly. ").withStyle(behind ? ChatFormatting.RED : close ? ChatFormatting.YELLOW : ChatFormatting.GREEN)
+		MutableComponent text = Component.literal(behind ? "The game is lagging. " : close ? "The game is busy, but not lagging. " : "The game runs smoothly. ").withStyle(behind ? ChatFormatting.RED : close ? ChatFormatting.YELLOW : ChatFormatting.GREEN)
 			.append(Component.literal(String.format(Locale.ROOT, "%.0f of 20 steps a second.", perSecond)).withStyle(ChatFormatting.GRAY));
 		text.append(Component.literal("\nEach step may take 50 ms. It takes " + ms(all) + ", and Matchpoint is " + ms(mine) + " of that.").withStyle(ChatFormatting.GRAY));
 		text.append(Component.literal("\nMemory: " + used + " of " + room + " MB.").withStyle(ChatFormatting.GRAY));
-		String advice = room < 3000 ? "With 4 GB or more for Minecraft it runs a lot better. That's in the launcher, under Installations." : behind || close ? advice() : null;
+		String advice = room < 3000 ? "Give Minecraft 4 GB of memory or more. That's in the launcher, under Installations." : behind || close ? advice() : null;
 		if (advice != null) text.append(Component.literal("\n" + advice).withStyle(ChatFormatting.YELLOW));
 		return text;
 	}
 
 	static String advice() {
-		return "What helps most: a lower simulation distance in the host's video settings, a smaller map, and fewer mobs.";
+		return "What helps: a lower simulation distance in the host's video settings, a smaller map and fewer mobs.";
 	}
 }

@@ -81,9 +81,9 @@ final class YouPage {
 		Row now = new Row(page, 9);
 		if (game.isBetweenRounds() && c != null) {
 			boolean ready = game.readyForNext(c.id);
-			now.add(ready ? "red_dye" : "lime_dye", Component.literal(ready ? "Not ready yet" : "Ready for the next round").withStyle(ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), Chest.hint("It starts once everyone is"), does(p, "ready"));
+			now.add(ready ? "red_dye" : "lime_dye", Component.literal(ready ? "Not ready yet" : "Ready for the next round").withStyle(ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), Chest.hint("It starts when everyone is"), does(p, "ready"));
 		}
-		if (phase == Phase.GATHER && c != null) now.add(c.ready ? "red_dye" : "lime_dye", Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), Chest.hint("The fight starts once everyone is"), does(p, "ready"));
+		if (phase == Phase.GATHER && c != null) now.add(c.ready ? "red_dye" : "lime_dye", Component.literal(c.ready ? "Not ready" : "I'm ready").withStyle(c.ready ? ChatFormatting.YELLOW : ChatFormatting.GREEN), Chest.hint("The fight starts when everyone is"), does(p, "ready"));
 		if (c != null && game.canTakeSame(c.id)) now.add("bundle", Chest.text("Same items as last round", ChatFormatting.AQUA), List.of(), does(p, "sameitems"));
 		if (phase == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !p.isSpectator()) now.add("compass", Chest.text("Show my team where I am", ChatFormatting.AQUA), List.of(), does(p, "here"));
 		if (phase.running() && c != null && c.team >= 0 && !game.settings.teamChatDefault) {
@@ -97,25 +97,25 @@ final class YouPage {
 		}
 		if (game.canPutIn(p) && !game.settings.spectators.contains(p.getStringUUID())) now.add("oak_door", Chest.text("Ask to join", ChatFormatting.GREEN), List.of(), does(p, "join"));
 		if (p.isSpectator() && phase == Phase.FIGHT) {
-			now.add("spyglass", Chest.text("Watch the next one", ChatFormatting.AQUA), List.of(), does(p, "next"));
+			now.add("spyglass", Chest.text("Watch the next player", ChatFormatting.AQUA), List.of(), does(p, "next"));
 			now.add("golden_helmet", Chest.text("Watch the leader", ChatFormatting.AQUA), Chest.hint("Whoever has the most kills"), does(p, "best"));
-			now.add("blaze_powder", Chest.text("Watch the action", ChatFormatting.AQUA), Chest.hint("Switches by itself"), does(p, "auto"));
+			now.add("blaze_powder", Chest.text("Watch the action", ChatFormatting.AQUA), Chest.hint("Always shows the action"), does(p, "auto"));
 			if (game.settings.cheers) {
 				now.add("note_block", Chest.text("Cheer", ChatFormatting.LIGHT_PURPLE), List.of(), does(p, "cheer"));
-				now.add("beetroot", Chest.text("Throw a tomato", ChatFormatting.RED), Chest.hint("It doesn't hurt"), does(p, "tomato"));
+				now.add("beetroot", Chest.text("Throw a tomato", ChatFormatting.RED), Chest.hint("It's harmless"), does(p, "tomato"));
 			}
 			now.add("feather", Chest.text("Fly free", ChatFormatting.AQUA), List.of(), does(p, "free"));
 		}
-		if (phase == Phase.ENDED && game.settings.rematch) now.add("respawn_anchor", Chest.text("Play again", ChatFormatting.GREEN), Chest.hint("Once everyone wants it"), does(p, "again"));
+		if (phase == Phase.ENDED && game.settings.rematch) now.add("respawn_anchor", Chest.text("Play again", ChatFormatting.GREEN), Chest.hint("Starts when everyone clicks it"), does(p, "again"));
 		if (game.isBetweenRounds() || phase == Phase.IDLE && game.playedOnce()) now.add("cake", Chest.text("Say gg", ChatFormatting.AQUA), List.of(), does(p, "gg"));
 		if (!game.settings.spectators.contains(p.getStringUUID())) {
 			boolean out = game.sitsOut(id);
-			now.add(out ? "iron_sword" : "oak_stairs", Chest.text(out ? "Play in the next game" : "Sit out the next games", out ? ChatFormatting.GREEN : ChatFormatting.WHITE), Chest.hint(out ? null : "Just watch, until you click again"), does(p, "sitout"));
+			now.add(out ? "iron_sword" : "oak_stairs", Chest.text(out ? "Play in the next game" : "Sit out", out ? ChatFormatting.GREEN : ChatFormatting.WHITE), Chest.hint(out ? null : "You watch until you click again"), does(p, "sitout"));
 		}
 		if (!phase.running()) {
 			Settings.Goal wish = game.wishes.get(id);
-			now.add(wish == null ? "bell" : Icons.value(wish), Component.literal("What do you want to play" + (wish == null ? "?" : ": ")).withStyle(ChatFormatting.LIGHT_PURPLE).append(wish == null ? Component.empty() : Component.literal(wish.label).withStyle(ChatFormatting.GREEN)),
-				Chest.hint("Whoever picks the games sees it"), does(p, "wish"));
+			now.add(wish == null ? "bell" : Icons.value(wish), Component.literal("Suggest a game" + (wish == null ? "?" : ": ")).withStyle(ChatFormatting.LIGHT_PURPLE).append(wish == null ? Component.empty() : Component.literal(wish.label).withStyle(ChatFormatting.GREEN)),
+				Chest.hint("Tells everyone what you want to play"), does(p, "wish"));
 		}
 		now.line();
 		// The choices that are otherwise only clicks in chat.
@@ -146,7 +146,7 @@ final class YouPage {
 		page.put(47, Chest.picture("golden_helmet", Chest.text("My stats...", ChatFormatting.GOLD), List.of()), does(p, "stats"));
 		page.put(48, Chest.picture("ender_eye", Chest.text("Leaderboards...", ChatFormatting.GOLD), List.of()), does(p, "top"));
 		if (game.recaps.any()) page.put(49, Chest.picture("paper", Chest.text("The last round...", ChatFormatting.AQUA), List.of()), does(p, "summary"));
-		page.put(50, Chest.picture("knowledge_book", Chest.text("Look something up...", ChatFormatting.AQUA), List.of()), does(p, "info"));
+		page.put(50, Chest.picture("knowledge_book", Chest.text("More info...", ChatFormatting.AQUA), List.of()), does(p, "info"));
 		page.put(51, Chest.picture("comparator", Chest.text("My settings...", ChatFormatting.AQUA), List.of()), does(p, "prefs"));
 	}
 
@@ -198,11 +198,11 @@ final class YouPage {
 
 	/** The answers are right there under the mouse. A click puts one in chat, to read at ease. */
 	void info(ServerPlayer p) {
-		Chest.open(p, "Matchpoint: Look something up", page -> {
+		Chest.open(p, "Matchpoint: More info", page -> {
 			Settings.Goal goal = goal(p);
 			boolean running = game.phase().running();
 			Row all = new Row(page, 10);
-			all.add(Icons.value(goal), Chest.text("How to play", ChatFormatting.AQUA), more(Chest.wrap(goal == Settings.Goal.RANDOM ? "A different goal every round. Everyone hears how it works when it starts." : goal.label + ": " + goal.help, ChatFormatting.GRAY)), does(p, "how"));
+			all.add(Icons.value(goal), Chest.text("How to play", ChatFormatting.AQUA), more(Chest.wrap(goal == Settings.Goal.RANDOM ? "A different game every round." : goal.label + ": " + goal.help, ChatFormatting.GRAY)), does(p, "how"));
 			if (running || game.phase() == Phase.ENDED || game.isBetweenRounds()) {
 				List<Component> scores = new ArrayList<>();
 				game.byScore().limit(10).forEach(c -> scores.add(Component.literal(c.name + "  ").withStyle(c.id.equals(p.getUUID()) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal(c.kills + (c.kills == 1 ? " kill" : " kills") + (c.lives <= 0 && running ? ", out" : "")).withStyle(ChatFormatting.GRAY))));

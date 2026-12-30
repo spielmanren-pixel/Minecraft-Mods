@@ -7,7 +7,7 @@ public enum Phase {
 	COUNTDOWN("Counting down"),
 	FIGHT("Fighting"),
 	ENDED("Round over"),
-	RESTORING("Restoring the world"),
+	RESTORING("Resetting the world"),
 	/** Between the games of a night, on the island. */
 	LOBBY("Choosing the next game");
 

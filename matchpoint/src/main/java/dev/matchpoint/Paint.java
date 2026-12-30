@@ -48,7 +48,7 @@ final class Paint extends Play {
 
 	@Override
 	String subtitle() {
-		return "Walk everywhere!";
+		return "Paint the most floor!";
 	}
 
 	@Override

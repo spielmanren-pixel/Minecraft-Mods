@@ -256,7 +256,7 @@ class Goals {
 			}
 			if (own == null || away(player, own) > 2) continue;
 			if (settings().flagHome && (own.carrier != null || own.fallen != null)) {
-				if (game.clock % 20 == 0) game.flash(player, Component.literal("Your own flag has to be home first!").withStyle(ChatFormatting.RED));
+				if (game.clock % 20 == 0) game.flash(player, Component.literal("Your own flag must be home first!").withStyle(ChatFormatting.RED));
 				continue;
 			}
 			giveBack(flag);
@@ -452,7 +452,7 @@ class Goals {
 	void onKill(Contestant killer, Contestant victim) {
 		if (settings().goal != Settings.Goal.ASSASSINS) return;
 		if (victim.id.equals(killer.target)) {
-			game.broadcast(Component.literal(killer.name + " got their target!").withStyle(ChatFormatting.GOLD));
+			game.broadcast(Component.literal(killer.name + " killed their target!").withStyle(ChatFormatting.GOLD));
 			newTarget(killer);
 			game.score(killer, 1);
 		} else if (game.player(killer) != null) {

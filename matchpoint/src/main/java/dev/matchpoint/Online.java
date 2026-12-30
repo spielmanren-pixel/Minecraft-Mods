@@ -177,7 +177,7 @@ public final class Online {
 	/** Uses another leaderboard, or none when it's empty. Gives back what's wrong with the address, or null. */
 	String use(String address) {
 		String clean = address.isBlank() ? "" : clean(address);
-		if (clean == null) return "That doesn't look like the address of a leaderboard. It's something like https://matchpoint-leaderboard.yourname.workers.dev";
+		if (clean == null) return "That's not a leaderboard address. It looks like https://matchpoint-leaderboard.yourname.workers.dev";
 		saved.address = clean;
 		saved.none = clean.isEmpty();
 		boards.clear();
@@ -237,8 +237,8 @@ public final class Online {
 	void greet(ServerPlayer p) {
 		if (!on() || !saved.told.add(p.getStringUUID())) return;
 		save();
-		p.sendSystemMessage(Component.literal("Rounds you finish here count on the worldwide Matchpoint leaderboard, with your name and scores.  ").withStyle(ChatFormatting.GRAY)
-			.append(link("[See it]", "/mp leaderboard", ChatFormatting.AQUA)).append("  ").append(link("[Leave me out]", "/mp leaderboard hide", ChatFormatting.GRAY)));
+		p.sendSystemMessage(Component.literal("Your rounds count for the worldwide leaderboard, with your name and scores.  ").withStyle(ChatFormatting.GRAY)
+			.append(link("[See it]", "/mp leaderboard", ChatFormatting.AQUA)).append("  ").append(link("[Hide me]", "/mp leaderboard hide", ChatFormatting.GRAY)));
 	}
 
 	private static Component link(String text, String command, ChatFormatting color) {
@@ -413,15 +413,15 @@ public final class Online {
 			.whenComplete((answer, problem) -> game.server.execute(() -> {
 				now.asking = false;
 				now.at = System.currentTimeMillis();
-				now.problem = problem != null ? "The leaderboard can't be reached right now. What you play is kept and sent later." : answer.statusCode() == 429 ? "The leaderboard is full for today. It's back tomorrow, and nothing gets lost."
-					: answer.statusCode() != 200 ? "The leaderboard isn't answering the way it should. What you play is kept and sent later." : null;
+				now.problem = problem != null ? "The leaderboard is offline. Your games are saved and sent later." : answer.statusCode() == 429 ? "The leaderboard is full for today. Your games are saved and sent tomorrow."
+					: answer.statusCode() != 200 ? "The leaderboard has a problem. Your games are saved and sent later." : null;
 				if (now.problem == null) {
 					try {
 						Board got = Settings.GSON.fromJson(answer.body(), Board.class);
 						now.total = got.total;
 						now.players = got.players == null ? List.of() : got.players.stream().filter(l -> l != null && l.id != null && l.name != null).toList();
 					} catch (JsonParseException e) {
-						now.problem = "The leaderboard sent something this version can't read.";
+						now.problem = "This leaderboard needs a newer Matchpoint.";
 					}
 				}
 				for (UUID id : List.copyOf(watching)) {

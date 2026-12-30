@@ -37,14 +37,14 @@ final class LoadoutsScreen extends KitScreen {
 
 	@Override
 	String about() {
-		return "Exactly what everyone fights with. Click an item to add it.";
+		return "Click items to add them.";
 	}
 
 	@Override
 	void empty(int y) {
 		int half = (LoadoutView.WIDTH - 4) / 2;
 		put("Copy what I carry", null, left, y, half, () -> fill(mine(), current == null || current.name.startsWith("Loadout") ? Kits.name(mine()) : null));
-		put("Surprise me", "Random, but it goes together", left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> {
+		put("Surprise me", "Random items that fit together", left + half + 4, y, LoadoutView.WIDTH - half - 4, () -> {
 			Loadout made = Kits.surprise(minecraft.level.registryAccess(), RandomSource.create());
 			fill(made.read(minecraft.level.registryAccess()), made.name);
 		}).tone(Look.PINK);
@@ -59,7 +59,7 @@ final class LoadoutsScreen extends KitScreen {
 			addRenderableWidget(who);
 			return;
 		}
-		put("Use loadouts in the next round", "Nobody gathers. Everyone gets this one", left, y, LoadoutView.WIDTH, () -> {
+		put("Use loadouts in the next round", "Everyone gets this one", left, y, LoadoutView.WIDTH, () -> {
 			s().gatherMode = Settings.GatherMode.LOADOUT;
 			s().loadout = editing;
 			panel.changedElsewhere();

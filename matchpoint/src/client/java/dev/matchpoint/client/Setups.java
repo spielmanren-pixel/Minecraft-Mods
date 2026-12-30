@@ -35,7 +35,7 @@ final class Setups {
 	static void shown() {
 		try {
 			Files.createDirectories(FOLDER);
-			Files.writeString(SHOWN, "You've been shown around in the panel. Delete this file, or type /mp tour, to see it again.");
+			Files.writeString(SHOWN, "You've seen the tutorial. Delete this file, or type /mp tour, to see it again.");
 		} catch (IOException e) {
 			Matchpoint.LOGGER.warn("Could not save {}", SHOWN, e);
 		}

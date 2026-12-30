@@ -41,7 +41,7 @@ final class Rising extends Play {
 
 	@Override
 	String subtitle() {
-		return "The lava is coming. Go up!";
+		return "The lava is rising. Go up!";
 	}
 
 	@Override

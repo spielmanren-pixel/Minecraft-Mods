@@ -38,7 +38,7 @@ final class Build extends Play {
 	/** The last themes, so none comes back too soon. */
 	private static final Deque<String> RECENT = new ArrayDeque<>();
 	private static final Item[] STARS = {item("red_dye"), item("orange_dye"), item("yellow_dye"), item("lime_dye"), Items.NETHER_STAR};
-	private static final String[] WORDS = {"Not for me", "Okay", "Good", "Great", "Amazing"};
+	private static final String[] WORDS = {"Bad", "Okay", "Good", "Great", "Amazing"};
 
 	private final List<Object> sides = new ArrayList<>();
 	private final Map<Object, Map<UUID, Integer>> stars = new LinkedHashMap<>();
@@ -125,7 +125,7 @@ final class Build extends Play {
 		});
 		game.title(Component.literal(theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal("You have " + Settings.duration(ends / 20)).withStyle(ChatFormatting.GRAY), 80);
 		game.broadcast(Component.literal("Build this: ").withStyle(ChatFormatting.AQUA).append(Component.literal(theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-			.append(Component.literal(". You can fly and take any block. Stay on your own plot.").withStyle(ChatFormatting.GRAY)));
+			.append(Component.literal(". You can fly and use any block.").withStyle(ChatFormatting.GRAY)));
 	}
 
 	@Override
@@ -190,7 +190,7 @@ final class Build extends Play {
 			double dx = p.getX() - middle.getX(), dz = p.getZ() - middle.getZ();
 			if (Math.abs(dx) <= HALF + 7 && Math.abs(dz) <= HALF + 7 && p.getY() > middle.getY() - 5 && p.getY() < middle.getY() + 50) return;
 			game.moveTo(p, Vec3.atBottomCenterOf(middle).add(0, 1, 0), p.getYRot());
-			game.flash(p, Component.literal("Stay with your own plot. No peeking!").withStyle(ChatFormatting.YELLOW));
+			game.flash(p, Component.literal("Stay on your own plot. No peeking!").withStyle(ChatFormatting.YELLOW));
 		});
 		if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal(theme).withStyle(ChatFormatting.GOLD).append(Component.literal("  -  " + Game.clockText(left) + " left").withStyle(left <= 600 ? ChatFormatting.RED : ChatFormatting.GRAY))));
 		if (left == 1200 || left == 600) game.headsUp(left == 1200 ? "1 minute left to build" : "30 seconds left to build");
@@ -206,7 +206,7 @@ final class Build extends Play {
 		}
 		// In a random order, so nobody always goes first.
 		Collections.shuffle(order = new ArrayList<>(java.util.stream.IntStream.range(0, sides.size()).boxed().toList()));
-		game.broadcast(Component.literal("Time's up! Let's look around. Hold the stars you'd give each plot.").withStyle(ChatFormatting.AQUA));
+		game.broadcast(Component.literal("Time's up! Hold the stars you want to give each plot.").withStyle(ChatFormatting.AQUA));
 		visit();
 	}
 
@@ -217,7 +217,7 @@ final class Build extends Play {
 		shown = false;
 		next = game.clock + LOOK;
 		game.eachFighter((c, p) -> look(p));
-		game.title(Component.literal("Plot " + (visiting + 1) + " of " + sides.size()).withStyle(ChatFormatting.AQUA), Component.literal("Hold the stars you'd give it").withStyle(ChatFormatting.GRAY), 40);
+		game.title(Component.literal("Plot " + (visiting + 1) + " of " + sides.size()).withStyle(ChatFormatting.AQUA), Component.literal("Hold the stars you want to give").withStyle(ChatFormatting.GRAY), 40);
 		game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
 	}
 
@@ -256,7 +256,7 @@ final class Build extends Play {
 			if (p.position().distanceTo(middle) > 30) look(p);
 			if (shown) return;
 			if (c.side().equals(builder)) {
-				game.steady(p, Component.literal("This one is yours. The others are choosing their stars").withStyle(ChatFormatting.GRAY));
+				game.steady(p, Component.literal("This one is yours. The others are rating it").withStyle(ChatFormatting.GRAY));
 				return;
 			}
 			int slot = p.getInventory().getSelectedSlot() - 1;
