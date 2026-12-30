@@ -84,10 +84,11 @@ final class MapBuilder {
 			long seed = random.nextLong();
 			ownStarts = new ArrayList<>();
 			for (int i = 0; i < players; i++) {
-				int[] at = beds.bases.get(i % beds.teams).at(BedPlan.SPAWN);
-				ownStarts.add(center.offset(at[0], 0, at[1]));
+				int[] at = beds.at(i % beds.teams, BedPlan.Spot.SPAWN);
+				ownStarts.add(center.offset(at[0], at[1], at[2]));
 			}
 			drawing = CompletableFuture.supplyAsync(() -> {
+				if (beds.own != null) return OwnMaps.drawing(beds.own.ready(), players);
 				Sketch sketch = new Sketch(radius, players, beds.ring, seed);
 				BedMaps.draw(sketch, beds);
 				return inOrder(sketch);

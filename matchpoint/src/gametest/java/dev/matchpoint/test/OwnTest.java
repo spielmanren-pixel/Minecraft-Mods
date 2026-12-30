@@ -26,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 public class OwnTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (wanted("ownbeds")) beds(context);
 		if (!wanted("ownmaps")) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
@@ -150,6 +151,102 @@ public class OwnTest implements FabricClientGameTest {
 				check(Peek.owns().isEmpty(), "All gone");
 			});
 		}
+	}
+
+	/** Two islands with beds, one with everything marked and one with only the bed. */
+	private static void beds(ClientGameTestContext context) {
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			BlockPos middle = server.computeOnServer(s -> {
+				ServerPlayer me = host(s);
+				BlockPos at = me.blockPosition().above(40);
+				island(me.level(), at.offset(-22, 0, 0), 8, block("red_wool"));
+				island(me.level(), at.offset(22, 0, 0), 8, block("green_wool"));
+				island(me.level(), at, 5, Blocks.EMERALD_BLOCK);
+				island(me.level(), at.offset(0, 0, 15), 2, Blocks.DIAMOND_BLOCK);
+				island(me.level(), at.offset(0, 0, -15), 2, Blocks.DIAMOND_BLOCK);
+				bed(me.level(), at.offset(-17, 0, 0), net.minecraft.core.Direction.EAST, block("red_bed"));
+				bed(me.level(), at.offset(17, 0, 0), net.minecraft.core.Direction.WEST, block("green_bed"));
+				int[][] spots = {{-22, 0}, {-28, 0}, {-24, 5}, {-24, -5}, {-26, 3}};
+				net.minecraft.world.level.block.Block[] marks = {Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE, Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE, Blocks.LECTERN, Blocks.ENCHANTING_TABLE, Blocks.CHEST};
+				for (int i = 0; i < marks.length; i++) me.level().setBlockAndUpdate(at.offset(spots[i][0], 0, spots[i][1]), marks[i].defaultBlockState());
+				me.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+				return at;
+			});
+			context.waitTicks(10);
+			server.runOnServer(s -> {
+				ServerPlayer me = host(s);
+				Peek.chooseBeds(me);
+				check(Peek.saveMap(me, "Two Islands", 34) == null, "It's saved");
+				check(Peek.bedsOn("Two Islands") == 2, "It has two beds: " + Peek.bedsOn("Two Islands"));
+				check(Peek.chosenBedMap(me).equals("Two Islands"), "Bed Wars is on it next: " + Peek.chosenBedMap(me));
+				me.getInventory().clearContent();
+				Peek.mapMarks(me);
+				check(me.getInventory().hasAnyMatching(x -> x.is(Items.LECTERN) && x.getHoverName().getString().equals("Item shop")), "Whoever builds one gets the blocks for it");
+			});
+			context.setScreen(() -> new dev.matchpoint.client.MatchpointScreen(null));
+			context.waitTicks(5);
+			context.waitTicks(15);
+			context.takeScreenshot("own-beds-game");
+			click(context, "Map: Two Islands...");
+			context.waitTicks(15);
+			context.takeScreenshot("own-beds-list");
+			context.setScreen(() -> null);
+
+			Settings settings = new Settings();
+			settings.goal = Settings.Goal.BEDWARS;
+			settings.bedTheme = dev.matchpoint.BedPlan.Theme.OWN;
+			settings.bedMap = "Two Islands";
+			settings.countdown = 1;
+			settings.bots = 5;
+			settings.bedStart = Settings.BedStart.RICH;
+			settings.bedSpeed = Settings.BedSpeed.CRAZY;
+			action(server, "start", settings);
+			waitFor(server, Phase.FIGHT, 2400);
+			server.runOnServer(s -> {
+				BlockPos up = Peek.center();
+				ServerLevel level = Peek.arena();
+				check(Peek.bedTeams() == 2, "Two beds make two teams: " + Peek.bedTeams());
+				check(Peek.bedSpots(0).equals("FORGE -28 0 0, SPAWN -22 0 0, SHOP -24 0 5, UPGRADES -24 0 -5, CHEST -26 0 3"), "Everything is where it was marked: " + Peek.bedSpots(0));
+				check(level.getBlockState(up.offset(-24, 0, 5)).isAir() && level.getBlockState(up.offset(-28, 0, 0)).isAir(), "The marks themselves aren't there");
+				check(level.getBlockState(up.offset(17, 0, 0)).is(block("blue_bed")) && level.getBlockState(up.offset(22, -1, 6)).is(block("blue_wool")), "The second team is blue, and so is its island: " + level.getBlockState(up.offset(22, -1, 6)));
+				BlockPos forge = Peek.forgeAt(1), shop = Peek.shopAt(1);
+				for (BlockPos at : List.of(forge, shop)) check(at.getX() > up.getX() + 12 && !level.getBlockState(at.below()).isAir(), "What wasn't marked is on the island too: " + Peek.bedSpots(1));
+				check(Peek.generators("DIAMOND") == 2 && Peek.generators("EMERALD") == 1, "Diamonds and emeralds: " + Peek.generators("DIAMOND") + " and " + Peek.generators("EMERALD"));
+				check(level.getBlockState(up.offset(35, 2, 0)).is(Blocks.BARRIER), "It ends where the map ends");
+			});
+			context.waitTicks(20);
+			context.takeScreenshot("own-beds-round");
+			until(server, s -> Peek.farFromHome() > 16, 2400);
+			check(true, "Bots find their way across");
+			action(server, "stop", null);
+			action(server, "reset", null);
+			waitFor(server, Phase.IDLE, 2400);
+			server.runOnServer(s -> {
+				Peek.deleteMap(host(s), "Two Islands");
+				check(Peek.chosenBedMap(host(s)).isEmpty(), "Without the map it's back to the islands that come with the mod");
+			});
+		}
+	}
+
+	private static void island(ServerLevel level, BlockPos at, int wide, net.minecraft.world.level.block.Block top) {
+		for (int x = -wide; x <= wide; x++) for (int z = -wide; z <= wide; z++) if (x * x + z * z <= wide * wide + 1) {
+			boolean inside = x * x + z * z <= (top == Blocks.EMERALD_BLOCK || top == Blocks.DIAMOND_BLOCK ? 1 : wide * wide + 1);
+			level.setBlockAndUpdate(at.offset(x, -1, z), (inside ? top : Blocks.STONE).defaultBlockState());
+			level.setBlockAndUpdate(at.offset(x, -2, z), Blocks.STONE.defaultBlockState());
+		}
+	}
+
+	/** @param foot where its foot is, @param way where the head is from there */
+	private static void bed(ServerLevel level, BlockPos foot, net.minecraft.core.Direction way, net.minecraft.world.level.block.Block bed) {
+		var state = bed.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, way);
+		level.setBlock(foot, state, 2 | 16);
+		level.setBlock(foot.relative(way), state.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+	}
+
+	private static net.minecraft.world.level.block.Block block(String name) {
+		return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(name));
 	}
 
 	private static void openMaps(ClientGameTestContext context) {

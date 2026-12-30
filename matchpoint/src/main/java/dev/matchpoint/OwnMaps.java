@@ -49,6 +49,8 @@ public final class OwnMaps {
 		/** Goes up when it's saved again, so nobody keeps an old picture. */
 		int version = 1;
 		int size, low, high;
+		/** How many teams have a bed here, or -1 when nobody has counted yet. */
+		transient int beds = -1;
 		/** In the order they're placed. */
 		long[] keys = {};
 		BlockState[] blocks = {};
@@ -65,7 +67,7 @@ public final class OwnMaps {
 	/** What a menu shows of one. */
 	public static final class Shown {
 		public String name = "", by = "";
-		public int size, starts, version;
+		public int size, starts, beds, version;
 		/** Whether whoever sees this may change it or throw it away. */
 		public boolean mine;
 	}
@@ -77,6 +79,11 @@ public final class OwnMaps {
 
 	OwnMaps(Path config) {
 		folder = config.resolve("matchpoint").resolve("maps");
+	}
+
+	/** The ones that Bed Wars can be played on. */
+	List<Own> withBeds() {
+		return all().stream().filter(m -> BedOwn.beds(m) > 1).toList();
 	}
 
 	/** What to do when something changed. */
@@ -121,6 +128,7 @@ public final class OwnMaps {
 			s.by = m.byName;
 			s.size = m.size;
 			s.starts = m.starts.length;
+			s.beds = BedOwn.beds(m);
 			s.version = m.version;
 			s.mine = owner || m.by.equals(p.getUUID());
 			return s;
@@ -515,7 +523,7 @@ public final class OwnMaps {
 		return !blocks(state) && state.getFluidState().isEmpty();
 	}
 
-	private static boolean blocks(BlockState state) {
+	static boolean blocks(BlockState state) {
 		return !state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
 	}
 

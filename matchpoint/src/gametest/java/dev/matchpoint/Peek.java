@@ -36,7 +36,7 @@ public final class Peek {
 	/** Blocks on the Bed Wars islands that don't exist, for every look and number of teams. */
 	public static java.util.Set<String> bedMapProblems() {
 		java.util.Set<String> wrong = new java.util.TreeSet<>();
-		for (BedPlan.Theme theme : BedPlan.Theme.values()) if (theme != BedPlan.Theme.RANDOM) for (int teams : new int[] {2, 3, 5, 10}) {
+		for (BedPlan.Theme theme : BedPlan.BUILT) for (int teams : new int[] {2, 3, 5, 10}) {
 			BedPlan plan = new BedPlan(teams, theme, 1, teams == 3);
 			Sketch sketch = new Sketch(plan.radius(), teams, plan.ring, 77L * teams + theme.ordinal());
 			BedMaps.draw(sketch, plan);
@@ -117,15 +117,45 @@ public final class Peek {
 	}
 
 	public static net.minecraft.core.BlockPos bedAt(int team) {
-		return beds().block(beds().teams.get(team), BedPlan.FOOT);
+		return beds().block(beds().teams.get(team), BedPlan.Spot.FOOT);
 	}
 
 	public static net.minecraft.core.BlockPos forgeAt(int team) {
-		return beds().block(beds().teams.get(team), BedPlan.FORGE);
+		return beds().block(beds().teams.get(team), BedPlan.Spot.FORGE);
 	}
 
 	public static net.minecraft.core.BlockPos shopAt(int team) {
-		return beds().block(beds().teams.get(team), BedPlan.SHOP);
+		return beds().block(beds().teams.get(team), BedPlan.Spot.SHOP);
+	}
+
+	/** Where everything of a team is, counted from the middle of the map. */
+	public static String bedSpots(int team) {
+		return java.util.stream.Stream.of(BedPlan.Spot.FORGE, BedPlan.Spot.SPAWN, BedPlan.Spot.SHOP, BedPlan.Spot.UPGRADES, BedPlan.Spot.CHEST).map(s -> {
+			int[] at = beds().plan.at(team, s);
+			return s + " " + at[0] + " " + at[1] + " " + at[2];
+		}).collect(java.util.stream.Collectors.joining(", "));
+	}
+
+	/** How far away from their own bed the bot that's furthest is. */
+	public static double farFromHome() {
+		BedWars war = beds();
+		return war.game.fighters().stream().filter(c -> war.game.player(c) != null && Bots.is(war.game.player(c))).mapToDouble(c -> war.game.player(c).position().distanceTo(war.spot(war.team(c), BedPlan.Spot.HEAD))).max().orElse(0);
+	}
+
+	public static int bedsOn(String map) {
+		return BedOwn.beds(Matchpoint.game().ownMaps.find(map));
+	}
+
+	public static String chosenBedMap(ServerPlayer p) {
+		return Matchpoint.game().menus.settingsOf(p).bedMap;
+	}
+
+	public static void chooseBeds(ServerPlayer p) {
+		Matchpoint.game().menus.change(p, s -> s.goal = Settings.Goal.BEDWARS);
+	}
+
+	public static void mapMarks(ServerPlayer p) {
+		Matchpoint.game().menus.map(p, "marks", "", "", 0);
 	}
 
 	public static int generators(String coin) {
@@ -166,7 +196,7 @@ public final class Peek {
 		var level = Matchpoint.game().arenaLevel();
 		for (long at : beds().ours) {
 			var pos = net.minecraft.core.BlockPos.of(at);
-			if (level.getBlockState(pos).isAir() && beds().teams.stream().noneMatch(t -> pos.equals(beds().block(t, BedPlan.FOOT)) || pos.equals(beds().block(t, BedPlan.HEAD)))) gone.add(pos.toShortString());
+			if (level.getBlockState(pos).isAir() && beds().teams.stream().noneMatch(t -> pos.equals(beds().block(t, BedPlan.Spot.FOOT)) || pos.equals(beds().block(t, BedPlan.Spot.HEAD)))) gone.add(pos.toShortString());
 		}
 		return gone;
 	}
@@ -197,7 +227,7 @@ public final class Peek {
 	}
 
 	public static net.minecraft.core.BlockPos enderAt(int team) {
-		return beds().block(beds().teams.get(team), BedPlan.ENDER);
+		return beds().block(beds().teams.get(team), BedPlan.Spot.ENDER);
 	}
 
 	public static String bedStats(String name) {
@@ -1255,7 +1285,7 @@ public final class Peek {
 	/** What the bots on someone's team do: how far each of them is from their own bed. */
 	public static List<Double> botsFromBed(ServerPlayer p) {
 		BedWars war = beds();
-		return war.game.fighters().stream().filter(c -> c.team == war.team(p).index).map(war.game::player).filter(b -> b != null && Bots.is(b)).mapToDouble(b -> b.position().distanceTo(war.spot(war.team(p), BedPlan.HEAD))).boxed().toList();
+		return war.game.fighters().stream().filter(c -> c.team == war.team(p).index).map(war.game::player).filter(b -> b != null && Bots.is(b)).mapToDouble(b -> b.position().distanceTo(war.spot(war.team(p), BedPlan.Spot.HEAD))).boxed().toList();
 	}
 
 	/** Which team their compass looks for, or -1. */

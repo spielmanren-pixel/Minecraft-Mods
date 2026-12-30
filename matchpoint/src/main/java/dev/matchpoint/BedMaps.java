@@ -37,7 +37,7 @@ final class BedMaps extends Craft {
 		BedMaps m = new BedMaps(s, plan);
 		s.bottom = -26;
 		for (int team = 0; team < plan.teams; team++) m.base(plan.bases.get(team), COLORS[team]);
-		for (int i = 0; i < plan.diamonds.size(); i++) m.diamond(plan.diamonds.get(i)[0], plan.diamonds.get(i)[1], i);
+		for (int i = 0; i < plan.diamonds.size(); i++) m.diamond(plan.diamonds.get(i)[0], plan.diamonds.get(i)[2], i);
 		m.middle();
 		if (plan.bridges) m.bridges();
 		m.plants();
@@ -173,8 +173,8 @@ final class BedMaps extends Craft {
 		square(p, color);
 		forge(p, color);
 		for (int side : new int[] {-1, 1}) stall(p, side, color);
-		p.set(BedPlan.CHEST[0], 0, BedPlan.CHEST[1], "chest[facing=south]");
-		p.set(BedPlan.ENDER[0], 0, BedPlan.ENDER[1], "ender_chest[facing=south]");
+		p.set(BedPlan.Spot.CHEST.x, 0, BedPlan.Spot.CHEST.z, "chest[facing=south]");
+		p.set(BedPlan.Spot.ENDER.x, 0, BedPlan.Spot.ENDER.z, "ender_chest[facing=south]");
 		gate(p, color);
 		for (int side : new int[] {-1, 1}) dressed(p, side, color);
 		// Nothing hangs over the bed: that's where people build.
@@ -194,8 +194,8 @@ final class BedMaps extends Craft {
 			boolean inner = Math.abs(px) <= 1 && pz >= 3 && pz <= 6;
 			p.set(px, -1, pz, off > 0 ? path(x, z) : off == 0 ? Math.abs(px) == 3 && (pz == 1 || pz == 8) ? kit.trim : color + "_concrete" : inner ? kit.trim : (px + pz & 1) == 0 ? color + "_terracotta" : path(x, z));
 		}
-		p.set(0, 0, BedPlan.FOOT[1], color + "_bed[facing=south,part=foot]");
-		p.set(0, 0, BedPlan.HEAD[1], color + "_bed[facing=south,part=head]");
+		p.set(0, 0, BedPlan.Spot.FOOT.z, color + "_bed[facing=south,part=foot]");
+		p.set(0, 0, BedPlan.Spot.HEAD.z, color + "_bed[facing=south,part=head]");
 	}
 
 	// The forge
@@ -1015,16 +1015,16 @@ final class BedMaps extends Craft {
 			}
 		}
 		for (int[] at : plan.emeralds) {
-			for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y < 5; y++) s.clear(at[0] + x, y, at[1] + z);
-			s.around(at[0], at[1], -1, 2.9, (x, z, d) -> {
+			for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y < 5; y++) s.clear(at[0] + x, y, at[2] + z);
+			s.around(at[0], at[2], -1, 2.9, (x, z, d) -> {
 				s.set(x, -1, z, d == 0 ? "emerald_block" : d < 1.5 ? "lime_terracotta" : d < 2.3 ? kit.trim : path(x, z));
 				s.floor(x, z, 0);
 			});
 			for (int x : new int[] {-2, 2}) for (int z : new int[] {-2, 2}) {
-				s.set(at[0] + x, -1, at[1] + z, kit.trim);
-				s.set(at[0] + x, 0, at[1] + z, lamp(false));
+				s.set(at[0] + x, -1, at[2] + z, kit.trim);
+				s.set(at[0] + x, 0, at[2] + z, lamp(false));
 			}
-			s.light(at[0], 4, at[1], 14);
+			s.light(at[0], 4, at[2], 14);
 		}
 	}
 
@@ -1058,7 +1058,7 @@ final class BedMaps extends Craft {
 			int z = (int) plan.middle - 1;
 			if (!s.solid(p.atX(-3, z), -1, p.atZ(-3, z)) || !s.solid(p.atX(3, z), -1, p.atZ(3, z))) z--;
 			boolean room = true;
-			for (int[] e : plan.emeralds) if (Math.hypot(e[0] - p.atX(0, z), e[1] - p.atZ(0, z)) < 5) room = false;
+			for (int[] e : plan.emeralds) if (Math.hypot(e[0] - p.atX(0, z), e[2] - p.atZ(0, z)) < 5) room = false;
 			if (!room) continue;
 			for (int side : new int[] {-3, 3}) {
 				for (int k = 1; k <= 2; k++) p.add(side, -k, z, "stone");
@@ -1147,7 +1147,7 @@ final class BedMaps extends Craft {
 	/** Room for something here: on land, away from the emeralds, the roads and whatever already stands. */
 	private boolean clear(int x, int z) {
 		if (!s.solid(x, -1, z) || !s.empty(x, 0, z)) return false;
-		for (int[] e : plan.emeralds) if (Math.hypot(e[0] - x, e[1] - z) < 4.4) return false;
+		for (int[] e : plan.emeralds) if (Math.hypot(e[0] - x, e[2] - z) < 4.4) return false;
 		for (Base b : plan.bases) if (x * b.x() + z * b.z() > 0 && fromLine(x, z, 0, 0, b.x(), b.z()) < 3) return false;
 		return s.free(x, z, 2);
 	}
@@ -1488,7 +1488,7 @@ final class BedMaps extends Craft {
 			default -> "oak";
 		};
 		for (Base b : plan.bases) {
-			int[] from = b.at(new int[] {0, BedPlan.FRONT - 1});
+			int[] from = b.at(0, BedPlan.FRONT - 1);
 			double far = Math.hypot(from[0], from[1]), stop = plan.middle - 1;
 			hangingBridge(from[0], 0, from[1], from[0] / far * stop, 0, from[1] / far * stop, 1, 1, wood, false);
 		}
@@ -1560,7 +1560,7 @@ final class BedMaps extends Craft {
 		String fluid = is(BedPlan.Theme.EMBER) ? "lava" : "water";
 		if (is(BedPlan.Theme.FROST) || is(BedPlan.Theme.CANDY)) fluid = is(BedPlan.Theme.FROST) ? "packed_ice" : "brown_concrete";
 		for (Base b : plan.bases) for (int side : new int[] {-1, 1}) {
-			int[] at = b.at(new int[] {side * 7, 1}), out = b.at(new int[] {side * 8, 1});
+			int[] at = b.at(side * 7, 1), out = b.at(side * 8, 1);
 			fall(at, out[0] - at[0], out[1] - at[1], fluid);
 		}
 		for (int i = 0; i < 4; i++) {

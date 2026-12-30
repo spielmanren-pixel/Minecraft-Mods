@@ -576,12 +576,17 @@ public class Menus {
 				if (game.phase().running() || game.journal().isActive()) return "There's a game on. Save your map after it.";
 				String called = OwnMaps.clean(name).isEmpty() ? maps.suggest() : OwnMaps.clean(name), problem = maps.save(player, size, called);
 				if (problem != null) return problem;
-				change(player, s -> s.place(Place.of(maps.find(called))));
+				change(player, s -> use(s, maps.find(called)));
 				Mark.tell(player, Component.literal("Saved " + called + ". ").withStyle(ChatFormatting.GREEN).append(mayStart(player) ? owner ? run("[Play on it]", "/mp go") : button("[Play on it]", "start", null) : Component.empty()));
 				return null;
 			}
 			case "back" -> {
 				if (owner) maps.bringBack();
+				return null;
+			}
+			case "marks" -> {
+				if (!player.isCreative()) return "Go into creative mode first.";
+				BedOwn.marks().forEach(item -> Game.hand(player, item));
 				return null;
 			}
 			default -> {
@@ -590,20 +595,30 @@ public class Menus {
 		OwnMaps.Own map = maps.find(name);
 		if (map == null) return "That map was deleted.";
 		if (what.equals("use")) {
-			change(player, s -> s.place(Place.of(map)));
+			change(player, s -> use(s, map));
 			return null;
 		}
 		if (!owner && !map.by.equals(player.getUUID())) return "Only the owner or whoever built it can change it.";
-		boolean chosen = settingsOf(player).ownMap.equals(map.name);
+		boolean chosen = settingsOf(player).ownMap.equals(map.name), beds = settingsOf(player).bedMap.equals(map.name);
 		if (what.equals("rename")) {
 			String problem = maps.rename(map, to);
 			if (problem != null) return problem;
 			if (chosen) change(player, s -> s.place(Place.of(map)));
+			if (beds) change(player, s -> s.bedMap = map.name);
 		} else if (what.equals("delete")) {
 			maps.delete(map);
 			if (chosen) change(player, s -> s.place(Place.of(ArenaMap.RANDOM)));
+			if (beds) change(player, s -> s.bedTheme = BedPlan.Theme.RANDOM);
 		}
 		return null;
+	}
+
+	/** Bed Wars has a map of its own, as long as there are beds on it. */
+	private static void use(Settings s, OwnMaps.Own map) {
+		if (s.goal == Settings.Goal.BEDWARS && BedOwn.beds(map) > 1) {
+			s.bedTheme = BedPlan.Theme.OWN;
+			s.bedMap = map.name;
+		} else s.place(Place.of(map));
 	}
 
 	/** Without the mod: what a new map is called and how big it is. */

@@ -30,7 +30,7 @@ final class Scenery {
 	private static String name(Object what) {
 		if (what == ArenaMap.BED_ISLANDS) return "bed_blossom";
 		if (what instanceof ArenaMap map) return ArenaMap.BUILT.contains(map) || map == ArenaMap.MY_WORLD || map.special() && map != ArenaMap.LOBBY ? map.name().toLowerCase(Locale.ROOT) : null;
-		return what instanceof BedPlan.Theme theme && theme != BedPlan.Theme.RANDOM ? "bed_" + theme.name().toLowerCase(Locale.ROOT) : null;
+		return what instanceof BedPlan.Theme theme && BedPlan.BUILT.contains(theme) ? "bed_" + theme.name().toLowerCase(Locale.ROOT) : null;
 	}
 
 	/** Whether this isn't one place, but any of them. */
@@ -53,7 +53,7 @@ final class Scenery {
 
 	/** Which one belongs to these settings. When it's a surprise, a different one every few seconds. */
 	static Object next(Settings s) {
-		if (s.goal == Settings.Goal.BEDWARS) return has(s.bedTheme) ? s.bedTheme : some(java.util.Arrays.stream(BedPlan.Theme.values()).filter(t -> t != BedPlan.Theme.RANDOM).toList());
+		if (s.goal == Settings.Goal.BEDWARS) return s.bedTheme == BedPlan.Theme.OWN && has(new Place(ArenaMap.OWN, s.bedMap)) ? new Place(ArenaMap.OWN, s.bedMap) : BedPlan.BUILT.contains(s.bedTheme) ? s.bedTheme : some(BedPlan.BUILT);
 		Object own = s.goal.arena != null ? s.goal.arena : s.place();
 		return has(own) ? own : some(ArenaMap.BUILT);
 	}

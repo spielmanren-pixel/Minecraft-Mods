@@ -466,6 +466,22 @@ final class Hub {
 				}
 				if (may(p)) page.put(49, Chest.picture("crafting_table", Chest.text("Save a new map", ChatFormatting.GREEN), List.of()), () -> menus.newMap(p, OwnMaps.USUAL));
 			}
+			if (choice.values.contains(BedPlan.Theme.RANDOM)) {
+				List<OwnMaps.Own> mine = game.ownMaps.withBeds();
+				for (int i = 0; i < 18 && i < mine.size(); i++) {
+					OwnMaps.Own map = mine.get(i);
+					page.put(27 + i, tabbed(Chest.picture("filled_map", Chest.text(map.name, settings(p).bedMap.equals(map.name) ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.hint("By " + map.byName))), settings(p).bedMap.equals(map.name)), () -> {
+						menus.map(p, "use", map.name, "", 0);
+						next(p, 2);
+						back(p);
+					});
+				}
+				if (may(p)) page.put(49, Chest.picture("crafting_table", Chest.text("Save a new map", ChatFormatting.GREEN), List.of()), () -> menus.newMap(p, OwnMaps.USUAL));
+				if (may(p) && p.isCreative()) page.put(51, Chest.picture("red_bed", Chest.text("Bed Wars blocks", ChatFormatting.AQUA), List.of()), () -> {
+					p.closeContainer();
+					menus.map(p, "marks", "", "", 0);
+				});
+			}
 			if (choice.values.contains(ArenaMap.VOTE)) page.put(53, Chest.picture("spyglass", Chest.text("Right-click a map to keep it out of votes", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
 			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> back(p));
 		});

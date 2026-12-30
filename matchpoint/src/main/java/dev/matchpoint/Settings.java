@@ -1346,6 +1346,8 @@ public class Settings {
 	public Pvp combat = Pvp.FITS;
 	public BedLineup bedLineup = BedLineup.FITS;
 	public BedPlan.Theme bedTheme = BedPlan.Theme.RANDOM;
+	/** The map somebody built that Bed Wars is on, when that's what was chosen. */
+	public String bedMap = "";
 	public BedSpeed bedSpeed = BedSpeed.NORMAL;
 	public BedPace bedPace = BedPace.NORMAL;
 	public BedDistance bedDistance = BedDistance.NORMAL;
@@ -1483,7 +1485,7 @@ public class Settings {
 
 	/** What the map is called. */
 	public String mapLabel() {
-		return map == ArenaMap.OWN ? ownMap : map.label;
+		return map == ArenaMap.OWN ? ownMap : map == ArenaMap.BED_ISLANDS && !bedMap.isEmpty() ? bedMap : map.label;
 	}
 
 	/** The maps that can come up by themselves. When every single one was left out, they're all back. */
@@ -1505,6 +1507,8 @@ public class Settings {
 		ownOut.removeIf(Objects::isNull);
 		ownMap = map == ArenaMap.OWN ? OwnMaps.clean(ownMap) : "";
 		if (map == ArenaMap.OWN && ownMap.isEmpty()) map = ArenaMap.MY_WORLD;
+		bedMap = bedTheme == BedPlan.Theme.OWN ? OwnMaps.clean(bedMap) : "";
+		if (bedTheme == BedPlan.Theme.OWN && bedMap.isEmpty()) bedTheme = BedPlan.Theme.RANDOM;
 		twistPower.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getKey().power == null);
 		twistPower.replaceAll((twist, power) -> Math.clamp(power, twist.power.min(), twist.power.max()));
 		items.removeIf(Objects::isNull);

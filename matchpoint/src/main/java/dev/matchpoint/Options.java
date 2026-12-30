@@ -305,7 +305,7 @@ public final class Options {
 		@Override
 		public String value(Settings s) {
 			T now = get(s);
-			return now == ArenaMap.OWN ? s.ownMap : name(now);
+			return now == ArenaMap.OWN ? s.ownMap : now == BedPlan.Theme.OWN ? s.bedMap : name(now);
 		}
 	}
 
@@ -493,7 +493,7 @@ public final class Options {
 			choice("goal", "Goal", Goal.values()).grouped(g -> g.kind.label).wide(),
 			number("lives", "Lives", Unit.PLAIN, null, 1, 20, 1).then(100, 5).help("After this many deaths, you're out.").when(Settings::usesLives),
 			choice("bedLineup", "Line-up", Settings.BedLineup.values()).wide().when(Options::beds),
-			choice("bedTheme", "Islands", BedPlan.Theme.values()).list().when(Options::beds),
+			choice("bedTheme", "Map", BedPlan.THEMES.toArray(BedPlan.Theme[]::new)).list().when(Options::beds),
 			choice("bedSpeed", "Resource speed", Settings.BedSpeed.values()).when(Options::beds),
 			choice("bedPace", "Game speed", Settings.BedPace.values()).when(Options::beds),
 			choice("bedDistance", "Island distance", Settings.BedDistance.values()).when(Options::beds),

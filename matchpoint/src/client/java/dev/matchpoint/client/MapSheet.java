@@ -48,7 +48,7 @@ final class MapSheet extends Sheet {
 
 	@Override
 	int highest() {
-		return 38 + 32 + Cell.HEIGHT + 6 + (map != null ? 24 : 0) + BAR;
+		return 38 + 32 + Cell.HEIGHT + 6 + 24 + BAR;
 	}
 
 	/** While someone chooses the size, they see its edge around them, so nothing is in front of it. */
@@ -72,6 +72,10 @@ final class MapSheet extends Sheet {
 				size = v;
 				edge();
 			}, null)).setPosition(left, top);
+			addRenderableWidget(Flat.builder("Bed Wars blocks", b -> {
+				MatchpointClient.map("marks", "", "", 0);
+				minecraft.gui.setScreen(null);
+			}).bounds(left, top + Cell.HEIGHT + 5, room, 22).icon("red_bed").tip("Beds, generators, shops and more").build());
 			bar("Save", 0, half, "Gold pressure plates are where people start", b -> save()).tone(Look.GOOD);
 			bar("Cancel", 1, half, null, b -> onClose());
 			setInitialFocus(box);

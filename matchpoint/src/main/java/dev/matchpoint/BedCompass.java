@@ -47,7 +47,7 @@ final class BedCompass {
 	static ItemStack make(ServerPlayer p, Team home, BedWars war) {
 		ItemStack stack = new ItemStack(Items.COMPASS);
 		stack.set(DataComponents.ITEM_NAME, Component.literal("Compass").withStyle(ChatFormatting.GREEN).append(Component.literal(" (right-click)").withStyle(ChatFormatting.GRAY)));
-		stack.set(DataComponents.LODESTONE_TRACKER, to(p, war.block(home, BedPlan.HEAD)));
+		stack.set(DataComponents.LODESTONE_TRACKER, to(p, war.block(home, BedPlan.Spot.HEAD)));
 		stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
 		return Goals.mark(stack, "bedkit");
 	}
@@ -162,7 +162,7 @@ final class BedCompass {
 			if (near == null) {
 				if (war.teams.get(tracks).gone) {
 					war.kit(p).tracks = -1;
-					point(p, war.block(war.team(p), BedPlan.HEAD));
+					point(p, war.block(war.team(p), BedPlan.Spot.HEAD));
 				}
 				return;
 			}

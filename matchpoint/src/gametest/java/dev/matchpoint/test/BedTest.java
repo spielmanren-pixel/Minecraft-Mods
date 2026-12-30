@@ -412,7 +412,7 @@ public class BedTest implements FabricClientGameTest {
 			by.setYRot(180);
 			by.setXRot(0);
 			by.setYHeadRot(180);
-			ball.hurtServer(p.level(), p.damageSources().playerAttack(by), 1);
+			by.attack(ball);
 			check(ball.getDeltaMovement().z < -1, "and back again: " + ball.getDeltaMovement());
 			ball.discard();
 			Peek.bedMega(Vec3.atCenterOf(bed.above(8)));
@@ -493,7 +493,7 @@ public class BedTest implements FabricClientGameTest {
 	private static void looks(ClientGameTestContext context, TestServerContext server) {
 		Settings.BedLineup[] lineups = {Settings.BedLineup.S10, Settings.BedLineup.S3, Settings.BedLineup.D5, Settings.BedLineup.P2, Settings.BedLineup.S8, Settings.BedLineup.T3};
 		int i = 0;
-		for (BedPlan.Theme theme : BedPlan.Theme.values()) {
+		for (BedPlan.Theme theme : BedPlan.THEMES) {
 			if (theme == BedPlan.Theme.RANDOM || theme == BedPlan.Theme.FROST) continue;
 			Settings settings = beds();
 			settings.bedTheme = theme;

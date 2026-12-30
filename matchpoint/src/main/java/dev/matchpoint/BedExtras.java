@@ -220,9 +220,9 @@ final class BedExtras {
 			case SNOWMAN -> war.helper(c, EntityTypes.SNOW_GOLEM, ahead, 60, "Snowman");
 			case TELEPORTER -> {
 				if (p.getY() < war.game.center.getY() - 6) return no(p, "You can't use this in the void!");
-				List<BlockPos> spots = new ArrayList<>(war.plan.diamonds.stream().map(d -> war.game.center.offset(d[0], 0, d[1])).toList());
+				List<BlockPos> spots = new ArrayList<>(war.plan.diamonds.stream().map(war::at).toList());
 				Vec3 to = switch (war.game.random().nextInt(3)) {
-					case 0 -> war.spot(war.team(c), BedPlan.SPAWN);
+					case 0 -> war.spot(war.team(c), BedPlan.Spot.SPAWN);
 					case 1 -> Vec3.atBottomCenterOf(war.game.middle(level));
 					default -> Vec3.atBottomCenterOf(spots.get(war.game.random().nextInt(spots.size())));
 				};
@@ -245,7 +245,7 @@ final class BedExtras {
 				war.tellTeam(t, Component.literal(c.name).withStyle(t.color()).append(Component.literal(" used Miracle of the Stars! Your team goes home in 5 seconds.").withStyle(ChatFormatting.YELLOW)));
 				in(100, () -> war.game.eachFighter((o, q) -> {
 					if (o.team != t.index || !q.isAlive() || q.getY() < war.game.center.getY() - 6) return;
-					Vec3 home = war.spot(t, BedPlan.SPAWN);
+					Vec3 home = war.spot(t, BedPlan.Spot.SPAWN);
 					war.game.moveTo(q, home, q.getYRot());
 					q.resetFallDistance();
 					war.noise(home, "entity.enderman.teleport", 1, 1.2f);

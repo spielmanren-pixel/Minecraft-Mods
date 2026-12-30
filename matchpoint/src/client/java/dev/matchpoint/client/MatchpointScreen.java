@@ -9,6 +9,7 @@ import dev.matchpoint.Loadout;
 import dev.matchpoint.Options;
 import dev.matchpoint.Mode;
 import dev.matchpoint.Phase;
+import dev.matchpoint.Place;
 import dev.matchpoint.Presets;
 import dev.matchpoint.Settings;
 import dev.matchpoint.State;
@@ -86,7 +87,7 @@ public class MatchpointScreen extends Stage {
 	/** For the bots, on the card on the right. */
 	private Flat more, fewer;
 	/** How many of someone's own settings show before More. */
-	private static final int OWN = 6;
+	private static final int OWN = 4;
 	/** Whether someone clicked More on this page. */
 	private static boolean everything;
 	private Poster poster;
@@ -708,10 +709,6 @@ public class MatchpointScreen extends Stage {
 	private List<Cell> taste() {
 		Taste taste = Taste.get();
 		List<Cell> own = new ArrayList<>(List.of(
-			new Cell.Switch("Matchpoint's own display", "painting", column, taste.display, true, on -> {
-				taste.display = on;
-				taste.keep();
-			}).tip("Off: Minecraft's own score and titles"),
 			new Cell.Cycle<>("Menu size", "spyglass", column, List.of(-1, 0, 1), taste.size, 0, size -> size < 0 ? "Smaller" : size > 0 ? "Bigger" : "Normal", size -> null, size -> {
 				taste.size = size;
 				taste.keep();
@@ -722,10 +719,6 @@ public class MatchpointScreen extends Stage {
 				taste.keep();
 				pref("MOTION", on ? "On" : "Off");
 			}),
-			new Cell.Switch("Click sounds", "note_block", column, taste.clicks, true, on -> {
-				taste.clicks = on;
-				taste.keep();
-			}),
 			new Cell.Pick("Score and timer", "filled_map", column, taste.moved() ? "Moved" : "Normal", taste.moved(), () -> minecraft.gui.setScreen(new MoveScreen(this)), () -> {
 				taste.scoreX = taste.scoreY = taste.barX = taste.barY = -1;
 				taste.keep();
@@ -734,7 +727,15 @@ public class MatchpointScreen extends Stage {
 			new Cell.Pick("Hotbar", "chest", column, "Pick your slots", false, () -> {
 				minecraft.gui.setScreen(null);
 				minecraft.player.connection.sendCommand("mp hotbar");
-			}, null)));
+			}, null),
+			new Cell.Switch("Matchpoint's own display", "painting", column, taste.display, true, on -> {
+				taste.display = on;
+				taste.keep();
+			}).tip("Off: Minecraft's own score and titles"),
+			new Cell.Switch("Click sounds", "note_block", column, taste.clicks, true, on -> {
+				taste.clicks = on;
+				taste.keep();
+			})));
 		for (dev.matchpoint.Prefs.Pref pref : dev.matchpoint.Prefs.Pref.values()) {
 			String now = MatchpointClient.state.prefs.getOrDefault(pref.name(), pref.choices.getFirst()), icon = Icons.pref(pref);
 			if (pref == dev.matchpoint.Prefs.Pref.MOTION) continue;
@@ -790,7 +791,20 @@ public class MatchpointScreen extends Stage {
 			changed();
 			refresh();
 		}).tip(Hints.value(map));
+		if (now instanceof dev.matchpoint.BedPlan.Theme) return bedMap(label, icon, width);
 		return choice.list ? pick(label, icon, choice.values, now, normal, choice::name, choice::about, about, onChange, width, choice.group) : cycle(label, icon, choice.values, now, normal, choice::name, about, onChange, width);
+	}
+
+	/** Bed Wars islands: the ones that come with the mod, and whatever people built with beds on it. */
+	private AbstractWidget bedMap(String label, String icon, int width) {
+		List<Object> all = new ArrayList<>(MatchpointClient.maps.stream().filter(m -> m.beds > 1).map(m -> new Place(dev.matchpoint.ArenaMap.OWN, m.name)).toList());
+		all.addAll(dev.matchpoint.BedPlan.THEMES);
+		dev.matchpoint.BedPlan.Theme now = s().bedTheme;
+		Object value = now == dev.matchpoint.BedPlan.Theme.OWN ? new Place(dev.matchpoint.ArenaMap.OWN, s().bedMap) : now;
+		return pick(label, icon, all, value, dev.matchpoint.BedPlan.Theme.RANDOM, v -> v instanceof Place p ? p.label() : ((dev.matchpoint.BedPlan.Theme) v).label(), v -> "", v -> null, v -> {
+			s().bedTheme = v instanceof dev.matchpoint.BedPlan.Theme theme ? theme : dev.matchpoint.BedPlan.Theme.OWN;
+			s().bedMap = v instanceof Place p ? p.own() : "";
+		}, width, null);
 	}
 
 	/** Every setting on this page as it starts. Specials like who plays stay as they are. */

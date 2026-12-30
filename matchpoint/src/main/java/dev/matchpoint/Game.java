@@ -668,6 +668,13 @@ public class Game {
 			by.sendSystemMessage(Component.literal("Matchpoint: the map " + chosen.ownMap + " isn't on this computer. Pick another one.").withStyle(ChatFormatting.RED));
 			return;
 		}
+		if (chosen.goal == Settings.Goal.BEDWARS && chosen.bedTheme == BedPlan.Theme.OWN) {
+			OwnMaps.Own map = ownMaps.find(chosen.bedMap);
+			if (map == null || BedOwn.beds(map) < 2) {
+				by.sendSystemMessage(Component.literal(map == null ? "Matchpoint: the map " + chosen.bedMap + " isn't on this computer. Pick another one." : "Matchpoint: " + map.name + " needs two beds in different colors.").withStyle(ChatFormatting.RED));
+				return;
+			}
+		}
 		// The bots come before anyone is counted.
 		bots.fill(chosen);
 		if (playing == 1 && !toldAlone && Mode.of(chosen.goal).least() > 1) by.sendSystemMessage(Component.literal("You're the only one here. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[Add 5 bots]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp bots 5")))).append(Component.literal(" to the next game?").withStyle(ChatFormatting.GRAY)));
@@ -945,6 +952,10 @@ public class Game {
 			if (settings.roundSummary == Settings.Summary.OPEN) settings.roundSummary = Settings.Summary.CHAT;
 		}
 		move(settings.place());
+		if (play instanceof BedWars war && war.plan.own != null) {
+			own = war.plan.own.map;
+			deathDepth = own.depth();
+		}
 		// Someone deleted it in the middle of a match, so it goes on somewhere else.
 		if (settings.map == ArenaMap.OWN && own == null) settings.place(Place.of(ArenaMap.RANDOM));
 	}
