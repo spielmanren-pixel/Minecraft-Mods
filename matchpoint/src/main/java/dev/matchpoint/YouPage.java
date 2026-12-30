@@ -169,7 +169,7 @@ final class YouPage {
 			if (running || game.phase() == Phase.ENDED || game.isBetweenRounds()) {
 				List<Component> scores = new ArrayList<>();
 				game.byScore().limit(10).forEach(c -> scores.add(Component.literal(c.name + "  ").withStyle(c.id.equals(p.getUUID()) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal(c.kills + (c.kills == 1 ? " kill" : " kills") + (c.lives <= 0 && running ? ", out" : "")).withStyle(ChatFormatting.GRAY))));
-				all.add("iron_sword", Chest.text(running ? "This round so far" : "The last round", ChatFormatting.AQUA), more(scores), running ? (Chest.Click) null : does(p, "summary"));
+				all.add("iron_sword", Chest.text(running ? "This round so far" : "The last round", ChatFormatting.AQUA), more(scores), running ? null : does(p, "summary"));
 			}
 			if (running && !game.twistsThisRound().isEmpty()) all.add("nether_star", Chest.text("This round's twists", ChatFormatting.AQUA), more(Chest.wrap(game.twistsThisRound(), ChatFormatting.LIGHT_PURPLE)), does(p, "twists"));
 			all.add("filled_map", Chest.text("This game", ChatFormatting.AQUA), more(Chest.wrap((running ? game.settings : menus.startSettings()).summary(), ChatFormatting.GRAY)), does(p, "how"));

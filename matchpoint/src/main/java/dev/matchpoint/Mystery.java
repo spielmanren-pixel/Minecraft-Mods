@@ -62,7 +62,6 @@ final class Mystery extends Play {
 		s.killFeed = true;
 		s.dropLoot = false;
 		s.glowDrops = false;
-		s.lightning = false;
 		s.bounty = false;
 		s.graceSeconds = 0;
 		s.supplyMinutes = 0;
