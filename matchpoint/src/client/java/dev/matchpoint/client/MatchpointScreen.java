@@ -598,11 +598,7 @@ public class MatchpointScreen extends Stage {
 		List<AbstractWidget> all = new ArrayList<>();
 		String of = "";
 		for (dev.matchpoint.Deed deed : state.deeds) {
-			if (!deed.of.equals(of)) rows.label(switch (deed.of) {
-				case "map" -> "Vote for a map";
-				case "loadout" -> "Pick a loadout";
-				default -> "Bet on the winner";
-			});
+			if (!deed.of.equals(of)) rows.label(deed.of.equals("map") ? "Vote for a map" : "Pick a loadout");
 			of = deed.of;
 			Act act = new Act(column, deed);
 			all.add(act);

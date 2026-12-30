@@ -512,12 +512,16 @@ public final class OwnMaps {
 		String block = s.get(x, y, z);
 		if (block == null) return true;
 		BlockState state = MapBuilder.state(block);
-		return !state.blocksMotion() && state.getFluidState().isEmpty();
+		return !blocks(state) && state.getFluidState().isEmpty();
+	}
+
+	private static boolean blocks(BlockState state) {
+		return !state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
 	}
 
 	private static boolean safe(Sketch s, int x, int y, int z) {
 		String block = s.get(x, y, z);
-		return block != null && !Sketch.name(block).matches("lava|water|magma_block|cactus|.*campfire|barrier") && MapBuilder.state(block).blocksMotion();
+		return block != null && !Sketch.name(block).matches("lava|water|magma_block|cactus|.*campfire|barrier") && blocks(MapBuilder.state(block));
 	}
 
 	/** The places someone chose, as far apart as they can be, and if there aren't enough, more like them. */

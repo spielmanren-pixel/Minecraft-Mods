@@ -594,16 +594,9 @@ public final class Peek {
 		return of(name).lives > 0;
 	}
 
-	/** What everyone can vote for. */
 	/** How many snowballs someone hit with in this break. */
 	public static int snow(ServerPlayer p) {
 		return Matchpoint.game().snow.hits(p.getUUID());
-	}
-
-	/** Everyone's chance to win together, in percent. */
-	public static int chances() {
-		Game game = Matchpoint.game();
-		return game.contestants.values().stream().mapToInt(game::chance).sum();
 	}
 
 	/** The marks of their team that someone sees. */
@@ -1218,12 +1211,6 @@ public final class Peek {
 
 	public static String lostMonsters() {
 		return Matchpoint.game().goals.lost();
-	}
-
-	/** The tune someone hears right now, or nothing. */
-	public static String tune(ServerPlayer p) {
-		for (Tunes.Tune t : Tunes.Tune.values()) if (Matchpoint.game().tunes.hears(p, t)) return t.name();
-		return "";
 	}
 
 	/** What the bots on someone's team do: how far each of them is from their own bed. */

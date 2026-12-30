@@ -27,7 +27,6 @@ final class SummaryScreen extends Stage {
 	/** Still there because nobody touched it yet. */
 	private boolean leaving;
 	private final long opened = System.currentTimeMillis();
-	private Confetti confetti;
 	private Scroller scroll;
 	private double scrolled;
 	private Flat close;
@@ -58,9 +57,6 @@ final class SummaryScreen extends Stage {
 
 	/** Paper flies for whoever won, and a bit of it for everyone when a whole match is over. */
 	private void celebrate() {
-		Recap.Person me = recap().of(info.me);
-		boolean won = me != null && me.won, fresh = System.currentTimeMillis() - recap().when < 60_000;
-		confetti = fresh && (won || recap().whole && info.byItself) ? new Confetti(Motion.now() + 0.25, won ? 120 : 60) : null;
 	}
 
 	/** One that came while something else was open, and until when it's still worth showing. */
@@ -174,14 +170,6 @@ final class SummaryScreen extends Stage {
 		Look.window(g, x0, y0, wide, high);
 	}
 
-	@Override
-	void above(GuiGraphicsExtractor g) {
-		if (confetti == null) return;
-		g.nextStratum();
-		confetti.draw(g, width, height, tone());
-		if (confetti.over()) confetti = null;
-	}
-
 	private int tone() {
 		return recap().color == 0 ? Look.GOLD : recap().color | 0xFF000000;
 	}
@@ -247,7 +235,7 @@ final class SummaryScreen extends Stage {
 			minecraft.player.connection.sendCommand("replay best");
 		}));
 		if (everything) all.add(new Button("Copy", "Copy", 0, "paper", b -> {
-			minecraft.keyboardHandler.setClipboard(recap().copied(info.awards));
+			minecraft.keyboardHandler.setClipboard(recap().copied());
 			b.icon(Glyph.CHECK);
 			b.setMessage(Component.literal("Copied!"));
 		}));

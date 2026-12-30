@@ -201,7 +201,6 @@ final class SummaryEditor extends Sheet {
 			boolean mine = real != null && real.recap.whole == whole;
 			info.recap = mine ? real.recap : Recap.example(whole);
 			info.me = mine ? real.me : info.recap.people.getFirst().id;
-			info.awards = mine ? real.awards : Recap.awards(info.recap, s().summaryAwards);
 			info.parts = parts();
 			info.columns = s().summaryColumns;
 			title = info.recap.title;

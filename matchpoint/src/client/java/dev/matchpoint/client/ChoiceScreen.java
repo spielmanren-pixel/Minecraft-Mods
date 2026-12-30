@@ -143,7 +143,7 @@ final class ChoiceScreen<T> extends Sheet {
 		@Override
 		void press(int button) {
 			if (screen.clear == null) screen.onClose();
-			else Sounds.flip(!screen.on.test(value));
+			else Sounds.click();
 			screen.onPick.accept(value);
 		}
 

@@ -15,7 +15,7 @@ public final class Deed {
 	public String tip = "";
 	/** It's the one they chose. */
 	public boolean on;
-	/** One of a few to choose from, which stand together: "map", "loadout" or "bet". */
+	/** One of a few to choose from, which stand together: "map" or "loadout". */
 	public String of = "";
 
 	public Deed() {

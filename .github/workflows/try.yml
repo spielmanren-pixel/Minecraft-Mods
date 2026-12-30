@@ -43,7 +43,9 @@ jobs:
           - "ownmaps"
           - "round"
           - "bots"
-          - "extras maps"
+          - "extras hunt"
+          - "summary"
+          - "quick"
     defaults:
       run:
         working-directory: matchpoint

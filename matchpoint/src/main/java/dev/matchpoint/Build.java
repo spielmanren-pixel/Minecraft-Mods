@@ -280,7 +280,6 @@ final class Build extends Play {
 			if (best == null || game.held.get(builder) > game.held.getOrDefault(best, 0)) best = builder;
 			game.title(Component.literal(game.sideName(builder)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(text(average) + " from " + choosing.size() + (choosing.size() == 1 ? " vote" : " votes")).withStyle(ChatFormatting.YELLOW), 50);
 			game.sound(average >= 4 ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_CHIME.value(), 1);
-			if (average >= 4) game.fireworks(game.arenaLevel(), middle.add(0, 8, 0), 2);
 			game.showBoard();
 			return;
 		}

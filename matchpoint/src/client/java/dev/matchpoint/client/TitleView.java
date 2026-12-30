@@ -14,7 +14,6 @@ final class TitleView {
 	private int tone;
 	/** When it came, how long it stays altogether, and when it was taken away early. */
 	private double began = -100, stays, cut = -1;
-	private Confetti confetti;
 
 	/** New words. @param seconds how long they're there, with coming and going */
 	void show(Component title, Component subtitle, double seconds) {
@@ -30,7 +29,6 @@ final class TitleView {
 		began = Motion.now();
 		stays = seconds;
 		cut = -1;
-		confetti = kind.equals(Mark.WIN) ? new Confetti(began + 0.1, 90) : null;
 	}
 
 	/** Other small words under the same big ones. */
@@ -47,12 +45,11 @@ final class TitleView {
 
 	void forget() {
 		began = -100;
-		confetti = null;
 	}
 
 	boolean visible() {
 		double now = Motion.now();
-		return now - began < stays && (cut < 0 || now - cut < 0.15) || confetti != null && !confetti.over();
+		return now - began < stays && (cut < 0 || now - cut < 0.15);
 	}
 
 	/** What it says, for the tests. */
@@ -67,10 +64,6 @@ final class TitleView {
 	/** @param side how much is taken at the right */
 	void draw(GuiGraphicsExtractor g, float wide, float high, float side) {
 		double now = Motion.now();
-		if (confetti != null) {
-			if (confetti.over()) confetti = null;
-			else confetti.draw(g, Math.round(wide), Math.round(high), Look.GOLD);
-		}
 		float t = (float) (now - began);
 		if (t >= stays || cut >= 0 && now - cut >= 0.15) return;
 		float leaves = (float) Math.min(1, (stays - t) / 0.28), before = Draw.alpha;

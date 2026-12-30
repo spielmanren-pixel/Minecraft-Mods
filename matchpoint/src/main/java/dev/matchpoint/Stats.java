@@ -33,7 +33,6 @@ public final class Stats {
 		/** Most kills in a row, furthest kill in blocks, wins in a row now and the most ever, wins without going down. */
 		public int streak, shot, row, bestRow, perfect;
 		/** Bets on who wins: how many, how many were right, and right in a row now. */
-		public int bets, called, calledRow;
 		/** The most hits in a row ever. */
 		public int combo;
 		public long seconds;
@@ -282,34 +281,15 @@ public final class Stats {
 				g.kills += c.kills;
 				if (yes) g.wins++;
 			}
-			Integer bet = bets.remove(l.id);
-			played.add(new Online.Played(l.id, l.name, yes, worth + (bet == null ? 0 : bet), c, seconds));
+			played.add(new Online.Played(l.id, l.name, yes, worth, c, seconds));
 		}
 		save();
 		if (!bots) game.online.round(goal, played);
-		// Whoever only watched and was right.
-		bets.forEach((id, worth) -> game.online.extra(id, of(id).name, worth, false));
-		bets.clear();
 	}
 
 	/** Someone took out someone else. Saved with the round. */
 	void took(String killer, String name, String victim) {
 		line(killer, name).took.merge(victim, 1, Integer::sum);
-	}
-
-	/** Points for bets that were right, which go out to the world together with the round. */
-	private final Map<String, Integer> bets = new HashMap<>();
-
-	/** Someone bet on who wins. Gives back how many they had right in a row. Saved with the round. */
-	int guess(Game game, String id, String name, boolean right, int worth) {
-		Line l = line(id, name);
-		l.bets++;
-		if (right) {
-			l.called++;
-			l.xp += worth;
-			bets.merge(id, worth, Integer::sum);
-		}
-		return l.calledRow = right ? l.calledRow + 1 : 0;
 	}
 
 	/** How likely someone is to win, from 0 to about 1.25. Someone new counts as average. */

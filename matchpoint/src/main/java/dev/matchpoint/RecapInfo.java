@@ -6,7 +6,6 @@ import java.util.List;
 /** A summary on its way to someone's panel, with how it should look and what they can do next. */
 public final class RecapInfo {
 	public Recap recap;
-	public List<Recap.Award> awards = new ArrayList<>();
 	/** Who's looking. */
 	public String me = "";
 	public List<Recap.Part> parts = new ArrayList<>();

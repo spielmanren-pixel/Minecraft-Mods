@@ -201,7 +201,6 @@ final class Soccer extends Arcade {
 		Contestant by = last;
 		boolean own = by != null && by.team != team;
 		ServerLevel level = game.arenaLevel();
-		game.fireworks(level, at, 3);
 		level.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z, 80, 0.8, 0.8, 0.8, 0.3);
 		if (by != null && !own) {
 			goals.merge(by.id, 1, Integer::sum);

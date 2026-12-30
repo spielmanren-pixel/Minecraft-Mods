@@ -725,7 +725,6 @@ public final class Events {
 			boolean gone = !pinata.isAlive();
 			if (gone || pinata.getHealth() < pinataHealth - 0.1f) {
 				for (int i = 0; i < (gone ? 6 : 1); i++) drop(at, game.itemRules.randomItem(game.random(), game.server.registryAccess()));
-				Flair.burst(game.arenaLevel(), at, "Confetti", gone ? 60 : 12);
 				if (gone) drop(at, new ItemStack(Items.GOLDEN_APPLE, 2));
 				pinataHealth = pinata.getHealth();
 			}
@@ -743,7 +742,6 @@ public final class Events {
 		} else if (bat.getKillCredit() instanceof ServerPlayer p && game.contestants.containsKey(p.getUUID())) {
 			Game.hand(p, new ItemStack(Items.GOLDEN_APPLE, 3));
 			game.broadcast(Component.literal(p.getPlainTextName() + " caught the golden bat!").withStyle(ChatFormatting.GOLD));
-			Flair.burst(p.level(), bat.position(), "Confetti", 30);
 			noise("entity.player.levelup", 1.4f);
 		}
 		bat = null;

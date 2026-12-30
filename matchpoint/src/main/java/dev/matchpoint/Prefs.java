@@ -17,13 +17,11 @@ public final class Prefs {
 	/** Something to set, with its choices. The first one is what everyone starts with. */
 	public enum Pref {
 		SOUNDS("Sounds", "Sounds from Matchpoint, like the countdown.", "On", "Quiet", "Off"),
-		MUSIC("Tunes", "Short tunes when a round gets close or ends.", "On", "Off"),
 		HITS("Hit info", "Your damage and their hearts after a hit.", "On", "Off"),
 		NUMBERS("Damage numbers", "A number floats up when you hit someone.", "On", "Off"),
-		TICK("Hit sound", "A soft tick when you hit someone.", "On", "Off"),
-		HEARTBEAT("Low health warning", "A heartbeat and red edges at 3 hearts.", "On", "Off"),
+		HEARTBEAT("Low health warning", "Red edges at 3 hearts.", "On", "Off"),
 		REFILL("Refill my hand", "Refills your hand from your bag.", "On", "Off"),
-		SUMMARY("Summary after a round", "Opens the scores and awards by itself.", "On", "Off"),
+		SUMMARY("Summary after a round", "Opens the scores by itself.", "On", "Off"),
 		TITLES("Big titles", "Big words in the middle of your screen.", "On", "Off"),
 		MOTION("Moving menus", "Pages, titles and the score move a little.", "On", "Off");
 

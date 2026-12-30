@@ -97,10 +97,6 @@ final class YouPage {
 			Loadout l = game.settings.loadouts.get(i);
 			all.add(new Deed("loadout:" + i, BuiltInRegistries.ITEM.getKey(Kits.face(l.read(game.server.registryAccess())).getItem()).getPath(), l.name).tip(game.loadoutContents(l)).on(l.id.equals(c.loadout)).of("loadout"));
 		}
-		if (game.takingBets()) {
-			UUID on = game.betOf(id);
-			for (Contestant o : game.contestants.values()) all.add(new Deed("bet:" + o.name, "head:" + o.id, o.name).now(game.chance(o) + "% to win").tip("+" + game.worth(o) + " points if they win").on(o.id.equals(on)).of("bet"));
-		}
 		return all;
 	}
 
@@ -198,9 +194,7 @@ final class YouPage {
 	static String icon(Prefs.Pref pref) {
 		return switch (pref) {
 			case SOUNDS -> "note_block";
-			case MUSIC -> "music_disc_cat";
 			case HITS -> "iron_sword";
-			case TICK -> "bell";
 			case NUMBERS -> "redstone";
 			case REFILL -> "bundle";
 			case HEARTBEAT -> "red_dye";

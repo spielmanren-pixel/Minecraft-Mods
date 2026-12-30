@@ -61,7 +61,6 @@ public final class Speed {
 			all.put("Summary editor", open(new SummaryEditor(panel, true, null, null)));
 			RecapInfo info = new RecapInfo();
 			info.recap = Recap.example(true);
-			info.awards = Recap.awards(info.recap, 8);
 			info.parts = List.of(Recap.Part.values());
 			info.columns = List.of(Recap.Column.values());
 			info.me = info.recap.people.getFirst().id;

@@ -167,7 +167,6 @@ final class Boss extends Play {
 			over = true;
 			for (Mob guard : guards) if (guard.isAlive()) guard.discard();
 			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, boss.getX(), boss.getY() + 2, boss.getZ(), 4, 1.5, 1.5, 1.5, 0);
-			game.fireworks(level, boss.position().add(0, 3, 0), 4);
 			noise(boss.position(), "entity.ender_dragon.death", 2, 1.3f);
 			game.finish(Optional.of(Camp.DEFENDERS));
 			return;

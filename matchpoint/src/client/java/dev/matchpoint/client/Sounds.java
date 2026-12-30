@@ -6,7 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
-/** What the mod's screens sound like: soft, so clicking around a lot is still nice. */
+/** The mod's screens click like all of the game's own. */
 final class Sounds {
 	private Sounds() {
 	}
@@ -16,11 +16,7 @@ final class Sounds {
 	}
 
 	static void click() {
-		play(SoundEvents.UI_BUTTON_CLICK, 1.35f, 0.13f);
+		play(SoundEvents.UI_BUTTON_CLICK, 1, 0.25f);
 	}
 
-	/** A switch that goes on or off. */
-	static void flip(boolean on) {
-		play(SoundEvents.UI_BUTTON_CLICK, on ? 1.7f : 1.1f, 0.14f);
-	}
 }

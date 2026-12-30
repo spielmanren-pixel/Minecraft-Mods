@@ -1307,7 +1307,6 @@ public class Menus {
 			case "free" -> game.watchFree(player);
 			case "vote" -> number(with) >= 0 ? game.vote(player, number(with) + 1) : null;
 			case "loadout" -> number(with) >= 0 ? game.chooseLoadout(player, number(with) + 1) : null;
-			case "bet" -> game.bet(player, with);
 			case "teamchat" -> {
 				game.toggleTeamChat(player);
 				yield null;

@@ -201,7 +201,6 @@ public final class Hints {
 			Twist.BLOCKS, "A surprise inside, good or bad");
 
 		values(
-			Prefs.Pref.MUSIC, "When a round gets close or ends",
 			Prefs.Pref.HITS, "Your damage and their hearts",
 			Prefs.Pref.NUMBERS, "They float up from whoever you hit",
 			Prefs.Pref.HEARTBEAT, "At 3 hearts",

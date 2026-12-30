@@ -321,7 +321,6 @@ final class Night {
 			give(p.getUUID(), 1);
 			game.broadcast(Component.literal(p.getPlainTextName() + " rang the bell first and gets a star!").withStyle(ChatFormatting.YELLOW));
 			game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1);
-			Flair.burst(p.level(), p.position().add(0, 1, 0), "Confetti", 40);
 			break;
 		}
 		long voters = game.bots.people().stream().filter(game::plays).count(), standing = java.util.Arrays.stream(counts).filter(c -> c > 0).sum();
@@ -506,16 +505,12 @@ final class Night {
 		for (int i = 0; i < best.size(); i++) game.broadcast(Component.literal(" " + (i + 1) + ".  ").withStyle(ChatFormatting.GRAY).append(Component.literal(names.getOrDefault(best.get(i), "?")).withStyle(ChatFormatting.WHITE))
 			.append(Component.literal("  " + stars.get(best.get(i)) + " \u2605").withStyle(ChatFormatting.GOLD)).append(Component.literal(wins.containsKey(best.get(i)) ? "  " + wins.get(best.get(i)) + (wins.get(best.get(i)) == 1 ? " game won" : " games won") : "").withStyle(ChatFormatting.DARK_GRAY)));
 		game.sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1);
-		game.tunes.playAll(Tunes.Tune.CROWN);
 		game.records.wonNight(best.getFirst().toString(), champion);
 		game.stats.night(game, best.getFirst().toString(), champion);
 	}
 
 	private void tickCeremony(int now) {
 		List<UUID> best = best();
-		if (now % 25 == 10 && now < CEREMONY - 60) for (int i = 0; i < Math.min(3, Math.max(1, best.size())); i++) game.fireworks(game.arenaLevel(), at(new int[] {STEPS[i][0], STEPS[i][1]}, STEPS[i][2] + 3), 1);
-		ServerPlayer champion = best.isEmpty() ? null : game.server.getPlayerList().getPlayer(best.getFirst());
-		if (champion != null && now % 8 == 0) Flair.burst(champion.level(), champion.position().add(0, 1.5, 0), "Confetti", 8);
 		if (now % 20 == 0) {
 			game.bar.setVisible(true);
 			game.bar.setColor(BossEvent.BossBarColor.YELLOW);

@@ -93,11 +93,6 @@ final class SummaryParts {
 				all.add(new Title(width, recap.whole ? "You" : "Your round"));
 				all.add(new You(width, me));
 			}
-			case AWARDS -> {
-				if (info.awards.isEmpty()) return all;
-				all.add(new Title(width, "Awards"));
-				for (int i = 0; i < info.awards.size(); i++) all.add(new Prize(width, info.awards.get(i), i));
-			}
 			case MOMENT -> {
 				if (recap.moment == null || recap.moment.isEmpty()) return all;
 				all.add(new Title(width, "Best moment"));
@@ -482,7 +477,6 @@ final class SummaryParts {
 		List<Component> lines = new ArrayList<>();
 		lines.add(words(p.name + (p.side.isEmpty() ? "" : "  (" + p.side + ")")).withStyle(st -> st.withColor(color(p) & 0xFFFFFF)));
 		if (p.weapon != null && !p.weapon.isEmpty()) lines.add(words("Used most: ").withStyle(ChatFormatting.GRAY).append(words(item(p.weapon)).withStyle(ChatFormatting.WHITE)));
-		for (Recap.Award a : info.awards) if (a.id.equals(p.id)) lines.add(words("\u2605 " + a.title).withStyle(ChatFormatting.LIGHT_PURPLE));
 		return lines;
 	}
 
@@ -720,40 +714,6 @@ final class SummaryParts {
 
 	static String ordinal(int n) {
 		return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
-	}
-
-	private final class Prize extends Shown {
-		private final Recap.Award award;
-		private final ItemStack icon;
-		private final int number;
-
-		Prize(int width, Recap.Award award, int number) {
-			super(width, 34, award.title + ": " + award.who + ", " + award.why);
-			this.award = award;
-			this.number = number;
-			icon = Look.picture(award.icon);
-			if (live && Type.SMALL.width(award.why) > width - 44) tip(award.why);
-		}
-
-		@Override
-		void paint(GuiGraphicsExtractor g, float over) {
-			double began = since + 0.5 + number * 0.16;
-			float here = Motion.out(Motion.since(began, 0.32)), whole = Draw.alpha;
-			if (here == 0) return;
-			boolean own = award.id.equals(info.me);
-			int tone = own ? Look.GOOD : Look.GOLD;
-			float x = getX() + (1 - here) * 18;
-			Draw.alpha = whole * here;
-			Draw.round(g, x, getY(), width, height, Look.ROUND, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over * 0.6f), tone, own ? 0.16f : 0.06f));
-			Draw.round(g, x + 6, getY() + 6, 22, 22, Look.ROUND, Look.mix(Look.DEEP, tone, 0.22f));
-			float pop = Motion.back(Motion.since(began + 0.1, 0.35));
-			Look.item(g, icon, x + 17 - 8 * pop, getY() + 17 - 8 * pop, pop);
-			float room = width - 44, name = Math.min(Type.STRONG.width(award.who), room / 2);
-			Type.STRONG.left(g, award.title, x + 35, getY() + 12.5f, room - name - 6, tone);
-			Type.STRONG.right(g, award.who, x + width - 9, getY() + 12.5f, name + 1, Look.TEXT);
-			Type.SMALL.at(g, Type.SMALL.cut(award.why, room), x + 35, getY() + 27, Look.QUIET);
-			Draw.alpha = whole;
-		}
 	}
 
 	private final class Moment extends Shown {

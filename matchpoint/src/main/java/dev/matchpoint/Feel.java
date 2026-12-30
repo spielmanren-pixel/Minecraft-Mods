@@ -90,7 +90,7 @@ final class Feel {
 		Flair.send(p.level(), what, p.position().add(0, 0.12, 0), Math.min(4, c.streak - 1), 0.22, 0.04, 0.01);
 	}
 
-	/** The edges of the screen turn red at three hearts, in time with the heartbeat. The game does that near a border, so it works without the mod. */
+	/** The edges of the screen turn red at three hearts. The game does that near a border, so it works without the mod. */
 	private void edges() {
 		game.eachFighter((c, p) -> {
 			boolean low = p.isAlive() && p.getHealth() <= 6 && p.getHealth() < p.getMaxHealth() && game.prefs.on(c.id, Prefs.Pref.HEARTBEAT);

@@ -409,16 +409,10 @@ final class Recaps {
 		if (problem != null) p.sendSystemMessage(gray(problem));
 	}
 
-	private List<Recap.Award> awards(Recap r) {
-		Settings s = settings();
-		return Recap.awards(r, s.summaryAwards);
-	}
-
 	private RecapInfo info(ServerPlayer p, Recap r, String tab) {
 		Settings s = settings();
 		RecapInfo info = new RecapInfo();
 		info.recap = r;
-		info.awards = awards(r);
 		info.me = p.getStringUUID();
 		info.parts = List.copyOf(r.whole ? s.matchParts : s.roundParts);
 		info.columns = List.copyOf(s.summaryColumns);
@@ -439,7 +433,7 @@ final class Recaps {
 
 	/** A line in chat that puts everything in their clipboard, to paste somewhere else. */
 	private Component copied(Recap r) {
-		String text = r.copied(awards(r));
+		String text = r.copied();
 		return Component.literal(r.title + "  ").withStyle(ChatFormatting.GRAY).append(Component.literal("[Copy it]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.CopyToClipboard(text))));
 	}
 
@@ -484,10 +478,6 @@ final class Recaps {
 			int at = info.index;
 			if (at > 0) page.put(6, Chest.picture("arrow", Chest.text("The round before", ChatFormatting.WHITE), List.of(gray(data.rounds.get(at - 1).title))), () -> go(p, view, data.rounds.get(at - 1).id));
 			if (at < data.rounds.size() - 1) page.put(7, Chest.picture("spectral_arrow", Chest.text("The round after", ChatFormatting.WHITE), List.of(gray(data.rounds.get(at + 1).title))), () -> go(p, view, data.rounds.get(at + 1).id));
-		}
-		if (parts.contains(Part.AWARDS)) for (int i = 0; i < Math.min(9, info.awards.size()); i++) {
-			Recap.Award a = info.awards.get(i);
-			page.put(27 + i, Chest.picture(a.icon, Chest.text(a.title, a.id.equals(info.me) ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE), List.of(Chest.text(a.who, ChatFormatting.WHITE), gray(a.why))), (Chest.Click) null);
 		}
 		int at = 36;
 		if (parts.contains(Part.YOU) && me != null) page.put(at++, Chest.shining(Chest.picture(YouPage.face(p), Chest.text("Your own round", ChatFormatting.GREEN), mine(r, me))), () -> game.openStats(p, p.getStringUUID(), "you"));
@@ -543,7 +533,6 @@ final class Recaps {
 		if (!o.side.isEmpty()) lines.add(Component.literal(o.side).withStyle(st -> st.withColor(o.color)));
 		if (r.whole) lines.add(value(Game.capital(r.unit), String.valueOf(o.total)));
 		for (Column column : info.columns) if (!(column == Column.SCORE && (r.whole || o.score.isEmpty()))) lines.add(value(column.label, column.text(o)));
-		for (Recap.Award a : info.awards) if (a.id.equals(o.id)) lines.add(Chest.text("\u2605 " + a.title, ChatFormatting.LIGHT_PURPLE));
 		ServerPlayer here = game.server.getPlayerList().getPlayer(UUID.fromString(o.id));
 		ItemStack head = YouPage.face(here);
 		String place = o.place > 0 ? o.place + ".  " : o.won ? "\u2605 " : "";

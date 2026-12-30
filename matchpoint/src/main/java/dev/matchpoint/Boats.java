@@ -432,7 +432,6 @@ final class Boats extends Arcade {
 		done.add(c.id);
 		game.titleFor(p, Component.literal(nth(r.place) + (r.place == 1 ? "!" : " place")).withStyle(r.place == 1 ? ChatFormatting.GOLD : ChatFormatting.WHITE, ChatFormatting.BOLD), Component.literal(time(game.clock)).withStyle(ChatFormatting.GRAY), 60);
 		game.broadcast(Component.empty().append(named(c)).append(Component.literal(r.place == 1 ? " wins the race in " : " is " + nth(r.place) + " in ").withStyle(ChatFormatting.GRAY)).append(Component.literal(time(game.clock)).withStyle(ChatFormatting.WHITE)));
-		game.fireworks(p.level(), p.position(), r.place == 1 ? 3 : 1);
 		game.sound(SoundEvents.PLAYER_LEVELUP, r.place == 1 ? 1 : 1.4f);
 		if (r.place == 1) {
 			closesAt = game.clock + 500;

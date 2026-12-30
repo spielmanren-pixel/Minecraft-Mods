@@ -257,13 +257,9 @@ public class ExtrasTest implements FabricClientGameTest {
 		respawn(server, context, "Friend2");
 		until(server, s -> friend(s, "Friend2").gameMode() == GameType.SURVIVAL, 80);
 		waitFor(server, Phase.ENDED, 1300);
-		// slay leaves the killer hurt and handicaps just ended, so start from full health to see what the fireworks do.
-		server.runOnServer(s -> s.getPlayerList().getPlayers().forEach(p -> p.setHealth(p.getMaxHealth())));
-		until(server, s -> !s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 5);
-		until(server, s -> s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 80);
-		context.takeScreenshot("fireworks");
+		context.waitTicks(10);
 		server.runOnServer(s -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.getHealth() == p.getMaxHealth() && !p.hurtServer(p.level(), p.damageSources().source(net.minecraft.world.damagesource.DamageTypes.FIREWORKS), 5), "Fireworks don't hurt " + p.getPlainTextName() + ": " + p.getHealth() + " of " + p.getMaxHealth() + ", last hurt by " + p.getLastDamageSource());
+			check(s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), "A round ends without fireworks");
 			s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "records");
 		});
 		context.waitTicks(5);

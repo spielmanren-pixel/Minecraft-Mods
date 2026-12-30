@@ -1211,7 +1211,6 @@ public class Settings {
 	public boolean bountyOutline = false;
 	/** Killed players drop their head. */
 	public boolean trophies = false;
-	public boolean fireworks = true;
 	public boolean useHandicaps = false;
 	/** Player id to extra hearts, or fewer when negative. */
 	public Map<String, Integer> handicaps = new LinkedHashMap<>();
@@ -1230,7 +1229,6 @@ public class Settings {
 	public boolean heartbeat = true;
 	public boolean glowDrops = true;
 	public boolean hitInfo = true;
-	public boolean hitSound = true;
 	public boolean watcherNightVision = true;
 	public boolean bigMoments = true;
 	/** The last blow of a round in slow motion. */
@@ -1273,8 +1271,6 @@ public class Settings {
 	public Monsters waveMonsters = Monsters.MIXED;
 
 	// Fun with friends
-	/** Everyone can guess who wins with /bet. */
-	public boolean bets = true;
 	/** Players see whoever watches as a floating head. */
 	/** What the list at the side shows. */
 	public boolean boardTeams = true;
@@ -1301,8 +1297,6 @@ public class Settings {
 	public List<Recap.Part> matchParts = new ArrayList<>(Recap.MATCH);
 	/** The numbers in everyone's line, in this order. */
 	public List<Recap.Column> summaryColumns = new ArrayList<>(Recap.COLUMNS);
-	/** The most awards there are. */
-	public int summaryAwards = 6;
 	/** How everyone did, in chat too. */
 	public boolean resultsInChat = true;
 	/** Which of someone's own presets these settings came from, or nothing. */
@@ -1535,8 +1529,7 @@ public class Settings {
 
 	/** Whether the summaries come and look the same with these. */
 	public boolean sameSummaries(Settings s) {
-		return roundSummary == s.roundSummary && matchSummary == s.matchSummary && summarySeconds == s.summarySeconds && roundParts.equals(s.roundParts) && matchParts.equals(s.matchParts) && summaryColumns.equals(s.summaryColumns)
-			&& summaryAwards == s.summaryAwards;
+		return roundSummary == s.roundSummary && matchSummary == s.matchSummary && summarySeconds == s.summarySeconds && roundParts.equals(s.roundParts) && matchParts.equals(s.matchParts) && summaryColumns.equals(s.summaryColumns);
 	}
 
 	/** Takes over how the summaries look. */
@@ -1547,7 +1540,6 @@ public class Settings {
 		roundParts = s.roundParts;
 		matchParts = s.matchParts;
 		summaryColumns = s.summaryColumns;
-		summaryAwards = s.summaryAwards;
 		resultsInChat = s.resultsInChat;
 	}
 
@@ -1568,12 +1560,10 @@ public class Settings {
 		showWatchers = s.showWatchers;
 		gravestones = s.gravestones;
 		breakSnow = s.breakSnow;
-		fireworks = s.fireworks;
 		lightning = s.lightning;
 		heartbeat = s.heartbeat;
 		glowDrops = s.glowDrops;
 		hitInfo = s.hitInfo;
-		hitSound = s.hitSound;
 		showHealth = s.showHealth;
 		watcherNightVision = s.watcherNightVision;
 		bigMoments = s.bigMoments;

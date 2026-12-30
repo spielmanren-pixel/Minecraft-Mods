@@ -385,24 +385,5 @@ public class FiveTest implements FabricClientGameTest {
 		context.takeScreenshot("lucky");
 		action(server, "stop", null);
 		reset(server);
-
-		// What plays when it gets close, and when it's over.
-		settings = fight();
-		settings.lives = 1;
-		start(context, server, settings);
-		context.waitTicks(20);
-		slay(server, "Friend1", "Player0");
-		context.waitTicks(10);
-		server.runOnServer(s -> check(Peek.tune(host(s)).isEmpty(), "Nothing plays with three left"));
-		slay(server, "Friend2", "Player0");
-		context.waitTicks(10);
-		server.runOnServer(s -> check(Peek.tune(host(s)).equals("SHOWDOWN") && Peek.tune(friend(s, "Friend1")).equals("SHOWDOWN"), "Everyone hears that it's between two: " + Peek.tune(host(s))));
-		slay(server, "Friend3", "Player0");
-		waitFor(server, dev.matchpoint.Phase.ENDED, 100);
-		server.runOnServer(s -> check(Peek.tune(host(s)).equals("VICTORY") && Peek.tune(friend(s, "Friend3")).equals("DEFEAT"), "The winner hears another tune than the rest: " + Peek.tune(host(s)) + ", " + Peek.tune(friend(s, "Friend3"))));
-		context.waitTicks(160);
-		server.runOnServer(s -> check(Peek.tune(host(s)).isEmpty(), "And then it's quiet again"));
-		action(server, "stop", null);
-		reset(server);
 	}
 }

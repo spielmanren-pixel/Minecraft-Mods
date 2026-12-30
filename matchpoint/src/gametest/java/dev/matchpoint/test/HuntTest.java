@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.Blocks;
 
-/** Loot chests, asking for a team, bets, and a camera that picks whom to watch. */
+/** Loot chests, asking for a team, and a camera that picks whom to watch. */
 public class HuntTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -80,17 +80,6 @@ public class HuntTest implements FabricClientGameTest {
 		settings.matchMode = Settings.MatchMode.values()[0];
 		action(server, "start", settings);
 		waitFor(server, Phase.COUNTDOWN, 2400);
-		type(server, "Friend3", "bet");
-		context.waitTicks(3);
-		server.runOnServer(s -> {
-			List<String> page = List.copyOf(Peek.pictures(friend(s, "Friend3")).values());
-			check(page.stream().filter(p -> p.contains("% likely to win") && p.contains("points if you're right")).count() == 4, "A page shows everyone's chances: " + page);
-			int all = Peek.chances();
-			check(all >= 95 && all <= 105, "Together they add up to about 100, and it was " + all);
-			friend(s, "Friend3").closeContainer();
-		});
-		type(server, "Friend3", "bet Friend1");
-		type(server, "Friend2", "bet Friend2");
 		waitFor(server, Phase.FIGHT, 600);
 		context.waitTicks(5);
 		context.takeScreenshot("hunt");
@@ -138,8 +127,6 @@ public class HuntTest implements FabricClientGameTest {
 		slay(server, "Friend2", "Friend1");
 		slay(server, "Friend3", "Friend1");
 		waitFor(server, Phase.ENDED, 60);
-		context.waitTicks(3);
-		server.runOnServer(s -> check(Peek.stats("Friend3").called == 1 && Peek.stats("Friend2").called == 0 && Peek.stats("Friend2").bets == 1, "Whoever bet on the winner gets it counted"));
 		reset(server);
 		server.runOnServer(s -> check(Peek.treasure().isEmpty() || Peek.treasure().stream().noneMatch(at -> s.overworld().getBlockState(at).is(Blocks.CHEST)), "The chests are gone again"));
 	}

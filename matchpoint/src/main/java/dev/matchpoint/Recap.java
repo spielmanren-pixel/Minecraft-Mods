@@ -26,7 +26,6 @@ public final class Recap {
 		STORY("How it went", "Who died when, or the score round by round.", "clock", true, true, true),
 		ROUNDS("Round by round", "Every round and who won it.", "filled_map", true, false, true),
 		YOU("Your own round", "Your place and your numbers.", "player_head", false, true, true),
-		AWARDS("Awards", "Most kills, longest shot and more.", "nether_star", false, true, true),
 		MOMENT("Best moment", "The best play of the round.", "spyglass", false, true, true),
 		DUELS("Who killed whom", "The biggest rivals.", "iron_sword", false, true, true),
 		TEAMS("Teams", "The numbers of each team.", "white_banner", false, true, true),
@@ -132,8 +131,8 @@ public final class Recap {
 		}
 	}
 
-	public static final List<Part> ROUND = List.of(Part.BRACKET, Part.PODIUM, Part.TABLE, Part.STORY, Part.YOU, Part.AWARDS, Part.MOMENT, Part.DUELS, Part.TEAMS, Part.NEWS);
-	public static final List<Part> MATCH = List.of(Part.PODIUM, Part.BRACKET, Part.STORY, Part.TABLE, Part.ROUNDS, Part.YOU, Part.AWARDS, Part.DUELS, Part.TEAMS, Part.MOMENT, Part.NEWS);
+	public static final List<Part> ROUND = List.of(Part.BRACKET, Part.PODIUM, Part.TABLE, Part.STORY, Part.YOU, Part.MOMENT, Part.DUELS, Part.TEAMS, Part.NEWS);
+	public static final List<Part> MATCH = List.of(Part.PODIUM, Part.BRACKET, Part.STORY, Part.TABLE, Part.ROUNDS, Part.YOU, Part.DUELS, Part.TEAMS, Part.MOMENT, Part.NEWS);
 	public static final List<Column> COLUMNS = List.of(Column.SCORE, Column.KILLS, Column.DEATHS, Column.ASSISTS, Column.DAMAGE, Column.STREAK);
 
 	/** How one player did. */
@@ -203,22 +202,6 @@ public final class Recap {
 		public boolean third, free, next;
 	}
 
-	/** Something someone did better than everyone else. */
-	public static final class Award {
-		public String title = "", icon = "", who = "", id = "", why = "";
-
-		public Award() {
-		}
-
-		Award(String title, String icon, Person who, String why) {
-			this.title = title;
-			this.icon = icon;
-			this.who = who.name;
-			this.id = who.id;
-			this.why = why;
-		}
-	}
-
 	/** Which one of all there are. It only goes up. */
 	public int id;
 	/** More than one round. */
@@ -280,7 +263,7 @@ public final class Recap {
 	}
 
 	/** Everything in a few lines of plain text, to paste somewhere else. */
-	public String copied(List<Award> awards) {
+	public String copied() {
 		StringBuilder text = new StringBuilder("Matchpoint: " + title + "\n" + line + (label.isEmpty() ? "" : ", " + label) + ", " + time(seconds) + "\n");
 		for (int i = 0; i < people.size(); i++) {
 			Person p = people.get(i);
@@ -289,8 +272,6 @@ public final class Recap {
 			else if (!p.score.isEmpty()) text.append(p.score).append(", ");
 			text.append(many(p.kills, "kill")).append(", ").append(many(p.deaths, "death")).append(", ").append(half(p.dealt)).append(" hearts of damage");
 		}
-		if (!awards.isEmpty()) text.append("\n");
-		for (Award a : awards) text.append("\n").append(a.title).append(": ").append(a.who).append(" (").append(a.why).append(")");
 		return text.toString();
 	}
 
@@ -401,63 +382,6 @@ public final class Recap {
 			p.place = place.applyAsInt(p.id);
 			p.won = p.place == 1;
 		}
-	}
-
-	// Awards
-
-	private record Prize(String title, String icon, ToDoubleFunction<Person> by, double least, Function<Person, String> why) {
-	}
-
-	private static final List<Prize> PRIZES = new ArrayList<>();
-
-	private static void prize(String title, String icon, ToDoubleFunction<Person> by, double least, Function<Person, String> why) {
-		PRIZES.add(new Prize(title, icon, by, least, why));
-	}
-
-	static {
-		prize("MVP", "nether_star", p -> p.kills * 10 + p.assists * 4 + p.dealt / 2 + p.beds * 25 + p.finals * 8 + (p.won ? 12 : 0) - p.deaths * 2, 14, p -> many(p.kills, "kill") + " and " + half(p.dealt) + " hearts of damage");
-		prize("Most beds", "red_bed", p -> p.beds, 1, p -> many(p.beds, "bed") + " broken");
-		prize("Triple kill", "trident", p -> p.triples, 1, p -> many(p.triples, "triple kill"));
-		prize("Best streak", "blaze_powder", p -> p.streak, 3, p -> p.streak + " kills without dying");
-		prize("Top scorer", "slime_ball", p -> p.goals, 1, p -> many(p.goals, "goal"));
-		prize("Best combo", "feather", p -> p.combo, 5, p -> p.combo + " hits in a row");
-		prize("Longest shot", "bow", p -> p.shot, 18, p -> "A kill from " + p.shot + " blocks away");
-		prize("Never died", "totem_of_undying", p -> p.deaths == 0 && p.kills > 0 ? p.kills + p.dealt / 100 : 0, 1, p -> many(p.kills, "kill"));
-		prize("Most damage", "netherite_axe", p -> p.dealt, 10, p -> half(p.dealt) + " hearts");
-		prize("Most assists", "shield", p -> p.assists, 2, p -> many(p.assists, "assist"));
-		prize("Double kill", "crossbow", p -> p.doubles, 1, p -> many(p.doubles, "double kill"));
-		prize("First blood", "redstone", p -> p.firsts, 1, p -> p.firsts == 1 ? "The first kill" : "The first kill, " + p.firsts + " times");
-		prize("Close call", "golden_apple", p -> p.close, 1, p -> "Won a fight with 1 heart left");
-		prize("Most final kills", "netherite_sword", p -> p.finals, 1, p -> many(p.finals, "final kill"));
-		prize("Most hits", "iron_sword", p -> p.hits, 25, p -> p.hits + " hits");
-	}
-
-	/**
-	 * Who gets what. Nobody shares one, and nobody gets a second before the others had a chance.
-	 */
-	public static List<Award> awards(Recap of, int most) {
-		List<Award> awards = new ArrayList<>();
-		if (of.people.size() < 2 || most <= 0) return awards;
-		List<Award> all = new ArrayList<>();
-		for (Prize prize : PRIZES) {
-			Person best = null;
-			boolean shared = false;
-			for (Person p : of.people) {
-				double now = prize.by.applyAsDouble(p);
-				if (now < prize.least) continue;
-				if (best == null || now > prize.by.applyAsDouble(best)) {
-					best = p;
-					shared = false;
-				} else if (now == prize.by.applyAsDouble(best)) shared = true;
-			}
-			if (best != null && !shared) all.add(new Award(prize.title, prize.icon, best, prize.why.apply(best)));
-		}
-		// First one for everybody who earned any, then the rest, always the grandest first.
-		Set<String> had = new HashSet<>();
-		Predicate<Award> first = a -> had.add(a.id);
-		for (Award a : all) if (awards.size() < most && first.test(a)) awards.add(a);
-		for (Award a : all) if (awards.size() < most && !awards.contains(a)) awards.add(a);
-		return awards;
 	}
 
 	/** Two players who had something to settle, most of it first: who, against whom, and how that ended. */
