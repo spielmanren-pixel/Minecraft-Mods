@@ -143,7 +143,7 @@ abstract class Floors extends Play {
 
 		@Override
 		void tick() {
-			if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal("Floor " + floor(p) + " of " + settings().floors).withStyle(ChatFormatting.AQUA).append(Component.literal("  -  " + dug.getOrDefault(c.id, 0) + " dug").withStyle(ChatFormatting.GRAY))));
+			if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal("Floor " + floor(p) + " of " + settings().floors).withStyle(ChatFormatting.AQUA).append(Component.literal(", " + dug.getOrDefault(c.id, 0) + " dug").withStyle(ChatFormatting.GRAY))));
 			// Nobody can sit in a corner forever: after a minute and a half the snow starts to melt.
 			if (game.clock < 1800) return;
 			if (melting == null) {
@@ -274,7 +274,7 @@ abstract class Floors extends Play {
 			}
 			if (every(20)) game.eachFighter((c, p) -> {
 				int left = count(p, s -> s.is(Items.FEATHER));
-				game.steady(p, Component.literal("Floor " + floor(p) + " of " + settings().floors).withStyle(ChatFormatting.GOLD).append(Component.literal("  -  " + left + (left == 1 ? " leap" : " leaps") + " left").withStyle(ChatFormatting.GRAY)));
+				game.steady(p, Component.literal("Floor " + floor(p) + " of " + settings().floors).withStyle(ChatFormatting.GOLD).append(Component.literal(", " + left + (left == 1 ? " leap" : " leaps") + " left").withStyle(ChatFormatting.GRAY)));
 			});
 		}
 

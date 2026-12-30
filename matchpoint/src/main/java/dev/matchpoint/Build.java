@@ -192,7 +192,7 @@ final class Build extends Play {
 			game.moveTo(p, Vec3.atBottomCenterOf(middle).add(0, 1, 0), p.getYRot());
 			game.flash(p, Component.literal("Stay on your own plot. No peeking!").withStyle(ChatFormatting.YELLOW));
 		});
-		if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal(theme).withStyle(ChatFormatting.GOLD).append(Component.literal("  -  " + Game.clockText(left) + " left").withStyle(left <= 600 ? ChatFormatting.RED : ChatFormatting.GRAY))));
+		if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal(theme).withStyle(ChatFormatting.GOLD).append(Component.literal(", " + Game.clockText(left) + " left").withStyle(left <= 600 ? ChatFormatting.RED : ChatFormatting.GRAY))));
 		if (left == 1200 || left == 600) game.headsUp(left == 1200 ? "1 minute left to build" : "30 seconds left to build");
 		if (left > 0 && left <= 200 && left % 20 == 0) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.6f - left / 400f);
 		if (left <= 0) finishBuilding();
@@ -419,7 +419,7 @@ final class Build extends Play {
 
 	@Override
 	String barText() {
-		return visiting < 0 ? theme + "  -  " + Game.clockText(Math.max(0, ends - game.clock)) : visiting < order.size() ? theme + "  -  plot " + (visiting + 1) + " of " + sides.size() : theme;
+		return visiting < 0 ? theme + ", " + Game.clockText(Math.max(0, ends - game.clock)) + " left" : visiting < order.size() ? theme + ", plot " + (visiting + 1) + " of " + sides.size() : theme;
 	}
 
 	@Override

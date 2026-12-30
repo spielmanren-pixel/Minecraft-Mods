@@ -214,7 +214,7 @@ final class YouPage {
 			List<Component> here = new ArrayList<>();
 			for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (here.size() < 12) here.add(Component.literal(o.getPlainTextName() + "  ").withStyle(o == p ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal(game.doing(o)).withStyle(ChatFormatting.GRAY)));
 			all.add(Chest.picture(head(p), Chest.text("Who's here", ChatFormatting.AQUA), more(here)), does(p, "who"));
-			all.add("filled_map", Chest.text("This game", ChatFormatting.AQUA), more(Chest.wrap((running ? game.settings : menus.startSettings()).summary().replace("  -  ", ", "), ChatFormatting.GRAY)), does(p, "how"));
+			all.add("filled_map", Chest.text("This game", ChatFormatting.AQUA), more(Chest.wrap((running ? game.settings : menus.startSettings()).summary(), ChatFormatting.GRAY)), does(p, "how"));
 			all.add("gold_ingot", Chest.text("Records", ChatFormatting.AQUA), more(List.of()), does(p, "records"));
 			all.add("name_tag", Chest.text("Commands", ChatFormatting.AQUA), more(List.of()), does(p, "commands"));
 			page.line(4, "cyan");

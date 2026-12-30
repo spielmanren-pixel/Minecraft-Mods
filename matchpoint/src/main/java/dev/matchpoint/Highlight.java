@@ -300,7 +300,7 @@ final class Highlight extends Playback {
 			return true;
 		}
 		String title = (clip().by != null ? "Clip by " + clip().by + ": " : clips.size() == 1 ? "Play of the game: " : "Best moments: ") + rec.nameOf(clip().star) + (clip().what.isEmpty() ? "" : ", " + clip().what.toLowerCase(Locale.ROOT));
-		for (ServerPlayer p : all) p.sendOverlayMessage(Component.literal(title).withStyle(ChatFormatting.GOLD)
+		for (ServerPlayer p : all) Mark.tell(p, Component.literal(title).withStyle(ChatFormatting.GOLD)
 			.append(Component.literal(enough.contains(p.getUUID()) ? "   Skips when half of you sneak (" + enough.size() + " of " + all.size() + ")" : "   Sneak to skip").withStyle(ChatFormatting.GRAY)));
 		return false;
 	}

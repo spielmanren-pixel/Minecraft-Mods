@@ -197,7 +197,7 @@ final class Hub {
 		List<Presets.Preset> lately = game.presets.lately();
 		for (int i = 0; i < Math.min(lately.size(), LATELY.length) && menus.mayChange(p); i++) {
 			Presets.Preset one = lately.get(i);
-			page.put(LATELY[i], Chest.picture(one.picture(), Chest.text("Again: " + one.name, ChatFormatting.AQUA), Chest.wrap(one.look().summary().replace("  -  ", ", "), ChatFormatting.GRAY)), () -> {
+			page.put(LATELY[i], Chest.picture(one.picture(), Chest.text("Again: " + one.name, ChatFormatting.AQUA), Chest.wrap(one.look().summary(), ChatFormatting.GRAY)), () -> {
 				menus.preset(p, "lately", one.id, "", "", "");
 				game(p);
 			});
@@ -220,7 +220,7 @@ final class Hub {
 		}
 		boolean mine = game.presets.mine(p, preset, game.mayControl(p));
 		Chest.open(p, preset.name, page -> {
-			page.put(4, Chest.shining(Chest.picture(preset.picture(), Component.literal(preset.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Chest.wrap(preset.look().summary().replace("  -  ", ", "), ChatFormatting.GRAY))), (Chest.Click) null);
+			page.put(4, Chest.shining(Chest.picture(preset.picture(), Component.literal(preset.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Chest.wrap(preset.look().summary(), ChatFormatting.GRAY))), (Chest.Click) null);
 			page.put(19, Chest.picture("lime_dye", Chest.text("Choose it", ChatFormatting.GREEN), List.of()), () -> {
 				menus.usePreset(p, id);
 				game(p);
@@ -332,7 +332,7 @@ final class Hub {
 			steps.remove(p.getUUID());
 			open(p);
 		});
-		if (busy || game.replaying()) page.put(40, Chest.picture("lime_stained_glass_pane", Component.literal(game.replaying() ? "A replay is on" : game.isBetweenRounds() ? "Between rounds" : game.isPaused() ? "Paused" : game.phase().label).withStyle(ChatFormatting.GREEN), live.isEmpty() ? List.of() : Chest.wrap(live.replace("  -  ", ", "), ChatFormatting.GRAY)), (Chest.Click) null);
+		if (busy || game.replaying()) page.put(40, Chest.picture("lime_stained_glass_pane", Component.literal(game.replaying() ? "A replay is on" : game.isBetweenRounds() ? "Between rounds" : game.isPaused() ? "Paused" : game.phase().label).withStyle(ChatFormatting.GREEN), live.isEmpty() ? List.of() : Chest.wrap(live, ChatFormatting.GRAY)), (Chest.Click) null);
 	}
 
 	private static ItemStack control(String icon, String name, String about) {

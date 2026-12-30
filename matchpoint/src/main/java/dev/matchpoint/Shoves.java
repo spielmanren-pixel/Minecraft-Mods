@@ -234,7 +234,7 @@ abstract class Shoves extends Play {
 		}
 
 		private void tell(Contestant c, ServerPlayer p) {
-			game.steady(p, Component.empty().append(shown(percent(c.id))).append(Component.literal("  -  " + c.lives + (c.lives == 1 ? " life" : " lives")).withStyle(ChatFormatting.GRAY)));
+			game.steady(p, Component.empty().append(shown(percent(c.id))).append(Component.literal(", " + c.lives + (c.lives == 1 ? " life" : " lives")).withStyle(ChatFormatting.GRAY)));
 		}
 
 		@Override

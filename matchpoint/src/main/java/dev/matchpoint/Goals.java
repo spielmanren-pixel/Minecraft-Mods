@@ -561,7 +561,7 @@ class Goals {
 				ItemEntity nearest = null;
 				for (ItemEntity item : gems) if (item.isAlive() && item.level() == p.level() && (nearest == null || item.distanceToSqr(p) < nearest.distanceToSqr(p))) nearest = item;
 				game.steady(p, Component.literal("You carry " + count + (count == 1 ? " emerald" : " emeralds")).withStyle(ChatFormatting.GREEN)
-					.append(Component.literal(nearest == null ? "" : "  -  nearest " + Math.round(nearest.distanceTo(p)) + " blocks " + Game.direction(p.position(), nearest.position())).withStyle(ChatFormatting.GRAY)));
+					.append(Component.literal(nearest == null ? "" : ", nearest " + Math.round(nearest.distanceTo(p)) + " blocks " + Game.direction(p.position(), nearest.position())).withStyle(ChatFormatting.GRAY)));
 			}
 		});
 		if (!now.equals(game.held)) {
@@ -588,7 +588,7 @@ class Goals {
 			boolean hunted = game.fighters().stream().anyMatch(h -> c.id.equals(h.target) && game.player(h) != null && game.player(h).level() == player.level() && game.player(h).distanceTo(player) < 20);
 			game.steady(player, Component.literal("Your target: ").withStyle(ChatFormatting.GRAY).append(Component.literal(target.name).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
 				.append(Component.literal(near ? "  " + Math.round(player.distanceTo(game.player(target))) + " blocks " + Game.direction(player.position(), game.player(target).position()) : "").withStyle(ChatFormatting.GRAY))
-				.append(Component.literal(hunted ? "  -  your hunter is close!" : "").withStyle(ChatFormatting.GOLD)));
+				.append(Component.literal(hunted ? ", your hunter is close!" : "").withStyle(ChatFormatting.GOLD)));
 		}
 	}
 
@@ -661,7 +661,7 @@ class Goals {
 		});
 		fuse--;
 		// The one holding it always knows how long they have.
-		if (fuse > 0 && fuse % 10 == 0) game.steady(player, Component.literal("You have the potato! Hit someone  -  " + (fuse + 19) / 20 + "s").withStyle(fuse <= 100 ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD));
+		if (fuse > 0 && fuse % 10 == 0) game.steady(player, Component.literal("You have the potato! Hit someone within " + (fuse + 19) / 20 + "s").withStyle(fuse <= 100 ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD));
 		if (fuse > 0) {
 			if (fuse % 20 == 0 && fuse <= 100) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1 + (100 - fuse) / 100f);
 			if (game.clock % 4 == 0) player.level().sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 2.5, player.getZ(), 3, 0.1, 0.1, 0.1, 0.01);

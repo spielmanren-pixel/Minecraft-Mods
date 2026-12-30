@@ -54,7 +54,7 @@ final class Anvils extends Arcade {
 	@Override
 	String barText() {
 		long left = game.contestants.values().stream().filter(c -> c.lives > 0).count();
-		return left + (left == 1 ? " player left" : " players left") + "  -  wave " + wave;
+		return left + (left == 1 ? " player left" : " players left") + ", wave " + wave;
 	}
 
 	@Override

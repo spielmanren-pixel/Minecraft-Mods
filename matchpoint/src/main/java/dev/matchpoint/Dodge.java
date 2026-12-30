@@ -125,7 +125,7 @@ final class Dodge extends Arcade {
 		}
 		if (every(20)) game.eachFighter((c, p) -> {
 			int mine = count(p, Dodge::ball);
-			game.steady(p, mine > 0 ? Component.literal(mine + (mine == 1 ? " ball" : " balls")).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("  -  right-click to throw").withStyle(ChatFormatting.GRAY))
+			game.steady(p, mine > 0 ? Component.literal(mine + (mine == 1 ? " ball" : " balls")).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal(", right-click to throw").withStyle(ChatFormatting.GRAY))
 				: Component.literal("Grab a ball!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
 		});
 	}

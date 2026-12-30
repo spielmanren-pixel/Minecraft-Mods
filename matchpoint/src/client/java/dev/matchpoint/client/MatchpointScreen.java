@@ -1206,8 +1206,6 @@ public class MatchpointScreen extends Stage {
 		return Sure.asking();
 	}
 
-	}
-
 	// Footer
 
 	private void act(String action) {

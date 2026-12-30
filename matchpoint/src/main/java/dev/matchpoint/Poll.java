@@ -60,7 +60,7 @@ final class Poll {
 		Map<Settings.Goal, Integer> wanted = new HashMap<>();
 		game.wishes.forEach((id, goal) -> wanted.merge(goal, 1, Integer::sum));
 		wanted.entrySet().stream().sorted(Comparator.comparingInt(e -> -e.getValue())).limit(4).forEach(e -> all.add(of(Mode.of(e.getKey()))));
-		game.presets.all().stream().filter(x -> x.played > 0).sorted(Comparator.comparingInt(x -> -x.played)).limit(2).forEach(x -> all.add(new Choice(null, x.id, x.name, x.picture(), x.look().summary().replace("  -  ", ", "))));
+		game.presets.all().stream().filter(x -> x.played > 0).sorted(Comparator.comparingInt(x -> -x.played)).limit(2).forEach(x -> all.add(new Choice(null, x.id, x.name, x.picture(), x.look().summary())));
 		List<Mode> others = new ArrayList<>(Mode.ALL.stream().filter(m -> m.goal() != Settings.Goal.RANDOM && m.least() <= Math.max(2, here) && !wanted.containsKey(m.goal())).toList());
 		Collections.shuffle(others);
 		for (Mode m : others) if (all.size() < MOST) all.add(of(m));

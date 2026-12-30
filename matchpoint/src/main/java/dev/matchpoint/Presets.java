@@ -345,7 +345,7 @@ public final class Presets {
 			one.id = p.id;
 			one.name = p.name;
 			one.icon = p.picture();
-			one.line = p.look().summary().replace("  -  ", ", ");
+			one.line = p.look().summary();
 			one.by = p.byName;
 			one.played = p.played;
 			one.mine = mine(to, p, owner);

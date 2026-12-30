@@ -144,7 +144,7 @@ final class Glass extends Arcade {
 		});
 		if (every(20)) game.eachFighter((c, p) -> {
 			int row = Math.max(0, best.getOrDefault(c.id, -1) + 1), top = best.values().stream().mapToInt(i -> i + 1).max().orElse(0);
-			game.steady(p, Component.literal("Row " + row + " of " + left.length).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal(row >= top && row > 0 ? "  -  you're the furthest" : "").withStyle(ChatFormatting.GRAY)));
+			game.steady(p, Component.literal("Row " + row + " of " + left.length).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD).append(Component.literal(row >= top && row > 0 ? ", you're the furthest" : "").withStyle(ChatFormatting.GRAY)));
 		});
 	}
 

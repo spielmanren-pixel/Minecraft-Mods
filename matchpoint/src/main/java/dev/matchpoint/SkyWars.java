@@ -253,6 +253,6 @@ final class SkyWars extends Play {
 	String barText() {
 		long left = game.contestants.values().stream().filter(c -> c.lives > 0).count();
 		int until = (REFILL - game.clock % REFILL) / 20;
-		return left + (left == 1 ? " player left" : " players left") + "  -  chests refill in " + until / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", until % 60);
+		return left + (left == 1 ? " player left" : " players left") + ", chests refill in " + until / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", until % 60);
 	}
 }

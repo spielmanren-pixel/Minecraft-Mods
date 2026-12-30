@@ -102,7 +102,7 @@ final class Rising extends Play {
 		}
 		if (every(20)) game.eachFighter((c, p) -> {
 			int above = p.getBlockY() - level - 1, wait = Math.max(0, risesAt - game.clock + 19) / 20;
-			String text = level < first ? "Lava in " + wait + "s" : above <= 0 ? "The lava is at your feet!" : "Lava " + above + (above == 1 ? " block" : " blocks") + " below you  -  up in " + wait + "s";
+			String text = level < first ? "Lava in " + wait + "s" : above <= 0 ? "The lava is at your feet!" : "Lava " + above + (above == 1 ? " block" : " blocks") + " below you, up in " + wait + "s";
 			game.steady(p, Component.literal(text).withStyle(above <= 2 && level >= first ? ChatFormatting.RED : ChatFormatting.GOLD));
 		});
 	}
@@ -110,7 +110,7 @@ final class Rising extends Play {
 	@Override
 	String barText() {
 		long left = game.contestants.values().stream().filter(c -> c.lives > 0).count();
-		return left + (left == 1 ? " player left" : " players left") + (level < first ? "  -  lava in " + Math.max(0, risesAt - game.clock + 19) / 20 + "s" : "");
+		return left + (left == 1 ? " player left" : " players left") + (level < first ? ", lava in " + Math.max(0, risesAt - game.clock + 19) / 20 + "s" : "");
 	}
 
 	/** How high it is now, for the tests. */

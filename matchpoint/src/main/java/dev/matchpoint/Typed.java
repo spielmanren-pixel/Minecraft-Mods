@@ -263,7 +263,7 @@ final class Typed {
 		List<ServerPlayer> here = game.server.getPlayerList().getPlayers();
 		switch (word) {
 			case "bet" -> game.contestants.values().forEach(c -> fits.put(c.name, c.id.equals(player.getUUID()) ? "That's you" : ""));
-			case "go", "preset" -> game.presets.all().forEach(p -> fits.put(p.name, p.look().summary().replace("  -  ", ", ")));
+			case "go", "preset" -> game.presets.all().forEach(p -> fits.put(p.name, p.look().summary()));
 			case "mode" -> Mode.ALL.forEach(m -> fits.put(m.label(), m.line()));
 			case "cheer", "tomato" -> game.fighters().forEach(c -> fits.put(c.name, ""));
 			case "watch" -> {

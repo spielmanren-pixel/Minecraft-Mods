@@ -162,7 +162,7 @@ final class Bridges extends Arcade {
 		points.merge(c.id, 1, Integer::sum);
 		c.goals++;
 		game.fireworks(p.level(), middle().add(-side(c) * HOLE, 2, 0), 2);
-		game.title(Component.empty().append(named(c)).append(Component.literal(" scored!").withStyle(ChatFormatting.WHITE)), Component.literal(game.held.getOrDefault((Object) 0, 0) + (c.team == 0 ? 1 : 0) + "  -  " + (game.held.getOrDefault((Object) 1, 0) + (c.team == 1 ? 1 : 0))).withStyle(ChatFormatting.GRAY), 40);
+		game.title(Component.empty().append(named(c)).append(Component.literal(" scored!").withStyle(ChatFormatting.WHITE)), Component.literal(game.held.getOrDefault((Object) 0, 0) + (c.team == 0 ? 1 : 0) + " : " + (game.held.getOrDefault((Object) 1, 0) + (c.team == 1 ? 1 : 0))).withStyle(ChatFormatting.GRAY), 40);
 		game.sound(SoundEvents.PLAYER_LEVELUP, 1);
 		if (game.score(c, 1)) return;
 		again();
@@ -260,7 +260,7 @@ final class Bridges extends Arcade {
 
 	@Override
 	String barText() {
-		return game.sideName(0) + " " + game.held.getOrDefault((Object) 0, 0) + "  -  " + game.held.getOrDefault((Object) 1, 0) + " " + game.sideName(1);
+		return game.sideName(0) + " " + game.held.getOrDefault((Object) 0, 0) + " : " + game.held.getOrDefault((Object) 1, 0) + " " + game.sideName(1);
 	}
 
 	@Override

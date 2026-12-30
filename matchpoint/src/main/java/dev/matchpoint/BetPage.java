@@ -46,7 +46,7 @@ final class BetPage {
 			picture.setCount(Math.max(1, backers.size()));
 			Runnable click = () -> {
 				String problem = game.bet(p, c.name);
-				if (problem != null) p.sendOverlayMessage(Component.literal(problem).withStyle(ChatFormatting.RED));
+				if (problem != null) Mark.tell(p, Component.literal(problem).withStyle(ChatFormatting.RED));
 			};
 			page.put(PLACES[i], yes ? Chest.shining(picture) : picture, open ? click : null);
 		}

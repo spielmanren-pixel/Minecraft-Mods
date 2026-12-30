@@ -106,7 +106,7 @@ final class Paint extends Play {
 			game.showBoard();
 			int all = Math.max(1, painted.size());
 			game.eachFighter((c, p) -> game.steady(p, Component.literal("You: " + game.held.getOrDefault(c.side(), 0) * 100 / all + "%").withStyle(Hue.of(game, c.side()).chat(), ChatFormatting.BOLD)
-				.append(Component.literal("  of the paint  -  " + game.held.getOrDefault(c.side(), 0) + " blocks").withStyle(ChatFormatting.GRAY))));
+				.append(Component.literal(" of the paint, " + game.held.getOrDefault(c.side(), 0) + " blocks").withStyle(ChatFormatting.GRAY))));
 		}
 	}
 

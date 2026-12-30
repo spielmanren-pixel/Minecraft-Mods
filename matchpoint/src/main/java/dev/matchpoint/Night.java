@@ -330,7 +330,7 @@ final class Night {
 		if (now % 10 == 0) {
 			game.bar.setVisible(true);
 			game.bar.setColor(BossEvent.BossBarColor.PURPLE);
-			game.bar.setName(Component.literal("Stand on the game you want  -  " + Math.max(0, left + 19) / 20 + "s"));
+			game.bar.setName(Mark.bar("Stand on the game you want", Math.max(0, left + 19) / 20 + "s"));
 			game.bar.setProgress(Math.clamp((float) left / CHOOSING, 0f, 1f));
 		}
 		if (left > 0 && left <= 60 && left % 20 == 0) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.3f);
@@ -400,7 +400,7 @@ final class Night {
 	private void tickNext(int now) {
 		if (now < startsAt) return;
 		if (game.journal().tidying()) {
-			if (now % 10 == 0) game.bar.setName(Component.literal("Getting the island ready..."));
+			if (now % 10 == 0) game.bar.setName(Mark.bar("Getting the island ready", ""));
 			return;
 		}
 		Idea idea = next;
@@ -474,7 +474,7 @@ final class Night {
 		if (after % 20 == 0) {
 			game.bar.setVisible(true);
 			game.bar.setColor(BossEvent.BossBarColor.PURPLE);
-			game.bar.setName(Component.literal(number >= games ? "And the winner is..." : "Back to the island in " + Math.max(0, AFTER - after) / 20 + "s"));
+			game.bar.setName(Mark.bar(number >= games ? "And the winner is..." : "Back to the island in", number >= games ? "" : Math.max(0, AFTER - after) / 20 + "s"));
 			game.bar.setProgress(Math.clamp(1 - (float) after / AFTER, 0f, 1f));
 		}
 		if (after >= AFTER) game.enterLobby();
@@ -520,7 +520,7 @@ final class Night {
 		if (now % 20 == 0) {
 			game.bar.setVisible(true);
 			game.bar.setColor(BossEvent.BossBarColor.YELLOW);
-			game.bar.setName(Component.literal(best.isEmpty() ? "Good night!" : names.getOrDefault(best.getFirst(), "?") + " wins the night!"));
+			game.bar.setName(Mark.bar(best.isEmpty() ? "Good night!" : names.getOrDefault(best.getFirst(), "?") + " wins the night!", ""));
 			game.bar.setProgress(Math.clamp(1 - (float) now / CEREMONY, 0f, 1f));
 		}
 		if (now >= CEREMONY) game.endNight();

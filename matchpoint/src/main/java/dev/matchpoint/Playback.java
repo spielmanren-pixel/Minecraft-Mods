@@ -328,7 +328,7 @@ class Playback {
 		ticks++;
 		if (!started) {
 			boolean ready = ready();
-			if (ticks % 5 == 0) for (ServerPlayer p : game.server.getPlayerList().getPlayers()) p.sendOverlayMessage(Component.literal("Getting the replay ready" + ".".repeat(ticks / 5 % 4)).withStyle(ChatFormatting.AQUA));
+			if (ticks % 5 == 0) for (ServerPlayer p : game.server.getPlayerList().getPlayers()) Mark.tell(p, Component.literal("Getting the replay ready" + ".".repeat(ticks / 5 % 4)).withStyle(ChatFormatting.AQUA));
 			if (!ready) return;
 			raise();
 			return;
@@ -438,7 +438,7 @@ class Playback {
 				aim(view, lens, 1);
 				lens.give(p);
 			}
-			if (views.containsKey(p.getUUID())) p.sendOverlayMessage(Component.literal((view.kind() == Kind.DIRECTOR ? "The camera picks who to follow." : (view.kind() == Kind.EYES ? "Through the eyes of " : "Following ") + rec.nameOf(view.whom()) + ".") + " Sneak to fly again").withStyle(ChatFormatting.AQUA));
+			if (views.containsKey(p.getUUID())) Mark.tell(p, Component.literal((view.kind() == Kind.DIRECTOR ? "The camera picks who to follow." : (view.kind() == Kind.EYES ? "Through the eyes of " : "Following ") + rec.nameOf(view.whom()) + ".") + " Sneak to fly again").withStyle(ChatFormatting.AQUA));
 		}
 		lenses.keySet().removeIf(v -> !views.containsValue(v));
 	}
@@ -459,7 +459,7 @@ class Playback {
 			UUID whom = e.getValue().whom();
 			if (whom != null && !cast.on(whom) && (e.getValue().kind() == Kind.EYES || cast.lastPlace(whom, cursor) == null)) {
 				view(p, new View(Kind.DIRECTOR, null));
-				p.sendOverlayMessage(Component.literal(rec.nameOf(whom) + " is out, so the camera picks someone else. Sneak to fly").withStyle(ChatFormatting.AQUA));
+				Mark.tell(p, Component.literal(rec.nameOf(whom) + " is out, so the camera picks someone else. Sneak to fly").withStyle(ChatFormatting.AQUA));
 				continue;
 			}
 			Lens lens = lenses.get(e.getValue());
@@ -578,7 +578,7 @@ class Playback {
 	Component status() {
 		Round r = round();
 		int now = Math.max(0, (int) cursor - r.start) / 20, all = Math.max(0, r.end - r.start) / 20;
-		return Component.literal("Round " + r.number + (rec.rounds.size() > 1 ? " of " + rec.rounds.size() : "") + "   " + clock(now) + " / " + clock(all) + "   " + (paused ? "Paused" : speedText())).withStyle(paused ? ChatFormatting.YELLOW : ChatFormatting.AQUA);
+		return Mark.bar("Round " + r.number + (rec.rounds.size() > 1 ? " of " + rec.rounds.size() : "") + ", " + (paused ? "paused" : speedText().toLowerCase(java.util.Locale.ROOT)), clock(now) + " / " + clock(all)).withStyle(paused ? ChatFormatting.YELLOW : ChatFormatting.AQUA);
 	}
 
 	String speedText() {

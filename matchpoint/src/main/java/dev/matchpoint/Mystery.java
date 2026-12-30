@@ -294,7 +294,7 @@ final class Mystery extends Play {
 			MutableComponent role = Component.literal(murders ? "Murderer" : c.id.equals(detective) ? "Detective" : "Innocent").withStyle(murders ? ChatFormatting.RED : c.id.equals(detective) ? ChatFormatting.AQUA : ChatFormatting.GREEN);
 			long left = game.contestants.values().stream().filter(o -> o.camp == Camp.INNOCENTS && o.lives > 0).count();
 			String rest = murders ? game.clock < CALM ? "knife in " + (CALM - game.clock + 19) / 20 : left + " to go" : have + " of " + settings().goldForBow + " gold";
-			game.steady(p, role.append(Component.literal("  -  " + rest).withStyle(ChatFormatting.GRAY)));
+			game.steady(p, role.append(Component.literal(", " + rest).withStyle(ChatFormatting.GRAY)));
 		});
 		if (murderers.isEmpty()) return;
 		boolean hunting = game.contestants.values().stream().anyMatch(c -> c.camp == Camp.MURDERERS && c.lives > 0);

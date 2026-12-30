@@ -207,7 +207,7 @@ class Owner {
 		Integer last = warned.get(player.getUUID());
 		if (last != null && now - last < 40) return;
 		warned.put(player.getUUID(), now);
-		player.sendOverlayMessage(Component.literal("The owner stopped you from " + limit.what).withStyle(ChatFormatting.RED));
+		Mark.tell(player, Component.literal("The owner stopped you from " + limit.what).withStyle(ChatFormatting.RED));
 	}
 
 	// Powers
@@ -255,7 +255,7 @@ class Owner {
 		if (everyone(owner, what, text)) {
 			if (result == null) result = world;
 			else if (world != null) {
-				owner.sendOverlayMessage(Component.literal(result).withStyle(ChatFormatting.GRAY));
+				Mark.tell(owner, Component.literal(result).withStyle(ChatFormatting.GRAY));
 				return;
 			}
 			if (world != null) remember(data, world);
@@ -276,7 +276,7 @@ class Owner {
 		}
 		if (players.isEmpty()) {
 			// A power, or an Again button, for someone who has left since.
-			if (json.has("player")) owner.sendOverlayMessage(Component.literal("They left").withStyle(ChatFormatting.GRAY));
+			if (json.has("player")) Mark.tell(owner, Component.literal("They left").withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		// For everyone at once, all of them end up the same.
@@ -300,7 +300,7 @@ class Owner {
 				case "kick" -> "The owner can't be kicked";
 				default -> "That did nothing for " + whom + " right now";
 			};
-			if (result != null) owner.sendOverlayMessage(Component.literal(result).withStyle(ChatFormatting.GRAY));
+			if (result != null) Mark.tell(owner, Component.literal(result).withStyle(ChatFormatting.GRAY));
 			return;
 		}
 		// A quiet word that it worked, unless they did it to themselves and already got told.
@@ -340,7 +340,7 @@ class Owner {
 		if (done == null) return;
 		done = Character.toUpperCase(done.charAt(0)) + done.substring(1);
 		result = done;
-		owner.sendOverlayMessage(Component.literal(done).withStyle(ChatFormatting.GREEN));
+		Mark.tell(owner, Component.literal(done).withStyle(ChatFormatting.GREEN));
 		if (REPEATABLE.contains(what)) remember(data, done);
 	}
 
@@ -414,7 +414,7 @@ class Owner {
 				if (turn.limit()) set.add(limit);
 				else set.remove(limit);
 				if (set.isEmpty()) limits.remove(player.getUUID());
-				player.sendOverlayMessage(Component.literal(turn.limit() ? "The owner stopped you from " + limit.what : "You can go back to " + limit.what).withStyle(turn.limit() ? ChatFormatting.RED : ChatFormatting.GREEN));
+				Mark.tell(player, Component.literal(turn.limit() ? "The owner stopped you from " + limit.what : "You can go back to " + limit.what).withStyle(turn.limit() ? ChatFormatting.RED : ChatFormatting.GREEN));
 			}
 			case "launch" -> {
 				if (!player.isAlive() || player.isSpectator()) return false;
@@ -556,9 +556,7 @@ class Owner {
 				if (message.isEmpty()) return false;
 				if (message.length() > LONGEST_MESSAGE) message = message.substring(0, LONGEST_MESSAGE);
 				Component shown = Component.literal(message).withStyle(ChatFormatting.YELLOW);
-				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0, 70, 10));
-				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(shown));
-				player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.empty()));
+				Mark.title(player, Component.empty(), shown, 0, 70);
 				player.sendSystemMessage(Component.literal(owner.getPlainTextName() + " to you: ").withStyle(ChatFormatting.GOLD).append(shown));
 				Game.soundFor(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
 			}
@@ -673,7 +671,7 @@ class Owner {
 				machine = !machine;
 				nextPrank = game.server.getTickCount() + 600;
 				result = machine ? "The prank machine is on: a small prank every few minutes" : "The prank machine is off";
-				owner.sendOverlayMessage(Component.literal(result).withStyle(machine ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+				Mark.tell(owner, Component.literal(result).withStyle(machine ? ChatFormatting.GREEN : ChatFormatting.GRAY));
 			}
 			case "speed" -> {
 				int i = SPEEDS.indexOf(text);
@@ -711,7 +709,7 @@ class Owner {
 				sneaky.clear(null);
 				trolls.undo(null);
 				if (watched != null) stopWatching();
-				owner.sendOverlayMessage(Component.literal("All your powers are off").withStyle(ChatFormatting.GREEN));
+				Mark.tell(owner, Component.literal("All your powers are off").withStyle(ChatFormatting.GREEN));
 			}
 			case "unlimit" -> {
 				// Lets everyone do everything again, also who isn't here right now.
@@ -833,7 +831,7 @@ class Owner {
 		}
 		aside.forEach(stack -> Game.hand(owner, stack));
 		geared.add(owner.getUUID());
-		owner.sendOverlayMessage(Component.literal("You got " + (loadout.name == null ? "your gear" : loadout.name)).withStyle(ChatFormatting.LIGHT_PURPLE));
+		Mark.tell(owner, Component.literal("You got " + (loadout.name == null ? "your gear" : loadout.name)).withStyle(ChatFormatting.LIGHT_PURPLE));
 		owner.playSound(SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1, 1);
 	}
 
@@ -863,7 +861,7 @@ class Owner {
 		}
 		Contestant mine = game.contestants.get(owner.getUUID());
 		if (watched == null && mine != null && mine.in() && game.phase().running()) {
-			owner.sendOverlayMessage(Component.literal("You're playing. You can watch them when you're out.").withStyle(ChatFormatting.YELLOW));
+			Mark.tell(owner, Component.literal("You're playing. You can watch them when you're out.").withStyle(ChatFormatting.YELLOW));
 			return;
 		}
 		if (watched == null) beforeWatching = new Before(owner.gameMode(), owner.level().dimension(), owner.position(), owner.getYRot(), owner.getXRot());
@@ -871,7 +869,7 @@ class Owner {
 		owner.setGameMode(GameType.SPECTATOR);
 		owner.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), player.getYRot(), player.getXRot(), true);
 		owner.setCamera(player);
-		owner.sendOverlayMessage(Component.literal("Watching " + player.getPlainTextName() + ". Click Stop watching to come back.").withStyle(ChatFormatting.AQUA));
+		Mark.tell(owner, Component.literal("Watching " + player.getPlainTextName() + ". Click Stop watching to come back.").withStyle(ChatFormatting.AQUA));
 	}
 
 	private ServerPlayer ownerOnline() {
@@ -916,7 +914,7 @@ class Owner {
 	}
 
 	private static void tell(ServerPlayer player, String text) {
-		player.sendOverlayMessage(Component.literal(text).withStyle(ChatFormatting.AQUA));
+		Mark.tell(player, Component.literal(text).withStyle(ChatFormatting.AQUA));
 	}
 
 	private static void hold(ServerPlayer player, boolean on) {
