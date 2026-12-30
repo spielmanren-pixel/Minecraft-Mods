@@ -416,15 +416,23 @@ public class MatchpointScreen extends Screen {
 		rows.wide(new Banner(full(), name(), (now == null ? "" : s.goal.label + (changed ? ", changed since you saved it" : "") + ". ") + s.summary().replace("  -  ", ", "), icon(), () -> openPage(GAME)).tip("What's chosen now. Click for its settings."));
 
 		LinearLayout top = LinearLayout.horizontal().spacing(GAP);
-		int third = (full() - GAP * 2) / 3;
+		int pair = (full() - GAP) / 2;
 		top.addChild(Flat.builder(Component.literal("Game Night..."), b -> minecraft.gui.setScreen(new ChoiceScreen<>(this, "How many games?", NIGHTS, 0, n -> n + " games", n -> n == 3 ? "A quick one." : n == 5 ? "Just right." : n == 7 ? "The whole evening." : "Nobody goes to bed.", n -> {
 			MatchpointClient.saveSettings();
 			MatchpointClient.send(friend() ? "friendnight" : "night", "" + n);
 			minecraft.gui.setScreen(null);
-		}))).width(third).tone(Look.GOLD).icon("golden_helmet").tooltip(tooltip("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.\n\nYour own settings stay as they are.")).build());
+		}))).width(pair).tone(Look.GOLD).icon("golden_helmet").tooltip(tooltip("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.\n\nYour own settings stay as they are.")).build());
+		Flat poll = Flat.builder(Component.literal("Let everyone vote"), b -> {
+			MatchpointClient.saveSettings();
+			MatchpointClient.send("poll", "");
+		}).width(full() - pair - GAP).tone(Look.GOOD).icon("bell").tooltip(tooltip("Everybody gets a page with a few games, also without the mod: what people said they'd like, your favorite presets, and some others. Whatever wins starts by itself.")).build();
+		poll.active = mayChange() && (!friend() || MatchpointClient.state.mayStart);
+		top.addChild(poll);
+		rows.wide(top);
+		top = LinearLayout.horizontal().spacing(GAP);
 		Mode surprise = Mode.of(Settings.Goal.RANDOM);
-		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(third).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line() + ".")).build()));
-		top.addChild(able(Sure.button("Start over", "Puts everything about the game back to how it starts, on every page. Your presets stay.", full() - (third + GAP) * 2, () -> {
+		top.addChild(able(Flat.builder(Component.literal(surprise.label()), b -> choose(surprise)).width(pair).tone(Look.PINK).icon(surprise.icon()).tooltip(tooltip(surprise.line() + ".")).build()));
+		top.addChild(able(Sure.button("Start over", "Puts everything about the game back to how it starts, on every page. Your presets stay.", full() - pair - GAP, () -> {
 			watchForChanges();
 			MatchpointClient.use(Mode.fresh(s()));
 			MatchpointClient.saveSettings();

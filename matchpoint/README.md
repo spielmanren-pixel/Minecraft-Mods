@@ -161,11 +161,12 @@ Hover over anything for an explanation, and right-click a slider to type a numbe
 
 ## Playing with friends
 
-- **What does everyone want?** Everyone can say what they'd like to play. It shows as a heart on that game in your menu.
+- **What does everyone want?** Everyone can say what they'd like to play, and it shows as a heart on that game in your menu. Or click **Let everyone vote**: everybody gets a page with a few games, and whatever wins starts by itself.
 - **Bets** on who wins, with streaks and shout-outs.
 - **Round and match summaries**: the podium, everyone's numbers, awards (also silly ones), how the fight went over time, and rivalries. You choose what's on them, in which order. `/mp summary copy` puts it on your clipboard for the group chat.
 - **Play of the game**: the best moment of the round plays again for everyone, and one click saves it.
 - **Cheers and tomatoes**: whoever watches can cheer for someone, or throw a tomato that does nothing at all.
+- **Snowballs in the break**: between two rounds of a match, every swing throws a snowball. They only push a little.
 - **Gravestones** with last words where someone went down.
 - **Rematch**: once everyone clicks **[Play again]**, the same game starts again.
 - **Teams** have names like the Red Rascals and the Blue Biscuits, and `/mp teamname` lets them choose their own. There's team chat with `/t`, fair teams, and `/here` to show your team where you are.
@@ -223,6 +224,8 @@ Everything works by clicking, and can be typed too. `/mp help` lists all of it, 
 | `/quiet` | No sounds from Matchpoint, just for you |
 | `/loadout` | The page to pick a loadout |
 | `/mp wish` | Say what you'd like to play |
+| `/mp poll` | Let everyone vote on what to play next |
+| `/mp find <word>` | Find a map, a game, a twist or a setting |
 | `/mp mode <game>`, `/mp preset <name>`, `/mp savepreset <name>` | Set up a game by typing |
 | `/mp stats <name>`, `/mp top` | Stats and leaderboards |
 | `/mp summary` | The last round again. Also `match`, `all` and `copy` |

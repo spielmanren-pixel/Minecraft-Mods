@@ -1,6 +1,7 @@
 package dev.matchpoint.client;
 
 import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Finder;
 import dev.matchpoint.Icons;
 import dev.matchpoint.Loadout;
 import dev.matchpoint.Mode;
@@ -12,8 +13,6 @@ import dev.matchpoint.Twist;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
@@ -29,13 +28,6 @@ final class FindScreen extends Sheet {
 	private static String typed = "";
 	/** What was picked last, for when nothing is typed. */
 	private static final List<String> RECENT = new ArrayList<>();
-
-	/** Words people use for things that are called something else here. */
-	private static final Map<String, String> ALSO = Map.ofEntries(Map.entry("combat", "pvp 1.8 1.8.9 cooldown cps fighting old new modern"), Map.entry("noCooldown", "cps spam click attack speed"), Map.entry("hearts", "hp health life"),
-		Map.entry("knockback", "kb velocity"), Map.entry("reachMore", "range distance"), Map.entry("naturalRegen", "heal regeneration saturation"), Map.entry("fightMinutes", "timer time limit length"),
-		Map.entry("graceSeconds", "peace protection invincible"), Map.entry("borderMinutes", "zone storm shrink"), Map.entry("gatherMode", "gear kit equipment items"), Map.entry("hostileMobs", "monsters zombies creepers spawn"),
-		Map.entry("scoreboard", "sidebar hud"), Map.entry("friendlyFire", "team damage"), Map.entry("teams", "2v2 3v3 sides"), Map.entry("matchMode", "best of series rounds tournament cup bracket"), Map.entry("lives", "respawn deaths"),
-		Map.entry("roundSummary", "results stats recap"), Map.entry("matchSummary", "results stats recap"), Map.entry("locatorBar", "compass tracker"), Map.entry("supplyMinutes", "airdrop chest loot"), Map.entry("showWatchers", "spectators ghost heads"));
 
 	/** @param stays the page stays open after a click, to click more of them */
 	private record Entry(String name, String kind, String icon, String value, String words, String help, boolean stays, Runnable does) {
@@ -130,7 +122,7 @@ final class FindScreen extends Sheet {
 				} catch (RuntimeException e) {
 					value = "";
 				}
-				String words = page.title() + " " + section.title() + " " + ALSO.getOrDefault(option.key, "") + " " + (option.help() == null ? "" : option.help());
+				String words = page.title() + " " + section.title() + " " + Finder.also(option);
 				// A switch is one click from here. Anything else has more to choose from than fits in a row.
 				if (option instanceof Options.Toggle toggle && MatchpointScreen.mayChange()) all.add(new Entry(label, page.title(), Icons.option(option), toggle.on(s) ? "ON" : "OFF", words, option.help(), true, () -> {
 					toggle.set(s(), !toggle.on(s()));
@@ -149,33 +141,20 @@ final class FindScreen extends Sheet {
 	}
 
 	private void search() {
-		String words = typed.strip().toLowerCase(Locale.ROOT);
 		List<Entry> all = all();
-		if (words.isEmpty()) {
+		if (typed.isBlank()) {
 			found = RECENT.stream().flatMap(key -> all.stream().filter(e -> e.key().equals(key)).limit(1)).toList();
 			note.setMessage(Component.literal(found.isEmpty() ? "Try volcano, pvp or tournament" : "What you picked last"));
 		} else {
-			found = all.stream().filter(e -> place(e, words) < 9).sorted(Comparator.comparingInt(e -> place(e, words))).toList();
+			found = all.stream().filter(e -> place(e) < 9).sorted(Comparator.comparingInt(FindScreen::place)).toList();
 			note.setMessage(Component.literal(found.isEmpty() ? "Nothing like that" : found.size() + " found. Arrows and Enter work too"));
 		}
 		chosen = Math.clamp(chosen, 0, Math.max(0, found.size() - 1));
 		show();
 	}
 
-	/** Whatever starts with it comes first, then what has it in its name, then what only has to do with it. 9 for not at all. */
-	private static int place(Entry e, String words) {
-		String name = e.name.toLowerCase(Locale.ROOT);
-		if (name.equals(words)) return 0;
-		if (name.startsWith(words)) return 1;
-		if (name.contains(" " + words)) return 2;
-		if (name.contains(words)) return 3;
-		String hay = " " + name + " " + e.kind.toLowerCase(Locale.ROOT) + " " + e.words.toLowerCase(Locale.ROOT);
-		int worst = 4;
-		for (String word : words.split("\\s+")) {
-			if (!hay.contains(word)) return 9;
-			if (!hay.contains(" " + word)) worst = 5;
-		}
-		return worst;
+	private static int place(Entry e) {
+		return Finder.place(e.name, e.kind + " " + e.words, typed);
 	}
 
 	private void show() {

@@ -238,6 +238,17 @@ public class HostTest implements FabricClientGameTest {
 			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.SUMO, "A game can be typed too");
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp preset lava");
 			check(Peek.presetNow(friend(s, "Friend1")).equals("Lava giants"), "And so can a preset");
+			// One word for anything.
+			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp find volcano");
+			one.look();
+			check(one.title().equals("Found for: volcano") && one.shows("Volcano Island"), "A word finds a map: " + one.says());
+			one.click("Volcano Island");
+			check(Peek.menuSettings(friend(s, "Friend1")).map == ArenaMap.VOLCANO, "And a click picks it");
+			one.visit("main");
+			one.click("Find...");
+			check(one.asks("word"), "Without typing a command it asks for the word");
+			one.click("Find", Map.of("word", StringTag.valueOf("pvp")));
+			check(one.title().equals("Found for: pvp") && one.shows("Fighting"), "Words that people use find what's called something else");
 			Peek.noPresets();
 			one.visit("main");
 			one.click("Fights");

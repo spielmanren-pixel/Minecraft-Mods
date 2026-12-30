@@ -527,6 +527,20 @@ public final class Peek {
 		return of(name).lives > 0;
 	}
 
+	/** What everyone can vote for. */
+	/** How many snowballs someone hit with in this break. */
+	public static int snow(ServerPlayer p) {
+		return Matchpoint.game().snow.hits(p.getUUID());
+	}
+
+	public static List<String> poll() {
+		return Matchpoint.game().poll.labels();
+	}
+
+	public static void vote(ServerPlayer p, int number) {
+		Matchpoint.game().poll.vote(p, number);
+	}
+
 	public static String teamName(int team) {
 		return Matchpoint.game().teamNames.of(team);
 	}

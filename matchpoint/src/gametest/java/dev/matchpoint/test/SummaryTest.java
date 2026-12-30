@@ -5,6 +5,7 @@ import static dev.matchpoint.test.TestWorld.*;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Recap;
@@ -18,6 +19,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 /** The summary after a round and after a match, with and without the mod, and choosing what's on them. */
 public class SummaryTest implements FabricClientGameTest {
@@ -110,6 +114,30 @@ public class SummaryTest implements FabricClientGameTest {
 		});
 	}
 
+	/** Nothing is at stake in the break, so whoever swings throws a snowball. */
+	private static void snowball(ClientGameTestContext context, TestServerContext server) {
+		Vec3 from = server.computeOnServer(s -> friend(s, "Friend1").position()), to = server.computeOnServer(s -> friend(s, "Friend2").position());
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			a.teleportTo(from.x, from.y + 25, from.z);
+			b.teleportTo(from.x + 4, from.y + 25, from.z);
+			a.setYRot(-90);
+			a.setXRot(0);
+			Matchpoint.game().onSwing(a);
+			Matchpoint.game().onSwing(a);
+		});
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
+			check(Peek.snow(a) == 1 && b.getHealth() == b.getMaxHealth(), "A swing in the break throws one snowball that hits and doesn't hurt, but it was " + Peek.snow(a) + " with " + b.getHealth() + " health left");
+			check(!a.getInventory().contains(new ItemStack(Items.SNOWBALL)) && !b.getInventory().contains(new ItemStack(Items.SNOWBALL)), "Nobody has a snowball from it");
+			a.teleportTo(from.x, from.y, from.z);
+			b.teleportTo(to.x, to.y, to.z);
+			a.resetFallDistance();
+			b.resetFallDistance();
+		});
+	}
+
 	private static void match(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = settings();
 		settings.matchMode = Settings.MatchMode.FIRST_TO;
@@ -143,6 +171,7 @@ public class SummaryTest implements FabricClientGameTest {
 		click(context, "Copy");
 		context.waitTicks(3);
 		check(context.computeOnClient(c -> c.keyboardHandler.getClipboard()).startsWith("Matchpoint: Player0"), "It can be copied to paste to friends");
+		snowball(context, server);
 		click(context, "Next round now");
 		waitFor(server, Phase.COUNTDOWN, 200);
 		context.waitTicks(5);

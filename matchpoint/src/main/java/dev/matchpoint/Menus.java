@@ -587,6 +587,22 @@ public class Menus {
 			List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, "preset:" + (preset == null ? "save" : "rename:" + preset.id))), action("Back", null, "main"));
 	}
 
+	/** Asks for the word to look for. */
+	void askFind(ServerPlayer player) {
+		show(player, "Find anything", List.of(text("A map, a game, a twist or a setting, such as volcano, pvp or hearts.", ChatFormatting.GRAY)),
+			List.of(new Input("word", new TextInput(WIDTH, Component.literal("What to find"), true, "", 40, Optional.empty()))),
+			List.of(action(Component.literal("Find").withStyle(ChatFormatting.GREEN), null, BUTTON, "find")), action("Back", null, "main"));
+	}
+
+	/** For /mp find: everything that has to do with a word. */
+	String find(ServerPlayer player, String words) {
+		begin(player);
+		if (shared == null || !mayChange(player)) return ONLY_START;
+		if (words.isBlank()) askFind(player);
+		else hub.find(player, words.strip().length() > 40 ? words.strip().substring(0, 40) : words.strip());
+		return null;
+	}
+
 	/** The same as a click on a button that goes there. */
 	void click(ServerPlayer player, String to) {
 		onClick(player, to(to));
@@ -739,6 +755,10 @@ public class Menus {
 				if (parts.length == 2 && mayStop(player) && Set.of("stop", "skip", "more", "pause", "reset").contains(parts[1])) game.control(player, parts[1]);
 				if (parts.length == 2 && Set.of("more", "pause").contains(parts[1])) main(player, null);
 				else close(player);
+			}
+			case "find" -> {
+				String problem = find(player, data.getStringOr("word", ""));
+				if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
 			}
 			case "preset" -> {
 				String problem = parts.length < 2 ? null : preset(player, parts[1], parts.length > 2 ? parts[2] : "", data.getStringOr("name", ""), "", "");

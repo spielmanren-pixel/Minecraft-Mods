@@ -33,7 +33,35 @@ public class FunTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			chance(context, server);
 			swapped(context, server);
+			poll(context, server);
 		}
+	}
+
+	/** Everyone decides what's next. */
+	private static void poll(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			for (int i = 1; i <= 4; i++) s.getCommands().performPrefixedCommand(friend(s, "Friend" + i).createCommandSourceStack(), "mp wish");
+			new Friend(s, "Friend1").look().click("Sumo");
+			for (int i = 1; i <= 4; i++) friend(s, "Friend" + i).closeContainer();
+			s.getCommands().performPrefixedCommand(friend(s, "Friend2").createCommandSourceStack(), "mp poll");
+			check(Peek.poll().isEmpty(), "Someone who can't start games can't ask everyone either");
+			s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "mp poll");
+			check(Peek.poll().size() == 7 && Peek.poll().getFirst().equals("Sumo"), "What someone said they'd like is on it: " + Peek.poll());
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("poll");
+		server.runOnServer(s -> {
+			for (int i = 1; i <= 4; i++) {
+				Friend one = new Friend(s, "Friend" + i).look();
+				check(one.title().equals("What should we play?"), "The page opens for Friend" + i);
+				one.click("Sumo");
+			}
+			Peek.vote(host(s), 1);
+		});
+		server.waitFor(s -> Matchpoint.game().phase().running(), 200);
+		server.runOnServer(s -> check(Peek.menuSettings(host(s)).goal == Settings.Goal.SUMO, "Whatever has the most votes starts by itself: " + Peek.menuSettings(host(s)).goal));
+		action(server, "stop", null);
+		reset(server);
 	}
 
 	private static Settings settings() {

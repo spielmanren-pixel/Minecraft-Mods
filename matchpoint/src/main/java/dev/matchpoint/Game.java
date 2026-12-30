@@ -206,6 +206,8 @@ public class Game {
 	final Tours tours;
 	/** What everyone said they'd like to play. */
 	final Map<UUID, Settings.Goal> wishes = new LinkedHashMap<>();
+	final Poll poll = new Poll(this);
+	final Snow snow = new Snow(this);
 	/** Who bet on whom this round, by player id. */
 	private final Map<UUID, UUID> bets = new LinkedHashMap<>();
 	/** Who wants to play the same again, after the round. */
@@ -353,6 +355,11 @@ public class Game {
 		}
 		if (action.equals("preset")) {
 			menus.onPreset(player, data);
+			return;
+		}
+		if (action.equals("poll")) {
+			String problem = poll.start(player);
+			if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
 			return;
 		}
 		if (action.equals("toured")) {
@@ -3082,7 +3089,7 @@ public class Game {
 				}
 			} else if (settings.breakSeconds > 5) eachContestant((c, p) -> p.sendSystemMessage(Component.literal("Next round in " + Settings.duration(nextRoundIn / 20) + ". ").withStyle(ChatFormatting.GRAY)
 				.append(Component.literal("[I'm ready]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready"))))
-				.append(Component.literal(" Once everyone is, it starts right away.").withStyle(ChatFormatting.GRAY))));
+				.append(Component.literal(" Once everyone is, it starts right away." + snow.invites()).withStyle(ChatFormatting.GRAY))));
 		}
 		else if (contested && settings.rematch) offerRematch();
 		if (night != null && (contested || siege)) nightResult(winner);
@@ -3382,6 +3389,7 @@ public class Game {
 		perks.newRound();
 		if (nextRoundIn > 0) bar.setVisible(false);
 		nextRoundIn = 0;
+		snow.over();
 	}
 
 	private void tickBetweenRounds() {
@@ -3407,6 +3415,7 @@ public class Game {
 			bar.setProgress(Math.clamp((float) nextRoundIn / breakLength, 0f, 1f));
 		}
 		if (--nextRoundIn > 0) return;
+		snow.over();
 		perks.settle();
 		UUID id = host;
 		List<ItemStack> items = kit;
@@ -4040,6 +4049,7 @@ public class Game {
 
 	public void onProjectile(net.minecraft.world.entity.projectile.Projectile what, net.minecraft.world.phys.HitResult hit) {
 		combat.onProjectile(what, hit);
+		snow.lands(what, hit);
 	}
 
 	/** Someone broke a bed. */
@@ -4051,6 +4061,7 @@ public class Game {
 		replays.onSwing(p);
 		Contestant c = playing(p);
 		if (c != null) play.swings(c, p);
+		snow.swing(p);
 	}
 
 	void flash(ServerPlayer p, Component text) {
@@ -5234,6 +5245,7 @@ public class Game {
 	public void onLeave(ServerPlayer player) {
 		wishes.remove(player.getUUID());
 		tours.forget(player);
+		poll.forget(player);
 		recaps.leave(player);
 		sentSettings.remove(player.getUUID());
 		hud.forget(player);
@@ -5350,6 +5362,7 @@ public class Game {
 		heads.tick();
 		numbers.tick();
 		tours.tick();
+		poll.tick();
 		replays.tick(phase.running() && phase != Phase.LOBBY, phase == Phase.FIGHT, !matchRunning && nextRoundIn == 0 && phase != Phase.RESTORING && !phase.running(), paused, contestants.keySet());
 		for (UUID id : List.copyOf(respawned)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);

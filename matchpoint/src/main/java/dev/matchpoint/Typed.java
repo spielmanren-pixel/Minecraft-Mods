@@ -86,6 +86,8 @@ final class Typed {
 		word(Kind.PLAY, "mode", "name...", false, "Pick what to play, such as Bed Wars. Everything else stays the way it is.", (g, p, t) -> g.menus.pickMode(p, t));
 		word(Kind.PLAY, "preset", "?name...", false, "Go on with one of your own presets. On its own it lists them.", (g, p, t) -> g.menus.presetCommand(p, t));
 		word(Kind.PLAY, "savepreset", "?name...", false, "Keep the game you've set up as a preset of your own.", (g, p, t) -> g.menus.saveCommand(p, t));
+		word(Kind.PLAY, "poll", null, false, "Let everyone vote on what to play. Whatever wins starts by itself.", (g, p, t) -> g.poll.start(p));
+		word(Kind.PLAY, "find", "?word...", false, "Find a map, a game, a twist or a setting by a word.", (g, p, t) -> g.menus.find(p, t));
 		word(Kind.PLAY, "saveloadout", "?name...", false, "Make a loadout of everything you wear and carry.", (g, p, t) -> g.menus.addLoadout(p, t, false));
 		word(Kind.PLAY, "wish", null, false, "Say what you'd like to play.", (g, p, t) -> {
 			g.tours.wish(p, false);

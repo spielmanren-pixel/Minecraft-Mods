@@ -1100,6 +1100,8 @@ public class Settings {
 	public boolean gravestones = true;
 	/** Whoever watches can cheer, or throw tomatoes that do nothing. */
 	public boolean cheers = true;
+	/** Every swing throws a harmless snowball in the break between two rounds. */
+	public boolean breakSnow = true;
 	/** What someone picks while gathering goes to someone else. */
 	public boolean passItOn;
 	/** Whoever is out fights one more time, above the map, to get back in. */
@@ -1498,6 +1500,7 @@ public class Settings {
 		showWatchers = s.showWatchers;
 		gravestones = s.gravestones;
 		cheers = s.cheers;
+		breakSnow = s.breakSnow;
 		fireworks = s.fireworks;
 		lightning = s.lightning;
 		heartbeat = s.heartbeat;

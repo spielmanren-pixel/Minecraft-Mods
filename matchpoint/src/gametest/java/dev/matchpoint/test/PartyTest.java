@@ -25,7 +25,6 @@ public class PartyTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		if (List.of("surprises", "cards", "heroes", "night", "highlight").stream().noneMatch(TestWorld::wanted)) return;
 		surprises = true;
-		Probe.print();
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();

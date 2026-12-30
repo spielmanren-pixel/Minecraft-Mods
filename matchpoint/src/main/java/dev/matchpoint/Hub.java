@@ -127,6 +127,11 @@ final class Hub {
 				if (shift && may(p)) menus.replace(p, Mode.fresh(settings(p)));
 			});
 			page.put(8, Chest.shining(Chest.picture("golden_helmet", Chest.text("Game Night", ChatFormatting.GOLD), lines(Chest.wrap("Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown.", ChatFormatting.GRAY), Component.empty(), hint("Click to choose how many games")))), () -> menus.click(p, "night"));
+			if (menus.mayChange(p) && menus.mayStart(p)) page.put(9, Chest.picture("bell", Chest.text("Let everyone vote", ChatFormatting.LIGHT_PURPLE), Chest.wrap("Everybody picks from a few games, and whatever wins starts by itself.", ChatFormatting.GRAY)), () -> {
+				String problem = game.poll.start(p);
+				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
+			});
+			if (menus.mayChange(p)) page.put(17, Chest.picture("spyglass", Chest.text("Find...", ChatFormatting.AQUA), lines(Chest.wrap("A map, a game, a twist or a setting, by a word.", ChatFormatting.GRAY), Component.empty(), Chest.text("Or type /mp find and the word", ChatFormatting.DARK_GRAY))), () -> menus.askFind(p));
 			if (tab < 0) presets(p, page, presets);
 			else {
 				List<Mode> shown = Mode.in(Mode.GROUPS.get(tab));
@@ -438,6 +443,44 @@ final class Hub {
 		if (!(value instanceof ArenaMap map) || !ArenaMap.BUILT.contains(map)) return List.of();
 		boolean out = settings(p).mapsOut.contains(map);
 		return List.of(Chest.text(out ? "Left out of votes and surprises" : "Can come up in votes and surprises", out ? ChatFormatting.RED : ChatFormatting.DARK_GREEN), hint(out ? "Right-click to put it back in" : "Right-click to leave it out"));
+	}
+
+	/** Everything that has to do with a word, and a click does what it would do on its own page. */
+	void find(ServerPlayer p, String words) {
+		record Hit(int place, ItemStack picture, Chest.Click click) {
+		}
+		Chest.open(p, "Found for: " + words, page -> {
+			Settings s = settings(p);
+			List<Hit> hits = new ArrayList<>();
+			for (Presets.Preset preset : game.presets.all()) hits.add(new Hit(Finder.place(preset.name, "preset " + preset.look().summary(), words), tabbed(Chest.picture(preset.picture(), Chest.text(preset.name, ChatFormatting.GOLD), lines(Chest.text("Preset", ChatFormatting.DARK_GRAY), Chest.wrap(preset.look().summary().replace("  -  ", ", "), ChatFormatting.GRAY))), preset.id.equals(s.preset)), (right, shift) -> {
+				if (!may(p)) return;
+				menus.usePreset(p, preset.id);
+				game(p);
+			}));
+			for (Mode mode : Mode.ALL) hits.add(new Hit(Finder.place(mode.label(), "game " + mode.line(), words), card(p, mode), (right, shift) -> choose(p, mode)));
+			for (ArenaMap map : ArenaMap.BUILT) hits.add(new Hit(Finder.place(map.label, "map " + map.style() + " " + map.description, words), tabbed(Chest.picture(Icons.map(map), Chest.text(map.label, s.map == map ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.text("Map", ChatFormatting.DARK_GRAY), Chest.wrap(map.description, ChatFormatting.GRAY), Component.empty(), hint(s.map == map ? "Chosen" : "Click to play there"))), s.map == map), (right, shift) -> {
+				if (may(p)) menus.change(p, c -> c.map = map);
+			}));
+			for (Twist twist : Twist.values()) {
+				boolean on = s.twists.contains(twist);
+				hits.add(new Hit(Finder.place(twist.label, "twist " + twist.group.label + " " + twist.description, words), tabbed(Chest.picture(Icons.twist(twist), Chest.text(twist.label, on ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.text("Twist", ChatFormatting.DARK_GRAY), Chest.wrap(twist.description, ChatFormatting.GRAY), Component.empty(), hint(on ? "On. Click to turn it off" : "Click to turn it on"))), on), (right, shift) -> {
+					if (may(p)) menus.change(p, c -> Twist.toggle(c.twists, twist));
+				}));
+			}
+			for (Options.Page tab : Options.SHARED) for (Options.Section section : tab.sections()) for (Option option : section.shown(s)) {
+				if (option instanceof Options.Note || option instanceof Options.Special && !option.key.equals("twists") && !option.key.equals("loadout")) continue;
+				String name = option instanceof Options.Special ? option.key : option.label(s);
+				hits.add(new Hit(Finder.place(name, tab.title() + " " + section.title() + " " + Finder.also(option), words), picture(option, s), (right, shift) -> {
+					if (may(p)) press(p, option, right, shift);
+				}));
+			}
+			// The order never depends on what's chosen, so nothing moves away from under the mouse.
+			List<Hit> found = hits.stream().filter(hit -> hit.place < Finder.NO).sorted(java.util.Comparator.comparingInt(Hit::place)).limit(45).toList();
+			for (int i = 0; i < found.size(); i++) page.put(i, found.get(i).picture, found.get(i).click);
+			if (found.isEmpty()) page.put(22, Chest.picture("cobweb", Chest.text("Nothing like that", ChatFormatting.WHITE), Chest.wrap("Try another word, such as volcano, pvp or hearts.", ChatFormatting.GRAY)), (Chest.Click) null);
+			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> open(p));
+			page.put(49, Chest.picture("spyglass", Chest.text("Another word", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
+		});
 	}
 
 	/** All twists at once: a click turns one on or off. */
