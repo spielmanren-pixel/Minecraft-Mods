@@ -275,7 +275,7 @@ final class Typed {
 			case "leaderboard" -> {
 				boolean hidden = game.online.hides(player.getStringUUID());
 				fits.put(hidden ? "show" : "hide", hidden ? "Put yourself back on it" : "Take yourself off it");
-				if (game.mayControl(player)) fits.put(game.online.shares() ? "off" : "on", game.online.shares() ? "What's played here doesn't count on it" : "What's played here counts on it");
+				if (game.mayControl(player)) fits.put(game.online.shares() && !game.online.canReturn() ? "off" : "on", game.online.shares() && !game.online.canReturn() ? "What's played here doesn't count on it" : "What's played here counts on it");
 			}
 			case "team" -> {
 				for (int i = 0; i < Math.max(2, game.settings.teams); i++) fits.put(Game.TEAM_NAMES.get(i).toLowerCase(java.util.Locale.ROOT), "");

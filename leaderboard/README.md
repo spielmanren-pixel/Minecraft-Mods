@@ -4,14 +4,18 @@ This adds up the rounds everyone plays with Matchpoint, whoever hosts them, and 
 **Stats** page. It runs on Cloudflare's free plan. That's enough for 100,000 visits a day, and it never costs anything:
 past that it pauses until the next day, and the mod keeps what it couldn't send.
 
-## Set it up
+## Set up your own
 
-You only do this once. Your friends don't have to do anything.
+Matchpoint already comes with a leaderboard, so you only need this for one of your own. You do it once, and your
+friends don't have to do anything.
 
 1. Make a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
-2. Press this button, sign in, and keep every choice as it is:
+2. Press this button and sign in:
 
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/spielmanren-pixel/minecraft-mods/tree/leaderboard/leaderboard)
+
+   Under **Git account**, pick your GitHub. Cloudflare makes a new repository there by itself, so you don't have to make
+   one first. Keep everything else as it is and press **Create and deploy**.
 3. When it's done, copy the address it shows. It looks like `https://matchpoint-leaderboard.yourname.workers.dev`.
 4. In Minecraft, type `/mp leaderboard` and that address.
 

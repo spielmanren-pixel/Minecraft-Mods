@@ -17,6 +17,8 @@ public final class StatsInfo {
 	public Online.Board world;
 	/** There is a worldwide leaderboard at all. */
 	public boolean online;
+	/** The owner turned it off altogether, and can turn it back on. */
+	public boolean canReturn;
 	/** What's played here counts on it. Only the owner can change that. */
 	public boolean shares;
 	/** They don't want to be on it. */

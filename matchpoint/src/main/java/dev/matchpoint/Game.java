@@ -3324,6 +3324,7 @@ public class Game {
 		info.players = stats.board(Stats.Sort.LEVEL).stream().limit(200).toList();
 		info.me = player.getStringUUID();
 		info.online = !online.address().isEmpty();
+		info.canReturn = online.canReturn();
 		info.shares = online.shares();
 		info.hidden = online.hides(info.me);
 		info.waiting = online.waiting();
@@ -3369,6 +3370,7 @@ public class Game {
 		String what = text.strip();
 		switch (what.toLowerCase(java.util.Locale.ROOT)) {
 			case "" -> {
+				if (online.canReturn()) return mayControl(player) ? "The worldwide leaderboard is off here. /mp leaderboard on turns it back on." : "The worldwide leaderboard is off here. /mp top shows everyone who played here.";
 				if (online.address().isEmpty()) return mayControl(player) ? "There's no worldwide leaderboard yet. Once you've set one up, type /mp leaderboard and its address." : "There's no worldwide leaderboard here yet. /mp top shows everyone who played here.";
 				openStats(player, "", "world");
 			}
@@ -3386,7 +3388,7 @@ public class Game {
 				if (!mayControl(player)) return "Only the owner can change that.";
 				String problem = online.use(what.equalsIgnoreCase("none") ? "" : what);
 				if (problem != null) return problem;
-				player.sendSystemMessage(Component.literal(online.address().isEmpty() ? "There's no worldwide leaderboard any more." : "The worldwide leaderboard is on. Everything played here so far is on its way there, and your friends' mods learn the address by themselves.").withStyle(ChatFormatting.GREEN));
+				player.sendSystemMessage(Component.literal(online.address().isEmpty() ? "There's no worldwide leaderboard here any more." + (online.canReturn() ? " /mp leaderboard on brings it back." : "") : "The worldwide leaderboard is on. Everything played here so far is on its way there, and your friends' mods learn the address by themselves.").withStyle(ChatFormatting.GREEN));
 				for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 					sendState(p);
 					online.greet(p);

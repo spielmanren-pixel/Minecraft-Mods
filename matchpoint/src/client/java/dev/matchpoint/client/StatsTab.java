@@ -224,6 +224,10 @@ final class StatsTab {
 
 	private static void board(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int column, MatchpointScreen screen) {
 		boolean world = tab.equals(WORLD);
+		if (world && info.canReturn) {
+			wide.accept(new Words(full, "The worldwide leaderboard is off here." + (MatchpointClient.state.allowed ? " Type /mp leaderboard on to turn it back on." : "")));
+			return;
+		}
 		if (world && !info.online) {
 			wide.accept(new Words(full, "There's no worldwide leaderboard yet. Once there is one, everyone who plays Matchpoint anywhere is on it, and every round counts by itself."));
 			if (MatchpointClient.state.allowed) wide.accept(new Words(full, "To set one up for free, follow the steps in the leaderboard folder on the mod's page. Then type /mp leaderboard and its address."));

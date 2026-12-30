@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -37,8 +38,10 @@ public final class Online {
 	}
 
 	private static final class Saved {
-		/** Where the leaderboard is. Empty until someone sets one up. */
+		/** Where the leaderboard is, or empty when there is none. */
 		String address = "";
+		/** The owner wants none at all, so the one that comes with the mod isn't used either. */
+		boolean none;
 		/** This computer, for the leaderboard. Made up, and not anyone's real id. */
 		String host = UUID.randomUUID().toString();
 		String secret = UUID.randomUUID().toString() + UUID.randomUUID();
@@ -101,11 +104,16 @@ public final class Online {
 			saved.host = fresh.host;
 			saved.secret = fresh.secret;
 		}
-		if (saved.address.isEmpty()) saved.address = builtIn();
+		if (saved.address.isEmpty() && !saved.none) saved.address = included;
 	}
 
-	/** The address that comes with the mod, so nobody has to type one. */
-	private static String builtIn() {
+	/**
+	 * The leaderboard that comes with the mod, so nobody has to type an address. There is none while the mod is being
+	 * made and tested, because nobody really played those rounds.
+	 */
+	static String included = FabricLoader.getInstance().isDevelopmentEnvironment() ? "" : builtIn();
+
+	static String builtIn() {
 		try (InputStream in = Online.class.getResourceAsStream("/matchpoint-leaderboard.txt")) {
 			String address = in == null ? null : clean(new String(in.readAllBytes(), StandardCharsets.UTF_8));
 			return address == null ? "" : address;
@@ -144,6 +152,11 @@ public final class Online {
 		return saved.address;
 	}
 
+	/** There is none now, but the one that comes with the mod can be turned back on. */
+	public boolean canReturn() {
+		return saved.address.isEmpty() && !included.isEmpty();
+	}
+
 	/** There is a leaderboard, and what's played here counts on it. */
 	public boolean on() {
 		return saved.share && !saved.address.isEmpty();
@@ -166,6 +179,7 @@ public final class Online {
 		String clean = address.isBlank() ? "" : clean(address);
 		if (clean == null) return "That doesn't look like the address of a leaderboard. It's something like https://matchpoint-leaderboard.yourname.workers.dev";
 		saved.address = clean;
+		saved.none = clean.isEmpty();
 		boards.clear();
 		failed = 0;
 		nextTry = 0;
@@ -180,7 +194,7 @@ public final class Online {
 	 */
 	public static void learn(Path folder, String address) {
 		String clean = clean(address);
-		if (clean == null || !clean.startsWith("https://") || !URI.create(clean).getHost().endsWith(".workers.dev") || !builtIn().isEmpty()) return;
+		if (clean == null || !clean.startsWith("https://") || !URI.create(clean).getHost().endsWith(".workers.dev") || !included.isEmpty()) return;
 		Path file = folder.resolve("matchpoint-online.json");
 		try {
 			JsonObject there = Files.exists(file) ? Settings.GSON.fromJson(Files.readString(file), JsonObject.class) : new JsonObject();
@@ -193,8 +207,10 @@ public final class Online {
 		}
 	}
 
+	/** Turning it on brings back the one that comes with the mod when there was none. */
 	void share(boolean on) {
 		saved.share = on;
+		if (on && saved.address.isEmpty() && !included.isEmpty()) use(included);
 		if (!on) saved.queue.clear();
 		save();
 		if (on) start();

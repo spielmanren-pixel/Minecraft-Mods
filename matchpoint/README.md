@@ -177,7 +177,9 @@ Hover over anything for an explanation, and right-click a slider to type a numbe
 
 Everything you do is kept for good, over all your worlds: wins, kills, streaks, your best game, map and weapon, rivals, badges in bronze, silver and gold, and a level. Every day there are three **challenges**, the same three for everyone, for extra points.
 
-There can be a **worldwide leaderboard** too, for free, on your own Cloudflare account. The [leaderboard folder](../leaderboard) has the steps. Once it's there, every round counts on it by itself, also those that friends host. It never slows down the game, and rounds played without internet are sent later. `/mp leaderboard hide` takes you off it.
+There's a **worldwide leaderboard** too, and nobody has to set anything up for it. Every round counts on it by itself, also those that friends host. It gets names, player ids and scores, and nothing else. It never slows down the game, and rounds played without internet are sent later.
+
+`/mp leaderboard hide` takes you off it. Whoever hosts can turn it off for all their games with `/mp leaderboard off`. To use one of your own, on your own free Cloudflare account, follow the steps in the [leaderboard folder](../leaderboard).
 
 ## Watching and replays
 

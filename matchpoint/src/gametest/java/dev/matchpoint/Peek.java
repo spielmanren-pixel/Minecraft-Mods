@@ -715,6 +715,32 @@ public final class Peek {
 		return Matchpoint.game().online.address();
 	}
 
+	/** The address inside the jar, only to look at: nothing here ever goes there. */
+	public static String shipped() {
+		return Online.builtIn();
+	}
+
+	/** Pretends the mod comes with this leaderboard, which is none in the tests. */
+	public static void included(String address) {
+		Online.included = address;
+	}
+
+	/** The one a world opened next would use. */
+	public static String leaderboardNext() {
+		return new Online(Matchpoint.game(), net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()).address();
+	}
+
+	/** Someone who has the mod for the first time and opens a world. */
+	public static String newcomer() {
+		try {
+			Online online = new Online(Matchpoint.game(), java.nio.file.Files.createTempDirectory("matchpoint"));
+			online.start();
+			return online.address();
+		} catch (java.io.IOException e) {
+			throw new AssertionError("There's no place for the newcomer's files", e);
+		}
+	}
+
 	/** Every tab and screen friends can open. */
 	public static List<String> forms() {
 		List<String> forms = new ArrayList<>(List.of("main"));

@@ -159,6 +159,10 @@ final class StatsPage {
 
 	private void board(ServerPlayer p, View view, Chest page) {
 		boolean world = view.tab.equals("world");
+		if (world && game.online.canReturn()) {
+			page.put(22, Chest.picture("ender_eye", Chest.text("Turned off here", ChatFormatting.WHITE), Chest.wrap(game.mayControl(p) ? "Type /mp leaderboard on to turn it back on." : "Whoever hosts turned the worldwide leaderboard off.", ChatFormatting.GRAY)), (Chest.Click) null);
+			return;
+		}
 		if (world && game.online.address().isEmpty()) {
 			page.put(22, Chest.picture("ender_eye", Chest.text("Not set up yet", ChatFormatting.WHITE), Chest.wrap("Once there's a worldwide leaderboard, everyone who plays Matchpoint anywhere is on it.", ChatFormatting.GRAY)), (Chest.Click) null);
 			return;

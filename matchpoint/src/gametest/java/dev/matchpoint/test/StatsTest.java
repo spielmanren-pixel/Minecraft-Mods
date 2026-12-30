@@ -190,6 +190,8 @@ public class StatsTest implements FabricClientGameTest {
 	}
 
 	private static void worldwide(ClientGameTestContext context, TestServerContext server, String address) {
+		check(server.computeOnServer(s -> Peek.leaderboard().isEmpty() && Peek.leaderboardNext().isEmpty()), "Nothing from these tests goes to the real leaderboard");
+		check(Peek.shipped().startsWith("https://matchpoint-leaderboard") && Peek.shipped().endsWith(".workers.dev"), "The mod comes with the leaderboard's address");
 		type(server, "Friend1", "mp leaderboard " + address);
 		check(server.computeOnServer(s -> Peek.leaderboard().isEmpty()), "Friends can't set the address");
 		type(server, null, "mp leaderboard not an address");
@@ -241,5 +243,22 @@ public class StatsTest implements FabricClientGameTest {
 		context.waitTicks(20);
 		check(SENT.size() == count && Peek.stats("Player0").rounds == 5, "Turned off, nothing is sent, and lifetime stats still count");
 		reset(server);
+
+		// As if the mod came with the stand-in, the way it comes with the real one.
+		Peek.included(address);
+		type(server, null, "mp leaderboard none");
+		check(server.computeOnServer(s -> Peek.leaderboard().isEmpty() && Peek.leaderboardNext().isEmpty()), "Without a leaderboard it stays that way in the next world");
+		server.runOnServer(s -> Peek.stats(friend(s, "Friend2"), "world"));
+		server.waitFor(s -> Peek.pictures(friend(s, "Friend2")).getOrDefault(22, "").startsWith("Turned off here"), 100);
+		check(true, "And the page says so");
+		server.runOnServer(s -> friend(s, "Friend2").closeContainer());
+		type(server, null, "mp leaderboard on");
+		check(server.computeOnServer(s -> Peek.leaderboard().equals(address) && Peek.leaderboardNext().equals(address)), "Turning it on brings back the one that comes with the mod");
+		long brought = SENT.stream().filter(x -> x.path.equals("/bring")).count();
+		check(server.computeOnServer(s -> Peek.newcomer()).equals(address), "Someone new has it without typing anything");
+		server.waitFor(s -> SENT.stream().filter(x -> x.path.equals("/bring")).count() > brought, 200);
+		check(true, "And what they played before is brought along by itself");
+		type(server, null, "mp leaderboard none");
+		Peek.included("");
 	}
 }
