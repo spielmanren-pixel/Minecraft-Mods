@@ -499,6 +499,10 @@ final class Heroes {
 		}).findFirst().orElse(null);
 	}
 
+	private static void noise(ServerLevel level, Vec3 at, String sound, float pitch) {
+		net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(net.minecraft.resources.Identifier.withDefaultNamespace(sound)).ifPresent(s -> level.playSound(null, BlockPos.containing(at), s.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1, pitch));
+	}
+
 	private void noise(ServerPlayer p, String sound, float pitch) {
 		net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(net.minecraft.resources.Identifier.withDefaultNamespace(sound)).ifPresent(s -> p.level().playSound(null, p.blockPosition(), s.value(), net.minecraft.sounds.SoundSource.PLAYERS, 1, pitch));
 	}
@@ -719,7 +723,7 @@ final class Heroes {
 					for (ServerPlayer f : friends(c, at, 4)) f.heal(6);
 					Flair.send(level, ParticleTypes.WITCH, at.add(0, 0.5, 0), 60, 1.4, 0.6, 0.1);
 					Flair.ring(level, ParticleTypes.WITCH, at.add(0, 0.2, 0), 3.6, 40);
-					level.playSound(null, BlockPos.containing(at), SoundEvents.GLASS_BREAK, net.minecraft.sounds.SoundSource.PLAYERS, 1, 1.2f);
+					noise(level, at, "block.glass.break", 1.2f);
 				};
 				shots.add(flask);
 				noise(p, "entity.splash_potion.throw", 0.8f);
