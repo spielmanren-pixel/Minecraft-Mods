@@ -800,7 +800,7 @@ public class HostTest implements FabricClientGameTest {
 			Matchpoint.game().rematch(friend(s, "Friend3"));
 			check(Matchpoint.game().phase() != Phase.ENDED, "Once everyone wants it, the rematch starts");
 		});
-		server.waitFor(s -> Matchpoint.game().phase().running(), 1200);
+		until(server, s -> Matchpoint.game().phase().running(), 1200);
 		action(server, "stop", null);
 		reset(server);
 		owner(server, "kick", "Friend3", null);
@@ -903,7 +903,7 @@ public class HostTest implements FabricClientGameTest {
 		fight(context, server, settings);
 		for (int wave = 1; wave <= 2; wave++) {
 			int size = wave == 1 ? 3 : 5;
-			server.waitFor(s -> monsters(s).size() == size, 200);
+			until(server, s -> monsters(s).size() == size, 200);
 			check(true, "Wave " + wave + " has " + size + " monsters");
 			context.waitTicks(10);
 			if (wave == 2) context.takeScreenshot("siege");
@@ -956,7 +956,7 @@ public class HostTest implements FabricClientGameTest {
 
 	/** Simulated friends don't walk over items by themselves. */
 	private static void collect(TestServerContext server, int count) {
-		server.waitFor(s -> {
+		until(server, s -> {
 			if (Matchpoint.game().phase() == Phase.ENDED) return true;
 			if (Peek.held("Friend1") < count) lying(s).stream().findFirst().ifPresent(e -> e.playerTouch(friend(s, "Friend1")));
 			return Peek.held("Friend1") >= count;
@@ -1010,7 +1010,7 @@ public class HostTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		context.takeScreenshot("potato");
-		server.waitFor(s -> !Peek.plays(next), 120);
+		until(server, s -> !Peek.plays(next), 120);
 		check(true, "Whoever holds it when time runs out is out");
 		waitFor(server, Phase.ENDED, 400);
 		server.runOnServer(s -> check(holder(s).isEmpty(), "No potatoes are left behind"));
@@ -1071,9 +1071,9 @@ public class HostTest implements FabricClientGameTest {
 		for (Twist twist : settings.twists) settings.twistPower.put(twist, 1);
 		settings.lives = 50;
 		fight(context, server, settings);
-		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.ARROW, e -> true).isEmpty(), 60);
-		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.FALLING_BLOCK, e -> true).isEmpty(), 60);
-		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.LIGHTNING_BOLT, e -> true).isEmpty(), 60);
+		until(server, s -> !s.overworld().getEntities(EntityTypes.ARROW, e -> true).isEmpty(), 60);
+		until(server, s -> !s.overworld().getEntities(EntityTypes.FALLING_BLOCK, e -> true).isEmpty(), 60);
+		until(server, s -> !s.overworld().getEntities(EntityTypes.LIGHTNING_BOLT, e -> true).isEmpty(), 60);
 		context.waitTicks(20);
 		context.takeScreenshot("falling-things");
 		check(true, "Arrows, anvils and lightning come down");
@@ -1089,16 +1089,16 @@ public class HostTest implements FabricClientGameTest {
 		settings.naturalRegen = false;
 		fight(context, server, settings);
 		server.runOnServer(s -> friend(s, "Friend1").setHealth(5));
-		server.waitFor(s -> friend(s, "Friend1").getHealth() >= 9, 60);
+		until(server, s -> friend(s, "Friend1").getHealth() >= 9, 60);
 		check(true, "Fast healing works");
-		server.waitFor(s -> friend(s, "Friend1").hasEffect(MobEffects.LEVITATION), 120);
+		until(server, s -> friend(s, "Friend1").hasEffect(MobEffects.LEVITATION), 120);
 		check(true, "Everyone floats up");
 		reset(server);
 		settings = withLoadouts(server);
 		settings.twists.add(Twist.ROULETTE);
 		settings.twistPower.put(Twist.ROULETTE, 5);
 		fight(context, server, settings);
-		server.waitFor(s -> EVERYONE.stream().anyMatch(n -> !friend(s, n).getActiveEffects().isEmpty()), 130);
+		until(server, s -> EVERYONE.stream().anyMatch(n -> !friend(s, n).getActiveEffects().isEmpty()), 130);
 		check(true, "Potion roulette works");
 		reset(server);
 	}

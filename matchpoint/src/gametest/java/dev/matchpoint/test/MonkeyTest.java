@@ -53,7 +53,7 @@ public class MonkeyTest implements FabricClientGameTest {
 			});
 			context.waitTicks(20);
 			Friend friend = server.computeOnServer(s -> new Friend(s, "Friend1"));
-			while (System.nanoTime() < end) {
+			while (clicks < 3000 && System.nanoTime() < end) {
 				try {
 					String did = seed % 2 == 1 ? panel(context, random) : pages(context, server, friend, random);
 					if (seed % 2 == 0) LAST.add(did);

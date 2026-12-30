@@ -52,7 +52,7 @@ public class MapTest implements FabricClientGameTest {
 					dev.matchpoint.Matchpoint.LOGGER.info("{} built in {} ms", name, (System.nanoTime() - started) / 1_000_000);
 					server.runOnServer(s -> checkStarts(s.getPlayerList().getPlayers(), name));
 					waitFor(server, Phase.FIGHT, 200);
-					server.waitFor(s -> true, 5);
+					until(server, s -> true, 5);
 					context.waitTicks(20);
 					server.runOnServer(s -> {
 						for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && p.getHealth() == p.getMaxHealth(), name + ": " + p.getPlainTextName() + " starts unharmed");
@@ -69,7 +69,7 @@ public class MapTest implements FabricClientGameTest {
 							ServerPlayer p = friend(s, "Friend1");
 							p.teleportTo(p.getX(), p.getY() - 17, p.getZ());
 						});
-						server.waitFor(s -> friend(s, "Friend1").isDeadOrDying(), 20);
+						until(server, s -> friend(s, "Friend1").isDeadOrDying(), 20);
 					}
 					action(server, "reset", null);
 					waitFor(server, Phase.IDLE, 1200);

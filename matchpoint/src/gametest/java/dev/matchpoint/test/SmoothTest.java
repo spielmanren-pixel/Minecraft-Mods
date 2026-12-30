@@ -109,7 +109,7 @@ public class SmoothTest implements FabricClientGameTest {
 		slay(server, "Friend2", "Friend3");
 		waitFor(server, Phase.ENDED, 200);
 		int[] longest = {0};
-		server.waitFor(s -> {
+		until(server, s -> {
 			Phase phase = Matchpoint.game().phase();
 			if (phase == Phase.RESTORING || phase == Phase.BUILDING) longest[0]++;
 			return phase == Phase.COUNTDOWN || phase == Phase.FIGHT;
@@ -146,12 +146,12 @@ public class SmoothTest implements FabricClientGameTest {
 			action(server, "state", null);
 			context.waitTicks(10);
 		}
-		server.waitFor(s -> Peek.plans() > 0, 100);
-		server.waitFor(s -> Peek.drawn(), 400);
+		until(server, s -> Peek.plans() > 0, 100);
+		until(server, s -> Peek.drawn(), 400);
 		check(server.computeOnServer(s -> Peek.plans()) > 0, "The map is drawn before anyone starts");
 		long from = System.nanoTime();
 		action(server, "start", settings);
-		server.waitFor(s -> Peek.built() > 0, 40);
+		until(server, s -> Peek.built() > 0, 40);
 		long took = (System.nanoTime() - from) / 1_000_000;
 		check(took < 1500, "So building begins right away, after " + took + " ms");
 		waitFor(server, Phase.COUNTDOWN, 1200);
@@ -161,7 +161,7 @@ public class SmoothTest implements FabricClientGameTest {
 		action(server, "sync", surprise);
 		action(server, "state", null);
 		context.waitTicks(45);
-		server.waitFor(s -> Peek.drawn(), 400);
+		until(server, s -> Peek.drawn(), 400);
 		ArenaMap promised = server.computeOnServer(s -> Peek.ahead());
 		action(server, "start", surprise);
 		waitFor(server, Phase.COUNTDOWN, 1200);
@@ -180,7 +180,7 @@ public class SmoothTest implements FabricClientGameTest {
 			Peek.click(p, "me");
 			check(!Peek.pictures(p).isEmpty() && Peek.grown(p) < Peek.pictures(p).size(), "A page grows: " + Peek.grown(p) + " of " + Peek.pictures(p).size());
 		});
-		server.waitFor(s -> Peek.grown(friend(s, "Friend1")) == Peek.pictures(friend(s, "Friend1")).size(), 12);
+		until(server, s -> Peek.grown(friend(s, "Friend1")) == Peek.pictures(friend(s, "Friend1")).size(), 12);
 		server.runOnServer(s -> {
 			ServerPlayer p = friend(s, "Friend1");
 			Peek.click(p, "me:prefs");

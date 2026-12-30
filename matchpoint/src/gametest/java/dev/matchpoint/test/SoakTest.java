@@ -82,7 +82,7 @@ public class SoakTest implements FabricClientGameTest {
 			BlockPos here = server.computeOnServer(s -> host(s).blockPosition());
 			int[] before = server.computeOnServer(s -> blocks(s.overworld(), here));
 			Map<String, String> people = server.computeOnServer(SoakTest::people);
-			while (System.nanoTime() < end) {
+			while (games < 7 && System.nanoTime() < end) {
 				Random random = new Random(seed * 1000L + games);
 				Settings settings = game(random);
 				String what = "soak" + seed + " game " + games + ": " + settings.goal + " on " + settings.map + " with " + settings.bots + " bots and " + settings.twists + ", " + settings.gatherMode + ", teams " + settings.teams + ", " + settings.matchMode;

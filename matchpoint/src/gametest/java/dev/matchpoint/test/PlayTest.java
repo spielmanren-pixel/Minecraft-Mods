@@ -114,7 +114,7 @@ public class PlayTest implements FabricClientGameTest {
 			ServerPlayer p = friend(s, name);
 			p.teleportTo(p.getX(), p.getY() - 60, p.getZ());
 		});
-		server.waitFor(s -> friend(s, name).isDeadOrDying(), 40);
+		until(server, s -> friend(s, name).isDeadOrDying(), 40);
 	}
 
 	private static void over(ClientGameTestContext context, TestServerContext server, String picture) {
@@ -210,7 +210,7 @@ public class PlayTest implements FabricClientGameTest {
 		});
 		context.waitTicks(150);
 		context.takeScreenshot("play-zones-taken");
-		server.waitFor(s -> Peek.held("Friend1") >= 1, 200);
+		until(server, s -> Peek.held("Friend1") >= 1, 200);
 		server.runOnServer(s -> friend(s, "Friend1").teleportTo(places.get(1).getX() + 9, places.get(1).getY(), places.get(1).getZ()));
 		waitFor(server, Phase.ENDED, 600);
 		reset(server);
@@ -255,7 +255,7 @@ public class PlayTest implements FabricClientGameTest {
 		check(server.computeOnServer(s -> solid(s, 1, 15)) >= 900, "The dance floor is whole");
 		context.waitTicks(60);
 		context.takeScreenshot("play-colors-called");
-		server.waitFor(s -> solid(s, 1, 15) < 500, 120);
+		until(server, s -> solid(s, 1, 15) < 500, 120);
 		context.takeScreenshot("play-colors-gone");
 		server.runOnServer(s -> check(solid(s, 1, 15) >= 16, "Only the color that was called stays"));
 		reset(server);
@@ -269,7 +269,7 @@ public class PlayTest implements FabricClientGameTest {
 		settings.mapSize = Settings.MapSize.SMALL;
 		start(context, server, settings, "play-rising");
 		server.runOnServer(s -> check(has(friend(s, "Friend1"), Items.COBBLESTONE) && friend(s, "Friend1").gameMode() == GameType.SURVIVAL, "Everyone gets blocks to climb with"));
-		server.waitFor(s -> Peek.lava() >= 5, 1200);
+		until(server, s -> Peek.lava() >= 5, 1200);
 		context.waitTicks(20);
 		context.takeScreenshot("play-rising-lava");
 		server.runOnServer(s -> check(s.overworld().getBlockState(Peek.center().offset(Peek.radius() - 3, 0, 0)).is(Blocks.LAVA) || s.overworld().getBlockState(Peek.center().offset(0, 0, Peek.radius() - 3)).is(Blocks.LAVA), "The lava has come up over the ground"));
@@ -312,7 +312,7 @@ public class PlayTest implements FabricClientGameTest {
 			p.gameMode.destroyBlock(at.offset(3, 4, 3));
 			check(p.level().getBlockState(at.offset(3, 4, 3)).isAir(), "Your own blocks break");
 		});
-		server.waitFor(s -> Peek.phaseText().contains("plot 1"), 1400);
+		until(server, s -> Peek.phaseText().contains("plot 1"), 1400);
 		context.waitTicks(10);
 		context.takeScreenshot("play-build-stars");
 		// Everyone holds up four stars, and five for Friend1.
@@ -345,7 +345,7 @@ public class PlayTest implements FabricClientGameTest {
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("play-freeze-thawing");
-		server.waitFor(s -> !Peek.frozen(runners.get(0)), 60);
+		until(server, s -> !Peek.frozen(runners.get(0)), 60);
 		context.waitTicks(45);
 		server.runOnServer(s -> {
 			for (String name : runners) hit(s, name, tagger, 1);

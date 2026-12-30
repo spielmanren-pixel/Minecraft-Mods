@@ -58,7 +58,7 @@ public class FunTest implements FabricClientGameTest {
 			}
 			Peek.vote(host(s), 1);
 		});
-		server.waitFor(s -> Matchpoint.game().phase().running(), 200);
+		until(server, s -> Matchpoint.game().phase().running(), 200);
 		server.runOnServer(s -> check(Peek.menuSettings(host(s)).goal == Settings.Goal.SUMO, "Whatever has the most votes starts by itself: " + Peek.menuSettings(host(s)).goal));
 		action(server, "stop", null);
 		reset(server);
@@ -128,7 +128,7 @@ public class FunTest implements FabricClientGameTest {
 		});
 		slay(server, "Friend2", "Friend3");
 		respawn(server);
-		server.waitFor(s -> Peek.pit().size() == 2, 100);
+		until(server, s -> Peek.pit().size() == 2, 100);
 		server.runOnServer(s -> check(Peek.pit().containsAll(List.of("Friend1", "Friend2")) && friend(s, "Friend1").getY() > friend(s, "Friend3").getY() + 20, "Two who are out fight for their way back, high above the rest"));
 		context.runOnClient(c -> {
 		});
@@ -137,7 +137,7 @@ public class FunTest implements FabricClientGameTest {
 			ServerPlayer p = friend(s, "Friend2"), o = friend(s, "Friend1");
 			p.teleportTo(p.getX(), p.getY() - 9, p.getZ() + 14);
 		});
-		server.waitFor(s -> Peek.pit().isEmpty(), 60);
+		until(server, s -> Peek.pit().isEmpty(), 60);
 		context.waitTicks(5);
 		server.runOnServer(s -> check(Peek.playing("Friend1") && !Peek.playing("Friend2") && Matchpoint.game().phase() == Phase.FIGHT && friend(s, "Friend1").getY() < friend(s, "Friend3").getY() + 20, "Whoever falls off is out for good, and the other one is back in"));
 		// Whoever comes back is safe for a moment.

@@ -92,7 +92,7 @@ public class BotTest implements FabricClientGameTest {
 			falls.teleportTo(falls.getX(), falls.getY() + 9, falls.getZ());
 		});
 		int fell = server.computeOnServer(x -> x.getTickCount());
-		server.waitFor(x -> x.getTickCount() > fell + 25 && (friend(x, "Waffles").onGround() || friend(x, "Waffles").isDeadOrDying()), 80);
+		until(server, x -> x.getTickCount() > fell + 25 && (friend(x, "Waffles").onGround() || friend(x, "Waffles").isDeadOrDying()), 80);
 		server.runOnServer(x -> {
 			ServerPlayer p = friend(x, "Waffles");
 			check(p.getHealth() < 19 && p.getHealth() > 9, "Falling hurts a bot once: " + p.getHealth());
@@ -112,13 +112,13 @@ public class BotTest implements FabricClientGameTest {
 		});
 		context.takeScreenshot("bots");
 		kill(server, "Nugget", false);
-		server.waitFor(x -> !friend(x, "Nugget").isDeadOrDying() && friend(x, "Nugget").isAlive(), 100);
+		until(server, x -> !friend(x, "Nugget").isDeadOrDying() && friend(x, "Nugget").isAlive(), 100);
 		server.runOnServer(x -> check(Peek.isBot(friend(x, "Nugget")), "A bot that died comes back as one"));
-		server.waitFor(x -> Peek.botWork()[1] > 0, 1200);
+		until(server, x -> Peek.botWork()[1] > 0, 1200);
 		server.runOnServer(x -> check(Peek.botTrouble().isEmpty(), "Nothing went wrong in their heads: " + Peek.botTrouble()));
 		action(server, "stop", null);
 		reset(server);
-		server.waitFor(x -> x.getPlayerList().getPlayers().size() == 1, 100);
+		until(server, x -> x.getPlayerList().getPlayers().size() == 1, 100);
 		server.runOnServer(x -> check(!java.nio.file.Files.exists(x.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(java.util.UUID.nameUUIDFromBytes("matchpoint-bot:Nugget".getBytes()) + ".dat")), "They leave no files behind"));
 
 		// All alone, and walled in with nothing to break it with.
@@ -174,7 +174,7 @@ public class BotTest implements FabricClientGameTest {
 			server.runOnServer(x -> Matchpoint.LOGGER.info("BOTS {} part {}: {}", goal, at, Peek.bots()));
 			if (i < 4) context.takeScreenshot("bots-" + goal.name().toLowerCase() + "-" + i);
 			int until = server.computeOnServer(x -> x.getTickCount()) + step;
-			server.waitFor(x -> x.getTickCount() >= until || Matchpoint.game().phase() != Phase.FIGHT, step + 100);
+			until(server, x -> x.getTickCount() >= until || Matchpoint.game().phase() != Phase.FIGHT, step + 100);
 		}
 		server.runOnServer(x -> {
 			boolean over = Matchpoint.game().phase() != Phase.FIGHT;

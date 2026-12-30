@@ -40,6 +40,15 @@ public final class TestWorld {
 		dev.matchpoint.Flyover.off = true;
 		// Every mistake counts.
 		dev.matchpoint.Guard.strict = true;
+		// These look at the picture, or measure how long it takes. The others only need one now and then.
+		boolean looks = false;
+		for (String group : List.of("quick", "display", "panel", "newmenus", "tour", "fly", "speed", "summary", "feel", "heads")) looks |= wanted(group);
+		if (!looks) {
+			Frames.each = 4;
+			// The game does twenty steps a second, however quick the computer is. With a clock that runs faster it does more.
+			long from = System.nanoTime();
+			net.minecraft.util.Util.setTimeSource(() -> from + (System.nanoTime() - from) * 8);
+		}
 	}
 
 	private TestWorld() {
@@ -99,7 +108,7 @@ public final class TestWorld {
 			if (respawn) player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
 		});
 		int now = server.computeOnServer(MinecraftServer::getTickCount);
-		server.waitFor(s -> s.getTickCount() > now + 2, 20);
+		until(server, s -> s.getTickCount() > now + 2, 20);
 	}
 
 	static void slay(TestServerContext server, String name, String killer) {
@@ -220,7 +229,23 @@ public final class TestWorld {
 	}
 
 	static void waitFor(TestServerContext server, Phase phase, int ticks) {
-		server.waitFor(s -> Matchpoint.game().phase() == phase, ticks);
+		until(server, s -> Matchpoint.game().phase() == phase, ticks);
+	}
+
+	/**
+	 * Waits for something on the server, for so many ticks at most. Maps are drawn next to the game and that takes real
+	 * time, so it also waits at least as long as those ticks would take at the game's own speed.
+	 */
+	static void until(TestServerContext server, java.util.function.Predicate<MinecraftServer> what, int ticks) {
+		long end = System.nanoTime() + ticks * 50_000_000L;
+		while (true) {
+			try {
+				server.waitFor(what, ticks);
+				return;
+			} catch (AssertionError e) {
+				if (System.nanoTime() > end) throw e;
+			}
+		}
 	}
 
 	/** Every block, container and entity near a spot, so before and after can be compared. */

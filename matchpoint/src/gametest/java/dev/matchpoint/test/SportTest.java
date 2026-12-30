@@ -5,6 +5,7 @@ import static dev.matchpoint.test.TestWorld.check;
 import static dev.matchpoint.test.TestWorld.friend;
 import static dev.matchpoint.test.TestWorld.host;
 import static dev.matchpoint.test.TestWorld.join;
+import static dev.matchpoint.test.TestWorld.until;
 import static dev.matchpoint.test.TestWorld.waitFor;
 import static dev.matchpoint.test.TestWorld.wanted;
 
@@ -134,7 +135,7 @@ public class SportTest implements FabricClientGameTest {
 
 	private static void soccer(ClientGameTestContext context, TestServerContext server) {
 		start(context, server, Goal.SOCCER);
-		server.waitFor(s -> Peek.ball() != null, 100);
+		until(server, s -> Peek.ball() != null, 100);
 		context.waitTicks(30);
 		context.takeScreenshot("sport-soccer");
 		// Walking into it takes it along.
@@ -161,10 +162,10 @@ public class SportTest implements FabricClientGameTest {
 			Peek.swing(p);
 			check(Math.abs(Peek.ball().x) >= 0, "It's kicked");
 		});
-		server.waitFor(s -> Peek.goals("Friend1") == 1, 80);
+		until(server, s -> Peek.goals("Friend1") == 1, 80);
 		check(true, "A shot into the other goal counts");
 		context.takeScreenshot("sport-goal");
-		server.waitFor(s -> Peek.ball() != null, 200);
+		until(server, s -> Peek.ball() != null, 200);
 		// The side wall sends it back.
 		server.runOnServer(s -> {
 			for (String name : FRIENDS) put(friend(s, name), middle().add(0, 0, -7), middle());
@@ -178,7 +179,7 @@ public class SportTest implements FabricClientGameTest {
 			Peek.ball(middle().add(to * 5.3, 0.65, 0), Vec3.ZERO);
 			Peek.swing(friend(s, "Friend1"));
 		});
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT, 200);
+		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 200);
 		check(true, "Two goals win it");
 		stop(context, server);
 	}
@@ -276,7 +277,7 @@ public class SportTest implements FabricClientGameTest {
 			check(s.overworld().getBlockState(Peek.pane(1, false)).isAir(), "The wrong one doesn't");
 			put(friend(s, "Friend1"), middle().add(Peek.pane(Peek.panes() - 1, true).getX() - Peek.center().getX() + 6, 0, 0), middle().add(60, 1, 0));
 		});
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
+		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
 		check(true, "The first one across wins");
 		stop(context, server);
 	}
@@ -312,12 +313,12 @@ public class SportTest implements FabricClientGameTest {
 	/** Nobody moves, so everyone is hit three times and that's the end. */
 	private static void anvils(ClientGameTestContext context, TestServerContext server) {
 		start(context, server, Goal.ANVILS);
-		server.waitFor(s -> friend(s, "Friend1").getHealth() < friend(s, "Friend1").getMaxHealth(), 200);
+		until(server, s -> friend(s, "Friend1").getHealth() < friend(s, "Friend1").getMaxHealth(), 200);
 		context.takeScreenshot("sport-anvils");
 		server.runOnServer(s -> check(Peek.lives("Friend1") > 0 && friend(s, "Friend1").getScale() < 0.6, "The first anvil only squashes: " + friend(s, "Friend1").getScale()));
 		context.waitTicks(42);
 		server.runOnServer(s -> check(friend(s, "Friend1").getScale() == 1 || friend(s, "Friend1").getHealth() < 10, "And they get their shape back"));
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT, 900);
+		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 900);
 		check(true, "The third one is the last");
 		stop(context, server);
 		server.runOnServer(s -> {
@@ -336,7 +337,7 @@ public class SportTest implements FabricClientGameTest {
 			check(Peek.goals("Friend1") == 0 && Matchpoint.game().phase() == Phase.FIGHT, "Their own hole is worth nothing");
 			put(friend(s, "Friend1"), Peek.hole(other), middle());
 		});
-		server.waitFor(s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
+		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
 		server.runOnServer(s -> check(Peek.goals("Friend1") == 1, "Jumping into the other hole scores"));
 		stop(context, server);
 	}

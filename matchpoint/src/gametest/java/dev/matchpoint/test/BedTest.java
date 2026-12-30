@@ -123,7 +123,7 @@ public class BedTest implements FabricClientGameTest {
 			check(p.getInventory().hasAnyMatching(x -> x.is(Items.WOODEN_SWORD) && x.has(DataComponents.BLOCKS_ATTACKS)), "Swords block, as they did in 1.8.9");
 			go(p, Peek.forgeAt(Peek.bedTeam("Friend1")).above());
 		});
-		server.waitFor(s -> many(friend(s, "Friend1"), Items.IRON_INGOT) >= 4 && many(friend(s, "Friend1"), Items.GOLD_INGOT) >= 1, 600);
+		until(server, s -> many(friend(s, "Friend1"), Items.IRON_INGOT) >= 4 && many(friend(s, "Friend1"), Items.GOLD_INGOT) >= 1, 600);
 		server.runOnServer(s -> {
 			ServerPlayer p = friend(s, "Friend1");
 			check(true, "The forge makes iron and gold");
@@ -186,7 +186,7 @@ public class BedTest implements FabricClientGameTest {
 		// Someone whose bed still stands comes back.
 		slay(server, "Friend2", "Friend1");
 		server.runOnServer(s -> respawn(friend(s, "Friend2")));
-		server.waitFor(s -> friend(s, "Friend2").gameMode.isSurvival() && friend(s, "Friend2").isAlive() && friend(s, "Friend2").blockPosition().distSqr(Peek.bedAt(Peek.bedTeam("Friend2"))) < 200, 160);
+		until(server, s -> friend(s, "Friend2").gameMode.isSurvival() && friend(s, "Friend2").isAlive() && friend(s, "Friend2").blockPosition().distSqr(Peek.bedAt(Peek.bedTeam("Friend2"))) < 200, 160);
 		server.runOnServer(s -> {
 			check(true, "With a bed you come back, at home");
 			ServerPlayer p = friend(s, "Friend1");
@@ -203,7 +203,7 @@ public class BedTest implements FabricClientGameTest {
 		context.takeScreenshot("bed-broken");
 		slay(server, "Friend2", "Friend1");
 		server.runOnServer(s -> respawn(friend(s, "Friend2")));
-		server.waitFor(s -> Peek.isOut("Friend2"), 60);
+		until(server, s -> Peek.isOut("Friend2"), 60);
 		server.runOnServer(s -> check(Peek.bedFinals("Friend1") == 1, "Without a bed that was a final kill"));
 		slay(server, "Friend3", "Friend1");
 		server.runOnServer(s -> {
@@ -255,7 +255,7 @@ public class BedTest implements FabricClientGameTest {
 			check(mate.getInventory().hasAnyMatching(x -> x.is(Items.LEATHER_BOOTS) && x.isEnchanted()), "and better armor");
 			go(friend(s, sides[1]), Peek.bedAt(Peek.bedTeam("Friend1")).above(3));
 		});
-		server.waitFor(s -> friend(s, sides[1]).hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), 40);
+		until(server, s -> friend(s, sides[1]).hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), 40);
 		context.takeScreenshot("bed-trap");
 		server.runOnServer(s -> {
 			check(true, "The trap caught someone");
@@ -272,7 +272,7 @@ public class BedTest implements FabricClientGameTest {
 			check(Peek.tracks(p) == -1, "Nobody can be tracked while there are beds");
 			Peek.bedClock(1799);
 		});
-		server.waitFor(s -> !Peek.hasBed(0) && !Peek.hasBed(1), 100);
+		until(server, s -> !Peek.hasBed(0) && !Peek.hasBed(1), 100);
 		server.runOnServer(s -> {
 			check(true, "All beds break after half an hour");
 			ServerPlayer p = friend(s, "Friend1");
@@ -312,7 +312,7 @@ public class BedTest implements FabricClientGameTest {
 		context.takeScreenshot("bed-defend");
 		String enemy = server.computeOnServer(s -> color(1 - Peek.bedTeam(boss)));
 		say(server, boss, "Attack " + enemy + "!");
-		server.waitFor(s -> friend(s, boss) != null && Peek.botsFromBed(friend(s, boss)).stream().anyMatch(far -> far > 24), 1600);
+		until(server, s -> friend(s, boss) != null && Peek.botsFromBed(friend(s, boss)).stream().anyMatch(far -> far > 24), 1600);
 		check(true, "And they go where they're told");
 		action(server, "stop", null);
 		reset(server);
@@ -394,7 +394,7 @@ public class BedTest implements FabricClientGameTest {
 			a.level().addFreshEntity(ball);
 			check(health == b.getHealth(), "Nothing happened yet");
 		});
-		server.waitFor(s -> friend(s, "Friend2").getDeltaMovement().horizontalDistanceSqr() > 0.01, 20);
+		until(server, s -> friend(s, "Friend2").getDeltaMovement().horizontalDistanceSqr() > 0.01, 20);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
 			check(b.getHealth() > b.getMaxHealth() - 0.5f, "A snowball pushes but doesn't hurt: " + b.getHealth());

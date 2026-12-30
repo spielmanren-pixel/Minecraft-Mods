@@ -274,9 +274,9 @@ public class RoundTest implements FabricClientGameTest {
 			inventory.setItem(1, new ItemStack(Items.DIAMOND_SWORD));
 			inventory.setItem(2, new ItemStack(Items.ARROW, 64));
 		});
-		server.waitFor(s -> friend(s, "Friend1").getInventory().getItem(1).isEmpty(), 10);
+		until(server, s -> friend(s, "Friend1").getInventory().getItem(1).isEmpty(), 10);
 		server.runOnServer(s -> friend(s, "Friend1").getInventory().setItem(5, new ItemStack(Items.BREAD)));
-		server.waitFor(s -> friend(s, "Friend1").getInventory().getItem(5).isEmpty(), 10);
+		until(server, s -> friend(s, "Friend1").getInventory().getItem(5).isEmpty(), 10);
 		server.runOnServer(s -> {
 			check(friend(s, "Friend1").getInventory().getItem(2).is(Items.ARROW), "Only-allow list and item limit work");
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), "ready");
@@ -310,6 +310,6 @@ public class RoundTest implements FabricClientGameTest {
 		action(server, "start", settings);
 		waitFor(server, Phase.GATHER, 20);
 		wreck(server);
-		server.waitFor(s -> s.getTickCount() % 40 == 0, 60);
+		until(server, s -> s.getTickCount() % 40 == 0, 60);
 	}
 }
