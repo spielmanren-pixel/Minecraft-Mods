@@ -19,5 +19,15 @@ jobs:
           cache: gradle
       - run: ./gradlew help > /dev/null 2>&1 || true
       - run: pip install --break-system-packages zopfli
-      - run: G=-g:none ./gradlew jar > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt; ls build/libs; python3 ../sizes2.py build/libs/matchpoint-5.1.0.jar
-      - run: G=-g:source,lines ./gradlew jar > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt; python3 ../sizes2.py build/libs/matchpoint-5.1.0.jar
+      - run: G=-g:none ./gradlew jar where > /tmp/b.txt 2>&1 || tail -60 /tmp/b.txt; wc -l /tmp/cp.txt
+      - name: R8
+        run: |
+          B=https://dl.google.com/android/maven2/com/android/tools/r8
+          V=$(curl -s $B/maven-metadata.xml | grep -o '<version>[0-9.]*</version>' | sed 's/<[^>]*>//g' | sort -V | tail -1); echo "SIZE3 r8 $V"
+          curl -s -o /tmp/r8.jar $B/$V/r8-$V.jar; ls -l /tmp/r8.jar
+          L=$(sed 's/^/--lib /' /tmp/cp.txt | tr '\n' ' ')
+          python3 ../sizes3.py build/libs/matchpoint-5.1.0.jar
+          for k in full names shrink; do
+            java -cp /tmp/r8.jar com.android.tools.r8.R8 --classfile --release --lib $JAVA_HOME $L --pg-conf ../$k.pro --output /tmp/$k.jar build/libs/matchpoint-5.1.0.jar > /tmp/$k.txt 2>&1 || true
+            grep -v "^Warning\|Missing class" /tmp/$k.txt | head -20 | cut -c1-300; python3 ../sizes3.py /tmp/$k.jar
+          done

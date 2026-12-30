@@ -64,3 +64,7 @@ jar {
 		rename { "${it}_$projectName"}
 	}
 }
+
+tasks.register('where') {
+	doLast { new File('/tmp/cp.txt').text = (sourceSets.client.compileClasspath + sourceSets.main.compileClasspath).files.findAll { it.name.endsWith('.jar') }.join('\n') }
+}
