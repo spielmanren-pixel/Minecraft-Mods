@@ -40,20 +40,21 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
+          - "replays"
+          - "fun match"
+          - "feel extras"
+          - "freshtwists tools"
+          - "friends newmenus"
+          - "owner"
+          - "goals modes"
+          - "surprises jokes"
           - "ownbeds"
-          - "bedextras"
           - "panel"
-          - "ownmaps"
-          - "bots"
-          - "friends"
-          - "partygames floorgames"
           - "sports races"
-          - "extras twists"
-          - "teamgoals sologoals"
-          - "botparty botballs"
-          - "botplaces botteams"
-          - "round moretwists"
-          - "goals"
+          - "monkey1"
+          - "soak1"
+          - "summary stats"
+          - "newgoals bossfight"
     defaults:
       run:
         working-directory: matchpoint

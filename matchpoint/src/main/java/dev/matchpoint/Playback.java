@@ -1,8 +1,5 @@
 package dev.matchpoint;
 
-import dev.matchpoint.Lens.Kind;
-import dev.matchpoint.Lens.View;
-import dev.matchpoint.Recording.Moment;
 import dev.matchpoint.Recording.Round;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -12,6 +9,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -39,12 +37,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Shows a recording to everyone. The {@link Stage} is the world as it was, the {@link Cast} is everyone in it, and a
- * {@link Lens} is a camera. This is the clock that moves them all, and what the buttons do to it.
+ * Shows a recording to everyone. The {@link Stage} is the world as it was, and the {@link Cast} is everyone in it. This
+ * is the clock that moves them, and what the buttons do to it.
  */
-class Playback {
-	static final double[] SPEEDS = {0.1, 0.25, 0.5, 1, 1.5, 2, 4, 8};
-	static final int NORMAL = 3;
+final class Playback {
+	static final double[] SPEEDS = {0.25, 0.5, 1, 2, 4};
+	private static final int NORMAL = 2;
 
 	/** Where they stood before the replay, to put them back. */
 	private record Before(GameType mode, ResourceKey<Level> level, Vec3 pos, float yaw, float pitch) {
@@ -70,8 +68,8 @@ class Playback {
 	/** Ticks for everyone's game to load the skins, before anyone comes on. */
 	private int warming;
 	final Map<UUID, Before> viewers = new LinkedHashMap<>();
-	private final Map<UUID, View> views = new HashMap<>();
-	private final Map<View, Lens> lenses = new HashMap<>();
+	/** Whose eyes everyone looks through. Whoever flies around isn't in it. */
+	private final Map<UUID, UUID> eyes = new HashMap<>();
 	/** Things that are really in the world and don't belong in the replay. */
 	private final Set<Entity> hidden = new HashSet<>();
 	final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -122,14 +120,6 @@ class Playback {
 
 	private java.util.Iterator<Long2ObjectMap.Entry<BlockState>> first;
 
-	/** Goes back from the world as it is now, for when it hasn't been put back yet. */
-	void beginFromNow(int t) {
-		cast.round(round());
-		cursor = t;
-		applied = rec.changeStates.size();
-		going = t;
-	}
-
 	/** Makes everything ready, a little every tick. True once it can be shown. */
 	final boolean ready() {
 		return prepare(System.nanoTime() + 25_000_000);
@@ -179,13 +169,9 @@ class Playback {
 		stage.show(watchers());
 		heard = rec.heardAt((int) cursor + 1);
 		warming = 12;
-		opened();
-	}
-
-	void opened() {
 		announce();
 		game.broadcast(Component.literal("Replay of " + (rec.name.isEmpty() ? "the last match" : rec.name) + ". Fly around, or ").withStyle(ChatFormatting.AQUA)
-			.append(Component.literal("[choose your camera]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/watch")))));
+			.append(Component.literal("[look through someone's eyes]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/watch")))));
 	}
 
 	private void announce() {
@@ -236,7 +222,7 @@ class Playback {
 
 	/** Their game shows the world as it is again. */
 	private void letGo(ServerPlayer p) {
-		view(p, View.FREE);
+		look(p, null);
 		stage.restore(p);
 		cast.dismiss(p);
 		bar.removePlayer(p);
@@ -305,7 +291,7 @@ class Playback {
 		going = -1;
 		cast.jump(cursor);
 		heard = rec.heardAt((int) cursor + 1);
-		aim(1);
+		follow();
 		stage.flush(watchers());
 	}
 
@@ -336,7 +322,7 @@ class Playback {
 		if (warming > 0) {
 			if (--warming == 0) {
 				cast.jump(cursor);
-				aim(1);
+				follow();
 			}
 			stage.flush(watchers());
 			return;
@@ -345,7 +331,7 @@ class Playback {
 		if (ticks % 10 == 1) hide();
 		if (going >= 0) arrive();
 		else if (!paused) play(SPEEDS[speed]);
-		aim(0.2);
+		follow();
 		if (going < 0) stage.flush(watchers());
 		if (ticks % 5 == 0) tell();
 		Round r = round();
@@ -360,14 +346,13 @@ class Playback {
 		} else {
 			paused = true;
 			for (ServerPlayer p : watchers()) if (game.mayControl(p)) p.sendSystemMessage(Component.literal("That was the whole match. ").withStyle(ChatFormatting.GRAY)
-				.append(button("[Best moments]", "/replay best", "The best kills, in slow motion")).append(Component.literal("  "))
-				.append(button("[Once more]", "/replay again", null)).append(Component.literal("  "))
-				.append(button("[Stop]", "/replay stop", null)));
+				.append(button("[Once more]", "/replay again")).append(Component.literal("  "))
+				.append(button("[Stop]", "/replay stop")));
 		}
 	}
 
-	private static Component button(String text, String command, String about) {
-		return Component.literal(text).withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand(command))).withStyle(st -> Hints.hover(st, about));
+	private static Component button(String text, String command) {
+		return Component.literal(text).withStyle(st -> st.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand(command)));
 	}
 
 	/** A piece of the recording, as long as one tick at this speed. */
@@ -376,19 +361,12 @@ class Playback {
 		double next = Math.min(cursor + by, r.end - 1);
 		int from = (int) cursor, to = (int) next;
 		cursor = next;
-		for (int t = from + 1; t <= to; t++) {
-			cast.happened(t, by > 2);
-			passed(t);
-		}
+		for (int t = from + 1; t <= to; t++) cast.happened(t, by > 2);
 		if (to > from) {
 			blocks(to, Long.MAX_VALUE);
 			hear(to, by);
 		}
 		cast.move(cursor);
-	}
-
-	/** For whoever wants to do more with a moment. */
-	void passed(int t) {
 	}
 
 	/** Lower and slower in slow motion. At high speed it would only be noise. */
@@ -402,143 +380,50 @@ class Playback {
 		}
 	}
 
-	// Cameras
+	// Whose eyes
 
-	View viewOf(ServerPlayer p) {
-		return views.getOrDefault(p.getUUID(), View.FREE);
+	/** Null when they fly around. */
+	UUID eyesOf(ServerPlayer p) {
+		return eyes.get(p.getUUID());
 	}
 
-	void view(ServerPlayer p, View view) {
-		View was = viewOf(p);
-		if (was.equals(view)) return;
-		if (was.kind() != Kind.FREE) {
-			Lens old = lenses.get(was);
-			if (old != null) old.take(p);
-			else p.connection.send(new ClientboundSetCameraPacket(p));
+	/** Shows them what someone else saw, or lets them fly around with null. */
+	void look(ServerPlayer p, UUID whom) {
+		if (Objects.equals(eyesOf(p), whom)) return;
+		LivingEntity doll = whom == null ? null : cast.doll(whom);
+		if (doll != null) {
+			eyes.put(p.getUUID(), whom);
+			p.connection.send(new ClientboundSetCameraPacket(doll));
+			Mark.tell(p, Component.literal("Through the eyes of " + rec.nameOf(whom) + ". Sneak to fly again").withStyle(ChatFormatting.AQUA));
+		} else if (eyes.remove(p.getUUID()) != null) {
+			p.connection.send(new ClientboundSetCameraPacket(p));
 			// They go on from where they were looking.
 			p.connection.teleport(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
 		}
-		if (view.kind() == Kind.FREE) {
-			views.remove(p.getUUID());
-		} else {
-			views.put(p.getUUID(), view);
-			if (view.kind() == Kind.EYES) {
-				LivingEntity doll = cast.doll(view.whom());
-				if (doll == null) views.remove(p.getUUID());
-				else p.connection.send(new ClientboundSetCameraPacket(doll));
-			} else {
-				Lens lens = lenses.computeIfAbsent(view, k -> {
-					Lens made = new Lens(level, stage);
-					if (k.kind() == Kind.FOLLOW) {
-						made.far = 4.2;
-						made.high = 1.6;
-					}
-					return made;
-				});
-				aim(view, lens, 1);
-				lens.give(p);
-			}
-			if (views.containsKey(p.getUUID())) Mark.tell(p, Component.literal((view.kind() == Kind.DIRECTOR ? "The camera picks who to follow." : (view.kind() == Kind.EYES ? "Through the eyes of " : "Following ") + rec.nameOf(view.whom()) + ".") + " Sneak to fly again").withStyle(ChatFormatting.AQUA));
-		}
-		lenses.keySet().removeIf(v -> !views.containsValue(v));
 	}
 
-	/** Moves every camera someone looks through, and takes them along. */
-	void aim(double quick) {
-		for (Map.Entry<View, Lens> e : lenses.entrySet()) {
-			aim(e.getKey(), e.getValue(), quick);
-			send(e.getValue().moved());
-		}
-		for (Map.Entry<UUID, View> e : List.copyOf(views.entrySet())) {
+	/** Takes everyone along with whoever they look through. */
+	private void follow() {
+		for (Map.Entry<UUID, UUID> e : List.copyOf(eyes.entrySet())) {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(e.getKey());
 			if (p == null) continue;
 			if (p.isShiftKeyDown() && ticks % 2 == 0) {
-				view(p, View.FREE);
+				look(p, null);
 				continue;
 			}
-			UUID whom = e.getValue().whom();
-			if (whom != null && !cast.on(whom) && (e.getValue().kind() == Kind.EYES || cast.lastPlace(whom, cursor) == null)) {
-				view(p, new View(Kind.DIRECTOR, null));
-				Mark.tell(p, Component.literal(rec.nameOf(whom) + " is out, so the camera picks someone else. Sneak to fly").withStyle(ChatFormatting.AQUA));
+			UUID whom = e.getValue();
+			LivingEntity through = cast.on(whom) ? cast.doll(whom) : null;
+			if (through == null) {
+				look(p, null);
+				Mark.tell(p, Component.literal(rec.nameOf(whom) + " is out, so you fly around").withStyle(ChatFormatting.AQUA));
 				continue;
 			}
-			Lens lens = lenses.get(e.getValue());
-			// Someone who comes back after a knock-out is new to everyone's game.
-			if (lens == null && ticks % 10 == 0) p.connection.send(new ClientboundSetCameraPacket(cast.doll(whom)));
-			Entity through = lens != null ? lens.entity : cast.doll(whom);
-			if (through == null) continue;
-			// The part of the world around the camera has to come along.
-			Vec3 at = through.position().add(0, lens != null ? 0 : 1.62, 0);
-			p.absSnapTo(at.x, at.y, at.z, lens != null ? through.getYRot() : through.getYHeadRot(), through.getXRot());
+			// Someone who comes back after they died is new to everyone's game.
+			if (ticks % 10 == 0) p.connection.send(new ClientboundSetCameraPacket(through));
+			// The part of the world around them has to come along.
+			p.absSnapTo(through.getX(), through.getY() + 1.62, through.getZ(), through.getYHeadRot(), through.getXRot());
 			level.getChunkSource().move(p);
 		}
-	}
-
-	private UUID star;
-	private int starSince;
-
-	private void aim(View view, Lens lens, double quick) {
-		UUID whom = view.kind() == Kind.DIRECTOR ? star(quick >= 1) : view.whom();
-		Vec3 at = whom == null ? null : cast.lastPlace(whom, cursor);
-		if (at == null) {
-			Vec3 big = cast.biggestThing(cursor);
-			lens.look(big != null ? big : Vec3.atCenterOf(round().center).add(0, 2, 0), quick);
-			return;
-		}
-		Vec3 want = at.add(0, 1.3, 0);
-		if (view.kind() == Kind.DIRECTOR) {
-			lens.around += 0.004 * SPEEDS[Math.min(speed, NORMAL)] * (paused ? 0 : 1);
-			// Whoever they're about to meet belongs in the picture too.
-			for (Moment m : round().moments) {
-				double off = Math.abs(cursor - m.tick());
-				Vec3 other = off < 40 && m.by().equals(whom) ? cast.lastPlace(m.victim(), Math.min(cursor, m.tick())) : null;
-				if (other != null && other.distanceToSqr(at) < 26 * 26) want = want.lerp(other.add(0, 1.1, 0), 0.4 * (1 - off / 40));
-			}
-		} else {
-			// Behind their back, but it takes its time to come around.
-			double back = Math.toRadians(cast.yaw(whom, (int) cursor) + 90) + Math.PI;
-			double turn = Math.atan2(Math.sin(back - lens.around), Math.cos(back - lens.around));
-			lens.around += quick >= 1 ? turn : turn * 0.08;
-		}
-		lens.look(want, quick);
-	}
-
-	/** Who the director looks at. It knows what's going to happen, so it's always there in time. */
-	private UUID star(boolean now) {
-		Round r = round();
-		Moment coming = null;
-		for (Moment m : r.moments) if (m.tick() >= cursor - 25 && m.tick() <= cursor + 90) {
-			coming = m;
-			break;
-		}
-		boolean gone = star == null || cast.where(star, cursor) == null;
-		if (coming != null && cast.lastPlace(coming.by(), cursor) != null) {
-			if (!coming.by().equals(star)) pick(coming.by());
-			return star;
-		}
-		if (!gone && !now && ticks - starSince < 140) return star;
-		// Otherwise whoever is closest to somebody else.
-		UUID best = null;
-		double nearest = Double.MAX_VALUE;
-		List<UUID> here = cast.here();
-		for (UUID a : here) for (UUID b : here) {
-			if (a.equals(b)) continue;
-			Vec3 pa = cast.where(a, cursor), pb = cast.where(b, cursor);
-			if (pa == null || pb == null) continue;
-			double far = pa.distanceToSqr(pb) + (a.equals(star) ? 30 : 0);
-			if (far < nearest) {
-				nearest = far;
-				best = a;
-			}
-		}
-		if (best == null && !here.isEmpty()) best = here.getFirst();
-		if (best != null && !best.equals(star)) pick(best);
-		return star;
-	}
-
-	private void pick(UUID who) {
-		star = who;
-		starSince = ticks;
 	}
 
 	// What it says
@@ -568,9 +453,7 @@ class Playback {
 		info.paused = paused;
 		info.speed = SPEEDS[speed];
 		for (int i = 0; i < r.knockOuts.size(); i++) info.marks.add(r.knockOuts.getInt(i) - r.start);
-		View view = viewOf(p);
-		info.camera = view.kind().name();
-		info.whom = view.whom() == null ? "" : view.whom().toString();
+		info.whom = eyesOf(p) == null ? "" : eyesOf(p).toString();
 		for (UUID id : r.tracks.keySet()) info.players.add(new ReplayInfo.Who(id.toString(), rec.nameOf(id), cast.on(id)));
 		return info;
 	}

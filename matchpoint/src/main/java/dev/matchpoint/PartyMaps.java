@@ -24,19 +24,17 @@ class PartyMaps extends Craft {
 			case "RING" -> m.ring();
 			case "SNOW_TOWER" -> m.snowTower();
 			case "PLOTS" -> m.plots();
-			case "LOBBY" -> m.lobby();
+			case "LOBBY" -> new LobbyMap(s).draw();
 			default -> throw new IllegalArgumentException(map + " doesn't belong to a goal");
 		}
 	}
 
 	/** Where everyone starts, sideways and towards the south, or null where that's simply a circle. */
 	static int[][] starts(String map, int players) {
+		if (map.equals("LOBBY")) return LobbyMap.starts(players);
 		int[][] starts = new int[players][];
 		for (int i = 0; i < players; i++) {
-			if (map.equals("LOBBY")) {
-				double angle = Math.PI * (0.15 + 0.7 * i / Math.max(1, players - 1));
-				starts[i] = new int[] {(int) Math.round(Math.cos(angle) * 6), (int) Math.round(Math.sin(angle) * 5)};
-			} else if (map.equals("PLOTS")) {
+			if (map.equals("PLOTS")) {
 				int columns = Build.columns(players), rows = (players + columns - 1) / columns;
 				starts[i] = new int[] {(int) Math.round((i % columns - (columns - 1) / 2.0) * Build.SPACING), (int) Math.round((i / columns - (rows - 1) / 2.0) * Build.SPACING)};
 			} else if (map.equals("SKY_RING")) starts[i] = SportMaps.isle(i, players);
@@ -490,168 +488,4 @@ class PartyMaps extends Craft {
 		s.box(x - 2, 10, z - 5, x + 2, 14, z + 5, (a, y, c) -> c - z > 3 ? Math.abs(a - x) < 2 && y > 10 && y < 14 ? "iron_block" : null : c - z < -1 ? Math.abs(a - x) * 2 + Math.abs(y - 12) < 5 + (c - z) ? "iron_block" : null : Math.abs(a - x) == 2 && (y == 10 || y == 14) ? null : "light_gray_concrete");
 	}
 
-	// Game Night
-
-	/** The island between games: three circles to choose from, a podium, and stairs around a tower with a bell on top. */
-	private void lobby() {
-		s.disc(r, (x, z, d) -> {
-			boolean edge = d > r - 1.3, ray = d > 4.5 && Math.abs(Math.sin(Math.atan2(z, x) * 4)) < 1.1 / d;
-			s.set(x, -1, z, edge ? "smooth_quartz" : d < 4.2 ? (x + z & 1) == 0 ? "smooth_quartz" : "polished_andesite" : ray || Math.abs(d - 9.5) < 0.7 ? mix(x, 0, z, "smooth_quartz", "polished_diorite", "smooth_quartz") : s.noise(x, z, 4, 71) > 0.45 ? "moss_block" : "grass_block");
-			double t = d / (r + 1);
-			int down = (int) Math.round(1.6 + 13 * Math.pow(1 - t * t, 0.9) + s.noise(x, z, 4, 62) * 2 + Math.max(0, s.noise(x, z, 2.1, 63)) * 6 * (1 - t));
-			for (int k = 2; k <= down; k++) s.set(x, -k, z, k <= 3 ? "dirt" : fade((k - 4) / 14.0 + s.cloud(x, -k, z, 3, 65) * 0.2, "stone", "andesite", "stone", "tuff", "deepslate"));
-			if (chance(0.1)) for (int k = 1; k <= 1 + s.random.nextInt(5); k++) s.set(x, -down - k, z, "cave_vines_plant[berries=" + chance(0.4) + "]");
-			s.floor(x, z, 0);
-		});
-		// Something soft to lean on, with gaps to be pushed through.
-		for (int i = 0; i < 24; i++) {
-			int[] at = s.polar(Math.TAU * i / 24, r - 0.6);
-			s.set(at[0], 0, at[1], i % 3 == 0 ? "stone_bricks" : "stone_brick_wall");
-			if (i % 3 == 0) {
-				s.set(at[0], 1, at[1], "stone_brick_wall");
-				s.set(at[0], 2, at[1], "lantern");
-			}
-		}
-		// The three games, each in a ring of its color.
-		String[] rims = {"red", "lime", "light_blue"};
-		for (int i = 0; i < 3; i++) {
-			int[] pad = Night.pads(i);
-			String color = rims[i];
-			s.around(pad[0], pad[1], -1, 3.7, (x, z, d) -> {
-				s.set(x, -1, z, d < 0.5 ? "sea_lantern" : d > 2.9 ? "smooth_quartz" : d > 2.1 ? color + "_concrete" : d > 1.2 ? "smooth_quartz" : color + "_terracotta");
-				s.clear(x, 0, z);
-			});
-			s.take(pad[0], pad[1], 4.2);
-		}
-		podium();
-		// A thin tower with stairs around it. First to the bell gets a star.
-		int top = Night.BELL[1];
-		for (int y = 0; y < top; y++) s.set(0, y, 0, y == top - 1 ? "gold_block" : y % 4 == 3 ? "sea_lantern" : y % 4 == 1 ? "white_concrete" : "red_concrete");
-		for (int i = 0; i < top - 1; i++) {
-			double angle = Math.TAU * i * 0.17;
-			s.set((int) Math.round(Math.cos(angle) * 2.6), i, (int) Math.round(Math.sin(angle) * 2.6), i % 2 == 0 ? "cherry_planks" : "smooth_quartz");
-		}
-		s.take(0, 0, 6);
-		s.take(0, -10, 6.5);
-		// Trees to sit under, and stalls with something to eat.
-		for (int side : new int[] {-1, 1}) {
-			tree(side * 13, 0, -7, "cherry", 9, 5, 0.5, 6, 3);
-			s.take(side * 13, -7, 3);
-			snack(side * 14, 0, side < 0 ? "red" : "light_blue");
-			for (int a = -1; a <= 1; a++) s.set(side * 10 + a, 0, -4, stairs("cherry", "north"));
-		}
-		petals(0, 0, 0, r - 2);
-		s.disc(r - 2, (x, z, d) -> {
-			if (d < 6 || !chance(0.16) || !s.empty(x, 0, z) || s.toStart(x, z) < 1.5 || !s.get(x, -1, z).equals("grass_block") && !s.get(x, -1, z).equals("moss_block")) return;
-			s.set(x, 0, z, s.pick("short_grass", "short_grass", "poppy", "dandelion", "azure_bluet", "pink_tulip", "oxeye_daisy", "cornflower"));
-		});
-		for (int i = 0; i < 4; i++) light(Math.cos(Math.TAU * i / 4 + 0.6) * 9, 5, Math.sin(Math.TAU * i / 4 + 0.6) * 9);
-		// The fair around it: a big wheel, a tent, a carousel, balloons.
-		s.ring(r + 1.5, r + 3, (x, z, d) -> {
-			for (int y = 4; y < 20; y++) s.add(x, y, z, "barrier");
-		});
-		wheel(0, 9, r + 12);
-		circus(-r - 9, -2, -8);
-		carousel(r + 9, -1, -7);
-		grassy(-r - 7, -5, 11, 4, 7);
-		tree(-r - 7, -5, 11, "cherry", 6.5, 3.6, 0.52, 5, 3);
-		fall(-r - 7, -5, 11, 4, 0, 14);
-		grassy(r + 7, -6, 11, 4.4, 7);
-		tree(r + 7, -6, 11, "oak", 6.5, 3.6, 0.52, 5, 2);
-		fall(r + 7, -6, 11, 4.2, 0, 14);
-		String[][] colors = {{"red", "white"}, {"yellow", "orange"}, {"lime", "yellow"}, {"magenta", "pink"}};
-		for (int i = 0; i < 4; i++) {
-			double a = Math.PI + Math.PI * (i + 0.5) / 4;
-			balloon(Math.cos(a) * (r + 9), 9 + i * 5 % 8, Math.sin(a) * (r + 9), 3.6, colors[i][0], colors[i][1]);
-		}
-		clouds(r + 14, -23, "white_stained_glass");
-	}
-
-	/** Gold in the middle, with a wall of stars behind it. */
-	private void podium() {
-		String[] metals = {"gold_block", "iron_block", "waxed_copper_block"}, cloth = {"yellow", "light_gray", "orange"};
-		for (int i = 0; i < 3; i++) {
-			int[] step = Night.STEPS[i];
-			int fi = i;
-			s.box(step[0] - 1, 0, step[1] - 1, step[0] + 1, step[2] - 1, step[1] + 1, (x, y, z) -> y == step[2] - 1 ? x == step[0] && z == step[1] ? metals[fi] : "smooth_quartz" : z == step[1] + 1 && x == step[0] ? cloth[fi] + "_concrete" : "polished_andesite");
-		}
-		for (int x = -5; x <= 5; x++) for (int y = 0; y < 7; y++) {
-			double arch = 6.4 - x * x * 0.12;
-			if (y < arch) s.set(x, y, -13, Math.abs(x) == 5 || y + 1 >= arch ? "gold_block" : (x + y) % 4 == 0 ? "sea_lantern" : "purple_concrete");
-		}
-		for (int x : new int[] {-6, 6}) {
-			s.column(x, 0, 4, -12, "polished_blackstone_wall");
-			s.set(x, 5, -12, "lantern");
-		}
-	}
-
-	/** Four posts, striped cloth, and a counter. */
-	private void snack(int cx, int cz, String color) {
-		for (int x : new int[] {-1, 1}) for (int z : new int[] {-2, 2}) s.column(cx + x, 0, 2, cz + z, "stripped_cherry_log");
-		int in = -Integer.signum(cx);
-		for (int z = -3; z <= 3; z++) for (int x = -2; x <= 2; x++) s.set(cx + x, x * in > 0 ? 3 : 4, cz + z, Math.floorMod(z, 2) == 0 ? color + "_wool" : "white_wool");
-		for (int z = -1; z <= 1; z++) {
-			s.set(cx + in, 0, cz + z, "cherry_planks");
-			s.set(cx + in, 1, cz + z, z == 0 ? "cake" : "white_candle[candles=3,lit=true]");
-			s.set(cx - in, 0, cz + z, s.pick("melon", "pumpkin", "barrel[facing=up]"));
-		}
-		s.take(cx, cz, 3);
-	}
-
-	/** A big wheel, with a cabin in every color. */
-	private void wheel(int cx, int cy, int cz) {
-		double wide = 12;
-		grassy(cx, cy - 15, cz, 6, 8);
-		for (double a = 0; a < Math.TAU; a += 0.03) for (int side : new int[] {-1, 1}) {
-			s.set((int) Math.round(cx + Math.cos(a) * wide), (int) Math.round(cy + Math.sin(a) * wide), cz + side, Math.floorMod((int) Math.round(a / Math.TAU * 48), 4) == 0 ? "sea_lantern" : "white_concrete");
-			s.set((int) Math.round(cx + Math.cos(a) * wide * 0.45), (int) Math.round(cy + Math.sin(a) * wide * 0.45), cz + side, "light_gray_concrete");
-		}
-		for (int i = 0; i < 8; i++) {
-			double a = Math.TAU * i / 8;
-			for (int side : new int[] {-1, 1}) s.line(cx, cy, cz + side, cx + Math.cos(a) * wide, cy + Math.sin(a) * wide, cz + side, 0.4, "white_concrete");
-			int x = (int) Math.round(cx + Math.cos(a) * wide), y = (int) Math.round(cy + Math.sin(a) * wide);
-			String color = RAINBOW[i];
-			s.set(x, y, cz, "iron_chain[axis=y]");
-			s.box(x - 1, y - 4, cz - 1, x + 1, y - 1, cz + 1, (px, b, pz) -> b == y - 1 ? color + "_concrete" : b == y - 4 ? color + "_concrete" : px != x && pz != cz ? color + "_concrete" : px == x && pz == cz ? null : b == y - 3 ? color + "_terracotta" : null);
-		}
-		tower(cx, cz, 1.6, 1.6, cy, cy, (x, y, z) -> "gold_block");
-		s.box(cx - 1, cy - 1, cz - 2, cx + 1, cy + 1, cz + 2, (x, y, z) -> x == cx || y == cy ? "gold_block" : null);
-		for (int side : new int[] {-3, 3}) for (int leg : new int[] {-4, 4}) s.line(cx, cy, cz + side, cx + leg, cy - 15, cz + side, 0.7, "red_concrete");
-	}
-
-	/** A round tent with stripes and a flag. */
-	private void circus(int cx, int y, int cz) {
-		grassy(cx, y, cz, 7.6, 10);
-		Block stripes = (x, b, z) -> Math.floorMod((int) Math.floor((Math.atan2(z - cz, x - cx) + Math.PI) / Math.TAU * 16), 2) == 0 ? "red_wool" : "white_wool";
-		tube(cx, cz, 5.6, 1.2, y, y + 3, (x, b, z) -> x > cx && Math.abs(z - cz) < 2 && b < y + 3 ? null : stripes.at(x, b, z));
-		for (int up = 0; up < 8; up++) {
-			double w = 6.4 * Math.pow(1 - up / 8.0, 1.35) + 0.3;
-			tube(cx, cz, w, up > 5 ? 9 : 1.9, y + 4 + up, y + 4 + up, stripes);
-		}
-		for (int i = 0; i < 16; i++) {
-			double a = Math.TAU * i / 16;
-			s.set((int) Math.round(cx + Math.cos(a) * 6.3), y + 3, (int) Math.round(cz + Math.sin(a) * 6.3), i % 2 == 0 ? "yellow_wool" : "shroomlight");
-		}
-		flag(cx, y + 12, cz, 3, 3, "oak_fence", "yellow", "yellow");
-		s.set(cx, y + 5, cz, "shroomlight");
-	}
-
-	/** Horses would run away, so it has little boats. */
-	private void carousel(int cx, int y, int cz) {
-		grassy(cx, y, cz, 7.2, 10);
-		tower(cx, cz, 5.2, 5.2, y, y, (x, b, z) -> Math.hypot(x - cx, z - cz) > 4.3 ? "gold_block" : (x + z & 1) == 0 ? "pink_concrete" : "white_concrete");
-		tower(cx, cz, 1.4, 1.4, y + 1, y + 5, (x, b, z) -> b % 2 == 0 ? "sea_lantern" : "yellow_concrete");
-		for (int i = 0; i < 6; i++) {
-			double a = Math.TAU * i / 6;
-			int x = (int) Math.round(cx + Math.cos(a) * 3.8), z = (int) Math.round(cz + Math.sin(a) * 3.8);
-			s.column(x, y + 1, y + 5, z, "end_rod[facing=up]");
-			s.set(x, y + 2 + i % 2, z, RAINBOW[i] + "_concrete");
-			s.set(x + (Math.abs(Math.sin(a)) > 0.5 ? 1 : 0), y + 2 + i % 2, z + (Math.abs(Math.sin(a)) > 0.5 ? 0 : 1), RAINBOW[i] + "_concrete");
-		}
-		for (int up = 0; up < 5; up++) {
-			double w = 6 * Math.pow(1 - up / 5.0, 1.2) + 0.4;
-			tube(cx, cz, w, up > 3 ? 9 : 2.2, y + 6 + up, y + 6 + up, (x, b, z) -> Math.floorMod((int) Math.floor((Math.atan2(z - cz, x - cx) + Math.PI) / Math.TAU * 12), 2) == 0 ? "light_blue_wool" : "white_wool");
-		}
-		s.set(cx, y + 11, cz, "gold_block");
-	}
 }

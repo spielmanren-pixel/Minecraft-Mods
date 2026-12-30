@@ -11,12 +11,12 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** The controls of a replay, under the picture, which keeps playing. Friends get their own cameras here. */
+/** The controls of a replay, under the picture, which keeps playing. Friends only choose whose eyes they look through. */
 final class ReplayScreen extends Stage {
 	private static final int ROW = 22, GAP = 5;
 	private String shape = "";
 	private Flat pause;
-	private int x0, y0, wide, high;
+	private int x0, y0, wide, high, speedX, speedY;
 
 	ReplayScreen() {
 		super(null, Component.literal("Replay"));
@@ -33,7 +33,7 @@ final class ReplayScreen extends Stage {
 	/** Everything that changes which buttons there are. */
 	private static String shape() {
 		ReplayInfo i = info();
-		return i.controls + "|" + i.round + "|" + i.rounds + "|" + i.camera + i.whom + "|" + i.players.stream().map(p -> p.id + p.here).toList();
+		return i.name + i.controls + "|" + i.round + "|" + i.rounds + "|" + i.whom + "|" + i.players.stream().map(p -> p.id + p.here).toList();
 	}
 
 	void update() {
@@ -56,82 +56,51 @@ final class ReplayScreen extends Stage {
 		ReplayInfo i = info();
 		shape = shape();
 		pause = null;
-		wide = Math.min(width - 16, 560);
+		wide = Math.min(width - 16, 460);
 		int left = (width - wide) / 2 + 12, room = wide - 24;
-		int each = 92, columns = Math.max(1, (room + GAP) / (each + GAP)), cameras = i.players.size() + 2, rows = (cameras + columns - 1) / columns;
+		int each = 92, columns = Math.max(1, (room + GAP) / (each + GAP)), heads = i.players.size() + 1, rows = (heads + columns - 1) / columns;
 		each = (room - GAP * (columns - 1)) / columns;
-		high = 12 + (i.controls ? 24 + 32 + (tight(room) ? 25 : 0) : 0) + rows * (ROW + GAP) + 6;
+		high = 12 + (i.controls ? 56 : 0) + rows * (ROW + GAP) + 6;
 		x0 = (width - wide) / 2;
 		y0 = height - high - 10;
 		int y = y0 + 11;
 		if (i.controls) {
 			addRenderableWidget(new Line(left, y, room));
-			y += 24;
-			transport(left, y, room);
-			y += tight(room) ? 57 : 32;
+			buttons(left, y + 24, room);
+			y += 56;
 		}
-		for (int n = 0; n < cameras; n++) {
+		for (int n = 0; n < heads; n++) {
 			int x = left + n % columns * (each + GAP), cy = y + n / columns * (ROW + GAP);
-			if (n < 2) {
-				boolean free = n == 0;
-				Flat flat = addRenderableWidget(Flat.builder(free ? "Fly around" : "Auto camera", b -> MatchpointClient.send("look", free ? "free" : "director")).bounds(x, cy, each, ROW)
-					.icon(free ? "feather" : "clock").build());
-				flat.chosen = i.camera.equals(free ? "FREE" : "DIRECTOR");
+			if (n == 0) {
+				Flat flat = addRenderableWidget(Flat.builder("Fly around", b -> MatchpointClient.send("look", "free")).bounds(x, cy, each, ROW).icon("feather").build());
+				flat.chosen = i.whom.isEmpty();
 				continue;
 			}
-			ReplayInfo.Who who = i.players.get(n - 2);
+			ReplayInfo.Who who = i.players.get(n - 1);
 			Head head = addRenderableWidget(new Head(who, each, who.id.equals(i.whom)));
 			head.setX(x);
 			head.setY(cy);
 		}
 	}
 
-	/** Not enough room for everything next to each other. */
-	private static boolean tight(int room) {
-		return room < 520;
-	}
-
-	/** Like on any video player: the big button in the middle, back on its left, and on on its right. */
-	private void transport(int x, int y, int room) {
+	/** Play in the middle with the speed next to it, what to watch on the left, and what to do with it on the right. */
+	private void buttons(int x, int y, int room) {
 		ReplayInfo i = info();
 		int middle = x + room / 2;
+		boolean tight = room < 360;
+		if (i.rounds.size() > 1) addRenderableWidget(Flat.builder("Round...", f -> rounds()).bounds(x, y, tight ? 24 : 70, 20).icon(Glyph.LIST).alone(tight).build());
 		pause = addRenderableWidget(Flat.builder("Pause", b -> press("pause")).bounds(middle - 15, y - 3, 30, 26).alone().tone(Look.accent()).main().icon(Glyph.PAUSE).tip("Enter").build());
 		label();
-		record Button(String label, String what, String icon) {
-		}
-		List<Button> before = List.of(new Button("Slower", "slower", Glyph.MINUS), new Button("-10 s", "back", Glyph.REWIND), new Button("Last kill", "lastko", Glyph.SKIP_BACK)),
-			after = List.of(new Button("Faster", "faster", Glyph.PLUS), new Button("+10 s", "forward", Glyph.FAST_FORWARD), new Button("Next kill", "nextko", Glyph.SKIP_FORWARD));
-		for (int n = 0; n < 3; n++) {
-			Button b = before.get(n), a = after.get(n);
-			addRenderableWidget(Flat.builder(b.label, f -> press(b.what)).bounds(middle - 15 - (n + 1) * 27, y, 24, 20).icon(b.icon).alone().quiet().tip(b.label).build());
-			addRenderableWidget(Flat.builder(a.label, f -> press(a.what)).bounds(middle + 18 + n * 27, y, 24, 20).icon(a.icon).alone().quiet().tip(a.label).build());
-		}
-		// What to watch on the left, and what to do with it on the right.
-		boolean many = i.rounds.size() > 1, tight = tight(room);
-		if (tight) y += 27;
-		int side = tight ? room - 62 - (many ? 3 : 2) * (24 + GAP) - GAP : room / 2 - 100, at = x, list = many ? 66 : 0;
-		if (many) {
-			addRenderableWidget(Flat.builder("Round...", f -> rounds()).bounds(at, y, list, 20).icon(Glyph.LIST).build());
-			at += list + GAP;
-		}
-		addRenderableWidget(Flat.builder(x + side - at < Type.STRONG.width("Best moments") + 7 ? "Best" : many ? "Best moments" : "Best moment", f -> {
-			press("best");
-			onClose();
-		}).bounds(at, y, x + side - at, 20).icon(x + side - at < 92 ? null : "nether_star").tone(Look.accent()).build());
-		List<Flat> right = new ArrayList<>();
-		right.add(Flat.builder("Hearts", f -> press("hearts")).icon(Glyph.HEART).tip("Hearts").alone().build());
-		right.add(Flat.builder(many ? "Save round" : "Save it", f -> press("saveround")).icon("writable_book").tip(many ? "Save this round" : "Save it").alone().build());
-		if (many) right.add(Flat.builder("Save match", f -> press("savematch")).icon("clock").tip("Save the whole match").alone().build());
-		int end = x + room - 62;
+		addRenderableWidget(Flat.builder("Slower", f -> press("slower")).bounds(middle - 45, y, 24, 20).icon(Glyph.MINUS).alone().quiet().tip("Slower").build());
+		addRenderableWidget(Flat.builder("Faster", f -> press("faster")).bounds(middle + 21, y, 24, 20).icon(Glyph.PLUS).alone().quiet().tip("Faster").build());
+		speedX = middle + 63;
+		speedY = y + 10;
+		int end = x + room - 58;
 		addRenderableWidget(Flat.builder("Stop", f -> {
 			press("stop");
 			onClose();
-		}).bounds(end, y, 62, 20).icon(Glyph.SQUARE).tone(Look.BAD).build());
-		for (int n = 0; n < right.size(); n++) {
-			Flat flat = addRenderableWidget(right.get(right.size() - 1 - n));
-			flat.setWidth(24);
-			flat.place(end - (n + 1) * (24 + GAP), y);
-		}
+		}).bounds(end, y, 58, 20).icon(Glyph.SQUARE).tone(Look.BAD).build());
+		if (i.name.isEmpty()) addRenderableWidget(Flat.builder("Save", f -> press("save")).bounds(end - GAP - (tight ? 24 : 58), y, tight ? 24 : 58, 20).icon("writable_book").alone(tight).build());
 	}
 
 	private void rounds() {
@@ -145,7 +114,9 @@ final class ReplayScreen extends Stage {
 
 	@Override
 	void ground(GuiGraphicsExtractor g) {
-		if (info() != null) Look.window(g, x0, y0, wide, high, 0.9f);
+		if (info() == null) return;
+		Look.window(g, x0, y0, wide, high, 0.9f);
+		if (info().controls) Type.STRONG.mid(g, ReplayHud.speed(), speedX, speedY, 34, info().speed == 1 ? Look.QUIET : Look.TEXT);
 	}
 
 	/** The picture goes on behind it, without a blur or a shadow over it. */
@@ -157,7 +128,7 @@ final class ReplayScreen extends Stage {
 	public boolean keyPressed(KeyEvent event) {
 		// The same keys that work without this open.
 		if (info() != null && info().controls && !event.hasShiftDown()) {
-			String what = event.isConfirmation() ? "pause" : event.isLeft() ? "back5" : event.isRight() ? "forward5" : event.isUp() ? "faster" : event.isDown() ? "slower" : null;
+			String what = event.isConfirmation() ? "pause" : event.isLeft() ? "back" : event.isRight() ? "forward" : event.isUp() ? "faster" : event.isDown() ? "slower" : null;
 			if (what != null) {
 				press(what);
 				return true;
@@ -182,17 +153,12 @@ final class ReplayScreen extends Stage {
 			this.chosen = chosen;
 			lit = Motion.kept("camera " + who.id, 0.15);
 			active = who.here;
-			tip(who.here ? "Right-click: through their eyes" : who.name + " isn't there right now");
-		}
-
-		@Override
-		boolean takes(int button) {
-			return button == LEFT || button == RIGHT;
+			if (!who.here) tip(who.name + " isn't there right now");
 		}
 
 		@Override
 		void press(int button) {
-			MatchpointClient.send("look", (button == RIGHT ? "eyes:" : "follow:") + who.id);
+			MatchpointClient.send("look", who.id);
 		}
 
 		@Override

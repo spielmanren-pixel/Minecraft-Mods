@@ -234,7 +234,6 @@ public class ExtrasTest implements FabricClientGameTest {
 		settings.respawnSeconds = 3;
 		settings.bounty = true;
 		settings.useHandicaps = true;
-		settings.trophies = true;
 		settings.supplyMinutes = 1;
 		server.runOnServer(s -> {
 			settings.handicaps.put(friend(s, "Friend1").getStringUUID(), 3);
@@ -260,10 +259,7 @@ public class ExtrasTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		server.runOnServer(s -> {
 			check(s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), "A round ends without fireworks");
-			s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "records");
 		});
-		context.waitTicks(5);
-		context.takeScreenshot("records");
 		reset(server);
 	}
 

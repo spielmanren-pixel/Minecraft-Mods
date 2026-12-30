@@ -24,7 +24,7 @@ public final class RecapInfo {
 	public boolean match, all;
 	/** What they can do next: say they're ready, vote to play again, say good game. */
 	public boolean ready, again;
-	/** Only for the owner: start the next round now, or watch the best moment once more. */
+	/** Only for the owner: start the next round now, or watch the match again. */
 	public boolean now, watch;
 	/** Ticks until the next round, or 0. */
 	public int next;

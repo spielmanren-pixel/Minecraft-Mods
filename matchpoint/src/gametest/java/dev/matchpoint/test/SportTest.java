@@ -59,7 +59,6 @@ public class SportTest implements FabricClientGameTest {
 		s.graceSeconds = 0;
 		s.safeSeconds = 0;
 		s.fairTeams = false;
-		s.slowFinish = false;
 		s.goalTarget = 2;
 		s.bridgeTarget = 1;
 		action(server, "start", s);

@@ -50,7 +50,6 @@ public final class Trolls {
 		new Troll("jumpscare", "Jumpscare", "A ghost face and a scream.", "Scares"),
 		new Troll("creeper", "Fake creeper", "A creeper blows up behind them. Only they see it.", "Scares"),
 		new Troll("tnt", "Fake TNT", "TNT blows up at their feet. Only they see it.", "Scares"),
-		new Troll("hiss", "Creeper hiss", "Right behind them.", "Scares"),
 		new Troll("cave", "Cave noise", "Only they hear it.", "Scares"),
 		new Troll("dark", "Lights out", "It gets dark for 10 seconds.", "Scares"),
 		new Troll("stare", "Being watched", "An enderman stares at them. Only they see it.", "Scares"),
@@ -65,8 +64,6 @@ public final class Trolls {
 		new Troll("butter", "Butterfingers", "They drop what they hold.", "Mess with them"),
 		new Troll("yeet", "Yeet", "They fly off and land softly.", "Mess with them"),
 		new Troll("cage", "Glass cage", "Stuck in glass for 10 seconds.", "Mess with them"),
-		new Troll("web", "Cobweb", "Stuck in a cobweb for 5 seconds.", "Mess with them"),
-		new Troll("turn", "Turn around", "They suddenly face the other way.", "Mess with them"),
 		new Troll("hands", "Wrong hand", "Their item jumps to their other hand.", "Mess with them"),
 		new Troll("banana", "Banana peel", "They slip and slide forward.", "Mess with them"),
 		new Troll("fish", "Fish slap", "A fish slaps them.", "Mess with them"),
@@ -89,7 +86,7 @@ public final class Trolls {
 		new Troll("bats", "Bats", "A cloud of bats for 10 seconds.", "Silly"));
 
 	/** The ones that don't cost anyone the fight they're in, for pranks that come at random. */
-	static final List<String> GENTLE = List.of("jumpscare", "creeper", "tnt", "hiss", "cave", "stare", "warden", "thunder", "twin", "herobrine", "conga", "boss", "paparazzi", "hands", "fish", "chickens", "moon", "gold", "win", "party", "disco", "villagers", "bats");
+	static final List<String> GENTLE = List.of("jumpscare", "creeper", "tnt", "cave", "stare", "warden", "thunder", "twin", "herobrine", "conga", "boss", "paparazzi", "hands", "fish", "chickens", "moon", "gold", "win", "party", "disco", "villagers", "bats");
 
 	public static Troll named(String key) {
 		for (Troll troll : ALL) if (troll.key().equals(key)) return troll;
@@ -227,7 +224,6 @@ public final class Trolls {
 					boom(p, at);
 				});
 			}
-			case "hiss" -> hear(player, SoundEvents.CREEPER_PRIMED, 1, 0.5f, player.position().subtract(player.getLookAngle()));
 			case "cave" -> hear(player, SoundEvents.AMBIENT_CAVE, 1, 1, player.position().add(2, 1, 2));
 			case "dark" -> effect(player, 200, 0, List.of(MobEffects.DARKNESS));
 			case "spin" -> later(player, 60, () -> {
@@ -283,16 +279,6 @@ public final class Trolls {
 				}
 				player.teleportTo(level, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, java.util.Set.of(), player.getYRot(), player.getXRot(), true);
 				later(player, 200, null, () -> putBack(level, placed, Blocks.GLASS.defaultBlockState()));
-			}
-			case "web" -> {
-				List<BlockPos> placed = new ArrayList<>();
-				for (BlockPos pos : List.of(player.blockPosition(), player.blockPosition().above())) {
-					if (!level.getBlockState(pos).isAir()) continue;
-					level.setBlockAndUpdate(pos, Blocks.COBWEB.defaultBlockState());
-					placed.add(pos);
-				}
-				if (placed.isEmpty()) return false;
-				later(player, 100, null, () -> putBack(level, placed, Blocks.COBWEB.defaultBlockState()));
 			}
 			case "chickens" -> {
 				List<Entity> chickens = new ArrayList<>();
@@ -452,7 +438,6 @@ public final class Trolls {
 					if (p != null) p.connection.send(new ClientboundRemoveEntitiesPacket(bolt.getId()));
 				});
 			}
-			case "turn" -> player.teleportTo(level, 0, 0, 0, EnumSet.of(Relative.X, Relative.Y, Relative.Z, Relative.Y_ROT, Relative.X_ROT, Relative.DELTA_X, Relative.DELTA_Y, Relative.DELTA_Z), 180, 0, false);
 			case "hands" -> {
 				ItemStack main = player.getMainHandItem().copy(), off = player.getItemBySlot(EquipmentSlot.OFFHAND).copy();
 				if (main.isEmpty() && off.isEmpty()) return false;

@@ -413,11 +413,11 @@ public final class Options {
 	/** The ones that matter most. A page shows these first, and fills up with others. */
 	private static final Set<String> MATTER = Set.of(
 		"goal", "lives", "map", "matchMode", "bedLineup", "bedTheme", "fightMinutes", "mapSize", "afterDying", "respawnSeconds", "matchTarget", "winBy",
-		"twists", "heroes", "cards", "chaos", "lootChests", "supplyMinutes", "healing", "killItem", "killItems", "bounty", "trophies",
+		"twists", "heroes", "cards", "chaos", "lootChests", "supplyMinutes", "healing", "killItem", "killItems", "bounty",
 		"players", "bots", "botSkill", "botsTogether", "teams", "pickTeams", "lateJoin", "hearts", "useHandicaps", "handicaps",
 		"pvp", "combat", "knockback", "building", "naturalRegen", "hunger", "fallDamage", "graceSeconds", "tracker", "borderMinutes",
 		"time", "weather", "hostileMobs", "passiveMobs", "difficulty", "waveMinutes", "tntExplodes", "autoReset", "tidySeconds", "returnItems",
-		"scoreboard", "showHealth", "killFeed", "highlights", "followKiller", "roundSummary");
+		"scoreboard", "showHealth", "killFeed", "followKiller", "roundSummary");
 
 	/** What a page shows right away. Everything, when there isn't much. */
 	static List<Option> first(List<Option> shown, int most) {
@@ -558,7 +558,6 @@ public final class Options {
 			choice("afterDying", "Your items", AfterDying.values()).when(s -> s.comingBack() && !s.goal.ownGear()),
 			number("respawnSeconds", "Respawn time", Unit.SECONDS, "No wait", 0, 30, 1).then(120, 5).when(Settings::comingBack),
 			number("safeSeconds", "Safe time", Unit.SECONDS, "None", 0, 30, 1).help("Nobody can hurt you after you come back, unless you attack first.").when(Settings::comingBack),
-			toggle("secondChance", "Second chance", "Your first time out, you duel the next player who's out. The winner gets back in. Needs 4 players.").when(s -> s.usesLives() && s.hasSecondChance()),
 			toggle("dropLoot", "Drop loot when out", "Players who are out drop their items.").when(s -> !s.endless() && s.usesItems())),
 		section("How to win the match",
 			choice("matchMode", "Play", MatchMode.values()).wide().when(s -> !s.goal.together()),
@@ -614,7 +613,7 @@ public final class Options {
 			choice("cards", "Cards", Settings.Cards.values()).when(Options::rounds)),
 		section("Events",
 			note("Events don't work with this game.").when(s -> !Events.fits(s.goal)),
-			choice("chaos", "Who decides", Settings.Chaos.values()).when(s -> Events.fits(s.goal)),
+			choice("chaos", "Random events", Settings.Chaos.values()).when(s -> Events.fits(s.goal)),
 			number("chaosSeconds", "One every", Unit.SECONDS, null, 20, 180, 5).then(600, 30).when(s -> Events.fits(s.goal) && s.chaos != Settings.Chaos.OFF)),
 		section("Supply drops",
 			number("lootChests", "Loot chests", Unit.PLAIN, "None", 0, 30, 1).then(60, 5).help("Weapons, armor and food. The best chests are near the middle."),
@@ -632,8 +631,7 @@ public final class Options {
 			choice("killEffect", "Boost", KillEffect.values()).help("A short effect after every kill."),
 			number("killEffectSeconds", "Boost lasts", Unit.SECONDS, null, 1, 60, 1).then(600, 30).when(s -> s.killEffect != KillEffect.NONE),
 			number("killEffectLevel", "Boost level", Unit.PLAIN, null, 1, 10, 1).when(s -> s.killEffect != KillEffect.NONE && s.killEffect != KillEffect.INVISIBILITY),
-			number("killEvery", "Kills per reward", Unit.PLAIN, null, 1, 20, 1).help("1 is every kill, 3 is every third kill.").when(Options::rewards),
-			toggle("trophies", "Drop heads", "Whoever dies drops their head.")),
+			number("killEvery", "Kills per reward", Unit.PLAIN, null, 1, 20, 1).help("1 is every kill, 3 is every third kill.").when(Options::rewards)),
 		section("Bounties",
 			toggle("bounty", "Bounties", "Kill someone on a streak to get paid."),
 			number("bountyStreak", "Streak needed", Unit.PLAIN, null, 1, 20, 1).then(50, 5).help("Kills without dying.").when(s -> s.bounty),
@@ -667,8 +665,7 @@ public final class Options {
 		house("Help for weaker players",
 			toggle("useHandicaps", "Handicaps", "Give some players more or fewer hearts."),
 			toggle("useDamageHandicaps", "Damage handicaps", "Make some players hit harder or softer."),
-			new Special("handicaps", "Handicaps for each player").when(s -> s.useHandicaps || s.useDamageHandicaps)),
-		new Section("Records in this world", List.of(new Special("records", "Records in this world")), true)));
+			new Special("handicaps", "Handicaps for each player").when(s -> s.useHandicaps || s.useDamageHandicaps))));
 
 	private static final Page RULES = new Page("Rules", "iron_sword", List.of(
 		section("Fighting",
@@ -730,20 +727,15 @@ public final class Options {
 	/** The same whatever you play. */
 	public static final Page DISPLAY = new Page("Display", "painting", List.of(
 		house("During a game",
-			toggle("shoutOuts", "Shout-outs", "First blood, revenge, double kills and streaks in chat."),
-			toggle("slowFinish", "Slow motion finish", "The last blow of a round plays in slow motion."),
-			toggle("highlights", "Play of the game", "The round's best moment again, in slow motion. Sneak skips it."),
 			toggle("flyover", "Flight around the map", "See the map from above before the round starts."),
 			toggle("rematch", "Rematch vote", "A Play again button after a round. Starts when everyone clicked it."),
 			toggle("breakSnow", "Snowballs between rounds", "Swing to throw snowballs between rounds. They don't hurt."),
-			toggle("gravestones", "Gravestones", "A stone with their name where someone died."),
 			toggle("quietWatchers", "Private spectator chat", "During a fight, only spectators see what spectators type.")),
 		house("After a round or a match",
 			choice("roundSummary", "Round summary", Settings.Summary.values()),
 			choice("matchSummary", "Match summary", Settings.Summary.values()),
 			new Special("summary", "What summaries show").when(s -> s.roundSummary != Settings.Summary.OFF || s.matchSummary != Settings.Summary.OFF),
-			number("summarySeconds", "Closes after", Unit.SECONDS, "Never", 0, 60, 5).then(180, 15).help("It stays open if you click something.").when(s -> s.roundSummary == Settings.Summary.OPEN || s.matchSummary == Settings.Summary.OPEN),
-			toggle("resultsInChat", "Results in chat", "Kills, damage and highlights in chat.").when(s -> s.roundSummary != Settings.Summary.OPEN || s.matchSummary != Settings.Summary.OPEN)),
+			number("summarySeconds", "Closes after", Unit.SECONDS, "Never", 0, 60, 5).then(180, 15).help("It stays open if you click something.").when(s -> s.roundSummary == Settings.Summary.OPEN || s.matchSummary == Settings.Summary.OPEN)),
 		house("On screen",
 			toggle("scoreboard", "Scoreboard", "Score, lives and kills at the side of the screen."),
 			toggle("boardTeams", "Team lines", "A line per team, with its players below.").when(s -> s.scoreboard),
@@ -753,11 +745,8 @@ public final class Options {
 			toggle("boardDeaths", "Show deaths", null).when(s -> s.scoreboard),
 			toggle("showHealth", "Show health", "Under everyone's name, and in the Tab list."),
 			toggle("tabInfo", "Round info in Tab", "Hold Tab to see the goal, map, time and who's left."),
-			toggle("locatorBar", "Locator bar", "Shows where players are, above the hotbar."),
-			toggle("lightning", "Lightning on death", "It's harmless."),
-			toggle("streakFlames", "Flames on a streak", "From 3 kills in a row, until they die.")),
+			toggle("locatorBar", "Locator bar", "Shows where players are, above the hotbar.")),
 		house("Hints and help",
-			toggle("headsUp", "Heads-up", "Says when the border, monsters or supply drops are coming."),
 			toggle("pointTheWay", "Point the way", "When the last players can't find each other, shows the way."),
 			toggle("heartbeat", "Low health warning", "Red edges at 3 hearts. Only for you."),
 			toggle("glowDrops", "Glowing drops", "Items dropped by the dead glow for 30 seconds."),

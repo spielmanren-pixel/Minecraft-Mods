@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -359,15 +360,6 @@ public final class Peek {
 		return Matchpoint.game().night.pad(i);
 	}
 
-	/** Whether everyone is looking at the play of the game now. */
-	public static boolean highlighting() {
-		return Matchpoint.game().replays.highlighting();
-	}
-
-	public static String saveLast(ServerPlayer p) {
-		return Matchpoint.game().replays.saveShown(p);
-	}
-
 	/** A free spot in the middle of the map. */
 	public static net.minecraft.core.BlockPos middle() {
 		return Matchpoint.game().middle(Matchpoint.game().arenaLevel());
@@ -418,14 +410,6 @@ public final class Peek {
 		return Matchpoint.game().events.happened();
 	}
 
-	public static List<String> ballot() {
-		return Matchpoint.game().events.ballot().stream().map(Events.Event::label).toList();
-	}
-
-	public static boolean typed(ServerPlayer player, String text) {
-		return Matchpoint.game().events.typed(player, text);
-	}
-
 	/** Everything that can happen in this fight. */
 	public static List<String> events() {
 		return Events.ALL.stream().filter(Matchpoint.game().events::can).map(Events.Event::key).toList();
@@ -450,11 +434,6 @@ public final class Peek {
 	public static java.util.Set<String> sneaky(String name) {
 		var p = Matchpoint.game().server.getPlayerList().getPlayerByName(name);
 		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());
-	}
-
-	/** Who fights for a second chance right now. */
-	public static List<String> pit() {
-		return Matchpoint.game().pit.names();
 	}
 
 	/** How many floating heads everyone together can see now. */
@@ -486,7 +465,7 @@ public final class Peek {
 	/** Whether the replay is on everyone's screen, with everyone on it. */
 	public static boolean replayStarted() {
 		Playback now = Matchpoint.game().replays.now();
-		return now != null && now.started && (now instanceof Highlight || now.cast.count() > 0);
+		return now != null && now.started && now.cast.count() > 0;
 	}
 
 	public static boolean replayPaused() {
@@ -531,9 +510,19 @@ public final class Peek {
 		return Matchpoint.game().replays.look(p, how);
 	}
 
-	public static String camera(String name) {
-		return Matchpoint.game().replays.now().viewOf(Matchpoint.game().server.getPlayerList().getPlayer(name)).kind().name();
+	/** Whose eyes they look through in the replay, or nothing. */
+	public static String eyes(String name) {
+		Playback now = Matchpoint.game().replays.now();
+		UUID whom = now.eyesOf(Matchpoint.game().server.getPlayerList().getPlayer(name));
+		return whom == null ? "" : now.rec.nameOf(whom);
 	}
+
+	/** Goes to when the fight of this round began. */
+	public static void replayFight(ServerPlayer owner) {
+		Recording.Round r = Matchpoint.game().replays.now().round();
+		replay(owner, "to:" + (r.fightOrStart() - r.start));
+	}
+
 
 	public static void openReplay(ServerPlayer p) {
 		Matchpoint.game().replays.open(p, null);
@@ -625,10 +614,6 @@ public final class Peek {
 	/** Whether typing /mp opens the page for people without the mod, also here. */
 	public static void plain(boolean on) {
 		Game.plain = on;
-	}
-
-	public static int graves() {
-		return Matchpoint.game().graves.count();
 	}
 
 	public static int numbers() {
@@ -1021,10 +1006,6 @@ public final class Peek {
 		return Matchpoint.game().perks.total(of(name).id);
 	}
 
-	public static boolean slowed() {
-		return Matchpoint.game().feel.slowed();
-	}
-
 	/** Two cards that go together. */
 	public static List<List<String>> pairs() {
 		return java.util.Arrays.stream(Perks.Pair.values()).map(p -> List.of(p.label, p.a.name(), p.b.name())).toList();
@@ -1053,8 +1034,8 @@ public final class Peek {
 		Set<String> missing = new HashSet<>(fields().stream().map(Field::getName).toList());
 		Options.all().forEach(o -> missing.remove(o.key));
 		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "preset",
-			// These three have a page of their own.
-			"roundParts", "matchParts", "summaryColumns", "mapsOut", "ownMap", "ownOut"));
+			// These have a page of their own.
+			"roundParts", "matchParts", "summaryColumns", "mapsOut", "ownMap", "ownOut", "bedMap"));
 		return missing;
 	}
 
@@ -1183,15 +1164,6 @@ public final class Peek {
 		return Matchpoint.game().bots.after(Matchpoint.game().server.getPlayerList().getPlayerByName(name).getUUID(), null);
 	}
 
-	/** Clips for this player, and what's wrong with it. */
-	public static String clip(ServerPlayer p) {
-		return Matchpoint.game().clip(p);
-	}
-
-	public static List<String> reel() {
-		return Matchpoint.game().replays.reel();
-	}
-
 	public static int luckyBlocks(ServerPlayer p) {
 		return Lucky.count(p);
 	}
@@ -1274,6 +1246,10 @@ public final class Peek {
 
 	public static String place() {
 		return Matchpoint.game().settings.place().label();
+	}
+
+	public static BlockPos hill() {
+		return Matchpoint.game().hill();
 	}
 
 	public static List<String> offeredMaps() {

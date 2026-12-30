@@ -207,7 +207,6 @@ public final class Stats {
 			l.wins += e.wins;
 			l.kills += e.kills;
 			l.deaths += e.deaths;
-			l.nights += e.nights;
 			l.streak = Math.max(l.streak, e.bestStreak);
 			l.xp += e.rounds * 15 + e.wins * 40 + e.kills * 8;
 			if (e.took != null) e.took.forEach((other, n) -> l.took.merge(other, n, Integer::sum));

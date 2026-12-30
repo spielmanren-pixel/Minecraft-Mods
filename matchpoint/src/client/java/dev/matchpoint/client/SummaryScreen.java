@@ -232,7 +232,7 @@ final class SummaryScreen extends Stage {
 		if (everything && info.now) all.add(new Button("Next round now", tiny ? "Next round now" : null, 0, tiny ? Glyph.SKIP_FORWARD : null, b -> MatchpointClient.send("skip", "")));
 		if (everything && info.watch) all.add(new Button("Watch it again", tiny ? "Watch it again" : null, 0, tiny ? "clock" : null, b -> {
 			onClose();
-			minecraft.player.connection.sendCommand("replay best");
+			minecraft.player.connection.sendCommand("replay watch");
 		}));
 		if (everything) all.add(new Button("Copy", "Copy", 0, "paper", b -> {
 			minecraft.keyboardHandler.setClipboard(recap().copied());

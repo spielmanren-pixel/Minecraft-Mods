@@ -80,7 +80,6 @@ final class Typed {
 		word(Kind.PLAY, "shout", "message...", true, "Talk to everyone when your chat goes to your team.", (g, p, t) -> g.shout(p, t));
 		word(Kind.PLAY, "team", "?color", false, "Pick your team.", (g, p, t) -> g.wishTeam(p, t));
 		word(Kind.PLAY, "teamname", "?name...", true, "Name your team.", (g, p, t) -> g.nameTeam(p, t));
-		word(Kind.PLAY, "here", null, true, "Show your team where you are.", (g, p, t) -> g.shareSpot(p));
 		word(Kind.PLAY, "ping", null, true, "Mark a spot for your team.", (g, p, t) -> g.pings.point(p));
 		word(Kind.PLAY, "mode", "name...", false, "Pick a game, like Bed Wars.", (g, p, t) -> g.menus.pickMode(p, t));
 		word(Kind.PLAY, "preset", "?name...", false, "Load a preset.", (g, p, t) -> g.menus.presetCommand(p, t));
@@ -105,8 +104,6 @@ final class Typed {
 			g.perks.tell(p);
 			return null;
 		});
-		word(Kind.PLAY, "clip", null, true, "Keep what just happened for the best moments.", (g, p, t) -> g.clip(p));
-
 		word(Kind.KNOW, "how", null, false, "How this game works.", (g, p, t) -> {
 			g.tellHow(p);
 			return null;
@@ -115,29 +112,14 @@ final class Typed {
 			g.tellTwists(p);
 			return null;
 		});
-		word(Kind.KNOW, "round", null, false, "Everyone's kills and damage.", (g, p, t) -> {
-			g.tellRound(p);
-			return null;
-		});
 		word(Kind.KNOW, "summary", "?which", false, "The summary of the last round.", (g, p, t) -> g.recaps.command(p, t));
 		word(Kind.KNOW, "bracket", null, false, "The tournament tree.", (g, p, t) -> g.showBracket(p));
-		word(Kind.KNOW, "who", null, false, "Who's here and how they're doing.", (g, p, t) -> {
-			g.tellWho(p);
-			return null;
-		});
+
 		word(Kind.KNOW, "stats", "?name", false, "Your stats, or a friend's.", (g, p, t) -> {
 			g.tellStats(p, t.isEmpty() ? p.getPlainTextName() : t);
 			return null;
 		});
-		word(Kind.KNOW, "top", null, false, "The leaderboard of this world.", (g, p, t) -> {
-			g.openStats(p, "", "");
-			return null;
-		});
 		word(Kind.KNOW, "leaderboard", "?what...", false, "The worldwide leaderboard. Hide takes you off it.", (g, p, t) -> g.leaderboard(p, t));
-		word(Kind.KNOW, "records", null, true, "The records of this world.", (g, p, t) -> {
-			g.tellRecords(p);
-			return null;
-		});
 		word(Kind.KNOW, "speed", null, false, "See if the game lags, and why.", (g, p, t) -> {
 			p.sendSystemMessage(g.pace.words());
 			return null;
@@ -147,7 +129,6 @@ final class Typed {
 			return null;
 		});
 
-		word(Kind.WATCH, "crowd", "number", false, "Vote on what happens next, when you're out.", (g, p, t) -> g.events.vote(p, number(t)));
 		word(Kind.WATCH, "watch", "?player", true, "Follow a player, when you're out.", (g, p, t) -> switch (t.toLowerCase(java.util.Locale.ROOT)) {
 			case "" -> g.watchList(p);
 			case "next" -> g.watchNext(p);
@@ -173,7 +154,6 @@ final class Typed {
 		word(Kind.OWNER, "more", null, false, "Add a minute of gathering.", (g, p, t) -> g.ownerCommand(p, "more", t));
 		word(Kind.OWNER, "skip", null, false, "Skip to the fight.", (g, p, t) -> g.ownerCommand(p, "skip", t));
 		word(Kind.OWNER, "reset", null, false, "Put the world back.", (g, p, t) -> g.ownerCommand(p, "reset", t));
-		word(Kind.OWNER, "savelast", null, false, "Save the replay of the last round.", (g, p, t) -> g.ownerCommand(p, "savelast", t));
 		word(Kind.OWNER, "keep", null, false, "Keep the world as it is now.", (g, p, t) -> g.ownerCommand(p, "keep", t));
 		word(Kind.OWNER, "wait", null, false, "Don't reset the world by itself.", (g, p, t) -> g.ownerCommand(p, "wait", t));
 		word(Kind.OWNER, "event", "?name", false, "Start an event in the fight.", (g, p, t) -> g.ownerCommand(p, "event", t));
@@ -299,7 +279,6 @@ final class Typed {
 			case "card" -> count(fits, game.perks.names(player));
 			case "mapvote" -> count(fits, game.mapNames());
 			case "loadout" -> count(fits, game.settings.loadouts.stream().map(l -> l.name).toList());
-			case "crowd" -> count(fits, game.events.ballot().stream().map(Events.Event::label).toList());
 			case "night" -> {
 				for (int games : new int[] {3, 5, 7, 10}) fits.put(String.valueOf(games), games + " games in a row");
 			}

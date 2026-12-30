@@ -138,7 +138,6 @@ public class SoakTest implements FabricClientGameTest {
 		s.flyover = false;
 		s.matchMode = random.nextInt(3) == 0 ? Settings.MatchMode.FIRST_TO : Settings.MatchMode.SINGLE;
 		s.matchTarget = 2;
-		s.highlights = random.nextInt(4) == 0;
 		s.roundSummary = Settings.Summary.OFF;
 		return s.clamp();
 	}

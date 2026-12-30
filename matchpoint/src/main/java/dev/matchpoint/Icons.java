@@ -31,23 +31,21 @@ public final class Icons {
 		options("white_banner", "teams", "friendlyFire", "fairTeams", "pickTeams", "newTeams", "bedLineup", "flagTarget", "flagSlow", "flagGround", "flagHome", "flagOutline", "boardTeams");
 		options("bookshelf", "matchMode", "winBy");
 		options("bundle", "passItOn");
-		options("mossy_stone_brick_wall", "gravestones");
 		options("snowball", "breakSnow");
 		options("gold_ingot", "matchTarget", "duelWins", "killTarget", "shotTarget", "goalTarget", "bridgeTarget", "pointsFirst", "pointsSecond", "pointsThird", "pointsKill", "goldForBow", "bedStart", "bounty", "bountyGrows", "bountyStreak");
 		options("elytra", "flyover");
-		options("nether_star", "heroes", "highlights", "slowFinish");
-		options("paper", "roundSummary", "resultsInChat");
+		options("nether_star", "heroes");
+		options("paper", "roundSummary");
 		options("golden_helmet", "matchSummary", "bracketThird");
 		options("player_head", "duelSize");
 		options("compass", "bracketSeeded");
 		options("diamond_sword", "combat", "meleePercent", "noCooldown", "pvp", "useDamageHandicaps", "juggernautDamage", "weapons", "killsPerWeapon", "hitInfo");
 		options("bow", "arrowPercent", "headshots");
 		options("shield", "shields", "safeSeconds", "graceSeconds", "safeTimer");
-		options("totem_of_undying", "totems", "suddenDeath", "secondChance");
+		options("totem_of_undying", "totems", "suddenDeath");
 		options("ender_pearl", "pearlSeconds", "reachMore", "hillRadius");
 		options("slime_ball", "knockback", "juggernautSize");
 		options("firework_rocket", "twists", "randomTwists", "chaos");
-		options("blaze_powder", "streakFlames");
 		options("furnace", "bedSpeed");
 		options("end_stone", "bedCover", "bedHeight", "building", "floors");
 		options("emerald", "bedSale", "gems");
@@ -63,7 +61,7 @@ public final class Icons {
 		options("zombie_head", "firstInfected", "infectedSpeed", "maxMobs", "hostileMobs", "waveMonsters", "waveSize", "waveGrowth", "siegeWaves", "boss");
 		options("porkchop", "passiveMobs", "hunger");
 		options("barrier", "borderSize");
-		options("oak_sign", "killFeed", "shoutOuts", "bigMoments", "headsUp", "warnings", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardNext", "boardDeaths", "tabInfo");
+		options("oak_sign", "killFeed", "bigMoments", "warnings", "teamChatDefault", "quietWatchers", "scoreboard", "boardPlaces", "boardStreaks", "boardNext", "boardDeaths", "tabInfo");
 		options("paper", "cards");
 
 		String[] maps = {"grass_block", "chiseled_sandstone", "packed_ice", "feather", "lava_bucket", "jungle_sapling", "hedge", "red_sandstone", "bell", "red_mushroom", "magma_block", "cherry_sapling", "cactus", "oak_boat", "stone_bricks", "lily_pad", "amethyst_cluster", "prismarine",
@@ -99,15 +97,15 @@ public final class Icons {
 
 	static {
 		powers("bring", "ender_pearl", "goto", "compass", "swapme", "ender_eye", "start", "respawn_anchor", "freeze", "ice", "watch", "spyglass", "fly", "elytra", "heal", "golden_apple", "protect", "shield", "life", "totem_of_undying", "lesslife", "wither_rose", "repair", "anvil",
-			"hearts:more", "red_dye", "hearts:less", "gray_dye", "hearts:normal", "pink_dye", "boost:speed", "sugar", "boost:strength", "blaze_powder", "boost:jump", "rabbit_foot", "boost:invisible", "glass", "launch", "firework_rocket", "lightning", "lightning_rod", "fireworks", "firework_star",
+			"hearts:more", "red_dye", "hearts:less", "gray_dye", "hearts:normal", "pink_dye", "boost:speed", "sugar", "boost:strength", "blaze_powder", "boost:jump", "rabbit_foot", "boost:invisible", "glass", 
 			"glow", "glowstone_dust", "size", "cake", "givehand", "bundle", "surprise", "chest", "tell", "oak_sign", "say", "oak_hanging_sign", "out", "barrier", "in", "lime_dye", "empty", "lava_bucket", "kick", "iron_door", "undoall", "milk_bucket", "unlimit", "lime_concrete",
-			"supplies", "barrel", "wave", "zombie_head", "swap", "chorus_fruit", "swaptwo", "popped_chorus_fruit", "twist", "nether_star", "loot", "chest_minecart", "reveal", "spectral_arrow", "minute:more", "clock", "minute:less", "clock", "sudden", "wither_skeleton_skull", "finish", "golden_helmet",
-			"event", "tnt", "event:random", "ghast_tear", "event:meteors", "fire_charge", "event:supplies", "barrel", "event:monsters", "zombie_head", "event:creepers", "creeper_head", "event:chickens", "egg", "event:swap", "chorus_fruit", "event:apples", "golden_apple", "event:heal", "glistering_melon_slice",
-			"event:half", "paper", "event:wanted", "gold_ingot", "event:stop", "ice", "event:liftoff", "firework_rocket", "event:lights", "glowstone", "event:unseen", "glass", "event:butter", "honey_bottle", "event:gifts", "chest", "event:tornado", "wind_charge", "event:pinata", "pink_wool", "event:bat", "gold_nugget", "event:bees", "honeycomb", "event:lottery", "red_mushroom", "event:next", "diamond_sword", "event:trade", "red_dye", "event:nothing", "gray_dye", "countdown", "repeater", "flip", "gold_nugget", "dice", "quartz_block", "pick", "name_tag", "show", "firework_rocket", "speed", "minecart", "day", "sunflower", "night", "black_bed", "clear", "feather", "rain", "water_bucket", "storm", "trident",
+			"supplies", "barrel", "wave", "zombie_head", "swaptwo", "popped_chorus_fruit", "twist", "nether_star", "loot", "chest_minecart", "reveal", "spectral_arrow", "minute:more", "clock", "minute:less", "clock", "sudden", "wither_skeleton_skull", "finish", "golden_helmet",
+			"event", "tnt", "event:random", "ghast_tear", "event:meteors", "fire_charge", "event:creepers", "creeper_head", "event:chickens", "egg", "event:swap", "chorus_fruit", "event:apples", "golden_apple", "event:heal", "glistering_melon_slice",
+			"event:half", "paper", "event:wanted", "gold_ingot", "event:stop", "ice", "event:liftoff", "firework_rocket", "event:lights", "glowstone", "event:unseen", "glass", "event:butter", "honey_bottle", "event:gifts", "chest", "event:tornado", "wind_charge", "event:pinata", "pink_wool", "event:bat", "gold_nugget", "event:bees", "honeycomb", "event:lottery", "red_mushroom", "event:next", "diamond_sword", "event:trade", "red_dye", "event:nothing", "gray_dye", "countdown", "repeater", "flip", "gold_nugget", "dice", "quartz_block", "pick", "name_tag", "speed", "minecart", "day", "sunflower", "night", "black_bed", "clear", "feather", "rain", "water_bucket", "storm", "trident",
 			"limit:BUILD", "bricks", "limit:OPEN", "chest", "limit:ITEMS", "bow", "limit:FIGHT", "iron_sword", "limit:CHAT", "writable_book", "machine", "dispenser", "troll:random", "ghast_tear");
 		// Pranks
-		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:tnt", "tnt", "troll:hiss", "gunpowder", "troll:cave", "jukebox", "troll:dark", "black_concrete", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:thunder", "lightning_rod", "troll:spin", "music_disc_cat",
-			"troll:dizzy", "pufferfish", "troll:pumpkin", "carved_pumpkin", "troll:shuffle", "hopper", "troll:butter", "honey_bottle", "troll:yeet", "piston", "troll:cage", "glass", "troll:web", "cobweb", "troll:turn", "compass", "troll:hands", "shield", "troll:banana", "yellow_dye", "troll:fish", "cod",
+		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:tnt", "tnt", "troll:cave", "jukebox", "troll:dark", "black_concrete", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:thunder", "lightning_rod", "troll:spin", "music_disc_cat",
+			"troll:dizzy", "pufferfish", "troll:pumpkin", "carved_pumpkin", "troll:shuffle", "hopper", "troll:butter", "honey_bottle", "troll:yeet", "piston", "troll:cage", "glass", "troll:hands", "shield", "troll:banana", "yellow_dye", "troll:fish", "cod",
 			"troll:balloon", "red_wool", "troll:chickens", "chicken", "troll:snail", "nautilus_shell", "troll:moon", "end_stone", "troll:hungry", "rotten_flesh", "troll:nearby", "chorus_fruit", "troll:demo", "painting", "troll:gold", "diamond_ore", "troll:win", "golden_helmet", "troll:shutdown", "redstone_torch",
 			"troll:party", "cake", "troll:disco", "note_block", "troll:villagers", "emerald", "troll:bats", "black_dye", "troll:twin", "armor_stand", "troll:herobrine", "player_head", "troll:conga", "music_disc_cat", "troll:boss", "wither_skeleton_skull", "troll:paparazzi", "spyglass", "sic", "bone");
 		powers("sneaky:swap", "ender_pearl", "sneaky:drift", "hopper", "sneaky:roulette", "crossbow", "sneaky:shrink", "red_mushroom", "sneaky:grow", "brown_mushroom", "sneaky:sticky", "slime_ball", "sneaky:arms", "stick", "sneaky:heavy", "iron_ingot", "sneaky:peckish", "bread", "sneaky:hiccups", "honey_bottle",

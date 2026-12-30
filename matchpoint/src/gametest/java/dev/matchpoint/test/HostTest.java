@@ -547,13 +547,10 @@ public class HostTest implements FabricClientGameTest {
 		owner(server, "size", "Friend1", "giant");
 		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.SCALE) > 1.5, "Giants are big"));
 		owner(server, "size", "Friend1", "normal");
-		owner(server, "launch", "Friend2", null);
 		server.runOnServer(s -> {
 			check(Math.abs(friend(s, "Friend1").getAttributeValue(Attributes.SCALE) - 1) < 0.01, "And back to normal");
-			check(friend(s, "Friend2").hasEffect(MobEffects.LEVITATION) && friend(s, "Friend2").hasEffect(MobEffects.SLOW_FALLING), "Launch sends them up and lets them float down");
-			friend(s, "Friend2").removeAllEffects();
 		});
-		// 2.2: boosts, swapping places, lightning, giving, the world, watching, and the same powers without the mod.
+		// 2.2: boosts, swapping places, giving, the world, watching, and the same powers without the mod.
 		owner(server, "boost", "Friend1", "speed");
 		server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.SPEED) && !friend(s, "Friend2").hasEffect(MobEffects.SPEED), "A boost goes to just that player"));
 		context.waitTicks(80);
@@ -566,10 +563,7 @@ public class HostTest implements FabricClientGameTest {
 		owner(server, "swapme", "Friend2", null);
 		context.waitTicks(3);
 		server.runOnServer(s -> check(host(s).position().distanceTo(theirs2) < 1 && friend(s, "Friend2").position().distanceTo(mine) < 1, "Swap with me trades places"));
-		owner(server, "lightning", "Friend1", null);
-		context.waitTicks(10);
 		server.runOnServer(s -> {
-			check(friend(s, "Friend1").getHealth() == 20 && !friend(s, "Friend1").isOnFire(), "Lightning doesn't hurt");
 			host(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(Items.DIAMOND, 5));
 		});
 		owner(server, "givehand", "Friend3", null);
@@ -617,7 +611,7 @@ public class HostTest implements FabricClientGameTest {
 			Peek.click(host(s), "close");
 		});
 		// 2.3: harmless pranks.
-		for (String troll : List.of("jumpscare", "creeper", "tnt", "hiss", "cave", "spin", "shuffle", "demo", "chickens", "moon")) owner(server, "troll", "Friend2", troll);
+		for (String troll : List.of("jumpscare", "creeper", "tnt", "thunder", "cave", "spin", "yeet", "shuffle", "demo", "chickens", "moon")) owner(server, "troll", "Friend2", troll);
 		owner(server, "troll", "Friend1", "pumpkin");
 		owner(server, "troll", "Friend3", "cage");
 		server.runOnServer(s -> {
@@ -676,12 +670,9 @@ public class HostTest implements FabricClientGameTest {
 			b.connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(click)));
 			check(!dev.matchpoint.Game.QUIET.contains(b.getUUID()), "And on again");
 			check(Matchpoint.game().watchNext(b) != null, "Only someone who is watching can switch to the next player");
-			check(Matchpoint.game().shareSpot(b) != null, "Sharing where you are needs a team");
 			check(Matchpoint.game().watchList(b) != null, "There's nobody to watch outside a fight");
 			Matchpoint.game().help(b);
 			Matchpoint.game().tellHow(b);
-			Matchpoint.game().tellRound(b);
-			Matchpoint.game().tellRecords(b);
 			check(Matchpoint.game().chatToTeam(b, "hello") == false, "Chat goes to everyone outside a team game");
 		});
 		owner(server, "undoall", null, null);
@@ -746,17 +737,13 @@ public class HostTest implements FabricClientGameTest {
 		check(shows(context, "Bring all") && shows(context, "Heal all"), "Everyone at once has its own page");
 		check(context.computeOnClient(c -> Saving.forgottenPowers()).isEmpty(), "Every power for everyone has its place in the panel " + context.computeOnClient(c -> Saving.forgottenPowers()));
 		context.takeScreenshot("owner-everyone");
-		click(context, "The fight");
-		context.waitTicks(3);
-		check(shows(context, "Supply drop") && shows(context, "Meteor shower"), "What only works in a fight has a page of its own");
-		context.takeScreenshot("owner-fight");
+		check(shows(context, "Supply drop") && shows(context, "Meteor shower") && !shows(context, "Item swap: Off"), "Powers and pranks are two pages");
 		click(context, "Pranks");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-pranks");
 		check(shows(context, "Item swap: Off"), "All the pranks are together");
-		click(context, "Say and give");
+		click(context, "Powers");
 		context.waitTicks(3);
-		context.takeScreenshot("owner-say");
 		click(context, "Friend2");
 		context.waitTicks(10);
 		check(shows(context, "What I hold") && context.computeOnClient(c -> Saving.forgottenPowers()).isEmpty(), "One click goes from one player to the next, on the same page " + context.computeOnClient(c -> Saving.forgottenPowers()));
@@ -775,7 +762,7 @@ public class HostTest implements FabricClientGameTest {
 		context.runOnClient(c -> c.gui.setScreen(null));
 		owner(server, "wave", null, null);
 		owner(server, "supplies", null, null);
-		owner(server, "swap", null, null);
+		owner(server, "event", null, "swap");
 		context.waitTicks(5);
 		check(server.computeOnServer(s -> monsters(s).size()) >= 4, "Monsters on request");
 		owner(server, "sudden", null, null);

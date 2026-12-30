@@ -230,10 +230,8 @@ public class ModesTest implements FabricClientGameTest {
 		action(server, "start", settings);
 		waitFor(server, Phase.FIGHT, 1200);
 		server.runOnServer(s -> {
-			Vec3 middle = Vec3.ZERO;
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) middle = middle.add(p.position().scale(0.25));
-			BlockPos top = s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, BlockPos.containing(middle));
-			friend(s, "Friend1").teleportTo(middle.x, top.getY(), middle.z);
+			BlockPos ring = Peek.hill();
+			friend(s, "Friend1").teleportTo(ring.getX() + 0.5, ring.getY(), ring.getZ() + 0.5);
 			host(s).setXRot(20);
 		});
 		context.waitTicks(120);
@@ -260,7 +258,6 @@ public class ModesTest implements FabricClientGameTest {
 		settings.goal = Settings.Goal.MOST_KILLS;
 		settings.fightMinutes = 1;
 		settings.killItem = Settings.KillItem.PICKED;
-		settings.lightning = true;
 		settings.starterGear = Settings.StarterGear.IRON;
 		settings.building = false;
 		action(server, "start", settings);

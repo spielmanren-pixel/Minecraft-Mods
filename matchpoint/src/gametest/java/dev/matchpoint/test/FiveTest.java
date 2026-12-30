@@ -102,16 +102,6 @@ public class FiveTest implements FabricClientGameTest {
 		context.waitTicks(25);
 		double[] after = context.computeOnClient(c -> new double[] {c.level.getWorldBorder().getWarningBlocks(), c.level.getWorldBorder().getDistanceToBorder(c.player)});
 		check(after[0] < after[1], "And with full health they don't: " + after[0] + " of " + after[1]);
-		slay(server, "Friend2", "Friend1");
-		slay(server, "Friend3", "Friend1");
-		server.runOnServer(s -> check(!Peek.slowed() && s.tickRateManager().tickrate() == 20, "Nothing slows down while the round goes on"));
-		String me = server.computeOnServer(s -> host(s).getPlainTextName());
-		slay(server, me, "Friend1");
-		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 40);
-		server.runOnServer(s -> check(Peek.slowed() && s.tickRateManager().tickrate() < 10, "The last blow is in slow motion: " + s.tickRateManager().tickrate()));
-		context.takeScreenshot("slow-motion");
-		until(server, s -> !Peek.slowed(), 60);
-		server.runOnServer(s -> check(s.tickRateManager().tickrate() == 20, "And then everything goes on as before"));
 		reset(server);
 	}
 

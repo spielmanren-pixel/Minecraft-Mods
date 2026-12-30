@@ -856,7 +856,6 @@ public class MatchpointScreen extends Stage {
 			case "key" -> addKeys(rows);
 			case "players" -> addPlayers(rows);
 			case "handicaps" -> addHandicaps(rows);
-			case "records" -> addRecords(rows);
 			case "access" -> addAccess(rows);
 			case "seeMenu" -> addSeeMenu(rows);
 			case "gear" -> addGear(rows);
@@ -913,7 +912,6 @@ public class MatchpointScreen extends Stage {
 		rows.add(key(MatchpointClient.PING, "Mark a spot for my team: ", column, "Marks what you're looking at"));
 		rows.add(key(MatchpointClient.READY, "I'm ready: ", column, null));
 		rows.add(key(MatchpointClient.NEXT, "Watch the next player: ", column, "When you're out"));
-		rows.add(key(MatchpointClient.CLIP, "Clip that: ", column, "Puts it in the best moments"));
 	}
 
 	private AbstractWidget key(KeyMapping key, String what, int width, String help) {
@@ -1026,16 +1024,6 @@ public class MatchpointScreen extends Stage {
 			if (v == 0) handicaps.remove(player.id());
 			else handicaps.put(player.id(), v);
 		}, 0, null, column);
-	}
-
-	private void addRecords(Rows rows) {
-		List<String> records = MatchpointClient.state.records;
-		if (records.isEmpty()) {
-			rows.note("No records yet");
-			return;
-		}
-		records.forEach(rows::note);
-		if (!friend()) rows.add(sure("Clear records", null, column, () -> MatchpointClient.send("clearRecords", "")));
 	}
 
 	// Owner
@@ -1403,7 +1391,7 @@ public class MatchpointScreen extends Stage {
 		// The Owner page also shows everyone's health and kills, so keep those fresh there.
 		if (at == GAME) return Settings.GSON.toJson(state.deeds) + (state.phase == Phase.IDLE);
 		String about = at == FIRST + OWNER_TAB ? state.players.stream().map(p -> p.about).toList().toString() + state.recent : "";
-		return state.players.toString() + about + state.records + (state.phase == Phase.FIGHT);
+		return state.players.toString() + about + (state.phase == Phase.FIGHT);
 	}
 
 	/** Whether keys go into a text box now. */

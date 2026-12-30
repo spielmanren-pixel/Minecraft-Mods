@@ -91,8 +91,6 @@ final class Cast {
 	private final Map<Thing, Prop> props = new HashMap<>();
 	private Round round;
 	private int nextThing;
-	/** Shows hearts next to the names. */
-	boolean hearts = true;
 
 	Cast(Recording rec, ServerLevel level, Supplier<Collection<ServerPlayer>> watchers) {
 		this.rec = rec;
@@ -201,17 +199,6 @@ final class Cast {
 		if (next < 0) return a;
 		Vec3 b = place(track.frames, next);
 		return a.distanceToSqr(b) > 64 ? a : a.lerp(b, cursor - Math.floor(cursor));
-	}
-
-	/** The same, or where they were last seen in the three seconds before. */
-	Vec3 lastPlace(UUID id, double cursor) {
-		Track track = round.tracks.get(id);
-		if (track == null) return null;
-		for (int t = (int) cursor; t >= Math.max(track.first, (int) cursor - 60); t--) {
-			int f = frame(track, t);
-			if (f >= 0) return t == (int) cursor ? where(id, cursor) : place(track.frames, f);
-		}
-		return null;
 	}
 
 	/** Which way someone looked, in degrees. */
@@ -403,14 +390,13 @@ final class Cast {
 	}
 
 	private void name(Doll doll, Track track, int health) {
-		int shown = hearts ? health : 0;
-		if (shown == doll.health) return;
-		doll.health = shown;
+		if (health == doll.health) return;
+		doll.health = health;
 		MutableComponent name = Component.literal(rec.nameOf(doll.id));
 		if (track.color >= 0) name.withColor(track.color);
 		// One more than they had, so nothing at all means that nobody wrote it down.
-		if (shown > 0) {
-			int half = shown - 1;
+		if (health > 0) {
+			int half = health - 1;
 			name = Component.empty().append(name).append(Component.literal("  " + (half + 1) / 2 + "\u2764").withStyle(half > 12 ? ChatFormatting.GREEN : half > 6 ? ChatFormatting.YELLOW : ChatFormatting.RED));
 		}
 		doll.entity.setCustomName(name);
@@ -530,13 +516,6 @@ final class Cast {
 		for (Prop prop : props.values()) ids.add(prop.entity.getId());
 		props.clear();
 		send(new ClientboundRemoveEntitiesPacket(ids.toIntArray()));
-	}
-
-	/** Anything close to here that isn't a player, such as the boss. For the camera. */
-	Vec3 biggestThing(double cursor) {
-		Prop best = null;
-		for (Prop prop : props.values()) if (prop.entity instanceof LivingEntity living && (best == null || living.getBbHeight() > best.entity.getBbHeight())) best = prop;
-		return best == null || best.entity.getBbHeight() < 2.5 ? null : best.entity.position();
 	}
 
 	BlockPos center() {

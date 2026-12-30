@@ -45,20 +45,11 @@ final class ReplayHud {
 	static void tick(Minecraft client) {
 		boolean may = info != null && client.gui.screen() == null;
 		press(PAUSE, may, "pause");
-		press(BACK, may, "back5");
-		press(FORWARD, may, "forward5");
+		press(BACK, may, "back");
+		press(FORWARD, may, "forward");
 		press(SLOWER, may, "slower");
 		press(FASTER, may, "faster");
-		while (CAMERA.consumeClick()) if (may) MatchpointClient.send("look", switch (info.camera) {
-			case "FREE" -> "director";
-			case "DIRECTOR" -> "follow:" + whoever();
-			case "FOLLOW" -> "eyes:" + info.whom;
-			default -> "free";
-		});
-	}
-
-	private static String whoever() {
-		return info.players.stream().filter(p -> p.here).map(p -> p.id).findFirst().orElse("");
+		while (CAMERA.consumeClick()) if (may) MatchpointClient.send("looknext", "");
 	}
 
 	private static void press(KeyMapping key, boolean may, String what) {
@@ -78,19 +69,15 @@ final class ReplayHud {
 		return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
 	}
 
+	/** Such as 2x, or 0.5x. */
 	static String speed() {
 		double s = info.speed;
-		return info.paused ? "Paused" : s == 1 ? "Normal speed" : (s == (int) s ? String.valueOf((int) s) : String.valueOf(s)) + "x speed";
+		return (s == (int) s ? String.valueOf((int) s) : String.valueOf(s)) + "x";
 	}
 
-	static String camera() {
-		String who = info.players.stream().filter(p -> p.id.equals(info.whom)).map(p -> p.name).findFirst().orElse("?");
-		return switch (info.camera) {
-			case "DIRECTOR" -> "Auto camera";
-			case "FOLLOW" -> "Following " + who;
-			case "EYES" -> "Through the eyes of " + who;
-			default -> "Flying around";
-		};
+	private static String state() {
+		String who = info.players.stream().filter(p -> p.id.equals(info.whom)).map(p -> ", through the eyes of " + p.name).findFirst().orElse("");
+		return (info.paused ? "Paused" : info.speed == 1 ? "Playing" : speed()) + who;
 	}
 
 	/** The line itself: how far it is, when the fight began and when someone went down. @param y its middle */
@@ -114,14 +101,14 @@ final class ReplayHud {
 		Overlay.scaled(g, (wide, high) -> {
 			float w = Math.min(wide - 32, 460), x = (wide - w) / 2, y = high - 50;
 			Overlay.glass(g, x, y, w, 36, 9);
-			String title = info.rounds.isEmpty() ? "Replay" : info.rounds.get(Math.clamp(info.round, 0, info.rounds.size() - 1)), state = speed() + ", " + camera().toLowerCase(java.util.Locale.ROOT);
+			String title = info.rounds.isEmpty() ? "Replay" : info.rounds.get(Math.clamp(info.round, 0, info.rounds.size() - 1));
 			Type.STRONG.left(g, title, x + 12, y + 11, w / 2 - 16, Look.TEXT);
-			Type.BODY.right(g, state, x + w - 12, y + 11, w / 2 - 16, info.paused ? Look.GOLD : 0xFFCACDD0);
+			Type.BODY.right(g, state(), x + w - 12, y + 11, w / 2 - 16, info.paused ? Look.GOLD : 0xFFCACDD0);
 			double at = now();
 			Type.STRONG.clock(g, clock(at), x + 12, y + 28.5f, Look.TEXT);
 			Type.BODY.right(g, clock(info.length), x + w - 12, y + 25.5f, 40, 0xFFCACDD0);
 			line(g, x + 44, y + 25.5f, w - 88, 4, at, 0.4f);
-			String help = MatchpointClient.OPEN.getTranslatedKeyMessage().getString() + (info.controls ? ": controls     Arrows: time and speed     Enter: pause     C: camera" : ": cameras     C: next camera");
+			String help = MatchpointClient.OPEN.getTranslatedKeyMessage().getString() + (info.controls ? ": controls     Enter: pause" : ": whose eyes") + "     C: next player";
 			Type.SMALL.mid(g, help, wide / 2f, y - 8, w, 0xB0FFFFFF);
 		});
 	}

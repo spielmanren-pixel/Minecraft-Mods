@@ -63,7 +63,6 @@ final class Disguise extends Play {
 		s.hitInfo = false;
 		s.heartbeat = false;
 		s.killFeed = false;
-		s.trophies = false;
 		s.dropLoot = false;
 		s.glowDrops = false;
 		s.bounty = false;

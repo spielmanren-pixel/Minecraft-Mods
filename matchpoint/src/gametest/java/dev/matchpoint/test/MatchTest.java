@@ -103,7 +103,6 @@ public class MatchTest implements FabricClientGameTest {
 		settings.healOnKill = 4;
 		settings.map = ArenaMap.RANDOM;
 		settings.supplyMinutes = 1;
-		settings.reveal = Settings.Reveal.LAST_TWO;
 		action(server, "reset", null);
 		waitFor(server, Phase.IDLE, 400);
 		action(server, "start", settings);
@@ -119,7 +118,6 @@ public class MatchTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(friend(s, "Friend2").getHealth() == 13, "A kill gives health back"));
 		slay(server, "Friend3", "Friend2");
 		context.waitTicks(25);
-		server.runOnServer(s -> check(friend(s, "Friend2").hasEffect(MobEffects.GLOWING), "The last two are outlined"));
 		context.takeScreenshot("scoreboard");
 		server.runOnServer(s -> {
 			var board = s.getScoreboard();

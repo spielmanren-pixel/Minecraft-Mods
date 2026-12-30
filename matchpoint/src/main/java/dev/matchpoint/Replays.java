@@ -1,9 +1,6 @@
 package dev.matchpoint;
 
-import dev.matchpoint.Lens.Kind;
-import dev.matchpoint.Lens.View;
 import dev.matchpoint.Recording.Actor;
-import dev.matchpoint.Recording.Moment;
 import dev.matchpoint.Recording.Round;
 import dev.matchpoint.Recording.Thing;
 import dev.matchpoint.Recording.Track;
@@ -74,7 +71,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Replays {
 	/** Seconds to jump with Back and Forward. */
-	private static final int JUMP = 10 * 20;
+	private static final int JUMP = 5 * 20;
 	/** More block changes than this in one match are no longer kept, so the memory can't run out. */
 	private static final int MOST_CHANGES = 3_000_000;
 	/** And no more moves than this, about ten players for three hours. */
@@ -128,22 +125,6 @@ public final class Replays {
 	/** Someone died in the round being recorded. */
 	void knockedOut() {
 		if (open && round != null && round.end < 0 && round.fight >= 0) round.knockOuts.add(last.length);
-	}
-
-	void moment(UUID by, UUID victim, int points, String how) {
-		if (open && round != null && round.end < 0 && round.fight >= 0) round.moments.add(new Moment(last.length, by, victim, points, how));
-	}
-
-	/** The most that can be clipped in one round. */
-	private static final int CLIPS = 12;
-
-	/** Keeps what just happened for the best moments. Gives back what went wrong, or null. */
-	String clip(ServerPlayer p, UUID star) {
-		if (!open || round == null || round.end >= 0 || round.fight < 0 || !round.tracks.containsKey(star)) return "There's nothing to clip right now.";
-		if (round.marks.size() >= CLIPS) return "This round has " + CLIPS + " clips already.";
-		for (Recording.Mark m : round.marks) if (m.by().equals(p.getUUID()) && last.length - m.tick() < 100) return "You just clipped that.";
-		round.marks.add(new Recording.Mark(last.length, p.getUUID(), p.getPlainTextName(), star));
-		return null;
 	}
 
 	/** The map was built somewhere else than where the round began, so the replay starts there. */
@@ -279,16 +260,9 @@ public final class Replays {
 		}
 		previous = null;
 		// Only the owner can show it, so only the owner hears about it.
-		boolean best = !Highlight.reel(last).isEmpty();
-		int clips = last.rounds.stream().mapToInt(r -> r.marks.size()).sum();
-		Component offer = Component.literal("The match was recorded" + (clips == 0 ? ". " : clips == 1 ? ", with 1 clip. " : ", with " + clips + " clips. ")).withStyle(ChatFormatting.GRAY)
-			.append(link("[Watch it again]", "/replay watch", "Everyone watches it"))
-			.append(best ? Component.literal("  ").append(link("[Best moments]", "/replay best", "The best kills, in slow motion")) : Component.empty());
+		Component offer = Component.literal("The match was recorded. ").withStyle(ChatFormatting.GRAY)
+			.append(Component.literal("[Watch it again]").withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/replay watch"))));
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (game.mayControl(p)) p.sendSystemMessage(offer);
-	}
-
-	private static Component link(String text, String command, String about) {
-		return Component.literal(text).withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand(command))).withStyle(st -> Hints.hover(st, about));
 	}
 
 	private void start(ServerPlayer player) {
@@ -450,16 +424,12 @@ public final class Replays {
 	// Asking
 
 	public boolean playing() {
-		return playing != null && !highlighting();
+		return playing != null;
 	}
 
-	/** Whether everyone is looking at the play of the game. */
-	boolean highlighting() {
-		return playing instanceof Highlight h && h.fresh();
-	}
-
+	/** Whether the last match can be watched right now. */
 	boolean hasLast() {
-		return last != null && !open;
+		return last != null && !open && playing == null && !game.matchHappening();
 	}
 
 	/** One line about the last match. */
@@ -489,34 +459,18 @@ public final class Replays {
 	String watchLast() {
 		if (last == null) return "There's no match to watch yet.";
 		if (open || game.matchHappening()) return "You can watch it after the match.";
-		return watch(last, false);
+		return watch(last);
 	}
 
-	private String watch(Recording recording, boolean best) {
+	private String watch(Recording recording) {
 		if (game.matchHappening()) return "You can watch it after the match.";
-		skipHighlight();
-		if (playing != null) stop();
+		stop();
 		ServerLevel level = game.server.getLevel(recording.dimension);
 		if (level == null) return "That world is gone.";
-		List<Highlight.Clip> clips = best ? Highlight.reel(recording) : List.of();
-		if (best && clips.isEmpty()) return "There are no kills in this replay.";
 		game.owner().stopWatching();
-		playing = best ? new Highlight(game, recording, level, clips, false) : new Playback(game, recording, level);
+		playing = new Playback(game, recording, level);
 		playing.begin();
 		return null;
-	}
-
-	/** The best three of the match that plays, or else of the last one. */
-	private String best() {
-		if (playing()) return watch(playing.rec, true);
-		if (last == null) return "There's no match to watch yet.";
-		if (open || game.matchHappening()) return "You can watch it after the match.";
-		return watch(last, true);
-	}
-
-	/** What the best moments of the last match are, in words. */
-	List<String> reel() {
-		return last == null ? List.of() : Highlight.reel(last).stream().map(c -> (c.by() == null ? c.what() : "Clip by " + c.by()) + ": " + last.nameOf(c.star())).toList();
 	}
 
 	/** Puts everyone back the way they were. */
@@ -535,47 +489,6 @@ public final class Replays {
 		if (playing != null) playing.leave(player);
 	}
 
-	// The play of the game
-
-	/** Whether there's anything to show once the round is over. */
-	boolean worthShowing() {
-		return round != null && !round.moments.isEmpty() && last != null && last.length - round.fight >= 100;
-	}
-
-	/** Whose moment that was and what they did, once the round is over. Null when nothing stood out. */
-	String[] bestMoment() {
-		if (last == null || last.rounds.isEmpty() || last.rounds.getLast().end < 0 || last.rounds.getLast().moments.isEmpty()) return null;
-		Highlight.Clip clip = Highlight.best(last, last.rounds.size() - 1);
-		if (clip == null) return null;
-		Contestant star = game.contestants.get(clip.star());
-		return star == null ? null : new String[] {star.name, clip.what()};
-	}
-
-	/** Shows everyone the best moment of the round, in slow motion. Gives back whether there is one. */
-	boolean showHighlight() {
-		if (playing != null || last == null || round == null || round.end < 0 || last.rounds.isEmpty() || last.rounds.getLast() != round) return false;
-		Highlight.Clip clip = Highlight.best(last, last.rounds.size() - 1);
-		ServerLevel level = game.server.getLevel(last.dimension);
-		if (clip == null || level == null) return false;
-		shownRound = last.rounds.size() - 1;
-		playing = new Highlight(game, last, level, List.of(clip), true);
-		playing.begin();
-		return true;
-	}
-
-	/** Something more important comes up. */
-	void skipHighlight() {
-		if (highlighting()) stop();
-	}
-
-	private int shownRound = -1;
-
-	/** Keeps the round everyone just saw the best of. */
-	String saveShown(ServerPlayer owner) {
-		if (last == null || shownRound < 0 || shownRound >= last.rounds.size() || last.rounds.get(shownRound).end < 0) return "There's no round to save.";
-		return save(last, shownRound, owner);
-	}
-
 	// The buttons
 
 	/** What a click on the replay controls does. Only the owner gets here. */
@@ -592,7 +505,7 @@ public final class Replays {
 			open(owner, null);
 			return null;
 		}
-		if (!Set.of("watch", "best", "again", "stop", "pause", "slower", "faster", "back", "forward", "nextko", "lastko", "saveround", "savematch").contains(words[0])) return "Try /replay watch, best, pause, slower, faster, back, forward or stop.";
+		if (!Set.of("watch", "again", "stop", "pause", "slower", "faster", "save").contains(words[0])) return "Try /replay watch, pause, slower, faster, save or stop.";
 		return press(owner, words[0], "");
 	}
 
@@ -601,38 +514,26 @@ public final class Replays {
 			case "watch" -> {
 				return watchLast();
 			}
-			case "best" -> {
-				return best();
+			case "save" -> {
+				Recording from = playing != null ? playing.rec : last;
+				return from == null || open && playing == null ? "There's nothing to save yet." : save(from, owner);
 			}
-			case "savematch" -> {
-				Recording from = playing() ? playing.rec : last;
-				return from == null || open && !playing() ? "There's nothing to save yet." : save(from, -1, owner);
-			}
-			case "open", "openbest" -> {
+			case "open" -> {
 				Recording saved = load(with);
-				return saved == null ? "That replay is broken." : watch(saved, what.equals("openbest"));
+				return saved == null ? "That replay is broken." : watch(saved);
 			}
-			case "saved" -> {
-				savedPage(owner);
-				return null;
-			}
-			case "delete" -> {
-				delete(with);
-				return null;
-			}
-			case "stop" -> {
-				if (playing()) stop();
-				return null;
-			}
-			case "", "menu" -> {
-				open(owner, null);
-				return null;
-			}
+			case "saved" -> savedPage(owner);
+			case "delete" -> delete(with);
+			case "stop" -> stop();
+			case "", "menu" -> open(owner, null);
 			default -> {
+				return playing == null ? "No replay is on. Type /replay to pick one." : steer(playing, what, with);
 			}
 		}
-		if (!playing() || playing instanceof Highlight) return playing == null ? "No replay is on. Type /replay to pick one." : null;
-		Playback p = playing;
+		return null;
+	}
+
+	private String steer(Playback p, String what, String with) {
 		if (!p.started) return null;
 		Round r = p.round();
 		int now = (int) p.cursor;
@@ -643,41 +544,12 @@ public final class Replays {
 			}
 			case "slower" -> p.speed = Math.max(0, p.speed - 1);
 			case "faster" -> p.speed = Math.min(Playback.SPEEDS.length - 1, p.speed + 1);
-			case "normal" -> p.speed = Playback.NORMAL;
 			case "back" -> p.seek(now - JUMP);
-			case "back30" -> p.seek(now - JUMP * 3);
-			case "back5" -> p.seek(now - JUMP / 2);
-			case "forward5" -> p.seek(now + JUMP / 2);
-			case "forward30" -> p.seek(now + JUMP * 3);
 			case "forward" -> p.seek(now + JUMP);
 			// To any moment, counted from the start of the round.
 			case "to" -> p.seek(r.start + Menus.number(with));
-			case "step" -> {
-				p.paused = true;
-				p.seek(now + 1);
-			}
-			case "stepback" -> {
-				p.paused = true;
-				p.seek(now - 1);
-			}
-			case "fight" -> p.seek(r.fightOrStart());
-			case "lastko" -> {
-				// The one before the one just shown, so pressing it again keeps going back.
-				int ko = r.knockOutBefore(now + 50);
-				if (ko >= 0) p.seek(ko - 60);
-			}
-			case "nextko" -> {
-				// A few seconds before it, so you see it coming.
-				int ko = r.knockOutAfter(now + 70);
-				if (ko >= 0) p.seek(ko - 60);
-			}
-			case "restart" -> p.seek(r.start);
 			case "again" -> p.goToRound(0, false);
 			case "round" -> p.goToRound(Menus.number(with), false);
-			case "hearts" -> p.cast.hearts = !p.cast.hearts;
-			case "saveround" -> {
-				return save(p.rec, p.roundIndex, owner);
-			}
 			default -> {
 				return null;
 			}
@@ -687,38 +559,29 @@ public final class Replays {
 		return null;
 	}
 
-	/** Everyone chooses their own camera. */
-	String look(ServerPlayer p, String how) {
-		if (playing == null || !playing.started || playing instanceof Highlight) return "There's nobody to look at right now.";
-		String[] words = how.strip().split("[ :]", 2);
-		Kind kind = switch (words[0].toLowerCase(Locale.ROOT)) {
-			case "free" -> Kind.FREE;
-			case "director", "auto" -> Kind.DIRECTOR;
-			case "eyes" -> Kind.EYES;
-			default -> Kind.FOLLOW;
-		};
-		if (kind == Kind.FREE || kind == Kind.DIRECTOR) {
-			playing.view(p, new View(kind, null));
+	/** Everyone chooses for themselves: someone's eyes, or flying around. */
+	String look(ServerPlayer p, String who) {
+		if (playing == null || !playing.started) return "There's nobody to look at right now.";
+		if (who.equals("free")) {
+			playing.look(p, null);
 			return null;
 		}
-		String who = words[0].equals("follow") || words[0].equals("eyes") ? words.length > 1 ? words[1] : "" : how.strip();
 		for (UUID id : playing.round().tracks.keySet()) {
 			if (!id.toString().equals(who) && !playing.rec.nameOf(id).equalsIgnoreCase(who)) continue;
 			if (!playing.cast.on(id)) return playing.rec.nameOf(id) + " isn't there right now.";
-			playing.view(p, new View(kind, id));
+			playing.look(p, id);
 			return null;
 		}
 		return "Nobody called " + who + " is in this round.";
 	}
 
-	/** The next player to follow, or through whose eyes to look. */
+	/** The next player's eyes, and after the last one flying around. */
 	String lookNext(ServerPlayer p) {
-		if (playing == null || !playing.started || playing instanceof Highlight) return null;
+		if (playing == null || !playing.started) return null;
 		List<UUID> here = playing.cast.here();
 		if (here.isEmpty()) return "Nobody is there right now.";
-		View now = playing.viewOf(p);
-		UUID next = here.get((here.indexOf(now.whom()) + 1) % here.size());
-		playing.view(p, new View(now.kind() == Kind.EYES ? Kind.EYES : Kind.FOLLOW, next));
+		int next = here.indexOf(playing.eyesOf(p)) + 1;
+		playing.look(p, next < here.size() ? here.get(next) : null);
 		return null;
 	}
 
@@ -747,25 +610,19 @@ public final class Replays {
 		Menus.close(owner);
 		Chest.open(owner, "Replays", page -> {
 			// It began in the meantime, so this becomes its controls.
-			if (playing()) {
+			if (playing != null) {
 				controls(owner, true);
 				return;
 			}
-			boolean ready = hasLast() && !game.matchHappening();
 			page.put(4, Chest.picture("spyglass", name("The last match", ChatFormatting.AQUA), gray(about())), (Chest.Click) null);
-			if (ready) {
-				page.put(20, Chest.picture("lime_concrete", name("Watch it", ChatFormatting.GREEN), gray("Everyone watches it")), () -> {
+			if (hasLast()) {
+				page.put(21, Chest.picture("lime_concrete", name("Watch it", ChatFormatting.GREEN), List.of()), () -> {
 					owner.closeContainer();
 					press(owner, "watch");
 				});
-				page.put(22, Chest.shining(Chest.picture("nether_star", name("Best moments", ChatFormatting.GOLD), gray("The best kills, in slow motion"))), () -> {
-					owner.closeContainer();
-					press(owner, "best");
-				});
-				page.put(24, Chest.picture("writable_book", name("Save it", ChatFormatting.WHITE), List.of()), () -> press(owner, "savematch"));
+				page.put(23, Chest.picture("writable_book", name("Save it", ChatFormatting.WHITE), List.of()), () -> press(owner, "save"));
 			}
-			int saved = files().size();
-			page.put(40, Chest.picture("bookshelf", name("Saved replays: " + saved, ChatFormatting.WHITE), List.of()), () -> savedPage(owner));
+			page.put(40, Chest.picture("bookshelf", name("Saved replays: " + files().size(), ChatFormatting.WHITE), List.of()), () -> savedPage(owner));
 			page.line(5, "light_blue");
 		});
 	}
@@ -774,7 +631,7 @@ public final class Replays {
 		Menus.close(owner);
 		String[] sure = {""};
 		Chest.open(owner, "Saved replays", page -> {
-			if (playing()) {
+			if (playing != null) {
 				controls(owner, true);
 				return;
 			}
@@ -784,9 +641,8 @@ public final class Replays {
 			for (int i = 0; i < Math.min(files.size(), 45); i++) {
 				String id = id(files.get(i));
 				boolean asked = sure[0].equals(id);
-				List<Component> about = new ArrayList<>(List.of(Chest.text("Right-click for its best moments", ChatFormatting.GRAY)));
-				about.add(Chest.text(asked ? "Shift-click again to delete it" : "Shift-click to delete it", asked ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
-				page.put(i, Chest.picture(asked ? "red_concrete" : id.endsWith("round") ? "map" : "filled_map", Chest.text(nameOf(files.get(i)), ChatFormatting.AQUA), about), (right, shift) -> {
+				List<Component> about = List.of(Chest.text(asked ? "Shift-click again to delete it" : "Shift-click to delete it", asked ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
+				page.put(i, Chest.picture(asked ? "red_concrete" : "filled_map", Chest.text(nameOf(files.get(i)), ChatFormatting.AQUA), about), (right, shift) -> {
 					if (shift) {
 						if (asked) delete(id);
 						sure[0] = asked ? "" : id;
@@ -795,53 +651,38 @@ public final class Replays {
 					sure[0] = "";
 					if (!may) return;
 					owner.closeContainer();
-					press(owner, (right ? "openbest:" : "open:") + id);
+					press(owner, "open:" + id);
 				});
 			}
 			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> shelf(owner));
 		});
 	}
 
-	/** The time line, the buttons and the cameras, all on one page. Everyone but the owner only gets the cameras. */
+	/** The time line, the buttons and everyone's eyes, all on one page. Everyone but the owner only gets the eyes. */
 	void controls(ServerPlayer p, boolean owner) {
 		Menus.close(p);
-		Chest.open(p, owner ? "Replay" : "Choose your camera", page -> {
-			if (!playing() || playing instanceof Highlight || !playing.started) {
+		Chest.open(p, owner ? "Replay" : "Whose eyes?", page -> {
+			if (playing == null || !playing.started) {
 				page.put(22, Chest.picture("clock", Chest.text(playing == null ? "Nothing is playing" : "One moment", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
-				if (playing != null && owner) page.put(53, Chest.picture("red_concrete", name("Stop", ChatFormatting.RED), List.of()), () -> {
+				if (playing != null && owner) page.put(53, stopping(), () -> {
 					p.closeContainer();
 					press(p, "stop");
 				});
 				return;
 			}
 			Playback play = playing;
-			Round r = play.round();
-			if (owner) timeline(p, page, play, r);
-			cameras(p, page, play, owner ? 36 : 18);
-			if (!owner) return;
-			page.put(27, Chest.picture("nether_star", name("Best moments", ChatFormatting.GOLD), gray("The best kills, in slow motion")), () -> {
-				p.closeContainer();
-				press(p, "best");
-			});
-			page.put(28, Chest.picture("writable_book", name("Save this round", ChatFormatting.WHITE), List.of()), () -> press(p, "saveround"));
-			if (play.rec.rounds.size() > 1 && play.rec.name.isEmpty()) page.put(29, Chest.picture("bookshelf", name("Save the match", ChatFormatting.WHITE), List.of()), () -> press(p, "savematch"));
-			page.put(30, Chest.picture(play.cast.hearts ? "red_dye" : "gray_dye", name("Hearts next to names: " + (play.cast.hearts ? "On" : "Off"), ChatFormatting.WHITE), List.of()), () -> press(p, "hearts"));
-			// With one round there's nothing to switch to.
-			for (int i = 0; i < Math.min(4, play.rec.rounds.size()) && play.rec.rounds.size() > 1; i++) {
-				int from = Math.clamp(play.roundIndex - 1, 0, Math.max(0, play.rec.rounds.size() - 4)), index = from + i;
-				Round other = play.rec.rounds.get(index);
-				ItemStack paper = Chest.picture("paper", name("Round " + other.number, index == play.roundIndex ? ChatFormatting.GREEN : ChatFormatting.AQUA), gray(other.goal));
-				page.put(31 + i, index == play.roundIndex ? Chest.shining(paper) : paper, () -> press(p, "round:" + index));
-			}
-			page.put(35, Chest.picture("red_concrete", name("Stop", ChatFormatting.RED), List.of()), () -> {
-				p.closeContainer();
-				press(p, "stop");
-			});
+			if (owner) steering(p, page, play);
+			eyes(p, page, play, owner ? 36 : 18);
 		});
 	}
 
+	private static ItemStack stopping() {
+		return Chest.picture("red_concrete", name("Stop", ChatFormatting.RED), List.of());
+	}
+
 	/** Eighteen parts of the round to click, with a skull where someone went down, and the buttons under it. */
-	private void timeline(ServerPlayer p, Chest page, Playback play, Round r) {
+	private void steering(ServerPlayer p, Chest page, Playback play) {
+		Round r = play.round();
 		int length = Math.max(1, r.end - 1 - r.start), at = (int) play.cursor - r.start;
 		for (int i = 0; i < 18; i++) {
 			int from = length * i / 18, to = length * (i + 1) / 18;
@@ -854,40 +695,41 @@ public final class Replays {
 			ItemStack part = Chest.picture(icon, Component.literal(Playback.clock(from / 20) + " to " + Playback.clock(to / 20)).withStyle(here ? ChatFormatting.GREEN : ChatFormatting.AQUA), about);
 			page.put(i, here ? Chest.shining(part) : part, () -> press(p, "to:" + from));
 		}
-		page.put(18, Chest.picture("skeleton_skull", name("Last kill", ChatFormatting.WHITE), List.of()), () -> press(p, "lastko"));
-		page.put(19, Chest.picture("arrow", name("Back 10 s", ChatFormatting.WHITE), List.of(Chest.text("Right-click: 30 s", ChatFormatting.DARK_GRAY))), (right, shift) -> press(p, right ? "back30" : "back"));
-		page.put(20, Chest.picture("turtle_helmet", name("Slower", ChatFormatting.WHITE), gray("Now: " + play.speedText())), () -> press(p, "slower"));
-		page.put(21, Chest.picture("feather", name("1 step back", ChatFormatting.WHITE), List.of()), () -> press(p, "stepback"));
+		if (play.rec.name.isEmpty()) page.put(18, Chest.picture("writable_book", name("Save it", ChatFormatting.WHITE), List.of()), () -> press(p, "save"));
+		page.put(21, Chest.picture("turtle_helmet", name("Slower", ChatFormatting.WHITE), gray(play.speedText())), () -> press(p, "slower"));
 		page.put(22, Chest.picture(play.paused ? "lime_concrete" : "yellow_concrete", name(play.paused ? "Play" : "Pause", ChatFormatting.GREEN), List.of(play.status())), () -> press(p, "pause"));
-		page.put(23, Chest.picture("feather", name("1 step forward", ChatFormatting.WHITE), List.of()), () -> press(p, "step"));
-		page.put(24, Chest.picture("sugar", name("Faster", ChatFormatting.WHITE), gray("Now: " + play.speedText())), () -> press(p, "faster"));
-		page.put(25, Chest.picture("arrow", name("Forward 10 s", ChatFormatting.WHITE), List.of(Chest.text("Right-click: 30 s", ChatFormatting.DARK_GRAY))), (right, shift) -> press(p, right ? "forward30" : "forward"));
-		page.put(26, Chest.picture("skeleton_skull", name("Next kill", ChatFormatting.WHITE), List.of()), () -> press(p, "nextko"));
-	}
-
-	private void cameras(ServerPlayer p, Chest page, Playback play, int from) {
-		View now = play.viewOf(p);
-		page.put(from, camera("elytra", Kind.FREE, now), () -> play.view(p, View.FREE));
-		page.put(from + 1, camera("spyglass", Kind.DIRECTOR, now), () -> play.view(p, new View(Kind.DIRECTOR, null)));
-		int i = from + 2;
-		for (UUID id : play.round().tracks.keySet()) {
-			if (i >= 54) break;
-			boolean here = play.cast.on(id), chosen = id.equals(now.whom());
-			ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-			ServerPlayer online = game.server.getPlayerList().getPlayer(id);
-			if (online != null) head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(online.getGameProfile()));
-			ItemStack picture = Chest.picture(head, name(play.rec.nameOf(id), chosen ? ChatFormatting.GREEN : here ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY), here
-				? gray("Right-click to see through their eyes") : gray("Not there right now"));
-			page.put(i++, chosen ? Chest.shining(picture) : picture, (right, shift) -> {
-				String problem = look(p, (right ? "eyes:" : "follow:") + id);
-				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
-			});
+		page.put(23, Chest.picture("sugar", name("Faster", ChatFormatting.WHITE), gray(play.speedText())), () -> press(p, "faster"));
+		page.put(26, stopping(), () -> {
+			p.closeContainer();
+			press(p, "stop");
+		});
+		// With one round there's nothing to switch to.
+		int rounds = play.rec.rounds.size(), first = Math.clamp(play.roundIndex - 4, 0, Math.max(0, rounds - 9));
+		for (int i = first; i < Math.min(first + 9, rounds) && rounds > 1; i++) {
+			int index = i;
+			Round other = play.rec.rounds.get(index);
+			ItemStack paper = Chest.picture("paper", name("Round " + other.number, index == play.roundIndex ? ChatFormatting.GREEN : ChatFormatting.AQUA), gray(other.goal));
+			page.put(27 + i - first, index == play.roundIndex ? Chest.shining(paper) : paper, () -> press(p, "round:" + index));
 		}
 	}
 
-	private static ItemStack camera(String icon, Kind kind, View now) {
-		ItemStack picture = Chest.picture(icon, name(kind.label, now.kind() == kind ? ChatFormatting.GREEN : ChatFormatting.AQUA), gray(kind.about));
-		return now.kind() == kind ? Chest.shining(picture) : picture;
+	private void eyes(ServerPlayer p, Chest page, Playback play, int from) {
+		UUID now = play.eyesOf(p);
+		ItemStack wings = Chest.picture("elytra", name("Fly around", now == null ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
+		page.put(from, now == null ? Chest.shining(wings) : wings, () -> play.look(p, null));
+		int i = from + 1;
+		for (UUID id : play.round().tracks.keySet()) {
+			if (i >= 54) break;
+			boolean here = play.cast.on(id), chosen = id.equals(now);
+			ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+			ServerPlayer online = game.server.getPlayerList().getPlayer(id);
+			if (online != null) head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(online.getGameProfile()));
+			ItemStack picture = Chest.picture(head, name(play.rec.nameOf(id), chosen ? ChatFormatting.GREEN : here ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY), here ? List.of() : gray("Not there right now"));
+			page.put(i++, chosen ? Chest.shining(picture) : picture, () -> {
+				String problem = look(p, id.toString());
+				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+			});
+		}
 	}
 
 	// Keeping
@@ -934,22 +776,21 @@ public final class Replays {
 		}
 	}
 
-	/** Keeps one round, or the whole match with -1, for good. */
-	private String save(Recording from, int index, ServerPlayer owner) {
-		Recording kept = from.part(index);
-		if (index >= 0) kept.name = "Round " + from.rounds.get(index).number + " (" + from.rounds.get(index).goal + "), " + when(from);
-		else kept.name = from.name.isEmpty() ? "Match of " + (from.rounds.size() == 1 ? "1 round" : from.rounds.size() + " rounds") + ", " + when(from) : from.name;
-		String id = Long.toString(System.currentTimeMillis(), 36) + "-" + (index >= 0 ? "round" : "match");
-		Path file = folder().resolve(id + ".dat");
+	/** Keeps a whole match for good. */
+	private String save(Recording match, ServerPlayer owner) {
+		if (!match.name.isEmpty()) return "It's saved already.";
+		String id = Long.toString(System.currentTimeMillis(), 36);
+		match.name = (match.rounds.size() == 1 ? match.rounds.getFirst().goal : match.rounds.size() + " rounds") + ", " + when(match);
 		try {
 			Files.createDirectories(folder());
-			NbtIo.writeCompressed(kept.write(owner.registryAccess()), file);
+			NbtIo.writeCompressed(match.write(owner.registryAccess()), folder().resolve(id + ".dat"));
 			// The name on its own, so the list doesn't have to open every replay there is.
-			Files.writeString(folder().resolve(id + ".name"), kept.name);
-			names.put(id, kept.name);
-			return "Saved as \"" + kept.name + "\". Find it under Saved replays.";
+			Files.writeString(folder().resolve(id + ".name"), match.name);
+			names.put(id, match.name);
+			return "Saved as \"" + match.name + "\". Find it under Saved replays.";
 		} catch (IOException e) {
 			Matchpoint.LOGGER.warn("Could not save a replay", e);
+			match.name = "";
 			return "Couldn't save it: " + e.getMessage();
 		}
 	}

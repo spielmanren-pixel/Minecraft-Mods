@@ -91,7 +91,7 @@ final class Treasure {
 			fill();
 			game.broadcast(Component.literal("The chests are full again!").withStyle(ChatFormatting.GOLD));
 			game.sound(SoundEvents.CHEST_OPEN, 1);
-		} else if (every > 0 && game.settings.headsUp && clock % every == every - 200) game.headsUp("The chests refill in 10 seconds");
+		} else if (every > 0 && clock % every == every - 200) game.headsUp("The chests refill in 10 seconds");
 		// A glint now and then, so they catch the eye.
 		if (clock % 30 == 0) for (BlockPos at : chests) {
 			ServerLevel level = game.arenaLevel();

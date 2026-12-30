@@ -93,11 +93,6 @@ final class SummaryParts {
 				all.add(new Title(width, recap.whole ? "You" : "Your round"));
 				all.add(new You(width, me));
 			}
-			case MOMENT -> {
-				if (recap.moment == null || recap.moment.isEmpty()) return all;
-				all.add(new Title(width, "Best moment"));
-				all.add(new Moment(width));
-			}
 			case DUELS -> {
 				List<Recap.Duel> duels = recap.duels();
 				if (duels.isEmpty()) return all;
@@ -714,27 +709,6 @@ final class SummaryParts {
 
 	static String ordinal(int n) {
 		return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
-	}
-
-	private final class Moment extends Shown {
-		private final List<FormattedCharSequence> lines;
-
-		Moment(int width) {
-			super(width, 24 + 11 * Math.min(3, Type.BODY.lines(recap.moment, width - 46).size()), "Best moment: " + recap.star + ", " + recap.moment);
-			lines = Type.BODY.lines(recap.moment, width - 46);
-		}
-
-		@Override
-		void paint(GuiGraphicsExtractor g, float over) {
-			float here = come(650, 300), whole = Draw.alpha;
-			Draw.alpha = whole * here;
-			card(g, over, Look.accent(), 0.12f);
-			Draw.round(g, getX() + 6, getY() + (height - 22) / 2f, 22, 22, 11, Look.fade(Look.accent(), 0.22f));
-			Type.icon(g, Glyph.PLAY, getX() + 17.5f, getY() + height / 2f, Look.accent());
-			Type.STRONG.left(g, recap.star, getX() + 36, getY() + 11.5f, width - 42, Look.accent());
-			for (int i = 0; i < Math.min(3, lines.size()); i++) Type.BODY.at(g, lines.get(i), getX() + 36, getY() + 26 + i * 11, Look.TEXT);
-			Draw.alpha = whole;
-		}
 	}
 
 	private final class Versus extends Shown {

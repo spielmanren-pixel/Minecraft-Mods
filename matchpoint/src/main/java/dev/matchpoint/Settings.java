@@ -32,7 +32,7 @@ public class Settings {
 	}
 
 	public enum Summary implements Named {
-		OPEN("Opens by itself", "Shows up after the round's best moment."),
+		OPEN("Opens by itself", "Shows up after the round."),
 		CHAT("A button in chat", "One click in chat."),
 		OFF("Off", null);
 
@@ -898,7 +898,6 @@ public class Settings {
 	public enum Reveal implements Named {
 		NEVER("Never", null),
 		FLASHING("Flashing", "Everyone shows through walls for a moment, now and then."),
-		LAST_TWO("Last two", "The last two players show through walls."),
 		LEADER("The leader", "Whoever is winning shows through walls."),
 		ALWAYS("Always", "Everyone shows through walls.");
 
@@ -927,8 +926,7 @@ public class Settings {
 	public MatchMode matchMode = MatchMode.SINGLE;
 	public enum Chaos implements Named {
 		OFF("Off", null),
-		CROWD("Spectators vote", "Spectators vote on what happens next, like meteors or moon gravity."),
-		RANDOM("Random", "Something random happens now and then.");
+		RANDOM("On", "Something random happens now and then.");
 
 		public final String label;
 		public final String help;
@@ -999,7 +997,7 @@ public class Settings {
 
 	public Heroes heroes = Heroes.OFF;
 	/** Sudden things in the middle of a fight, and who decides about them. */
-	public Chaos chaos = Chaos.CROWD;
+	public Chaos chaos = Chaos.OFF;
 	public int chaosSeconds = 45;
 	/** Who picks a card between the rounds of a match. */
 	public Cards cards = Cards.LOSERS;
@@ -1134,14 +1132,10 @@ public class Settings {
 	/** Whether players who are out for good leave their items behind. */
 	/** Watchers float around as their own head, for everyone. */
 	public boolean showWatchers = true;
-	/** A small stone with last words where someone went down. */
-	public boolean gravestones = true;
 	/** Every swing throws a harmless snowball in the break between two rounds. */
 	public boolean breakSnow = true;
 	/** What someone picks while gathering goes to someone else. */
 	public boolean passItOn;
-	/** Whoever is out fights one more time, above the map, to get back in. */
-	public boolean secondChance;
 	public boolean dropLoot = true;
 	public StarterGear starterGear = StarterGear.FOOD;
 	public List<JsonElement> starterItems = new ArrayList<>();
@@ -1209,8 +1203,6 @@ public class Settings {
 	/** Pays the items again for every kill beyond the streak. */
 	public boolean bountyGrows = false;
 	public boolean bountyOutline = false;
-	/** Killed players drop their head. */
-	public boolean trophies = false;
 	public boolean useHandicaps = false;
 	/** Player id to extra hearts, or fewer when negative. */
 	public Map<String, Integer> handicaps = new LinkedHashMap<>();
@@ -1225,16 +1217,11 @@ public class Settings {
 	/** Hits are always at full strength, like in old versions of the game. */
 	public boolean noCooldown = false;
 	public boolean showHealth = false;
-	public boolean lightning = false;
 	public boolean heartbeat = true;
 	public boolean glowDrops = true;
 	public boolean hitInfo = true;
 	public boolean watcherNightVision = true;
 	public boolean bigMoments = true;
-	/** The last blow of a round in slow motion. */
-	public boolean slowFinish = true;
-	/** Fire at the feet of whoever is on a streak. */
-	public boolean streakFlames = true;
 	public boolean safeTimer = true;
 	public boolean killFeed = true;
 	public boolean warnings = true;
@@ -1243,7 +1230,6 @@ public class Settings {
 	/** While a fight is on, what players who are out say only reaches others who are out or watching. */
 	public boolean quietWatchers;
 	public boolean tabInfo = true;
-	public boolean headsUp = true;
 	public boolean pointTheWay = true;
 	public boolean autoArmor = true;
 	public boolean naturalRegen = true;
@@ -1279,12 +1265,8 @@ public class Settings {
 	/** What happens next and when, at the bottom of the scoreboard. */
 	public boolean boardNext = true;
 	public boolean boardDeaths = false;
-	/** First blood, revenge kills and the round's best moments in chat. */
-	public boolean shoutOuts = true;
 	/** After a round, everyone can vote to play again. It starts once all of them want it. */
 	public boolean rematch = true;
-	/** After a round, everyone sees its best moment again, in slow motion. */
-	public boolean highlights = true;
 	/** Before a round, a camera flies around the map. */
 	public boolean flyover = true;
 	/** What happens with the summary after a round, and after a match. */
@@ -1297,8 +1279,6 @@ public class Settings {
 	public List<Recap.Part> matchParts = new ArrayList<>(Recap.MATCH);
 	/** The numbers in everyone's line, in this order. */
 	public List<Recap.Column> summaryColumns = new ArrayList<>(Recap.COLUMNS);
-	/** How everyone did, in chat too. */
-	public boolean resultsInChat = true;
 	/** Which of someone's own presets these settings came from, or nothing. */
 	public String preset = "";
 	public Knockback knockback = Knockback.NORMAL;
@@ -1545,7 +1525,6 @@ public class Settings {
 		roundParts = s.roundParts;
 		matchParts = s.matchParts;
 		summaryColumns = s.summaryColumns;
-		resultsInChat = s.resultsInChat;
 	}
 
 	/** Takes over how fights feel, and everything that's only about what people see and hear. */
@@ -1563,23 +1542,18 @@ public class Settings {
 		mapsOut.addAll(s.mapsOut);
 		ownOut.addAll(s.ownOut);
 		showWatchers = s.showWatchers;
-		gravestones = s.gravestones;
 		breakSnow = s.breakSnow;
-		lightning = s.lightning;
 		heartbeat = s.heartbeat;
 		glowDrops = s.glowDrops;
 		hitInfo = s.hitInfo;
 		showHealth = s.showHealth;
 		watcherNightVision = s.watcherNightVision;
 		bigMoments = s.bigMoments;
-		slowFinish = s.slowFinish;
-		streakFlames = s.streakFlames;
 		killFeed = s.killFeed;
 		warnings = s.warnings;
 		followKiller = s.followKiller;
 		quietWatchers = s.quietWatchers;
 		tabInfo = s.tabInfo;
-		headsUp = s.headsUp;
 		pointTheWay = s.pointTheWay;
 		autoArmor = s.autoArmor;
 		locatorBar = s.locatorBar;
@@ -1589,8 +1563,6 @@ public class Settings {
 		boardStreaks = s.boardStreaks;
 		boardNext = s.boardNext;
 		boardDeaths = s.boardDeaths;
-		shoutOuts = s.shoutOuts;
-		highlights = s.highlights;
 		flyover = s.flyover;
 	}
 
@@ -1611,11 +1583,6 @@ public class Settings {
 
 	public boolean usesLives() {
 		return goal.is(Goal.Rule.LIVES);
-	}
-
-	/** Whether being out can be undone with a fight above the map. */
-	public boolean hasSecondChance() {
-		return goal == Goal.LAST_STANDING && matchMode != MatchMode.KNOCKOUT;
 	}
 
 	/** Whether anyone ever comes back after dying. */

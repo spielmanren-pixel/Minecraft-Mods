@@ -241,7 +241,6 @@ public final class TestWorld {
 		if (settings != null && !surprises) {
 			settings.chaos = Settings.Chaos.OFF;
 			settings.cards = Settings.Cards.OFF;
-			settings.highlights = false;
 		}
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), action, settings == null ? "" : settings.toJson()));
 	}

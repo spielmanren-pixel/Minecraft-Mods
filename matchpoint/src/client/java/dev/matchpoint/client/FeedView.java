@@ -15,8 +15,8 @@ final class FeedView {
 	private static final int MOST = 5;
 
 	private static final class Kill {
-		float wide, shoutWide;
-		String killer, killerId, victim, victimId, shout, note;
+		float wide;
+		String killer, killerId, victim, victimId, note;
 		int killerColor, victimColor, far;
 		ItemStack weapon = ItemStack.EMPTY;
 		boolean out, mine;
@@ -31,7 +31,7 @@ final class FeedView {
 	/** Takes one from what a chat line says about it. False when it isn't one. */
 	boolean add(String said, String you) {
 		String[] parts = said.split("\\|", -1);
-		if (parts.length < 12 || !parts[0].equals(Mark.KILL)) return false;
+		if (parts.length < 11 || !parts[0].equals(Mark.KILL)) return false;
 		Kill kill = new Kill();
 		kill.killer = parts[1];
 		kill.killerId = parts[2];
@@ -42,8 +42,7 @@ final class FeedView {
 		if (!parts[7].isEmpty()) kill.weapon = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(parts[7])));
 		kill.far = parts[8].matches("[0-9]{1,4}") ? Integer.parseInt(parts[8]) : 0;
 		kill.out = !parts[9].isEmpty();
-		kill.shout = parts[10];
-		kill.note = parts[11];
+		kill.note = parts[10];
 		kill.mine = kill.killerId.equals(you) || kill.victimId.equals(you);
 		if (kill.killerId.equals(you) && !kill.victimId.equals(you)) hit = Motion.now();
 		kills.add(kill);
@@ -77,7 +76,7 @@ final class FeedView {
 	void draw(GuiGraphicsExtractor g, float wide, float high, float top, float bottom, BarView bars) {
 		float before = Draw.alpha;
 		// In a small window there's no room beside the bar, so they begin under it.
-		for (Kill kill : kills) if (kill.wide > 0 && wide - 7 - kill.wide - kill.shoutWide < bars.right + 5) top = Math.max(top, bars.bottom + 1);
+		for (Kill kill : kills) if (kill.wide > 0 && wide - 7 - kill.wide < bars.right + 5) top = Math.max(top, bars.bottom + 1);
 		double now = Motion.now();
 		// A small cross around the crosshair says it was you.
 		float since = (float) ((now - hit) / 0.45);
@@ -109,11 +108,6 @@ final class FeedView {
 		boolean by = !kill.killer.isEmpty();
 		float killer = by ? Type.STRONG.width(kill.killer) : 0, victim = Type.STRONG.width(kill.victim), note = by ? 0 : Type.BODY.width(note(kill)), far = by && kill.far >= 10 ? Type.SMALL.width(kill.far + "m") + 3 : 0;
 		float middle = y + ROW / 2, w = kill.wide, x = right - w;
-		if (!kill.shout.isEmpty()) {
-			float s = Type.SMALL.width(kill.shout);
-			Type.SMALL.at(g, kill.shout, x - s - 7 + 0.5f, middle + Type.SMALL.caps() / 2 + 0.5f, 0xB0000000);
-			Type.SMALL.at(g, kill.shout, x - s - 7, middle + Type.SMALL.caps() / 2, Look.GOLD);
-		}
 		Overlay.glass(g, x, y, w, ROW, 7);
 		if (kill.mine) Draw.ring(g, x, y, w, ROW, Look.ROUND, Look.fade(Look.accent(), 0.95f));
 		float at = x + 7;
@@ -145,7 +139,6 @@ final class FeedView {
 		boolean by = !kill.killer.isEmpty();
 		float far = by && kill.far >= 10 ? Type.SMALL.width(kill.far + "m") + 3 : 0;
 		kill.wide = 7 + (by ? 11 + 3 + Type.STRONG.width(kill.killer) + 6 + (kill.weapon.isEmpty() ? 9 : 13) + far + 6 : 0) + 11 + 3 + (by ? Type.STRONG.width(kill.victim) : Type.BODY.width(note(kill))) + (kill.out ? 14 : 0) + 8;
-		kill.shoutWide = kill.shout.isEmpty() ? 0 : Type.SMALL.width(kill.shout) + 9;
 	}
 
 	private static String note(Kill kill) {

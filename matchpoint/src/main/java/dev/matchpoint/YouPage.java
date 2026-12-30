@@ -73,14 +73,13 @@ final class YouPage {
 		}
 		if (game.mayVoteAgain(p)) all.add(new Deed("again", "respawn_anchor", "Play again"));
 		if (c != null && game.canTakeSame(c.id)) all.add(new Deed("sameitems", "bundle", "Same items as last round"));
-		if (phase == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !p.isSpectator()) all.add(new Deed("here", "compass", "Show my team where I am"));
+		if (phase == Phase.FIGHT && c != null && c.team >= 0 && c.lives > 0 && !p.isSpectator()) all.add(new Deed("ping", "compass", "Mark a spot for my team"));
 		if (phase.running() && c != null && c.team >= 0 && !game.settings.teamChatDefault) all.add(new Deed("teamchat", "writable_book", "Chat to").now(game.teamChatFor(c.id) ? "My team" : "Everyone"));
 		if (game.canWish()) {
 			int wish = game.teamWish(id);
 			all.add(new Deed("team", wish < 0 ? "white_banner" : Hue.ALL.get(wish).id() + "_banner", "Team").now(wish < 0 ? "Any" : Game.TEAM_NAMES.get(wish)));
 		}
 		if (game.canPutIn(p) && !watches) all.add(new Deed("join", "oak_door", "Ask to join"));
-		if (phase == Phase.FIGHT) all.add(new Deed("clip", "clock", "Clip that").tip("Puts it in the best moments"));
 		if (p.isSpectator() && phase == Phase.FIGHT) {
 			all.add(new Deed("next", "spyglass", "Watch the next player"));
 			all.add(new Deed("best", "golden_helmet", "Watch the leader"));
@@ -170,14 +169,10 @@ final class YouPage {
 			if (running || game.phase() == Phase.ENDED || game.isBetweenRounds()) {
 				List<Component> scores = new ArrayList<>();
 				game.byScore().limit(10).forEach(c -> scores.add(Component.literal(c.name + "  ").withStyle(c.id.equals(p.getUUID()) ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal(c.kills + (c.kills == 1 ? " kill" : " kills") + (c.lives <= 0 && running ? ", out" : "")).withStyle(ChatFormatting.GRAY))));
-				all.add("iron_sword", Chest.text(running ? "This round so far" : "The last round", ChatFormatting.AQUA), more(scores), does(p, running ? "round" : "summary"));
+				all.add("iron_sword", Chest.text(running ? "This round so far" : "The last round", ChatFormatting.AQUA), more(scores), running ? (Chest.Click) null : does(p, "summary"));
 			}
 			if (running && !game.twistsThisRound().isEmpty()) all.add("nether_star", Chest.text("This round's twists", ChatFormatting.AQUA), more(Chest.wrap(game.twistsThisRound(), ChatFormatting.LIGHT_PURPLE)), does(p, "twists"));
-			List<Component> here = new ArrayList<>();
-			for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (here.size() < 12) here.add(Component.literal(o.getPlainTextName() + "  ").withStyle(o == p ? ChatFormatting.GREEN : ChatFormatting.WHITE).append(Component.literal(game.doing(o)).withStyle(ChatFormatting.GRAY)));
-			all.add(Chest.picture(face(p), Chest.text("Who's here", ChatFormatting.AQUA), more(here)), does(p, "who"));
 			all.add("filled_map", Chest.text("This game", ChatFormatting.AQUA), more(Chest.wrap((running ? game.settings : menus.startSettings()).summary(), ChatFormatting.GRAY)), does(p, "how"));
-			all.add("gold_ingot", Chest.text("Records", ChatFormatting.AQUA), more(List.of()), does(p, "records"));
 			all.add("name_tag", Chest.text("Commands", ChatFormatting.AQUA), more(List.of()), does(p, "commands"));
 			page.line(4, "cyan");
 			page.put(45, back("Back"), () -> open(p));

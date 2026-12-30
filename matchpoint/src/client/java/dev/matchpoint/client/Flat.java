@@ -201,7 +201,11 @@ final class Flat extends Piece {
 		}
 
 		Builder alone() {
-			alone = true;
+			return alone(true);
+		}
+
+		Builder alone(boolean when) {
+			alone = when;
 			return this;
 		}
 

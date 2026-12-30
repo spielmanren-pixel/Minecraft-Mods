@@ -26,7 +26,6 @@ public final class Recap {
 		STORY("How it went", "Who died when, or the score round by round.", "clock", true, true, true),
 		ROUNDS("Round by round", "Every round and who won it.", "filled_map", true, false, true),
 		YOU("Your own round", "Your place and your numbers.", "player_head", false, true, true),
-		MOMENT("Best moment", "The best play of the round.", "spyglass", false, true, true),
 		DUELS("Who killed whom", "The biggest rivals.", "iron_sword", false, true, true),
 		TEAMS("Teams", "The numbers of each team.", "white_banner", false, true, true),
 		NEWS("New records", "Records from this game.", "experience_bottle", false, true, true);
@@ -131,8 +130,8 @@ public final class Recap {
 		}
 	}
 
-	public static final List<Part> ROUND = List.of(Part.BRACKET, Part.PODIUM, Part.TABLE, Part.STORY, Part.YOU, Part.MOMENT, Part.DUELS, Part.TEAMS, Part.NEWS);
-	public static final List<Part> MATCH = List.of(Part.PODIUM, Part.BRACKET, Part.STORY, Part.TABLE, Part.ROUNDS, Part.YOU, Part.DUELS, Part.TEAMS, Part.MOMENT, Part.NEWS);
+	public static final List<Part> ROUND = List.of(Part.BRACKET, Part.PODIUM, Part.TABLE, Part.STORY, Part.YOU, Part.DUELS, Part.TEAMS, Part.NEWS);
+	public static final List<Part> MATCH = List.of(Part.PODIUM, Part.BRACKET, Part.STORY, Part.TABLE, Part.ROUNDS, Part.YOU, Part.DUELS, Part.TEAMS, Part.NEWS);
 	public static final List<Column> COLUMNS = List.of(Column.SCORE, Column.KILLS, Column.DEATHS, Column.ASSISTS, Column.DAMAGE, Column.STREAK);
 
 	/** How one player did. */
@@ -228,8 +227,6 @@ public final class Recap {
 	public List<Played> rounds = new ArrayList<>();
 	/** The tree of a tournament, first stage first. Empty for everything else. */
 	public List<Tie> ties = new ArrayList<>();
-	/** The play of the round: who, and what they did. */
-	public String star = "", moment = "";
 	public List<String> news = new ArrayList<>();
 
 	public Person of(String id) {
@@ -292,7 +289,7 @@ public final class Recap {
 		all.when = of.isEmpty() ? 0 : of.getLast().when;
 		Map<String, Person> people = new LinkedHashMap<>();
 		Map<String, Map<String, Integer>> weapons = new HashMap<>();
-		int number = 0, best = -1;
+		int number = 0;
 		for (Recap r : of) {
 			number++;
 			for (Person p : r.people) {
@@ -343,12 +340,6 @@ public final class Recap {
 			played.map = r.map;
 			played.winner = r.winner;
 			all.rounds.add(played);
-			// The best moment of all is one from the round with the most going on.
-			if (r.moment != null && !r.moment.isEmpty() && r.downs.size() > best) {
-				best = r.downs.size();
-				all.star = r.star;
-				all.moment = r.moment;
-			}
 		}
 		for (Person p : people.values()) {
 			while (p.path.size() < number) p.path.add(p.path.isEmpty() ? 0 : p.path.getLast());
@@ -476,8 +467,6 @@ public final class Recap {
 				int down = i % 3 == 0 ? (won + 2) % 4 : (won + 1 + i % 3) % 4;
 				one.downs.add(new Down(18 + i * (one.seconds - 25) / 9, "00000000-0000-0000-0000-00000000000" + down, i == 4 ? "" : "00000000-0000-0000-0000-00000000000" + (i % 4 == down ? won : i % 4 == 0 ? won : i % 4), "iron_sword", i > 5));
 			}
-			one.star = names[won];
-			one.moment = r % 2 == 0 ? "Double kill" : "From 31 blocks away";
 			rounds.add(one);
 		}
 		return whole ? whole(rounds, "Alex wins the match!", "First to 3 wins", "wins", true) : rounds.getFirst();

@@ -1317,10 +1317,9 @@ public class Menus {
 			case "ready" -> game.markReady(player);
 			case "again" -> game.rematch(player);
 			case "sameitems" -> game.sameItems(player);
-			case "here" -> game.shareSpot(player);
+			case "ping" -> game.pings.point(player);
 			case "team" -> game.nextWish(player);
 			case "join" -> game.askToJoin(player);
-			case "clip" -> game.clip(player);
 			case "next" -> game.watchNext(player);
 			case "best" -> game.watchBest(player);
 			case "auto" -> game.watchAuto(player);
@@ -1344,7 +1343,7 @@ public class Menus {
 		String what = parts.length > 1 ? parts[1] : "";
 		String message = what.isEmpty() ? null : deed(player, java.util.Arrays.copyOfRange(parts, 1, parts.length));
 		switch (what) {
-			case "again", "clip", "next", "free", "best", "auto" -> {
+			case "again", "next", "free", "best", "auto" -> {
 				if (message == null) {
 					close(player);
 					return;
@@ -1359,11 +1358,8 @@ public class Menus {
 				message = game.recaps.open(player, Recaps.ROUND, 0, false);
 				if (message == null) return;
 			}
-			case "records", "commands", "round", "who", "twists", "how" -> {
+			case "commands", "twists", "how" -> {
 				switch (what) {
-					case "records" -> game.tellRecords(player);
-					case "round" -> game.tellRound(player);
-					case "who" -> game.tellWho(player);
 					case "twists" -> game.tellTwists(player);
 					case "how" -> game.tellHow(player);
 					default -> game.help(player);

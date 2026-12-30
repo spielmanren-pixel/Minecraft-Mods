@@ -60,7 +60,6 @@ final class Mystery extends Play {
 		s.hitInfo = false;
 		s.heartbeat = false;
 		s.killFeed = true;
-		s.trophies = false;
 		s.dropLoot = false;
 		s.glowDrops = false;
 		s.lightning = false;

@@ -63,7 +63,6 @@ public class ReplayTest implements FabricClientGameTest {
 		settings.countdown = 1;
 		settings.graceSeconds = 0;
 		settings.lives = 1;
-		settings.highlights = false;
 		settings.chaos = Settings.Chaos.OFF;
 		action(server, "start", settings);
 		waitFor(server, Phase.FIGHT, 2400);
@@ -150,7 +149,7 @@ public class ReplayTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		sees(context, server, "At the start");
 		// Forward and back, close by and far.
-		for (String to : List.of("to:40", "to:140", "back", "to:0", "fight", "forward", "nextko")) {
+		for (String to : List.of("to:40", "to:140", "back", "to:0", "forward", "to:190")) {
 			server.runOnServer(s -> Peek.replay(host(s), to));
 			context.waitTicks(12);
 			sees(context, server, "After " + to);
@@ -158,7 +157,7 @@ public class ReplayTest implements FabricClientGameTest {
 		context.takeScreenshot("replay-middle");
 		// The walk, tick by tick, on a real screen.
 		server.runOnServer(s -> {
-			Peek.replay(host(s), "fight");
+			Peek.replayFight(host(s));
 			Peek.replay(host(s), "pause");
 		});
 		context.waitTicks(30);
@@ -177,9 +176,9 @@ public class ReplayTest implements FabricClientGameTest {
 		check(most < 0.45 && least > -0.01 && path.getLast().x - path.getFirst().x > 2, "Someone who walked still walks, without a jump: " + least + " to " + most + " blocks a tick, " + (path.getLast().x - path.getFirst().x) + " in all");
 		// Slow motion has everything in between.
 		server.runOnServer(s -> {
-			Peek.replay(host(s), "fight");
-			Peek.replay(host(s), "forward5");
-			Peek.replay(host(s), "back5");
+			Peek.replayFight(host(s));
+			Peek.replay(host(s), "forward");
+			Peek.replay(host(s), "back");
 			for (int i = 0; i < 2; i++) Peek.replay(host(s), "slower");
 		});
 		context.waitTicks(20);
@@ -191,7 +190,7 @@ public class ReplayTest implements FabricClientGameTest {
 		until(server, s -> Peek.replayPaused(), 600);
 		server.runOnServer(s -> {
 			check(true, "It stops at the end by itself");
-			Peek.replay(host(s), "normal");
+			for (int i = 0; i < 2; i++) Peek.replay(host(s), "slower");
 			Peek.replay(host(s), "to:60");
 		});
 		context.waitTicks(20);
@@ -199,35 +198,37 @@ public class ReplayTest implements FabricClientGameTest {
 	}
 
 	private static void cameras(ClientGameTestContext context, TestServerContext server) {
-		for (String how : List.of("director", "follow:Friend1", "eyes:Friend1")) {
-			server.runOnServer(s -> {
-				String problem = Peek.look(host(s), how);
-				check(problem == null, "The camera goes to " + how + (problem == null ? "" : ", but: " + problem));
-			});
-			context.waitTicks(12);
-			check(context.computeOnClient(c -> c.getCameraEntity() != c.player), "The screen looks through it");
-			context.takeScreenshot("replay-camera-" + how.replace(':', '-').toLowerCase());
-		}
-		server.runOnServer(s -> check(Peek.look(host(s), "follow:Nobody") != null, "Someone who isn't there can't be followed"));
-		server.runOnServer(s -> host(s).setShiftKeyDown(true));
-		context.waitTicks(1);
-		server.runOnServer(s -> Peek.look(host(s), "free"));
+		server.runOnServer(s -> {
+			String problem = Peek.look(host(s), "Friend1");
+			check(problem == null, "You can look through Friend1's eyes" + (problem == null ? "" : ", but: " + problem));
+		});
+		context.waitTicks(12);
+		check(context.computeOnClient(c -> c.getCameraEntity() != c.player), "The screen shows what Friend1 saw");
+		context.takeScreenshot("replay-eyes");
+		server.runOnServer(s -> {
+			check(Peek.look(host(s), "Nobody") != null, "Someone who isn't there has no eyes to look through");
+			host(s).setShiftKeyDown(true);
+		});
+		context.waitTicks(4);
+		server.runOnServer(s -> host(s).setShiftKeyDown(false));
 		context.waitTicks(6);
-		check(context.computeOnClient(c -> c.getCameraEntity() == c.player), "And back to flying around");
+		check(context.computeOnClient(c -> c.getCameraEntity() == c.player), "Sneaking goes back to flying around");
 		// The controls, with the mod and without.
 		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_K);
 		context.waitTicks(5);
 		context.takeScreenshot("replay-controls");
-		check(shows(context, "Next kill") && shows(context, "Auto camera") && shows(context, "Friend1"), "K opens the controls");
+		check(shows(context, "Fly around") && shows(context, "Slower") && shows(context, "Save") && shows(context, "Friend1") && !shows(context, "Next kill"), "K opens the controls");
 		context.runOnClient(c -> c.gui.setScreen(null));
 		server.runOnServer(s -> {
 			Friend one = new Friend(s, "Friend1");
 			one.look();
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "watch");
 			one.look();
-			check(one.title().equals("Choose your camera") && one.shows("Auto camera") && !one.shows("Pause") && !one.shows("Stop"), "Friends without the mod choose their own camera, and nothing else");
-			one.click("Auto camera");
-			check(Peek.camera("Friend1").equals("DIRECTOR") && Peek.camera("Friend2").equals("FREE"), "Everyone has their own");
+			check(one.title().equals("Whose eyes?") && one.shows("Fly around") && !one.shows("Pause") && !one.shows("Stop"), "Friends without the mod choose whose eyes they look through, and nothing else");
+			one.click("Friend2");
+			check(Peek.eyes("Friend1").equals("Friend2") && Peek.eyes("Friend2").isEmpty(), "Everyone chooses for themselves");
+			one.click("Fly around");
+			check(Peek.eyes("Friend1").isEmpty(), "And can fly around again");
 			Peek.replay(friend(s, "Friend1"), "x");
 			Peek.openReplay(host(s));
 			check(Peek.pictures(host(s)).values().stream().anyMatch(p -> p.startsWith("Pause") || p.startsWith("Play")) && Peek.pictures(host(s)).values().stream().anyMatch(p -> p.matches("(?s).*[0-9] kills?.*")), "The owner has the time line, also without the mod");
@@ -239,8 +240,9 @@ public class ReplayTest implements FabricClientGameTest {
 
 	private static void keep(ClientGameTestContext context, TestServerContext server) {
 		server.runOnServer(s -> {
-			Peek.replay(host(s), "saveround");
-			check(Peek.savedReplays().size() == 1, "The round can be kept");
+			Peek.replay(host(s), "save");
+			Peek.replay(host(s), "save");
+			check(Peek.savedReplays().size() == 1, "The match can be kept, once");
 			Peek.replay(host(s), "stop");
 			check(!Matchpoint.game().replaying(), "The owner can stop it");
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(!p.isSpectator() && p.position().distanceTo(STOOD.get(p.getPlainTextName())) < 1.5, p.getPlainTextName() + " is back where they were");
@@ -265,13 +267,8 @@ public class ReplayTest implements FabricClientGameTest {
 		});
 		context.waitTicks(30);
 		sees(context, server, "From the disk");
-		server.runOnServer(s -> Peek.replay(host(s), "best"));
-		until(server, s -> Peek.replayStarted(), 400);
-		context.waitTicks(90);
-		context.takeScreenshot("replay-best");
-		until(server, s -> !Matchpoint.game().replaying(), 900);
 		server.runOnServer(s -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.gameMode() != GameType.SPECTATOR, p.getPlainTextName() + " is back after the best moment");
+			Peek.replay(host(s), "stop");
 			Peek.replay(host(s), "delete:" + Peek.savedReplays().getFirst());
 			check(Peek.savedReplays().isEmpty(), "A saved replay can be deleted");
 		});

@@ -207,20 +207,14 @@ final class Recaps {
 	}
 
 	/**
-	 * The round is over for good. Everyone's stars are in, and the best moment is known.
+	 * The round is over for good, and everyone's stars are in.
 	 *
 	 * @param champion who won the match with it, or null
-	 * @param later whether something else is shown first
 	 */
-	void finished(String champion, String color, boolean later) {
+	void finished(String champion, String color) {
 		if (fresh == null) return;
 		Recap r = fresh;
 		fresh = null;
-		String[] best = game.replays.bestMoment();
-		if (best != null) {
-			r.star = best[0];
-			r.moment = best[1];
-		}
 		if (game.night != null) for (Person p : r.people) p.total = game.night.stars(UUID.fromString(p.id));
 		r.id = data.next++;
 		data.rounds.add(r);
@@ -241,7 +235,7 @@ final class Recaps {
 		}
 		save();
 		// On a game night everyone goes on right away, so there it's only one click in chat.
-		openIn = later || game.night != null ? 0 : 55;
+		openIn = game.night != null ? 0 : 55;
 	}
 
 	/** The night is over: everything they played, with stars for a score. */
@@ -255,11 +249,6 @@ final class Recaps {
 		opens = MATCH;
 		save();
 		openIn = 160;
-	}
-
-	/** Whatever was shown first is over. */
-	void shown() {
-		if (openIn == 0 && game.night == null && !data.rounds.isEmpty()) openIn = 8;
 	}
 
 	/** One click in chat, for everyone who'd rather look later. */
@@ -426,7 +415,7 @@ final class Recaps {
 		info.ready = latest && info.next > 60 && game.waitsFor(p.getUUID()) && !game.readyForNext(p.getUUID());
 		info.again = latest && game.mayVoteAgain(p);
 		info.now = game.mayControl(p) && info.next > 60;
-		info.watch = game.mayControl(p) && latest && info.next == 0 && game.phase() == Phase.ENDED && !r.moment.isEmpty() && !game.replaying();
+		info.watch = game.mayControl(p) && latest && game.phase() == Phase.ENDED && game.replays.hasLast();
 		info.ids = data.rounds.stream().map(o -> o.id).toList();
 		return info;
 	}
@@ -454,11 +443,6 @@ final class Recaps {
 		List<Part> parts = info.parts;
 		Person me = r.of(info.me);
 		List<Component> about = new ArrayList<>(List.of(gray(r.line), gray((r.label.isEmpty() ? "" : r.label + ", ") + Recap.time(r.seconds) + " long")));
-		if (view.everything && parts.contains(Part.MOMENT) && !r.moment.isEmpty()) {
-			about.add(Component.empty());
-			about.add(value("Best moment", r.star));
-			about.add(Chest.text(r.moment, ChatFormatting.LIGHT_PURPLE));
-		}
 		page.put(4, Chest.shining(Chest.picture(r.icon, Component.literal(r.title).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), about)), (Chest.Click) null);
 		// Everyone, best first.
 		if (!view.everything || parts.contains(Part.TABLE) || parts.contains(Part.PODIUM)) for (int i = 0; i < Math.min(r.people.size(), 18); i++) page.put(9 + i, person(r, r.people.get(i), info), (Chest.Click) null);

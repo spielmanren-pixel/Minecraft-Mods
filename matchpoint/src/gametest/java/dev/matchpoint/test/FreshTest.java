@@ -202,7 +202,7 @@ public class FreshTest implements FabricClientGameTest {
 	}
 
 	private static void typed(ClientGameTestContext context, TestServerContext server) {
-		for (String command : List.of("mp help", "mp help watch", "mp pasue", "mp round", "mp who", "mp stats", "mp stats fri", "mp how", "mp twists", "mp gg", "matchpoint join", "matchpoint putin nobody", "records", "watch", "again", "ready", "t hello", "bet x", "mp zzzzzz")) {
+		for (String command : List.of("mp help", "mp help watch", "mp pasue", "mp stats", "mp stats fri", "mp how", "mp twists", "mp gg", "matchpoint join", "matchpoint putin nobody", "watch", "again", "ready", "t hello", "bet x", "mp zzzzzz")) {
 			type(server, "Friend1", command);
 			type(server, null, command);
 		}
@@ -251,7 +251,7 @@ public class FreshTest implements FabricClientGameTest {
 		server.runOnServer(s -> friend(s, "Friend1").teleportTo(friend(s, "Friend1").getX() + 5, friend(s, "Friend1").getY() + 1, friend(s, "Friend1").getZ()));
 		owner(server, "start", "Friend1", null);
 		server.runOnServer(s -> check(friend(s, "Friend1").position().distanceTo(Peek.spot("Friend1")) < 1, "Back to the start"));
-		for (String what : List.of("twist", "reveal", "loot", "swaptwo", "show", "flip", "dice", "pick", "machine", "surprise", "fireworks")) owner(server, what, null, null);
+		for (String what : List.of("twist", "reveal", "loot", "swaptwo", "flip", "dice", "pick", "machine", "surprise")) owner(server, what, null, null);
 		owner(server, "minute", null, "more");
 		owner(server, "countdown", null, "2");
 		check(server.computeOnServer(s -> Peek.settings().fightMinutes) == 6 && server.computeOnServer(s -> Peek.twists().size()) == 1, "A minute more and a twist in the middle of the fight");

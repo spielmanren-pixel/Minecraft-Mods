@@ -18,7 +18,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** The things around a fight: a second chance, gravestones, numbers, cheering, a new pile in your hand and somebody else's bag. */
+/** The things around a fight: numbers, cheering, a new pile in your hand and somebody else's bag. */
 public class FunTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -30,7 +30,7 @@ public class FunTest implements FabricClientGameTest {
 				for (int i = 1; i <= 4; i++) join(s, "Friend" + i);
 			});
 			context.waitTicks(20);
-			chance(context, server);
+			little(context, server);
 			swapped(context, server);
 			poll(context, server);
 		}
@@ -74,9 +74,8 @@ public class FunTest implements FabricClientGameTest {
 		return settings;
 	}
 
-	private static void chance(ClientGameTestContext context, TestServerContext server) {
+	private static void little(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = settings();
-		settings.secondChance = true;
 		action(server, "start", settings);
 		waitFor(server, Phase.FIGHT, 2400);
 		context.waitTicks(5);
@@ -106,44 +105,6 @@ public class FunTest implements FabricClientGameTest {
 		context.waitTicks(16);
 		server.runOnServer(s -> check(Peek.numbers() == 0, "For a moment"));
 
-		slay(server, "Friend1", "Friend3");
-		respawn(server);
-		context.waitTicks(5);
-		server.runOnServer(s -> {
-			check(Peek.graves() == 1, "A gravestone stands where someone went down");
-			check(Peek.pit().isEmpty() && Matchpoint.game().phase() == Phase.FIGHT, "The first one waits for the next");
-		});
-		context.waitTicks(55);
-		slay(server, "Friend2", "Friend3");
-		respawn(server);
-		until(server, s -> Peek.pit().size() == 2, 100);
-		server.runOnServer(s -> check(Peek.pit().containsAll(List.of("Friend1", "Friend2")) && friend(s, "Friend1").getY() > friend(s, "Friend3").getY() + 20, "Two who are out fight for their way back, high above the rest"));
-		context.runOnClient(c -> {
-		});
-		context.waitTicks(70);
-		server.runOnServer(s -> {
-			ServerPlayer p = friend(s, "Friend2"), o = friend(s, "Friend1");
-			p.teleportTo(p.getX(), p.getY() - 9, p.getZ() + 14);
-		});
-		until(server, s -> Peek.pit().isEmpty(), 60);
-		context.waitTicks(5);
-		server.runOnServer(s -> check(Peek.playing("Friend1") && !Peek.playing("Friend2") && Matchpoint.game().phase() == Phase.FIGHT && friend(s, "Friend1").getY() < friend(s, "Friend3").getY() + 20, "Whoever falls off is out for good, and the other one is back in"));
-		// Whoever comes back is safe for a moment.
-		context.waitTicks(70);
-		slay(server, "Friend1", "Friend3");
-		respawn(server);
-		context.waitTicks(20);
-		server.runOnServer(s -> check(Peek.pit().isEmpty() && !Peek.playing("Friend1"), "One second chance is all there is"));
-		slay(server, "Friend4", "Friend3");
-		respawn(server);
-		server.runOnServer(s -> {
-			ServerPlayer p = host(s);
-			p.setInvulnerableTime(0);
-			p.damageCooldownTime = 0;
-			p.hurtServer(p.level(), p.damageSources().playerAttack(friend(s, "Friend3")), 10_000);
-		});
-		waitFor(server, Phase.ENDED, 400);
-		server.runOnServer(s -> check(Peek.graves() == 0, "The gravestones go when the round is over"));
 		reset(server);
 	}
 

@@ -26,26 +26,19 @@ final class PowersScreen extends Stage {
 	static final String ALL = "all", WORLD = "world";
 	private static final int BAR = 36, GAP = 5;
 
-	/** Groups that belong together, on one page. */
+	/** Powers on one side, pranks on the other. */
 	private enum Tab {
-		POWERS("Powers", "command_block", "Move", "Help and boosts", "Just for fun", "This round", "Everyone but you", "Everyone, you too", "The world"),
-		FIGHT("The fight", "diamond_sword", "During the fight", "Events"),
-		PRANKS("Pranks", "carved_pumpkin", "Random pranks", "Slow burn", "Scares", "Mess with them", "Silly"),
-		STOP("Stop", "barrier", "Stop them from", "Stop all friends from", "Their menu"),
-		SAY("Say and give", "oak_sign", "On the big screen", "Message", "Give them");
+		POWERS("Powers", "command_block"), PRANKS("Pranks", "carved_pumpkin");
 
 		final String label, icon;
-		final List<String> groups;
 
-		Tab(String label, String icon, String... groups) {
+		Tab(String label, String icon) {
 			this.label = label;
 			this.icon = icon;
-			this.groups = List.of(groups);
 		}
 
-		static Tab of(String group) {
-			for (Tab tab : values()) if (tab.groups.contains(group)) return tab;
-			return POWERS;
+		static Tab of(State.PowerGroup group) {
+			return group.powers.stream().anyMatch(p -> p.what.equals("troll") || p.what.equals("sneaky")) ? PRANKS : POWERS;
 		}
 	}
 
@@ -141,26 +134,17 @@ final class PowersScreen extends Stage {
 			groups.add(menu);
 		}
 		int x = x0 + side + 13, room = wide - side - 25, y = y0 + 46;
-		List<Tab> tabs = List.of(Tab.values()).stream().filter(t -> groups.stream().anyMatch(g -> Tab.of(g.name) == t)).toList();
+		List<Tab> tabs = List.of(Tab.values()).stream().filter(t -> groups.stream().anyMatch(g -> Tab.of(g) == t)).toList();
 		if (!tabs.isEmpty() && !tabs.contains(tab)) tab = tabs.getFirst();
 		if (tabs.size() > 1) {
-			// Each as wide as its name needs, and what's left is shared. Without the pictures when it's tight.
-			float words = 0;
-			for (Tab one : tabs) words += Type.STRONG.width(one.label);
-			float free = room - GAP * (tabs.size() - 1) - words;
-			boolean pictures = free >= 27 * tabs.size();
-			float from = x;
-			for (int i = 0; i < tabs.size(); i++) {
-				Tab to = tabs.get(i);
-				float until = from + Type.STRONG.width(to.label) + free / tabs.size();
-				int left = Math.round(from), each = Math.round(until) - left;
-				from = until + GAP;
+			int each = (room - GAP) / 2;
+			for (Tab to : tabs) {
 				Flat chip = put(Flat.builder(Component.literal(to.label), b -> {
 					tab = to;
 					find = "";
 					box.setValue("");
 					fill();
-				}).bounds(left, y, each, 20).icon(pictures ? to.icon : null).build());
+				}).bounds(x + to.ordinal() * (each + GAP), y, each, 20).icon(to.icon).build());
 				chip.chosen = find.isBlank() && to == tab;
 			}
 			y += 26;
@@ -171,7 +155,7 @@ final class PowersScreen extends Stage {
 		boolean any = false;
 		for (State.PowerGroup group : groups) {
 			String words = find.strip().toLowerCase(Locale.ROOT);
-			if (words.isEmpty() && Tab.of(group.name) != tab) continue;
+			if (words.isEmpty() && Tab.of(group) != tab) continue;
 			List<State.Power> powers = words.isEmpty() ? group.powers : group.powers.stream().filter(o -> (o.label + " " + (o.help == null ? "" : o.help) + " " + group.name).toLowerCase(Locale.ROOT).contains(words)).toList();
 			boolean menu = group.name.equals("Their menu");
 			if (powers.isEmpty() && !(menu && words.isEmpty())) continue;
@@ -280,13 +264,10 @@ final class PowersScreen extends Stage {
 		if (power.what.equals("watch")) leave();
 	}
 
-	/** Whatever has no page or no picture of its own yet. */
+	/** Whatever has no picture of its own yet. */
 	static List<String> forgotten(List<State.PowerGroup> groups) {
 		List<String> all = new ArrayList<>();
-		for (State.PowerGroup group : groups) {
-			if (List.of(Tab.values()).stream().noneMatch(t -> t.groups.contains(group.name))) all.add(group.name);
-			for (State.Power power : group.powers) if (Icons.power(power.what, power.text).equals("command_block")) all.add(power.label);
-		}
+		for (State.PowerGroup group : groups) for (State.Power power : group.powers) if (Icons.power(power.what, power.text).equals("command_block")) all.add(power.label);
 		return all;
 	}
 

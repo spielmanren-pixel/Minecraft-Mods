@@ -38,8 +38,8 @@ class Owner {
 	private static final Identifier SIZE = Matchpoint.id("owner_size");
 	private static final Identifier HEARTS = Matchpoint.id("owner_hearts");
 	private static final int LONGEST_MESSAGE = 100;
-	/** Meant for the others when nobody is named, so the owner doesn't freeze or launch themselves. */
-	private static final Set<String> FOR_OTHERS = Set.of("sic", "bring", "freeze", "empty", "limit", "launch", "glow", "size", "lightning", "givehand", "troll", "sneaky", "surprise", "fireworks");
+	/** Meant for the others when nobody is named, so the owner doesn't freeze themselves. */
+	private static final Set<String> FOR_OTHERS = Set.of("sic", "bring", "freeze", "empty", "limit", "glow", "size", "givehand", "troll", "sneaky", "surprise");
 	/** How much bigger or smaller, by size: tiny, normal, giant. */
 	private static final double[] SCALES = {-0.5, 0, 1};
 	/** Effects the owner can turn on for someone until they turn them off. */
@@ -246,7 +246,6 @@ class Owner {
 			case "pick" -> "Picked someone";
 			case "dice" -> "Rolled a die";
 			case "swaptwo" -> "Swapped two players";
-			case "show" -> "Set off fireworks";
 			case "reveal" -> "Showed where everyone is";
 			case "loot" -> "Gave everyone random loot";
 			default -> null;
@@ -315,7 +314,6 @@ class Owner {
 			case "fly" -> who + (turn.fly() ? " can fly" : " can't fly any more");
 			case "limit" -> turn.limit() ? "Stopped " + who + " from " + limit.what : who + " can go back to " + limit.what;
 			case "sic" -> "The bots are after " + who;
-			case "launch" -> "Launched " + who;
 			case "glow" -> who + (turn.glow() ? " glows" : " stopped glowing");
 			case "size" -> who + (text.equals("tiny") ? " is tiny" : text.equals("giant") ? " is a giant" : " is back to normal size");
 			case "empty" -> "Emptied the items of " + who;
@@ -325,13 +323,11 @@ class Owner {
 			case "start" -> "Sent " + who + " back to the start";
 			case "repair" -> "Repaired the items of " + who;
 			case "surprise" -> "Gave " + who + " a surprise";
-			case "fireworks" -> "Fireworks for " + who;
 			case "out" -> "Took " + who + " out of the round";
 			case "in" -> "Put " + who + " in the round";
 			case "boost" -> (turn.boost() ? "Gave " + who + " " : "Took away the ") + BOOST_NAMES.getOrDefault(text, "").toLowerCase() + (turn.boost() ? "" : " of " + who);
 			case "swapme" -> "You swapped places with " + who;
 			case "tell" -> "Sent to " + who;
-			case "lightning" -> "Lightning on " + who;
 			case "troll" -> text.equals("random") ? "A random prank on " + who : Trolls.named(text) == null ? null : Trolls.named(text).name() + ": " + who;
 			case "sneaky" -> Sneaky.named(text) == null ? null : Sneaky.named(text).name() + (turn.sneaky() ? " is on for " : " is off for ") + who;
 			case "givegear", "givehand" -> "Gave " + who + " the items";
@@ -345,7 +341,7 @@ class Owner {
 	}
 
 	/** Powers that do the same thing again, not turn something off again. */
-	private static final Set<String> REPEATABLE = Set.of("bring", "goto", "heal", "launch", "life", "lightning", "troll", "givegear", "givehand", "swapme", "tell", "size", "start", "repair", "surprise", "fireworks", "hearts");
+	private static final Set<String> REPEATABLE = Set.of("bring", "goto", "heal", "life", "troll", "givegear", "givehand", "swapme", "tell", "size", "start", "repair", "surprise", "hearts");
 	/** How the last power went, for the menu that asked for it. Null when there's nothing to say. */
 	private String result;
 
@@ -415,14 +411,6 @@ class Owner {
 				else set.remove(limit);
 				if (set.isEmpty()) limits.remove(player.getUUID());
 				Mark.tell(player, Component.literal(turn.limit() ? "The owner stopped you from " + limit.what : "You can go back to " + limit.what).withStyle(turn.limit() ? ChatFormatting.RED : ChatFormatting.GREEN));
-			}
-			case "launch" -> {
-				if (!player.isAlive() || player.isSpectator()) return false;
-				player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 10, 30, false, false));
-				// Coming down gently, so it's only for fun.
-				player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 120, 0, false, false));
-				player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1, 2);
-				tell(player, "Wheee!");
 			}
 			case "glow" -> {
 				if (turn.glow()) {
@@ -495,7 +483,6 @@ class Owner {
 				Game.hand(player, gift);
 				Game.soundFor(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
 			}
-			case "fireworks" -> game.fireworks(player.level(), player.position(), 3);
 			case "out" -> {
 				if (c == null || !c.in() || game.phase() != Phase.FIGHT) return false;
 				game.takeOut(player);
@@ -540,14 +527,6 @@ class Owner {
 				owner.resetFallDistance();
 				player.resetFallDistance();
 				tell(player, "The owner swapped places with you");
-			}
-			case "lightning" -> {
-				// Only for show: it doesn't hurt or set anything on fire.
-				var bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
-				if (bolt == null) return false;
-				bolt.setVisualOnly(true);
-				bolt.snapTo(player.position());
-				player.level().addFreshEntity(bolt);
 			}
 			case "watch" -> watch(owner, player);
 			case "tell" -> {
@@ -625,9 +604,6 @@ class Owner {
 			case "finish" -> {
 				if (inFight()) game.finishNow();
 			}
-			case "swap" -> {
-				if (inFight()) game.swapNow();
-			}
 			case "swaptwo" -> {
 				if (inFight() && !game.twists.swapTwo()) result = "You need 2 players for that";
 			}
@@ -651,7 +627,6 @@ class Owner {
 					tell(p, "3 random items from the owner");
 				});
 			}
-			case "show" -> showLeft = 200;
 			case "countdown" -> {
 				int from = text.matches("[0-9]{1,2}") ? Math.clamp(Integer.parseInt(text), 1, 60) : 3;
 				countLeft = from * 20 + 1;
@@ -747,9 +722,8 @@ class Owner {
 	}
 
 	private Spin spinning;
-	/** Ticks left of the big countdown and the fireworks show. */
+	/** Ticks left of the big countdown. */
 	private int countLeft;
-	private int showLeft;
 	/** A small random prank on a random friend, every few minutes. */
 	private boolean machine;
 	private int nextPrank;
@@ -790,13 +764,6 @@ class Owner {
 				if (!others.isEmpty()) s.now = others.get(random.nextInt(others.size()));
 				game.title(Component.literal(s.now).withStyle(ChatFormatting.WHITE), Component.empty(), 12);
 				game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.5f);
-			}
-		}
-		if (showLeft > 0 && showLeft-- % 10 == 0) {
-			List<ServerPlayer> here = game.server.getPlayerList().getPlayers();
-			if (!here.isEmpty()) {
-				ServerPlayer p = here.get(random.nextInt(here.size()));
-				game.fireworks(p.level(), p.position().add(random.nextInt(17) - 8, 2, random.nextInt(17) - 8), 1);
 			}
 		}
 		if (machine && now >= nextPrank) {
@@ -957,7 +924,6 @@ class Owner {
 		machine = false;
 		spinning = null;
 		countLeft = 0;
-		showLeft = 0;
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (frozen.remove(p.getUUID())) hold(p, false);
 		trolls.undo(null);
 		sneaky.clear(null);

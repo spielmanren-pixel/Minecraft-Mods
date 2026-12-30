@@ -1,6 +1,5 @@
 {
 	"key.matchpoint.open": "Open Matchpoint",
-	"key.matchpoint.clip": "Matchpoint: clip that",
 	"key.matchpoint.next": "Matchpoint: watch the next player",
 	"key.matchpoint.ready": "Matchpoint: I'm ready",
 	"key.matchpoint.ping": "Matchpoint: mark a spot for my team",
@@ -9,5 +8,5 @@
 	"key.matchpoint.replay_forward": "Replay: forward 5 seconds",
 	"key.matchpoint.replay_slower": "Replay: slower",
 	"key.matchpoint.replay_faster": "Replay: faster",
-	"key.matchpoint.replay_camera": "Replay: next camera"
+	"key.matchpoint.replay_camera": "Replay: next player"
 }

@@ -207,11 +207,6 @@ final class Brain {
 		}
 		if ((now + id.hashCode()) % 3 == 0) notice();
 		if (saves()) return;
-		if (game.pit.has(id)) {
-			ServerPlayer other = game.pit.against(id);
-			if (other != null) fight(other);
-			return;
-		}
 		if (now % 10 == 0) dress();
 		boolean own = game.play != null ? game.play.bot(this) : game.goals.bot(this);
 		if (!own) brawl();
@@ -258,7 +253,7 @@ final class Brain {
 	/** Someone to fight: against it, in the round, and not hidden. */
 	boolean fair(ServerPlayer p) {
 		Contestant o = game.contestants.get(p.getUUID());
-		return o != null && c != null && o != c && c.against(o) && Game.fighting(o, p) && p.level() == me.level() && !game.pit.has(o.id) && (!p.isInvisible() || me.distanceToSqr(p) < 25);
+		return o != null && c != null && o != c && c.against(o) && Game.fighting(o, p) && p.level() == me.level() && (!p.isInvisible() || me.distanceToSqr(p) < 25);
 	}
 
 	// Who it knows about

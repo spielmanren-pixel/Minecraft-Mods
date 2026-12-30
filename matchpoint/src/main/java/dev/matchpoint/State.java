@@ -108,7 +108,6 @@ public class State {
 	}
 
 	/** All-time results in this world, one line per player. */
-	public List<String> records = new ArrayList<>();
 
 	/**
 	 * For friends with the mod: the settings their panel shows, only when they changed since the last message.

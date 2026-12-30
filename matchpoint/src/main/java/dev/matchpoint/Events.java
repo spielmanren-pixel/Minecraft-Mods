@@ -29,10 +29,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/** Things that suddenly happen in a fight. Whoever is out decides what comes next, or chance does, or the owner. */
+/** Things that suddenly happen in a fight, by chance or because the owner wants them to. */
 public final class Events {
-	/** How long the crowd has to choose, and the moment between the announcement and the thing itself. */
-	private static final int VOTING = 240, WARNING = 50;
+	/** The moment between the announcement and the thing itself. */
+	private static final int WARNING = 50;
 
 	/**
 	 * @param gentle also fits places with a drop on every side, and goals that hand out their own things
@@ -165,9 +165,6 @@ public final class Events {
 	private UUID wanted;
 	private int wantedUntil;
 	private int nextAt;
-	private List<Event> ballot = List.of();
-	private final Map<UUID, Integer> votes = new HashMap<>();
-	private int closesAt;
 	private final List<String> recent = new ArrayList<>();
 	private int happened;
 
@@ -187,8 +184,6 @@ public final class Events {
 	void end() {
 		later.clear();
 		meteors.clear();
-		votes.clear();
-		ballot = List.of();
 		weather = null;
 		wanted = null;
 		for (UUID id : List.copyOf(stopped.keySet())) {
@@ -222,16 +217,6 @@ public final class Events {
 		return fits(game.settings.goal) && (event.gentle || game.settings.goal.arena == null && !game.settings.goal.ownGear()) && (!ONLY.containsKey(event.key) || ONLY.get(event.key).test(game));
 	}
 
-	/** Everyone here who isn't fighting. */
-	private List<ServerPlayer> crowd() {
-		return game.server.getPlayerList().getPlayers().stream().filter(p -> watches(p) && !Bots.is(p)).toList();
-	}
-
-	private boolean watches(ServerPlayer p) {
-		Contestant c = game.contestants.get(p.getUUID());
-		return c == null ? p.isSpectator() : c.lives <= 0;
-	}
-
 	/** What can happen now, never one of the last few. */
 	List<Event> possible() {
 		List<Event> all = new ArrayList<>(ALL.stream().filter(e -> !recent.contains(e.key) && can(e)).toList());
@@ -263,110 +248,18 @@ public final class Events {
 			else p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
 		}
 		if (game.settings.chaos == Settings.Chaos.OFF || !fits(game.settings.goal)) return;
-		if (!ballot.isEmpty()) {
-			tickVote();
-			return;
-		}
 		if (game.clock < nextAt || game.inSuddenDeath()) return;
-		boolean crowd = game.settings.chaos == Settings.Chaos.CROWD;
-		// With only bots watching, they decide.
-		boolean robots = crowd && crowd().isEmpty() && game.server.getPlayerList().getPlayers().stream().anyMatch(p -> Bots.is(p) && watches(p));
-		if (crowd && !robots && crowd().isEmpty()) {
-			nextAt = game.clock + 60;
-			return;
-		}
 		List<Event> choices = possible();
 		if (choices.isEmpty()) {
 			nextAt = game.clock + 200;
 			return;
 		}
-		if (!crowd || robots) {
-			launch(choices.getFirst(), "");
-			nextAt = game.clock + game.settings.chaosSeconds * 20;
-			return;
-		}
-		// The map's own surprise is always worth a vote, once.
-		List<Event> three = new ArrayList<>();
-		choices.stream().filter(e -> e.map != null).findFirst().ifPresent(three::add);
-		for (Event e : choices) if (three.size() < 3 && e.map == null) three.add(e);
-		Collections.shuffle(three);
-		ballot = three;
-		votes.clear();
-		closesAt = game.clock + VOTING;
-		for (ServerPlayer p : crowd()) ask(p);
-		game.eachFighter((c, p) -> game.flash(p, Component.literal("The spectators are choosing what happens next...").withStyle(ChatFormatting.LIGHT_PURPLE)));
-		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 0.8f);
-	}
-
-	// The crowd
-
-	private void ask(ServerPlayer p) {
-		MutableComponent text = Component.literal("What happens next? ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD);
-		p.sendSystemMessage(text.append(Component.literal("Click one or type its number").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
-		for (int i = 0; i < ballot.size(); i++) {
-			Event e = ballot.get(i);
-			int number = i + 1;
-			p.sendSystemMessage(Component.literal(" " + number + "  ").withStyle(ChatFormatting.GOLD).append(Component.literal("[" + e.label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp crowd " + number)))).append(Component.literal("  " + e.about).withStyle(ChatFormatting.DARK_GRAY)));
-		}
-		Game.soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.4f);
-	}
-
-	private void tickVote() {
-		if (game.clock % 10 == 0) {
-			int left = Math.max(0, closesAt - game.clock + 19) / 20;
-			for (ServerPlayer p : crowd()) {
-				Integer mine = votes.get(p.getUUID());
-				game.steady(p, Hud.Line.CROWD, mine == null ? Component.literal("Type 1, 2 or 3 to vote. " + left + "s").withStyle(ChatFormatting.LIGHT_PURPLE)
-					: Component.literal("You voted for " + ballot.get(mine).label + ". " + left + "s").withStyle(ChatFormatting.GREEN));
-			}
-		}
-		// No need to wait once everyone has spoken.
-		if (closesAt - game.clock > 40 && votes.size() >= crowd().size() && !votes.isEmpty()) closesAt = game.clock + 40;
-		if (game.clock < closesAt) return;
-		List<Event> asked = ballot;
-		ballot = List.of();
+		launch(choices.getFirst());
 		nextAt = game.clock + game.settings.chaosSeconds * 20;
-		if (votes.isEmpty()) {
-			nextAt = game.clock + game.settings.chaosSeconds * 10;
-			return;
-		}
-		int[] count = new int[asked.size()];
-		votes.values().forEach(i -> count[i]++);
-		int best = 0;
-		for (int i = 0; i < count.length; i++) if (count[i] > count[best] || count[i] == count[best] && game.random().nextBoolean()) best = i;
-		launch(asked.get(best), votes.size() == 1 ? "The spectators chose this" : count[best] + " of " + votes.size() + " spectators chose this");
-	}
-
-	/** Someone's vote, clicked or typed. Gives back what went wrong, or null. */
-	String vote(ServerPlayer p, int number) {
-		if (game.phase() != Phase.FIGHT || ballot.isEmpty()) return "There's no vote right now.";
-		if (!watches(p)) return "Only spectators can vote.";
-		if (number < 1 || number > ballot.size()) return "Pick a number from 1 to " + ballot.size() + ".";
-		votes.put(p.getUUID(), number - 1);
-		game.steady(p, Hud.Line.CROWD, Component.literal("You voted for " + ballot.get(number - 1).label).withStyle(ChatFormatting.GREEN));
-		Game.soundFor(p, SoundEvents.NOTE_BLOCK_PLING.value(), 1.2f);
-		return null;
-	}
-
-	/** A bare number in chat is a vote while there is one, and nobody else has to read it. */
-	boolean typed(ServerPlayer p, String text) {
-		String number = text.strip();
-		if (ballot.isEmpty() || game.phase() != Phase.FIGHT || number.length() != 1 || !Character.isDigit(number.charAt(0)) || !watches(p)) return false;
-		return vote(p, number.charAt(0) - '0') == null;
-	}
-
-	/** What there is to choose from now, for the tests and the You page. */
-	List<Event> ballot() {
-		return ballot;
 	}
 
 	int happened() {
 		return happened;
-	}
-
-	/** Someone came to watch while there's a vote. */
-	void joined(ServerPlayer p) {
-		if (!ballot.isEmpty() && watches(p)) ask(p);
 	}
 
 	/** For /mp event: what the owner can make happen now, a click away. */
@@ -401,19 +294,19 @@ public final class Events {
 		else event = find(text);
 		if (event == null) return text.equalsIgnoreCase("random") ? "Surprises don't work with this goal." : "There's nothing called " + text + ". Type /mp event to see them all.";
 		if (!can(event)) return event.label + " can't happen in this round.";
-		launch(event, "");
+		launch(event);
 		return null;
 	}
 
 	// What
 
 	/** Says what's coming, and a moment later it's there. */
-	void launch(Event event, String who) {
+	private void launch(Event event) {
 		happened++;
 		recent.add(event.key);
 		while (recent.size() > 3) recent.removeFirst();
 		game.title(Component.literal(event.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(event.about).withStyle(ChatFormatting.GRAY), 45);
-		game.broadcast(Component.literal(event.label + "! ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(event.about + (who.isEmpty() ? "" : "  " + who + ".")).withStyle(ChatFormatting.GRAY)));
+		game.broadcast(Component.literal(event.label + "! ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(event.about).withStyle(ChatFormatting.GRAY)));
 		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.5f);
 		later(WARNING, () -> RUNS.get(event.key).accept(this));
 	}

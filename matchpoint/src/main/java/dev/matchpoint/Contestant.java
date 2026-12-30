@@ -53,7 +53,7 @@ final class Contestant {
 	int levelKills;
 	/** How many lucky blocks they've had this round. */
 	int lucky;
-	/** Who took them out last, for a revenge shout-out. */
+	/** Who killed them last. */
 	UUID nemesis;
 	/** Watching until this tick before coming back, or 0. */
 	int backAt;

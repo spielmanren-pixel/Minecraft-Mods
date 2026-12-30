@@ -18,8 +18,8 @@ public class ReplayInfo {
 	public double speed = 1;
 	/** When someone was knocked out. */
 	public List<Integer> marks = new ArrayList<>();
-	/** How this watcher looks at it: FREE, DIRECTOR, FOLLOW or EYES, and whom. */
-	public String camera = "FREE", whom = "";
+	/** Whose eyes this watcher looks through, or empty. */
+	public String whom = "";
 	public List<Who> players = new ArrayList<>();
 
 	public static class Who {

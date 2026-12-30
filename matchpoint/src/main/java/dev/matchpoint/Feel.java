@@ -11,49 +11,18 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.border.WorldBorder;
 
-/** What a fight feels like: the last blow in slow motion, hits in a row, flames on a streak, and red edges when it gets close. */
+/** What a fight feels like: hits in a row, and red edges when it gets close. */
 final class Feel {
 	/** Ticks a second while the last blow plays out, and how many of those ticks. */
-	private static final float SLOW = 5;
-	private static final int SLOW_TICKS = 8;
 	/** Hits this close together count as in a row. */
 	private static final int ROW = 60;
 
 	private final Game game;
 	/** When someone last went down, or the last point was scored. */
-	private int lastBlow = -100;
-	private int slow = -1;
 	private final Set<UUID> red = new HashSet<>();
 
 	Feel(Game game) {
 		this.game = game;
-	}
-
-	// The last blow
-
-	/** Something happened that could end the round. */
-	void blow() {
-		lastBlow = game.server.getTickCount();
-	}
-
-	/** The round is over. When it ended with a blow, everyone gets to enjoy it. */
-	void finish() {
-		var rate = game.server.tickRateManager();
-		if (!game.settings.slowFinish || game.server.getTickCount() - lastBlow > 4 || rate.tickrate() != 20 || rate.isFrozen()) return;
-		rate.setTickRate(SLOW);
-		slow = SLOW_TICKS;
-		game.sound(SoundEvents.PLAYER_ATTACK_CRIT, 0.5f);
-	}
-
-	boolean slowed() {
-		return slow >= 0;
-	}
-
-	/** Back to normal, unless someone set another speed in between. */
-	private void normal() {
-		slow = -1;
-		var rate = game.server.tickRateManager();
-		if (rate.tickrate() < 20) rate.setTickRate(20);
 	}
 
 	// Hits in a row
@@ -74,20 +43,11 @@ final class Feel {
 	// Every tick
 
 	void tick() {
-		if (slow >= 0 && --slow < 0) normal();
 		if (game.phase() != Phase.FIGHT) {
 			if (!red.isEmpty()) calm();
 			return;
 		}
-		if (game.clock % 4 == 0 && game.settings.streakFlames && !game.secret()) game.eachFighter((c, p) -> flames(c, p));
 		if (game.clock % 10 == 0 && game.settings.heartbeat) edges();
-	}
-
-	/** From three kills in a row there's fire at their feet, and it changes the longer it goes on. */
-	private void flames(Contestant c, ServerPlayer p) {
-		if (c.streak < 3 || !p.isAlive() || p.isShiftKeyDown() || p.hasEffect(MobEffects.INVISIBILITY)) return;
-		ParticleOptions what = c.streak >= 8 ? ParticleTypes.END_ROD : c.streak >= 5 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
-		Flair.send(p.level(), what, p.position().add(0, 0.12, 0), Math.min(4, c.streak - 1), 0.22, 0.04, 0.01);
 	}
 
 	/** The edges of the screen turn red at three hearts. The game does that near a border, so it works without the mod. */

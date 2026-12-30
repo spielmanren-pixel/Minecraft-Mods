@@ -19,8 +19,6 @@ class Records {
 		int kills;
 		int deaths;
 		int bestStreak;
-		/** Game nights they won. */
-		int nights;
 		/** How often they took out each other player, by that player's id. */
 		Map<String, Integer> took;
 	}
@@ -61,13 +59,6 @@ class Records {
 		return null;
 	}
 
-	/** This player's own line, or null if they never finished a round here. */
-	String lineOf(String id) {
-		Entry e = data.players.get(id);
-		if (e == null || e.rounds == 0) return null;
-		return "You: " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak;
-	}
-
 	/** Everyone there is, for counting them into the lifetime stats. */
 	Map<String, Entry> all() {
 		return data.players;
@@ -88,27 +79,8 @@ class Records {
 		return new int[] {ab, ba};
 	}
 
-	/** Best first, in words. */
-	List<String> lines() {
-		return data.players.values().stream()
-			.sorted(Comparator.comparingInt((Entry e) -> -e.wins).thenComparingInt(e -> -e.kills).thenComparing(e -> e.name)).limit(8)
-			.map(e -> e.name + ": " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak + (e.nights > 0 ? ", " + count(e.nights, "crown") : "")).toList();
-	}
-
 	private static String count(int n, String what) {
 		return n + " " + what + (n == 1 ? "" : "s");
-	}
-
-	void wonNight(String id, String name) {
-		Entry e = data.players.computeIfAbsent(id, i -> new Entry());
-		e.name = name;
-		e.nights++;
-		save();
-	}
-
-	void clear() {
-		data = new Data();
-		save();
 	}
 
 	void save() {
