@@ -121,6 +121,14 @@ public class RoundTest implements FabricClientGameTest {
 			host.experienceLevel = 7;
 			s.getGameRules().set(GameRules.KEEP_INVENTORY, true, s);
 			join(s, "Friend1").getInventory().setItem(2, new ItemStack(Items.APPLE, 3));
+			// Also what they wear, hold in their other hand, have on the crafting squares, and hold with the mouse.
+			ServerPlayer dressed = friend(s, "Friend1");
+			dressed.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			dressed.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+			dressed.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+			dressed.inventoryMenu.getCraftSlots().setItem(1, new ItemStack(Items.STICK, 2));
+			dressed.inventoryMenu.setCarried(new ItemStack(Items.COAL, 4));
+			dressed.getInventory().setSelectedSlot(5);
 			friend(s, "Friend1").setGameMode(GameType.SURVIVAL);
 			join(s, "Friend2");
 		});
@@ -218,6 +226,8 @@ public class RoundTest implements FabricClientGameTest {
 			if (friend != null) {
 				for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && p.connection.player == p, p.getPlainTextName() + " is alive and in control");
 				check(friend.getInventory().getItem(2).is(Items.APPLE) && friend.gameMode() == GameType.SURVIVAL && friend.getMaxHealth() == 20, "Friends get their things back too");
+				check(friend.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.IRON_HELMET) && friend.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(Items.GOLDEN_BOOTS) && friend.getOffhandItem().is(Items.SHIELD), "Also what they wore and held");
+				check(friend.getInventory().countItem(Items.STICK) == 2 && friend.getInventory().countItem(Items.COAL) == 4 && friend.getInventory().getSelectedSlot() == 5, "And what was on the crafting squares or in the mouse's hand");
 			}
 		});
 	}

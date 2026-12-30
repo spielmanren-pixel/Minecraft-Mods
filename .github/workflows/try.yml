@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [friends, display, round, panel, summary, owner, tour, soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8]
+        tests: [round, soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8]
     defaults:
       run:
         working-directory: matchpoint

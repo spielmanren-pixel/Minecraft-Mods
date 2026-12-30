@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,9 +28,14 @@ final class PlayerBackup {
 	}
 
 	static CompoundTag save(ServerPlayer player) {
+		// What they were holding with the mouse or had on the crafting squares goes in their pockets first.
+		player.closeContainer();
+		player.inventoryMenu.removed(player);
 		try (ProblemReporter.ScopedCollector problems = new ProblemReporter.ScopedCollector(player.problemPath(), Matchpoint.LOGGER)) {
 			TagValueOutput out = TagValueOutput.createWithContext(problems, player.registryAccess());
-			player.getInventory().save(out.list("inventory", ItemStackWithSlot.CODEC));
+			// The game's own way of saving this leaves out what they wear and hold in their other hand.
+			saveContainer(player.getInventory(), out.list("inventory", ItemStackWithSlot.CODEC));
+			out.putInt("selected", player.getInventory().getSelectedSlot());
 			saveContainer(player.getEnderChestInventory(), out.list("ender_chest", ItemStackWithSlot.CODEC));
 			out.store("effects", EFFECTS, List.copyOf(player.getActiveEffects()));
 			player.getFoodData().addAdditionalSaveData(out.child("food"));
@@ -68,7 +74,12 @@ final class PlayerBackup {
 				player.onUpdateAbilities();
 			}
 			if (items) {
-				player.getInventory().load(in.listOrEmpty("inventory", ItemStackWithSlot.CODEC));
+				for (ItemStackWithSlot stack : in.listOrEmpty("inventory", ItemStackWithSlot.CODEC)) {
+					if (stack.isValidInContainer(player.getInventory().getContainerSize())) player.getInventory().setItem(stack.slot(), stack.stack());
+				}
+				int selected = in.getIntOr("selected", 0);
+				player.getInventory().setSelectedSlot(selected);
+				player.connection.send(new ClientboundSetHeldSlotPacket(selected));
 				player.experienceLevel = in.getIntOr("xp_level", 0);
 				player.totalExperience = in.getIntOr("xp_total", 0);
 				player.experienceProgress = in.getFloatOr("xp_progress", 0);
