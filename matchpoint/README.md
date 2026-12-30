@@ -1,12 +1,12 @@
 <img src="art/banner.png" alt="Matchpoint: Gather. Fight. Reset. Repeat." width="640">
 
-# Matchpoint 4.1
+# Matchpoint 5.0
 
-A game night in your own Minecraft world: 27 games, 20 maps, Bed Wars, heroes, tournaments and replays. When it's over, your world and everyone's items go back to exactly how they were.
+A game night in your own Minecraft world: 36 games, 24 maps, bots, Bed Wars, heroes, tournaments and replays. When it's over, your world and everyone's items go back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends can join with plain Minecraft and get the same menus as chests and chat. With the mod it all looks a little nicer.
 
-- [New in 4.1](#new-in-41)
+- [New in 5.0](#new-in-50)
 - [Install](#install)
 - [Your first game](#your-first-game)
 - [Ways to play](#ways-to-play)
@@ -18,14 +18,19 @@ For Minecraft Java 26.4.1 with Fabric. **Only the host needs the mod.** Friends 
 - [For the owner](#for-the-owner)
 - [Commands](#commands)
 
-## New in 4.1
+## New in 5.0
 
-- **All 20 maps are new.** Real houses, trees with branches, ships, a pagoda, a castle with a moat and a giant's bedroom.
-- **All 7 Bed Wars islands are new too**, each with its own forge, trees, sky and giant centerpiece.
-- **The party games got new arenas.** Sumo between pagodas, a night club for Color call, and a whole fair around the Game Night island.
-- **No more invisible maps.** A camera flies around the map while your game loads it, and lands right behind you.
-- **Spectator heads are fully solid.**
-- **Less text.** Only settings that need an explanation have one when you hover over them, and everything is worded shorter.
+- **Bots.** They play every game, from Bed Wars to a boat race. Play alone, or fill up a game that needs more people. In Bed Wars they listen to what you tell your team.
+- **9 new games**: slime soccer, dodgeball, a boat race, laser tag, anvil rain, Simon says, a glass bridge, bridge battle and sky wars.
+- **4 new maps**: a carnival with a roller coaster you can run on, a village in the snow, a haunted manor with a secret way in, and an island made of candy.
+- **Fights feel better.** The last blow plays in slow motion, hits in a row count up, a streak sets you on fire (only for show), and short tunes play when it gets close and when it's over.
+- **7 new heroes, 14 new cards, 13 new twists and 11 new surprises.** Some cards are stronger together. Lucky blocks have something good inside, or something very bad.
+- **A wardrobe** with trails, dances, kill effects, sounds and titles. You unlock them by playing.
+- **Spin for a game**: a wheel picks the next one in front of everyone. Your last six games are one click away too.
+- **Clip that!** Keeps the last few seconds for the best moments.
+- **Bed Wars has its compass**: quick words for your team, and a way to find the last players.
+- **Game Night**: the last game counts double, and some games stay a secret until you've picked them.
+- **A leaderboard for this week**, and a page that puts you next to anyone else.
 
 ## Install
 
@@ -57,6 +62,7 @@ What happens in a game:
 - **One in the chamber**: Your one arrow kills with a single hit. Every kill gives you a new one.
 - **Arms race**: Every kill gives you the next, worse weapon. Get a kill with the last one to win.
 - **Juggernaut**: One player is huge and strong. Kill them to become the juggernaut, and stay it long enough to win.
+- **Sky wars**: Loot your island, then everyone else's.
 - **Assassins**: You have a secret target. Only that kill counts. Then you get a new one.
 
 **Take and hold**
@@ -77,6 +83,9 @@ What happens in a game:
 - **Crumbling floor**: The floor falls away under your feet, so keep running.
 - **Color call**: Get to the right color before the rest of the floor vanishes. It gets faster.
 - **Paint war**: Every block you walk on turns your color. Paint the most to win.
+- **Anvil rain**: Red means an anvil is coming. Get off it.
+- **Simon says**: Only do it when Simon says it.
+- **Glass bridge**: One pane in each row holds. Remember which.
 - **Rising lava**: The lava keeps rising. Climb, build and knock the others in.
 - **Build battle**: Everyone builds the same thing. Then you visit every plot and give stars.
 
@@ -92,22 +101,34 @@ What happens in a game:
 - **Monster siege**: All of you against waves of monsters. Survive them all.
 - **Boss battle**: All of you against one giant boss. It gets angrier as it loses health.
 
+**Sports**
+
+- **Slime soccer**: Kick a giant slime into their goal.
+- **Dodgeball**: One hit and you're out. Catch the ball and they are.
+- **Boat race**: Laps on ice, with item boxes and nasty surprises.
+- **Laser tag**: Lasers bounce off mirrors.
+- **Bridge battle**: Jump into their hole to score.
+
 A match can be one round, several rounds, first to a score, or a **tournament**, where two sides fight while the others watch and bet.
 
 ### Bed Wars
 
-Every line-up from 1v1 to ten players on their own, and from 2v2 to 5v5. Each island has a bed, a forge, a shop and team upgrades. Diamonds and emeralds are further out, beds break near the end, and dragons finish the rest. Pick one of seven looks for the islands, and set the speed, prices, starting gear, bed cover, building height and more. Everyone can put their own favorites on the first page of the shop.
+Every line-up from 1v1 to ten players on their own, and from 2v2 to 5v5. Each island has a bed, a forge, a shop and team upgrades. Diamonds and emeralds are further out, beds break near the end, and dragons finish the rest. Pick one of seven looks for the islands, and set the speed, prices, starting gear, bed cover, building height and more. Everyone can put their own favorites on the first page of the shop. Right-click the compass to say something to your team. Bots on it do what you say. Once every other bed is gone, it finds the last players for 2 emeralds.
 
 ### Game Night
 
-Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. At the end, someone gets the crown. `/mp night 7` starts one with seven games.
+Party games in a row. Everyone meets on an island in the sky, runs to the game they want next, and wins stars. The last game counts double, and at the end someone gets the crown. `/mp night 7` starts one with seven games.
+
+### Bots
+
+Set how many, how good they are, and whether they're all on one team. They gather, build, buy, race and dodge like anyone else, and they leave when the game is over. They don't count for the leaderboards.
 
 ### On top of any game
 
 - **1.8.9 or modern PvP**: click fast and block with your sword, or time every swing. Works in every game, with sliders for damage, knockback and arrows.
-- **47 twists**, as many at once as you like: moon jumps, giants, vampires, red light green light, ghosts, magnets, musical chairs and more.
-- **14 heroes**, each with a power on F and a bigger one that charges while you fight.
-- **Cards between rounds**: pick one of three small powers to keep for the match. Players who are behind get more to choose from.
+- **60 twists**, as many at once as you like: moon jumps, giants, vampires, lucky blocks, hot potato, red light green light, musical chairs and more.
+- **21 heroes**, each with a power on F and a bigger one that charges while you fight.
+- **40 cards**: between rounds you pick one of three small powers to keep for the match. Some pairs do something extra. Players who are behind get more to choose from.
 - **Surprises**: meteor showers, creeper deliveries, chicken rain, whirlwinds and more, by chance or because players who are out voted for one.
 - **Second chance**: your first time out, you duel the next player who's out. The winner gets back in.
 - **Swap items**: you gather them, somebody else gets them.
@@ -122,6 +143,7 @@ Party games in a row. Everyone meets on an island in the sky, runs to the game t
 | <img src="src/main/resources/assets/matchpoint/textures/maps/mushrooms.png" alt="Mushrooms" width="190"><br>**Mushrooms** | <img src="src/main/resources/assets/matchpoint/textures/maps/volcano.png" alt="Volcano Island" width="190"><br>**Volcano Island** | <img src="src/main/resources/assets/matchpoint/textures/maps/cherry_grove.png" alt="Cherry Grove" width="190"><br>**Cherry Grove** | <img src="src/main/resources/assets/matchpoint/textures/maps/desert.png" alt="Desert Battleground" width="190"><br>**Desert Battleground** |
 | <img src="src/main/resources/assets/matchpoint/textures/maps/harbor.png" alt="Pirate Harbor" width="190"><br>**Pirate Harbor** | <img src="src/main/resources/assets/matchpoint/textures/maps/castle.png" alt="Castle Siege" width="190"><br>**Castle Siege** | <img src="src/main/resources/assets/matchpoint/textures/maps/swamp.png" alt="Misty Swamp" width="190"><br>**Misty Swamp** | <img src="src/main/resources/assets/matchpoint/textures/maps/crystal_cavern.png" alt="Crystal Cavern" width="190"><br>**Crystal Cavern** |
 | <img src="src/main/resources/assets/matchpoint/textures/maps/sunken_city.png" alt="Sunken City" width="190"><br>**Sunken City** | <img src="src/main/resources/assets/matchpoint/textures/maps/rooftops.png" alt="Rooftops" width="190"><br>**Rooftops** | <img src="src/main/resources/assets/matchpoint/textures/maps/moon.png" alt="The Moon" width="190"><br>**The Moon** | <img src="src/main/resources/assets/matchpoint/textures/maps/giants_room.png" alt="Giant's Room" width="190"><br>**Giant's Room** |
+| <img src="src/main/resources/assets/matchpoint/textures/maps/carnival.png" alt="The Carnival" width="190"><br>**The Carnival** | <img src="src/main/resources/assets/matchpoint/textures/maps/winter_village.png" alt="Winter Village" width="190"><br>**Winter Village** | <img src="src/main/resources/assets/matchpoint/textures/maps/haunted_manor.png" alt="Haunted Manor" width="190"><br>**Haunted Manor** | <img src="src/main/resources/assets/matchpoint/textures/maps/candy_island.png" alt="Candy Island" width="190"><br>**Candy Island** |
 
 Every map comes in small, medium, large, or any size you set, with its own time of day, light and sounds. Auto picks a size that fits how many you are. You can also fight in your own world, right where you're standing.
 
@@ -173,6 +195,8 @@ A loadout is a full set of items to fight with, so nobody has to gather. Give ev
 - **Bets**: `/bet` shows everyone's chances. Being right about someone unlikely earns the most points. Bets never cost anything.
 - **Summaries** after every round and match: the podium, everyone's numbers, awards and rivalries. You choose what's on them. `/mp summary copy` copies one for the group chat.
 - **Play of the game**: the best moment of the round plays again for everyone. One click saves it.
+- **Clip that!** `/clip` keeps the last few seconds. All clips play at the start of the best moments.
+- **Wardrobe**: `/mp me` > Wardrobe has trails, dances, kill effects and titles that everyone sees.
 - **Cheers and tomatoes**: spectators can cheer for someone, or throw a harmless tomato.
 - **Snowballs between rounds**: everyone is back on the ground, and every swing throws one.
 - **Gravestones** with last words where someone died.
@@ -183,7 +207,7 @@ A loadout is a full set of items to fight with, so nobody has to gather. Give ev
 
 ## Stats and leaderboards
 
-Your stats are kept for good, over all your worlds: wins, kills, streaks, your best game, map and weapon, rivals, badges and a level. Every day brings three **challenges**, the same for everyone.
+Your stats are kept for good, over all your worlds: wins, kills, streaks, your best game, map and weapon, rivals, badges and a level. **You against** anyone shows you side by side. Every day brings three **challenges**, the same for everyone.
 
 There's a **worldwide leaderboard** too, and it works by itself. Every round counts, also those your friends host. It only gets names, player ids and scores. Rounds played offline are sent later.
 
@@ -209,7 +233,7 @@ Only you see this page. The server refuses anyone else who tries, even operators
 
 - **Friends' menu**: let friends change settings, start games or both, and choose whether you have to say yes first.
 - **Every player has a page**: bring them to you, freeze, heal, protect, boost, let fly, shrink, launch, message, watch through their eyes, stop them from building or chatting, add them to the round or remove them.
-- **65 pranks**, 30 of them so slow that they take a while to notice. They're all harmless, and **Undo all my powers** takes back everything.
+- **76 pranks**, 36 of them so slow that they take a while to notice. They're all harmless, and **Undo all my powers** takes back everything.
 - **During a fight**: supply drops, meteor showers, swapping places, sudden death and more, one click each.
 - **The whole world**: slow motion, day and night, weather.
 - **My own gear**: as strong as you like, one click away in every world.
@@ -231,12 +255,15 @@ You can click everything, or type it. `/mp help` lists it all, and Tab fills in 
 | `/cheer`, `/tomato` | For whoever you're watching |
 | `/mapvote` | Vote for a map |
 | `/again` | Vote for a rematch |
+| `/clip` | Keep the last few seconds for the best moments |
 | `/here` | Show your team where you are |
 | `/ping`, or B with the mod | Mark a spot for your team |
 | `/quiet` | Turn Matchpoint's sounds off for you |
 | `/loadout` | Pick your loadout |
 | `/mp wish` | Say what you want to play |
 | `/mp poll` | Let everyone vote on the next game |
+| `/mp spin` | Let luck pick the next game |
+| `/mp news` | What's new |
 | `/mp find <word>` | Search for a map, game, twist or setting |
 | `/mp mode <game>`, `/mp preset <name>`, `/mp savepreset <name>` | Set up a game by typing |
 | `/mp stats <name>`, `/mp top` | Stats and leaderboards |
