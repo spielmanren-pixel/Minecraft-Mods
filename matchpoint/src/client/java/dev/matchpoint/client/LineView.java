@@ -78,16 +78,18 @@ final class LineView {
 		for (Pill pill : pills) all += pill.wide + 22 + 5;
 		float at = x - all / 2, fits = Math.min(1, room / Math.max(1, all));
 		g.pose().pushMatrix();
-		g.pose().translate(x, y);
-		g.pose().scale(fits, fits);
-		g.pose().translate(-x, -y);
+		if (fits < 1) {
+			g.pose().translate(x, y);
+			g.pose().scale(fits, fits);
+			g.pose().translate(-x, -y);
+		}
 		for (Pill pill : pills) {
 			float w = pill.w.to(pill.wide + 22), px = pill.x.to(at + (pill.wide + 22) / 2), t = Motion.since(pill.came, 0.22), size = moment && !Motion.calm ? 1 + 0.10f * (1 - t) * (1 - t) : 1;
 			g.pose().pushMatrix();
-			g.pose().translate(px, y);
+			g.pose().translate(size == 1 ? Draw.snap(px) : px, size == 1 ? Draw.snap(y) : y);
 			g.pose().scale(size, size);
 			Draw.alpha = before * shown;
-			Overlay.glass(g, -w / 2, -8.5f, w, 17, 8);
+			Overlay.glass(g, Draw.snap(-w / 2), Draw.snap(-8.5f), w, 17, 8);
 			Draw.alpha = before * shown * Math.min(1, 0.35f + t);
 			Type.STRONG.at(g, pill.words, -pill.wide / 2, Type.STRONG.caps() / 2, Look.TEXT);
 			g.pose().popMatrix();

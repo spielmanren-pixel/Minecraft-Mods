@@ -220,7 +220,7 @@ final class Display {
 			if (under != null) TITLE.under(under);
 		}
 		seenTime = time;
-		if (TITLE.visible()) Overlay.scaled(g, (wide, high) -> TITLE.draw(g, wide, high));
+		if (TITLE.visible()) Overlay.scaled(g, (wide, high) -> TITLE.draw(g, wide, high, SCORE.visible() ? SCORE.wide() : 0));
 		return true;
 	}
 
@@ -255,7 +255,7 @@ final class Display {
 		if (!FEED.visible()) return true;
 		// The game shows effects up there as well.
 		boolean effects = client().player != null && client().player.getActiveEffects().stream().anyMatch(e -> e.showIcon());
-		Overlay.scaled(g, (wide, high) -> FEED.draw(g, wide, high, effects ? 8 + 27 * client().getWindow().getGuiScale() / (float) Type.scale : 8, SCORE.visible() ? SCORE.top(high) - 6 : high * 0.6f));
+		Overlay.scaled(g, (wide, high) -> FEED.draw(g, wide, high, effects ? 8 + 27 * client().getWindow().getGuiScale() / (float) Type.scale : 8, SCORE.visible() ? SCORE.top(high) - 6 : high * 0.6f, BARS));
 		return true;
 	}
 

@@ -84,6 +84,10 @@ final class ScoreView {
 		return Math.max(8, screen * 0.47f - high.at() / 2);
 	}
 
+	float wide() {
+		return wide.at() + 7;
+	}
+
 	void draw(GuiGraphicsExtractor g, float screenWide, float screenHigh) {
 		float here = shown.to(on ? 1 : 0);
 		if (here < 0.01f) {

@@ -56,12 +56,17 @@ final class BarView {
 		return !all.isEmpty();
 	}
 
+	/** Where the widest one ends, and the last one, so something beside them can keep out of their way. */
+	float right, bottom;
+
 	void forget() {
+		right = bottom = 0;
 		all.clear();
 	}
 
 	void draw(GuiGraphicsExtractor g, float screenWide, float screenHigh) {
 		float y = 7, before = Draw.alpha;
+		right = bottom = 0;
 		List<Object> over = new ArrayList<>();
 		for (Map.Entry<Object, One> e : all.entrySet()) {
 			One one = e.getValue();
@@ -90,7 +95,11 @@ final class BarView {
 				Draw.round(g, lx, ly, Math.max(2, full * lw), 2, 1, tone);
 				if (full < 0.995f) Draw.glow(g, lx + full * lw, ly + 1, 7, 5, Look.fade(tone, 0.55f));
 			}
-			if (!one.gone) y += HIGH + 5;
+			if (!one.gone) {
+				y += HIGH + 5;
+				right = Math.max(right, x + w);
+				bottom = y;
+			}
 		}
 		over.forEach(all::remove);
 		Draw.alpha = before;

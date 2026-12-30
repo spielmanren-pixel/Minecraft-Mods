@@ -59,7 +59,8 @@ final class TitleView {
 		return kind;
 	}
 
-	void draw(GuiGraphicsExtractor g, float wide, float high) {
+	/** @param side how much is taken at the right */
+	void draw(GuiGraphicsExtractor g, float wide, float high, float side) {
 		double now = Motion.now();
 		if (confetti != null) {
 			if (confetti.over()) confetti = null;
@@ -72,15 +73,15 @@ final class TitleView {
 		if (Motion.calm) leaves = 1;
 		float x = wide / 2, y = high * 0.34f;
 		switch (kind) {
-			case Mark.COUNT -> count(g, x, y, t, leaves);
-			case Mark.GO -> go(g, x, y, t, leaves);
-			default -> words(g, x, y, t, leaves, wide);
+			case Mark.COUNT -> count(g, x, y, t, leaves, wide - side * 2);
+			case Mark.GO -> go(g, x, y, t, leaves, wide - side * 2);
+			default -> words(g, x, y, t, leaves, wide - side * 2);
 		}
 		Draw.alpha = before;
 	}
 
 	/** A number in a ring that runs out within its second. */
-	private void count(GuiGraphicsExtractor g, float x, float y, float t, float leaves) {
+	private void count(GuiGraphicsExtractor g, float x, float y, float t, float leaves, float room) {
 		float in = Motion.calm ? 1 : Motion.out(t / 0.2f), whole = Draw.alpha, size = Motion.mix(1.9f, 1, in) * Motion.mix(0.86f, 1, leaves);
 		Draw.alpha = whole * in * leaves;
 		Draw.glow(g, x, y, 74, 74, 0xA0000000);
@@ -89,11 +90,11 @@ final class TitleView {
 		arc(g, x, y, r, 0, 1, 2.5f, 0x30FFFFFF);
 		arc(g, x, y, r, 0, left, 3.5f, tone);
 		scaled(g, big, type, bigWide, x, y, size, tone);
-		sub(g, x, y + 52, t, leaves, whole);
+		sub(g, x, y + 52, t, leaves, whole, room);
 	}
 
 	/** It bursts out, and a wave goes through everything. */
-	private void go(GuiGraphicsExtractor g, float x, float y, float t, float leaves) {
+	private void go(GuiGraphicsExtractor g, float x, float y, float t, float leaves, float room) {
 		float whole = Draw.alpha, size = Motion.calm ? 1 : 0.5f + 0.5f * Motion.back(t / 0.3f);
 		if (!Motion.calm) for (int i = 0; i < 2; i++) {
 			float out = Math.clamp((t - i * 0.09f) / 0.65f, 0, 1);
@@ -106,38 +107,41 @@ final class TitleView {
 		Draw.glow(g, x, y, bigWide * 0.9f + 30, 60, 0x90000000);
 		Draw.glow(g, x, y, bigWide + 40, 70, Look.fade(tone, 0.5f * (1 - Math.min(1, t / 0.5f))));
 		scaled(g, big, type, bigWide, x, y, size * Motion.mix(1.15f, 1, leaves), tone);
-		sub(g, x, y + 42, t, leaves, whole);
+		sub(g, x, y + 42, t, leaves, whole, room);
 	}
 
 	private void words(GuiGraphicsExtractor g, float x, float y, float t, float leaves, float wide) {
 		float whole = Draw.alpha, in = Motion.calm ? 1 : Motion.out(t / 0.24f);
 		boolean won = kind.equals(Mark.WIN), alarm = kind.equals(Mark.ALARM);
 		if (bigWide > 0) {
-			float fits = Math.min(1, (wide - 60) / bigWide), size = (alarm ? Motion.mix(1.5f, 1, in) : won && !Motion.calm ? 0.7f + 0.3f * Motion.back(t / 0.4f) : Motion.mix(1.14f, 1, in)) * fits;
+			// Beside the score there's less room in a small window. Smaller letters look better there than squeezed ones.
+			Type now = bigWide > wide - 24 ? Type.HEAD : type;
+			float big = now == type ? bigWide : now.width(this.big), fits = Math.min(1, Math.max(120, wide - 24) / big), size = (alarm ? Motion.mix(1.5f, 1, in) : won && !Motion.calm ? 0.7f + 0.3f * Motion.back(t / 0.4f) : Motion.mix(1.14f, 1, in)) * fits;
 			float shake = alarm && !Motion.calm ? (float) Math.sin(t * 60) * 4 * Math.max(0, 1 - t / 0.45f) : 0;
 			Draw.alpha = whole * in * leaves;
-			Draw.glow(g, x, y + 4, bigWide * fits * 0.72f + 46, 44, 0xB0000000);
-			if (won || alarm) Draw.glow(g, x, y, bigWide * fits * 0.75f + 40, 40, Look.fade(tone, won ? 0.20f + 0.12f * Motion.wave(1.6) : 0.35f * Math.max(0, 1 - t)));
+			Draw.glow(g, x, y + 4, big * fits * 0.72f + 46, 44, 0xB0000000);
+			if (won || alarm) Draw.glow(g, x, y, big * fits * 0.75f + 40, 40, Look.fade(tone, won ? 0.20f + 0.12f * Motion.wave(1.6) : 0.35f * Math.max(0, 1 - t)));
 			if (won) {
 				// Two lines run outwards from the name.
-				float far = 26 + 54 * Motion.out(Math.clamp((t - 0.12f) / 0.6f, 0, 1)), side = bigWide * fits / 2 + 12;
+				float far = 26 + 54 * Motion.out(Math.clamp((t - 0.12f) / 0.6f, 0, 1)), side = big * fits / 2 + 12;
 				Draw.side(g, x + side, y - 0.5f, far, 1.5f, tone, true);
 				Draw.side(g, x - side - far, y - 0.5f, far, 1.5f, tone, false);
 			}
-			scaled(g, big, type, bigWide, x + shake, y, size, tone);
+			scaled(g, this.big, now, big, x + shake, y, size, tone);
 		}
-		sub(g, x, bigWide > 0 ? y + 27 : y + 14, t, leaves, whole);
+		sub(g, x, bigWide <= 0 ? y + 14 : bigWide > wide - 24 ? y + 21 : y + 27, t, leaves, whole, wide);
 	}
 
-	private void sub(GuiGraphicsExtractor g, float x, float y, float t, float leaves, float whole) {
+	private void sub(GuiGraphicsExtractor g, float x, float y, float t, float leaves, float whole, float room) {
 		if (smallWide <= 0) return;
 		boolean alone = bigWide <= 0;
 		float in = Motion.calm ? 1 : Motion.out(Math.clamp((t - (alone ? 0 : 0.09f)) / 0.24f, 0, 1));
 		Draw.alpha = whole * in * leaves;
-		float w = smallWide + 26, at = y + (1 - in) * 7;
+		Type type = smallWide > Math.max(120, room - 30) ? Type.STRONG : Type.TITLE;
+		float wide = type == Type.TITLE ? smallWide : type.width(small), w = wide + 26, at = y + (1 - in) * 7;
 		if (alone) Overlay.glass(g, x - w / 2, at - 11, w, 22, 9);
-		else Draw.glow(g, x, at, smallWide * 0.62f + 24, 16, 0x9A000000);
-		Type.TITLE.at(g, small, x - smallWide / 2, at + Type.TITLE.caps() / 2, 0xFFE8EDF5);
+		else Draw.glow(g, x, at, wide * 0.62f + 24, 16, 0x9A000000);
+		type.at(g, small, x - wide / 2, at + type.caps() / 2, 0xFFE8EDF5);
 	}
 
 	/** Words around a middle, a bit bigger or smaller. */

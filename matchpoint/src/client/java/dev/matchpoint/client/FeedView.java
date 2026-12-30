@@ -15,6 +15,7 @@ final class FeedView {
 	private static final int MOST = 5;
 
 	private static final class Kill {
+		float wide, shoutWide;
 		String killer, killerId, victim, victimId, shout, note;
 		int killerColor, victimColor, far;
 		ItemStack weapon = ItemStack.EMPTY;
@@ -68,8 +69,10 @@ final class FeedView {
 	}
 
 	/** @param top where the first one begins, @param bottom where something else begins, so there's room for fewer */
-	void draw(GuiGraphicsExtractor g, float wide, float high, float top, float bottom) {
+	void draw(GuiGraphicsExtractor g, float wide, float high, float top, float bottom, BarView bars) {
 		float before = Draw.alpha;
+		// In a small window there's no room beside the bar, so they begin under it.
+		for (Kill kill : kills) if (kill.wide > 0 && wide - 7 - kill.wide - kill.shoutWide < bars.right + 5) top = Math.max(top, bars.bottom + 1);
 		double now = Motion.now();
 		// A small cross around the crosshair says it was you.
 		float since = (float) ((now - hit) / 0.45);
@@ -90,6 +93,7 @@ final class FeedView {
 			float in = Motion.out(Motion.since(kill.came, 0.28)), out = (float) Math.clamp((STAYS - (now - kill.came)) / 0.35, 0, 1);
 			if (Motion.calm) out = 1;
 			Draw.alpha = before * in * out;
+			if (kill.wide == 0) measure(kill);
 			row(g, kill, wide - 7 + (1 - in) * 60, kill.y.to(y));
 			y += (ROW + 3) * out;
 		}
@@ -99,7 +103,7 @@ final class FeedView {
 	private static void row(GuiGraphicsExtractor g, Kill kill, float right, float y) {
 		boolean by = !kill.killer.isEmpty();
 		float killer = by ? Type.STRONG.width(kill.killer) : 0, victim = Type.STRONG.width(kill.victim), note = by ? 0 : Type.BODY.width(note(kill)), far = by && kill.far >= 10 ? Type.SMALL.width(kill.far + "m") + 3 : 0;
-		float middle = y + ROW / 2, w = 7 + (by ? 11 + 3 + killer + 6 + (kill.weapon.isEmpty() ? 9 : 13) + far + 6 : 0) + 11 + 3 + (by ? victim : note) + (kill.out ? 14 : 0) + 8, x = right - w;
+		float middle = y + ROW / 2, w = kill.wide, x = right - w;
 		if (!kill.shout.isEmpty()) {
 			float s = Type.SMALL.width(kill.shout);
 			Type.SMALL.at(g, kill.shout, x - s - 7 + 0.5f, middle + Type.SMALL.caps() / 2 + 0.5f, 0xB0000000);
@@ -129,6 +133,14 @@ final class FeedView {
 		else Type.BODY.at(g, note(kill), at, middle + Type.BODY.caps() / 2, 0xFFC3CDDD);
 		at += by ? victim : note;
 		if (kill.out) Type.BODY.icon(g, Glyph.SKULL, at + 9, middle, Look.BAD);
+	}
+
+	/** How much room it needs, once, when it comes. */
+	private static void measure(Kill kill) {
+		boolean by = !kill.killer.isEmpty();
+		float far = by && kill.far >= 10 ? Type.SMALL.width(kill.far + "m") + 3 : 0;
+		kill.wide = 7 + (by ? 11 + 3 + Type.STRONG.width(kill.killer) + 6 + (kill.weapon.isEmpty() ? 9 : 13) + far + 6 : 0) + 11 + 3 + (by ? Type.STRONG.width(kill.victim) : Type.BODY.width(note(kill))) + (kill.out ? 14 : 0) + 8;
+		kill.shoutWide = kill.shout.isEmpty() ? 0 : Type.SMALL.width(kill.shout) + 9;
 	}
 
 	private static String note(Kill kill) {

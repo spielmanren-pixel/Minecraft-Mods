@@ -5,26 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  api:
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: matchpoint
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: gradle
-      - run: ./gradlew help || ./gradlew help
-      - name: Names of what the game offers
-        run: |
-          JARS=$(find ~/.gradle .gradle -name "minecraft-*.jar" | grep -v sources | sort -u)
-          echo "$JARS"
-          for j in $JARS; do unzip -l "$j" | awk '{print $4}' | grep -E '^net/minecraft/client/gui/|^net/minecraft/client/renderer/state/gui|^net/minecraft/client/renderer/texture|^net/minecraft/client/gui/font|^assets/minecraft/(shaders|font)/' | grep -v '\$[0-9]' ; done | sort -u | sed 's/^/LIST /'
-          CP=$(find ~/.gradle .gradle -name "*.jar" | grep -v sources | paste -sd:)
-          for c in $(cat ../api.txt); do P=-protected; case $c in *!) P=-p; c=${c%!};; esac; echo "CLASS $c"; javap $P -cp "$CP" "$c" 2>&1 | grep -v "^Compiled\|^Warning"; done
   compile:
     runs-on: ubuntu-24.04
     defaults:
@@ -40,3 +20,35 @@ jobs:
       - run: ./gradlew help > /dev/null 2>&1 || true
       - name: Compile
         run: ./gradlew -I ../more.gradle compileJava compileClientJava --continue --console=plain 2>&1 | tail -n 4000
+  play-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [round, match, panel, newmenus, friends, owner, stats, summary, speed, tour, replays, highlight, night, feel, modes, bedwars, bots, fly]
+    defaults:
+      run:
+        working-directory: matchpoint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      # Loom 1.20.2 can crash while downloading several Minecraft jars at once
+      # ("operation has not been started"). Finished jars are kept, so a second
+      # pass has only one left to download and can't hit it.
+      - name: Download Minecraft
+        run: |
+          ./gradlew help || ./gradlew help
+          # The same crash can hit the sounds and textures, which are thousands of files.
+          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
+          exit 1
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - run: xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest
+        timeout-minutes: 15
+        env:
+          MATCHPOINT_TESTS: ${{ matrix.tests }}
+          # The virtual screen has no sRGB support.
+          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
