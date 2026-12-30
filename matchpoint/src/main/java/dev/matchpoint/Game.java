@@ -4172,8 +4172,9 @@ public class Game {
 
 	/** True when using this item was all there is to it. */
 	public boolean onUse(ServerPlayer p, ItemStack held) {
-		Contestant c = playing(p);
-		if (c != null && Lucky.is(held)) {
+		Contestant c = playing(p), me = contestants.get(p.getUUID());
+		// Lucky blocks also come in plain fights, which have no rules of their own.
+		if (Lucky.is(held) && phase == Phase.FIGHT && !paused && me != null && fighting(me, p)) {
 			lucky.open(p, held);
 			return true;
 		}

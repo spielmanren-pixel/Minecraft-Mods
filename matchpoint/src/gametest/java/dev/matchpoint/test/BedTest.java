@@ -263,7 +263,7 @@ public class BedTest implements FabricClientGameTest {
 			ServerPlayer p = friend(s, "Friend1");
 			check(p.getInventory().getItem(8).is(Items.COMPASS), "There's a compass on the last slot: " + p.getInventory().getItem(8));
 			Friend one = new Friend(s, "Friend1").look();
-			check(dev.matchpoint.Matchpoint.game().onUse(p, p.getInventory().getItem(8)) && one.title().equals("Compass"), "A right-click opens it: " + one.title());
+			check(dev.matchpoint.Matchpoint.game().onUse(p, p.getInventory().getItem(8)) && one.look().title().equals("Compass"), "A right-click opens it: " + one.title());
 			check(one.shows("Defend our bed!") && one.shows("Find a team"), "with words for the team and a way to find the others: " + one.says());
 			one.click("Defend our bed!");
 			check(p.containerMenu == p.inventoryMenu, "Saying something closes it");
