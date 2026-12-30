@@ -25,10 +25,13 @@ jobs:
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           P="$J:$C"
-          for c in net.minecraft.client.resources.DefaultPlayerSkin net.minecraft.client.resources.SkinManager net.minecraft.client.multiplayer.PlayerInfo net.minecraft.core.ClientAsset 'net.minecraft.core.ClientAsset$Texture' 'net.minecraft.core.ClientAsset$ResourceTexture' net.minecraft.world.entity.player.PlayerModelType net.minecraft.client.renderer.texture.TextureManager net.minecraft.client.renderer.PlayerSkinRenderCache; do echo "CLASS $c"; javap -p -cp "$P" "$c"; done
-          for x in $(unzip -l $J | grep -o 'net/minecraft/[a-z/0-9]*/DynamicTexture.class\|com/mojang/[a-z/0-9]*/NativeImage.class\|net/minecraft/[a-zA-Z/0-9]*/AbstractTexture.class\|net/minecraft/[a-zA-Z/0-9]*/ReloadableTexture.class'); do echo "FILE $x"; javap -p -cp "$P" $(echo ${x%.class} | tr / .); done
-          javap -p -c -cp "$P" net.minecraft.client.resources.SkinManager | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -120
-          javap -p -c -cp "$P" net.minecraft.client.multiplayer.PlayerInfo | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -60
+          R=net.minecraft.client.renderer.texture
+          for c in $R.TextureProvider $R.TextureHandle $R.TextureResources $R.SkinTextureDownloader '$R.TextureProvider$IntermediaryResources' net.minecraft.server.packs.resources.ReloadableResourceManager net.minecraft.server.packs.resources.Resource net.minecraft.server.packs.resources.ResourceProvider net.minecraft.server.packs.resources.IoSupplier net.minecraft.world.entity.Entity; do echo "CLASS $c"; javap -p -cp "$P" "$c" | grep -v "lambda" | head -90; done
+          javap -p -c -cp "$P" net.minecraft.client.resources.DefaultPlayerSkin | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -40
+          javap -p -c -cp "$P" $R.SkinTextureDownloader | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-240 | head -90
+          javap -p -c -cp "$P" $R.TextureManager | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-240 | head -120
+          javap -p -c -cp "$P" 'net.minecraft.server.level.ChunkMap$TrackedEntity' | grep -E "Method|^  [a-z]" | sed 's/^ *[0-9]*: //' | cut -c1-200 | head -90
+          unzip -l $J | grep "renderer/texture/" | awk '{print $4}'
   play-test:
     runs-on: ubuntu-24.04
     strategy:

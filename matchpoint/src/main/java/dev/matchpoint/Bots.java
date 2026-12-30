@@ -31,7 +31,7 @@ import net.minecraft.world.level.GameType;
  */
 public final class Bots {
 	/** Always in this order, so the same ones come back and people get to know them. */
-	static final List<String> NAMES = List.of("Nugget", "Waffles", "Pickle", "Gizmo", "Noodle", "Turbo", "Muffin", "Rusty", "Pixel", "Zappy", "Tofu", "Widget", "Biscuit", "Sprocket", "Mango", "Bonkers", "Dumpling", "Rocket", "Pancake", "Clanky");
+	static final List<String> NAMES = List.of("Jaxonn04", "lilyrose_", "notmarcus", "TylerBTW", "Kaiden_H", "emmaa22", "SirRowan", "zoeplays", "Drewskii", "NovaLynx", "ethan_k7", "itsMaya", "Colby2012", "frostyy", "Harper_x", "frogwithahat", "BrookeLP", "leo_the3rd", "RyderGG", "avaa_b");
 	public static final int MOST = NAMES.size();
 
 	/** Above 0 while one of them comes or goes, and nobody has to read about it. */
@@ -62,8 +62,19 @@ public final class Bots {
 		return UUID.nameUUIDFromBytes(("matchpoint-bot:" + name).getBytes(StandardCharsets.UTF_8));
 	}
 
+	private static final Map<UUID, Integer> IDS = new HashMap<>();
+
+	static {
+		for (String name : NAMES) IDS.put(idOf(name), IDS.size());
+	}
+
 	static boolean is(UUID id) {
-		return NAMES.stream().anyMatch(n -> idOf(n).equals(id));
+		return IDS.containsKey(id);
+	}
+
+	/** Which of them this is, or -1 for anyone else. */
+	public static int which(UUID id) {
+		return IDS.getOrDefault(id, -1);
 	}
 
 	Collection<Brain> all() {
@@ -92,16 +103,14 @@ public final class Bots {
 	/** Makes sure there are as many as there should be, before a round counts who's playing. */
 	void fill(Settings s) {
 		int want = wanted(s);
-		List<String> came = new ArrayList<>();
 		for (UUID id : List.copyOf(brains.keySet()).reversed()) if (brains.size() > want) leave(brains.get(id));
 		for (String name : NAMES) {
 			if (brains.size() >= want) break;
 			if (brains.containsKey(idOf(name)) || game.server.getPlayerList().getPlayers().stream().anyMatch(p -> p.getPlainTextName().equalsIgnoreCase(name))) continue;
-			if (join(name)) came.add(name);
+			join(name);
 		}
 		int i = 0;
 		for (Brain b : brains.values()) b.level = level(s, i++);
-		if (!came.isEmpty()) game.broadcast(Component.literal(came.size() > 4 ? came.size() + " bots join in" : (came.size() == 1 ? came.getFirst() : String.join(", ", came.subList(0, came.size() - 1)) + " and " + came.getLast()) + (came.size() == 1 ? " joins in" : " join in")).withStyle(ChatFormatting.GRAY));
 	}
 
 	private static int level(Settings s, int i) {

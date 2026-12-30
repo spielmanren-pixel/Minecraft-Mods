@@ -81,20 +81,20 @@ public class BotTest implements FabricClientGameTest {
 		action(server, "start", s);
 		waitFor(server, Phase.FIGHT, 2400);
 		server.runOnServer(x -> {
-			check(x.getPlayerList().getPlayers().size() == 4 && Peek.plays("Nugget") && Peek.plays("Waffles") && Peek.plays("Pickle"), "3 bots came along to play: " + Peek.bots());
-			ServerPlayer bot = friend(x, "Nugget");
+			check(x.getPlayerList().getPlayers().size() == 4 && Peek.plays("Jaxonn04") && Peek.plays("lilyrose_") && Peek.plays("notmarcus"), "3 bots came along to play: " + Peek.bots());
+			ServerPlayer bot = friend(x, "Jaxonn04");
 			check(bot.gameMode.getGameModeForPlayer().isSurvival(), "They play like anyone else: " + bot.gameMode.getGameModeForPlayer());
 			host(x).setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
 			// Someone else of the three falls down from high up.
-			ServerPlayer falls = friend(x, "Waffles");
+			ServerPlayer falls = friend(x, "lilyrose_");
 			falls.getInventory().clearContent();
 			falls.setHealth(20);
 			falls.teleportTo(falls.getX(), falls.getY() + 9, falls.getZ());
 		});
 		int fell = server.computeOnServer(x -> x.getTickCount());
-		until(server, x -> x.getTickCount() > fell + 25 && (friend(x, "Waffles").onGround() || friend(x, "Waffles").isDeadOrDying()), 80);
+		until(server, x -> x.getTickCount() > fell + 25 && (friend(x, "lilyrose_").onGround() || friend(x, "lilyrose_").isDeadOrDying()), 80);
 		server.runOnServer(x -> {
-			ServerPlayer p = friend(x, "Waffles");
+			ServerPlayer p = friend(x, "lilyrose_");
 			check(p.getHealth() < 19 && p.getHealth() > 9, "Falling hurts a bot once: " + p.getHealth());
 		});
 		context.waitTicks(200);
@@ -102,7 +102,7 @@ public class BotTest implements FabricClientGameTest {
 			Matchpoint.LOGGER.info("BOTS basics: {}", Peek.bots());
 			double[] work = Peek.botWork();
 			check(work[0] > 20, "They walk: " + work[0]);
-			ServerPlayer p = friend(x, "Pickle");
+			ServerPlayer p = friend(x, "notmarcus");
 			Vec3 before = p.position();
 			p.setHealth(20);
 			p.setInvulnerableTime(0);
@@ -111,22 +111,22 @@ public class BotTest implements FabricClientGameTest {
 			check(p.getDeltaMovement().horizontalDistance() > 0.1, "A hit pushes a bot: " + p.getDeltaMovement() + " from " + before);
 		});
 		context.takeScreenshot("bots");
-		kill(server, "Nugget", false);
-		until(server, x -> !friend(x, "Nugget").isDeadOrDying() && friend(x, "Nugget").isAlive(), 100);
-		server.runOnServer(x -> check(Peek.isBot(friend(x, "Nugget")), "A bot that died comes back as one"));
+		kill(server, "Jaxonn04", false);
+		until(server, x -> !friend(x, "Jaxonn04").isDeadOrDying() && friend(x, "Jaxonn04").isAlive(), 100);
+		server.runOnServer(x -> check(Peek.isBot(friend(x, "Jaxonn04")), "A bot that died comes back as one"));
 		until(server, x -> Peek.botWork()[1] > 0, 1200);
 		server.runOnServer(x -> check(Peek.botTrouble().isEmpty(), "Nothing went wrong in their heads: " + Peek.botTrouble()));
 		action(server, "stop", null);
 		reset(server);
 		until(server, x -> x.getPlayerList().getPlayers().size() == 1, 100);
-		server.runOnServer(x -> check(!java.nio.file.Files.exists(x.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(java.util.UUID.nameUUIDFromBytes("matchpoint-bot:Nugget".getBytes()) + ".dat")), "They leave no files behind"));
+		server.runOnServer(x -> check(!java.nio.file.Files.exists(x.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(java.util.UUID.nameUUIDFromBytes("matchpoint-bot:Jaxonn04".getBytes()) + ".dat")), "They leave no files behind"));
 
 		// All alone, and walled in with nothing to break it with.
 		s.bots = 1;
 		action(server, "start", s);
 		waitFor(server, Phase.FIGHT, 2400);
 		BlockPos cell = server.computeOnServer(x -> {
-			ServerPlayer p = friend(x, "Nugget");
+			ServerPlayer p = friend(x, "Jaxonn04");
 			p.getInventory().clearContent();
 			BlockPos at = p.blockPosition();
 			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == 2) p.level().setBlock(at.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState(), 3);
@@ -136,7 +136,7 @@ public class BotTest implements FabricClientGameTest {
 			return at;
 		});
 		context.waitTicks(500);
-		server.runOnServer(x -> check(!friend(x, "Nugget").blockPosition().closerThan(cell, 2), "A bot that's really stuck gets out: " + friend(x, "Nugget").blockPosition() + ", " + cell + ", " + Peek.bots()));
+		server.runOnServer(x -> check(!friend(x, "Jaxonn04").blockPosition().closerThan(cell, 2), "A bot that's really stuck gets out: " + friend(x, "Jaxonn04").blockPosition() + ", " + cell + ", " + Peek.bots()));
 		action(server, "stop", null);
 		reset(server);
 	}

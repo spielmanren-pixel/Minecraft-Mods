@@ -273,7 +273,7 @@ final class Brain {
 			}
 			double far = me.distanceTo(p);
 			boolean hurt = c.hurtBy.containsKey(o.id) && game.clock - c.hurtBy.get(o.id) < 40;
-			boolean told = hurt || bots.hunted(o.id) || p.isCurrentlyGlowing() || far < (p.isShiftKeyDown() ? 2.5 : p.isSprinting() || p.swinging ? 15 : 9);
+			boolean told = hurt || bots.hunted(o.id) || p.isCurrentlyGlowing() || far < (p.isShiftKeyDown() ? 2.5 : p.isSprinting() || p.hurtTime > 0 || p.getAttackStrengthScale(0) < 0.9f ? 15 : 9);
 			if (!told && (far > 72 || !faces(p) || !me.hasLineOfSight(p))) continue;
 			Known before = known.get(o.id);
 			boolean fresh = before == null || now - before.last > 100;
