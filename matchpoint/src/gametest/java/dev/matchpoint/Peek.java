@@ -865,10 +865,6 @@ public final class Peek {
 
 	// The sports
 
-	private static <P> P play(Class<P> kind) {
-		return kind.cast(Matchpoint.game().play);
-	}
-
 	/** Which side someone is on: -1 or 1. */
 	public static int side(String name) {
 		return Arcade.side(of(name));
@@ -876,10 +872,6 @@ public final class Peek {
 
 	public static int goals(String name) {
 		return of(name).goals;
-	}
-
-	public static int lives(String name) {
-		return of(name).lives;
 	}
 
 	public static int combo(String name) {
