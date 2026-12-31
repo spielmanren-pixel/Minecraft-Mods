@@ -90,6 +90,8 @@ public class CupTest implements FabricClientGameTest {
 			if (fights == 1) {
 				context.waitTicks(60);
 				check(server.computeOnServer(s -> Peek.upNext().size()) == 2, "The next two are known right away");
+				click(context, "Details");
+				context.waitTicks(5);
 				check(shows(context, "Tournament tree"), "The summary shows the tree");
 				context.getInput().setCursorPos(5, 200);
 				context.waitTicks(20);
@@ -116,7 +118,10 @@ public class CupTest implements FabricClientGameTest {
 		check(fights == 5, "Five players make five fights");
 		String winner = last;
 		context.waitTicks(70);
-		check(shows(context, "Tournament tree") && shows(context, "Every round"), "After the final all of it is summed up");
+		check(shows(context, "Tournament tree"), "After the final it opens with the tree");
+		click(context, "Details");
+		context.waitTicks(5);
+		check(shows(context, "Tournament tree") && shows(context, "Every round"), "And all of it is summed up a click further");
 		context.getInput().setCursorPos(5, 200);
 		context.waitTicks(30);
 		context.takeScreenshot("tournament-final");

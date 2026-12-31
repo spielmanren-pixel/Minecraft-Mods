@@ -94,7 +94,7 @@ public final class Trolls {
 		final UUID who;
 		/** Which prank, so the same one isn't started twice at once. */
 		String key;
-		final int until;
+		int until;
 		final Runnable each;
 		final Runnable after;
 
@@ -143,6 +143,11 @@ public final class Trolls {
 		Timed t = new Timed(player.getUUID(), ticks + ticksFromNow, each, after);
 		t.key = playing;
 		timed.add(t);
+	}
+
+	/** It's over earlier than planned, so it can be played again. */
+	private void over(UUID who, String key) {
+		for (Timed t : timed) if (t.who.equals(who) && key.equals(t.key)) t.until = ticks;
 	}
 
 	/** The prank that's being started right now. */
@@ -323,6 +328,7 @@ public final class Trolls {
 						return;
 					}
 					caught[0] = true;
+					over(id, "twin");
 					hear(p, "entity.ghast.scream", 0.8f, 0.7f, twin.position());
 					p.connection.send(new net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket(p));
 					game.titleFor(p, Component.empty(), Component.literal("Boo!").withStyle(net.minecraft.ChatFormatting.DARK_RED), 20);
