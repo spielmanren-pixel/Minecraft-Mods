@@ -38,14 +38,14 @@ public class BotTest implements FabricClientGameTest {
 		PARTS.put("botrain", List.of(Goal.ANVILS));
 	}
 
-	private static final List<ArenaMap> MAPS = List.of(ArenaMap.COLOSSEUM, ArenaMap.JUNGLE, ArenaMap.CASTLE, ArenaMap.ROOFTOPS, ArenaMap.CANYON, ArenaMap.TOWN, ArenaMap.VOLCANO, ArenaMap.HARBOR);
+	private static final List<ArenaMap> MAPS = List.of(ArenaMap.COLOSSEUM, ArenaMap.JUNGLE, ArenaMap.CASTLE, ArenaMap.ROOFTOPS, ArenaMap.CANYON, ArenaMap.TOWN, ArenaMap.VOLCANO, ArenaMap.HAUNTED_MANOR);
 
-	/** Every built map, four at a time: they find each other, and one of them is the last. */
+	/** Every built map, a few at a time: they find each other, and one of them is the last. */
 	private static final Map<String, List<ArenaMap>> TOUR = new java.util.TreeMap<>(Map.of(
-		"botmaps1", List.of(ArenaMap.COLOSSEUM, ArenaMap.MAZE, ArenaMap.DESERT, ArenaMap.FROZEN_LAKE),
-		"botmaps2", List.of(ArenaMap.CHERRY_GROVE, ArenaMap.JUNGLE, ArenaMap.VOLCANO, ArenaMap.CANYON),
-		"botmaps3", List.of(ArenaMap.TOWN, ArenaMap.CASTLE, ArenaMap.HARBOR, ArenaMap.ROOFTOPS),
-		"botmaps4", List.of(ArenaMap.SKY_ISLANDS, ArenaMap.GIANTS_ROOM, ArenaMap.WINTER_VILLAGE, ArenaMap.HAUNTED_MANOR)));
+		"botmaps1", List.of(ArenaMap.COLOSSEUM, ArenaMap.JUNGLE, ArenaMap.CANYON),
+		"botmaps2", List.of(ArenaMap.TOWN, ArenaMap.VOLCANO, ArenaMap.CASTLE),
+		"botmaps3", List.of(ArenaMap.ROOFTOPS, ArenaMap.HAUNTED_MANOR),
+		"botmaps4", List.of(ArenaMap.SKY_ISLANDS, ArenaMap.GIANTS_ROOM)));
 
 	@Override
 	public void runTest(ClientGameTestContext context) {

@@ -342,11 +342,11 @@ public class BedTest implements FabricClientGameTest {
 			Peek.bedOpen(p);
 			p.hurtServer(p.level(), p.damageSources().playerAttack(by), 3);
 			check(p.getHealth() < p.getMaxHealth(), "The fourth one does");
-			// Wool in a row
+			// Wool in a row, higher than anything on any of the islands
 			List<BlockPos> row = new java.util.ArrayList<>();
-			for (int i = 0; i < 6; i++) row.add(bed.above(9).east(i));
+			for (int i = 0; i < 6; i++) row.add(bed.above(28).east(i));
 			for (BlockPos pos : row) p.level().setBlockAndUpdate(pos, wool(p));
-			go(p, bed.above(10));
+			go(p, bed.above(29));
 			use(p, "bridge_zapper");
 			check(row.stream().allMatch(pos -> p.level().getBlockState(pos).isAir()), "All of the wool goes at once");
 			// Anything a player placed

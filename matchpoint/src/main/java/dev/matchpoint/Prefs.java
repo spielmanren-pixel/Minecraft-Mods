@@ -17,7 +17,7 @@ public final class Prefs {
 	/** Something to set, with its choices. The first one is what everyone starts with. */
 	public enum Pref {
 		SOUNDS("Sounds", "Sounds from Matchpoint, like the countdown.", "On", "Quiet", "Off"),
-		HITS("Hit info", "Your damage and their hearts after a hit.", "On", "Off"),
+		HITS("Hit info", "Your damage and their hearts after a hit.", "Off", "On"),
 		NUMBERS("Damage numbers", "A number floats up when you hit someone.", "On", "Off"),
 		REFILL("Refill my hand", "Refills your hand from your bag.", "On", "Off"),
 		SUMMARY("Summary after a round", "Opens the scores by itself.", "On", "Off"),

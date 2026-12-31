@@ -10,11 +10,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -34,6 +32,7 @@ final class KillCam {
 		final int hit;
 		final Vec3 place;
 		Cast cast;
+		Eyes eyes;
 		ServerLevel level;
 		double cursor;
 		int heard, ticks;
@@ -153,21 +152,18 @@ final class KillCam {
 		cam.level.getChunkSource().move(p);
 		cam.cast.jump(cam.cursor);
 		cam.heard = cam.rec.heardAt((int) cam.cursor + 1);
-		LivingEntity eyes = cam.cast.doll(cam.by);
-		if (eyes != null) p.connection.send(new ClientboundSetCameraPacket(eyes));
+		cam.cast.hide(p, cam.by);
+		cam.eyes = new Eyes(cam.level, cam.by);
 		follow(cam, p);
 	}
 
-	/** The part of the world around the camera has to come along. */
 	private void follow(Cam cam, ServerPlayer p) {
-		LivingEntity eyes = cam.cast.doll(cam.by);
-		if (eyes == null || !cam.cast.on(cam.by)) return;
-		p.absSnapTo(eyes.getX(), eyes.getY() + 1.62, eyes.getZ(), eyes.getYHeadRot(), eyes.getXRot());
-		cam.level.getChunkSource().move(p);
+		Cast.View view = cam.cast.view(cam.by, cam.cursor);
+		if (view != null) cam.eyes.at(p, view);
 	}
 
 	private void tell(Cam cam, ServerPlayer p) {
-		game.steady(p, Hud.Line.WATCHING, Component.literal(cam.name).withStyle(ChatFormatting.RED).append(Component.literal("   Sneak to skip").withStyle(ChatFormatting.GRAY)));
+		game.steady(p, Hud.Line.KILL_CAM, Component.literal(cam.name).withStyle(ChatFormatting.RED).append(Component.literal("   Sneak to skip").withStyle(ChatFormatting.GRAY)));
 	}
 
 	/** Back to how things are now. */
@@ -179,7 +175,7 @@ final class KillCam {
 		cam.rolling = false;
 		if (rolled) {
 			p.level().getChunkSource().move(p);
-			p.connection.send(new ClientboundSetCameraPacket(p.getCamera()));
+			cam.eyes.close(p);
 		}
 		cam.cast.dismiss(p);
 		if (!rolled) return;

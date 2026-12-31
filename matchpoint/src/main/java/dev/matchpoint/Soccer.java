@@ -101,10 +101,6 @@ final class Soccer extends Arcade {
 			shout(Component.literal("New ball!").withStyle(ChatFormatting.YELLOW));
 			serve(20);
 		}
-		if (every(20)) game.eachFighter((c, p) -> {
-			int mine = game.held.getOrDefault((Object) c.side(), 0), theirs = game.held.entrySet().stream().filter(e -> !e.getKey().equals(c.side())).mapToInt(Map.Entry::getValue).max().orElse(0);
-			game.steady(p, Component.literal("You " + mine + " : " + theirs + " them").withStyle(mine > theirs ? ChatFormatting.GREEN : mine < theirs ? ChatFormatting.RED : ChatFormatting.WHITE, ChatFormatting.BOLD));
-		});
 	}
 
 	/** Whoever walks into it takes it along, a little faster than they are. */

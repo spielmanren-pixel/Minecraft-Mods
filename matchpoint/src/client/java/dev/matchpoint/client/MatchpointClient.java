@@ -125,6 +125,7 @@ public class MatchpointClient implements ClientModInitializer {
 		ReplayHud.tick(client);
 		tickPit(client);
 		tickDrawn(client);
+		calmHand(client);
 		Sure.tick();
 		SummaryScreen.tickWaiting();
 		// What they choose is known right away, so the map can go up while they're still looking at the menu.
@@ -148,11 +149,26 @@ public class MatchpointClient implements ClientModInitializer {
 		}
 	}
 
+	/**
+	 * The hand follows the head a little late, and the game only looks after that while someone looks through their own
+	 * eyes. Whoever looked through a camera had a hand that hung between two places and shook.
+	 */
+	private static void calmHand(Minecraft client) {
+		if (client.player == null || client.getCameraEntity() == client.player) return;
+		client.player.xBobO = client.player.xBob = client.player.getXRot();
+		client.player.yBobO = client.player.yBob = client.player.getYRot();
+	}
+
 	private static int stillDrawn;
 
-	/** While a camera flies around the map, the server hears once everything in view is drawn, so nobody lands in nothing. */
+	/** Whether a game is on, or how one was. Then the mod looks after what's drawn. */
+	static boolean on() {
+		return state.phase != dev.matchpoint.Phase.IDLE || ReplayHud.info != null;
+	}
+
+	/** While a camera flies around the map, or before a replay begins, the server hears once everything in view is drawn, so nobody lands in nothing. */
 	private static void tickDrawn(Minecraft client) {
-		boolean flying = state.phase == dev.matchpoint.Phase.COUNTDOWN && client.level != null && client.player != null && client.getCameraEntity() != client.player;
+		boolean flying = client.level != null && client.player != null && (state.phase == dev.matchpoint.Phase.COUNTDOWN && client.getCameraEntity() != client.player || ReplayHud.info != null && ReplayHud.info.waits);
 		stillDrawn = flying && WorldDrawing.done(client) ? stillDrawn + 1 : 0;
 		if (stillDrawn >= 4 && stillDrawn % 4 == 0 && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("drawn", "");
 	}

@@ -65,14 +65,4 @@ final class OneShot extends Play {
 		game.score(killer, 1);
 	}
 
-	@Override
-	void tick() {
-		if (!every(40)) return;
-		int top = game.held.values().stream().mapToInt(i -> i).max().orElse(0);
-		game.eachFighter((c, p) -> {
-			int mine = game.held.getOrDefault(c.side(), 0), arrows = count(p, s -> s.is(Items.ARROW));
-			game.steady(p, Component.literal(arrows + (arrows == 1 ? " arrow" : " arrows")).withStyle(arrows > 0 ? ChatFormatting.GOLD : ChatFormatting.RED)
-				.append(Component.literal(", " + mine + " of " + settings().shotTarget + (mine >= top && mine > 0 ? ", you lead" : "")).withStyle(ChatFormatting.GRAY)));
-		});
-	}
 }

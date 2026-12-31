@@ -67,11 +67,15 @@ public class Matchpoint implements ModInitializer {
 			if (game != null) Guard.run("the panel asked for " + message.action(), () -> game.onAction(context.player(), message.action(), message.data()));
 		});
 
-		ServerLifecycleEvents.SERVER_STARTING.register(server -> game = new Game(server));
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+			game = new Game(server);
+			Blueprints.lobby();
+		});
 		// Nobody should stay stuck in spectator mode because the server stopped during a replay.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (game != null) Guard.run("closing the world", () -> {
 				game.replays.stop();
+				game.replays.settle();
 				game.closing();
 			});
 		});
@@ -96,7 +100,7 @@ public class Matchpoint implements ModInitializer {
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> JOURNAL.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(JOURNAL::onChunkUnload);
 		ServerEntityEvents.ALLOW_LOAD.register((entity, level, reason, fromDisk) -> {
-			if (!fromDisk && game != null && !JOURNAL.isRestoring() && !Guard.ask("something new in the world", true, () -> (!(entity instanceof net.minecraft.world.entity.item.ItemEntity item) || game.mayDrop(item.getItem())) && (JOURNAL.isKnownOriginal(entity.getUUID()) || game.mayMobJoin(entity)))) return false;
+			if (!fromDisk && game != null && !JOURNAL.isRestoring() && !Guard.ask("something new in the world", true, () -> (!(entity instanceof net.minecraft.world.entity.item.ItemEntity item) || game.mayDrop(item.getItem())) && (JOURNAL.isKnownOriginal(entity.getUUID()) || game.mayMobJoin(entity, reason)))) return false;
 			return JOURNAL.onEntityJoining(entity, level, reason, fromDisk);
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> JOURNAL.onEntityLoaded(entity));
@@ -136,6 +140,7 @@ public class Matchpoint implements ModInitializer {
 		});
 
 		UseItemCallback.EVENT.register((player, level, hand) -> {
+			if (goesOn(player, hand)) return InteractionResult.SUCCESS;
 			// Buckets pour without clicking a block's side, so they come here too.
 			InteractionResult build = player.getItemInHand(hand).getItem() instanceof BucketItem ? refuse(player, Limit.BUILD) : InteractionResult.PASS;
 			if (build == InteractionResult.PASS) build = refuse(player, Limit.ITEMS);
@@ -143,6 +148,7 @@ public class Matchpoint implements ModInitializer {
 			return game != null && player instanceof ServerPlayer p && Guard.ask("using something", false, () -> game.onUse(p, player.getItemInHand(hand))) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (goesOn(player, hand)) return InteractionResult.SUCCESS;
 			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && Guard.ask("a click", false, () -> game.onClick(p, hit.getBlockPos()))) return InteractionResult.SUCCESS;
 			Boolean says = game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS ? Guard.ask("using something on a block", (Boolean) null, () -> game.onUseOn(p, hand, hit)) : null;
 			if (says != null) return says ? InteractionResult.SUCCESS : InteractionResult.FAIL;
@@ -155,6 +161,7 @@ public class Matchpoint implements ModInitializer {
 		});
 		// Chest minecarts and boats with chests are containers too.
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (goesOn(player, hand)) return InteractionResult.SUCCESS;
 			InteractionResult result = refuse(player, entity instanceof Container && !player.isShiftKeyDown() ? Limit.OPEN : null);
 			return result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p && Guard.ask("clicking someone", false, () -> game.onMeet(p, entity)) ? InteractionResult.SUCCESS : result;
 		});
@@ -186,7 +193,7 @@ public class Matchpoint implements ModInitializer {
 
 	/** Someone who's looking at how they went down doesn't see who's there now. */
 	public static boolean hidden(net.minecraft.world.entity.Entity what, ServerPlayer from) {
-		return game != null && game.killCam.hides(what, from);
+		return game != null && (game.killCam.hides(what, from) || game.replays.hides(what, from));
 	}
 
 	/** Whether someone is watching a game, and so hidden from everyone. */
@@ -197,6 +204,11 @@ public class Matchpoint implements ModInitializer {
 	/** Someone clicked something in the menu for friends. */
 	public static void onMenuClick(ServerPlayer player, Identifier id, net.minecraft.nbt.Tag data) {
 		if (game != null && id.equals(Menus.CLICK)) Guard.run("a click in the menu", () -> game.menus.onClick(player, data));
+	}
+
+	/** The owner's item for going on to the next test works anywhere, also when nothing else does. */
+	private static boolean goesOn(Player player, net.minecraft.world.InteractionHand hand) {
+		return game != null && player instanceof ServerPlayer p && Walkthrough.is(player.getItemInHand(hand)) && Guard.ask("going on to the next test", true, () -> game.goesOn(p));
 	}
 
 	/** Frozen players and the countdown stop everything. The owner can also stop someone from one thing. */

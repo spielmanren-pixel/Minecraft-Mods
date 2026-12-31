@@ -19,7 +19,7 @@ final class WatchBar {
 	private static final int CELL = 22, FACES = 7;
 	private static final float[] SPEEDS = {0.05f, 0.1f, 0.2f};
 	private static final Motion.Glide HERE = new Motion.Glide(0.16, 0);
-	private static ItemStack fast, menu;
+	private static ItemStack fast, menu, next;
 	private static List<PlayerInfo> all = List.of();
 	/** More of them than there are keys come in pages. */
 	private static int page;
@@ -33,7 +33,16 @@ final class WatchBar {
 
 	static boolean on() {
 		Player me = client().player;
-		return me != null && me.isSpectator() && MatchpointClient.state.phase == Phase.FIGHT && ReplayHud.info == null && client().getCameraEntity() instanceof Player && client().getConnection() != null;
+		return me != null && me.isSpectator() && (MatchpointClient.state.phase == Phase.FIGHT || tests() && MatchpointClient.state.phase == Phase.ENDED) && ReplayHud.info == null && client().getCameraEntity() instanceof Player && client().getConnection() != null;
+	}
+
+	/** The owner goes through every test, so there's a key that leads on where the last face would be. */
+	private static boolean tests() {
+		return MatchpointClient.state.walk != null;
+	}
+
+	private static int faces() {
+		return tests() ? FACES - 1 : FACES;
 	}
 
 	/** Everyone who can be watched, one team after the other. */
@@ -43,11 +52,11 @@ final class WatchBar {
 	}
 
 	private static boolean pages() {
-		return all.size() > FACES;
+		return all.size() > faces();
 	}
 
 	private static int each() {
-		return pages() ? FACES - 1 : FACES;
+		return pages() ? faces() - 1 : faces();
 	}
 
 	/** Whose picture is in a place of the bar, or null. */
@@ -75,7 +84,8 @@ final class WatchBar {
 			int now = 0;
 			while (now < SPEEDS.length - 1 && can.getFlyingSpeed() > SPEEDS[now] + 0.001f) now++;
 			can.setFlyingSpeed(SPEEDS[(now + 1) % SPEEDS.length]);
-		} else if (pages() && slot == FACES - 1) page = (page + 1) * each() >= all.size() ? 0 : page + 1;
+		} else if (tests() && slot == FACES - 1) client().player.connection.sendCommand("mp next");
+		else if (pages() && slot == faces() - 1) page = (page + 1) * each() >= all.size() ? 0 : page + 1;
 		else if (at(slot) != null) client().player.connection.sendCommand("watch " + (seen(at(slot)) ? "free" : at(slot).getProfile().name()));
 	}
 
@@ -101,15 +111,16 @@ final class WatchBar {
 		if (fast == null) {
 			fast = new ItemStack(Items.FEATHER);
 			menu = new ItemStack(Items.NETHER_STAR);
+			next = Look.picture("lime_dye");
 		}
-		int faces = Math.min(FACES, all.size());
-		float w = (faces + 2) * CELL + 14, x = (wide - w) / 2, y = high - CELL - 8 + (1 - Motion.out(in)) * 14, before = Draw.alpha;
+		int faces = Math.min(faces(), all.size()), more = tests() ? 3 : 2;
+		float w = (faces + more) * CELL + 14, x = (wide - w) / 2, y = high - CELL - 8 + (1 - Motion.out(in)) * 14, before = Draw.alpha;
 		Draw.alpha = before * in;
 		Overlay.glass(g, x, y, w, CELL + 4, Look.ROUND);
 		for (int i = 0; i < faces; i++) {
 			PlayerInfo p = at(i);
 			float cx = x + 3 + i * CELL, cy = y + 2;
-			if (pages() && i == FACES - 1) {
+			if (pages() && i == faces() - 1) {
 				Type.icon(g, Glyph.CHEVRON_RIGHT, cx + CELL / 2f, cy + CELL / 2f, Look.TEXT);
 				key(g, i, cx, cy);
 			} else if (p != null) {
@@ -124,6 +135,11 @@ final class WatchBar {
 		}
 		float right = x + 11 + faces * CELL;
 		Draw.rect(g, right - 4.5f, y + 6, 1, CELL - 8, 0x30FFFFFF);
+		if (tests()) {
+			Look.item(g, next, right + 3, y + 5, 1);
+			key(g, FACES - 1, right, y + 2);
+			right += CELL;
+		}
 		int speed = Math.round(client().player.getAbilities().getFlyingSpeed() / SPEEDS[0]);
 		Look.item(g, fast, right + 3, y + 5, 1);
 		Type.STRONG.right(g, Math.max(1, speed) + "x", right + CELL - 1, y + CELL - 1, CELL, Look.TEXT);

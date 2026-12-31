@@ -20,7 +20,7 @@ import java.util.TreeSet;
 public class Settings {
 	public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	public static final int NO_MOB_LIMIT = 301;
-	private static final int VERSION = 3;
+	private static final int VERSION = 4;
 
 	/** A choice with a name, and maybe an explanation. */
 	public interface Named {
@@ -1219,7 +1219,7 @@ public class Settings {
 	public boolean hitInfo = true;
 	public boolean watcherNightVision = true;
 	public boolean bigMoments = true;
-	public boolean safeTimer = true;
+	public boolean safeTimer;
 	public boolean killFeed = true;
 	public boolean followKiller = true;
 	public boolean teamChatDefault;
@@ -1402,6 +1402,9 @@ public class Settings {
 
 	/** Carries over choices from older versions that are stored differently now. */
 	private void update(JsonObject old) {
+		// The place above the hotbar is only for what someone waits for.
+		safeTimer = false;
+		if (version >= 3) return;
 		if (version < 2) {
 			if (old.has("winsNeeded") && old.get("winsNeeded").getAsInt() > 1) {
 				matchMode = MatchMode.FIRST_TO;

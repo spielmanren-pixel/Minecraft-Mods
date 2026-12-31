@@ -5,23 +5,23 @@ final class Maps {
 	private Maps() {
 	}
 
+	/** Where everyone starts on this one, or null where that's simply a circle. */
+	static int[][] starts(String map, int radius, int players) {
+		return map.equals("COLOSSEUM") ? ColosseumMap.starts(radius, players) : null;
+	}
+
 	static void draw(String map, Sketch s) {
+		s.ownStarts = starts(map, s.radius, s.players);
 		switch (map) {
 			case "COLOSSEUM" -> new ColosseumMap(s).draw();
-			case "MAZE" -> new MazeMap(s).draw();
-			case "DESERT" -> new DesertMap(s).draw();
-			case "FROZEN_LAKE" -> new FrozenMap(s).draw();
-			case "CHERRY_GROVE" -> new CherryMap(s).draw();
 			case "JUNGLE" -> new JungleMap(s).draw();
 			case "VOLCANO" -> new VolcanoMap(s).draw();
 			case "CANYON" -> new CanyonMap(s).draw();
 			case "TOWN" -> new TownMap(s).draw();
 			case "CASTLE" -> new CastleMap(s).draw();
-			case "HARBOR" -> new HarborMap(s).draw();
 			case "ROOFTOPS" -> new RoofMap(s).draw();
 			case "SKY_ISLANDS" -> new SkyMap(s).draw();
 			case "GIANTS_ROOM" -> new RoomMap(s).draw();
-			case "WINTER_VILLAGE" -> new WinterMap(s).draw();
 			case "HAUNTED_MANOR" -> new ManorMap(s).draw();
 			default -> throw new IllegalArgumentException(map + " has nothing to build");
 		}

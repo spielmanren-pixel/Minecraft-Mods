@@ -30,6 +30,11 @@ public final class WorldDrawing {
 	static final boolean ELSEWHERE = Stream.of("sodium", "vulkanmod").anyMatch(FabricLoader.getInstance()::isModLoaded);
 	/** Since when that mod says that it's done. It has to say so for a moment, because it also does before it begins. */
 	private static double ready = -1;
+	/** Some of the land that came still has no light, so the game doesn't draw it yet. */
+	public static boolean dark;
+	/** How many pieces were in sight, since when it's no more than that, and since when everything seems to be there. */
+	private static int most = -1;
+	private static double same = -1, first = -1;
 
 	private static TracingExecutor threads(String name, int count) {
 		ThreadPoolExecutor pool = new ThreadPoolExecutor(count, count, 20, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadFactoryBuilder().setNameFormat(name + " %d").setDaemon(true).build());
@@ -47,11 +52,48 @@ public final class WorldDrawing {
 
 	/** Pieces of a map don't fade in one by one. The land far below and all around it does. */
 	public static boolean atOnce(BlockPos piece) {
-		return MatchpointClient.state.phase != dev.matchpoint.Phase.IDLE && Minecraft.getInstance().getCameraEntity() != null && near(piece, Minecraft.getInstance().getCameraEntity().getEyePosition(), CLOSE);
+		return MatchpointClient.on() && Minecraft.getInstance().getCameraEntity() != null && near(piece, Minecraft.getInstance().getCameraEntity().getEyePosition(), CLOSE);
 	}
 
 	private static boolean near(BlockPos piece, Vec3 eye, int close) {
 		return Math.abs(piece.getX() + 8 - eye.x) < close && Math.abs(piece.getZ() + 8 - eye.z) < close && Math.abs(piece.getY() + 8 - eye.y) < close;
+	}
+
+	/** Forgets what it knew about the last place. */
+	static void elsewhere() {
+		ready = same = first = -1;
+		most = -1;
+	}
+
+	/**
+	 * Everything is drawn, and nothing more has come into sight for a moment. Right after a jump the game only knows the
+	 * first few pieces, and has drawn all of those long before it finds the rest.
+	 */
+	static boolean settled(Minecraft client) {
+		double now = Motion.now();
+		if (!done(client)) {
+			same = first = -1;
+			most = -1;
+			return false;
+		}
+		if (first < 0) first = now;
+		int seen = client.levelRenderer.visibleSections().size();
+		if (seen > most + most / 50) {
+			most = seen;
+			same = now;
+		}
+		return now - same > 0.15 || now - first > 0.8;
+	}
+
+	/** How much of the land around the camera is there, from 0 to 1. */
+	static float came(Minecraft client) {
+		if (client.level == null || client.getCameraEntity() == null) return 0;
+		int cx = (int) Math.floor(client.getCameraEntity().getX()) >> 4, cz = (int) Math.floor(client.getCameraEntity().getZ()) >> 4, far = CLOSE >> 4, all = 0, has = 0;
+		for (int x = -far; x <= far; x++) for (int z = -far; z <= far; z++) {
+			all++;
+			if (client.level.getChunkSource().hasChunk(cx + x, cz + z)) has++;
+		}
+		return (float) has / all;
 	}
 
 	/** Whether everything around the camera is there, came with its light and is drawn. */
@@ -59,14 +101,13 @@ public final class WorldDrawing {
 		LevelRenderer world = client.levelRenderer;
 		if (client.level == null || client.getCameraEntity() == null) return false;
 		Vec3 eye = client.getCameraEntity().getEyePosition();
-		// Whoever sees only a few chunks far doesn't get the others at all.
-		int close = Math.clamp(client.options.getEffectiveRenderDistance() * 16 - EDGE, EDGE, CLOSE);
+		int close = close(client);
 		if (ELSEWHERE) {
 			if (!here(client, eye, close) || !world.hasRenderedAllSections()) ready = -1;
 			else if (ready < 0) ready = Motion.now();
 			return ready >= 0 && Motion.now() - ready > 0.15;
 		}
-		if (world.viewArea() == null) return false;
+		if (world.viewArea() == null || dark || !here(client, eye, close)) return false;
 		// What the game would show there if it only had it.
 		for (long at : world.sectionOcclusionGraph().expectedChunks()) {
 			if (Math.abs((ChunkPos.getX(at) << 4) + 8 - eye.x) < close && Math.abs((ChunkPos.getZ(at) << 4) + 8 - eye.z) < close) return false;
@@ -80,6 +121,22 @@ public final class WorldDrawing {
 			something |= piece.getSectionMesh().hasRenderableLayers();
 		}
 		return something;
+	}
+
+	/** Whether anything is being drawn right now, or waits for its light. A slow computer needs its time, and that's no mistake. */
+	static boolean draws(Minecraft client) {
+		var pieces = client.levelRenderer.sectionRenderDispatcher();
+		return ELSEWHERE || dark || pieces == null || pieces.getCompileQueueSize() > 0;
+	}
+
+	/** Whether there's land right where the camera is. */
+	static boolean stands(Minecraft client) {
+		return here(client, client.getCameraEntity().getEyePosition(), Math.min(EDGE, close(client)));
+	}
+
+	/** Whoever sees only a few chunks far doesn't get the others at all. */
+	private static int close(Minecraft client) {
+		return Math.clamp(client.options.getEffectiveRenderDistance() * 16 - EDGE, EDGE, CLOSE);
 	}
 
 	/** Whether the land around the camera came at all. */

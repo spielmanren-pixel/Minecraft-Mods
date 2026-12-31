@@ -354,7 +354,7 @@ public class PlayTest implements FabricClientGameTest {
 		settings.gatherMode = Settings.GatherMode.RANDOM;
 		settings.boss = kind;
 		settings.hearts = 100;
-		settings.map = kind == Settings.BossKind.FROST_KING ? ArenaMap.FROZEN_LAKE : ArenaMap.COLOSSEUM;
+		settings.map = kind == Settings.BossKind.FROST_KING ? ArenaMap.CANYON : ArenaMap.COLOSSEUM;
 		settings.mapSize = Settings.MapSize.SMALL;
 		start(context, server, settings, "play-boss-" + kind.name().toLowerCase());
 		server.runOnServer(s -> {

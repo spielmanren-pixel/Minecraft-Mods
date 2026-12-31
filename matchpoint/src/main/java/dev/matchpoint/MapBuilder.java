@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class MapBuilder {
 	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
-	private static final long BUDGET_NANOS = 35_000_000L, QUIET_NANOS = 9_000_000L;
+	private static final long BUDGET_NANOS = 42_000_000L, QUIET_NANOS = 9_000_000L, BEHIND_NANOS = 4_000_000L;
 	/** Falling this far below the floor counts as leaving the map. */
 	static final int DEATH_DEPTH = 14;
 	/** How far the things to look at reach behind the edge. The arenas of the party games are small, so there it's further. */
@@ -105,7 +105,7 @@ final class MapBuilder {
 			});
 			return;
 		}
-		int[][] at = map.special() ? PartyMaps.starts(map.name(), players) : null;
+		int[][] at = map.special() ? PartyMaps.starts(map.name(), players) : Maps.starts(map.name(), radius, players);
 		if (at != null) {
 			ownStarts = new ArrayList<>();
 			for (int[] spot : at) ownStarts.add(center.offset(spot[0], 0, spot[1]));
@@ -141,9 +141,8 @@ final class MapBuilder {
 		});
 	}
 
-		static double startRadius(ArenaMap map, int radius) {
-		// Maze starts sit in the middle of a corridor instead of inside a wall.
-		return map == ArenaMap.MAZE ? 8.5 + 5 * Math.round((radius * map.startDistance - 8.5) / 5) : radius * map.startDistance;
+	static double startRadius(ArenaMap map, int radius) {
+		return radius * map.startDistance;
 	}
 
 	private static Drawing draw(ArenaMap map, int radius, int players, long seed) {
@@ -195,6 +194,11 @@ final class MapBuilder {
 		return tick(QUIET_NANOS);
 	}
 
+	/** Even less, while a game is on. */
+	boolean behind() {
+		return tick(BEHIND_NANOS);
+	}
+
 	private boolean tick(long budget) {
 		if (light != null) return lit();
 		if (where == null) {
@@ -226,6 +230,11 @@ final class MapBuilder {
 	/** Everywhere this put something, once it's done. */
 	long[] blocks() {
 		return where;
+	}
+
+	/** And what. */
+	BlockState[] states() {
+		return what;
 	}
 
 	/** How much is built, from 0 to 1. */

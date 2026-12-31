@@ -9,6 +9,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -188,7 +189,7 @@ abstract class Shoves extends Play {
 
 		@Override
 		String subtitle() {
-			return "Knock them off. Double jump to get back";
+			return "Knock them off";
 		}
 
 		@Override
@@ -244,16 +245,12 @@ abstract class Shoves extends Play {
 				game.flash(attacker, Component.literal("Home run!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
 			}
 			if (now >= 100) victim.level().sendParticles(ParticleTypes.CLOUD, victim.getX(), victim.getY() + 1, victim.getZ(), 10, 0.2, 0.4, 0.2, 0.08);
-			game.flash(attacker, Component.literal(c.name + "  ").withStyle(ChatFormatting.WHITE).append(shown(now)));
 			tell(c, victim);
 		}
 
-		private static Component shown(int percent) {
-			return Component.literal(percent + "%").withStyle(percent < 40 ? ChatFormatting.WHITE : percent < 80 ? ChatFormatting.YELLOW : percent < 120 ? ChatFormatting.GOLD : ChatFormatting.RED, ChatFormatting.BOLD);
-		}
-
+		/** Everyone's percent is in the list at the side. One's own is also where the level usually is. */
 		private void tell(Contestant c, ServerPlayer p) {
-			game.steady(p, Component.empty().append(shown(percent(c.id))).append(Component.literal(", " + c.lives + (c.lives == 1 ? " life" : " lives")).withStyle(ChatFormatting.GRAY)));
+			p.connection.send(new ClientboundSetExperiencePacket(Math.min(0.999f, percent(c.id) / 150f), p.totalExperience, percent(c.id)));
 		}
 
 		@Override
@@ -339,6 +336,7 @@ abstract class Shoves extends Play {
 		@Override
 		void end() {
 			powers.stream().filter(ItemEntity::isAlive).forEach(ItemEntity::discard);
+			for (ServerPlayer p : game.server.getPlayerList().getPlayers()) Heroes.ownLevel(p);
 		}
 	}
 }

@@ -60,7 +60,7 @@ final class ReplayHud {
 	static double now() {
 		if (info == null) return 0;
 		double at = info.at;
-		if (!info.paused) at += Math.min(1000, System.currentTimeMillis() - heard) / 50.0 * info.speed;
+		if (!info.paused && !info.waits) at += Math.min(1000, System.currentTimeMillis() - heard) / 50.0 * info.speed;
 		return Math.clamp(at, 0, Math.max(1, info.length));
 	}
 
@@ -77,7 +77,7 @@ final class ReplayHud {
 
 	private static String state() {
 		String who = info.players.stream().filter(p -> p.id.equals(info.whom)).map(p -> ", through the eyes of " + p.name).findFirst().orElse("");
-		return (info.paused ? "Paused" : info.speed == 1 ? "Playing" : speed()) + who;
+		return (info.waits ? "One moment" : info.paused ? "Paused" : info.speed == 1 ? "Playing" : speed()) + who;
 	}
 
 	/** The line itself: how far it is, when the fight began and when someone went down. @param y its middle */

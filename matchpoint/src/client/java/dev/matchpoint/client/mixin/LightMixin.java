@@ -1,6 +1,7 @@
 package dev.matchpoint.client.mixin;
 
 import dev.matchpoint.client.Curtain;
+import dev.matchpoint.client.WorldDrawing;
 import java.util.Deque;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.spongepowered.asm.mixin.Final;
@@ -26,5 +27,6 @@ abstract class LightMixin {
 	private void matchpoint$more(CallbackInfo info) {
 		long until = System.nanoTime() + (Curtain.down() ? UNSEEN : ROOM);
 		for (Runnable next; System.nanoTime() < until && (next = lightUpdateQueue.poll()) != null; ) next.run();
+		WorldDrawing.dark = !lightUpdateQueue.isEmpty();
 	}
 }

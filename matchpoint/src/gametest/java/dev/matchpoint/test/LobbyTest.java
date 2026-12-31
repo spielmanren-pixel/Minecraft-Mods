@@ -495,6 +495,8 @@ public class LobbyTest implements FabricClientGameTest {
 
 	/** From the lobby to a game and back, on the same map, on others, and in the world itself. */
 	private static void games(ClientGameTestContext context, TestServerContext server) {
+		// A world made for tests has none, so this is what it would be like in a real one.
+		server.runOnServer(s -> s.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, true, s));
 		open(server);
 		Settings s1 = new Settings();
 		s1.map = ArenaMap.TOWN;
@@ -502,10 +504,14 @@ public class LobbyTest implements FabricClientGameTest {
 		s1.countdown = 3;
 		s1.graceSeconds = 0;
 		s1.hostileMobs = false;
+		kicks(context, server);
 		play(context, server, s1, "a map");
 		server.runOnServer(s -> check(host(s).getInventory().getItem(3).is(Items.DIAMOND_PICKAXE), "The kit is what they had before the lobby"));
+		meanwhile(server);
 		over(context, server);
 		context.takeScreenshot("lobby-back");
+		server.runOnServer(s -> check(Peek.whole(), "Nothing of the lobby is missing when they come back"));
+		kicks(context, server);
 		play(context, server, s1, "the same map again");
 		over(context, server);
 		Settings s2 = s1.copy();
@@ -524,15 +530,62 @@ public class LobbyTest implements FabricClientGameTest {
 			Matchpoint.LOGGER.info("LOBBY round {} at {} after {}", i + 2, now.toShortString(), was.toShortString());
 		}
 		over(context, server);
+		votes(server, s1);
+		over(context, server);
+		server.runOnServer(s -> check(!s.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS), "Nothing spawns while they're in the lobby"));
 		Settings s3 = s1.copy();
 		s3.map = ArenaMap.MY_WORLD;
 		play(context, server, s3, "their own world");
+		server.runOnServer(s -> check(s.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS), "In their own world animals come as always"));
 		server.runOnServer(s -> check(!host(s).blockPosition().closerThan(Peek.island(), 150), "Far from the lobby"));
 		over(context, server);
 		ahead(context, server);
 		// Everything they left behind is gone.
 		until(server, s -> !Peek.tidying(), 600);
 		close(server);
+	}
+
+	/** Between two rounds they vote in the lobby, because the last map is on its way out. */
+	private static void votes(TestServerContext server, Settings like) {
+		Settings settings = like.copy();
+		settings.map = ArenaMap.VOTE;
+		settings.voteSeconds = 4;
+		settings.matchMode = Settings.MatchMode.ROUNDS;
+		settings.matchTarget = 2;
+		settings.breakSeconds = 2;
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 2400);
+		win(server);
+		until(server, s -> Matchpoint.game().phase() == Phase.ENDED, 100);
+		waitFor(server, Phase.GATHER, 1200);
+		for (int i = 0; i < 3; i++) {
+			int now = server.computeOnServer(MinecraftServer::getTickCount);
+			until(server, s -> s.getTickCount() > now + 18, 60);
+			server.runOnServer(s -> {
+				for (ServerPlayer p : s.getPlayerList().getPlayers()) check(Matchpoint.game().phase() != Phase.GATHER || p.blockPosition().closerThan(Peek.island(), 40), p.getPlainTextName() + " votes in the lobby: " + p.position());
+			});
+		}
+		waitFor(server, Phase.FIGHT, 2400);
+	}
+
+	/** While a game is on, the next map goes up next to it, and the lobby looks after itself. */
+	private static void meanwhile(TestServerContext server) {
+		BlockPos middle = server.computeOnServer(s -> Peek.middle());
+		server.runOnServer(s -> {
+			for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -3; y < 0; y++) s.overworld().setBlockAndUpdate(Peek.island().offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+			check(!Peek.whole(), "There's a hole in the lobby");
+		});
+		choose(server, c -> {
+			c.goal = Settings.Goal.LAST_STANDING;
+			c.map = ArenaMap.JUNGLE;
+			c.gatherMode = Settings.GatherMode.NOTHING;
+		}, ArenaMap.JUNGLE);
+		server.runOnServer(s -> {
+			check(Matchpoint.game().phase() == Phase.FIGHT && Peek.middle().equals(middle) && Peek.map() == ArenaMap.TOWN, "They still fight on the first map");
+			check(!Peek.earlyAt().closerThan(middle, 150), "And the next one is far enough away: " + Peek.earlyAt() + " and " + middle);
+			Matchpoint.LOGGER.info("LOBBY the next map stood there {} ticks into the fight", Peek.clock());
+		});
+		until(server, s -> Peek.whole(), 400);
 	}
 
 	private static void choose(TestServerContext server, java.util.function.Consumer<Settings> how, ArenaMap map) {
@@ -587,17 +640,23 @@ public class LobbyTest implements FabricClientGameTest {
 		});
 		waitFor(server, Phase.FIGHT, 1200);
 		server.runOnServer(s -> check(Peek.plays("Friend4"), "Whoever came last plays too"));
+		server.runOnServer(s -> {
+			ServerPlayer late = join(s, "Friend5");
+			check(late.isSpectator() && late.blockPosition().closerThan(Peek.middle(), 130), "Whoever comes in the middle of it watches it from above: " + late.position() + " and " + Peek.middle());
+		});
 		over(context, server);
-		server.runOnServer(s -> s.getPlayerList().remove(friend(s, "Friend4")));
+		server.runOnServer(s -> {
+			for (String name : List.of("Friend4", "Friend5")) s.getPlayerList().remove(friend(s, name));
+		});
 		// Everyone picks a loadout, and it's built meanwhile.
 		Settings loadouts = ModesTest.withLoadouts(server);
 		loadouts.graceSeconds = 0;
-		loadouts.map = ArenaMap.HARBOR;
+		loadouts.map = ArenaMap.CANYON;
 		loadouts.gatherMode = Settings.GatherMode.LOADOUT;
 		loadouts.loadout = Settings.PLAYERS_CHOOSE;
 		action(server, "start", loadouts);
 		waitFor(server, Phase.GATHER, 1200);
-		until(server, s -> Peek.early().equals("HARBOR"), 1200);
+		until(server, s -> Peek.early().equals("CANYON"), 1200);
 		action(server, "skip", null);
 		until(server, s -> Matchpoint.game().phase() == Phase.COUNTDOWN, 100);
 		waitFor(server, Phase.FIGHT, 1200);

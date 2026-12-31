@@ -6,6 +6,7 @@ import static dev.matchpoint.test.TestWorld.check;
 import static dev.matchpoint.test.TestWorld.friend;
 import static dev.matchpoint.test.TestWorld.host;
 import static dev.matchpoint.test.TestWorld.join;
+import static dev.matchpoint.test.TestWorld.respawn;
 import static dev.matchpoint.test.TestWorld.slay;
 import static dev.matchpoint.test.TestWorld.until;
 import static dev.matchpoint.test.TestWorld.waitFor;
@@ -315,7 +316,11 @@ public class FiveTest implements FabricClientGameTest {
 			check(Peek.openLucky(friend(s, "Friend1")) && Peek.luckyBlocks(friend(s, "Friend1")) == 0, "A right-click opens it");
 		});
 		for (String luck : server.computeOnServer(s -> Peek.lucks())) {
-			until(server, s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.isAlive() && !p.isSpectator()), 200);
+			// What came out before may have got one of them, and nobody else clicks Respawn for a friend.
+			until(server, s -> {
+				respawn(s);
+				return s.getPlayerList().getPlayers().stream().allMatch(p -> p.isAlive() && !p.isSpectator());
+			}, 200);
 			server.runOnServer(s -> {
 				for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setHealth(p.getMaxHealth());
 				// Someone who's invisible already can't get the cloak, and the first block could have been that.

@@ -33,7 +33,7 @@ final class Lobby {
 	/** The size of the island, and how far the things around it reach. */
 	static final int RADIUS = 34, AROUND = 40;
 	/** How far the island and the two places for maps are from each other, and how much room each of those takes. */
-	private static final int AWAY = 256, ROOM = 110;
+	static final int AWAY = 256, ROOM = 110;
 	/** How many pieces of the world around the middle of each are kept ready. */
 	private static final int READY = 7;
 	/** This far below the island nobody finds their way back alone. */
@@ -105,6 +105,7 @@ final class Lobby {
 	final Visit visit;
 	private final List<Fun> fun;
 	private final Fields fields;
+	final Mend mend = new Mend();
 	/** Words and other things on the island that aren't blocks. */
 	private final List<Entity> made = new ArrayList<>();
 
@@ -149,7 +150,7 @@ final class Lobby {
 		return anchor.offset(AWAY, 0, 0);
 	}
 
-	private static boolean near(BlockPos a, BlockPos b, int far) {
+	static boolean near(BlockPos a, BlockPos b, int far) {
 		return Math.abs(a.getX() - b.getX()) <= far && Math.abs(a.getZ() - b.getZ()) <= far;
 	}
 
@@ -264,6 +265,12 @@ final class Lobby {
 		turned = false;
 	}
 
+	/** Nothing starts any more. */
+	void callOff() {
+		next = null;
+		outside = false;
+	}
+
 	/** Something is about to start. */
 	boolean starting() {
 		return next != null;
@@ -274,8 +281,9 @@ final class Lobby {
 		if (level == null) return;
 		// So nobody waits for them when they get there.
 		keep(level, beside());
-		if (middle != null && (game.phase() == Phase.LOBBY || game.phase() == Phase.ENDED || game.journal().tidying())) for (int i = 0; i < 2; i++) keep(level, anchor.offset(0, 0, i * AWAY));
+		if (middle != null && (game.phase() == Phase.LOBBY || game.phase() == Phase.ENDED || game.buildsNext() || game.journal().tidying())) for (int i = 0; i < 2; i++) keep(level, anchor.offset(0, 0, i * AWAY));
 		if (visit.wants()) keep(level, visiting());
+		if (middle != null && game.phase() != Phase.BUILDING) mend.tick(level);
 		if (next == null) return;
 		if (!turned) {
 			if (game.journal().tidying()) return;
@@ -291,6 +299,14 @@ final class Lobby {
 		go.run();
 	}
 
+	/** Everyone is away for a while. All of it stays, so it's there at once when they come back. */
+	void stay() {
+		ServerLevel level = game.server.getLevel(where);
+		if (level == null || middle == null) return;
+		keep(level, beside());
+		for (int i = 0; i < 2; i++) keep(level, anchor.offset(0, 0, i * AWAY));
+	}
+
 	private static void keep(ServerLevel level, BlockPos at) {
 		level.getChunkSource().addTicketWithRadius(TicketType.UNKNOWN, new ChunkPos(at.getX() >> 4, at.getZ() >> 4), READY);
 	}
@@ -304,6 +320,14 @@ final class Lobby {
 		ServerLevel level = game.server.getLevel(where);
 		for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) if (level.getChunkSource().getChunkNow((to.getX() >> 4) + x, (to.getZ() >> 4) + z) == null) return false;
 		return true;
+	}
+
+	/** Whether that part of the island always stays the way it is. The dropper's floors, and what people hit or break at the docks, don't. */
+	boolean fixed(BlockPos at) {
+		int x = at.getX() - middle.getX(), y = at.getY() - middle.getY(), z = at.getZ() - middle.getZ();
+		int[] bed = Lane.BEDS.goal();
+		for (int[] target : Lane.TARGETS) if (target[0] == x && target[1] == y && target[2] == z) return false;
+		return !(y < 0 && Math.hypot(x - Well.X, z - Well.Z) <= Well.WIDE) && !(y >= bed[1] && y <= bed[1] + 2 && Math.abs(x - bed[0]) <= 3 && Math.abs(z - bed[2]) <= 2);
 	}
 
 	// On the island

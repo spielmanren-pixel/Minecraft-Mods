@@ -154,6 +154,7 @@ final class Typed {
 		word(Kind.OWNER, "reset", null, false, "Put the world back.", (g, p, t) -> g.ownerCommand(p, "reset", t));
 		word(Kind.OWNER, "keep", null, false, "Keep the world as it is now.", (g, p, t) -> g.ownerCommand(p, "keep", t));
 		word(Kind.OWNER, "wait", null, false, "Don't reset the world by itself.", (g, p, t) -> g.ownerCommand(p, "wait", t));
+		word(Kind.OWNER, "next", null, false, "Go on to the next test.", (g, p, t) -> g.mayControl(p) ? g.testing.walk.next(p) : "Only the owner can test things.");
 		word(Kind.OWNER, "event", "?name", false, "Start an event in the fight.", (g, p, t) -> g.ownerCommand(p, "event", t));
 		word(Kind.OWNER, "putin", "player", false, "Put someone in the round.", (g, p, t) -> g.ownerCommand(p, "putin", t));
 		word(Kind.OWNER, "powers", "?player", false, "Open your owner powers.", (g, p, t) -> g.openPowers(p, t.isEmpty() ? null : t));

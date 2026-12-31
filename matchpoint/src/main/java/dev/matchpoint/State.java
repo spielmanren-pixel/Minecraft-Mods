@@ -56,6 +56,8 @@ public class State {
 
 	/** They're alone in the pit and say how good the bot should be: what they said the last time, or null. */
 	public String pit;
+	/** The owner goes through everything there is, and that's where they are. */
+	public String walk;
 
 	/** Which maps there are to vote on, and how it stands. */
 	public static class MapVote {

@@ -275,7 +275,7 @@ final class PowersScreen extends Stage {
 			fill();
 		}
 		// Off to somewhere else, and nobody sees much of that with a window in the way.
-		if (List.of("watch", "visit", "spot").contains(power.what)) leave();
+		if (List.of("watch", "visit", "spot", "walk", "walkon").contains(power.what)) leave();
 	}
 
 	/** Whatever has no picture of its own yet. */

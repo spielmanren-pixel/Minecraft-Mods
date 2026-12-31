@@ -347,6 +347,11 @@ public class Game {
 		}
 		if (action.equals("drawn")) {
 			if (flyover != null) flyover.drawn(player);
+			replays.drawn(player);
+			return;
+		}
+		if (action.equals("missing")) {
+			sendAgain(player);
 			return;
 		}
 		if (action.equals("looknext")) {
@@ -484,6 +489,7 @@ public class Game {
 		state.vote = mapVote(player);
 		Settings.BotSkill skill = phase == Phase.LOBBY && lobby != null ? lobby.ring.asks(player.getUUID()) : null;
 		state.pit = skill == null ? null : skill.name();
+		state.walk = testing.walk.leads(player.getUUID()) ? testing.walk.now() : null;
 		state.deeds = menus.you.deeds(player);
 		for (Prefs.Pref pref : Prefs.Pref.values()) state.prefs.put(pref.name(), prefs.shown(player.getUUID(), pref));
 		state.open = panels.remove(player.getUUID());
@@ -1025,7 +1031,12 @@ public class Game {
 	private void drawAhead() {
 		if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.RESTORING) return;
 		if (phase == Phase.FIGHT) {
-			plans.clear();
+			// In the lobby the next one goes up already, see buildEarly.
+			Settings then = lobby == null ? upcoming() : null;
+			if (then != null) pickAhead(then);
+			Need need = then == null || keeps(then) ? null : needOf(then);
+			if (need == null || need.beds != null) plans.clear();
+			else plans.only(need.key);
 			return;
 		}
 		if (phase == Phase.GATHER) {
@@ -1080,16 +1091,41 @@ public class Game {
 	/** The map of a round with these settings, to be built here. Null when there's nothing to build. */
 	MapBuilder mapFor(Settings s, BlockPos where) {
 		Need need = needOf(s);
-		return need == null ? null : new MapBuilder(arenaLevel(), where, need.key, need.beds, null);
+		return need == null ? null : new MapBuilder(arenaLevel(), where, need.key, need.beds, plans);
+	}
+
+	/** That one may be next, so it's drawn already. */
+	void draws(Settings s) {
+		Need need = needOf(s);
+		if (need != null && need.beds == null) plans.want(need.key);
+	}
+
+	/** The game after this one, as far as anyone can know. */
+	private Settings upcoming() {
+		if (testing.walk.on()) return testing.walk.ahead();
+		return nextRoundIn > 0 || matchRunning && phase == Phase.FIGHT ? Settings.fromJson(chosenJson) : menus.startSettings();
+	}
+
+	/** Whether there's a place next to the map they play on, for the next one. In the world itself they could walk there. */
+	boolean buildsNext() {
+		return phase == Phase.FIGHT && clock > 100 && settings.map != ArenaMap.MY_WORLD;
 	}
 
 	/** Builds the map as soon as anyone chose it, where the next game will be. When they press Start it's there. */
 	private void buildEarly() {
 		// That was for a round that never came.
 		if (early != null && lobby.middle != null && phase != Phase.GATHER && !waitsThere()) early = null;
-		if (early != null) early.builder.quietly();
-		if (server.getTickCount() % 5 != 0 || lobby.middle == null || lobby.starting() || phase != Phase.LOBBY && phase != Phase.ENDED) return;
-		Settings next = nextRoundIn > 0 ? Settings.fromJson(chosenJson) : menus.startSettings();
+		if (early != null) {
+			// A game that's on comes first.
+			if (phase != Phase.FIGHT) early.builder.quietly();
+			else if (server.getAverageTickTimeNanos() < 30_000_000L) early.builder.behind();
+		}
+		if (server.getTickCount() % 5 != 0 || lobby.middle == null || lobby.starting() || phase != Phase.LOBBY && phase != Phase.ENDED && !buildsNext()) return;
+		Settings next = upcoming();
+		if (next == null) {
+			dropEarly();
+			return;
+		}
 		pickAhead(next);
 		Need now = needOf(next);
 		neededFor = now == null ? needed == null ? neededFor + 1 : 0 : now.same(needed) ? neededFor + 1 : 0;
@@ -1113,6 +1149,14 @@ public class Game {
 		if (early == null) return;
 		early = null;
 		lobby.tidy(at -> !lobby.onSpare(at));
+	}
+
+	/** Why the next map isn't there yet, for the tests. */
+	String earlyState() {
+		Settings next = upcoming();
+		Need need = next == null ? null : needOf(next);
+		return phase + " " + clock + ", next " + (next == null ? "nothing" : next.map + " " + next.goal + " " + next.gatherMode + (need == null ? ", needs nothing" : "")) + ", steady " + neededFor + (early == null ? "" : ", built " + Math.round(early.builder.progress() * 100) + "%")
+			+ (journal.tidying() ? ", tidying" : "") + (cleared ? ", cleared" : "") + (standing != null ? ", standing" : "") + (lobby != null && lobby.middle != null && lobby.ready(lobby.spare()) ? ", land there" : ", no land") + (lobby != null && lobby.starting() ? ", starting" : "");
 	}
 
 	/** The next map if it stands there already, for the tests. */
@@ -1214,6 +1258,16 @@ public class Game {
 		return fresh;
 	}
 
+	/** The last map is cleared away by now, so whoever has something to pick waits in the lobby and not in the air. */
+	private void waitInLobby() {
+		if (lobby == null || lobby.middle == null || keeping) return;
+		int i = 0;
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+			if (!lobby.isIsland(p.blockPosition()) || p.getY() < lobby.middle.getY() - 20) lobby.put(p, lobby.spot(i), Vec3.atBottomCenterOf(lobby.middle));
+			i++;
+		}
+	}
+
 	/** Votes are cast while gathering when there is gathering. Otherwise this makes time for it. */
 	private void voteOrBuild() {
 		if (settings.map != ArenaMap.VOTE) {
@@ -1221,6 +1275,7 @@ public class Game {
 			return;
 		}
 		voteOnly = true;
+		waitInLobby();
 		extraTicks = 0;
 		still(false);
 		setPhase(Phase.GATHER);
@@ -1490,6 +1545,7 @@ public class Game {
 
 	/** Everyone clicks the loadout they want in chat. Works without the mod. */
 	private void startChoosing() {
+		waitInLobby();
 		extraTicks = 0;
 		still(false);
 		setPhase(Phase.GATHER);
@@ -1607,6 +1663,7 @@ public class Game {
 	}
 
 	private void startGathering() {
+		waitInLobby();
 		extraTicks = 0;
 		still(false);
 		setPhase(Phase.GATHER);
@@ -1665,6 +1722,7 @@ public class Game {
 
 	private void tickGathering() {
 		buildMeanwhile();
+		if (lobby != null && lobby.middle != null) lobby.catchFallers();
 		if (clock == 5 && settings.pickTeams && settings.teams > 0 && !(matchRunning && match.byTeam() && !match.teams.isEmpty())) eachContestant((c, p) -> offerTeams(p));
 		eachContestant((c, p) -> {
 			if (voteOnly) return;
@@ -1674,11 +1732,8 @@ public class Game {
 				p.sendSystemMessage(Component.literal("That's all " + settings.itemSlots + " of your items. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[I'm ready]")
 					.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
 			}
-			if (settings.gatherMode == Settings.GatherMode.ITEM_LIMIT && clock % 40 == 20) {
-				int used = ItemRules.usedSlots(p);
-				steady(p, Component.literal(used + " / " + settings.itemSlots + " items" + (used == settings.itemSlots ? ", full" : used > settings.itemSlots ? ", too many! Put some back" : ""))
-					.withStyle(used > settings.itemSlots ? ChatFormatting.RED : used == settings.itemSlots ? ChatFormatting.GOLD : ChatFormatting.WHITE));
-			}
+			int used = settings.gatherMode == Settings.GatherMode.ITEM_LIMIT && clock % 40 == 20 ? ItemRules.usedSlots(p) : 0;
+			if (used > settings.itemSlots) steady(p, Hud.Line.HINT, Component.literal(used + " of " + settings.itemSlots + " items. Put some back").withStyle(ChatFormatting.RED));
 		});
 		if (clock <= 1) {
 			stillAt.clear();
@@ -1873,7 +1928,7 @@ public class Game {
 			return;
 		}
 		// It may have been voted for only just now.
-		if (settings.time == Settings.Time.FITS) setTime(look().time());
+		if (settings.time == Settings.Time.FITS) setTime(hour());
 		if (keeping) {
 			keeping = false;
 			if (standing.plan.equals(new Blueprints.Key(settings.map, mapRadius(), contestants.size(), settings.floors, own))) {
@@ -1984,6 +2039,7 @@ public class Game {
 		}
 		if (lobby != null && lobby.middle == null) {
 			lobby.built(builder.center, builder.starts());
+			lobby.mend.knows(builder.blocks(), builder.states(), lobby::fixed);
 			builder = null;
 			enterLobby();
 			return;
@@ -1998,7 +2054,10 @@ public class Game {
 		standing = null;
 		if ((own != null || ArenaMap.BUILT.contains(settings.map))) {
 			standing = new Standing(new Blueprints.Key(settings.map, builder.radius, builder.players, settings.floors, own), arena, center, starts, ground, scenery);
-			journal.mark(arenaLevel(), builder.blocks());
+			// Water in the caves below never stands still, and has nothing to do with the map.
+			BlockPos from = center;
+			int low = builder.lowest;
+			journal.mark(arenaLevel(), builder.blocks(), at -> at.getY() >= low && Lobby.near(at, from, Lobby.ROOM));
 		}
 		builder = null;
 		startCountdown();
@@ -2124,10 +2183,6 @@ public class Game {
 	/** The map somebody was building when the game stopped without closing the world. */
 	private CompoundTag leftWorkshop;
 
-	private Blueprints.Key lobbyPlan() {
-		return new Blueprints.Key(ArenaMap.LOBBY, Lobby.RADIUS, 12, 1);
-	}
-
 	private void tickLobby() {
 		if (server.getTickCount() % 20 == 3) {
 			boolean may = server.isPublished();
@@ -2141,8 +2196,8 @@ public class Game {
 				return;
 			}
 			opening.hold();
-			plans.want(lobbyPlan());
-			if (server.getTickCount() - openingSince > 300 || plans.has(lobbyPlan()) && opening.arrives()) openLobby();
+			plans.want(Blueprints.LOBBY);
+			if (server.getTickCount() - openingSince > 300 || plans.has(Blueprints.LOBBY) && opening.arrives()) openLobby();
 		} else if (lobby != null) {
 			lobby.hold();
 			if (lobby != null) buildEarly();
@@ -2175,7 +2230,7 @@ public class Game {
 			player.setGameMode(GameType.ADVENTURE);
 			freeze(player, true);
 		}
-		builder = new MapBuilder(arenaLevel(), lobby.beside(), lobbyPlan(), null, plans);
+		builder = new MapBuilder(arenaLevel(), lobby.beside(), Blueprints.LOBBY, null, plans);
 		still(true);
 		setPhase(Phase.BUILDING);
 	}
@@ -2286,6 +2341,8 @@ public class Game {
 		loadedAt = -1;
 		if (settings.map != ArenaMap.MY_WORLD && lobby == null) fly(Vec3.atBottomCenterOf(center), scenery);
 		assignTeams();
+		// Whoever only watches comes along.
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) if (p.isSpectator() && !contestants.containsKey(p.getUUID()) && lost(p)) overlook(p);
 		List<Contestant> order = new ArrayList<>(contestants.values());
 		Collections.shuffle(order);
 		// Teammates start next to each other.
@@ -2301,9 +2358,9 @@ public class Game {
 			c.help = matchRunning && settings.underdog ? help(c) : 0;
 			Vec3 its = play == null ? null : play.startAt(c);
 			c.spot = its != null ? its : spots.get(i);
-			// Everyone looks at the middle. In the maze that's a wall, so there they look down the corridor.
+			// Everyone looks at the middle.
 			Float looks = play == null ? null : play.looks(c.spot);
-			c.yaw = looks != null ? looks : openWay(c.spot, yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0));
+			c.yaw = looks != null ? looks : openWay(c.spot, yawTowards(c.spot, middle));
 			ServerPlayer player = revive(player(c));
 			moveTo(player, c.spot, c.yaw);
 			prepareFighter(c, player);
@@ -2394,6 +2451,21 @@ public class Game {
 		int cx = at.getX() >> 4, cz = at.getZ() >> 4;
 		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) if (!hasChunk(player, cx + dx, cz + dz)) return false;
 		return true;
+	}
+
+	private final Map<UUID, Integer> sentAgain = new HashMap<>();
+
+	/** Their game says that the land around them never came. */
+	private void sendAgain(ServerPlayer player) {
+		int now = server.getTickCount();
+		Integer before = sentAgain.put(player.getUUID(), now);
+		if (before != null && now - before < 40) return;
+		var chunks = player.level().getChunkSource();
+		int cx = player.getCamera().getBlockX() >> 4, cz = player.getCamera().getBlockZ() >> 4;
+		for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+			var chunk = chunks.getChunkNow(cx + dx, cz + dz);
+			if (chunk != null && hasChunk(player, cx + dx, cz + dz)) player.connection.chunkSender.markChunkPendingToSend(chunk);
+		}
 	}
 
 	static boolean hasChunk(ServerPlayer player, int x, int z) {
@@ -2584,7 +2656,7 @@ public class Game {
 		// After coming back, how long nothing can hurt them.
 		if (settings.safeTimer && clock % 10 == 0) eachFighter((c, p) -> {
 			int left = c.safeUntil - clock;
-			if (left > 0 && p.isAlive()) steady(p, Hud.Line.SAFE, Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
+			if (left > 0 && p.isAlive()) steady(p, Hud.Line.WAIT, Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
 		});
 		if (settings.autoArmor && clock % 20 == 10) eachFighter((c, p) -> {
 			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
@@ -2603,35 +2675,6 @@ public class Game {
 			note(Component.empty(), Component.literal("The border is closing in!").withStyle(ChatFormatting.RED));
 		}
 		if (settings.pointTheWay && clock % 100 == 0) pointTheWay();
-		// Most kills and arms race: where you stand next to whoever leads.
-		if ((settings.goal == Settings.Goal.MOST_KILLS || settings.goal == Settings.Goal.ARMS_RACE) && clock % 40 == 25 && settings.teams == 0) {
-			boolean race = settings.goal == Settings.Goal.ARMS_RACE;
-			Contestant lead = contestants.values().stream().max(Comparator.comparingInt((Contestant o) -> race ? o.level : o.kills)).orElse(null);
-			eachFighter((c, p) -> {
-				if (lead == null) return;
-				int mine = race ? c.level + 1 : c.kills, top = race ? lead.level + 1 : lead.kills;
-				String what = race ? "Weapon " + mine + " of " + ladder.size() : mine + (mine == 1 ? " kill" : " kills");
-				String rest = lead == c || mine >= top ? ", you lead" : ", " + lead.name + " leads with " + (race ? "weapon " + top : top + (top == 1 ? " kill" : " kills"));
-				steady(p, Component.literal(what).withStyle(ChatFormatting.GOLD).append(Component.literal(rest).withStyle(ChatFormatting.GRAY)));
-			});
-		}
-		// Siege: how many monsters are still around.
-		if (settings.goal == Settings.Goal.SIEGE && clock % 40 == 25) {
-			int left = goals.monstersLeft();
-			if (left > 0) eachFighter((c, p) -> steady(p, Component.literal("Wave " + goals.wave + ": " + left + (left == 1 ? " monster left" : " monsters left")).withStyle(ChatFormatting.RED)));
-		}
-		// Infection: the infected see the nearest survivor, and survivors the nearest infected.
-		if (settings.goal == Settings.Goal.INFECTION && clock % 20 == 15) eachFighter((c, p) -> {
-			ServerPlayer nearest = null;
-			for (Contestant o : fighters()) {
-				ServerPlayer op = player(o);
-				if (op == null || o.camp == c.camp || op.level() != p.level()) continue;
-				if (nearest == null || op.distanceToSqr(p) < nearest.distanceToSqr(p)) nearest = op;
-			}
-			if (nearest == null) return;
-			boolean hunting = c.camp == Camp.INFECTED;
-			steady(p, Component.literal((hunting ? "Nearest survivor: " : "Nearest infected: ") + Math.round(nearest.distanceTo(p)) + " blocks " + direction(p.position(), nearest.position())).withStyle(hunting ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
-		});
 		pace.part("goal");
 		if (settings.goal == Settings.Goal.HILL) tickHill();
 		if (settings.goal == Settings.Goal.JUGGERNAUT) tickJuggernaut();
@@ -2659,8 +2702,6 @@ public class Game {
 			note(Component.literal("Fight!").withStyle(ChatFormatting.RED), Component.literal("You can hurt each other now"));
 			sound(SoundEvents.NOTE_BLOCK_PLING.value(), 2);
 		}
-		// While nobody can be hurt yet, everyone sees how long that lasts.
-		if (grace > 0 && clock % 20 == 0) eachFighter((c, p) -> steady(p, Hud.Line.GRACE, Component.literal("Fighting starts in " + (grace + 19) / 20 + "s").withStyle(grace <= 100 ? ChatFormatting.YELLOW : ChatFormatting.GREEN)));
 		if (grace > 0 && grace <= 60 && grace % 20 == 0) sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.4f);
 		if (clock % 10 == 0) {
 			long alive = contestants.values().stream().filter(c -> c.lives > 0).count();
@@ -2729,7 +2770,7 @@ public class Game {
 		double reach = settings.hillRadius + 0.5;
 		if (settings.hillMoveSeconds > 0 && clock > 0 && clock % (settings.hillMoveSeconds * 20) == 0) {
 			hill = supplySpot(level);
-			note(Component.empty(), Component.literal("The ring moved!").withStyle(ChatFormatting.AQUA));
+			eachFighter((c, p) -> flash(p, Component.literal("The ring moved: " + Math.round(Math.sqrt(p.blockPosition().distSqr(hill))) + " blocks " + direction(p.position(), Vec3.atBottomCenterOf(hill))).withStyle(ChatFormatting.AQUA)));
 			broadcast(Component.literal("The ring is at " + hill.getX() + ", " + hill.getY() + ", " + hill.getZ()).withStyle(ChatFormatting.AQUA));
 		}
 		if (clock % 10 == 0) {
@@ -2747,16 +2788,6 @@ public class Game {
 		eachContestant((c, p) -> {
 			double dx = p.getX() - hill.getX() - 0.5, dz = p.getZ() - hill.getZ() - 0.5;
 			if (fighting(c, p) && dx * dx + dz * dz <= reach * reach && Math.abs(p.getY() - hill.getY()) < 10) there.add(side(c));
-		});
-		// Everyone knows where the ring is, and how their side is doing on it.
-		Vec3 ring = Vec3.atBottomCenterOf(hill);
-		eachFighter((c, p) -> {
-			double dx = p.getX() - ring.x, dz = p.getZ() - ring.z;
-			boolean on = dx * dx + dz * dz <= reach * reach && Math.abs(p.getY() - hill.getY()) < 10;
-			int mine = held.getOrDefault(side(c), 0);
-			Component text = on ? Component.literal(there.size() > 1 ? "Push them off the ring!" : "On the ring: " + Math.min(mine + 1, settings.target()) + " of " + settings.target() + "s").withStyle(there.size() > 1 ? ChatFormatting.RED : ChatFormatting.GREEN)
-				: Component.literal("The ring is " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " blocks " + direction(p.position(), ring) + ", you have " + mine + " of " + settings.target() + "s").withStyle(ChatFormatting.AQUA);
-			steady(p, text);
 		});
 		if (there.size() != 1) return;
 		if (score(there.iterator().next(), 1)) finish(pendingWinner);
@@ -2840,11 +2871,6 @@ public class Game {
 		}
 		if (!fighting(c, player(c))) return;
 		player(c).addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
-		ServerPlayer jug = player(c);
-		eachFighter((o, p) -> {
-			if (o == c) steady(p, Component.literal("You're the juggernaut: " + held.getOrDefault(side(c), 0) + " of " + settings.target() + "s").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-			else if (p.level() == jug.level()) steady(p, Component.literal("Juggernaut " + c.name + " is " + Math.round(p.distanceTo(jug)) + " blocks " + direction(p.position(), jug.position())).withStyle(ChatFormatting.RED));
-		});
 		if (clock < settings.graceSeconds * 20) return;
 		score(c, 1);
 	}
@@ -4277,8 +4303,46 @@ public class Game {
 		if (play != null && phase == Phase.FIGHT) play.credit(victim, by);
 	}
 
+	/** They used the item that leads to the next test. */
+	boolean goesOn(ServerPlayer p) {
+		if (testing.walk.leads(p.getUUID()) && clicked(p)) testing.walk.next(p);
+		p.containerMenu.sendAllDataToRemote();
+		return true;
+	}
+
+	private int lastClick;
+
+	/** A click on a block comes twice, once for the block and once for the item. */
+	private boolean clicked(ServerPlayer p) {
+		int now = server.getTickCount();
+		if (now - lastClick < 6) return false;
+		lastClick = now;
+		return true;
+	}
+
+	/** The lobby is on its way. */
+	boolean opens() {
+		return opening != null;
+	}
+
+	/** Whatever is on is over right now, and nobody won. */
+	void cut() {
+		if (lobby != null) lobby.callOff();
+		recaps.forget();
+		if (nextRoundIn > 0) cancelMatch();
+		if (!phase.running()) return;
+		cancelMatch();
+		hud.clear();
+		endRound();
+	}
+
+	/** Back to the lobby without waiting. */
+	void straightBack() {
+		if (phase == Phase.ENDED && lobby != null && lobby.middle != null && !lobby.starting()) enterLobby();
+	}
+
 	public boolean mayDrop(ItemStack stack) {
-		return phase != Phase.LOBBY && (play == null || phase != Phase.FIGHT || play.mayDrop(stack));
+		return !Walkthrough.is(stack) && phase != Phase.LOBBY && (play == null || phase != Phase.FIGHT || play.mayDrop(stack));
 	}
 
 	public boolean fightsOldWay(ServerPlayer p, Entity target) {
@@ -4333,10 +4397,6 @@ public class Game {
 	}
 
 	/** An ongoing line above the hotbar about the goal, like the ring or the item count. */
-	void steady(ServerPlayer p, Component text) {
-		hud.ongoing(p, Hud.Line.GOAL, text);
-	}
-
 	void steady(ServerPlayer p, Hud.Line line, Component text) {
 		hud.ongoing(p, line, text);
 	}
@@ -4436,20 +4496,24 @@ public class Game {
 				ServerPlayer next = fighting.stream().filter(f -> f != p).findFirst().orElse(null);
 				p.setCamera(next == null ? p : next);
 				if (next != null) flash(p, Component.literal("Now watching " + next.getPlainTextName() + ". /watch next to switch").withStyle(ChatFormatting.AQUA));
-			} else if (p.getCamera() instanceof ServerPlayer seen && seen != p && clock % 40 == 0) {
-				// How the one you watch is doing, now and then.
-				Contestant sc = contestants.get(seen.getUUID());
-				steady(p, Hud.Line.WATCHING, Component.literal("Watching " + seen.getPlainTextName() + "  ").withStyle(ChatFormatting.AQUA)
-					.append(Component.literal("\u2764 " + halves(seen.getHealth())).withStyle(ChatFormatting.RED))
-					.append(Component.literal(sc == null ? "" : "  " + sc.kills + (sc.kills == 1 ? " kill" : " kills") + (sc.streak >= 2 ? ", " + sc.streak + " in a row" : "")
-						+ (settings.usesLives() ? ", " + sc.lives + (sc.lives == 1 ? " life" : " lives") : "")).withStyle(ChatFormatting.GRAY)));
 			}
 			if (settings.watcherNightVision && clock % 100 == 0) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false));
-			if (!mayControl(p) && p.level() == level && p.getCamera() == p && p.distanceToSqr(Vec3.atCenterOf(center)) > 300 * 300) {
-				p.teleportTo(level, center.getX() + 0.5, center.getY() + 20, center.getZ() + 0.5, java.util.Set.of(), p.getYRot(), 30, true);
+			if (!mayControl(p) && p.getCamera() == p && lost(p)) {
+				overlook(p);
 				flash(p, Component.literal("Back to the fight").withStyle(ChatFormatting.GRAY));
 			}
 		}
+	}
+
+	/** Whether someone is so far from the map that they can't see anything of the game. The lobby is close enough to look like it's near. */
+	private boolean lost(ServerPlayer p) {
+		double far = settings.map == ArenaMap.MY_WORLD ? 300 : mapRadius() + 80;
+		return p.level() != arenaLevel() || p.distanceToSqr(Vec3.atCenterOf(center)) > far * far;
+	}
+
+	/** Above the middle, where whoever only watches sees all of it. */
+	private void overlook(ServerPlayer p) {
+		p.teleportTo(arenaLevel(), center.getX() + 0.5, center.getY() + 20, center.getZ() + 0.5, java.util.Set.of(), p.getYRot(), 30, true);
 	}
 
 	/** Whoever is out can click a name to watch through that player's eyes. */
@@ -5084,8 +5148,9 @@ public class Game {
 			resetPlayer(player);
 		} else if (phase == Phase.EDITING) {
 			enterWorkshop(player, server.getPlayerList().getPlayers().size());
-		} else if (phase == Phase.LOBBY) {
+		} else if (phase == Phase.LOBBY || phase == Phase.ENDED && lobby != null) {
 			enterIsland(player, server.getPlayerList().getPlayers().size());
+			if (isBetweenRounds()) player.sendSystemMessage(Component.literal(plays(player) && bracket() == null ? "The next round starts soon, and you're in!" : "The next round starts soon.").withStyle(ChatFormatting.GREEN));
 		} else if (phase.running() || phase == Phase.RESTORING) {
 			boolean returning = backups.containsKey(player.getUUID());
 			backUp(player);
@@ -5096,6 +5161,7 @@ public class Game {
 				// Someone who comes in while everyone is still picking items can still play this round.
 				joinGathering(player);
 			} else if (phase == Phase.GATHER && c != null) {
+				waitInLobby();
 				player.setGameMode(settings.gathering() && !voteOnly ? GameType.CREATIVE : GameType.ADVENTURE);
 				offerVoteTo(player);
 				if (!voteOnly && settings.gatherMode == Settings.GatherMode.LOADOUT) offerLoadouts(player);
@@ -5104,6 +5170,7 @@ public class Game {
 			} else {
 				if (!returning) resetPlayer(player);
 				player.setGameMode(GameType.SPECTATOR);
+				if ((phase == Phase.COUNTDOWN || phase == Phase.FIGHT) && lost(player)) overlook(player);
 				if (phase == Phase.COUNTDOWN && missed.contains(player.getUUID())) {
 					startWithUs.add(player.getUUID());
 					player.sendSystemMessage(Component.literal("Welcome back! You're in when the fight starts.").withStyle(ChatFormatting.GREEN));
@@ -5208,6 +5275,7 @@ public class Game {
 		resetPlayer(player);
 		Contestant c = new Contestant(player.getUUID(), player.getPlainTextName());
 		contestants.put(player.getUUID(), c);
+		waitInLobby();
 		if (voteOnly) outfit(c, player);
 		player.setGameMode(settings.gathering() && !voteOnly ? GameType.CREATIVE : GameType.ADVENTURE);
 		player.sendSystemMessage(Component.literal("You're in this round! Everyone is still " + (voteOnly ? "voting for a map" : settings.gatherMode == Settings.GatherMode.LOADOUT ? "choosing a loadout" : "picking items") + ". ").withStyle(ChatFormatting.GREEN)
@@ -5292,7 +5360,9 @@ public class Game {
 	}
 
 	/** Whether the mob settings leave room for this mob. */
-	public boolean mayMobJoin(Entity entity) {
+	public boolean mayMobJoin(Entity entity, EntitySpawnReason reason) {
+		// Nobody ever sees what comes up in the caves far below a map, and it only takes time from everything else.
+		if (reason == EntitySpawnReason.NATURAL && phase != Phase.IDLE && phase != Phase.RESTORING && settings.map != ArenaMap.MY_WORLD && (!wild() || entity.getY() < center.getY() - deathDepth)) return false;
 		if (!mobRulesApply() || !(entity instanceof Mob mob) || goals.isPartOfSiege(mob) || goals.guests.contains(mob)) return true;
 		if (!isMobTypeAllowed(mob)) return false;
 		if (settings.maxMobs < Settings.NO_MOB_LIMIT) {
@@ -5300,6 +5370,11 @@ public class Game {
 			mobs++;
 		}
 		return true;
+	}
+
+	/** Whether animals and monsters come by themselves. In the lobby, and where a game has a place of its own, nothing does. */
+	private boolean wild() {
+		return (settings.hostileMobs || settings.passiveMobs) && settings.goal.arena == null;
 	}
 
 	private boolean isMobTypeAllowed(Mob mob) {
@@ -5373,7 +5448,7 @@ public class Game {
 		play();
 		// They decide now what they do in the next tick.
 		pace.part("bots");
-		bots.tick();
+		if (!replays.playing()) bots.tick();
 		// Last, so everything that happened this tick is in it.
 		pace.part("hud");
 		hud.tick();
@@ -5434,6 +5509,11 @@ public class Game {
 		}
 		owner.tick();
 		testing.tick();
+		// While everyone looks at how it was, the lobby and the world wait. The lobby would bring them all back to it.
+		if (replays.playing()) {
+			if (lobby != null) lobby.stay();
+			return;
+		}
 		if (recheckRematch) {
 			recheckRematch = false;
 			checkRematch(null);
@@ -5627,10 +5707,17 @@ public class Game {
 	private void still(boolean still) {
 		GameRule<Integer> growing = GameRules.RANDOM_TICK_SPEED;
 		if (still) rule(growing, 0);
-		else if (worldBackup != null) worldBackup.getCompoundOrEmpty("rules").getString(growing.id()).ifPresent(before -> loadRule(growing, before));
+		else asBefore(growing);
+	}
+
+	/** The way it was in their world. */
+	private void asBefore(GameRule<?> rule) {
+		if (worldBackup != null) worldBackup.getCompoundOrEmpty("rules").getString(rule.id()).ifPresent(before -> loadRule(rule, before));
 	}
 
 	private void applyRules() {
+		if (wild()) asBefore(GameRules.SPAWN_MOBS);
+		else rule(GameRules.SPAWN_MOBS, false);
 		rule(GameRules.KEEP_INVENTORY, false);
 		rule(GameRules.PVP, settings.pvp);
 		rule(GameRules.NATURAL_HEALTH_REGENERATION, settings.naturalRegen && !settings.oldCombat());
@@ -5647,13 +5734,18 @@ public class Game {
 		server.setDifficulty(Difficulty.byName(settings.difficulty.name().toLowerCase(java.util.Locale.ROOT)), true);
 		if (settings.time != Settings.Time.KEEP) {
 			rule(GameRules.ADVANCE_TIME, settings.time == Settings.Time.CYCLE);
-			setTime(settings.time == Settings.Time.NIGHT ? 18000 : settings.time == Settings.Time.FITS ? look().time() : 6000);
+			setTime(settings.time == Settings.Time.NIGHT ? 18000 : settings.time == Settings.Time.FITS ? hour() : 6000);
 		}
 		if (settings.weather != Settings.Weather.KEEP) {
 			rule(GameRules.ADVANCE_WEATHER, false);
 			boolean rain = settings.weather != Settings.Weather.CLEAR;
 			server.setWeatherParameters(rain ? 0 : 1_000_000, rain ? 1_000_000 : 0, rain, settings.weather == Settings.Weather.THUNDER);
 		}
+	}
+
+	/** The time of day this round is played at. */
+	private int hour() {
+		return play instanceof BedWars war && war.plan != null ? war.time() : settings.map.time();
 	}
 
 	/** Whose sky and colors this round has. In Bed Wars that depends on the islands. */

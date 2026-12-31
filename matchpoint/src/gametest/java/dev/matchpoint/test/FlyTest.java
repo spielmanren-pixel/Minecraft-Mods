@@ -33,7 +33,7 @@ public class FlyTest implements FabricClientGameTest {
 			context.waitTicks(100);
 			// How it is without: only to know, in the log.
 			fly(context, server, ArenaMap.CASTLE, false);
-			for (ArenaMap map : List.of(ArenaMap.CASTLE, ArenaMap.JUNGLE, ArenaMap.MAZE)) fly(context, server, map, true);
+			for (ArenaMap map : List.of(ArenaMap.CASTLE, ArenaMap.JUNGLE, ArenaMap.CANYON)) fly(context, server, map, true);
 			stopped(context, server);
 		} finally {
 			Flyover.off = true;
@@ -58,6 +58,11 @@ public class FlyTest implements FabricClientGameTest {
 		return c.getCameraEntity() != c.player;
 	}
 
+	/** How far the hand is behind the head, which is what makes it move. */
+	private static float hand(net.minecraft.client.Minecraft c) {
+		return Math.max(Math.abs(net.minecraft.util.Mth.wrapDegrees(c.player.yBob - c.player.getYRot())), Math.abs(c.player.xBob - c.player.getXRot()));
+	}
+
 	private static void fly(ClientGameTestContext context, TestServerContext server, ArenaMap map, boolean flyover) {
 		long began = System.nanoTime();
 		action(server, "start", settings(map, flyover));
@@ -67,11 +72,13 @@ public class FlyTest implements FabricClientGameTest {
 			long up = System.nanoTime();
 			Shots.bare(context, "fly-" + map.name().toLowerCase(Locale.ROOT));
 			// How tall whatever carries the camera is, all the way down.
-			float[] tall = {0};
+			float[] tall = {0}, shakes = {0};
 			context.waitFor(c -> {
 				if (away(c)) tall[0] = c.getCameraEntity().getEyeHeight();
+				shakes[0] = Math.max(shakes[0], hand(c));
 				return !away(c);
 			}, 2400);
+			check(shakes[0] < 1, "The hand is where it belongs, all the way down: " + shakes[0] + " degrees off");
 			Matchpoint.LOGGER.info("FLY: {}: the camera lands at a height of {}", map, tall[0]);
 			check(Math.abs(tall[0] - 1.62) < 0.01, "The camera lands exactly at eye height: " + tall[0]);
 			Matchpoint.LOGGER.info("FLY: {}: in the air after {} ms, for {} ms", map, (up - began) / 1_000_000, (System.nanoTime() - up) / 1_000_000);
@@ -83,7 +90,12 @@ public class FlyTest implements FabricClientGameTest {
 			Matchpoint.LOGGER.info("FLY: {} without a flight: on the map after {} ms", map, (System.nanoTime() - began) / 1_000_000);
 		}
 		BufferedImage first = Shots.bare(context, "landed-" + map.name().toLowerCase(Locale.ROOT) + (flyover ? "" : "-without"));
-		context.waitTicks(50);
+		float shakes = 0;
+		for (int i = 0; i < 50; i++) {
+			shakes = Math.max(shakes, context.computeOnClient(FlyTest::hand));
+			context.waitTicks(1);
+		}
+		check(shakes < 1, "And it holds still after that: " + shakes + " degrees off");
 		BufferedImage later = Shots.bare(context, "landed-later-" + map.name().toLowerCase(Locale.ROOT) + (flyover ? "" : "-without"));
 		double changed = Shots.changed(first, later, 45);
 		Matchpoint.LOGGER.info("FLY: {}: {} of the picture still changed after landing", map, String.format(Locale.ROOT, "%.4f", changed));

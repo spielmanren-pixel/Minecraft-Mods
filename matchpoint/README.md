@@ -1,13 +1,13 @@
 <img src="art/banner.png" alt="Matchpoint" width="640">
 
-# Matchpoint 6.1.1
+# Matchpoint 6.1.2
 
 Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecraft world, with friends or bots. When it's over, your world and everyone's items are back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 6.1.1](#new-in-611)
+- [New in 6.1.2](#new-in-612)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,7 +27,21 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 6.1.1
+## New in 6.1.2
+
+- **A new Colosseum**, built from a plan: an obelisk in the middle, four arches to climb and full stands around it. Small, medium and large each have a plan of their own
+- **Ten main maps** instead of sixteen
+- **Replays start over**: the whole map is always there, also when you watch from the lobby, and looking through someone's eyes is as smooth as it was for them
+- The line above your items is gone. It only comes back for a countdown you wait on, or when something just happened
+- The lobby and every map are there when you arrive: the screen waits until everything is drawn, and nobody stands in nothing any more
+- The next map is built while you still play, so the next round starts right away
+- Land that never arrived is asked for again, and a lobby with holes repairs itself
+- Your hand holds still while the camera flies over a map, and the camera no longer goes black far away from spawn
+- The ball in the lobby can be kicked after the first game, too
+- **Test everything** on the Testing page: the owner gets an item called Next that leads from one thing to the next, through every game, map and twist
+- The numbers of the countdown are in the middle, and nothing tells you where the juggernaut is
+
+### New in 6.1.1
 
 - The parkours only bring you back when you really fell, and nobody can push you off
 - Before a bot joins you in the pit, you pick how good it is, from Very easy to Ultra. It never hits harder or reaches further, it only plays smarter
@@ -73,12 +87,10 @@ Everything can be changed too: speed, prices, starting gear, bed cover, extra li
 
 ## Maps
 
-| | | | |
-| :---: | :---: | :---: | :---: |
-| <img src="art/maps/colosseum.png" alt="Colosseum" width="190"><br>Colosseum | <img src="art/maps/frozen_lake.png" alt="Frozen Lake" width="190"><br>Frozen Lake | <img src="art/maps/sky_islands.png" alt="Sky Islands" width="190"><br>Sky Islands | <img src="art/maps/jungle.png" alt="Jungle" width="190"><br>Jungle |
-| <img src="art/maps/maze.png" alt="Maze" width="190"><br>Maze | <img src="art/maps/canyon.png" alt="Canyon" width="190"><br>Canyon | <img src="art/maps/town.png" alt="Town" width="190"><br>Town | <img src="art/maps/volcano.png" alt="Volcano Island" width="190"><br>Volcano Island |
-| <img src="art/maps/cherry_grove.png" alt="Cherry Grove" width="190"><br>Cherry Grove | <img src="art/maps/desert.png" alt="Desert" width="190"><br>Desert | <img src="art/maps/harbor.png" alt="Pirate Harbor" width="190"><br>Pirate Harbor | <img src="art/maps/castle.png" alt="Castle Siege" width="190"><br>Castle Siege |
-| <img src="art/maps/rooftops.png" alt="Rooftops" width="190"><br>Rooftops | <img src="art/maps/giants_room.png" alt="Giant's Room" width="190"><br>Giant's Room | <img src="art/maps/winter_village.png" alt="Winter Village" width="190"><br>Winter Village | <img src="art/maps/haunted_manor.png" alt="Haunted Manor" width="190"><br>Haunted Manor |
+| | | | | |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="art/maps/colosseum.png" alt="Colosseum" width="150"><br>Colosseum | <img src="art/maps/jungle.png" alt="Jungle" width="150"><br>Jungle | <img src="art/maps/canyon.png" alt="Canyon" width="150"><br>Canyon | <img src="art/maps/town.png" alt="Town" width="150"><br>Town | <img src="art/maps/volcano.png" alt="Volcano Island" width="150"><br>Volcano Island |
+| <img src="art/maps/castle.png" alt="Castle Siege" width="150"><br>Castle Siege | <img src="art/maps/haunted_manor.png" alt="Haunted Manor" width="150"><br>Haunted Manor | <img src="art/maps/sky_islands.png" alt="Sky Islands" width="150"><br>Sky Islands | <img src="art/maps/rooftops.png" alt="Rooftops" width="150"><br>Rooftops | <img src="art/maps/giants_room.png" alt="Giant's Room" width="150"><br>Giant's Room |
 
 Every map comes in small, medium, large or any size you set. You can also play in your own world, right where you're standing, or let everyone vote.
 

@@ -147,7 +147,6 @@ final class Ring extends Lobby.Fun {
 			leave(p);
 			return;
 		}
-		if (f.streak >= 2 && now % 10 == 0) game.steady(p, Hud.Line.GOAL, Component.literal(f.streak + " in a row").withStyle(ChatFormatting.GOLD));
 	}
 
 	@Override
@@ -284,7 +283,7 @@ final class Ring extends Lobby.Fun {
 		f.streak = 0;
 		f.by = null;
 		f.backAt = game.clock + GONE;
-		game.hud.gone(p, Hud.Line.GOAL);
+		game.hud.gone(p, Hud.Line.RUN);
 		p.setGameMode(GameType.SPECTATOR);
 		Fighter b = by == null ? null : in.get(by.getUUID());
 		if (b == null || by == p) return;
@@ -293,7 +292,7 @@ final class Ring extends Lobby.Fun {
 		by.getInventory().add(new ItemStack(Items.GOLDEN_APPLE));
 		int arrows = 8 - Play.count(by, s -> s.is(Items.ARROW));
 		if (arrows > 0) by.getInventory().add(new ItemStack(Items.ARROW, arrows));
-		game.flash(by, Component.literal("You killed " + p.getPlainTextName()).withStyle(ChatFormatting.GREEN));
+		game.flash(by, Component.literal("You killed " + p.getPlainTextName() + (b.streak >= 2 ? ", " + b.streak + " in a row" : "")).withStyle(ChatFormatting.GREEN));
 		game.flash(p, Component.literal(by.getPlainTextName() + " killed you").withStyle(ChatFormatting.RED));
 		Game.soundFor(by, SoundEvents.EXPERIENCE_ORB_PICKUP, 1);
 		if (b.streak >= 3 && !Bots.is(by) && game.records.best("ring", by.getStringUUID(), by.getPlainTextName(), b.streak, false)) show();
@@ -306,7 +305,7 @@ final class Ring extends Lobby.Fun {
 		said.remove(p.getUUID());
 		if (p.getUUID().equals(asks)) asked();
 		if (p.isSpectator()) p.setGameMode(GameType.ADVENTURE);
-		game.hud.gone(p, Hud.Line.GOAL);
+		game.hud.gone(p, Hud.Line.RUN);
 		game.combat.clear(p);
 		p.removeAllEffects();
 		p.setAbsorptionAmount(0);

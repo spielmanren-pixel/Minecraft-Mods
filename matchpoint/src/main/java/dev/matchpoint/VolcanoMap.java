@@ -414,7 +414,7 @@ final class VolcanoMap extends Site {
 		for (int i = 0; i < 2; i++) {
 			double x = Math.cos(a) * r * 0.92 - Math.sin(a) * (i * 5 - 2.5), z = Math.sin(a) * r * 0.92 + Math.cos(a) * (i * 5 - 2.5);
 			if (s.toStart((int) x, (int) z) < 6 || !on((int) Math.round(x), (int) Math.round(z), "sand")) continue;
-			Ships.Berth b = new Ships.Berth(x, 0, z, a + (i - 0.5) * 0.4, 0, 0);
+			Berth b = new Berth(x, 0, z, a + (i - 0.5) * 0.4, 0, 0);
 			Forms.Form f = (px, py, pz) -> {
 				double[] q = b.in(px, py, pz);
 				double t = q[0] / 4.2, w = 1.15 * (1 - Math.pow(Math.min(1, Math.abs(t)), 3));

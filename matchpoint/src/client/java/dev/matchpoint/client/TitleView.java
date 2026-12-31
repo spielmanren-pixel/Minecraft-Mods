@@ -133,8 +133,9 @@ final class TitleView {
 		type.at(g, small, x - wide / 2, at + type.caps() / 2, 0xFFECEDEF);
 	}
 
-	/** Words around a middle, a bit bigger or smaller. */
-	private static void scaled(GuiGraphicsExtractor g, Words words, Type type, float wide, float x, float y, float size, int color) {
+	/** Words around a middle, a bit bigger or smaller. The empty dot after the last letter doesn't count. */
+	private static void scaled(GuiGraphicsExtractor g, Words words, Type type, float all, float x, float y, float size, int color) {
+		float wide = all - type.dot();
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
 		g.pose().scale(size, size);

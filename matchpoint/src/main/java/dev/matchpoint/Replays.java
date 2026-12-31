@@ -4,7 +4,9 @@ import dev.matchpoint.Recording.Actor;
 import dev.matchpoint.Recording.Round;
 import dev.matchpoint.Recording.Thing;
 import dev.matchpoint.Recording.Track;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -19,6 +21,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -43,6 +47,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -72,6 +77,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Replays {
 	/** Seconds to jump with Back and Forward. */
 	private static final int JUMP = 5 * 20;
+	/** Far enough for everyone in their own world, and not as far as the other places of a lobby. */
+	private static final int FAR = 200;
 	/** More block changes than this in one match are no longer kept, so the memory can't run out. */
 	private static final int MOST_CHANGES = 3_000_000;
 	/** And no more moves than this, about ten players for three hours. */
@@ -87,6 +94,10 @@ public final class Replays {
 	private boolean open;
 	private Round round;
 	private boolean tooMany;
+	/** How many blocks changed in this match. */
+	private int changes;
+	/** In someone's own world: what every block that changed in this match is now. The next round begins with those. */
+	private final Long2ObjectOpenHashMap<BlockState> changed = new Long2ObjectOpenHashMap<>();
 	private final Set<UUID> hurt = new HashSet<>();
 	private final Set<UUID> swung = new HashSet<>();
 	/** Everything that flies or lies around at the moment, by its id in the game. */
@@ -108,8 +119,9 @@ public final class Replays {
 			last = new Recording();
 			last.when = System.currentTimeMillis();
 			last.dimension = dimension;
-			game.air.keep(last);
 			tooMany = false;
+			changes = 0;
+			changed.clear();
 			frames = 0;
 			open = true;
 		}
@@ -119,6 +131,7 @@ public final class Replays {
 		round.goal = goal;
 		round.center = center;
 		round.start = last.length;
+		round.baseline.putAll(changed);
 		last.rounds.add(round);
 	}
 
@@ -127,9 +140,19 @@ public final class Replays {
 		if (open && round != null && round.end < 0 && round.fight >= 0) round.knockOuts.add(last.length);
 	}
 
-	/** The map was built somewhere else than where the round began, so the replay starts there. */
+	/**
+	 * The map stands there now, whoever built it and when: often long before the round, while everyone was still in the
+	 * lobby. So all of it is kept the way it is, and the replay begins here.
+	 */
 	void arenaAt(BlockPos center) {
-		if (open && round != null && round.end < 0) round.center = center;
+		ServerLevel level = open ? game.server.getLevel(last.dimension) : null;
+		if (level == null || round == null || round.end >= 0) return;
+		live.clear();
+		changed.clear();
+		List<Recording.Scene> earlier = last.rounds.stream().filter(r -> r != round && r.scene != null).map(r -> r.scene).toList();
+		Recording.Scene now = Recording.Scene.of(level, center);
+		round.begins(last.length, center, now);
+		if (!earlier.isEmpty()) Util.backgroundExecutor().execute(() -> now.share(earlier));
 	}
 
 	/** Whether block changes matter now, for a recording or for whoever watches one. */
@@ -144,19 +167,19 @@ public final class Replays {
 
 	/** Every block change, from the world itself. */
 	public void onBlock(ServerLevel level, BlockPos pos, BlockState old, BlockState now) {
-		if (playing != null && playing.level == level) playing.stage.disturbed(pos);
+		if (playing != null && playing.level == level && playing.stage != null) playing.stage.disturbed(pos);
 		if (!open || tooMany || level.dimension() != last.dimension) return;
-		if (last.changeStates.size() >= MOST_CHANGES) {
+		// Only what belongs to it. The next map goes up while everyone fights on this one, and the last one comes down.
+		if (round.scene != null ? !round.scene.has(pos) : Math.abs(pos.getX() - round.center.getX()) > FAR || Math.abs(pos.getZ() - round.center.getZ()) > FAR) return;
+		long key = pos.asLong();
+		if (round.scene == null) changed.put(key, now);
+		if (round.end >= 0) return;
+		if (++changes >= MOST_CHANGES) {
 			tooMany = true;
 			Matchpoint.LOGGER.warn("Matchpoint replay: too many block changes, the rest of this match is kept without them");
 			return;
 		}
-		long key = pos.asLong();
-		last.baseline.putIfAbsent(key, old);
-		last.changeTicks.add(last.length);
-		last.changePositions.add(key);
-		last.changeStates.add(now);
-		last.changeBefore.add(old);
+		round.change(last.length, key, old, now);
 	}
 
 	private boolean listening(ResourceKey<Level> where) {
@@ -225,7 +248,9 @@ public final class Replays {
 			} else {
 				if (fighting && round.fight < 0) {
 					round.fight = last.length;
-					more();
+					round.time = game.server.overworld().getOverworldClockTime();
+					if (round.scene != null) game.air.keep(round);
+					else more();
 				}
 				for (UUID id : playing) {
 					ServerPlayer player = game.server.getPlayerList().getPlayer(id);
@@ -416,7 +441,7 @@ public final class Replays {
 			if (chunk == null) continue;
 			for (Map.Entry<BlockPos, BlockEntity> e : chunk.getBlockEntities().entrySet()) {
 				long key = e.getKey().asLong();
-				if (last.baseline.containsKey(key) && !last.extras.containsKey(key)) last.extras.put(key, e.getValue().saveWithFullMetadata(level.registryAccess()));
+				if (round.baseline.containsKey(key) && !round.extras.containsKey(key)) round.extras.put(key, e.getValue().saveWithFullMetadata(level.registryAccess()));
 			}
 		}
 	}
@@ -451,6 +476,25 @@ public final class Replays {
 	/** The game is about to give someone a part of the world. True when they got the one from the replay instead. */
 	public boolean instead(ServerPlayer player, LevelChunk chunk) {
 		return playing != null && chunk.getLevel() == playing.level && playing.viewers.containsKey(player.getUUID()) && playing.stage.instead(player, chunk);
+	}
+
+	/** Whether someone looks through someone else's eyes right now. */
+	boolean through(ServerPlayer p) {
+		return playing != null && playing.eyesOf(p) != null;
+	}
+
+	/** Whether what's really there would only be in the way of what someone watches. */
+	boolean hides(Entity what, ServerPlayer from) {
+		return playing != null && playing.hides(what, from);
+	}
+
+	/** The last match is over, but nobody wrote its end down yet. */
+	boolean closes() {
+		return open;
+	}
+
+	void drawn(ServerPlayer p) {
+		if (playing != null) playing.drawn(p);
 	}
 
 	// Watching
@@ -495,7 +539,7 @@ public final class Replays {
 	void click(ServerPlayer owner, String[] parts) {
 		String what = parts.length > 1 ? parts[1] : "";
 		String said = press(owner, what, parts.length > 2 ? parts[2] : "");
-		if (said != null) owner.sendSystemMessage(Component.literal(said).withStyle(said.startsWith("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		if (said != null) owner.sendSystemMessage(Component.literal(said).withStyle(ChatFormatting.YELLOW));
 	}
 
 	/** For /replay and what comes after it. */
@@ -519,8 +563,12 @@ public final class Replays {
 				return from == null || open && playing == null ? "There's nothing to save yet." : save(from, owner);
 			}
 			case "open" -> {
-				Recording saved = load(with);
-				return saved == null ? "That replay is broken." : watch(saved);
+				if (busy()) return "One moment.";
+				loading = CompletableFuture.supplyAsync(() -> load(with), Util.ioPool()).thenAcceptAsync(saved -> {
+					String problem = saved == null ? "That replay is broken." : watch(saved);
+					if (problem != null) owner.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+				}, game.server);
+				return null;
 			}
 			case "saved" -> savedPage(owner);
 			case "delete" -> delete(with);
@@ -548,8 +596,8 @@ public final class Replays {
 			case "forward" -> p.seek(now + JUMP);
 			// To any moment, counted from the start of the round.
 			case "to" -> p.seek(r.start + Menus.number(with));
-			case "again" -> p.goToRound(0, false);
-			case "round" -> p.goToRound(Menus.number(with), false);
+			case "again" -> p.goToRound(0);
+			case "round" -> p.goToRound(Menus.number(with));
 			default -> {
 				return null;
 			}
@@ -776,23 +824,47 @@ public final class Replays {
 		}
 	}
 
-	/** Keeps a whole match for good. */
+	/** A replay that's being written or read right now. */
+	private CompletableFuture<?> saving, loading;
+
+	private boolean busy() {
+		return saving != null && !saving.isDone() || loading != null && !loading.isDone();
+	}
+
+	/** Before the world closes, what's being saved has to be on the disk. */
+	void settle() {
+		if (saving != null) saving.handle((done, e) -> null).completeOnTimeout(null, 20, TimeUnit.SECONDS).join();
+	}
+
+	/** Keeps a whole match for good. A long one takes a second, and nobody has to notice that. */
 	private String save(Recording match, ServerPlayer owner) {
 		if (!match.name.isEmpty()) return "It's saved already.";
+		if (busy()) return "One moment.";
 		String id = Long.toString(System.currentTimeMillis(), 36);
 		match.name = (match.rounds.size() == 1 ? match.rounds.getFirst().goal : match.rounds.size() + " rounds") + ", " + when(match);
-		try {
-			Files.createDirectories(folder());
-			NbtIo.writeCompressed(match.write(owner.registryAccess()), folder().resolve(id + ".dat"));
-			// The name on its own, so the list doesn't have to open every replay there is.
-			Files.writeString(folder().resolve(id + ".name"), match.name);
-			names.put(id, match.name);
-			return "Saved as \"" + match.name + "\". Find it under Saved replays.";
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save a replay", e);
-			match.name = "";
-			return "Couldn't save it: " + e.getMessage();
-		}
+		Path folder = folder();
+		String name = match.name;
+		saving = CompletableFuture.runAsync(() -> {
+			try {
+				Files.createDirectories(folder);
+				Path part = folder.resolve(id + ".part");
+				NbtIo.writeCompressed(match.write(game.server.registryAccess()), part);
+				// The name on its own, so the list doesn't have to open every replay there is.
+				Files.writeString(folder.resolve(id + ".name"), name);
+				Files.move(part, folder.resolve(id + ".dat"));
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		}, Util.ioPool());
+		saving.whenCompleteAsync((done, e) -> {
+			if (e == null) names.put(id, name);
+			else {
+				Matchpoint.LOGGER.warn("Could not save a replay", e);
+				match.name = "";
+			}
+			owner.sendSystemMessage(Component.literal(e == null ? "Saved as \"" + name + "\". Find it under Saved replays." : "Couldn't save it. Is the disk full?").withStyle(e == null ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		}, game.server);
+		return null;
 	}
 
 	private Recording load(String id) {
@@ -809,7 +881,7 @@ public final class Replays {
 
 	/** How many ticks the last match has, how many block changes, rounds, things that moved and sounds. */
 	int[] size() {
-		return last == null ? new int[5] : new int[] {last.length, last.changeStates.size(), last.rounds.size(), last.rounds.stream().mapToInt(r -> r.things.size()).sum(), last.heard.size()};
+		return last == null ? new int[5] : new int[] {last.length, last.changes() + last.rounds.stream().mapToInt(r -> r.scene == null ? 0 : r.scene.blocks()).sum(), last.rounds.size(), last.rounds.stream().mapToInt(r -> r.things.size()).sum(), last.heard.size()};
 	}
 
 	int puppets() {

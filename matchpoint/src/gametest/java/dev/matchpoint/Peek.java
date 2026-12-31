@@ -50,6 +50,17 @@ public final class Peek {
 	}
 
 	/** The same for the arenas of the party games, small and big. */
+	/** Blocks that belong to no piece of a map's plan, and gaps nobody fits through. Maps without a plan have none. */
+	public static java.util.Set<String> planProblems() {
+		java.util.Set<String> wrong = new java.util.TreeSet<>();
+		for (ArenaMap map : ArenaMap.BUILT) for (int[] c : new int[][] {{16, 2}, {24, 3}, {40, 4}, {40, 8}, {50, 9}, {64, 12}, {100, 16}}) {
+			Sketch sketch = new Sketch(c[0], c[1], c[0] * 0.7, 7);
+			Maps.draw(map.name(), sketch);
+			if (!sketch.pieces.isEmpty()) for (String problem : Plan.wrong(sketch, c[0] < 32 ? c[0] - 2.5 : c[0] - 4)) wrong.add(map.label + " " + c[0] + ": " + problem);
+		}
+		return wrong;
+	}
+
 	public static java.util.Set<String> partyMapProblems() {
 		java.util.Set<String> wrong = new java.util.TreeSet<>();
 		for (ArenaMap map : ArenaMap.values()) if (map.special() && map != ArenaMap.BED_ISLANDS) for (int people : new int[] {1, 6, 16}) {
@@ -108,6 +119,50 @@ public final class Peek {
 	/** The map somebody looks at now, or null. */
 	public static String visiting() {
 		return Matchpoint.game().lobby.visit.at();
+	}
+
+	/** The walk through everything: what it's at, whether that has begun, and how many there are. Empty when it's over. */
+	public static String walk() {
+		return Matchpoint.game().testing.walk.now();
+	}
+
+	public static boolean walks() {
+		return Matchpoint.game().testing.walk.moving();
+	}
+
+	/** What a step of it should look like: the game and the map, the place to look at, or the spot in the lobby. */
+	public static String walkWants() {
+		return Matchpoint.game().testing.walk.wants();
+	}
+
+	/** What someone reads above their hotbar all the time. */
+	public static String above(net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().hud.reads(p.getUUID());
+	}
+
+	public static boolean stopReplay() {
+		boolean on = Matchpoint.game().replays.playing();
+		Matchpoint.game().replays.stop();
+		return on;
+	}
+
+	public static boolean isNext(net.minecraft.world.item.ItemStack stack) {
+		return Walkthrough.is(stack);
+	}
+
+	/** How long this part of the game has been going on, in ticks. */
+	public static int clock() {
+		return Matchpoint.game().clock;
+	}
+
+	/** Whether every block of the island is there. */
+	public static boolean whole() {
+		return Matchpoint.game().lobby.mend.whole(Matchpoint.game().arenaLevel());
+	}
+
+	/** How many blocks of the island were put back because they were gone. */
+	public static int mended() {
+		return Matchpoint.game().lobby.mend.mended;
 	}
 
 	/** Whether this is where maps stand that somebody only looks at. */
@@ -561,10 +616,18 @@ public final class Peek {
 
 	/** What's drawn on the menu that a game would start with. */
 	public static void choose(java.util.function.Consumer<Settings> how) {
-		Matchpoint.game().menus.change(Matchpoint.game().bots.people().getFirst(), how);
+		// Whoever came back to life is the last one in the list.
+		ServerPlayer owner = Matchpoint.game().bots.people().stream().filter(Matchpoint.game()::mayControl).findFirst().orElseThrow();
+		// As if they had opened the menu before.
+		Matchpoint.game().menus.begin(owner);
+		Matchpoint.game().menus.change(owner, how);
 	}
 
 	/** The map that stands there before anyone started a game on it, or nothing. */
+	public static String earlyState() {
+		return Matchpoint.game().earlyState();
+	}
+
 	public static String early() {
 		MapBuilder early = Matchpoint.game().builtEarly();
 		return early == null ? "" : early.map.name();
@@ -662,6 +725,16 @@ public final class Peek {
 		return now != null && now.started && now.cast.count() > 0;
 	}
 
+	/** Whether it stands still until everyone's game has drawn it, or the next round is made ready. */
+	public static boolean replayWaits() {
+		Playback now = Matchpoint.game().replays.now();
+		return now == null || !now.started || now.waits();
+	}
+
+	public static int replayRound() {
+		return Matchpoint.game().replays.now().roundIndex;
+	}
+
 	public static boolean replayPaused() {
 		return Matchpoint.game().replays.now().paused;
 	}
@@ -680,6 +753,12 @@ public final class Peek {
 		for (net.minecraft.core.BlockPos at : stage.some(count)) all.put(at, stage.at(at));
 		lastStage = List.copyOf(all.keySet());
 		return all;
+	}
+
+	/** Whether there's nothing at a place in the replay. */
+	public static boolean replayAir(BlockPos at) {
+		net.minecraft.world.level.block.state.BlockState state = Matchpoint.game().replays.now().stage.at(at);
+		return state.isAir() || state.is(net.minecraft.world.level.block.Blocks.LIGHT);
 	}
 
 	public static List<net.minecraft.core.BlockPos> lastStage() {

@@ -497,7 +497,7 @@ final class RoomMap extends Site {
 	/** An old friend. */
 	private void bear(double x, double z) {
 		double f = q * 1.12, a = Math.PI + Math.PI / 4;
-		Ships.Berth b = new Ships.Berth(x, -0.5, z, a, 0, 0);
+		Berth b = new Berth(x, -0.5, z, a, 0, 0);
 		// u is where it looks, v is to its side.
 		Forms.Form body = Forms.grown(1.2 * f, Forms.egg(0, 5.4 * f, 0, 4.4 * f, 5.6 * f, 4.7 * f), Forms.ball(0.5 * f, 13.2 * f, 0, 4.1 * f)), ears = Forms.all(Forms.ball(0, 16.4 * f, 3.2 * f, 1.7 * f), Forms.ball(0, 16.4 * f, -3.2 * f, 1.7 * f));
 		Forms.Form arms = Forms.all(Forms.limb(0.6 * f, 9 * f, 4 * f, 1.7 * f, 3.6 * f, 4.6 * f, 5.8 * f, 1.75 * f), Forms.limb(0.6 * f, 9 * f, -4 * f, 1.7 * f, 3.6 * f, 4.6 * f, -5.8 * f, 1.75 * f));
@@ -524,7 +524,7 @@ final class RoomMap extends Site {
 		}, x - 7 * f, 7 * f, z - 7 * f, x + 7 * f, 12 * f, z + 7 * f, (px, py, pz, up, in) -> "red_wool", true, false);
 	}
 
-	private void dot(Ships.Berth b, double u, double h, double v, String block) {
+	private void dot(Berth b, double u, double h, double v, String block) {
 		double[] p = b.out(u, h, v);
 		s.set((int) Math.round(p[0]), (int) Math.round(p[1]), (int) Math.round(p[2]), block);
 	}

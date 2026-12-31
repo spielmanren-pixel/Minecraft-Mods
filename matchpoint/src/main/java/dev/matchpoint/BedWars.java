@@ -433,24 +433,34 @@ final class BedWars extends Play {
 	/** The map whose sky, colors and time of day fit these islands. */
 	ArenaMap look() {
 		return switch (plan.theme) {
-			case OASIS -> ArenaMap.DESERT;
-			case FROST -> ArenaMap.FROZEN_LAKE;
+			case OASIS, COVE -> ArenaMap.CASTLE;
+			case FROST -> ArenaMap.SNOW_TOWER;
 			case RUINS -> ArenaMap.JUNGLE;
 			case EMBER -> ArenaMap.ROOFTOPS;
 			case ENDLESS -> ArenaMap.GLASS_BRIDGE;
 			case CANDY -> ArenaMap.SKY_ISLANDS;
 			case PUMPKIN -> ArenaMap.HAUNTED_MANOR;
 			case NEON -> ArenaMap.ROOFTOPS;
-			case COVE -> ArenaMap.HARBOR;
 			case COPPER -> ArenaMap.TOWN;
 			case OWN -> ArenaMap.OWN;
-			default -> ArenaMap.CHERRY_GROVE;
+			default -> ArenaMap.SKY_RING;
 		};
 	}
 
 	/** The air of some islands, where it's not like any map's. */
 	String biome() {
-		return plan.theme == BedPlan.Theme.EMBER ? "crimson_forest" : plan.theme == BedPlan.Theme.ENDLESS ? "the_end" : null;
+		return switch (plan.theme) {
+			case EMBER -> "crimson_forest";
+			case ENDLESS -> "the_end";
+			case OASIS -> "lukewarm_ocean";
+			case COVE -> "warm_ocean";
+			default -> null;
+		};
+	}
+
+	/** The time of day that suits these islands. Ice looks best at noon. */
+	int time() {
+		return plan.theme == BedPlan.Theme.FROST ? 6000 : look().time();
 	}
 
 	@Override

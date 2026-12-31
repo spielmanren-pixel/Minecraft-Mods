@@ -72,7 +72,7 @@ public class WorldJournal {
 	/** Leftovers in unloaded chunks, removed whenever they load. Outlives the round. */
 	private final Set<UUID> purge = new HashSet<>();
 	/** What was there when a map was finished, for every block that changed since, and what else belongs to that moment. */
-	private record Marked(ServerLevel level, Long2ObjectOpenHashMap<BlockState> blocks, long[] contents, Set<UUID> there) {
+	private record Marked(ServerLevel level, Long2ObjectOpenHashMap<BlockState> blocks, long[] contents, Set<UUID> there, java.util.function.Predicate<BlockPos> within) {
 	}
 
 	private Marked marked;
@@ -131,7 +131,7 @@ public class WorldJournal {
 
 	public void recordBlock(ServerLevel level, BlockPos pos, BlockState old) {
 		dim(level.dimension()).blocks.putIfAbsent(pos.asLong(), old);
-		if (marked != null && marked.level == level) marked.blocks.putIfAbsent(pos.asLong(), old);
+		if (marked != null && marked.level == level && marked.within.test(pos)) marked.blocks.putIfAbsent(pos.asLong(), old);
 	}
 
 	public void onChunkLoad(ServerLevel level, LevelChunk chunk) {
@@ -239,11 +239,11 @@ public class WorldJournal {
 
 	// Restoring
 
-	/** From here on it also knows how to get back to how a map is right now. @param map everything that's part of it */
-	void mark(ServerLevel level, long[] map) {
+	/** From here on it also knows how to get back to how a map is right now. @param map everything that's part of it, @param within where that map is */
+	void mark(ServerLevel level, long[] map, java.util.function.Predicate<BlockPos> within) {
 		if (!active) return;
 		long[] contents = java.util.Arrays.stream(map).filter(pos -> level.getBlockState(BlockPos.of(pos)).hasBlockEntity()).toArray();
-		marked = new Marked(level, new Long2ObjectOpenHashMap<>(), contents, new HashSet<>(spawned));
+		marked = new Marked(level, new Long2ObjectOpenHashMap<>(), contents, new HashSet<>(spawned), within);
 	}
 
 	/** That map isn't needed any more. */
