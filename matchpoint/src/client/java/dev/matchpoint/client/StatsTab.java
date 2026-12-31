@@ -110,7 +110,7 @@ final class StatsTab {
 		wide.accept(new Person(full, l, place));
 		Stats.Line me = mine ? null : line(info.me);
 		if (me != null && me.rounds > 0) wide.accept(new Against(full, me, l));
-		int one = one;
+		int one = columnOf(full, columns);
 		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", null, one));
 		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", null, one));
 		add.accept(new Fact("skeleton_skull", number(l.deaths), l.deaths == 1 ? "death" : "deaths", null, one));
