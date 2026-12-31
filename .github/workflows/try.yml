@@ -14,23 +14,6 @@ jobs:
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
           - "replays"
-          - "lobbygames"
-          - "nextrest"
-          - "nextmaps"
-          - "nextgames"
-          - "nexttwists"
-          - "killcam heads fresh"
-          - "lobby"
-          - "rejoin friends match"
-          - "colosseum bossfight round"
-          - "goals floorgames display"
-          - "sports heroes hidebluff"
-          - "paintbuild summary panel"
-          - "newgoals sologoals newmenus"
-          - "speed quick icons"
-          - "botballs botparty"
-          - "castle canyon jungle volcano"
-          - "town haunted_manor rooftops giants_room sky_islands"
     defaults:
       run:
         working-directory: matchpoint

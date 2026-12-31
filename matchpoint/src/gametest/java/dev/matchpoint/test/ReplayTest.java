@@ -229,9 +229,10 @@ public class ReplayTest implements FabricClientGameTest {
 			int looked = 0;
 			List<String> bad = new ArrayList<>();
 			for (Map.Entry<BlockPos, BlockState> e : should.entrySet()) {
-				if (!c.level.hasChunkAt(e.getKey())) continue;
-				looked++;
 				BlockState is = c.level.getBlockState(e.getKey());
+				// Too far away to be there at all.
+				if (is.is(Blocks.VOID_AIR)) continue;
+				looked++;
 				if (is != e.getValue()) bad.add(e.getKey().toShortString() + " is " + is + " and not " + e.getValue());
 			}
 			return looked < 50 ? "only " + looked + " of " + should.size() + " blocks are there" : bad.isEmpty() ? null : bad.size() + " of " + looked + ": " + bad.subList(0, Math.min(3, bad.size()));
@@ -369,7 +370,7 @@ public class ReplayTest implements FabricClientGameTest {
 			for (BlockPos at : Peek.lastStage()) all.put(at, s.overworld().getBlockState(at));
 			return all;
 		});
-		check(context.computeOnClient(c -> real.entrySet().stream().allMatch(e -> !c.level.hasChunkAt(e.getKey()) || c.level.getBlockState(e.getKey()) == e.getValue())), "The world looks the way it is again");
+		check(context.computeOnClient(c -> real.entrySet().stream().allMatch(e -> c.level.getBlockState(e.getKey()).is(Blocks.VOID_AIR) || c.level.getBlockState(e.getKey()) == e.getValue())), "The world looks the way it is again");
 		check(context.computeOnClient(c -> c.getCameraEntity() == c.player), "And everyone looks through their own eyes");
 
 		// The same from the disk.

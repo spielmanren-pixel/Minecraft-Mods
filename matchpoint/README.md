@@ -29,6 +29,10 @@ On a dedicated server, put both jars on the server. The first operator who joins
 
 ## New in 6.1.2
 
+- **A new Colosseum**, built from a plan: an obelisk in the middle, four arches to climb and full stands around it. Small, medium and large each have a plan of their own
+- **Ten main maps** instead of sixteen
+- **Replays start over**: the whole map is always there, also when you watch from the lobby, and looking through someone's eyes is as smooth as it was for them
+- The line above your items is gone. It only comes back for a countdown you wait on, or when something just happened
 - The lobby and every map are there when you arrive: the screen waits until everything is drawn, and nobody stands in nothing any more
 - The next map is built while you still play, so the next round starts right away
 - Land that never arrived is asked for again, and a lobby with holes repairs itself
