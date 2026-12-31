@@ -57,6 +57,9 @@ public class OwnTest implements FabricClientGameTest {
 			for (int i = 0; i < 12; i++) context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
 			context.getInput().typeChars("Brick Yard");
 			context.waitTicks(3);
+			// There's no page for typing a size, so a right click does nothing.
+			click(context, "Size: 49 x 49", InputConstants.MOUSE_BUTTON_RIGHT);
+			context.waitTicks(3);
 			click(context, "Save");
 			until(server, s -> Peek.own("brick yard").length > 0, 100);
 			until(server, s -> Peek.own("Brick Yard")[3] > 0, 1200);
