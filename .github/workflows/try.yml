@@ -13,7 +13,23 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "replays"
+          - "fly"
+          - "tools,freshtwists combat"
+          - "soak1 bots"
+          - "surprises stats moretwists"
+          - "ownmaps ownbeds workshop"
+          - "bedwars bedteams bedextras"
+          - "ladder cup again"
+          - "soak2 hunt isles"
+          - "soak3 teamgoals"
+          - "monkey1 guard"
+          - "monkey2 partygames"
+          - "soak4 fun races"
+          - "botfights twists rewards"
+          - "botsecrets botbuild jokes"
+          - "bottogether botraces owner bedrules"
+          - "botteams botplaces"
+          - "botislands tour pairs modes"
     defaults:
       run:
         working-directory: matchpoint
