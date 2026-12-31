@@ -110,6 +110,8 @@ public class MatchTest implements FabricClientGameTest {
 		waitFor(server, Phase.ENDED, 40);
 		server.runOnServer(s -> check(Peek.untilNext() <= 40, "The next round comes after 2 seconds: " + Peek.untilNext()));
 		waitFor(server, Phase.FIGHT, 1200);
+		for (String name : List.of("Friend1", "Friend2", "Friend3")) slay(server, name, "Player0");
+		waitFor(server, Phase.ENDED, 40);
 	}
 
 	private static void match(ClientGameTestContext context, TestServerContext server) {
