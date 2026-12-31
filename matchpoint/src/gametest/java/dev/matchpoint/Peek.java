@@ -501,10 +501,15 @@ public final class Peek {
 		Matchpoint.game().menus.change(Matchpoint.game().bots.people().getFirst(), how);
 	}
 
-	/** The map that stands there before anyone started a game on it, and where, or nothing. */
+	/** The map that stands there before anyone started a game on it, or nothing. */
 	public static String early() {
 		MapBuilder early = Matchpoint.game().builtEarly();
-		return early == null ? "" : early.map + " " + early.center.toShortString();
+		return early == null ? "" : early.map.name();
+	}
+
+	/** And where. */
+	public static BlockPos earlyAt() {
+		return Matchpoint.game().builtEarly().center;
 	}
 
 	/** What a game would start with right now, and the map of the one being played. */

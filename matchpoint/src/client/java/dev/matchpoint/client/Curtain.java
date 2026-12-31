@@ -41,11 +41,11 @@ public final class Curtain {
 		boolean jumped = was != null && level == client.level && eye.distanceTo(was) > JUMP && now - played < 4;
 		was = eye;
 		level = client.level;
-		if (jumped && !Painter.done(client)) {
+		if (jumped && !WorldDrawing.done(client)) {
 			fell = now;
 			lifts = -1;
 		}
-		if (fell >= 0 && (now - fell > MOST || Painter.done(client))) {
+		if (fell >= 0 && (now - fell > MOST || WorldDrawing.done(client))) {
 			fell = -1;
 			lifts = now;
 		}

@@ -1,6 +1,6 @@
 package dev.matchpoint.client.mixin;
 
-import dev.matchpoint.client.Painter;
+import dev.matchpoint.client.WorldDrawing;
 import net.minecraft.TracingExecutor;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 abstract class SightMixin {
 	@Redirect(method = "scheduleFullUpdate", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;backgroundExecutor()Lnet/minecraft/TracingExecutor;"), require = 0)
 	private TracingExecutor matchpoint$own() {
-		return Painter.sight();
+		return WorldDrawing.sight();
 	}
 }

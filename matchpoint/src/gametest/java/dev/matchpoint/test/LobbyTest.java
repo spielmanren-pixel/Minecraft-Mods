@@ -416,7 +416,7 @@ public class LobbyTest implements FabricClientGameTest {
 
 	private static void choose(TestServerContext server, java.util.function.Consumer<Settings> how, ArenaMap map) {
 		server.runOnServer(s -> Peek.choose(how));
-		until(server, s -> Peek.early().startsWith(map + " "), 1200);
+		until(server, s -> Peek.early().equals(map.name()), 1200);
 	}
 
 	/** The next map goes up as soon as it's chosen, while everyone's still in the lobby. */
@@ -433,29 +433,30 @@ public class LobbyTest implements FabricClientGameTest {
 		choose(server, plain, ArenaMap.JUNGLE);
 		// Somebody changes their mind.
 		choose(server, plain.andThen(c -> c.map = ArenaMap.CASTLE), ArenaMap.CASTLE);
-		String castle = server.computeOnServer(s -> Peek.early());
+		BlockPos castle = server.computeOnServer(s -> Peek.earlyAt());
 		server.runOnServer(s -> check(s.getPlayerList().getPlayers().stream().allMatch(p -> p.blockPosition().closerThan(Peek.island(), 40)), "Everyone's still in the lobby"));
 		int began = server.computeOnServer(MinecraftServer::getTickCount);
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
 		until(server, s -> Matchpoint.game().phase() == Phase.COUNTDOWN, 200);
 		int took = server.computeOnServer(MinecraftServer::getTickCount) - began;
 		check(took < 12, "The map they chose is there right away: " + took);
-		server.runOnServer(s -> check(castle.equals("CASTLE " + Peek.middle().toShortString()), "On the one that was built: " + castle + " and " + Peek.middle().toShortString()));
+		server.runOnServer(s -> check(Peek.map() == ArenaMap.CASTLE && castle.closerThan(Peek.middle(), 60), "On the one that was built: " + castle + " and " + Peek.middle()));
 		waitFor(server, Phase.FIGHT, 1200);
 		over(context, server);
 		// A surprise, and Bed Wars with islands that are one.
 		server.runOnServer(s -> Peek.choose(plain.andThen(c -> c.map = ArenaMap.RANDOM)));
-		until(server, s -> !Peek.early().isEmpty() && !Peek.early().startsWith("CASTLE"), 1200);
+		until(server, s -> !Peek.early().isEmpty() && !Peek.early().equals("CASTLE"), 1200);
 		String surprise = server.computeOnServer(s -> Peek.early());
+		BlockPos there = server.computeOnServer(s -> Peek.earlyAt());
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
 		waitFor(server, Phase.FIGHT, 1200);
-		server.runOnServer(s -> check(surprise.endsWith(" " + Peek.middle().toShortString()) && surprise.startsWith(Peek.map() + " "), "The surprise is the one that was built: " + surprise + " and " + Peek.map() + " " + Peek.middle().toShortString()));
+		server.runOnServer(s -> check(surprise.equals(Peek.map().name()) && there.closerThan(Peek.middle(), 60), "The surprise is the one that was built: " + surprise + " at " + there + " and " + Peek.map() + " at " + Peek.middle()));
 		over(context, server);
 		choose(server, plain.andThen(c -> c.goal = Settings.Goal.BEDWARS), Settings.Goal.BEDWARS.arena);
-		String beds = server.computeOnServer(s -> Peek.early());
+		BlockPos beds = server.computeOnServer(s -> Peek.earlyAt());
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
 		waitFor(server, Phase.FIGHT, 1200);
-		server.runOnServer(s -> check(beds.endsWith(" " + Peek.middle().toShortString()), "Bed Wars too: " + beds + " and " + Peek.middle().toShortString()));
+		server.runOnServer(s -> check(beds.closerThan(Peek.middle(), 60), "Bed Wars too: " + beds + " and " + Peek.middle()));
 		over(context, server);
 		// Someone joins in the very last moment, so there's one more to make room for.
 		choose(server, plain, ArenaMap.JUNGLE);
@@ -474,7 +475,7 @@ public class LobbyTest implements FabricClientGameTest {
 		loadouts.loadout = Settings.PLAYERS_CHOOSE;
 		action(server, "start", loadouts);
 		waitFor(server, Phase.GATHER, 1200);
-		until(server, s -> Peek.early().startsWith("HARBOR "), 1200);
+		until(server, s -> Peek.early().equals("HARBOR"), 1200);
 		action(server, "skip", null);
 		until(server, s -> Matchpoint.game().phase() == Phase.COUNTDOWN, 100);
 		waitFor(server, Phase.FIGHT, 1200);

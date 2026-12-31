@@ -55,7 +55,6 @@ public class MatchpointClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		Probe.start();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> Stage.safely(() -> receive(Settings.GSON.fromJson(message.json(), State.class))));
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> Stage.safely(() -> receiveStats(message.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> Stage.safely(() -> {
@@ -135,7 +134,7 @@ public class MatchpointClient implements ClientModInitializer {
 	/** While a camera flies around the map, the server hears once everything in view is drawn, so nobody lands in nothing. */
 	private static void tickDrawn(Minecraft client) {
 		boolean flying = state.phase == dev.matchpoint.Phase.COUNTDOWN && client.level != null && client.player != null && client.getCameraEntity() != client.player;
-		stillDrawn = flying && Painter.done(client) ? stillDrawn + 1 : 0;
+		stillDrawn = flying && WorldDrawing.done(client) ? stillDrawn + 1 : 0;
 		if (stillDrawn >= 4 && stillDrawn % 4 == 0 && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("drawn", "");
 	}
 

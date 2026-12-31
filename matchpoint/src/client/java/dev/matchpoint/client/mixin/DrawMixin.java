@@ -1,6 +1,6 @@
 package dev.matchpoint.client.mixin;
 
-import dev.matchpoint.client.Painter;
+import dev.matchpoint.client.WorldDrawing;
 import net.minecraft.TracingExecutor;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 abstract class DrawMixin {
 	@ModifyVariable(method = "<init>", at = @At("HEAD"), argsOnly = true, require = 0)
 	private static TracingExecutor matchpoint$own(TracingExecutor shared) {
-		return Painter.pieces();
+		return WorldDrawing.pieces();
 	}
 }

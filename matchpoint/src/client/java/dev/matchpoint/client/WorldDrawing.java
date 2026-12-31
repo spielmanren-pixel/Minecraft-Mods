@@ -20,8 +20,8 @@ import net.minecraft.world.phys.Vec3;
  * stood in nothing until all the land around it was made, and then everything was there at once. So drawing has its own
  * threads here, and what's in sight is worked out by one that never has anything else to do.
  */
-public final class Painter {
-	private static final TracingExecutor PIECES = threads("Matchpoint drawing", Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 2, 8)), SIGHT = threads("Matchpoint sight", 1);
+public final class WorldDrawing {
+	private static final TracingExecutor PIECES = threads("Matchpoint drawing", Math.clamp(Runtime.getRuntime().availableProcessors() - 2, 2, 8)), SIGHT = threads("Matchpoint sight", 1);
 	/** Everything this close has to be there before a place counts as drawn. */
 	private static final int CLOSE = 80, EDGE = 32;
 
@@ -70,6 +70,6 @@ public final class Painter {
 		return something;
 	}
 
-	private Painter() {
+	private WorldDrawing() {
 	}
 }
