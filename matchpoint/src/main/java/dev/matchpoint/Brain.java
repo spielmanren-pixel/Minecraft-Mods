@@ -99,7 +99,7 @@ final class Brain {
 	private UUID sized;
 	/** Until when it leaves someone alone that it only just saw. */
 	private final Map<UUID, Integer> leaves = new HashMap<>();
-	/** How often it had its shield up, ate in a fight and waited for a better moment, for the tests. */
+	/** How often it had its shield up, ate and waited for a better moment, for the tests. */
 	int guards, bites, waited;
 	private float offYaw, offPitch;
 	private int offAt;
@@ -461,7 +461,6 @@ final class Brain {
 		biteAt = now + level(220, 160, 110, 80) + random.nextInt(80);
 		if (guarding()) lower();
 		if (!mend()) return false;
-		bites++;
 		looks = middle(who);
 		return true;
 	}
@@ -873,6 +872,7 @@ final class Brain {
 		}
 		me.gameMode.useItem(me, me.level(), held, InteractionHand.MAIN_HAND);
 		eatAt = now + (me.isUsingItem() ? 0 : 60);
+		if (me.isUsingItem()) bites++;
 		return me.isUsingItem();
 	}
 
