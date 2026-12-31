@@ -146,7 +146,7 @@ public final class Glitches {
 			fights = all = 0;
 			steps++;
 		}
-		boolean round = phase == Phase.FIGHT || phase == Phase.GATHER, there = phase == Phase.LOBBY && all > 100;
+		boolean round = all > 30 && (phase == Phase.FIGHT || phase == Phase.GATHER), there = phase == Phase.LOBBY && all > 100;
 		if (round || there) fights++;
 		if (fights < seconds * 20 && all < 1800 && !(phase == Phase.ENDED && fights > 0)) return false;
 		tell(now + " " + MatchpointClient.state.phase);

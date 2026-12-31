@@ -32,7 +32,7 @@ final class Walkthrough {
 		}
 	}
 
-	/** One thing to look at: a round with these settings, or a place to go to. */
+	/** One thing to look at: a round with these settings, or a place to go to. Without any of that it's a replay of the last round. */
 	record Step(Part part, String label, Consumer<Settings> round, String visit, String spot) {
 		static Step round(Part part, String label, Consumer<Settings> with) {
 			return new Step(part, label, with, null, null);
@@ -75,7 +75,7 @@ final class Walkthrough {
 	String wants() {
 		if (!on()) return "";
 		Step step = steps.get(at);
-		if (step.round == null) return step.visit != null ? "visit " + step.visit : "spot " + step.spot;
+		if (step.round == null) return step.visit != null ? "visit " + step.visit : step.spot != null ? "spot " + step.spot : "replay last";
 		Settings s = settings(step);
 		return "round " + s.goal + " " + (s.goal.arena == null ? s.map : s.goal.arena);
 	}
@@ -133,6 +133,11 @@ final class Walkthrough {
 		}));
 		all.add(Step.round(Part.REST, "Supply drops", s -> s.supplyMinutes = 1));
 		all.add(Step.round(Part.REST, "1.8.9 fighting", s -> s.combat = Settings.Pvp.OLD));
+		all.add(Step.round(Part.REST, "Bed Wars 4v4", s -> {
+			s.goal = Settings.Goal.BEDWARS;
+			s.bedLineup = Settings.BedLineup.Q2;
+		}));
+		all.add(new Step(Part.REST, "Replay", null, null, null));
 	}
 
 	/** What a round of it is like: like a fresh one, with enough bots, and nobody is out for good. */
@@ -214,10 +219,9 @@ final class Walkthrough {
 		int now = game.server.getTickCount();
 		ServerPlayer p = game.server.getPlayerList().getPlayer(who);
 		if (p == null) return;
-		if (now % 5 == 0) {
-			if (carries()) give(p);
-			else take(p);
-		}
+		// Every game hands out its own things, so this looks all the time.
+		if (carries()) give(p);
+		else if (now % 5 == 0) take(p);
 		if (!moving) {
 			// They closed the lobby.
 			if (game.phase() == Phase.IDLE && !game.opens()) stop();
@@ -236,6 +240,7 @@ final class Walkthrough {
 
 	/** One step closer to it. Whatever is on ends, the lobby opens if there is none, and then it begins. */
 	private boolean arrives(ServerPlayer p, Step step) {
+		if (game.replays.playing()) game.replays.stop();
 		if (game.phase() == Phase.RESTORING || game.opens()) return false;
 		if (game.lobby == null) {
 			if (game.phase() == Phase.IDLE || game.phase() == Phase.ENDED) {
@@ -253,7 +258,11 @@ final class Walkthrough {
 		if (game.phase() != Phase.LOBBY && game.phase() != Phase.ENDED) return false;
 		if (step.round != null) game.start(p, settings(step), p);
 		else if (step.visit != null) game.lobby.visit.go(p, step.visit);
-		else game.testing.go(p, step.spot);
+		else if (step.spot != null) game.testing.go(p, step.spot);
+		else {
+			String problem = game.replays.watchLast();
+			if (problem != null) game.flash(p, Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+		}
 		return true;
 	}
 

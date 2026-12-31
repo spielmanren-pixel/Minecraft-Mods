@@ -11,24 +11,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - probe: "lobby wait:3 game:TOWN wait:3 win game:JUNGLE wait:2 win wait:9"
-            far: 12
-          - probe: "lobby game:HARBOR win game:VOLCANO:LAST_STANDING win wait:9"
-            far: 16
-          - probe: "lobby game:MY_WORLD wait:3 win wait:9 game:TOWN win"
+          - probe: "walk:REST:12:0:7"
             far: 10
-          - probe: "walk:GAMES:12:0:12"
-            far: 10
-          - probe: "walk:GAMES:12:12:12"
-            far: 10
-          - probe: "walk:GAMES:12:24:14"
-            far: 10
-          - probe: "walk:TWISTS:10"
-            far: 10
-          - probe: "walk:REST:12"
+          - probe: "walk:REST:12:6:8"
             far: 10
           - probe: "walk:LOBBY:6"
             far: 10
+          - probe: "lobby game:DESERT win game:CHERRY_GROVE win game:FROZEN_LAKE:LAST_STANDING:LARGE win"
+            far: 12
     defaults:
       run:
         working-directory: matchpoint
@@ -74,11 +64,13 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "nextgames"
-          - "nextmaps"
-          - "nexttwists nextrest"
-          - "lobby speed"
-          - "again quick"
+          - "nextrest"
+          - "lobbygames"
+          - "lobby workshop"
+          - "round goals"
+          - "surprises stats moretwists ownmaps"
+          - "monkey1 rejoin guard"
+          - "bossfight teamgoals bedwars"
     defaults:
       run:
         working-directory: matchpoint

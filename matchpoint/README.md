@@ -1,13 +1,13 @@
 <img src="art/banner.png" alt="Matchpoint" width="640">
 
-# Matchpoint 6.1.1
+# Matchpoint 6.1.2
 
 Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecraft world, with friends or bots. When it's over, your world and everyone's items are back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 6.1.1](#new-in-611)
+- [New in 6.1.2](#new-in-612)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,7 +27,17 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 6.1.1
+## New in 6.1.2
+
+- The lobby and every map are there when you arrive: the screen waits until everything is drawn, and nobody stands in nothing any more
+- The next map is built while you still play, so the next round starts right away
+- Land that never arrived is asked for again, and a lobby with holes repairs itself
+- Your hand holds still while the camera flies over a map, and the camera no longer goes black far away from spawn
+- The ball in the lobby can be kicked after the first game, too
+- **Test everything** on the Testing page: the owner gets an item called Next that leads from one thing to the next, through every game, map and twist
+- The numbers of the countdown are in the middle, and nothing tells you where the juggernaut is
+
+### New in 6.1.1
 
 - The parkours only bring you back when you really fell, and nobody can push you off
 - Before a bot joins you in the pit, you pick how good it is, from Very easy to Ultra. It never hits harder or reaches further, it only plays smarter

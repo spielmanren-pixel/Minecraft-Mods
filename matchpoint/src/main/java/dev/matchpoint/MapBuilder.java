@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class MapBuilder {
 	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
-	private static final long BUDGET_NANOS = 35_000_000L, QUIET_NANOS = 9_000_000L, BEHIND_NANOS = 4_000_000L;
+	private static final long BUDGET_NANOS = 42_000_000L, QUIET_NANOS = 9_000_000L, BEHIND_NANOS = 4_000_000L;
 	/** Falling this far below the floor counts as leaving the map. */
 	static final int DEATH_DEPTH = 14;
 	/** How far the things to look at reach behind the edge. The arenas of the party games are small, so there it's further. */

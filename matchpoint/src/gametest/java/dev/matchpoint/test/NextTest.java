@@ -88,7 +88,11 @@ public class NextTest implements FabricClientGameTest {
 			until(server, s -> !Peek.walks(), 2400);
 			server.runOnServer(s -> check(now.equals(Peek.walk()), now + " is on"));
 			if (kind.equals("round")) round(context, server, now, wants);
-			else if (kind.equals("visit")) until(server, s -> wants.equals("visit " + Peek.visiting()) && Peek.doing(host(s)).equals("Visit"), 2400);
+			else if (kind.equals("replay")) {
+				until(server, s -> Matchpoint.game().replaying(), 100);
+				context.waitTicks(40);
+				server.runOnServer(s -> check(Peek.stopReplay(), "The last round can be watched again"));
+			} else if (kind.equals("visit")) until(server, s -> wants.equals("visit " + Peek.visiting()) && Peek.doing(host(s)).equals("Visit"), 2400);
 			int took = server.computeOnServer(s -> s.getTickCount() - from);
 			Matchpoint.LOGGER.info("NEXT {} took {} ticks: {}", now, took, wants);
 			context.waitTicks(kind.equals("spot") ? 6 : 12);

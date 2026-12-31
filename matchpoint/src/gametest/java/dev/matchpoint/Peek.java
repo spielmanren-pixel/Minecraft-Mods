@@ -124,8 +124,24 @@ public final class Peek {
 		return Matchpoint.game().testing.walk.wants();
 	}
 
+	public static boolean stopReplay() {
+		boolean on = Matchpoint.game().replays.playing();
+		Matchpoint.game().replays.stop();
+		return on;
+	}
+
 	public static boolean isNext(net.minecraft.world.item.ItemStack stack) {
 		return Walkthrough.is(stack);
+	}
+
+	/** How long this part of the game has been going on, in ticks. */
+	public static int clock() {
+		return Matchpoint.game().clock;
+	}
+
+	/** Whether every block of the island is there. */
+	public static boolean whole() {
+		return Matchpoint.game().lobby.mend.whole(Matchpoint.game().arenaLevel());
 	}
 
 	/** How many blocks of the island were put back because they were gone. */

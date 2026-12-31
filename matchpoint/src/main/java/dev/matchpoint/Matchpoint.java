@@ -68,7 +68,10 @@ public class Matchpoint implements ModInitializer {
 			if (game != null) Guard.run("the panel asked for " + message.action(), () -> game.onAction(context.player(), message.action(), message.data()));
 		});
 
-		ServerLifecycleEvents.SERVER_STARTING.register(server -> game = new Game(server));
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+			game = new Game(server);
+			Blueprints.lobby();
+		});
 		// Nobody should stay stuck in spectator mode because the server stopped during a replay.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (game != null) Guard.run("closing the world", () -> {
@@ -97,7 +100,7 @@ public class Matchpoint implements ModInitializer {
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> JOURNAL.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(JOURNAL::onChunkUnload);
 		ServerEntityEvents.ALLOW_LOAD.register((entity, level, reason, fromDisk) -> {
-			if (!fromDisk && game != null && !JOURNAL.isRestoring() && !Guard.ask("something new in the world", true, () -> (!(entity instanceof net.minecraft.world.entity.item.ItemEntity item) || game.mayDrop(item.getItem())) && (JOURNAL.isKnownOriginal(entity.getUUID()) || game.mayMobJoin(entity)))) return false;
+			if (!fromDisk && game != null && !JOURNAL.isRestoring() && !Guard.ask("something new in the world", true, () -> (!(entity instanceof net.minecraft.world.entity.item.ItemEntity item) || game.mayDrop(item.getItem())) && (JOURNAL.isKnownOriginal(entity.getUUID()) || game.mayMobJoin(entity, reason)))) return false;
 			return JOURNAL.onEntityJoining(entity, level, reason, fromDisk);
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> JOURNAL.onEntityLoaded(entity));

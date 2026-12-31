@@ -20,9 +20,21 @@ final class Blueprints {
 	/** Each of them takes some memory, so only as many as there are maps in a vote. */
 	private static final int MOST = 5;
 	private final Map<Key, CompletableFuture<MapBuilder.Drawing>> ready = new LinkedHashMap<>();
+	/** The lobby always looks the same, so it's drawn once, before any world is open, and kept. */
+	static final Key LOBBY = new Key(ArenaMap.LOBBY, Lobby.RADIUS, 12, 1);
+	private static CompletableFuture<MapBuilder.Drawing> lobby;
+
+	static synchronized CompletableFuture<MapBuilder.Drawing> lobby() {
+		if (lobby == null || lobby.isCompletedExceptionally()) lobby = MapBuilder.drawing(LOBBY);
+		return lobby;
+	}
 
 	/** This one may be needed soon. Drawn away from the game, so nobody notices. */
 	void want(Key key) {
+		if (key.equals(LOBBY)) {
+			lobby();
+			return;
+		}
 		if (key.map == ArenaMap.MY_WORLD || key.map == ArenaMap.RANDOM || key.map == ArenaMap.VOTE || key.map == ArenaMap.BED_ISLANDS || ready.containsKey(key)) return;
 		for (Iterator<Key> old = ready.keySet().iterator(); ready.size() >= MOST && old.hasNext();) {
 			old.next();
@@ -33,6 +45,7 @@ final class Blueprints {
 
 	/** Gives it away, because everyone gets a map of their own. Null when nobody saw it coming. */
 	CompletableFuture<MapBuilder.Drawing> take(Key key) {
+		if (key.equals(LOBBY)) return lobby();
 		CompletableFuture<MapBuilder.Drawing> drawing = ready.remove(key);
 		return drawing == null || drawing.isCompletedExceptionally() ? null : drawing;
 	}
@@ -45,6 +58,7 @@ final class Blueprints {
 
 	/** Whether it's drawn already. */
 	boolean has(Key key) {
+		if (key.equals(LOBBY)) return lobby().isDone();
 		return ready.containsKey(key) && ready.get(key).isDone();
 	}
 

@@ -29,6 +29,11 @@ final class Mend {
 		at = 0;
 	}
 
+	/** Whether nothing is missing right now, for the tests. */
+	boolean whole(ServerLevel level) {
+		return where.length > 0 && IntStream.range(0, where.length).noneMatch(i -> level.getBlockState(BlockPos.of(where[i])).isAir());
+	}
+
 	void tick(ServerLevel level) {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int i = 0; i < EACH && at < where.length; i++, at++) {

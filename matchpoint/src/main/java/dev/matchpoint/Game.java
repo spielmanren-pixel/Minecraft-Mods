@@ -1249,6 +1249,16 @@ public class Game {
 		return fresh;
 	}
 
+	/** The last map is cleared away by now, so whoever has something to pick waits in the lobby and not in the air. */
+	private void waitInLobby() {
+		if (lobby == null || lobby.middle == null || keeping) return;
+		int i = 0;
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+			if (!lobby.isIsland(p.blockPosition()) || p.getY() < lobby.middle.getY() - 20) lobby.put(p, lobby.spot(i), Vec3.atBottomCenterOf(lobby.middle));
+			i++;
+		}
+	}
+
 	/** Votes are cast while gathering when there is gathering. Otherwise this makes time for it. */
 	private void voteOrBuild() {
 		if (settings.map != ArenaMap.VOTE) {
@@ -1256,6 +1266,7 @@ public class Game {
 			return;
 		}
 		voteOnly = true;
+		waitInLobby();
 		extraTicks = 0;
 		still(false);
 		setPhase(Phase.GATHER);
@@ -1525,6 +1536,7 @@ public class Game {
 
 	/** Everyone clicks the loadout they want in chat. Works without the mod. */
 	private void startChoosing() {
+		waitInLobby();
 		extraTicks = 0;
 		still(false);
 		setPhase(Phase.GATHER);
@@ -1642,6 +1654,7 @@ public class Game {
 	}
 
 	private void startGathering() {
+		waitInLobby();
 		extraTicks = 0;
 		still(false);
 		setPhase(Phase.GATHER);
@@ -1700,6 +1713,7 @@ public class Game {
 
 	private void tickGathering() {
 		buildMeanwhile();
+		if (lobby != null && lobby.middle != null) lobby.catchFallers();
 		if (clock == 5 && settings.pickTeams && settings.teams > 0 && !(matchRunning && match.byTeam() && !match.teams.isEmpty())) eachContestant((c, p) -> offerTeams(p));
 		eachContestant((c, p) -> {
 			if (voteOnly) return;
@@ -2034,8 +2048,10 @@ public class Game {
 		standing = null;
 		if ((own != null || ArenaMap.BUILT.contains(settings.map))) {
 			standing = new Standing(new Blueprints.Key(settings.map, builder.radius, builder.players, settings.floors, own), arena, center, starts, ground, scenery);
+			// Water in the caves below never stands still, and has nothing to do with the map.
 			BlockPos from = center;
-			journal.mark(arenaLevel(), builder.blocks(), lobby == null ? at -> true : at -> Lobby.near(at, from, Lobby.ROOM));
+			int low = builder.lowest;
+			journal.mark(arenaLevel(), builder.blocks(), at -> at.getY() >= low && Lobby.near(at, from, Lobby.ROOM));
 		}
 		builder = null;
 		startCountdown();
@@ -2161,10 +2177,6 @@ public class Game {
 	/** The map somebody was building when the game stopped without closing the world. */
 	private CompoundTag leftWorkshop;
 
-	private Blueprints.Key lobbyPlan() {
-		return new Blueprints.Key(ArenaMap.LOBBY, Lobby.RADIUS, 12, 1);
-	}
-
 	private void tickLobby() {
 		if (server.getTickCount() % 20 == 3) {
 			boolean may = server.isPublished();
@@ -2178,8 +2190,8 @@ public class Game {
 				return;
 			}
 			opening.hold();
-			plans.want(lobbyPlan());
-			if (server.getTickCount() - openingSince > 300 || plans.has(lobbyPlan()) && opening.arrives()) openLobby();
+			plans.want(Blueprints.LOBBY);
+			if (server.getTickCount() - openingSince > 300 || plans.has(Blueprints.LOBBY) && opening.arrives()) openLobby();
 		} else if (lobby != null) {
 			lobby.hold();
 			if (lobby != null) buildEarly();
@@ -2212,7 +2224,7 @@ public class Game {
 			player.setGameMode(GameType.ADVENTURE);
 			freeze(player, true);
 		}
-		builder = new MapBuilder(arenaLevel(), lobby.beside(), lobbyPlan(), null, plans);
+		builder = new MapBuilder(arenaLevel(), lobby.beside(), Blueprints.LOBBY, null, plans);
 		still(true);
 		setPhase(Phase.BUILDING);
 	}
@@ -5378,7 +5390,9 @@ public class Game {
 	}
 
 	/** Whether the mob settings leave room for this mob. */
-	public boolean mayMobJoin(Entity entity) {
+	public boolean mayMobJoin(Entity entity, EntitySpawnReason reason) {
+		// Nobody ever sees what comes up in the caves far below a map, and it only takes time from everything else.
+		if (reason == EntitySpawnReason.NATURAL && phase != Phase.IDLE && phase != Phase.RESTORING && settings.map != ArenaMap.MY_WORLD && (!wild() || entity.getY() < center.getY() - deathDepth)) return false;
 		if (!mobRulesApply() || !(entity instanceof Mob mob) || goals.isPartOfSiege(mob) || goals.guests.contains(mob)) return true;
 		if (!isMobTypeAllowed(mob)) return false;
 		if (settings.maxMobs < Settings.NO_MOB_LIMIT) {
@@ -5386,6 +5400,11 @@ public class Game {
 			mobs++;
 		}
 		return true;
+	}
+
+	/** Whether animals and monsters come by themselves. In the lobby, and where a game has a place of its own, nothing does. */
+	private boolean wild() {
+		return (settings.hostileMobs || settings.passiveMobs) && settings.goal.arena == null;
 	}
 
 	private boolean isMobTypeAllowed(Mob mob) {
@@ -5713,10 +5732,17 @@ public class Game {
 	private void still(boolean still) {
 		GameRule<Integer> growing = GameRules.RANDOM_TICK_SPEED;
 		if (still) rule(growing, 0);
-		else if (worldBackup != null) worldBackup.getCompoundOrEmpty("rules").getString(growing.id()).ifPresent(before -> loadRule(growing, before));
+		else asBefore(growing);
+	}
+
+	/** The way it was in their world. */
+	private void asBefore(GameRule<?> rule) {
+		if (worldBackup != null) worldBackup.getCompoundOrEmpty("rules").getString(rule.id()).ifPresent(before -> loadRule(rule, before));
 	}
 
 	private void applyRules() {
+		if (wild()) asBefore(GameRules.SPAWN_MOBS);
+		else rule(GameRules.SPAWN_MOBS, false);
 		rule(GameRules.KEEP_INVENTORY, false);
 		rule(GameRules.PVP, settings.pvp);
 		rule(GameRules.NATURAL_HEALTH_REGENERATION, settings.naturalRegen && !settings.oldCombat());
