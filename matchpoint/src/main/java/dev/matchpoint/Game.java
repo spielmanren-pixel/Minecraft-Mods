@@ -349,6 +349,10 @@ public class Game {
 			if (flyover != null) flyover.drawn(player);
 			return;
 		}
+		if (action.equals("missing")) {
+			sendAgain(player);
+			return;
+		}
 		if (action.equals("looknext")) {
 			replays.lookNext(player);
 			return;
@@ -484,6 +488,7 @@ public class Game {
 		state.vote = mapVote(player);
 		Settings.BotSkill skill = phase == Phase.LOBBY && lobby != null ? lobby.ring.asks(player.getUUID()) : null;
 		state.pit = skill == null ? null : skill.name();
+		state.walk = testing.walk.leads(player.getUUID()) ? testing.walk.now() : null;
 		state.deeds = menus.you.deeds(player);
 		for (Prefs.Pref pref : Prefs.Pref.values()) state.prefs.put(pref.name(), prefs.shown(player.getUUID(), pref));
 		state.open = panels.remove(player.getUUID());
@@ -1025,7 +1030,12 @@ public class Game {
 	private void drawAhead() {
 		if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.RESTORING) return;
 		if (phase == Phase.FIGHT) {
-			plans.clear();
+			// In the lobby the next one goes up already, see buildEarly.
+			Settings then = lobby == null ? upcoming() : null;
+			if (then != null) pickAhead(then);
+			Need need = then == null || keeps(then) ? null : needOf(then);
+			if (need == null || need.beds != null) plans.clear();
+			else plans.only(need.key);
 			return;
 		}
 		if (phase == Phase.GATHER) {
@@ -1080,16 +1090,41 @@ public class Game {
 	/** The map of a round with these settings, to be built here. Null when there's nothing to build. */
 	MapBuilder mapFor(Settings s, BlockPos where) {
 		Need need = needOf(s);
-		return need == null ? null : new MapBuilder(arenaLevel(), where, need.key, need.beds, null);
+		return need == null ? null : new MapBuilder(arenaLevel(), where, need.key, need.beds, plans);
+	}
+
+	/** That one may be next, so it's drawn already. */
+	void draws(Settings s) {
+		Need need = needOf(s);
+		if (need != null && need.beds == null) plans.want(need.key);
+	}
+
+	/** The game after this one, as far as anyone can know. */
+	private Settings upcoming() {
+		if (testing.walk.on()) return testing.walk.ahead();
+		return nextRoundIn > 0 || matchRunning && phase == Phase.FIGHT ? Settings.fromJson(chosenJson) : menus.startSettings();
+	}
+
+	/** Whether there's a place next to the map they play on, for the next one. In the world itself they could walk there. */
+	boolean buildsNext() {
+		return phase == Phase.FIGHT && clock > 100 && settings.map != ArenaMap.MY_WORLD;
 	}
 
 	/** Builds the map as soon as anyone chose it, where the next game will be. When they press Start it's there. */
 	private void buildEarly() {
 		// That was for a round that never came.
 		if (early != null && lobby.middle != null && phase != Phase.GATHER && !waitsThere()) early = null;
-		if (early != null) early.builder.quietly();
-		if (server.getTickCount() % 5 != 0 || lobby.middle == null || lobby.starting() || phase != Phase.LOBBY && phase != Phase.ENDED) return;
-		Settings next = nextRoundIn > 0 ? Settings.fromJson(chosenJson) : menus.startSettings();
+		if (early != null) {
+			// A game that's on comes first.
+			if (phase != Phase.FIGHT) early.builder.quietly();
+			else if (server.getAverageTickTimeNanos() < 30_000_000L) early.builder.behind();
+		}
+		if (server.getTickCount() % 5 != 0 || lobby.middle == null || lobby.starting() || phase != Phase.LOBBY && phase != Phase.ENDED && !buildsNext()) return;
+		Settings next = upcoming();
+		if (next == null) {
+			dropEarly();
+			return;
+		}
 		pickAhead(next);
 		Need now = needOf(next);
 		neededFor = now == null ? needed == null ? neededFor + 1 : 0 : now.same(needed) ? neededFor + 1 : 0;
@@ -1984,6 +2019,7 @@ public class Game {
 		}
 		if (lobby != null && lobby.middle == null) {
 			lobby.built(builder.center, builder.starts());
+			lobby.mend.knows(builder.blocks(), builder.states(), lobby::fixed);
 			builder = null;
 			enterLobby();
 			return;
@@ -1998,7 +2034,8 @@ public class Game {
 		standing = null;
 		if ((own != null || ArenaMap.BUILT.contains(settings.map))) {
 			standing = new Standing(new Blueprints.Key(settings.map, builder.radius, builder.players, settings.floors, own), arena, center, starts, ground, scenery);
-			journal.mark(arenaLevel(), builder.blocks());
+			BlockPos from = center;
+			journal.mark(arenaLevel(), builder.blocks(), lobby == null ? at -> true : at -> Lobby.near(at, from, Lobby.ROOM));
 		}
 		builder = null;
 		startCountdown();
@@ -2394,6 +2431,21 @@ public class Game {
 		int cx = at.getX() >> 4, cz = at.getZ() >> 4;
 		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) if (!hasChunk(player, cx + dx, cz + dz)) return false;
 		return true;
+	}
+
+	private final Map<UUID, Integer> sentAgain = new HashMap<>();
+
+	/** Their game says that the land around them never came. */
+	private void sendAgain(ServerPlayer player) {
+		int now = server.getTickCount();
+		Integer before = sentAgain.put(player.getUUID(), now);
+		if (before != null && now - before < 40) return;
+		var chunks = player.level().getChunkSource();
+		int cx = player.getCamera().getBlockX() >> 4, cz = player.getCamera().getBlockZ() >> 4;
+		for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+			var chunk = chunks.getChunkNow(cx + dx, cz + dz);
+			if (chunk != null && hasChunk(player, cx + dx, cz + dz)) player.connection.chunkSender.markChunkPendingToSend(chunk);
+		}
 	}
 
 	static boolean hasChunk(ServerPlayer player, int x, int z) {
@@ -4273,8 +4325,46 @@ public class Game {
 		if (play != null && phase == Phase.FIGHT) play.credit(victim, by);
 	}
 
+	/** They used the item that leads to the next test. */
+	boolean goesOn(ServerPlayer p) {
+		if (testing.walk.leads(p.getUUID()) && clicked(p)) testing.walk.next(p);
+		p.containerMenu.sendAllDataToRemote();
+		return true;
+	}
+
+	private int lastClick;
+
+	/** A click on a block comes twice, once for the block and once for the item. */
+	private boolean clicked(ServerPlayer p) {
+		int now = server.getTickCount();
+		if (now - lastClick < 6) return false;
+		lastClick = now;
+		return true;
+	}
+
+	/** The lobby is on its way. */
+	boolean opens() {
+		return opening != null;
+	}
+
+	/** Whatever is on is over right now, and nobody won. */
+	void cut() {
+		if (lobby != null) lobby.callOff();
+		recaps.forget();
+		if (nextRoundIn > 0) cancelMatch();
+		if (!phase.running()) return;
+		cancelMatch();
+		hud.clear();
+		endRound();
+	}
+
+	/** Back to the lobby without waiting. */
+	void straightBack() {
+		if (phase == Phase.ENDED && lobby != null && lobby.middle != null && !lobby.starting()) enterLobby();
+	}
+
 	public boolean mayDrop(ItemStack stack) {
-		return phase != Phase.LOBBY && (play == null || phase != Phase.FIGHT || play.mayDrop(stack));
+		return !Walkthrough.is(stack) && phase != Phase.LOBBY && (play == null || phase != Phase.FIGHT || play.mayDrop(stack));
 	}
 
 	public boolean fightsOldWay(ServerPlayer p, Entity target) {

@@ -113,7 +113,7 @@ public final class Icons {
 			"event", "tnt", "event:random", "ghast_tear", "event:meteors", "fire_charge", "event:creepers", "creeper_head", "event:chickens", "egg", "event:swap", "chorus_fruit", "event:apples", "golden_apple", "event:heal", "glistering_melon_slice",
 			"event:half", "paper", "event:wanted", "gold_ingot", "event:stop", "ice", "event:liftoff", "firework_rocket", "event:lights", "glowstone", "event:unseen", "glass", "event:butter", "honey_bottle", "event:gifts", "chest", "event:tornado", "wind_charge", "event:pinata", "pink_wool", "event:bat", "gold_nugget", "event:bees", "honeycomb", "event:lottery", "red_mushroom", "event:next", "diamond_sword", "event:trade", "red_dye", "event:nothing", "gray_dye", "countdown", "repeater", "flip", "gold_nugget", "dice", "quartz_block", "pick", "name_tag", "speed", "minecart", "day", "sunflower", "night", "black_bed", "clear", "feather", "rain", "water_bucket", "storm", "trident",
 			"limit:BUILD", "bricks", "limit:OPEN", "chest", "limit:ITEMS", "bow", "limit:FIGHT", "iron_sword", "limit:CHAT", "writable_book", "machine", "dispenser", "troll:random", "ghast_tear",
-			"still", "armor_stand", "skill", "target", "ways", "lead", "numbers", "clock", "winnow", "golden_helmet", "coins", "emerald", "hurry", "diamond", "beds", "red_bed");
+			"still", "armor_stand", "skill", "target", "ways", "lead", "numbers", "clock", "winnow", "golden_helmet", "coins", "emerald", "hurry", "diamond", "beds", "red_bed", "walkon", "lime_dye", "walkoff", "barrier");
 		// Pranks
 		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:tnt", "tnt", "troll:cave", "jukebox", "troll:dark", "black_concrete", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:thunder", "lightning_rod", "troll:spin", "music_disc_cat",
 			"troll:dizzy", "pufferfish", "troll:pumpkin", "carved_pumpkin", "troll:shuffle", "hopper", "troll:butter", "honey_bottle", "troll:yeet", "piston", "troll:cage", "glass", "troll:hands", "shield", "troll:banana", "yellow_dye", "troll:fish", "cod",
@@ -128,6 +128,7 @@ public final class Icons {
 	public static String power(String what, String text) {
 		String icon = POWERS.get(what + ":" + text);
 		if (what.equals("visit")) return Stream.of(Visit.maps(), Visit.beds(), Visit.arenas()).flatMap(List::stream).filter(s -> s.key().equals(text)).map(Visit.Stop::icon).findFirst().orElse("filled_map");
+		if (what.equals("walk")) return java.util.Arrays.stream(Walkthrough.Part.values()).filter(p -> p.name().equals(text)).map(p -> p.icon).findFirst().orElse("writable_book");
 		if (what.equals("spot")) return Spot.all().stream().filter(s -> s.key().equals(text)).map(Spot::icon).findFirst().orElse("compass");
 		if (icon == null && what.equals("event") && Events.named(text) != null) {
 			// The ones that are a twist for a while look like that twist, and the ones of a map like that map.

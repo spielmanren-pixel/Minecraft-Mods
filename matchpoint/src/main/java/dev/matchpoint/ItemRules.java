@@ -121,7 +121,7 @@ class ItemRules {
 		String message = null;
 		for (int slot : order) {
 			ItemStack stack = inventory.getItem(slot);
-			if (stack.isEmpty()) continue;
+			if (stack.isEmpty() || Walkthrough.is(stack)) continue;
 			if (settings.maxSameItem > 0 && sameItem.merge(stack.getItem(), 1, Integer::sum) > settings.maxSameItem) {
 				message = "Limit: " + settings.maxSameItem + " of the same item";
 				inventory.setItem(slot, ItemStack.EMPTY);

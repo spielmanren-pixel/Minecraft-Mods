@@ -37,6 +37,12 @@ final class Blueprints {
 		return drawing == null || drawing.isCompletedExceptionally() ? null : drawing;
 	}
 
+	/** Just this one. The rest isn't needed any more. */
+	void only(Key key) {
+		ready.keySet().removeIf(k -> !k.equals(key));
+		want(key);
+	}
+
 	/** Whether it's drawn already. */
 	boolean has(Key key) {
 		return ready.containsKey(key) && ready.get(key).isDone();

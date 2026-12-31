@@ -16,12 +16,17 @@ public final class Curtain {
 	private static final double MOST = 9, LIFTS = 0.3;
 	/** Most of the time it's gone before anyone could read a word on it. */
 	private static final double WORDS = 0.7;
+	/** After that long it asks for the land once more, and later it has everything drawn anew. */
+	private static final double ASKS = 2.5, ANEW = 5;
 
 	private static Vec3 was;
 	private static Object level;
 	/** When it came down, when it began to lift, and when there was a game the last time. */
 	private static double fell = -1, lifts = -1, played = -100;
 	private static float came;
+	/** When there was no land around them for the first time, and whether it did all it can. */
+	private static double bare = -1, asked = -100;
+	private static boolean anew;
 
 	private Curtain() {
 	}
@@ -50,6 +55,7 @@ public final class Curtain {
 			fell = now;
 			lifts = -1;
 		}
+		insist(client, now);
 		if (fell >= 0 && (now - fell > MOST || WorldDrawing.settled(client))) {
 			fell = -1;
 			lifts = now;
@@ -58,6 +64,22 @@ public final class Curtain {
 		if (dark <= 0) lifts = -1;
 		else g.fill(0, 0, g.guiWidth(), g.guiHeight(), Math.round(dark * 255) << 24);
 		if (fell >= 0 && now - fell > WORDS) Overlay.scaled(g, (wide, high) -> wait(g, wide, high, client, now));
+	}
+
+	/** When the land never came, or it's there and nothing draws it. Both are rare, and neither goes away by itself. */
+	private static void insist(Minecraft client, double now) {
+		if (MatchpointClient.state.phase == Phase.IDLE) return;
+		if (WorldDrawing.stands(client)) bare = -1;
+		else if (bare < 0) bare = now;
+		if (bare >= 0 && now - bare > ASKS && now - asked > ASKS) {
+			asked = now;
+			MatchpointClient.send("missing", "");
+		}
+		if (fell < 0) anew = false;
+		else if (!anew && bare < 0 && now - fell > ANEW) {
+			anew = true;
+			client.levelRenderer.allChanged();
+		}
 	}
 
 	/** Only when it takes longer: that it's coming, and how far it is. */
@@ -75,6 +97,6 @@ public final class Curtain {
 	static void forget() {
 		was = null;
 		level = null;
-		fell = lifts = -1;
+		fell = lifts = bare = -1;
 	}
 }

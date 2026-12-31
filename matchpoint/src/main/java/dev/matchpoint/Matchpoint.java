@@ -137,6 +137,7 @@ public class Matchpoint implements ModInitializer {
 		});
 
 		UseItemCallback.EVENT.register((player, level, hand) -> {
+			if (goesOn(player, hand)) return InteractionResult.SUCCESS;
 			// Buckets pour without clicking a block's side, so they come here too.
 			InteractionResult build = player.getItemInHand(hand).getItem() instanceof BucketItem ? refuse(player, Limit.BUILD) : InteractionResult.PASS;
 			if (build == InteractionResult.PASS) build = refuse(player, Limit.ITEMS);
@@ -144,6 +145,7 @@ public class Matchpoint implements ModInitializer {
 			return game != null && player instanceof ServerPlayer p && Guard.ask("using something", false, () -> game.onUse(p, player.getItemInHand(hand))) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (goesOn(player, hand)) return InteractionResult.SUCCESS;
 			if (game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS && Guard.ask("a click", false, () -> game.onClick(p, hit.getBlockPos()))) return InteractionResult.SUCCESS;
 			Boolean says = game != null && player instanceof ServerPlayer p && refuse(player, null) == InteractionResult.PASS ? Guard.ask("using something on a block", (Boolean) null, () -> game.onUseOn(p, hand, hit)) : null;
 			if (says != null) return says ? InteractionResult.SUCCESS : InteractionResult.FAIL;
@@ -156,6 +158,7 @@ public class Matchpoint implements ModInitializer {
 		});
 		// Chest minecarts and boats with chests are containers too.
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (goesOn(player, hand)) return InteractionResult.SUCCESS;
 			InteractionResult result = refuse(player, entity instanceof Container && !player.isShiftKeyDown() ? Limit.OPEN : null);
 			return result == InteractionResult.PASS && game != null && player instanceof ServerPlayer p && Guard.ask("clicking someone", false, () -> game.onMeet(p, entity)) ? InteractionResult.SUCCESS : result;
 		});
@@ -198,6 +201,11 @@ public class Matchpoint implements ModInitializer {
 	/** Someone clicked something in the menu for friends. */
 	public static void onMenuClick(ServerPlayer player, Identifier id, net.minecraft.nbt.Tag data) {
 		if (game != null && id.equals(Menus.CLICK)) Guard.run("a click in the menu", () -> game.menus.onClick(player, data));
+	}
+
+	/** The owner's item for going on to the next test works anywhere, also when nothing else does. */
+	private static boolean goesOn(Player player, net.minecraft.world.InteractionHand hand) {
+		return game != null && player instanceof ServerPlayer p && Walkthrough.is(player.getItemInHand(hand)) && Guard.ask("going on to the next test", true, () -> game.goesOn(p));
 	}
 
 	/** Frozen players and the countdown stop everything. The owner can also stop someone from one thing. */

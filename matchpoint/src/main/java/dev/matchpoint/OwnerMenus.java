@@ -287,7 +287,11 @@ class OwnerMenus {
 		List<Settings.BotSkill> skills = java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s != Settings.BotSkill.MIXED).toList();
 		Settings.BotSkill all = game.bots.all;
 		int next = all == null ? 0 : skills.indexOf(all) + 1;
-		List<Group> groups = new ArrayList<>(List.of(new Group("Right now", "", List.of(
+		List<Power> walk = new ArrayList<>();
+		if (game.testing.walk.on()) walk.addAll(List.of(Power.of("Next", "", "walkon"), Power.of("Stop", "", "walkoff")));
+		walk.add(new Power("From the start", "", "walk", "ALL", false));
+		for (Walkthrough.Part part : Walkthrough.Part.values()) walk.add(new Power(part.label, "", "walk", part.name(), false));
+		List<Group> groups = new ArrayList<>(List.of(new Group("Test everything", "", walk), new Group("Right now", "", List.of(
 			Power.of("Bots stand still: " + (game.bots.still ? "On" : "Off"), "", "still"),
 			new Power("All bots: " + (all == null ? "As set" : all.label), "", "skill", next < skills.size() ? skills.get(next).name() : "set", false),
 			Power.of("Bot paths: " + (game.testing.ways() ? "On" : "Off"), "", "ways"),
@@ -441,7 +445,7 @@ class OwnerMenus {
 			return;
 		}
 		// These put the owner somewhere else, so the menu gets out of the way.
-		if (what.equals("watch") || what.equals("visit") || what.equals("spot")) {
+		if (List.of("watch", "visit", "spot", "walk", "walkon").contains(what)) {
 			Menus.close(me);
 			return;
 		}

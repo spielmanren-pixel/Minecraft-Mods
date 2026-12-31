@@ -135,7 +135,7 @@ class Goals {
 
 	/** Belongs to a goal, so banning the item doesn't take it away. */
 	static boolean isPartOfGoal(ItemStack stack) {
-		return marked(stack, "gem") || marked(stack, "flag") || marked(stack, "potato") || marked(stack, "tool") || marked(stack, "gold");
+		return Walkthrough.is(stack) || marked(stack, "gem") || marked(stack, "flag") || marked(stack, "potato") || marked(stack, "tool") || marked(stack, "gold");
 	}
 
 	/** Takes away every marked item, and says how many there were. */

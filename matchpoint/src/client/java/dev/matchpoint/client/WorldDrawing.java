@@ -101,8 +101,7 @@ public final class WorldDrawing {
 		LevelRenderer world = client.levelRenderer;
 		if (client.level == null || client.getCameraEntity() == null) return false;
 		Vec3 eye = client.getCameraEntity().getEyePosition();
-		// Whoever sees only a few chunks far doesn't get the others at all.
-		int close = Math.clamp(client.options.getEffectiveRenderDistance() * 16 - EDGE, EDGE, CLOSE);
+		int close = close(client);
 		if (ELSEWHERE) {
 			if (!here(client, eye, close) || !world.hasRenderedAllSections()) ready = -1;
 			else if (ready < 0) ready = Motion.now();
@@ -122,6 +121,16 @@ public final class WorldDrawing {
 			something |= piece.getSectionMesh().hasRenderableLayers();
 		}
 		return something;
+	}
+
+	/** Whether there's land right where the camera is. */
+	static boolean stands(Minecraft client) {
+		return here(client, client.getCameraEntity().getEyePosition(), Math.min(EDGE, close(client)));
+	}
+
+	/** Whoever sees only a few chunks far doesn't get the others at all. */
+	private static int close(Minecraft client) {
+		return Math.clamp(client.options.getEffectiveRenderDistance() * 16 - EDGE, EDGE, CLOSE);
 	}
 
 	/** Whether the land around the camera came at all. */

@@ -7,6 +7,7 @@
 		"DrawMixin",
 		"FadeMixin",
 		"GhostMixin",
+		"HandMixin",
 		"HudAccess",
 		"LightMixin",
 		"MadeMixin",

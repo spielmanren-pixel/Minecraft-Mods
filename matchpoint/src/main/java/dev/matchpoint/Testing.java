@@ -20,9 +20,12 @@ final class Testing {
 	private Runnable then;
 	private int until;
 	private Phase was = Phase.IDLE;
+	/** Everything there is, one thing after the other. */
+	final Walkthrough walk;
 
 	Testing(Game game) {
 		this.game = game;
+		walk = new Walkthrough(game);
 	}
 
 	boolean ways() {
@@ -39,7 +42,7 @@ final class Testing {
 
 	// In the lobby
 
-	private void go(ServerPlayer p, String spot) {
+	void go(ServerPlayer p, String spot) {
 		Lobby lobby = game.lobby;
 		if (spot.startsWith("dock")) {
 			put(p, Lane.FROM - 1, 0, Lane.valueOf(spot.substring(4)).z, 1, 0);
@@ -99,6 +102,13 @@ final class Testing {
 			case "spot" -> {
 				return Spot.all().stream().noneMatch(s -> s.key().equals(text)) ? null : there(owner, () -> with(id, p -> go(p, text)));
 			}
+			case "walk" -> {
+				return walk.start(owner, text);
+			}
+			case "walkon" -> {
+				return walk.next(owner);
+			}
+			case "walkoff" -> walk.stop();
 			case "still" -> game.bots.still = !game.bots.still;
 			case "skill" -> {
 				game.bots.all = java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s.name().equals(text)).findFirst().orElse(null);
@@ -139,11 +149,13 @@ final class Testing {
 		ways = numbers = game.bots.still = false;
 		game.bots.all = null;
 		then = null;
+		walk.stop();
 		bar.removeAllPlayers();
 	}
 
 	void tick() {
 		int now = game.server.getTickCount();
+		walk.tick();
 		// Nobody wonders in the next game why the bots do nothing.
 		if (game.phase() != was && (was = game.phase()) == Phase.IDLE) {
 			game.bots.still = false;

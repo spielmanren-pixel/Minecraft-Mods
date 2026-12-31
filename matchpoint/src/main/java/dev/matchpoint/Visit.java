@@ -158,16 +158,7 @@ final class Visit extends Lobby.Fun {
 			}
 			if (builder == null) {
 				if (game.journal().tidying() || !lobby.ready(lobby.visiting())) return;
-				Settings s = game.menus.startSettings();
-				s.goal = Settings.Goal.MOST_KILLS;
-				s.gatherMode = Settings.GatherMode.NOTHING;
-				stop.with().accept(s);
-				// As big as it is for eight, unless the next game has enough players.
-				if (game.expected(s) < 4) {
-					s.bots = 7;
-					s.botsMakeRoom = true;
-				}
-				builder = game.mapFor(s, lobby.visiting());
+				builder = game.mapFor(settings(game, stop), lobby.visiting());
 				if (builder == null) {
 					close();
 					return;
@@ -184,6 +175,24 @@ final class Visit extends Lobby.Fun {
 		}
 		empty = in.isEmpty() ? empty + 1 : 0;
 		if (empty > LEFT) next(null);
+	}
+
+	/** As big as it is for eight, unless the next game has enough players. */
+	private static Settings settings(Game game, Stop stop) {
+		Settings s = game.menus.startSettings();
+		s.goal = Settings.Goal.MOST_KILLS;
+		s.gatherMode = Settings.GatherMode.NOTHING;
+		stop.with().accept(s);
+		if (game.expected(s) < 4) {
+			s.bots = 7;
+			s.botsMakeRoom = true;
+		}
+		return s;
+	}
+
+	/** That one is probably next, so it's drawn already. */
+	static void draws(Game game, String key) {
+		stops(game).stream().filter(s -> s.key().equals(key)).findFirst().ifPresent(s -> game.draws(settings(game, s)));
 	}
 
 	/** At one of the places where a game would begin. */

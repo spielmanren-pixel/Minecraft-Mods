@@ -110,6 +110,29 @@ public final class Peek {
 		return Matchpoint.game().lobby.visit.at();
 	}
 
+	/** The walk through everything: what it's at, whether that has begun, and how many there are. Empty when it's over. */
+	public static String walk() {
+		return Matchpoint.game().testing.walk.now();
+	}
+
+	public static boolean walks() {
+		return Matchpoint.game().testing.walk.moving();
+	}
+
+	/** What a step of it should look like: the game and the map, the place to look at, or the spot in the lobby. */
+	public static String walkWants() {
+		return Matchpoint.game().testing.walk.wants();
+	}
+
+	public static boolean isNext(net.minecraft.world.item.ItemStack stack) {
+		return Walkthrough.is(stack);
+	}
+
+	/** How many blocks of the island were put back because they were gone. */
+	public static int mended() {
+		return Matchpoint.game().lobby.mend.mended;
+	}
+
 	/** Whether this is where maps stand that somebody only looks at. */
 	public static boolean onVisit(net.minecraft.core.BlockPos at) {
 		return Matchpoint.game().lobby.onVisit(at);
