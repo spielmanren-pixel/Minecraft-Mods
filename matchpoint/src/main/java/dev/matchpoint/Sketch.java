@@ -476,6 +476,11 @@ final class Sketch {
 		return next == null || !value(next, "facing", "north").equals(value(block, "facing", "north"));
 	}
 
+	/** Everything on it so far. */
+	Map<Long, String> all() {
+		return plan;
+	}
+
 	static int x(long key) {
 		return (int) (key >>> 40) - 512;
 	}
