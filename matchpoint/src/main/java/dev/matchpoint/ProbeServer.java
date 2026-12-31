@@ -27,6 +27,14 @@ public final class ProbeServer {
 		server.execute(() -> Matchpoint.game().testing.act(server.getPlayerList().getPlayers().getFirst(), what, ""));
 	}
 
+	public static void walk(String part, int first) {
+		server.execute(() -> {
+			var p = server.getPlayerList().getPlayers().getFirst();
+			Matchpoint.game().testing.walk.start(p, part);
+			if (first > 0) Matchpoint.game().testing.walk.go(p, Matchpoint.game().testing.walk.at() + first);
+		});
+	}
+
 	public static void die() {
 		server.execute(() -> {
 			var p = server.getPlayerList().getPlayers().getFirst();

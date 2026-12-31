@@ -11,6 +11,7 @@
 		"HudAccess",
 		"LightMixin",
 		"MadeMixin",
+		"ProbePacketMixin",
 		"ProbeNetMixin",
 		"ProbeSectionMixin",
 		"ProbeSectionAccess",

@@ -49,6 +49,8 @@ public final class Probe {
 				case "again" -> step("again", () -> MatchpointClient.send("start", MatchpointClient.complete(last)), () -> phase() == Phase.FIGHT && quiet > 60, 70);
 				case "choose" -> step(what, () -> choose(ArenaMap.valueOf(w[1])), () -> ProbeServer.early(), 40);
 				case "tp" -> step(what, () -> command("tp @s " + w[1] + " " + w[2] + " " + w[3]), () -> ticks > 800, 60);
+				// walk:PART:seconds:first:count
+				case "walk" -> step(what, () -> ProbeServer.walk(w[1], w.length > 3 ? Integer.parseInt(w[3]) : 0), () -> Glitches.walk(Minecraft.getInstance(), Integer.parseInt(w[2]), w.length > 4 ? Integer.parseInt(w[4]) : 200), 1500);
 				case "fly" -> step(what, () -> command("gamemode spectator"), () -> ticks > 20, 60);
 				case "stop" -> step("stop", () -> MatchpointClient.send("stop", ""), () -> (phase() == Phase.LOBBY || phase() == Phase.IDLE) && quiet > 60, 60);
 				case "reset" -> step("reset", () -> MatchpointClient.send("reset", ""), () -> phase() == Phase.IDLE && quiet > 60, 60);
@@ -115,12 +117,14 @@ public final class Probe {
 		}
 		long now = System.nanoTime();
 		if (lastFrame != 0) worstFrame = Math.max(worstFrame, now - lastFrame);
+		if (lastFrame != 0) Glitches.worst = Math.max(Glitches.worst, now - lastFrame);
 		lastFrame = now;
 		frames++;
 	}
 
 	private static void tick(Minecraft mc) {
 		if (mc.level == null || mc.player == null) return;
+		Glitches.tick(mc);
 		if (mc.gui.screen() != null && at <= 0 && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen)) mc.gui.setScreen(null);
 		if (at < 0 || STEPS.get(at).over.getAsBoolean() || ticks > STEPS.get(at).most * 20) {
 			if (at >= 0) ProbeServer.say("CLIENT step " + STEPS.get(at).name + " over after " + (System.nanoTime() - since) / 1_000_000 + " ms");
@@ -147,6 +151,7 @@ public final class Probe {
 			ProbeServer.say(String.format(Locale.ROOT, "DRAWN %d ms after the jump, %d in sight", (now - arrived) / 1_000_000, mc.levelRenderer.visibleSections().size()));
 			arrived = 0;
 		}
+		if (System.getenv("PROBE").contains("walk:")) return;
 		if (now - said < 240_000_000L) return;
 		long passed = now - said;
 		said = now;

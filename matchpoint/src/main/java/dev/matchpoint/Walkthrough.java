@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
  * Everything there is, one thing after the other: each corner of the lobby, each game, each map, each twist, and
@@ -62,6 +61,10 @@ final class Walkthrough {
 	/** What they look at now, and how far that is. */
 	String now() {
 		return on() ? steps.get(at).label + "   " + (at + 1) + " of " + steps.size() : "";
+	}
+
+	int at() {
+		return at;
 	}
 
 	/** For the tests: whether it's still on the way there, and what there should be then. */
@@ -180,7 +183,7 @@ final class Walkthrough {
 		return null;
 	}
 
-	private void go(ServerPlayer p, int to) {
+	void go(ServerPlayer p, int to) {
 		at = to;
 		moving = true;
 		since = game.server.getTickCount();
@@ -257,7 +260,7 @@ final class Walkthrough {
 	// The item
 
 	static boolean is(ItemStack stack) {
-		return stack.is(Items.LIME_DYE) && Goals.marked(stack, NEXT);
+		return stack.is(Play.item("lime_dye")) && Goals.marked(stack, NEXT);
 	}
 
 	/** One of them, in the last free place of the hotbar, or anywhere else when that's full. */
@@ -276,7 +279,7 @@ final class Walkthrough {
 		for (int i = 9; i < 36 && free < 0; i++) if (all.getItem(i).isEmpty()) free = i;
 		if (free < 0) return;
 		if (has >= 0) all.setItem(has, ItemStack.EMPTY);
-		all.setItem(free, Goals.mark(Play.tool(Items.LIME_DYE, "Next", ChatFormatting.GREEN), NEXT));
+		all.setItem(free, Goals.mark(Play.tool(Play.item("lime_dye"), "Next", ChatFormatting.GREEN), NEXT));
 		p.inventoryMenu.broadcastChanges();
 	}
 

@@ -17,6 +17,18 @@ jobs:
             far: 16
           - probe: "lobby game:MY_WORLD wait:3 win wait:9 game:TOWN win"
             far: 10
+          - probe: "walk:GAMES:12:0:12"
+            far: 10
+          - probe: "walk:GAMES:12:12:12"
+            far: 10
+          - probe: "walk:GAMES:12:24:14"
+            far: 10
+          - probe: "walk:TWISTS:10"
+            far: 10
+          - probe: "walk:REST:12"
+            far: 10
+          - probe: "walk:LOBBY:6"
+            far: 10
     defaults:
       run:
         working-directory: matchpoint

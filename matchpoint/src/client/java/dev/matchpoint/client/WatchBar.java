@@ -111,7 +111,7 @@ final class WatchBar {
 		if (fast == null) {
 			fast = new ItemStack(Items.FEATHER);
 			menu = new ItemStack(Items.NETHER_STAR);
-			next = new ItemStack(Items.LIME_DYE);
+			next = Look.picture("lime_dye");
 		}
 		int faces = Math.min(faces(), all.size()), more = tests() ? 3 : 2;
 		float w = (faces + more) * CELL + 14, x = (wide - w) / 2, y = high - CELL - 8 + (1 - Motion.out(in)) * 14, before = Draw.alpha;
