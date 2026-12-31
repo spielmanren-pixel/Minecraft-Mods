@@ -408,7 +408,7 @@ public class LobbyTest implements FabricClientGameTest {
 		play(context, server, s3, "their own world");
 		server.runOnServer(s -> check(!host(s).blockPosition().closerThan(Peek.island(), 150), "Far from the lobby"));
 		over(context, server);
-		ahead(context, server, s1);
+		ahead(context, server);
 		// Everything they left behind is gone.
 		until(server, s -> !Peek.tidying(), 600);
 		close(server);
@@ -420,7 +420,7 @@ public class LobbyTest implements FabricClientGameTest {
 	}
 
 	/** The next map goes up as soon as it's chosen, while everyone's still in the lobby. */
-	private static void ahead(ClientGameTestContext context, TestServerContext server, Settings with) {
+	private static void ahead(ClientGameTestContext context, TestServerContext server) {
 		java.util.function.Consumer<Settings> plain = c -> {
 			c.goal = Settings.Goal.LAST_STANDING;
 			c.teams = 0;
@@ -469,7 +469,8 @@ public class LobbyTest implements FabricClientGameTest {
 		over(context, server);
 		server.runOnServer(s -> s.getPlayerList().remove(friend(s, "Friend4")));
 		// Everyone picks a loadout, and it's built meanwhile.
-		Settings loadouts = with.copy();
+		Settings loadouts = ModesTest.withLoadouts(server);
+		loadouts.graceSeconds = 0;
 		loadouts.map = ArenaMap.HARBOR;
 		loadouts.gatherMode = Settings.GatherMode.LOADOUT;
 		loadouts.loadout = Settings.PLAYERS_CHOOSE;

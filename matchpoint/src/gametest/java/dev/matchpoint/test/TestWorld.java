@@ -138,7 +138,7 @@ public final class TestWorld {
 	}
 
 	static boolean shows(ClientGameTestContext context, String label) {
-		return context.computeOnClient(c -> find(c.gui.screen(), label) != null);
+		return context.computeOnClient(c -> c.gui.screen() != null && find(c.gui.screen(), label) != null);
 	}
 
 	/** Whether a page of the mod is open, by the name of its class. */

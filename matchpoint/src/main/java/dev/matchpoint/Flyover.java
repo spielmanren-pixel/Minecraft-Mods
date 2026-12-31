@@ -87,6 +87,8 @@ public final class Flyover {
 	private final Sketch map;
 	/** Ticks since it began, since everyone is where they start, since the way down began, and since the last bit began. */
 	private int age, here, down, in;
+	/** For how long everyone waited for the map before this. That's as much less of a flight. */
+	int waited;
 
 	/** @param map what the place looks like, or null when that's not known */
 	Flyover(ServerLevel level, Vec3 middle, int radius, Sketch map, double start) {
@@ -237,7 +239,7 @@ public final class Flyover {
 			if (!arrived) return false;
 			if (here++ == 0) drawn.clear();
 			boolean there = views.values().stream().allMatch(v -> Math.abs(off(v)) < 0.2);
-			if (here < MOST && (here < LEAST || age < SHORTEST || !there || !ready(here, BLIND))) return false;
+			if (here < MOST && (here < LEAST || age < SHORTEST - waited || !there || !ready(here, BLIND))) return false;
 			down = 1;
 			return false;
 		}

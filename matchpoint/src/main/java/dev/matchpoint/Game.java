@@ -1929,6 +1929,8 @@ public class Game {
 		tellVote();
 	}
 
+	/** How many ticks it took until this map stood there. */
+	private int builtIn;
 	/** Everyone has seen this map from above already, and it's on their screen. */
 	private boolean flown;
 
@@ -1936,6 +1938,7 @@ public class Game {
 	private void fly(Vec3 middle, Sketch map) {
 		if (flyover != null || flown || Flyover.off || !settings.flyover) return;
 		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, random().nextDouble() * Math.TAU);
+		flyover.waited = builtIn;
 		note(Mark.on(Component.literal(settings.mapLabel()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.PLACE), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE));
 	}
 
@@ -1969,6 +1972,7 @@ public class Game {
 			return;
 		}
 		center = builder.center;
+		builtIn = clock;
 		replays.arenaAt(center);
 		starts = builder.starts();
 		ground = builder.ground();
