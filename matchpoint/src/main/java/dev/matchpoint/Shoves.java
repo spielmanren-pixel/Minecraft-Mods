@@ -104,10 +104,10 @@ abstract class Shoves extends Play {
 			return middle(Math.max(1, reach - 3));
 		}
 
-		/** The rocks around it don't count as the ring. */
+		/** The rocks around it and what's left of its edge don't count as the ring. */
 		@Override
 		boolean fallen(Contestant c, ServerPlayer p) {
-			return p.onGround() && (p.getY() < game.center.getY() - 1.2 || Math.hypot(p.getX() - game.center.getX() - 0.5, p.getZ() - game.center.getZ() - 0.5) > reach() + 2);
+			return p.onGround() && (p.getY() < game.center.getY() - 0.7 || Math.hypot(p.getX() - game.center.getX() - 0.5, p.getZ() - game.center.getZ() - 0.5) > reach + 1.6);
 		}
 
 		/** Stays off the edge, and pushes whoever is closer to it. */

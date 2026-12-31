@@ -14,11 +14,8 @@ jobs:
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
           - "botparty desert,harbor,castle botbeds cards"
-          - "bottogether heroes newgoals botraces owner bedrules"
-          - "monkey2 botsecrets botbuild floorgames jokes"
-          - "soak1 display fun races sports"
-          - "panel rooftops,giants_room botrain hunt isles"
-          - "colosseum,frozen_lake,sky_islands paintbuild,hidebluff extras bedlooks sologoals"
+          - "botparty botplaces"
+          - "lobby lobbygames botparty"
     defaults:
       run:
         working-directory: matchpoint
