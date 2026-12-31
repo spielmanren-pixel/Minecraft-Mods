@@ -12,6 +12,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -137,6 +138,8 @@ final class Walk {
 	private Cell read(BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
 		if (state.isAir()) return AIR;
+		// Through a door that stands open, next to its edge.
+		if (state.is(BlockTags.DOORS) && state.getOptionalValue(BlockStateProperties.OPEN).orElse(false)) return AIR;
 		boolean water = state.getFluidState().is(FluidTags.WATER);
 		boolean bad = state.getFluidState().is(FluidTags.LAVA) || state.is(BlockTags.FIRE) || state.is(BlockTags.CAMPFIRES) || state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.SWEET_BERRY_BUSH)
 			|| state.is(Blocks.WITHER_ROSE) || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.COBWEB);

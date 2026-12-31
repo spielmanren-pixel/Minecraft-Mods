@@ -54,6 +54,9 @@ public class State {
 	/** Everyone chooses the next map, or null. */
 	public MapVote vote;
 
+	/** They're alone in the pit and say how good the bot should be: what they said the last time, or null. */
+	public String pit;
+
 	/** Which maps there are to vote on, and how it stands. */
 	public static class MapVote {
 		public List<String> maps = new ArrayList<>();

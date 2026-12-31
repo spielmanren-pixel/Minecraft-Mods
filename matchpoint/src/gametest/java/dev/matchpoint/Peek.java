@@ -74,6 +74,56 @@ public final class Peek {
 		return List.of(b.guards, b.bites, b.waited);
 	}
 
+	/** How good a bot is now, from 0 to 4. */
+	public static int grade(ServerPlayer p) {
+		return Matchpoint.game().bots.brain(p.getUUID()).grade;
+	}
+
+	/** Makes a bot this good, whatever the settings say. */
+	public static void grade(ServerPlayer p, int grade) {
+		Brain b = Matchpoint.game().bots.brain(p.getUUID());
+		b.asked = Settings.BotSkill.values()[grade];
+		b.good(grade);
+	}
+
+	/** Whether they're asked how good the bot in the pit should be. */
+	public static boolean pitAsks(ServerPlayer p) {
+		return Matchpoint.game().lobby.ring.asks(p.getUUID()) != null;
+	}
+
+	/** A place in one of the three houses: to the right from its door, how high, and how far in. */
+	public static net.minecraft.core.BlockPos home(int i, int u, int h, int v) {
+		int[] at = LobbyMap.HOMES[i];
+		int way = at[2] == 0 ? 1 : -1;
+		return Matchpoint.game().lobby.block(at[0] + u * way, h, at[1] - v * way);
+	}
+
+	/** Whether there's a way to walk from one place to the other. */
+	public static boolean walks(net.minecraft.core.BlockPos from, net.minecraft.core.BlockPos to) {
+		Walk walk = new Walk(Matchpoint.game().arenaLevel());
+		walk.find(net.minecraft.world.phys.Vec3.atBottomCenterOf(from), net.minecraft.world.phys.Vec3.atBottomCenterOf(to), 0.8, 4000);
+		return walk.whole();
+	}
+
+	/** The map somebody looks at now, or null. */
+	public static String visiting() {
+		return Matchpoint.game().lobby.visit.at();
+	}
+
+	/** Whether this is where maps stand that somebody only looks at. */
+	public static boolean onVisit(net.minecraft.core.BlockPos at) {
+		return Matchpoint.game().lobby.onVisit(at);
+	}
+
+	/** How many blocks there are around the middle of that place now, counted in a grid. */
+	public static int visitBlocks() {
+		Game game = Matchpoint.game();
+		net.minecraft.core.BlockPos at = game.lobby.visiting();
+		int count = 0;
+		for (int x = -60; x <= 60; x += 3) for (int z = -60; z <= 60; z += 3) for (int y = game.lobby.middle.getY() - 30; y < game.lobby.middle.getY() + 40; y += 3) if (!game.arenaLevel().getBlockState(at.offset(x, 0, z).atY(y)).isAir()) count++;
+		return count;
+	}
+
 	/** Everything there is to know about how the bots are doing, for the log. */
 	public static List<String> bots() {
 		Game game = Matchpoint.game();
@@ -81,7 +131,7 @@ public final class Peek {
 		for (Brain b : game.bots.all()) {
 			Contestant c = game.contestants.get(b.id);
 			ServerPlayer p = game.server.getPlayerList().getPlayer(b.id);
-			all.add(b.name + " (" + b.level + "): " + (c == null ? "not in" : c.kills + " kills, " + c.deaths + " deaths, " + Math.round(c.dealt) + " dealt, " + Math.round(c.walked) + " blocks, " + c.beds + " beds, " + (c.lives > 0 ? "in" : "out at " + c.outAt) + (c.camp == null ? "" : ", " + c.camp))
+			all.add(b.name + " (" + b.grade + "): " + (c == null ? "not in" : c.kills + " kills, " + c.deaths + " deaths, " + Math.round(c.dealt) + " dealt, " + Math.round(c.walked) + " blocks, " + c.beds + " beds, " + (c.lives > 0 ? "in" : "out at " + c.outAt) + (c.camp == null ? "" : ", " + c.camp))
 				+ ", shield " + b.guards + ", ate " + b.bites + ", waited " + b.waited + ", stuck " + b.stucks + ", ways " + b.finds + (p == null ? ", gone" : ", at " + p.blockPosition().subtract(game.center).toShortString() + " with " + p.getMainHandItem()));
 		}
 		all.add("thinking " + Math.round(game.bots.thought / 1000.0 / Math.max(1, game.bots.ticks)) + " us a tick over " + game.bots.ticks + " ticks, clock " + game.clock + ", trouble " + game.bots.trouble);

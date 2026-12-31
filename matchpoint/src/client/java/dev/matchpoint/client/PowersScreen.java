@@ -23,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
  * What there is comes from the game, so it's always the same as in the menu without the mod.
  */
 final class PowersScreen extends Stage {
-	static final String ALL = "all", WORLD = "world";
+	static final String ALL = "all", WORLD = "world", TEST = "test";
 	/** The row with everyone at the top, and the one with the last powers at the bottom. */
 	private static final int TOP = 28, BAR = 36, GAP = 5;
 
@@ -70,6 +70,11 @@ final class PowersScreen extends Stage {
 
 	private static Settings s() {
 		return MatchpointClient.settings();
+	}
+
+	/** It isn't about one player. */
+	private boolean nobody() {
+		return List.of(ALL, WORLD, TEST).contains(target);
 	}
 
 	private boolean known() {
@@ -126,7 +131,7 @@ final class PowersScreen extends Stage {
 		shown = showing();
 		people();
 		State.PlayerInfo p = info();
-		String says = p != null ? about(p) : target.equals(ALL) || target.equals(WORLD) ? "" : "Not here any more";
+		String says = p != null ? about(p) : nobody() ? "" : "Not here any more";
 		about.setMessage(Component.literal(says));
 		again();
 		List<State.PowerGroup> groups = known() ? new ArrayList<>(MatchpointClient.state.powers) : List.of();
@@ -219,7 +224,7 @@ final class PowersScreen extends Stage {
 
 	/** Who it's for, as tabs. With many people here, only the chosen one has a name next to the face. */
 	private void people() {
-		List<Who> all = new ArrayList<>(List.of(new Who("Everyone", null, "player_head", target.equals(ALL), () -> to(ALL)), new Who("The world", null, "grass_block", target.equals(WORLD), () -> to(WORLD))));
+		List<Who> all = new ArrayList<>(List.of(new Who("Everyone", null, "player_head", target.equals(ALL), () -> to(ALL)), new Who("The world", null, "grass_block", target.equals(WORLD), () -> to(WORLD)), new Who("Testing", null, "spyglass", target.equals(TEST), () -> to(TEST))));
 		for (State.PlayerInfo p : MatchpointClient.state.players) all.add(new Who(p.name(), p.id(), null, p.id().equals(target), () -> to(p.id())));
 		int x = x0 + 5, room = people - 6 - x;
 		boolean names = all.stream().mapToInt(w -> w.needs(true)).sum() <= room;
@@ -264,13 +269,13 @@ final class PowersScreen extends Stage {
 	private void run(State.Power power) {
 		boolean say = power.what.equals("say") || power.what.equals("tell");
 		if (say && typed.isBlank()) return;
-		MatchpointScreen.power(power.what, target.equals(ALL) || target.equals(WORLD) ? null : target, say ? typed : power.text.isEmpty() ? null : power.text);
+		MatchpointScreen.power(power.what, nobody() ? null : target, say ? typed : power.text.isEmpty() ? null : power.text);
 		if (say) {
 			typed = "";
 			fill();
 		}
-		// Seeing through someone's eyes doesn't work with a window in the way.
-		if (power.what.equals("watch")) leave();
+		// Off to somewhere else, and nobody sees much of that with a window in the way.
+		if (List.of("watch", "visit", "spot").contains(power.what)) leave();
 	}
 
 	/** Whatever has no picture of its own yet. */

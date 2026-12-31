@@ -45,7 +45,7 @@ final class LobbyMap extends Site {
 		near = Math.min(near, far(x - TX, z - TZ) - 13);
 		near = Math.min(near, Math.max(Math.abs(x) - 9, Math.abs(z - 22) - 12));
 		near = Math.min(near, Math.max(Lane.FROM - 5 - x, Math.abs(z) - 20));
-		for (int[] h : HOMES) near = Math.min(near, far(x - h[0], z - h[1]) - 7);
+		for (int[] h : HOMES) near = Math.min(near, far(x - h[0], z - h[1] - (h[2] == 0 ? -4 : 4)) - 8);
 		near = Math.min(near, Math.max(Math.abs(x - PITCH_X) - PITCH_HALF - 5, Math.abs(z - PITCH_Z) - PITCH_WIDE - 3));
 		near = Math.min(near, far(x - Well.X, z - Well.Z) - Well.WIDE - 4);
 		near = Math.min(near, far(x - Course.SKY.start().midX(), z - Course.SKY.start().midZ()) - 4);
@@ -56,7 +56,7 @@ final class LobbyMap extends Site {
 	/** From the square to everything else. */
 	private Forms.Flat ways;
 	/** Where the houses stand, and which way they look. */
-	private static final int[][] HOMES = {{-17, -14, 3}, {17, -16, 1}, {15, 21, 1}};
+	static final int[][] HOMES = {{-17, -11, 0}, {18, -12, 0}, {20, 4, 2}};
 
 	@Override
 	void draw() {
@@ -64,7 +64,7 @@ final class LobbyMap extends Site {
 		double sx = Course.SKY.start().midX(), sz = Course.SKY.start().midZ();
 		Forms.Flat[] w = {way(1.7, new double[] {-SQUARE + 1, SQUARE_Z + 1}, new double[] {RING_X + RING + 3, RING_Z}), way(1.7, new double[] {SQUARE - 1, SQUARE_Z - 1}, new double[] {17, 0}, new double[] {Lane.FROM, 0}),
 			way(1.4, new double[] {-5, SQUARE_Z - SQUARE + 1.5}, new double[] {-7.5, -8}, new double[] {Course.TREE.start().midX(), Course.TREE.start().midZ()}), way(1.3, new double[] {-9, -8.5}, new double[] {-20, -8.5}, new double[] {sx, sz}), way(1.5, new double[] {-6.5, SQUARE_Z + SQUARE - 3}, new double[] {-11, 18}, new double[] {Well.X, Well.Z - 5}),
-			way(1.2, new double[] {17, 0}, new double[] {15, -7}, new double[] {14, -14}), way(1.2, new double[] {5, ARRIVE_Z - 1}, new double[] {9, 25}, new double[] {13, 22})};
+			way(1.2, new double[] {18, 0}, new double[] {18, -11}), way(1.2, new double[] {20, 0}, new double[] {20, 3}), way(1.2, new double[] {-17, -8.5}, new double[] {-17, -11})};
 		ways = (x, z) -> {
 			double best = 99;
 			for (Forms.Flat f : w) best = Math.min(best, f.at(x, z));
@@ -237,32 +237,16 @@ final class LobbyMap extends Site {
 		}
 	}
 
-	/** Small houses with red roofs, for whoever looks after all of this. */
+	/** An inn by the pond, a library by the docks, and a bakery on the way to the pitch. */
 	private void homes() {
-		Houses houses = new Houses(s);
-		Houses.Style st = new Houses.Style();
-		st.base = EDGE;
-		st.wall = "smooth_sandstone";
-		st.post = EDGE;
-		st.beam = EDGE;
-		st.frame = false;
-		st.trim = "dark_oak_planks";
-		st.floor = WOOD;
-		st.step = "sandstone";
-		st.roof = TILES;
-		st.shutter = "spruce";
-		st.pitch = 1.2;
-		int n = 0;
-		for (int[] h : HOMES) {
+		Homes homes = new Homes(s);
+		for (int i = 0; i < HOMES.length; i++) {
+			int[] h = HOMES[i];
 			Mason.Plot p = new Mason.Plot(s, h[0], 0, h[1], h[2]);
-			st.balcony = n == 0;
-			int half = 3, deep = n == 1 ? 8 : 6;
-			houses.level(p, half, deep, "stone", "grass_block");
-			houses.build(p, half, deep, 2, n != 1, st);
-			houses.chimney(p, half - 1, deep - 2, 2 * Houses.FLOOR, 2 * Houses.FLOOR + (n != 1 ? 5 : 6), "bricks");
-			for (int sgn : new int[] {-1, 1}) p.add(sgn * 2, 0, -1, "potted_azalea_bush");
-			for (int u = -half - 1; u <= half + 1; u++) for (int v = -2; v <= deep + 1; v++) s.take(p.wx(u, v), p.wz(u, v), 0.8);
-			n++;
+			if (i == 0) homes.inn(p);
+			else if (i == 1) homes.library(p);
+			else homes.bakery(p);
+			for (int u = -Homes.HALF - 2; u <= Homes.HALF + 2; u++) for (int v = -3; v <= Homes.DEEP + 2; v++) s.take(p.wx(u, v), p.wz(u, v), 0.8);
 		}
 	}
 
@@ -664,7 +648,7 @@ final class LobbyMap extends Site {
 	// Everything that grows
 
 	private void garden() {
-		double[][] at = {{-28, -13, 1.1, 0}, {-5, 34, 0.9, 1}, {-31, 22, 0.95, 0}, {21, -25, 0.95, 0}, {-22, 17, 0.7, 2}, {13, -7, 0.72, 2}, {11, 34, 0.8, 1}, {-26, 29, 0.8, 1}, {-9, -2.5, 0.6, 2}, {27, -23, 0.7, 1}};
+		double[][] at = {{-28, -13, 1.1, 0}, {-5, 34, 0.9, 1}, {-31, 22, 0.95, 0}, {21, -25, 0.95, 0}, {-22, 17, 0.7, 2}, {9, -9, 0.6, 2}, {11, 34, 0.8, 1}, {-26, 29, 0.8, 1}, {-9, -2.5, 0.6, 2}, {27, -23, 0.7, 1}};
 		for (double[] t : at) {
 			int x = (int) Math.round(t[0]), z = (int) Math.round(t[1]), y = s.floor(x, z);
 			if (!s.solid(x, y - 1, z) || !s.free(x, z, 1.2) || shore(x, z) > -1.5) continue;

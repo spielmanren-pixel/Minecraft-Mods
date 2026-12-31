@@ -42,19 +42,29 @@ import net.minecraft.world.phys.Vec3;
  * <p>Every way to play tells its bots what to do with a few lines of its own, made of the things a bot can do here.
  */
 final class Brain {
-	/** Degrees it turns in a tick, how far off it aims, how long it takes to swing again, and more, from easy to insane. */
-	private static final float[] TURN = {12, 19, 30, 50}, WOBBLE = {10, 5.5f, 2.4f, 0.8f}, LEAD = {0.35f, 0.7f, 0.95f, 1};
-	private static final int[] REACT = {9, 5, 2, 0}, CLICK = {7, 4, 2, 1}, SCATTER = {18, 9, 4, 1};
-	private static final float[] WAITS = {0.7f, 0.85f, 0.92f, 0.95f};
+	/** Degrees it turns in a tick, how far off it aims, how long it takes to swing again, and more, from very easy to ultra. */
+	private static final float[] TURN = {9, 12, 19, 30, 50}, WOBBLE = {13, 10, 5.5f, 2.4f, 0.8f}, LEAD = {0.1f, 0.35f, 0.7f, 0.95f, 1}, SCATTER = {25, 18, 9, 4, 1.5f};
+	private static final int[] REACT = {12, 9, 5, 2, 0}, CLICK = {9, 7, 4, 2, 1};
+	/** How far it lets its arm come back before the next hit, and how well it keeps to that. */
+	private static final float[] WAITS = {0.5f, 0.7f, 0.85f, 0.92f, 0.95f}, SLIPS = {0.22f, 0.12f, 0.06f, 0.03f, 0.01f};
 	/** How much of the way to a spot its hand makes up for in a tick, and how much it keeps going when it's nearly there. */
-	private static final float[] PULL = {0.3f, 0.38f, 0.5f, 0.68f}, GLIDE = {0.45f, 0.38f, 0.28f, 0.16f};
+	private static final float[] PULL = {0.25f, 0.3f, 0.38f, 0.5f, 0.68f}, GLIDE = {0.5f, 0.45f, 0.38f, 0.28f, 0.16f};
+	/** How many ticks late it sees what someone does, like everybody's eyes, and how well it guesses where they are by now. */
+	private static final int[] LATE = {8, 6, 4, 3, 2};
+	private static final float[] GUESS = {0.3f, 0.5f, 0.75f, 0.9f, 1};
+	/** How often it steps out of reach while its arm rests, and how often it jumps for a harder hit. */
+	private static final float[] STEPS = {0, 0, 0.3f, 0.6f, 0.8f}, LEAPS = {0, 0.05f, 0.2f, 0.4f, 0.55f};
+	/** For how long someone has to hide behind a shield before it thinks of its axe. */
+	private static final int[] AXE = {1000, 70, 28, 10, 5};
 
 	final Game game;
 	final Bots bots;
 	final UUID id;
 	final String name;
-	/** How good it is, from 0 to 3. */
-	int level;
+	/** How good it is: from 0, very easy, to 4, ultra. Most games only tell four apart, from 0 to 3, where 0 is easy. */
+	int grade, level;
+	/** Someone wants it to be this good, whatever the settings say. */
+	Settings.BotSkill asked;
 	final Random random = new Random();
 	ServerPlayer me;
 	Contestant c;
@@ -101,6 +111,14 @@ final class Brain {
 	private boolean ready;
 	/** Whether it goes in right now or keeps its distance for a better moment, until when, and whom it has had a look at. */
 	private boolean holds;
+	/** What it's up to until the next hit: a step back, a jump, or a moment of not paying attention. And how patient its arm is. */
+	private boolean steps, leaps;
+	private int lapseAt, lapseUntil, hides, axeUntil;
+	private float patience = 0.8f;
+	/** Where whoever it fights was lately. */
+	private final Vec3[] seen = new Vec3[12];
+	private UUID seenOf;
+	private int seenAt;
 	private int moodAt, rushUntil, guardAt, backUntil, biteAt;
 	private UUID sized;
 	/** Until when it leaves someone alone that it only just saw. */
@@ -127,20 +145,26 @@ final class Brain {
 	private Phase was;
 	private int startAt, hopAt, hopUntil, peekAt, peekUntil, fidgetAt, bowAt, bows, greetAt;
 	private float peek;
+	private boolean floated, rang;
 	/** Whether the next step has to be exact, so its eyes stay on it. */
 	private boolean exact;
 
-	Brain(Game game, Bots bots, UUID id, String name, int level) {
+	Brain(Game game, Bots bots, UUID id, String name, int grade) {
 		this.game = game;
 		this.bots = bots;
 		this.id = id;
 		this.name = name;
-		this.level = level;
+		good(grade);
 		Random own = new Random(id.getLeastSignificantBits());
 		hops = own.nextFloat();
 		nosy = 0.4f + own.nextFloat() * 0.6f;
 		brave = own.nextFloat();
 		cocky = own.nextInt(4) == 0;
+	}
+
+	void good(int grade) {
+		this.grade = grade;
+		level = Math.max(0, grade - 1);
 	}
 
 	// Once every tick
@@ -168,8 +192,18 @@ final class Brain {
 			if (me.deathTime > 14) bots.revive(this);
 			return;
 		}
+		if (bots.still) {
+			if (me.isUsingItem()) me.stopUsingItem();
+			move();
+			return;
+		}
 		live();
 		move();
+	}
+
+	/** Where it goes next, up to this many steps. */
+	List<Vec3> ahead(int most) {
+		return next >= way.size() ? List.of() : way.subList(next, Math.min(way.size(), next + most)).stream().map(Walk.Step::spot).toList();
 	}
 
 	/** A new life, or a new round: nothing it had in mind counts any more. */
@@ -187,6 +221,8 @@ final class Brain {
 		holds = false;
 		sized = null;
 		leaves.clear();
+		seenOf = null;
+		hides = axeUntil = lapseUntil = 0;
 		sawAt = -1000;
 		known.clear();
 		knewAt = now;
@@ -198,7 +234,12 @@ final class Brain {
 		if (me.isUsingItem() && !eating() && !guarding() && now - sawAt > 30) me.stopUsingItem();
 		if (me.isSpectator()) {
 			hover();
+			floated = true;
 			return;
+		}
+		if (floated) {
+			floated = false;
+			spot = null;
 		}
 		if (me.isInWater() || me.isInLava()) jumps = true;
 		if (game.handsTied(me)) {
@@ -387,20 +428,22 @@ final class Brain {
 		if (!guarding() && shoots(who, far, sees)) return;
 		if (me.isUsingItem() && me.getUsedItemHand() == InteractionHand.MAIN_HAND && !eating() && !guarding()) me.stopUsingItem();
 		// Nothing gets through a shield, except an axe.
-		if (level > 1 && arms == null && who.isBlocking() && far < 5) arms = s -> Recaps.itemId(s).endsWith("_axe");
+		hides = who.isBlocking() && far < 5 ? hides + 1 : Math.max(0, hides - 3);
+		if (hides > AXE[grade]) axeUntil = now + 12;
+		if (now < axeUntil && arms == null) arms = s -> Recaps.itemId(s).endsWith("_axe");
 		if (!guarding()) wield();
 		if (waits(who, far, sees)) return;
 		if (far > reach() + 0.6 || !sees) {
 			chase(who, far);
 			if (sees) guard(who, far);
-			if (far < 5 && sees) looks = middle(who);
+			if (far < 5 && sees) looks = eyes(who);
 			// A click too early. Everyone does that.
-			if (sees && far < reach() + 1.8 && now >= strikeAt && aims(14) && random.nextInt(game.combat.on() ? 3 : 30) == 0) {
+			if (sees && far < reach() + 1.8 && now >= strikeAt && aims(14) && random.nextInt(game.combat.on() ? 3 : new int[] {9, 18, 30, 50, 80}[grade]) == 0) {
 				Flair.swing(me);
-				strikeAt = now + CLICK[level] + random.nextInt(3);
+				strikeAt = now + CLICK[grade] + random.nextInt(3);
 			}
 		} else {
-			looks = middle(who);
+			looks = eyes(who);
 			circle(who, far);
 		}
 		hit(who);
@@ -416,12 +459,12 @@ final class Brain {
 		if (now < rushUntil || !(who instanceof ServerPlayer) || game.play instanceof Shoves) return false;
 		if (!who.getUUID().equals(sized)) {
 			sized = who.getUUID();
-			holds = me.hurtTime == 0 && random.nextFloat() < 0.85f - brave * 0.35f;
+			holds = me.hurtTime == 0 && random.nextFloat() < (grade == 0 ? 0.3f : 0.85f) - brave * 0.35f;
 			moodAt = now + 16 + random.nextInt(level(50, 42, 32, 22));
 		}
 		boolean open = opening(who, far);
 		if (now >= moodAt) {
-			holds = !holds && !open && random.nextFloat() < level(0.75f, 0.65f, 0.5f, 0.4f) - brave * 0.25f;
+			holds = !holds && !open && random.nextFloat() < (grade == 0 ? 0.3f : level(0.75f, 0.65f, 0.5f, 0.4f)) - brave * 0.25f;
 			moodAt = now + (holds ? 18 + random.nextInt(level(48, 38, 28, 20)) : 44 + random.nextInt(70));
 		} else if (holds && (me.hurtTime > 0 || open && level > 0)) {
 			// Whoever hits it, or can't hit back right now, has it coming.
@@ -430,7 +473,7 @@ final class Brain {
 		}
 		if (!holds || !sees || far > 10 || far < reach() - 0.4) return false;
 		waited++;
-		looks = middle(who);
+		looks = eyes(who);
 		if (now >= turnAt) {
 			circles = random.nextBoolean() ? 1 : -1;
 			turnAt = now + 14 + random.nextInt(26);
@@ -481,6 +524,25 @@ final class Brain {
 		return who.position().add(0, who.getBbHeight() * 0.72, 0);
 	}
 
+	/** Where it thinks someone's middle is. It sees everything a moment late, so whoever suddenly turns around gets away from its sword. */
+	private Vec3 eyes(LivingEntity who) {
+		if (!who.getUUID().equals(seenOf) || now - seenAt > 2) java.util.Arrays.fill(seen, who.position());
+		seenOf = who.getUUID();
+		seenAt = now;
+		seen[now % seen.length] = who.position();
+		int late = LATE[grade];
+		Vec3 then = seen[Math.floorMod(now - late, seen.length)], before = seen[Math.floorMod(now - late - 2, seen.length)];
+		Vec3 goes = then.subtract(before).scale(0.5 * late * GUESS[grade]);
+		double far = goes.horizontalDistance();
+		if (far > 2.2) goes = goes.scale(2.2 / far);
+		return new Vec3(then.x + goes.x, then.y + who.getBbHeight() * 0.72, then.z + goes.z);
+	}
+
+	/** They look its way. */
+	private boolean faced(LivingEntity who) {
+		return flat(me.position().subtract(who.position())).dot(flat(who.getLookAngle())) > 0.75;
+	}
+
 	private void chase(LivingEntity who, double far) {
 		Vec3 to = where(who);
 		// Not here any more. It has a look around before it goes on.
@@ -509,19 +571,35 @@ final class Brain {
 
 	/** Close by: in and out, and around them. */
 	private void circle(LivingEntity who, double far) {
-		Vec3 to = flat(who.position().subtract(me.position()));
-		if (now >= turnAt || me.hurtTime == me.hurtDuration - 1 && me.hurtTime > 0 && random.nextInt(level(5, 3, 2, 2)) == 0) {
-			circles = random.nextInt(5) == 0 ? 0 : circles != 0 && random.nextInt(3) > 0 ? -circles : random.nextBoolean() ? 1 : -1;
-			turnAt = now + 7 + random.nextInt(24);
+		// Whoever is new to this forgets to do anything at all for a moment, every now and then.
+		if (grade < 2 && now >= lapseAt) {
+			if (lapseAt > 0) lapseUntil = now + 7 + random.nextInt(grade == 0 ? 20 : 10);
+			lapseAt = now + (grade == 0 ? 50 : 110) + random.nextInt(120);
 		}
-		double wants = reach() - (level > 1 ? 0.35 : 0.8), in = far > wants ? 1 : far < 1.3 ? level > 0 ? -0.6 : 0 : far < wants - 0.7 && level > 1 ? -0.25 : 0.35;
-		Vec3 side = new Vec3(-to.z, 0, to.x).scale(circles * (level == 0 ? 0.3 : 0.85));
-		// Letting go of the run for a moment makes the next hit push them away again.
-		move(to.scale(in).add(side), in > 0.9 && now >= runUntil);
-		// A hit on the way down counts for more.
-		if (level > 1 && me.onGround() && !game.combat.on() && me.getAttackStrengthScale(0) > 0.55f && far < reach() && random.nextInt(level == 3 ? 3 : 6) == 0 && headroom()) jumps = true;
-		else if (level > 0 && me.onGround() && game.combat.on() && random.nextInt(14) == 0 && headroom()) jumps = true;
-		else if (level < 2 && me.onGround() && random.nextInt(36) == 0 && headroom()) jumps = true;
+		if (now < lapseUntil) return;
+		boolean old = game.combat.on(), stung = me.hurtTime > 0 && me.hurtTime == me.hurtDuration - 1;
+		float rested = old ? 1 : me.getAttackStrengthScale(0);
+		Vec3 to = flat(who.position().subtract(me.position()));
+		if (now >= turnAt || stung && random.nextInt(level(5, 3, 2, 2)) == 0) {
+			circles = random.nextInt(5) == 0 ? 0 : circles != 0 && random.nextInt(3) > 0 ? -circles : random.nextBoolean() ? 1 : -1;
+			// Good ones never keep going the same way for long, and never for equally long.
+			turnAt = now + (grade > 2 ? 5 : 7) + random.nextInt(grade > 2 ? 17 : 24);
+		}
+		// Out of their reach while its arm rests, and back in for the next hit.
+		boolean out = steps && !old && rested < 0.45f && !who.isUsingItem() && faced(who);
+		double wants = reach() - (level > 1 ? 0.35 : 0.8), in = out ? -0.9 : far > wants ? 1 : far < 1.3 ? level > 0 ? -0.6 : 0 : far < wants - 0.7 && level > 1 ? -0.25 : 0.35;
+		Vec3 side = new Vec3(-to.z, 0, to.x).scale(circles * (grade == 0 ? 0.08 : level == 0 ? 0.3 : 0.85));
+		// Letting go of the run for a moment makes the next hit push them away again, and nobody who runs hits harder in the air.
+		move(to.scale(in).add(side), in > 0.9 && now >= runUntil && (!leaps || me.onGround()));
+		if (me.onGround() && headroom()) {
+			// A hit on the way down counts for more.
+			if (leaps && !old && rested > 0.4f && rested < 0.8f && far < reach() + 0.3) {
+				jumps = true;
+			} else if (level > 0 && old && random.nextInt(14) == 0) jumps = true;
+			else if (level < 2 && random.nextInt(grade == 0 ? 22 : 36) == 0) jumps = true;
+			// Being in the air already takes some of the push out of a hit.
+			else if (stung && level > 1 && random.nextInt(level == 3 ? 3 : 5) == 0) jumps = true;
+		}
 		guard(who, far);
 	}
 
@@ -553,11 +631,13 @@ final class Brain {
 		boolean aimed = who.isUsingItem() && (who.getUseItem().is(Items.BOW) || who.getUseItem().is(Items.CROSSBOW) || who.getUseItem().is(Items.TRIDENT)) && who.getTicksUsingItem() > 4;
 		boolean rests = !game.combat.on() && me.getAttackStrengthScale(0) < 0.7f && far < 4.5;
 		boolean wants = aimed || rests || far > reach() && far < 7 && (holds || game.combat.on() && who instanceof ServerPlayer p && p.getAttackStrengthScale(0) < 1 && far < 4.2);
+		// No reason to hide from someone whose own arm rests.
+		if (level > 1 && !aimed && !holds && who instanceof ServerPlayer p && p.getAttackStrengthScale(0) < 0.3f) wants = false;
 		if (guarding()) {
 			if (now > blockUntil || !wants) lower();
 			return;
 		}
-		if (!wants || now < guardAt || me.isUsingItem() || random.nextInt(level(10, 6, 3, 2)) > 0) return;
+		if (!wants || now < guardAt || me.isUsingItem() || random.nextInt(grade == 0 ? 30 : level(10, 6, 3, 2)) > 0) return;
 		InteractionHand hand = cover();
 		if (hand == null) return;
 		blockUntil = now + 14 + random.nextInt(level(12, 18, 24, 28));
@@ -567,30 +647,34 @@ final class Brain {
 
 	/** Hits them if they're right in front of it, close enough, and it's time. */
 	boolean hit(LivingEntity who) {
-		if (me.isUsingItem() || !who.isAlive()) return false;
+		if (me.isUsingItem() || !who.isAlive() || now < lapseUntil) return false;
 		double far = reach();
 		if (me.distanceTo(who) > far + 2 + who.getBbWidth() / 2) return false;
-		Vec3 eye = me.getEyePosition(), to = eye.add(me.getLookAngle().scale(far));
+		// A little next to them still counts, but never from further away than anyone else could.
+		Vec3 eye = me.getEyePosition(), to = eye.add(me.getLookAngle().scale(far - 0.1));
 		if (!who.getBoundingBox().contains(eye)) {
-			Optional<Vec3> at = who.getBoundingBox().inflate(0.12).clip(eye, to);
+			Optional<Vec3> at = who.getBoundingBox().inflate(0.1).clip(eye, to);
 			if (at.isEmpty() || !clear(eye, at.get())) return false;
 		}
 		boolean clicks = game.combat.on() || me.getAttackStrengthScale(0) >= 1 && game.settings.noCooldown;
 		if (!clicks) {
-			if (me.getAttackStrengthScale(0) < WAITS[level]) {
+			if (me.getAttackStrengthScale(0) < patience) {
 				ready = false;
 				return false;
 			}
 			if (!ready) {
 				ready = true;
-				strikeAt = Math.max(strikeAt, now + (REACT[level] == 0 ? 0 : random.nextInt(REACT[level] + 1)));
+				strikeAt = Math.max(strikeAt, now + (REACT[grade] == 0 ? 0 : random.nextInt(REACT[grade] + 1)));
 			}
 			// Already in the air: the best moment is on the way down.
-			if (level > 1 && !me.onGround() && me.getDeltaMovement().y > 0 && !me.isInWater()) return false;
+			if ((level > 1 || leaps) && !me.onGround() && me.getDeltaMovement().y > 0 && !me.isInWater()) return false;
 		}
 		if (now < strikeAt) return false;
-		strikeAt = now + (clicks ? CLICK[level] + random.nextInt(3) : 1);
+		strikeAt = now + (clicks ? CLICK[grade] + random.nextInt(grade == 0 ? 6 : 3) : 1);
 		ready = false;
+		patience = (float) Math.clamp(WAITS[grade] + random.nextGaussian() * SLIPS[grade], 0.25, 0.98);
+		steps = random.nextFloat() < STEPS[grade];
+		leaps = random.nextFloat() < LEAPS[grade];
 		strike(who);
 		runUntil = now + (level > 1 ? 3 : 0);
 		return true;
@@ -762,7 +846,7 @@ final class Brain {
 
 	/** How far off this shot will be. */
 	private Vec3 scatter(double far) {
-		double by = far * SCATTER[level] / 100.0;
+		double by = far * SCATTER[grade] / 100.0;
 		return new Vec3(random.nextGaussian() * by * 0.6, random.nextGaussian() * by * 0.4, random.nextGaussian() * by * 0.6);
 	}
 
@@ -770,7 +854,7 @@ final class Brain {
 	private Vec3 lead(LivingEntity who, double speed, double fall) {
 		Vec3 at = who.position().add(0, who.getBbHeight() * 0.6, 0), goes = who instanceof ServerPlayer p ? game.speed(p) : who.getDeltaMovement();
 		double time = at.distanceTo(me.getEyePosition()) / speed * 1.04;
-		at = at.add(goes.multiply(1, 0.25, 1).scale(time * LEAD[level]));
+		at = at.add(goes.multiply(1, 0.25, 1).scale(time * LEAD[grade]));
 		return at.add(0, 0.5 * fall * time * time, 0);
 	}
 
@@ -1613,10 +1697,31 @@ final class Brain {
 	/** In the lobby: a stroll, or a fight in the ring when someone wants one. */
 	private void lobby() {
 		if (game.lobby == null || game.lobby.middle == null) return;
-		if (game.lobby.ring.fights(me)) {
+		Ring ring = game.lobby.ring;
+		if (ring.fights(me)) {
 			LivingEntity near = null;
-			for (ServerPlayer p : me.level().players()) if (p != me && game.lobby.ring.fights(p) && (near == null || me.distanceToSqr(p) < me.distanceToSqr(near))) near = p;
-			if (near != null) fight(near);
+			for (ServerPlayer p : me.level().players()) if (p != me && ring.fights(p) && (near == null || me.distanceToSqr(p) < me.distanceToSqr(near))) near = p;
+			if (near != null) {
+				if (rang) spot = null;
+				rang = false;
+				fight(near);
+				return;
+			}
+			// They're gone for a moment: time for a bite, a bow, or a step to the middle.
+			if (!rang) {
+				spot = null;
+				if (guarding()) lower();
+				if (cocky || random.nextInt(4) == 0) bow(1 + random.nextInt(3));
+			}
+			rang = true;
+			if (mend() || bows()) return;
+			roam(ring.middle(), 3);
+			return;
+		}
+		// Over the edge and in.
+		if (ring.awaits(id)) {
+			steer(ring.middle(), true);
+			looks = ring.middle().add(0, 1.6, 0);
 			return;
 		}
 		if (spot == null || now >= until) {
@@ -1680,14 +1785,14 @@ final class Brain {
 		// Nobody's hand is steady, least of all right after a hit.
 		if (now >= offAt || me.hurtTime > 0 && me.hurtTime == me.hurtDuration - 1) {
 			offAt = now + 5 + random.nextInt(12);
-			float by = WOBBLE[level] * (me.hurtTime > 0 ? 1.1f : 0.6f);
+			float by = WOBBLE[grade] * (me.hurtTime > 0 ? 1.1f : 0.6f);
 			offYaw = (float) random.nextGaussian() * by;
 			offPitch = (float) random.nextGaussian() * by * 0.6f;
 		}
 		drift += (offYaw - drift) * 0.25f;
 		sink += (offPitch - sink) * 0.25f;
-		if (looks != null) face(looks, TURN[level]);
-		else if (heads != null) face(me.getEyePosition().add(ahead()), TURN[level]);
+		if (looks != null) face(looks, TURN[grade]);
+		else if (heads != null) face(me.getEyePosition().add(ahead()), TURN[grade]);
 		else spin = tilt = 0;
 		me.setShiftKeyDown(sneaks);
 		me.setJumping(jumps);
@@ -1720,8 +1825,8 @@ final class Brain {
 		boolean sure = most >= 90;
 		float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)) + (sure ? 0 : drift), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))) + (sure ? 0 : sink);
 		float turn = net.minecraft.util.Mth.wrapDegrees(yaw - me.getYRot()), lift = Math.clamp(pitch, -90, 90) - me.getXRot();
-		spin = sure ? Math.clamp(turn * 0.7f, -most, most) : Math.clamp(spin * GLIDE[level] + turn * PULL[level], -most, most);
-		tilt = sure ? Math.clamp(lift * 0.7f, -most, most) : Math.clamp(tilt * GLIDE[level] + lift * PULL[level], -most, most);
+		spin = sure ? Math.clamp(turn * 0.7f, -most, most) : Math.clamp(spin * GLIDE[grade] + turn * PULL[grade], -most, most);
+		tilt = sure ? Math.clamp(lift * 0.7f, -most, most) : Math.clamp(tilt * GLIDE[grade] + lift * PULL[grade], -most, most);
 		me.setYRot(me.getYRot() + spin);
 		me.setXRot(Math.clamp(me.getXRot() + tilt, -90, 90));
 		me.setYHeadRot(me.getYRot());

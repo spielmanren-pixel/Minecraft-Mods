@@ -170,6 +170,7 @@ public class Game {
 
 	/** The same powers in the game's own dialogs, for an owner without the mod. */
 	final OwnerMenus ownerMenus = new OwnerMenus(this, owner);
+	final Testing testing = new Testing(this);
 
 	Owner owner() {
 		return owner;
@@ -384,6 +385,10 @@ public class Game {
 			tours.done(player);
 			return;
 		}
+		if (action.equals("pit")) {
+			if (phase == Phase.LOBBY && lobby != null) lobby.ring.says(player, data);
+			return;
+		}
 		if (action.equals("vote")) {
 			String problem = vote(player, Menus.number(data) + 1);
 			if (problem != null) Mark.tell(player, Component.literal(problem).withStyle(ChatFormatting.YELLOW));
@@ -451,9 +456,13 @@ public class Game {
 	/** For the tests: as if nobody has the mod. */
 	static boolean plain;
 
+	boolean hasMod(ServerPlayer player) {
+		return !plain && ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE);
+	}
+
 	/** Opens the panel for someone who has the mod. False when they don't. */
 	boolean openPanel(ServerPlayer player, String page) {
-		if (plain || !ServerPlayNetworking.canSend(player, Net.StateMessage.TYPE)) return false;
+		if (!hasMod(player)) return false;
 		panels.put(player.getUUID(), page);
 		sentSettings.remove(player.getUUID());
 		sendState(player);
@@ -473,6 +482,8 @@ public class Game {
 		state.speed = owner.speed();
 		state.leaderboard = online.address();
 		state.vote = mapVote(player);
+		Settings.BotSkill skill = phase == Phase.LOBBY && lobby != null ? lobby.ring.asks(player.getUUID()) : null;
+		state.pit = skill == null ? null : skill.name();
 		state.deeds = menus.you.deeds(player);
 		for (Prefs.Pref pref : Prefs.Pref.values()) state.prefs.put(pref.name(), prefs.shown(player.getUUID(), pref));
 		state.open = panels.remove(player.getUUID());
@@ -994,7 +1005,7 @@ public class Game {
 	}
 
 	/** How many there will be in a round with these settings, once the bots have come or gone. */
-	private int expected(Settings next) {
+	int expected(Settings next) {
 		if (bracket() != null) return bracket().upNext().size();
 		return Math.max(1, (int) bots.people().stream().filter(p -> !next.spectators.contains(p.getStringUUID()) && !sittingOut.contains(p.getUUID())).count() + bots.wanted(next));
 	}
@@ -1064,6 +1075,12 @@ public class Game {
 		if (mine != null) return new Need(new Blueprints.Key(ArenaMap.OWN, mine.size, players, next.floors, mine), null);
 		Play its = Play.of(next.goal, this);
 		return its == null ? null : new Need(new Blueprints.Key(next.goal.arena, its.radius(players), players, next.floors), null);
+	}
+
+	/** The map of a round with these settings, to be built here. Null when there's nothing to build. */
+	MapBuilder mapFor(Settings s, BlockPos where) {
+		Need need = needOf(s);
+		return need == null ? null : new MapBuilder(arenaLevel(), where, need.key, need.beds, null);
 	}
 
 	/** Builds the map as soon as anyone chose it, where the next game will be. When they press Start it's there. */
@@ -2942,7 +2959,7 @@ public class Game {
 		return sides;
 	}
 
-	private static Object side(Contestant c) {
+	static Object side(Contestant c) {
 		return c.side();
 	}
 
@@ -4237,7 +4254,7 @@ public class Game {
 			wand.uses(p, hit);
 			return true;
 		}
-		if (phase == Phase.LOBBY) return lobby.usesOn(p, p.getItemInHand(hand), new net.minecraft.world.item.context.BlockPlaceContext(p, hand, p.getItemInHand(hand), hit).getClickedPos());
+		if (phase == Phase.LOBBY) return lobby.usesOn(p, p.getItemInHand(hand), hit.getBlockPos(), new net.minecraft.world.item.context.BlockPlaceContext(p, hand, p.getItemInHand(hand), hit).getClickedPos());
 		if (keepsLobby() && p.getItemInHand(hand).getItem() instanceof net.minecraft.world.item.BlockItem) return false;
 		Contestant c = playing(p);
 		return c == null ? null : play.usesOn(c, p, hand, hit);
@@ -5416,6 +5433,7 @@ public class Game {
 			return;
 		}
 		owner.tick();
+		testing.tick();
 		if (recheckRematch) {
 			recheckRematch = false;
 			checkRematch(null);

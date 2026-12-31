@@ -57,7 +57,7 @@ final class PlayerBackup {
 			out.putFloat("pitch", player.getXRot());
 			out.storeNullable("respawn", ServerPlayer.RespawnConfig.CODEC, player.getRespawnConfig());
 			PlayerTeam team = player.level().getScoreboard().getPlayersTeam(player.getScoreboardName());
-			if (team != null) out.putString("team", team.getName());
+			if (team != null && !team.getName().startsWith("matchpoint_")) out.putString("team", team.getName());
 			return out.buildResult();
 		}
 	}
@@ -98,7 +98,9 @@ final class PlayerBackup {
 			player.setHealth(in.getFloatOr("health", 20));
 			player.setRespawnPosition(in.read("respawn", ServerPlayer.RespawnConfig.CODEC).orElse(null), false);
 			PlayerTeam team = in.getString("team").map(server.getScoreboard()::getPlayerTeam).orElse(null);
+			PlayerTeam now = server.getScoreboard().getPlayersTeam(player.getScoreboardName());
 			if (team != null) server.getScoreboard().addPlayerToTeam(player.getScoreboardName(), team);
+			else if (now != null && now.getName().equals("matchpoint_lobby")) server.getScoreboard().removePlayerFromTeam(player.getScoreboardName(), now);
 		}
 		player.inventoryMenu.broadcastChanges();
 	}

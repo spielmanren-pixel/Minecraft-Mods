@@ -21,6 +21,8 @@ final class Slimeball {
 	private final ServerLevel level;
 	Vec3 at, goes;
 	private final Displays.Ball shown;
+	/** When it was last heard, so rolling along with someone doesn't become one long noise. */
+	private int heard = -100;
 
 	Slimeball(ServerLevel level, Vec3 at, Vec3 goes) {
 		this.level = level;
@@ -47,6 +49,7 @@ final class Slimeball {
 		at = new Vec3(now.x + out.x * (BALL + 0.43), at.y, now.z + out.z * (BALL + 0.43));
 		double along = goes.x * out.x + goes.z * out.z, wants = Math.max(pace.length() * 1.35, 0.1);
 		// Their body stops a shot, too.
+		if (along < wants) squish(4, (float) Math.clamp(0.45 + pace.length() * 1.2 + Math.max(0, -along) * 0.6, 0.5, 1.1));
 		if (along < wants) goes = new Vec3(goes.x + out.x * (wants - along * (along < -0.25 ? 1.25 : 1)), Math.max(goes.y, pace.length() > 0.24 ? 0.08 : 0), goes.z + out.z * (wants - along * (along < -0.25 ? 1.25 : 1)));
 		return true;
 	}
@@ -64,6 +67,7 @@ final class Slimeball {
 		goes = new Vec3(flat.x * power, up * power * 0.75, flat.z * power);
 		at = at.add(0, 0.05, 0);
 		noise("entity.slime.squish", 1.2f, p.isSprinting() ? 0.7f : 1);
+		heard = level.getServer().getTickCount();
 		noise("entity.player.attack.strong", 0.6f, 1.2f);
 		level.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z, 12, 0.3, 0.3, 0.3, 0.1);
 	}
@@ -76,6 +80,7 @@ final class Slimeball {
 		double floor = middle.y + BALL, wide = on.wide + 0.5 - BALL, x = at.x - middle.x, z = at.z - middle.z;
 		if (at.y < floor) {
 			at = new Vec3(at.x, floor, at.z);
+			if (goes.y < -0.14) squish(2, (float) Math.clamp(-goes.y * 1.6, 0.35, 1));
 			goes = new Vec3(goes.x, goes.y < -0.14 ? -goes.y * 0.6 : 0, goes.z);
 		}
 		if (at.y <= floor + 0.02) goes = goes.multiply(1 - 0.03 * part * 2, 1, 1 - 0.03 * part * 2);
@@ -100,7 +105,15 @@ final class Slimeball {
 	}
 
 	private void bounce() {
-		if (goes.lengthSqr() > 0.04) noise("entity.slime.squish_small", 0.8f, 1.1f);
+		if (goes.lengthSqr() > 0.0016) squish(2, (float) Math.clamp(0.4 + goes.length() * 0.5, 0.4, 1));
+	}
+
+	/** Whatever it touches, it's made of slime. Not again within a few ticks. */
+	private void squish(int apart, float volume) {
+		int now = level.getServer().getTickCount();
+		if (now - heard < apart) return;
+		heard = now;
+		noise("entity.slime.squish_small", volume, 0.95f + level.getRandom().nextFloat() * 0.25f);
 	}
 
 	private void noise(String sound, float volume, float pitch) {

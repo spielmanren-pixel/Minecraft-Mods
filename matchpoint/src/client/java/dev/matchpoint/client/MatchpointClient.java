@@ -75,6 +75,8 @@ public class MatchpointClient implements ClientModInitializer {
 			friendSent = null;
 			ReplayHud.info = null;
 			Display.forget();
+			pit = null;
+			answered = false;
 		});
 		KeyMappingHelper.registerKeyMapping(OPEN);
 		KeyMappingHelper.registerKeyMapping(NEXT);
@@ -121,12 +123,29 @@ public class MatchpointClient implements ClientModInitializer {
 			if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
 		}
 		ReplayHud.tick(client);
+		tickPit(client);
 		tickDrawn(client);
 		Sure.tick();
 		SummaryScreen.tickWaiting();
 		// What they choose is known right away, so the map can go up while they're still looking at the menu.
 		if (++ticks % (client.gui.screen() == null ? 20 : 5) == 0) sync();
 		if (ticks % 20 == 0) friendSync();
+	}
+
+	private static ChoiceScreen<Settings.BotSkill> pit;
+	private static boolean answered;
+
+	/** Alone in the pit: how good should the bot be? It asks once, and closes when nobody has to know any more. */
+	private static void tickPit(Minecraft client) {
+		if (state.pit == null) {
+			answered = false;
+			if (pit != null && client.gui.screen() == pit) client.gui.setScreen(null);
+			pit = null;
+		} else if (!answered && client.gui.screen() == null && client.player != null) {
+			answered = true;
+			pit = new ChoiceScreen<>(null, "Bot difficulty", java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s != Settings.BotSkill.MIXED).toList(), Settings.BotSkill.valueOf(state.pit), s -> s.label, s -> s.help, s -> send("pit", s.name())).skipped(() -> send("pit", ""));
+			client.gui.setScreen(pit);
+		}
 	}
 
 	private static int stillDrawn;

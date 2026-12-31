@@ -591,6 +591,10 @@ class Owner {
 				game.broadcast(Component.literal(owner.getPlainTextName() + ": ").withStyle(ChatFormatting.GOLD).append(shown));
 			}
 			case "gear" -> gear(owner, text);
+			case "visit", "spot", "still", "skill", "ways", "numbers", "winnow", "coins", "hurry", "beds" -> {
+				result = game.testing.act(owner, what, text);
+				if (result != null) Mark.tell(owner, Component.literal(result).withStyle(ChatFormatting.YELLOW));
+			}
 			case "supplies" -> {
 				if (inFight()) game.dropSupplies();
 			}
@@ -683,6 +687,7 @@ class Owner {
 				sneaky.clear(null);
 				trolls.undo(null);
 				if (watched != null) stopWatching();
+				game.testing.off();
 				Mark.tell(owner, Component.literal("All your powers are off").withStyle(ChatFormatting.GREEN));
 			}
 			case "unlimit" -> {
@@ -923,6 +928,7 @@ class Owner {
 		machine = false;
 		spinning = null;
 		countLeft = 0;
+		game.testing.off();
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (frozen.remove(p.getUUID())) hold(p, false);
 		trolls.undo(null);
 		sneaky.clear(null);

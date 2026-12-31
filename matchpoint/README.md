@@ -1,13 +1,13 @@
 <img src="art/banner.png" alt="Matchpoint" width="640">
 
-# Matchpoint 6.1
+# Matchpoint 6.1.1
 
 Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecraft world, with friends or bots. When it's over, your world and everyone's items are back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 6.1](#new-in-61)
+- [New in 6.1.1](#new-in-611)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,7 +27,17 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 6.1
+## New in 6.1.1
+
+- The parkours only bring you back when you really fell, and nobody can push you off
+- Before a bot joins you in the pit, you pick how good it is, from Very easy to Ultra. It never hits harder or reaches further, it only plays smarter
+- Three houses in the lobby have an inside: an inn, a library and a bakery
+- Nobody gets hungry in the lobby
+- The ball in soccer is always heard, and the dropper is a little easier
+- A **Testing** page for the owner: go to any map or any spot in the lobby, freeze the bots, end a round and more
+- Every map and twist has its own picture in the menus again
+
+### New in 6.1
 
 - All 16 maps look better from the ground: cleaner hills, lava that runs all the way down, banners on the castle, a gravel walk around the manor and more
 - Everybody gets out of the water again: Pirate Harbor has a real beach, and ladders at its piers
@@ -74,7 +84,7 @@ Every map comes in small, medium, large or any size you set. You can also play i
 
 ## The lobby
 
-An island in the sky where everyone waits for the next game. It has two parkours, a dropper, slime soccer, quick PvP, and practice for bridging, clutches, bow, bed breaking and fireball jumps.
+An island in the sky where everyone waits for the next game. It has two parkours, a dropper, slime soccer, quick PvP, houses to walk into, and practice for bridging, clutches, bow, bed breaking and fireball jumps. Alone in the pit? A bot joins you, as good as you like.
 
 ## Build your own
 
@@ -105,6 +115,7 @@ Only you see this page. The server refuses anyone else, even operators and frien
 - A page for every player: bring them to you, freeze, heal, protect, let fly, shrink, message, or watch through their eyes
 - Pranks, from loud to so slow that they take a while to notice. All harmless, and one click undoes everything
 - Events during a fight, slow motion, time and weather
+- **Testing**: look around on any map without a game, go to any checkpoint, dock or house in the lobby, set how good every bot is, freeze them or see where they walk, end a round, break beds, and see how busy the game is
 
 ## Commands
 

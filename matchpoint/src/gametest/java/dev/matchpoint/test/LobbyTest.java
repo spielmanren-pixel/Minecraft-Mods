@@ -47,7 +47,9 @@ public class LobbyTest implements FabricClientGameTest {
 				climbsHigh(context, server);
 				kicks(context, server);
 				drops(context, server);
+				houses(context, server);
 				fights(context, server);
+				visits(context, server);
 				practices(context, server);
 				fields(context, server);
 				close(server);
@@ -58,6 +60,7 @@ public class LobbyTest implements FabricClientGameTest {
 				check(host(s).getInventory().getItem(3).is(Items.DIAMOND_PICKAXE) && host(s).getInventory().getItem(0).isEmpty(), "And so are their things");
 				check(friend(s, "Friend1").getInventory().getItem(0).getCount() == 7, "Everyone's");
 				check(host(s).gameMode() == GameType.SURVIVAL && host(s).blockPosition().closerThan(middle, 3), "Where they were");
+				check(host(s).getTeam() == null, "And they bump into each other again");
 			});
 			if (wanted("lobby")) byItself(context, server);
 		} finally {
@@ -104,6 +107,8 @@ public class LobbyTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		server.runOnServer(s -> check(friend(s, "Friend3").getY() > Peek.island().getY() - 2, "Whoever falls off is put back"));
+		context.waitTicks(25);
+		server.runOnServer(s -> check(pushes(host(s)) == net.minecraft.world.scores.Team.CollisionRule.NEVER && pushes(friend(s, "Friend1")) == net.minecraft.world.scores.Team.CollisionRule.NEVER, "And nobody pushes anyone around"));
 	}
 
 	private static void climbs(ClientGameTestContext context, TestServerContext server) {
@@ -210,14 +215,22 @@ public class LobbyTest implements FabricClientGameTest {
 			check(Peek.doing(host(s)).equals("Ring") && host(s).getInventory().getItem(0).is(Items.IRON_SWORD), "Jumping in gives them a sword");
 			check(host(s).getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "And armor");
 		});
-		until(server, s -> Peek.fighters().size() == 2, 700);
+		until(server, s -> Peek.pitAsks(host(s)), 700);
 		int waited = server.computeOnServer(MinecraftServer::getTickCount) - since;
 		check(waited > 580, "With friends on the server, a bot only comes when nobody joined for half a minute: " + waited);
+		context.waitTicks(10);
+		server.runOnServer(s -> check(Peek.fighters().size() == 1, "And only once they said how good it should be: " + Peek.fighters()));
+		context.takeScreenshot("lobby-difficulty");
+		for (String skill : List.of("Very easy", "Easy", "Medium", "Hard")) check(shows(context, skill), "They can pick " + skill);
+		click(context, "Ultra");
+		until(server, s -> Peek.fighters().size() == 2, 200);
 		context.waitTicks(20);
 		context.takeScreenshot("lobby-ring");
 		server.runOnServer(s -> {
 			ServerPlayer bot = s.getPlayerList().getPlayers().stream().filter(Peek::isBot).findFirst().orElseThrow();
 			check(Peek.fighters().contains(bot.getPlainTextName()), "A bot comes when nobody else does");
+			check(Peek.grade(bot) == 4 && !Peek.pitAsks(host(s)), "And it's as good as they wanted: " + Peek.grade(bot));
+			check(bot.entityInteractionRange() == host(s).entityInteractionRange() && bot.getMaxHealth() == host(s).getMaxHealth() && bot.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) <= host(s).getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) + 0.01, "But no stronger than they are, and it reaches no further");
 			friend(s, "Friend1").teleportTo(Peek.ring().x, Peek.ring().y, Peek.ring().z);
 		});
 		context.waitTicks(40);
@@ -244,6 +257,107 @@ public class LobbyTest implements FabricClientGameTest {
 			Matchpoint.game().onUse(friend, door);
 		});
 		context.waitTicks(5);
+	}
+
+	/** Doors open, there's a way up to the beds, and nobody eats the cake or goes through the chests. */
+	private static void houses(ClientGameTestContext context, TestServerContext server) {
+		for (int i = 0; i < 3; i++) {
+			int home = i;
+			server.runOnServer(s -> {
+				BlockPos door = Peek.home(home, 0, 0, 0);
+				host(s).teleportTo(door.getX() + 0.5, door.getY(), Peek.home(home, 0, 0, -2).getZ() + 0.5);
+				host(s).getInventory().setSelectedSlot(0);
+				use(s, door);
+				check(s.overworld().getBlockState(door).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN), "The door of house " + home + " opens, also with the menu in hand");
+				check(Peek.walks(Peek.home(home, 0, 0, -2), Peek.home(home, 0, 0, 1)), "And there's a way in");
+				check(Peek.walks(Peek.home(home, 0, 0, 1), Peek.home(home, 1, 5, 5)), "And up the stairs");
+			});
+			put(context, server, () -> Vec3.atBottomCenterOf(Peek.home(home, 0, 0, 1)), 3);
+			server.runOnServer(s -> host(s).teleportTo(s.overworld(), host(s).getX(), host(s).getY(), host(s).getZ(), java.util.Set.of(), home == 2 ? 20 : 200, 5, true));
+			context.waitTicks(12);
+			context.takeScreenshot("lobby-house-" + i);
+			server.runOnServer(s -> {
+				check(Peek.doing(host(s)).isEmpty(), "They're only looking around in there");
+				use(s, Peek.home(home, 0, 0, 0));
+			});
+		}
+		server.runOnServer(s -> {
+			host(s).getInventory().setSelectedSlot(4);
+			BlockPos chest = Peek.home(0, -3, 5, 7), cake = Peek.home(2, 1, 1, 4), bed = Peek.home(0, -3, 5, 2);
+			check(s.overworld().getBlockState(chest).is(net.minecraft.world.level.block.Blocks.CHEST) && s.overworld().getBlockState(cake).is(net.minecraft.world.level.block.Blocks.CAKE), "There's a chest upstairs and a cake on the counter");
+			var before = s.overworld().getBlockState(cake);
+			for (BlockPos at : List.of(chest, cake, bed)) {
+				host(s).teleportTo(at.getX() + 1.5, at.getY() + 0.2, at.getZ() + 0.5);
+				use(s, at);
+			}
+			check(host(s).containerMenu == host(s).inventoryMenu && !host(s).isSleeping() && s.overworld().getBlockState(cake).equals(before), "Nobody eats, sleeps or goes through the chests");
+			host(s).getInventory().setSelectedSlot(0);
+			host(s).teleportTo(Peek.island().getX() + 0.5, Peek.island().getY(), Peek.island().getZ() + 8.5);
+		});
+		context.waitTicks(3);
+	}
+
+	private static net.minecraft.world.scores.Team.CollisionRule pushes(ServerPlayer p) {
+		return p.getTeam() == null ? net.minecraft.world.scores.Team.CollisionRule.ALWAYS : p.getTeam().getCollisionRule();
+	}
+
+	private static void use(MinecraftServer s, BlockPos at) {
+		host(s).gameMode.useItemOn(host(s), s.overworld(), host(s).getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), net.minecraft.core.Direction.NORTH, at, false));
+	}
+
+	private static void power(TestServerContext server, String what, String text) {
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "owner", "{\"do\":\"" + what + "\",\"text\":\"" + text + "\"}"));
+	}
+
+	/** The owner looks at maps without a game, and gets around in the lobby. */
+	private static void visits(ClientGameTestContext context, TestServerContext server) {
+		int none = server.computeOnServer(s -> Peek.visitBlocks());
+		for (String map : List.of("TOWN", "BED_OASIS", "GAME_SKYWARS")) {
+			int from = server.computeOnServer(MinecraftServer::getTickCount);
+			power(server, "visit", map);
+			until(server, s -> map.equals(Peek.visiting()) && Peek.doing(host(s)).equals("Visit"), 1200);
+			context.waitTicks(5);
+			server.runOnServer(s -> check(host(s).onGround() && Peek.onVisit(host(s).blockPosition()) && Peek.visitBlocks() > none + 30, "They stand on " + map + ": " + host(s).position() + ", " + Peek.visitBlocks() + " blocks"));
+			Matchpoint.LOGGER.info("VISIT {} took {} ticks, {} blocks", map, server.computeOnServer(s -> s.getTickCount() - from), server.computeOnServer(s -> Peek.visitBlocks()));
+			context.waitTicks(20);
+			context.takeScreenshot("visit-" + map.toLowerCase());
+			server.runOnServer(s -> {
+				check(host(s).getAbilities().mayfly && host(s).gameMode() == GameType.ADVENTURE, "They can fly around there");
+				Vec3 was = host(s).position();
+				check(Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(1)) && host(s).position().distanceTo(was) > 5, "The compass goes from start to start");
+				host(s).teleportTo(was.x, Peek.island().getY() - 90, was.z);
+			});
+			context.waitTicks(4);
+			server.runOnServer(s -> check(host(s).getY() > Peek.island().getY() - 60, "Nobody falls out of it: " + host(s).getY()));
+		}
+		server.runOnServer(s -> {
+			friend(s, "Friend1").teleportTo(host(s).getX(), host(s).getY(), host(s).getZ());
+		});
+		context.waitTicks(4);
+		server.runOnServer(s -> {
+			check(Peek.doing(friend(s, "Friend1")).equals("Visit") && friend(s, "Friend1").getInventory().getItem(2).isEmpty(), "Whoever is brought along looks around, too, but the owner says where");
+			for (ServerPlayer p : List.of(host(s), friend(s, "Friend1"))) {
+				Matchpoint.game().onUse(p, p.getInventory().getItem(8));
+				check(Peek.doing(p).isEmpty() && !p.getAbilities().mayfly && p.blockPosition().closerThan(Peek.island(), 40) && p.getInventory().getItem(1).isEmpty(), "The door leads back to the lobby");
+			}
+		});
+		until(server, s -> Peek.visitBlocks() <= none, 1200);
+		power(server, "spot", "treenext");
+		context.waitTicks(5);
+		power(server, "spot", "treenext");
+		context.waitTicks(5);
+		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.step(Peek.rests().get(1))) < 1.5, "Straight to the next checkpoint: " + host(s).position().subtract(Peek.step(0))));
+		for (String[] spot : new String[][] {{"sky", "Climb"}, {"ring", "Ring"}, {"dropper", "Dropper"}, {"soccer", "Kickabout"}, {"home1", ""}}) {
+			power(server, "spot", spot[0]);
+			context.waitTicks(8);
+			server.runOnServer(s -> check(Peek.doing(host(s)).equals(spot[1]), "To " + spot[0] + ": " + Peek.doing(host(s))));
+		}
+		power(server, "numbers", "");
+		power(server, "ways", "");
+		context.waitTicks(30);
+		context.takeScreenshot("lobby-numbers");
+		power(server, "undoall", "");
+		context.waitTicks(3);
 	}
 
 	private static void practices(ClientGameTestContext context, TestServerContext server) {
@@ -534,8 +648,17 @@ public class LobbyTest implements FabricClientGameTest {
 		});
 		open(server);
 		put(context, server, Peek::ring, 6);
-		until(server, s -> Peek.fighters().size() == 2, 120);
-		check(true, "Whoever is alone on the server gets someone to fight right away");
+		until(server, s -> Peek.pitAsks(host(s)), 60);
+		context.waitTicks(5);
+		context.runOnClient(c -> c.gui.screen().onClose());
+		until(server, s -> Peek.fighters().size() == 2, 200);
+		server.runOnServer(s -> check(s.getPlayerList().getPlayers().stream().filter(Peek::isBot).allMatch(b -> Peek.grade(b) == 2), "Whoever is alone on the server gets someone to fight right away, on medium when they don't care"));
+		power(server, "spot", "soccer");
+		context.waitTicks(10);
+		server.runOnServer(s -> check(Peek.fighters().isEmpty(), "It leaves when they do: " + Peek.fighters()));
+		put(context, server, Peek::ring, 6);
+		until(server, s -> Peek.pitAsks(host(s)), 60);
+		check(true, "And they're asked again the next time");
 		close(server);
 	}
 }

@@ -715,7 +715,7 @@ public class HostTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		page(context, "Owner");
 		context.waitTicks(25);
-		check(shows(context, "Everyone at once..."), "The Owner page lists everyone, one line each");
+		check(shows(context, "Everyone..."), "The Owner page lists everyone, one line each");
 		context.takeScreenshot("owner-players");
 		context.runOnClient(c -> Saving.openPlayer("Friend1"));
 		context.waitTicks(25);

@@ -669,8 +669,8 @@ public class Menus {
 			if (word.matches("[0-9]{1,3}")) count = Math.min(Bots.MOST, Integer.parseInt(word));
 			else if (word.equals("off") || word.equals("none")) count = 0;
 			else {
-				skill = java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s.name().toLowerCase(java.util.Locale.ROOT).startsWith(word)).findFirst().orElse(null);
-				if (skill == null) return "Type a number and easy, normal, hard, insane or mixed. Like /mp bots 5 hard.";
+				skill = java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s.name().toLowerCase(java.util.Locale.ROOT).startsWith(word) || s.label.toLowerCase(java.util.Locale.ROOT).replace(" ", "").startsWith(word)).findFirst().orElse(null);
+				if (skill == null) return "Type a number and veryeasy, easy, medium, hard, ultra or mixed. Like /mp bots 5 hard.";
 				if (count == 0) count = 5;
 			}
 		}
