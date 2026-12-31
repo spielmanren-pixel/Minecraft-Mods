@@ -1,13 +1,13 @@
 <img src="art/banner.png" alt="Matchpoint" width="640">
 
-# Matchpoint 5.2
+# Matchpoint 5.3
 
 Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecraft world, with friends or bots. When it's over, your world and everyone's items are back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 5.2](#new-in-52)
+- [New in 5.3](#new-in-53)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,31 +27,16 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 5.2
+## New in 5.3
 
-**New**
-
-- A lobby in the sky with two parkours, a dropper, slime soccer, quick PvP and practice for bridging, clutches, bow, bed breaking and fireball jumps
-- Your own maps: build one, save it, and change it later. Also for Bed Wars and Sky wars, with your friends
-- Kill cam: your last seconds through the killer's eyes
-- Two new Bed Wars maps, Pirate cove and Clockwork
-- Six more Bed Wars settings. They're all off, so the normal game stays the way you know it
-- In Build battle, players come up with what to build
-- A bar with everyone who's still in while you watch
-- Move the score and the timer wherever you like
-- Bots look around, take cover, miss and run like people do
-
-**Fixed**
-
-- The X closes the menu, and Play again plays again
-- Your own page opens in the menu instead of a chest
-- Highlights sit right on their buttons
-
-**Gone**
-
-- Daily challenges, levels, the wardrobe, bets, awards, Game Night, and a lot of games, maps, twists, sounds and hints that only got in the way
-
-The jar went from 6.6 MB to 2.
+- Maps, textures and shadows are there at once when you arrive
+- The next map goes up as soon as you choose it, while you're still in the lobby
+- The menu has its tabs at the top, and more room for everything else
+- Owner is a page of its own, and only the owner sees it
+- Bots use shields, eat when they're hurt and wait for the right moment
+- A practice bot only comes when you're alone on the server, or when nobody joins you in the ring for 30 seconds
+- The dropper has 6 floors, smaller holes and beams to dodge
+- In a normal world, a game started from the lobby always begins
 
 ## Games
 
@@ -81,6 +66,10 @@ Everything can be changed too: speed, prices, starting gear, bed cover, extra li
 | <img src="art/maps/rooftops.png" alt="Rooftops" width="190"><br>Rooftops | <img src="art/maps/giants_room.png" alt="Giant's Room" width="190"><br>Giant's Room | <img src="art/maps/winter_village.png" alt="Winter Village" width="190"><br>Winter Village | <img src="art/maps/haunted_manor.png" alt="Haunted Manor" width="190"><br>Haunted Manor |
 
 Every map comes in small, medium, large or any size you set. You can also play in your own world, right where you're standing, or let everyone vote.
+
+## The lobby
+
+An island in the sky where everyone waits for the next game. It has two parkours, a dropper, slime soccer, quick PvP, and practice for bridging, clutches, bow, bed breaking and fireball jumps.
 
 ## Build your own
 

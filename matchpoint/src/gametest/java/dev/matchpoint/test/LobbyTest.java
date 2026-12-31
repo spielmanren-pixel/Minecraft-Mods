@@ -451,7 +451,7 @@ public class LobbyTest implements FabricClientGameTest {
 		waitFor(server, Phase.FIGHT, 1200);
 		server.runOnServer(s -> check(surprise.endsWith(" " + Peek.middle().toShortString()) && surprise.startsWith(Peek.map() + " "), "The surprise is the one that was built: " + surprise + " and " + Peek.map() + " " + Peek.middle().toShortString()));
 		over(context, server);
-		choose(server, plain.andThen(c -> c.goal = Settings.Goal.BEDWARS), ArenaMap.BEDWARS);
+		choose(server, plain.andThen(c -> c.goal = Settings.Goal.BEDWARS), Settings.Goal.BEDWARS.arena);
 		String beds = server.computeOnServer(s -> Peek.early());
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
 		waitFor(server, Phase.FIGHT, 1200);

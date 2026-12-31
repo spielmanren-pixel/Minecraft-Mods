@@ -68,6 +68,12 @@ public final class Peek {
 		return Bots.is(p);
 	}
 
+	/** How often a bot had its shield up, ate in the middle of a fight and waited for a better moment. */
+	public static List<Integer> botManners(ServerPlayer p) {
+		Brain b = Matchpoint.game().bots.brain(p.getUUID());
+		return List.of(b.guards, b.bites, b.waited);
+	}
+
 	/** Everything there is to know about how the bots are doing, for the log. */
 	public static List<String> bots() {
 		Game game = Matchpoint.game();
