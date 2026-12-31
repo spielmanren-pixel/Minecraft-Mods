@@ -112,7 +112,6 @@ public final class Hints {
 			"boardNext", "The next drop, monsters or the border",
 			"pointTheWay", "When nobody can find anyone",
 			"hitInfo", "Your damage and their hearts",
-			"bigMoments", "Such as the last two standing",
 			"friendsMenu", "They open it with K or /mp",
 			"startersStop", "And pause and reset");
 

@@ -526,6 +526,7 @@ public final class Options {
 			number("shotTarget", "Kills to win", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> s.goal == Goal.ONE_SHOT),
 			number("floors", "Floors", Unit.PLAIN, null, 1, 6, 1).when(s -> s.goal == Goal.SPLEEF),
 			new Number("hunters", s -> s.goal == Goal.MYSTERY ? "Murderers" : "Seekers", Unit.PLAIN, "Auto", 0, 10, 1).help("Auto picks a fair number for the group.").when(s -> s.goal == Goal.MYSTERY || s.goal == Goal.DISGUISE),
+			number("ideaSeconds", "Time for ideas", Unit.SECONDS, null, 10, 60, 5).then(120, 10).when(s -> s.goal == Goal.BUILD),
 			number("hideSeconds", "Time to hide", Unit.SECONDS, null, 5, 60, 5).then(180, 10).when(s -> s.goal == Goal.DISGUISE),
 			number("goldForBow", "Gold for a bow", Unit.PLAIN, null, 1, 30, 1).help("Pick up this much gold to get a bow with one arrow.").when(s -> s.goal == Goal.MYSTERY),
 			number("lavaSeconds", "Rises every", Unit.SECONDS, null, 2, 30, 1).then(120, 5).when(s -> s.goal == Goal.RISING),
@@ -749,7 +750,7 @@ public final class Options {
 			toggle("hitInfo", "Hit info", "Shows your damage and their hearts after a hit."),
 			toggle("watcherNightVision", "Spectator night vision", "Spectators see in the dark."),
 			toggle("followKiller", "Kill cam", "Your last seconds, through the killer's eyes."),
-			toggle("bigMoments", "Big moments", "Big words for the final two and the last one on a team."),
+			toggle("bigMoments", "Say when two are left", "Also when you're the last one on your team."),
 			toggle("safeTimer", "Safe timer", "Shows how long you're safe after coming back."),
 			toggle("killFeed", "Kill feed", "Who killed whom, in chat.")),
 		new Section("Keys", List.of(new Special("key", "Keys")), true)));

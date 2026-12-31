@@ -142,7 +142,6 @@ abstract class Shoves extends Play {
 				ServerLevel level = game.arenaLevel();
 				for (BlockPos pos : edge()) for (int y = 0; y >= -14; y--) if (!level.getBlockState(pos.above(y)).isAir()) set(pos.above(y), Blocks.AIR);
 				reach--;
-				game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f);
 				return;
 			}
 			// The first edge goes after 20 seconds, then one every 8. A little island stays.
@@ -255,7 +254,6 @@ abstract class Shoves extends Play {
 				item.setDeltaMovement(Vec3.ZERO);
 				game.arenaLevel().addFreshEntity(item);
 				powers.add(item);
-				game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.8f);
 			}
 		}
 

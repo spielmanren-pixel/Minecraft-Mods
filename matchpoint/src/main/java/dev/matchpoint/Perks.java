@@ -306,7 +306,6 @@ final class Perks {
 		}
 		p.sendSystemMessage(line);
 		Menus.show(p, "Pick a card", body, List.of(), actions, Menus.action("Later", "You can still pick in chat.", "close"), false);
-		Game.soundFor(p, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
 	}
 
 	/** The three cards someone can pick from, by name. */
@@ -329,7 +328,6 @@ final class Perks {
 		owned.computeIfAbsent(p.getUUID(), id -> new EnumMap<>(Card.class)).merge(card, 1, Integer::sum);
 		p.sendSystemMessage(Component.literal(forThem ? "Time's up, so you got " : "You picked ").withStyle(ChatFormatting.GRAY).append(named(card)).append(Component.literal(". " + card.about).withStyle(ChatFormatting.GRAY)));
 		for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (o != p) o.sendSystemMessage(Component.literal(p.getPlainTextName() + " has ").withStyle(ChatFormatting.DARK_GRAY).append(named(card).withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(Component.literal(card.about))))));
-		Game.soundFor(p, card.rarity == Rarity.EPIC ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value() : SoundEvents.PLAYER_LEVELUP, 1.4f);
 		p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 10 + 20 * card.rarity.ordinal(), 0.4, 0.6, 0.4, 0.2);
 		if (card == Card.WILD) for (int i = 0; i < 2; i++) {
 			List<Card> common = Arrays.stream(Card.values()).filter(c -> c.rarity == Rarity.COMMON && count(p.getUUID(), c) < c.most && useful(c)).toList();
@@ -352,7 +350,6 @@ final class Perks {
 
 	private void paired(ServerPlayer p, Pair pair) {
 		p.sendSystemMessage(Component.literal(pair.label + "! ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(pair.a.label + " and " + pair.b.label + ": " + pair.about + ".").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false))));
-		Game.soundFor(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 1.2f);
 		p.level().sendParticles(ParticleTypes.FIREWORK, p.getX(), p.getY() + 1, p.getZ(), 40, 0.4, 0.8, 0.4, 0.12);
 	}
 

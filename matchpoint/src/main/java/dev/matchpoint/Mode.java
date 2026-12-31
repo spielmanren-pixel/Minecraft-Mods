@@ -47,7 +47,7 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 		small(Goal.SUMO, "Push everyone off the ring", "slime_ball", 2, "lives"),
 		of(Goal.RISING, "Climb faster than the lava", "lava_bucket", 2, "lavaSeconds", "map"),
 		small(Goal.HOT_POTATO, "Pass it on before it explodes", "baked_potato", 3, "fuseSeconds", "potatoSpeed", "map"),
-		small(Goal.BUILD, "Build, then rate each other", "bricks", 2, "fightMinutes"),
+		small(Goal.BUILD, "Build, then rate each other", "bricks", 2, "fightMinutes", "ideaSeconds"),
 
 		small(Goal.ANVILS, "Stay off the red", "anvil", 2, "lives"),
 		small(Goal.GLASS, "One pane in each row breaks", "light_blue_stained_glass", 2, "fightMinutes"),

@@ -109,7 +109,7 @@ public class HuntTest implements FabricClientGameTest {
 			if (c.player.isDeadOrDying()) c.player.respawn();
 		});
 		context.waitTicks(20);
-		type(server, null, "watch auto");
+		type(server, null, "watch next");
 		context.waitTicks(15);
 		server.runOnServer(s -> {
 			check(host(s).getCamera() != host(s), "The game picks someone to watch");

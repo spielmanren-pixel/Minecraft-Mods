@@ -26,7 +26,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -176,8 +175,7 @@ final class Playback {
 
 	private void announce() {
 		Round r = round();
-		game.title(Component.literal("Round " + r.number).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Component.literal(r.goal), 40);
-		game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
+		game.note(Component.literal("Round " + r.number).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), Component.literal(r.goal));
 	}
 
 	void join(ServerPlayer player) {
@@ -232,8 +230,7 @@ final class Playback {
 	void end() {
 		close();
 		game.broadcast(Component.literal("The replay is over.").withStyle(ChatFormatting.GRAY));
-		game.title(Component.empty(), Component.literal("Back to the game").withStyle(ChatFormatting.GRAY), 30);
-		game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 0.8f);
+		game.note(Component.empty(), Component.literal("Back to the game").withStyle(ChatFormatting.GRAY));
 	}
 
 	/** The world and everyone in it the way they are now. */
@@ -342,7 +339,7 @@ final class Playback {
 		if (going >= 0 || paused || cursor < r.end - 1 || nextIn > 0) return;
 		if (roundIndex + 1 < rec.rounds.size()) {
 			nextIn = 60;
-			game.title(Component.empty(), Component.literal("Round " + rec.rounds.get(roundIndex + 1).number + " comes next").withStyle(ChatFormatting.AQUA), 45);
+			game.note(Component.empty(), Component.literal("Round " + rec.rounds.get(roundIndex + 1).number + " comes next").withStyle(ChatFormatting.AQUA));
 		} else {
 			paused = true;
 			for (ServerPlayer p : watchers()) if (game.mayControl(p)) p.sendSystemMessage(Component.literal("That was the whole match. ").withStyle(ChatFormatting.GRAY)

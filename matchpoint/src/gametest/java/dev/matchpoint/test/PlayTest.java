@@ -226,7 +226,32 @@ public class PlayTest implements FabricClientGameTest {
 		Settings settings = goal(Settings.Goal.BUILD);
 		settings.fightMinutes = 1;
 		start(context, server, settings, "play-build");
+		List<Friend> all = server.computeOnServer(s -> java.util.stream.Stream.of("Friend1", "Friend2", "Friend3").map(n -> new Friend(s, n).look()).toList());
 		server.runOnServer(s -> {
+			Friend one = all.getFirst();
+			check(one.title().equals("What should everyone build?") && one.asks("idea") && Peek.theme().isEmpty(), "Everyone is asked for an idea: " + one.title());
+			ServerPlayer p = friend(s, "Friend1");
+			BlockPos under = p.blockPosition().below();
+			p.gameMode.destroyBlock(under);
+			check(!p.level().getBlockState(under).isAir(), "Nobody builds yet");
+			one.click("Suggest it", java.util.Map.of("idea", net.minecraft.nbt.StringTag.valueOf("  a   tiny castle ")));
+			all.get(1).click("Suggest it", java.util.Map.of("idea", net.minecraft.nbt.StringTag.valueOf("a TINY castle")));
+			// Typed into chat it does the same.
+			s.getCommands().performPrefixedCommand(friend(s, "Friend3").createCommandSourceStack(), "idea a boat");
+			check(Peek.idea(host(s), "skip", "") == null, "Or skipped");
+		});
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			all.forEach(Friend::look);
+			check(all.getFirst().title().startsWith("Vote") && all.getFirst().shows("A tiny castle") && all.getFirst().shows("A boat"), "The same idea is only there once: " + all.getFirst().title());
+			all.get(0).click("A tiny castle");
+			all.get(1).click("A tiny castle");
+			all.get(2).click("A boat");
+			check(Peek.idea(host(s), "vote", "7") != null, "A vote for nothing doesn't count");
+		});
+		until(server, s -> !Peek.theme().isEmpty(), 400);
+		server.runOnServer(s -> {
+			check(Peek.theme().equals("A tiny castle"), "Most votes win: " + Peek.theme());
 			ServerPlayer p = friend(s, "Friend1");
 			check(p.gameMode() == GameType.CREATIVE && !Peek.theme().isEmpty(), "Everyone builds in creative: " + Peek.theme());
 			BlockPos at = p.blockPosition();

@@ -82,8 +82,6 @@ final class YouPage {
 		if (game.canPutIn(p) && !watches) all.add(new Deed("join", "oak_door", "Ask to join"));
 		if (p.isSpectator() && phase == Phase.FIGHT) {
 			all.add(new Deed("next", "spyglass", "Watch the next player"));
-			all.add(new Deed("best", "golden_helmet", "Watch the leader"));
-			all.add(new Deed("auto", "blaze_powder", "Follow the action"));
 			all.add(new Deed("free", "feather", "Fly free"));
 		}
 		if (!watches) {

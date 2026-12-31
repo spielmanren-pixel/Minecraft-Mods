@@ -105,7 +105,7 @@ What happens in a game:
 - **Simon says**: Only do it when Simon says it.
 - **Glass bridge**: One pane in each row holds. Remember which.
 - **Rising lava**: The lava keeps rising. Climb, build and knock the others in.
-- **Build battle**: Everyone builds the same thing. Then you visit every plot and give stars.
+- **Build battle**: Everyone suggests something to build, you vote on it, and build it. Then you visit every plot and give stars.
 
 **Hide and bluff**
 
@@ -236,7 +236,7 @@ There's a **worldwide leaderboard** too, and it works by itself. Every round cou
 
 Spectators float around as their own head, fully solid. Everyone sees them, and nobody can hit or bump into them. **Players > Spectator heads** turns it off.
 
-Watch through someone's eyes, follow the leader, or type `/watch auto` and let the camera find the action.
+Whoever is out sees everyone who's still in at the bottom of the screen. The number keys jump to a player, 8 makes you fly faster, and 9 opens the menu. Without the mod, `/watch` and Minecraft's own spectator menu do the same.
 
 Every match is recorded, whether anyone has the mod or not. `/replay` or **Owner > Replays** plays the last one again:
 
@@ -276,6 +276,7 @@ You can click everything, or type it. `/mp help` lists it all, and Tab fills in 
 | `/again` | Vote for a rematch |
 | `/clip` | Keep the last few seconds for the best moments |
 | `/here` | Show your team where you are |
+| `/idea a castle` | Suggest something to build in Build battle |
 | `/ping`, or B with the mod | Mark a spot for your team |
 | `/quiet` | Turn Matchpoint's sounds off for you |
 | `/loadout` | Pick your loadout |

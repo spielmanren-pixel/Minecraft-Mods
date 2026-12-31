@@ -15,7 +15,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -114,7 +113,7 @@ final class Boss extends Play {
 		dress();
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, boss.getX(), boss.getY() + 2, boss.getZ(), 1, 0, 0, 0, 0);
 		noise(boss.position(), "entity.wither.spawn", 3, 0.8f);
-		game.title(Component.literal(kind.name).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), Component.literal("The ground shows where it will hit").withStyle(ChatFormatting.GRAY), 70);
+		game.note(Component.literal(kind.name).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), Component.literal("The ground shows where it will hit").withStyle(ChatFormatting.GRAY));
 	}
 
 	private void dress() {
@@ -237,13 +236,12 @@ final class Boss extends Play {
 			}
 			game.arenaLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, boss.getX(), boss.getY() + kind.size, boss.getZ(), 60, 1, 1, 1, 0.3);
 			game.broadcast(Component.literal("It's hurt! Everyone gets a golden apple and some health.").withStyle(ChatFormatting.GOLD));
-			game.sound(SoundEvents.PLAYER_LEVELUP, 1);
 		}
 		if (angry || least > 0.34f) return;
 		angry = true;
 		base(boss, Attributes.MOVEMENT_SPEED, kind.speed * 1.25);
 		base(boss, Attributes.ATTACK_DAMAGE, kind.damage * 1.25);
-		game.title(Component.empty(), Component.literal(kind.name + " is furious!").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), 50);
+		game.note(Component.empty(), Component.literal(kind.name + " is furious!").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
 		noise(boss.position(), "entity.ender_dragon.growl", 3, 0.9f);
 	}
 

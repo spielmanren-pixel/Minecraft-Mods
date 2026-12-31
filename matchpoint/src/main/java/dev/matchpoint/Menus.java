@@ -624,6 +624,11 @@ public class Menus {
 			List.of(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, "map:rename:" + name)), action("Back", null, "main"));
 	}
 
+	/** Something to build in Build battle, or a vote for one. */
+	String idea(ServerPlayer player, String what, String text) {
+		return game.play instanceof Build b && game.phase() == Phase.FIGHT ? b.heard(player, what, text) : "That's only for Build battle.";
+	}
+
 	/** For /mp map. */
 	String mapCommand(ServerPlayer player, String text) {
 		begin(player);
@@ -818,6 +823,14 @@ public class Menus {
 			close(player);
 			String problem = parts.length == 2 ? game.heroes.pick(player, parts[1]) : null;
 			if (problem != null) player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
+			return;
+		}
+		if (parts[0].equals("idea")) {
+			String problem = parts.length < 2 ? null : idea(player, parts[1], parts.length > 2 ? parts[2] : data.getStringOr("idea", ""));
+			if (problem != null) {
+				close(player);
+				player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.GRAY));
+			}
 			return;
 		}
 		if (parts[0].equals("card")) {
@@ -1277,8 +1290,6 @@ public class Menus {
 			case "team" -> game.nextWish(player);
 			case "join" -> game.askToJoin(player);
 			case "next" -> game.watchNext(player);
-			case "best" -> game.watchBest(player);
-			case "auto" -> game.watchAuto(player);
 			case "free" -> game.watchFree(player);
 			case "vote" -> number(with) >= 0 ? game.vote(player, number(with) + 1) : null;
 			case "loadout" -> number(with) >= 0 ? game.chooseLoadout(player, number(with) + 1) : null;
@@ -1299,7 +1310,7 @@ public class Menus {
 		String what = parts.length > 1 ? parts[1] : "";
 		String message = what.isEmpty() ? null : deed(player, java.util.Arrays.copyOfRange(parts, 1, parts.length));
 		switch (what) {
-			case "again", "next", "free", "best", "auto" -> {
+			case "again", "next", "free" -> {
 				if (message == null) {
 					close(player);
 					return;

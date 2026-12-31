@@ -28,7 +28,7 @@ public final class TabNames {
 
 	/** What stands there for someone, or null for just their name. */
 	public Component of(ServerPlayer p) {
-		int row = game.settings.tabInfo ? row(p) : 0;
+		int row = row(p);
 		if (row < 2) return null;
 		return PlayerTeam.formatNameForTeam(p.getTeam(), p.getName()).append(Component.literal("  " + row + " wins in a row").withStyle(ChatFormatting.GOLD));
 	}

@@ -346,6 +346,11 @@ public final class Peek {
 		return play(Build.class).theme();
 	}
 
+	/** Someone suggests something, votes or skips. Gives back what's wrong with it, or null. */
+	public static String idea(ServerPlayer p, String what, String text) {
+		return Matchpoint.game().menus.idea(p, what, text);
+	}
+
 	/** Whether everyone is looking at what this player built. */
 	public static boolean building(String name) {
 		return play(Build.class).shows(of(name));
@@ -449,6 +454,10 @@ public final class Peek {
 
 	public static List<net.minecraft.core.BlockPos> targets() {
 		return java.util.Arrays.stream(Lane.TARGETS).map(t -> Matchpoint.game().lobby.block(t[0], t[1], t[2])).toList();
+	}
+
+	public static String practice(net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().lobby.docks.state(p.getUUID());
 	}
 
 	/** The best at something in the lobby, or -1. */

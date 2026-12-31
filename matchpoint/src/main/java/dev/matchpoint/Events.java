@@ -17,7 +17,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -305,9 +304,8 @@ public final class Events {
 		happened++;
 		recent.add(event.key);
 		while (recent.size() > 3) recent.removeFirst();
-		game.title(Component.literal(event.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(event.about).withStyle(ChatFormatting.GRAY), 45);
+		game.note(Component.literal(event.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(event.about).withStyle(ChatFormatting.GRAY));
 		game.broadcast(Component.literal(event.label + "! ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(event.about).withStyle(ChatFormatting.GRAY)));
-		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.5f);
 		later(WARNING, () -> RUNS.get(event.key).accept(this));
 	}
 

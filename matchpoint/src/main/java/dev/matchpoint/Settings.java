@@ -103,7 +103,7 @@ public class Settings {
 		SUMO(Kind.PARTY, "Sumo", "Push everyone off the ring. It keeps shrinking.", ArenaMap.RING, 0, Rule.LIVES, Rule.NO_ITEMS),
 		SPLEEF(Kind.PARTY, "Spleef", "Dig the snow away under the others. Fall through the last floor and you're out.", ArenaMap.SNOW_TOWER, 0, Rule.NO_ITEMS),
 		RISING(Kind.PARTY, "Rising lava", "The lava keeps rising. Climb, build and knock the others in."),
-		BUILD(Kind.PARTY, "Build battle", "Everyone builds the same thing. Then you visit every plot and give stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		BUILD(Kind.PARTY, "Build battle", "Suggest something, build it, then give every plot stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
 		SOCCER(Kind.PARTY, "Slime soccer", "Walk into the ball to dribble, and swing at it to shoot.", ArenaMap.STADIUM, 5, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
 		ANVILS(Kind.PARTY, "Anvil rain", "Anvils fall wherever the floor turns red. The third hit is the last. You can shove.", ArenaMap.ANVIL_YARD, 0, Rule.LIVES, Rule.NO_ITEMS),
 		GLASS(Kind.PARTY, "Glass bridge", "Only one pane in each row holds. Be the first one across.", ArenaMap.GLASS_BRIDGE, 4, Rule.ENDLESS, Rule.NO_ITEMS),
@@ -1091,6 +1091,8 @@ public class Settings {
 	public int hunters = 0;
 	/** How long hiders have before the seekers come. */
 	public int hideSeconds = 30;
+	/** Build battle: how long everyone has to suggest something. */
+	public int ideaSeconds = 30;
 	/** Gold for a bow in a murder mystery. */
 	public int goldForBow = 10;
 	/** Seconds between two layers of lava. */
@@ -1222,7 +1224,7 @@ public class Settings {
 	public boolean teamChatDefault;
 	/** While a fight is on, what players who are out say only reaches others who are out or watching. */
 	public boolean quietWatchers;
-	public boolean tabInfo = true;
+	public boolean tabInfo;
 	public boolean pointTheWay = true;
 	public boolean autoArmor = true;
 	public boolean naturalRegen = true;

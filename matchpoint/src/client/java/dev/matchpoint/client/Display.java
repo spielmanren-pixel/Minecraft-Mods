@@ -68,6 +68,7 @@ final class Display {
 		replace(VanillaHudElements.SCOREBOARD, Display::score);
 		HudElementRegistry.attachElementAfter(VanillaHudElements.SCOREBOARD, id("feed"), g -> only(g, Display::feed));
 		replace(VanillaHudElements.OVERLAY_MESSAGE, Display::line);
+		HudElementRegistry.attachElementBefore(VanillaHudElements.OVERLAY_MESSAGE, id("watching"), g -> only(g, WatchBar::draw));
 		replace(VanillaHudElements.TITLE_AND_SUBTITLE, Display::title);
 		replace(VanillaHudElements.PLAYER_LIST, Display::tab);
 		HudElementRegistry.addLast(id("leaving"), Stage::overGame);

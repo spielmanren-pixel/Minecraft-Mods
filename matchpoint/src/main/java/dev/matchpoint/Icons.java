@@ -21,7 +21,7 @@ public final class Icons {
 		options("filled_map", "map", "voteMaps", "bedTheme", "skyTheme");
 		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance");
 		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "fastRounds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
-			"siegeBreak", "hideSeconds", "lavaSeconds", "fuseSeconds", "killEffectSeconds", "supplyMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
+			"siegeBreak", "hideSeconds", "ideaSeconds", "lavaSeconds", "fuseSeconds", "killEffectSeconds", "supplyMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
 		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout", "lootChests", "lootRefill");
 		options("iron_chestplate", "starterGear", "starterItems", "armsArmor", "autoArmor", "afterDying");
 		options("red_dye", "lives", "hearts", "healing", "healOnKill", "useHandicaps", "juggernautHearts", "bossHealth", "showHealth", "underdogHearts", "underdogMaxHearts", "naturalRegen");

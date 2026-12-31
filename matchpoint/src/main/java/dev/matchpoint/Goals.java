@@ -25,7 +25,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -208,9 +207,8 @@ class Goals {
 					flag.hat = player.getInventory().getItem(HELMET).copy();
 					player.getInventory().setItem(HELMET, banner(flag));
 					Game.setModifier(player, Attributes.MOVEMENT_SPEED, CARRY, -settings().flagSlow / 100.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-					game.title(Component.empty(), Component.literal(c.name + " has the " + name + " flag!").withStyle(color), 40);
+					game.note(Component.empty(), Component.literal(c.name + " has the " + name + " flag!").withStyle(color));
 					game.broadcast(Component.literal(c.name + " took the " + name + " flag").withStyle(color));
-					game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f);
 					break;
 				}
 				continue;
@@ -244,7 +242,7 @@ class Goals {
 			}
 			giveBack(flag);
 			game.broadcast(Component.literal(c.name + " captured the " + name + " flag!").withStyle(Game.TEAM_CHAT.get(c.team), ChatFormatting.BOLD));
-			game.title(Component.empty(), Component.literal(Game.TEAM_NAMES.get(c.team) + " scores!").withStyle(Game.TEAM_CHAT.get(c.team)), 40);
+			game.note(Component.empty(), Component.literal(Game.TEAM_NAMES.get(c.team) + " scores!").withStyle(Game.TEAM_CHAT.get(c.team)));
 			game.sound(SoundEvents.PLAYER_LEVELUP, 1);
 			if (game.score(c, 1)) return;
 		}
@@ -264,7 +262,6 @@ class Goals {
 			if (c.team != flag.team || game.player(c).position().distanceTo(flag.fallen) > 1.5) continue;
 			giveBack(flag);
 			game.broadcast(Component.literal(c.name + " brought the " + name + " flag back").withStyle(color));
-			game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1);
 			return;
 		}
 		int left = flag.until - game.clock;
@@ -334,7 +331,6 @@ class Goals {
 				flag.lies = Displays.item(game.arenaLevel(), at.add(0, 0.9, 0), banner(flag), 1.6f);
 				flag.says = Displays.text(game.arenaLevel(), at.add(0, 2.2, 0), onGround(flag), 1);
 				game.broadcast(Component.literal(c.name + " dropped the " + Game.TEAM_NAMES.get(flag.team) + " flag").withStyle(Game.TEAM_CHAT.get(flag.team)));
-				game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 1);
 				continue;
 			}
 			giveBack(flag);
@@ -465,8 +461,7 @@ class Goals {
 		player.getInventory().setItem(HELMET, mark(new ItemStack(Items.TNT), "potato"));
 		Game.setModifier(player, Attributes.MOVEMENT_SPEED, CARRY, settings().potatoSpeed / 100.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		outline(player);
-		game.title(Component.empty(), Component.literal(to.name + " has the potato!").withStyle(ChatFormatting.RED), 20);
-		game.sound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f);
+		game.note(Component.empty(), Component.literal(to.name + " has the potato!").withStyle(ChatFormatting.RED));
 	}
 
 	/** Every hit counts, but nobody gets hurt by it. */
@@ -538,8 +533,7 @@ class Goals {
 			mob.setTarget(game.player(fighters.get(random.nextInt(fighters.size()))));
 			mobs.add(mob);
 		}
-		game.title(Component.empty(), Component.literal("Monster wave " + wave + "!").withStyle(ChatFormatting.RED), 40);
-		game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f);
+		game.note(Component.empty(), Component.literal("Monster wave " + wave + "!").withStyle(ChatFormatting.RED));
 		return mobs;
 	}
 
@@ -574,8 +568,7 @@ class Goals {
 				return;
 			}
 			nextWave = game.clock + settings().siegeBreak * 20;
-			game.title(Component.empty(), Component.literal("Wave " + wave + " beaten!").withStyle(ChatFormatting.GREEN), 40);
-			game.sound(SoundEvents.PLAYER_LEVELUP, 1);
+			game.note(Component.empty(), Component.literal("Wave " + wave + " beaten!").withStyle(ChatFormatting.GREEN));
 		}
 		if (monsters.isEmpty() && game.clock >= nextWave) {
 			wave++;
@@ -626,7 +619,6 @@ class Goals {
 			mob.setTarget(p);
 		}
 		game.broadcast(Component.literal(monsters.size() == 1 ? "The last monster found you!" : "The monsters found you!").withStyle(ChatFormatting.RED));
-		game.sound(SoundEvents.PLAYER_TELEPORT, 0.6f);
 	}
 
 	// Whatever the goal

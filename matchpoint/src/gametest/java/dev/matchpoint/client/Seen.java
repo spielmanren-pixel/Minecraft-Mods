@@ -36,6 +36,11 @@ public final class Seen {
 			+ ", tab " + Display.TAB.visible();
 	}
 
+	/** The names on the bar for whoever is out. */
+	public static List<String> watching() {
+		return WatchBar.names();
+	}
+
 	/** Turns the mod's own look for the game on or off. */
 	public static void display(boolean on) {
 		Taste.get().display = on;

@@ -170,8 +170,7 @@ final class BedRules {
 		}
 		for (BedWars.Gen g : war.gens) if (g.team != null) for (BedWars.Team t : war.teams) if (t.island == g.island) g.team = t;
 		for (ServerPlayer p : moves) home(war.game.contestants.get(p.getUUID()), p);
-		war.game.title(Component.literal("Islands swapped").withStyle(ChatFormatting.YELLOW), Component.empty(), 40);
-		war.game.sound(net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT, 1);
+		war.game.note(Component.literal("Islands swapped").withStyle(ChatFormatting.YELLOW), Component.empty());
 		war.game.showBoard();
 	}
 

@@ -275,7 +275,8 @@ public class OwnTest implements FabricClientGameTest {
 					check(s.overworld().getBlockState(at.offset(x, 0, 0)).is(Peek.flagBlock(team)), "The flag of team " + team + " is where it was put: " + s.overworld().getBlockState(at.offset(x, 0, 0)));
 				}
 				check(s.overworld().getBlockState(at.offset(0, 0, 6)).isAir(), "The ring's mark isn't there");
-				check(Peek.teamSpots(0).stream().allMatch(v -> v.x < at.getX()) && Peek.teamSpots(1).stream().allMatch(v -> v.x > at.getX()), "Everyone starts on their own side: " + Peek.teamSpots(0) + " and " + Peek.teamSpots(1));
+				// Two places are marked, and the other two are in between.
+				check(Peek.teamSpots(0).stream().allMatch(v -> v.x < at.getX() + 1) && Peek.teamSpots(1).stream().allMatch(v -> v.x > at.getX()) && Peek.teamSpots(0).stream().anyMatch(v -> v.x < at.getX() - 5) && Peek.teamSpots(1).stream().anyMatch(v -> v.x > at.getX() + 5), "Everyone starts on their own side: " + Peek.teamSpots(0) + " and " + Peek.teamSpots(1));
 			});
 			context.takeScreenshot("workshop-flags");
 			action(server, "stop", null);
@@ -405,6 +406,8 @@ public class OwnTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.waitTicks(15);
 			context.takeScreenshot("own-beds-game");
+			click(context, "This game");
+			context.waitTicks(5);
 			click(context, "Map: Two Islands...");
 			context.waitTicks(15);
 			context.takeScreenshot("own-beds-list");

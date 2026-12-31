@@ -65,8 +65,8 @@ class Board {
 		for (Row row : rows) p.connection.send(new ClientboundSetScorePacket(row.player, PLAIN, row.order, Optional.of(row.name), Optional.of(new FixedFormat(row.value))));
 	}
 
-	/** Hearts under everyone's name. */
-	void showHealth() {
+	/** Hearts under everyone's name. @param tab whether they're in the list of players too */
+	void showHealth(boolean tab) {
 		Scoreboard scoreboard = server.getScoreboard();
 		if (scoreboard.getObjective(HEALTH) != null) return;
 		previousBelow = scoreboard.getDisplayObjective(DisplaySlot.BELOW_NAME);
@@ -74,7 +74,7 @@ class Board {
 		// The game only fills this in once someone's health changes.
 		server.getPlayerList().getPlayers().forEach(p -> scoreboard.getOrCreatePlayerScore(p, objective, true).set((int) Math.ceil(p.getHealth())));
 		scoreboard.setDisplayObjective(DisplaySlot.BELOW_NAME, objective);
-		// And in the list of players (Tab), so everyone's health is one key away.
+		if (!tab) return;
 		previousList = scoreboard.getDisplayObjective(DisplaySlot.LIST);
 		if (previousList == null) scoreboard.setDisplayObjective(DisplaySlot.LIST, objective);
 	}

@@ -11,7 +11,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -113,7 +112,6 @@ final class SkyWars extends Play {
 			fill();
 			looked.clear();
 			game.broadcast(Component.literal("The chests are full again!").withStyle(ChatFormatting.GOLD));
-			game.sound(SoundEvents.CHEST_OPEN, 1);
 		} else if (game.clock % REFILL == REFILL - 200) game.headsUp("The chests refill in 10 seconds");
 		if (every(30)) for (BlockPos at : chests) if (game.arenaLevel().getBlockEntity(at) instanceof ChestBlockEntity chest && !chest.isEmpty())
 			game.arenaLevel().sendParticles(ParticleTypes.WAX_ON, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 2, 0.3, 0.2, 0.3, 0);

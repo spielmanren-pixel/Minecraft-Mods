@@ -82,6 +82,7 @@ public class MatchpointClient implements ClientModInitializer {
 		KeyMappingHelper.registerKeyMapping(PING);
 		Display.register();
 		ReplayHud.register();
+		ClientTickEvents.START_CLIENT_TICK.register(client -> Stage.safely(WatchBar::tick));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			Stage.tidy(client);
 			Stage.safely(() -> tick(client));

@@ -1,6 +1,5 @@
 package dev.matchpoint;
 
-import java.util.List;
 
 /** Where everyone meets: a garden in the sky with one enormous tree, a ring to fight in, and docks over the void. */
 final class LobbyMap extends PartyMaps {

@@ -16,8 +16,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -91,8 +89,7 @@ class Twists {
 		active.add(twist);
 		game.eachFighter((c, p) -> apply(twist, p));
 		game.broadcast(line("New twist: ", twist));
-		game.title(Component.literal(twist.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE), Component.literal(twist.description).withStyle(ChatFormatting.GRAY), 50);
-		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.4f);
+		game.note(Component.literal(twist.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE), Component.literal(twist.description).withStyle(ChatFormatting.GRAY));
 		return twist;
 	}
 
@@ -223,7 +220,6 @@ class Twists {
 			game.moveTo(attacker, there, attacker.getYRot());
 			for (ServerPlayer p : List.of(attacker, victim)) {
 				p.resetFallDistance();
-				Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1.2f);
 			}
 		}
 	}
@@ -278,7 +274,6 @@ class Twists {
 				} else m.pressed = game.clock;
 			}
 			m.down = down;
-			if (game.clock == m.ready && m.ready > 0) Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 2);
 		});
 		if (on(Twist.DOUBLE_JUMP) || game.perks.anyone(Perks.Card.AIR)) game.eachFighter((c, p) -> {
 			if (!on(Twist.DOUBLE_JUMP) && !game.perks.has(c.id, Perks.Card.AIR)) return;
@@ -294,7 +289,6 @@ class Twists {
 				Vec3 look = p.getLookAngle();
 				push(p, game.speed(p).x * 0.8 + look.x * 0.3, 0.62, game.speed(p).z * 0.8 + look.z * 0.3);
 				p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 8, 0.25, 0.05, 0.25, 0.02);
-				Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 1.4f);
 			} else if (!m.jumped && !p.getAbilities().mayfly) {
 				p.getAbilities().mayfly = true;
 				p.onUpdateAbilities();
@@ -389,8 +383,7 @@ class Twists {
 			p.setHealth(Math.max(1, shares.get(i) * p.getMaxHealth()));
 			game.flash(p, Component.literal("You got " + players.get(Math.floorMod(i - 1, players.size())).getPlainTextName() + "'s health").withStyle(p.getHealth() >= before ? ChatFormatting.GREEN : ChatFormatting.RED));
 		}
-		game.title(Component.empty(), Component.literal("Health swap!").withStyle(ChatFormatting.LIGHT_PURPLE), 20);
-		game.sound(SoundEvents.PLAYER_TELEPORT, 1.6f);
+		game.note(Component.empty(), Component.literal("Health swap!").withStyle(ChatFormatting.LIGHT_PURPLE));
 	}
 
 	/** Two of them, picked at random, trade places. */
@@ -408,7 +401,6 @@ class Twists {
 		for (ServerPlayer p : List.of(a, b)) {
 			p.resetFallDistance();
 			game.flash(p, Component.literal("You swapped places with " + (p == a ? b : a).getPlainTextName()).withStyle(ChatFormatting.LIGHT_PURPLE));
-			Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1);
 		}
 		return true;
 	}
@@ -424,7 +416,6 @@ class Twists {
 			game.moveTo(players.get(i), places.get(i), players.get(i).getYRot());
 			players.get(i).resetFallDistance();
 		}
-		game.title(Component.empty(), Component.literal("Swap!").withStyle(ChatFormatting.LIGHT_PURPLE), 20);
-		game.sound(SoundEvents.PLAYER_TELEPORT, 1);
+		game.note(Component.empty(), Component.literal("Swap!").withStyle(ChatFormatting.LIGHT_PURPLE));
 	}
 }

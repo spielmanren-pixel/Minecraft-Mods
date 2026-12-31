@@ -166,7 +166,7 @@ public class BotTest implements FabricClientGameTest {
 		action(server, "start", s);
 		waitFor(server, Phase.FIGHT, 3000);
 		context.waitTicks(100);
-		server.runOnServer(x -> watchBest(host(x)));
+		server.runOnServer(x -> watchNext(host(x)));
 		int step = most / 8;
 		for (int i = 0; i < 8; i++) {
 			if (server.computeOnServer(x -> Matchpoint.game().phase() != Phase.FIGHT)) break;
@@ -189,7 +189,7 @@ public class BotTest implements FabricClientGameTest {
 		reset(server);
 	}
 
-	private static void watchBest(ServerPlayer host) {
-		Matchpoint.game().watchBest(host);
+	private static void watchNext(ServerPlayer host) {
+		Matchpoint.game().watchNext(host);
 	}
 }

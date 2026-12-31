@@ -1,7 +1,6 @@
 package dev.matchpoint.client;
 
 import dev.matchpoint.ReplayInfo;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

@@ -315,7 +315,7 @@ public class LobbyTest implements FabricClientGameTest {
 			context.waitTicks(5);
 		}
 		server.runOnServer(s -> {
-			check(Peek.best("practice_bow", host(s)) > 0, "Hitting every target counts: " + Peek.best("practice_bow", host(s)));
+			check(Peek.best("practice_bow", host(s)) > 0, "Hitting every target counts: " + Peek.practice(host(s)) + " " + Peek.doing(host(s)) + " " + s.overworld().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(Peek.targets().getFirst()).inflate(60)).stream().map(a -> a.position().toString()).toList());
 			Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8));
 			check(Peek.targets().stream().noneMatch(t -> s.overworld().getBlockState(t).isAir()), "And they're all back");
 		});

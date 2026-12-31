@@ -2,7 +2,6 @@ package dev.matchpoint.client;
 
 import dev.matchpoint.Recap;
 import dev.matchpoint.RecapInfo;
-import dev.matchpoint.Stats;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -12,7 +11,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * Everything a summary is made of, drawn. The page after a round uses these, and so does the small picture of it where

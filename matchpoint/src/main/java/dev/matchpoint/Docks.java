@@ -1,9 +1,7 @@
 package dev.matchpoint;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -184,6 +182,14 @@ final class Docks extends Lobby.Fun {
 			again(p, lane, go, now);
 			return;
 		}
+	}
+
+	/** How far someone is, for finding out why something doesn't count. */
+	String state(UUID id) {
+		Lane lane = of(id);
+		if (lane == null) return "on none of them";
+		Go go = on.get(lane);
+		return lane + ", from " + go.from + ", over " + go.over + ", left " + go.left;
 	}
 
 	/** From the beginning, with everything they need. */

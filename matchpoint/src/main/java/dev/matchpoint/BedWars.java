@@ -822,7 +822,6 @@ final class BedWars extends Play {
 
 	private void upgraded(Coin coin, String tier) {
 		game.broadcast(Component.literal(coin.label + " Generators").withStyle(coin.color).append(Component.literal(" have been upgraded to Tier ").withStyle(ChatFormatting.YELLOW)).append(Component.literal(tier).withStyle(ChatFormatting.RED)));
-		game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.2f);
 	}
 
 	long standing(Team t) {

@@ -155,7 +155,7 @@ final class Soccer extends Arcade {
 		Component who = by == null ? Component.literal("What a goal!").withStyle(ChatFormatting.GRAY)
 			: own ? Component.empty().append(named(by)).append(Component.literal(" scored an own goal").withStyle(ChatFormatting.GRAY))
 			: Component.empty().append(named(by)).append(Component.literal(" scored" + (before != null && before.team == by.team ? ", " + before.name + " passed" : "")).withStyle(ChatFormatting.GRAY));
-		game.title(Component.literal("GOAL!").withStyle(Hue.of(game, team).chat(), ChatFormatting.BOLD), who, 40);
+		game.note(Component.literal("GOAL!").withStyle(Hue.of(game, team).chat(), ChatFormatting.BOLD), who);
 		game.broadcast(Component.literal("Goal for " + game.sideName(team) + "! ").withStyle(Hue.of(game, team).chat()).append(who));
 		game.sound(SoundEvents.PLAYER_LEVELUP, 0.8f);
 		serve(70);

@@ -78,8 +78,6 @@ final class Contestant {
 	int goals;
 	/** The furthest kill, in blocks, when it was from far. */
 	int longest;
-	/** When they last hit someone, or were hit. */
-	int busyAt = -1000;
 	int firsts, doubles, triples, close, hits;
 	/** Blocks they ran, and where they were when that was last added up. */
 	double walked;

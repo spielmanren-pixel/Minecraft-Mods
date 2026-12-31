@@ -589,7 +589,6 @@ class Owner {
 				Component shown = Component.literal(message).withStyle(ChatFormatting.YELLOW);
 				game.title(message.length() <= 20 ? shown : Component.empty(), message.length() <= 20 ? Component.empty() : shown, 80);
 				game.broadcast(Component.literal(owner.getPlainTextName() + ": ").withStyle(ChatFormatting.GOLD).append(shown));
-				game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1);
 			}
 			case "gear" -> gear(owner, text);
 			case "supplies" -> {

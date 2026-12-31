@@ -80,6 +80,7 @@ final class Typed {
 		word(Kind.PLAY, "shout", "message...", true, "Talk to everyone when your chat goes to your team.", (g, p, t) -> g.shout(p, t));
 		word(Kind.PLAY, "team", "?color", false, "Pick your team.", (g, p, t) -> g.wishTeam(p, t));
 		word(Kind.PLAY, "teamname", "?name...", true, "Name your team.", (g, p, t) -> g.nameTeam(p, t));
+		word(Kind.PLAY, "idea", "text...", true, "Suggest something to build in Build battle.", (g, p, t) -> g.menus.idea(p, "say", t));
 		word(Kind.PLAY, "ping", null, true, "Mark a spot for your team.", (g, p, t) -> g.pings.point(p));
 		word(Kind.PLAY, "mode", "name...", false, "Pick a game, like Bed Wars.", (g, p, t) -> g.menus.pickMode(p, t));
 		word(Kind.PLAY, "preset", "?name...", false, "Load a preset.", (g, p, t) -> g.menus.presetCommand(p, t));
@@ -131,8 +132,6 @@ final class Typed {
 		word(Kind.WATCH, "watch", "?player", true, "Follow a player, when you're out.", (g, p, t) -> switch (t.toLowerCase(java.util.Locale.ROOT)) {
 			case "" -> g.watchList(p);
 			case "next" -> g.watchNext(p);
-			case "best" -> g.watchBest(p);
-			case "auto" -> g.watchAuto(p);
 			case "free" -> g.watchFree(p);
 			default -> g.watch(p, t);
 		});
@@ -239,8 +238,6 @@ final class Typed {
 			case "watch" -> {
 				for (ServerPlayer p : here) if (p != player && !p.isSpectator()) fits.put(p.getPlainTextName(), Game.hearts(p.getHealth()));
 				fits.put("next", "The next player");
-				fits.put("best", "Whoever is winning");
-				fits.put("auto", "Wherever the action is");
 				fits.put("free", "Fly around freely");
 			}
 			case "stats" -> {

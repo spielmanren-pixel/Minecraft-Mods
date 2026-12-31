@@ -241,7 +241,6 @@ final class Heroes {
 			if (c != null && game.phase() == Phase.COUNTDOWN) prepare(c, p);
 			for (ServerPlayer o : game.server.getPlayerList().getPlayers()) if (o != p && game.phase().running()) o.sendSystemMessage(Component.literal(p.getPlainTextName() + " is ").withStyle(ChatFormatting.DARK_GRAY).append(named(hero)));
 		}
-		Game.soundFor(p, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5f);
 		return null;
 	}
 
@@ -339,8 +338,7 @@ final class Heroes {
 		charge.told = true;
 		ServerPlayer p = game.player(c);
 		if (p == null) return;
-		game.titleFor(p, Component.empty(), Component.literal(of(c.id).big + " is ready! Press Sneak + F").withStyle(of(c.id).color), 40);
-		Game.soundFor(p, SoundEvents.TOTEM_USE, 1.6f);
+		game.noteFor(p, Component.empty(), Component.literal(of(c.id).big + " is ready! Press Sneak + F").withStyle(of(c.id).color));
 	}
 
 	void tick() {
@@ -370,7 +368,6 @@ final class Heroes {
 			}
 			int wait = Math.max(0, charge.readyAt - game.clock + 19) / 20;
 			p.connection.send(new ClientboundSetExperiencePacket(Math.min(0.999f, charge.full / FULL), p.totalExperience, wait));
-			if (charge.readyAt > 0 && charge.readyAt <= game.clock && charge.readyAt > game.clock - 5) Game.soundFor(p, SoundEvents.NOTE_BLOCK_HAT.value(), 2);
 			if (game.clock % 20 == 0) game.steady(p, Hud.Line.HERO, Component.literal(hero.power + (wait > 0 ? " in " + wait + "s" : " [F]")).withStyle(wait > 0 ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN)
 				.append(Component.literal("   " + hero.big + (charge.full >= FULL ? " [sneak + F]" : " " + (int) charge.full + "%")).withStyle(charge.full >= FULL ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY)));
 		});
