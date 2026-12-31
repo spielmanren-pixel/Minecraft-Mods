@@ -320,7 +320,27 @@ final class Lobby {
 		clean();
 	}
 
+	private static final String CROWD = "matchpoint_lobby";
+
+	/** Nobody pushes anyone off a branch here, or over the edge of a dock. The pit is for pushing. */
+	private void apart(List<ServerPlayer> all) {
+		var board = game.server.getScoreboard();
+		var crowd = board.getPlayerTeam(CROWD);
+		if (crowd == null) {
+			crowd = board.addPlayerTeam(CROWD);
+			crowd.setCollisionRule(net.minecraft.world.scores.Team.CollisionRule.NEVER);
+			crowd.setSeeFriendlyInvisibles(false);
+		}
+		for (ServerPlayer p : all) {
+			boolean fights = at(p) == ring, in = board.getPlayersTeam(p.getScoreboardName()) == crowd;
+			if (fights && in) board.removePlayerFromTeam(p.getScoreboardName(), crowd);
+			else if (!fights && !in) board.addPlayerToTeam(p.getScoreboardName(), crowd);
+		}
+	}
+
 	private void clean() {
+		var crowd = game.server.getScoreboard().getPlayerTeam(CROWD);
+		if (crowd != null) game.server.getScoreboard().removePlayerTeam(crowd);
 		fun.forEach(Fun::close);
 		made.forEach(Displays::remove);
 		made.clear();
@@ -430,6 +450,7 @@ final class Lobby {
 			if (now % 10 == 0 && at(p) == null && (p.getInventory().getItem(0).isEmpty() || !Goals.marked(p.getInventory().getItem(0), "menu"))) carry(p);
 		}
 		catchFallers();
+		if (now % 20 == 5) apart(all);
 		if (now % 10 == 4) fields.tick();
 		if (now % 40 == 20 && next == null) game.bots.fill(game.menus.startSettings());
 	}

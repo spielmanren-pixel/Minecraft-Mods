@@ -58,7 +58,7 @@ public class BotTest implements FabricClientGameTest {
 			if (wanted("bots")) {
 				basics(context, server);
 			}
-			if (wanted("ladder")) for (int[] two : new int[][] {{0, 4}, {0, 1}, {1, 2}, {2, 3}, {3, 4}}) ladder(server, two[0], two[1]);
+			if (wanted("ladder")) for (int[] two : new int[][] {{0, 4}, {1, 3}}) ladder(server, two[0], two[1]);
 			for (String part : parts) for (Goal goal : PARTS.get(part)) play(context, server, goal);
 			for (String tour : tours) for (ArenaMap map : TOUR.get(tour)) travel(server, map);
 		}

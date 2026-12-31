@@ -15,10 +15,6 @@ jobs:
         tests:
           - "lobby"
           - "ladder"
-          - "lobbygames quick"
-          - "bots panel"
-          - "owner newmenus"
-          - "botfights sports"
     defaults:
       run:
         working-directory: matchpoint

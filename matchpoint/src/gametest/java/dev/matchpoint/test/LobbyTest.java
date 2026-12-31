@@ -60,6 +60,7 @@ public class LobbyTest implements FabricClientGameTest {
 				check(host(s).getInventory().getItem(3).is(Items.DIAMOND_PICKAXE) && host(s).getInventory().getItem(0).isEmpty(), "And so are their things");
 				check(friend(s, "Friend1").getInventory().getItem(0).getCount() == 7, "Everyone's");
 				check(host(s).gameMode() == GameType.SURVIVAL && host(s).blockPosition().closerThan(middle, 3), "Where they were");
+				check(host(s).getTeam() == null, "And they bump into each other again");
 			});
 			if (wanted("lobby")) byItself(context, server);
 		} finally {
@@ -106,6 +107,8 @@ public class LobbyTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		server.runOnServer(s -> check(friend(s, "Friend3").getY() > Peek.island().getY() - 2, "Whoever falls off is put back"));
+		context.waitTicks(25);
+		server.runOnServer(s -> check(pushes(host(s)) == net.minecraft.world.scores.Team.CollisionRule.NEVER && pushes(friend(s, "Friend1")) == net.minecraft.world.scores.Team.CollisionRule.NEVER, "And nobody pushes anyone around"));
 	}
 
 	private static void climbs(ClientGameTestContext context, TestServerContext server) {
@@ -292,6 +295,10 @@ public class LobbyTest implements FabricClientGameTest {
 			host(s).teleportTo(Peek.island().getX() + 0.5, Peek.island().getY(), Peek.island().getZ() + 8.5);
 		});
 		context.waitTicks(3);
+	}
+
+	private static net.minecraft.world.scores.Team.CollisionRule pushes(ServerPlayer p) {
+		return p.getTeam() == null ? net.minecraft.world.scores.Team.CollisionRule.ALWAYS : p.getTeam().getCollisionRule();
 	}
 
 	private static void use(MinecraftServer s, BlockPos at) {
