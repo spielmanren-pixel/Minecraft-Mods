@@ -1,10 +1,11 @@
 package dev.matchpoint;
 
-/** A ship that didn't leave in time. The lake froze around it, lifted it, and broke open where it pushed. */
+/** A ship that didn't leave in time. The lake froze around it, lifted it, and broke it in two. */
 final class FrozenMap extends Site {
 	private static final Tones ROCK = Tones.of("cobbled_deepslate", "tuff", "andesite", "stone");
 	private static final Tones ICE = Tones.of("blue_ice", "blue_ice", "packed_ice", "packed_ice");
-	private Ships ship;
+	/** Its back half still stands almost straight. The front one was pushed up until it pointed at the sky. */
+	private Ships ship, bow;
 	private final double turn = -Math.atan(0.5);
 
 	FrozenMap(Sketch s) {
@@ -24,7 +25,9 @@ final class FrozenMap extends Site {
 		// The wind heaped snow up on one side of the ship, so one can walk aboard.
 		double[] p = ship.b.in(x, 0, z);
 		double lee = Math.max(0, 1 - Math.max(0, ship.skin(p[0], ship.deck, p[2])) / (6.5 * m)) * Sketch.smooth(p[2], 0, 3) * Sketch.smooth(8 * m - Math.abs(p[0] + 3 * m), 0, 5 * m) * 5.6 * m;
-		return Math.max(bank, lee) * calm(x, z);
+		// Behind the first trees the land climbs all around, so nobody sees where it ends.
+		double rise = Math.min(9, Math.max(0, out - 3.5 - s.noise(x, z, 9, 60) * 2) * 0.95) * (0.65 + 0.35 * s.noise(x, z, 13, 61));
+		return Math.max(Math.max(bank, lee), rise) * calm(x, z);
 	}
 
 	@Override
@@ -35,23 +38,39 @@ final class FrozenMap extends Site {
 		look.wreck = true;
 		look.guns = true;
 		look.band = "spruce_planks";
-		look.wale = "stripped_spruce_wood";
+		look.wale = "dark_oak_planks";
 		look.deck = "spruce_planks";
 		look.rail = "dark_oak_planks";
 		look.glass = "orange_stained_glass";
 		look.sails = 1;
+		look.flag = "red_wool";
 		look.lid = "spruce_trapdoor";
-		ship = new Ships(s, new Ships.Berth(0, -0.6 * m, 0, turn, 0.17, 0.085), look, length);
+		ship = new Ships(s, new Ships.Berth(0, -0.6 * m, 0, turn, 0.15, 0.03), look, length);
+		ship.to = ship.half * 0.16;
+		Ships.Look front = new Ships.Look();
+		front.wreck = true;
+		front.guns = false;
+		front.band = look.band;
+		front.wale = look.wale;
+		front.deck = look.deck;
+		front.rail = look.rail;
+		front.lid = look.lid;
+		double gap = ship.half * 0.12;
+		bow = new Ships(s, new Ships.Berth(Math.cos(turn) * gap, -1.4 * m, Math.sin(turn) * gap, turn + 0.12, -0.1, 0.5), front, length);
+		bow.from = bow.half * 0.14;
 		lake();
 		mountain();
 		ship.draw();
+		jam();
+		bow.draw();
 		hold();
 		// Where the ice pushed its side in.
 		double[] in = {ship.half * 0.06, 1.4, -ship.beam};
 		ship.cut(Forms.rough(Forms.egg(in[0], in[1] + 0.3, in[2] + 1, 4.2 * m, 2.7, 3.4), s, 0.7, 2, 53), in[0], in[1], in[2] + 1, 7);
-		ship.cut(Forms.rough(Forms.egg(ship.half * 0.36, 1.6, ship.beam * 0.8, 2.6 * m, 2.4, 3.2), s, 0.5, 2, 54), ship.half * 0.36, 1.6, ship.beam * 0.8, 6);
 		boards();
 		ship.floors();
+		bow.floors();
+		gangway();
 		s.heart = s.floor(0, 0);
 		shards();
 		camp();
@@ -76,7 +95,26 @@ final class FrozenMap extends Site {
 			s.set(x, -1, z, crack < 0.3 ? "snow_block" : out > -2.4 || crack < 1.3 ? "packed_ice" : "blue_ice");
 			s.set(x, -2, z, "blue_ice");
 			s.floor(x, z, 0);
+			// Snow that the wind left on the ice, in long streaks.
+			double c = Math.cos(0.5), n = Math.sin(0.5), blown = s.noise((x * c + z * n) * 0.42, -x * n + z * c, 6, 59) - 0.22 + Sketch.smooth(out, -7, -1) * 0.35;
+			if (blown > 0 && crack > 1) s.set(x, 0, z, "snow[layers=" + (int) Sketch.clamp(1 + blown * 4, 1, 3) + "]");
 		});
+	}
+
+	/** The ice that did it: a ridge as high as the deck, right under the half that it lifted. */
+	private void jam() {
+		double c = Math.cos(turn), sn = Math.sin(turn);
+		for (int i = 0; i < 7; i++) {
+			double u = ship.half * (0.42 + i % 3 * 0.13), v = (i - 3) * 2.3 * m, x = c * u - sn * v, z = sn * u + c * v, high = (6.5 - Math.abs(i - 3) * 0.8 + i % 2 * 1.6) * m;
+			blade(x, z, turn + Math.PI + (i - 3) * 0.24, high, 2.7 * m, 0.42);
+		}
+	}
+
+	/** Boards from one half of the deck to the other. */
+	private void gangway() {
+		double v = ship.beam * 0.2, u0 = ship.to - 2.5, u1 = bow.from + 5.5;
+		double[] a = ship.b.out(u0, ship.deck, v), b = bow.b.out(u1, bow.deck, v * 0.6);
+		ramp(a[0], Math.round(a[1] + 0.5), a[2], b[0], Math.round(b[1] + 0.5), b[2], 1, "spruce_planks", null);
 	}
 
 	/** Below its deck: lamps, and what it carried. */
@@ -110,11 +148,12 @@ final class FrozenMap extends Site {
 	/** One mountain, and its shoulders. Whatever looks up is white. */
 	private void mountain() {
 		double a = -Math.PI / 2 + 0.35, d = r + 9 * m;
-		double[][] parts = {{0, 1, 30, 11}, {-0.24, 0.97, 21, 9}, {0.26, 0.98, 18, 9.5}, {-0.5, 0.99, 12, 8}, {0.52, 1, 11, 8}, {0.06, 0.87, 13, 6.5}, {-0.15, 0.86, 8, 5}};
+		double[][] parts = {{0, 1, 33, 13}, {-0.27, 0.98, 19, 10}, {0.3, 0.99, 15, 10}, {-0.54, 1, 10, 9}, {0.58, 1, 8, 9}, {0.08, 0.87, 13, 7}, {-0.17, 0.86, 7, 6}};
 		for (double[] p : parts) {
 			double x = Math.cos(a + p[0]) * d * p[1], z = Math.sin(a + p[0]) * d * p[1], high = Math.min(34, p[2] * m), wide = p[3] * m;
-			Forms.Form f = Forms.rough(rocks.crag(x, z, 0, wide, wide * 0.85, high, a + p[0] + 0.6, 0.55), s, 0.7, 5, 57);
-			sculpt.make(f, x - wide * 2, 0, z - wide * 2, x + wide * 2, high + 5, z + wide * 2, (bx, y, bz, up, in) -> up > 0.42 && in < 1.3 ? "snow_block" : ROCK.at(s, 0.35 + up * 0.4 + y / high * 0.4, bx, y, bz), true, true);
+			// Ridges that run up to one point, with sheer walls of bare rock where no snow holds.
+			Forms.Form f = Forms.rough(rocks.peak(x, z, -6, wide * 1.7, high, a + p[0] + 0.4), s, 0.5, 6, 57);
+			sculpt.make(f, x - wide * 2.6, 0, z - wide * 2.6, x + wide * 2.6, high + 1, z + wide * 2.6, (bx, y, bz, up, in) -> in < 1.8 && (up > 0.62 || (bx - x) * 0.8 + (bz - z) * 0.6 + s.noise(bx, bz, 7, 51) * 2.5 > 0 || y > high * 0.8 - s.noise(bx, bz, 5, 51) * 3) ? "snow_block" : Tones.of("tuff", "andesite", "stone", "stone").at(s, 0.5 + up * 0.3, bx, y, bz));
 		}
 		// A fall that froze on its way down.
 		double fx = Math.cos(a + 0.03) * d * 0.79, fz = Math.sin(a + 0.03) * d * 0.79;
@@ -132,8 +171,8 @@ final class FrozenMap extends Site {
 		for (double[] p : at) {
 			double a = p[0] + turn, x = Math.cos(a) * r * p[1], z = Math.sin(a) * r * p[1], high = p[2] * m, wide = p[3] * m;
 			if (s.toStart((int) x, (int) z) < 4 + wide) continue;
-			double[] q = ship.b.in(x, 1, z);
-			if (ship.skin(q[0], q[1], q[2]) < wide) continue;
+			double[] q = ship.b.in(x, 1, z), w = bow.b.in(x, 5, z);
+			if (ship.skin(q[0], q[1], q[2]) < wide || bow.skin(w[0], w[1], w[2]) < wide) continue;
 			double c = Math.cos(a), sn = Math.sin(a);
 			blade(x, z, a, high, wide, 0.26);
 			blade(x - sn * wide * 1.35, z + c * wide * 1.35, a + 0.75, high * 0.62, wide * 0.8, 0.5);
@@ -203,11 +242,11 @@ final class FrozenMap extends Site {
 	}
 
 	private void firs() {
-		for (int i = 0; i < 64; i++) {
-			double a = i * 2.39996, d = r * 0.98 + (i * 7 % 10) * 1.2 * m, x = Math.cos(a) * d, z = Math.sin(a) * d;
-			// Together in a few woods, with room in between.
-			if (s.noise(x, z, 20, 58) < -0.05 || shore(x, z) < 2 || apart(a, -Math.PI / 2 + 0.35) < 0.6) continue;
-			trees.fir(x, s.floor((int) Math.round(x), (int) Math.round(z)), z, any(9, 18) * m, any(2.8, 3.6) * m, true, "spruce", "spruce", "spruce");
+		for (int i = 0; i < 190 * k; i++) {
+			double a = i * 2.39996, d = r * 0.97 + (i * 7 % 13) * 1.05 * m, x = Math.cos(a) * d, z = Math.sin(a) * d;
+			// One thick wood all around, with a few gaps in it.
+			if (s.noise(x, z, 12, 58) < -0.42 || shore(x, z) < 2 || apart(a, -Math.PI / 2 + 0.35) < 0.6) continue;
+			trees.fir(x, s.floor((int) Math.round(x), (int) Math.round(z)), z, any(9, 17) * m, any(2.6, 3.4) * m, true, "spruce", "spruce", "spruce");
 		}
 	}
 
@@ -219,11 +258,17 @@ final class FrozenMap extends Site {
 			if (at == null || !s.empty(x, y, z)) continue;
 			double[] p = ship.b.in(x, y, z);
 			if (Math.abs(p[0]) > ship.half * 1.4 || Math.abs(p[2]) > ship.beam * 2.4) break;
+			double[] w = bow.b.in(x, y, z);
+			if (w[0] > bow.from - 2 && bow.skin(w[0], w[1], w[2]) < 2) break;
 			boolean wood = at.contains("spruce") || at.contains("oak") || at.contains("wool");
 			if (!wood || !Sketch.full(at)) continue;
-			boolean rail = ship.skin(p[0], p[1], p[2]) > -1.35;
-			if (!rail && p[1] < ship.deckAt(p[0]) + 2.2) break;
-			s.set(x, y, z, "snow[layers=2]");
+			// Its masts are white on top, and one long drift lies across the deck.
+			boolean deck = p[1] < ship.deckAt(p[0]) + 3.4;
+			if (deck && (p[1] > ship.deckAt(p[0]) + 0.8 || ship.skin(p[0], p[1], p[2]) > -1.4)) break;
+			double drift = Math.abs(p[0] - ship.half * 0.34 - p[2] * 0.9 + s.noise(x, z, 5, 58) * 2) / (3.2 * m);
+			if (deck && drift > 1) break;
+			s.set(x, y, z, "snow[layers=" + (deck ? drift < 0.4 ? 3 : 2 : 2) + "]");
+			if (deck) break;
 		}
 	}
 }

@@ -15,7 +15,7 @@ final class ForgeMap extends Playground {
 		floor(0, 0, 0, r + 0.4, (x, y, z) -> Anvils.plain(x, z));
 		s.ring(r + 0.4, r + 1.5, (x, z, d) -> {
 			s.set(x, -1, z, "polished_blackstone");
-			for (int y = 0; y < 26; y++) s.add(x, y, z, "barrier");
+			for (int y = 0; y < 26; y++) s.shut(x, y, z);
 		});
 		fire();
 		hall();
@@ -60,7 +60,12 @@ final class ForgeMap extends Playground {
 				boolean hole = y < first ? off < open : off2 < open2;
 				if (hole) {
 					// The lower ones glow from the ovens behind them.
-					if (y < first && t > 1.1) s.set(x, y, z, t > 2 ? "bricks" : y == 0 ? "magma_block" : y < 2 ? "shroomlight" : "black_concrete");
+					if (y >= first) continue;
+					int bay = Math.floorMod((int) Math.floor(a / (Math.TAU / arches)), 4);
+					// Three with a fire at the foot of a wall that's red from it, and one where the doors of an oven are.
+					if (t > 2) s.set(x, y, z, bay == 1 && y < 4 && off < 1.6 ? y == 3 ? "polished_blackstone" : "blast_furnace[facing=" + facing(-x, -z) + ",lit=true]" : y < 2 && bay != 1 ? "shroomlight" : y < 4 ? "red_nether_bricks" : "nether_bricks");
+					else if (y == 0) s.set(x, y, z, bay == 1 ? "polished_blackstone_bricks" : t > 1 ? "magma_block" : "polished_blackstone_brick_slab");
+					else if (y > 2 && bay != 1 && t > 1 && off < 0.5 && y > 3) s.set(x, y, z, "iron_chain[axis=y]");
 					continue;
 				}
 				boolean rim = y < first ? off < open + 0.9 : false;
@@ -111,6 +116,13 @@ final class ForgeMap extends Playground {
 			for (int h = 1; h <= 2 + i / 2 % 2; h++) s.set(x, high - h, z, "iron_chain[axis=y]");
 			s.set(x, high - 3 - i / 2 % 2, z, "iron_block");
 		}
+		// On top of the wheel, the biggest anvil there ever was. Two beams carry it.
+		for (int d = (int) -hub; d <= hub; d++) for (int side : new int[] {-2, 2}) {
+			s.set(d, high, side, "polished_deepslate");
+			s.set(side, high, d, "polished_deepslate");
+		}
+		Forms.Form anvil = Forms.all(Forms.box(0, high + 1, 0, 3.4, 0.9, 2.4, 0.3), Forms.box(0, high + 2, 0, 2.4, 0.8, 1.6, 0.3), Forms.box(0, high + 3.6, 0, 1.5, 1.6, 1.1, 0.3), Forms.box(0.4, high + 6, 0, 5, 1.5, 2.2, 0.4));
+		sculpt.make(anvil, -7, high + 1, -4, 7, high + 8, 4, (x, y, z, up, in) -> y >= high + 7 ? "polished_andesite" : "polished_deepslate", true, true);
 	}
 
 	private void under() {
@@ -121,7 +133,7 @@ final class ForgeMap extends Playground {
 		for (int i = 0; i < 7; i++) {
 			double a = i * 0.9 + 0.4, x = Math.cos(a) * (r + 13.5), z = Math.sin(a) * (r + 13.5);
 			if (apart(a, 2.35) < 0.45 || apart(a, 2.95) < 0.4 || apart(a, -0.7) < 0.5) continue;
-			sculpt.make(Forms.both(Forms.egg(x, -5.4, z, any(2.2, 3.4), any(2, 3.2), any(2.2, 3.2)), Forms.above(-4.6)), x - 5, -5, z - 5, x + 5, 0, z + 5, (p, y, q, up, in) -> i(p, q) ? "coal_block" : "black_concrete_powder", false, false);
+			sculpt.make(Forms.both(Forms.egg(x, -5.4, z, any(2.2, 3.4), any(2, 3.2), any(2.2, 3.2)), Forms.above(-4.6)), x - 5, -5, z - 5, x + 5, 0, z + 5, (p, y, q, up, in) -> i(p, q) ? "coal_block" : "basalt", false, false);
 		}
 	}
 

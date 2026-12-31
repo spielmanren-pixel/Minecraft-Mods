@@ -163,7 +163,28 @@ final class SkyMap extends Site {
 		double dx = x1 - x0, dz = z1 - z0, l = far(dx, dz), ux = dx / l, uz = dz / l;
 		double ax = x0 + ux * in0, az = z0 + uz * in0, bx = x1 - ux * in1, bz = z1 - uz * in1;
 		if (l - in0 - in1 < 1.5) return;
-		span(ax, y0, az, bx, y1, bz, half, sag, "spruce_planks", "dark_oak_planks");
+		span(ax, y0, az, bx, y1, bz, half, sag, "spruce_planks", "spruce_planks");
+		// A rail along both sides near its ends. In the middle there's nothing to hold on to.
+		double all = l - in0 - in1;
+		for (double t = 0; t <= 1; t += 0.5 / all) for (int sgn : new int[] {-1, 1}) {
+			if (t > 0.3 && t < 0.7) continue;
+			int px = (int) Math.round(Forms.mix(ax, bx, t) - uz * sgn * half), pz = (int) Math.round(Forms.mix(az, bz, t) + ux * sgn * half);
+			if (s.toStart(px, pz) < 3) continue;
+			for (int y = (int) Math.ceil(Math.max(y0, y1)) + 1; y > Math.min(y0, y1) - sag - 2; y--) if (s.solid(px, y - 1, pz) || !s.empty(px, y - 1, pz)) {
+				if (s.get(px, y - 1, pz).startsWith("spruce_planks") && s.empty(px, y, pz)) s.set(px, y, pz, "spruce_fence");
+				break;
+			}
+		}
+		// Two posts with a lamp at each end of it.
+		for (int end = 0; end < 2; end++) for (int sgn : new int[] {-1, 1}) {
+			double x = (end == 0 ? ax : bx) - uz * sgn * (half + 0.6), z = (end == 0 ? az : bz) + ux * sgn * (half + 0.6);
+			int px = (int) Math.round(x), pz = (int) Math.round(z), y = (int) Math.ceil((end == 0 ? y0 : y1) + 0.7);
+			if (s.toStart(px, pz) < 2.5) continue;
+			while (y > (end == 0 ? y0 : y1) - 3 && !s.solid(px, y - 1, pz) && s.empty(px, y - 1, pz)) y--;
+			if (!s.solid(px, y - 1, pz) || !s.empty(px, y, pz) || !s.empty(px, y + 1, pz)) continue;
+			s.set(px, y, pz, "spruce_fence");
+			s.set(px, y + 1, pz, "lantern");
+		}
 	}
 
 	/** The rock under the temple, and stairs up to it from every bridge. */
@@ -225,30 +246,23 @@ final class SkyMap extends Site {
 			}
 			s.floor(x, z, foot);
 		});
-		int count = r < 30 ? 6 : 8;
+		int count = 6;
 		for (int i = 0; i < count; i++) {
 			double a = Math.TAU * (i + 0.5) / count, x = Math.cos(a) * ring, z = Math.sin(a) * ring;
-			// To the southeast the storm took a piece of it.
-			boolean gone = i == 1;
-			double tall = gone ? 2 : high;
 			int cx = (int) Math.round(x), cz = (int) Math.round(z);
 			// Square feet and heads, and a shaft that's a cross, so it catches the light.
-			for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int y = foot; y < foot + tall + (gone && d[0] == 0 ? 1 : 0); y++) s.set(cx + d[0], y, cz + d[1], "quartz_pillar");
+			for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int y = foot; y < foot + high; y++) s.set(cx + d[0], y, cz + d[1], "quartz_pillar");
 			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
 				s.set(cx + dx, foot, cz + dz, Math.abs(dx) + Math.abs(dz) == 2 ? WHITE + "_slab" : WHITE);
-				if (!gone) s.set(cx + dx, foot + high - 1, cz + dz, Math.abs(dx) + Math.abs(dz) == 2 ? WHITE + "_slab[type=top]" : WHITE);
+				s.set(cx + dx, foot + high - 1, cz + dz, Math.abs(dx) + Math.abs(dz) == 2 ? WHITE + "_slab[type=top]" : WHITE);
 			}
 		}
-		Forms.Flat hole = (x, z) -> {
-			double a = Math.TAU * 1.5 / count;
-			return Math.max(apart(Math.atan2(z, x), a) - 0.55 - s.noise(x, z, 2.5, 22) * 0.22, 2.6 - far(x, z)) * 3;
-		};
 		// A ring of stone on the columns, and the dome on that.
 		double y = foot + high - 0.5;
-		sculpt.make(Forms.both(Forms.drum(0, y, 0, y + 1.5, ring + 1.5, ring + 1.5), (x, h, z) -> Math.max(ring - 1.4 - far(x, z), -hole.at(x, z))), -ring - 3, y, -ring - 3, ring + 3, y + 2, ring + 3, (x, h, z, up, in) -> WHITE);
+		sculpt.make(Forms.both(Forms.drum(0, y, 0, y + 1.5, ring + 1.5, ring + 1.5), (x, h, z) -> ring - 1.4 - far(x, z)), -ring - 3, y, -ring - 3, ring + 3, y + 2, ring + 3, (x, h, z, up, in) -> WHITE);
 		double dome = ring + 0.9;
 		Forms.Form shell = Forms.both(Forms.hollow(Forms.egg(0, y + 1.4, 0, dome, dome * 0.9, dome), 1.15), Forms.above(y + 1.4));
-		sculpt.make(Forms.both(shell, (x, h, z) -> -hole.at(x, z)), -dome - 1, y + 1, -dome - 1, dome + 1, y + dome + 2, dome + 1, (x, h, z, up, in) -> Math.abs(Math.IEEEremainder(Math.atan2(z, x) - Math.PI / count, Math.TAU / count)) * far(x, z) < 0.7 ? WHITE : DOME.at(s, (h - y) / dome, x, h, z));
+		sculpt.make(shell, -dome - 1, y + 1, -dome - 1, dome + 1, y + dome + 2, dome + 1, (x, h, z, up, in) -> Math.abs(Math.IEEEremainder(Math.atan2(z, x) - Math.PI / count, Math.TAU / count)) * far(x, z) < 0.7 ? WHITE : DOME.at(s, (h - y) / dome, x, h, z));
 		double top = y + dome * 0.9 + 1.4;
 		sculpt.make(Forms.all(Forms.drum(0, top - 0.6, 0, top + 0.6, 1.6, 1.6), Forms.ball(0, top + 1.6, 0, 1.1)), -3, top - 1, -3, 3, top + 4, 3, (x, h, z, up, in) -> h > top + 0.4 ? "gold_block" : WHITE);
 		s.set(0, (int) Math.round(top + 3), 0, "lightning_rod[facing=up]");
@@ -277,7 +291,7 @@ final class SkyMap extends Site {
 					s.set(x, -1, z, "water");
 					if (d < plateau + 1.6) for (int h = 0; h < rock; h++) s.set(x, h, z, "water[level=8]");
 					s.floor(x, z, 0);
-				} else if (land.at(x, z) < 1) for (int y = -1; y > -24; y--) {
+				} else if (land.at(x, z) < 1) for (int y = -1; y > -15 - Tones.grain(x, 3, z) * 6; y--) {
 					if (!s.empty(x, y, z)) break;
 					s.set(x, y, z, "water[level=8]");
 				}
@@ -304,7 +318,7 @@ final class SkyMap extends Site {
 
 	/** A white mill with a wooden cap and four sails. */
 	private void mill(int x, int y, int z, double size, double a) {
-		double foot = 2.8, tall = 11;
+		double foot = 2.8, tall = 13;
 		sculpt.make(Forms.drum(x, y - 1, z, y + tall, foot + 0.35, foot - 0.75), x - 5, y - 1, z - 5, x + 5, y + tall + 1, z + 5, (p, h, q, up, in) -> h < y + 1 ? STONE : in > 1.3 ? null : h == y + 5 ? "stripped_spruce_wood" : "calcite");
 		for (int h = y; h < y + tall; h++) for (int p = -1; p <= 1; p++) for (int q = -1; q <= 1; q++) s.clear(x + p, h, z + q);
 		mason.cone(x, y + tall, z, foot + 0.4, 5.2, Tones.of("dark_oak_planks", "spruce_planks", "spruce_planks"), "dark_oak_planks");
@@ -317,18 +331,14 @@ final class SkyMap extends Site {
 			Mason.Plot w = new Mason.Plot(s, x, y, z, turn + q);
 			for (int v = -3; v <= 0; v++) if (w.get(0, h, v) != null) w.set(0, h, v, v == 0 ? null : "glass_pane");
 		}
-		// The sails, turned a little out of the cross. Cloth on one side of each beam.
-		int hub = 10;
+		// Four sails in a straight cross: a beam, and a frame with cloth on one side of it.
+		int hub = 12, far = (int) Math.min(8, size + 1.6);
 		p.set(0, hub, -3, "stripped_spruce_log[axis=z]");
 		p.set(0, hub, -4, "stripped_spruce_log[axis=z]");
-		double lean = 0.42, far = Math.min(7.4, size + 0.6);
-		for (int i = 0; i < 4; i++) {
-			double b = lean + Math.PI / 2 * i, cu = Math.cos(b), ch = Math.sin(b);
-			for (double t = 0; t <= far; t += 0.4) {
-				int u = (int) Math.round(cu * t), h = hub + (int) Math.round(ch * t);
-				p.set(u, h, -5, "spruce_planks");
-				if (t > 2) for (double w = 0.9; w < 2.4; w += 0.7) p.add((int) Math.round(cu * t - ch * w), hub + (int) Math.round(ch * t + cu * w), -5, "white_wool");
-			}
+		int[][] arms = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+		for (int[] arm : arms) for (int t = 1; t <= far; t++) {
+			p.set(arm[0] * t, hub + arm[1] * t, -5, "stripped_spruce_wood");
+			if (t > 1) for (int w = 1; w < 3; w++) p.set(arm[0] * t - arm[1] * w, hub + arm[1] * t + arm[0] * w, -5, "white_wool");
 		}
 		p.set(0, hub, -5, "dark_oak_log[axis=z]");
 		// Grain on the sunny side.
@@ -423,12 +433,19 @@ final class SkyMap extends Site {
 			double a = Math.atan2(st[1], st[0]), side = i % 2 == 0 ? 1 : -1, out = small * 0.66, x = st[0] + Math.cos(a + 0.5 * side) * out, z = st[1] + Math.sin(a + 0.5 * side) * out;
 			switch (i % 4) {
 				case 0 -> trees.oak(x, 0, z, 0.68 * m, "oak_wood", "oak", "oak", "azalea");
-				case 1 -> trees.cherry(x, 0, z, 0.72 * m, a);
-				case 2 -> trees.birch(x, 0, z, 9 * m, 2.2 * m, "oak", "birch", "birch");
-				default -> trees.cherry(x, 0, z, 0.6 * m, a + 1);
+				case 2 -> grove(x, z, a);
+				default -> trees.birch(x, 0, z, 10 * m, 2.4 * m, "oak", "birch", "birch");
 			}
 			rocks.outcrop(st[0] + Math.cos(a - 1.1 * side) * out * 1.12, -0.8, st[1] + Math.sin(a - 1.1 * side) * out * 1.12, 1.5 * m, 2.6 * m, Rocks.GRAY);
 			bed(st[0] + Math.cos(a - 0.35 * side) * out, st[1] + Math.sin(a - 0.35 * side) * out, small * 0.36, i % 2 == 0 ? "oxeye_daisy" : "cornflower");
+		}
+	}
+
+	/** Three white trunks that came from the same root. */
+	private void grove(double x, double z, double a) {
+		for (int i = 0; i < 3; i++) {
+			double b = a + i * Math.TAU / 3 + 0.5, px = x + Math.cos(b) * 1.7 * m, pz = z + Math.sin(b) * 1.7 * m;
+			if (s.solid((int) Math.round(px), -1, (int) Math.round(pz)) && s.toStart((int) px, (int) pz) > 2.5) trees.birch(px, 0, pz, (10.5 - i * 2.2) * m, (2.4 - i * 0.3) * m, "oak", "birch", "birch");
 		}
 	}
 
@@ -444,12 +461,20 @@ final class SkyMap extends Site {
 	private void grounds(Forms.Flat land) {
 		double at = middle * 0.86;
 		int planted = 0;
+		int n = s.players;
 		for (double a = 0.2; a < 6.4; a += 0.17) {
 			if (!free(a, at, r < 30 ? 3 : 4) || on((int) Math.round(Math.cos(a) * at), (int) Math.round(Math.sin(a) * at), "water") || s.floor((int) Math.round(Math.cos(a) * at), (int) Math.round(Math.sin(a) * at)) != 0) continue;
-			double x = Math.cos(a) * at, z = Math.sin(a) * at;
+			double x = Math.cos(a) * at, z = Math.sin(a) * at, near = 9;
+			for (int i = 0; i < n; i++) near = Math.min(near, apart(a, Math.atan2(s.start(i)[1], s.start(i)[0])));
+			// Nothing tall between somebody's own island and the temple.
+			if (near < Math.min(0.55, 1.6 / n + 0.15)) {
+				boulder(x, 0, z, 1.5 * m, 1.6 * m, Rocks.GRAY, "moss_block");
+				bush(x + 1.6 * m, 0, z, 1.2 * m, 1, "azalea", "flowering_azalea");
+				a += (r < 30 ? 5.2 : 6.2) / at;
+				continue;
+			}
 			switch (planted++ % 4) {
-				case 0 -> trees.cherry(x, 0, z, 0.72 * m, a);
-				case 1 -> trees.birch(x, 0, z, 9 * m, 2.1 * m, "oak", "birch", "birch");
+				case 0, 1 -> grove(x, z, a);
 				case 2 -> rocks.outcrop(x, -0.6, z, 2 * m, 3 * m, Rocks.GRAY);
 				default -> trees.oak(x, 0, z, 0.72 * m, "oak_wood", "oak", "oak", "azalea");
 			}
@@ -475,7 +500,7 @@ final class SkyMap extends Site {
 				double a = t[0] + Math.PI + (i - 1) * 0.9, px = x + Math.cos(a) * size * 0.5, pz = z + Math.sin(a) * size * 0.5, tall = 5.5 - i * 1.7;
 				sculpt.make(Forms.drum(px, y, pz, y + tall, 0.9, 0.9), px - 2, y, pz - 2, px + 2, y + tall, pz + 2, (p, h, q, up, in) -> WHITE);
 			}
-			trees.cherry(x + Math.cos(t[0]) * size * 0.3, y, z + Math.sin(t[0]) * size * 0.3, 0.7, t[0]);
+			trees.birch(x + Math.cos(t[0]) * size * 0.3, y, z + Math.sin(t[0]) * size * 0.3, 8.5, 2.2, "oak", "birch", "birch");
 		}
 	}
 

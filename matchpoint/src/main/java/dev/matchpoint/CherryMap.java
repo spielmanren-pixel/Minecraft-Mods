@@ -35,7 +35,8 @@ final class CherryMap extends Site {
 		double third = north * 5 * Sketch.smooth(d, edge + 8.5, edge + 10);
 		// One low knoll to the west, for the oldest tree.
 		double kx = -r * 0.56, kz = -r * 0.3, off = far(x - kx, z - kz), knoll = Math.min(2, Math.floor(3.2 * (1 - Sketch.smooth(off + s.noise(x, z, 6, 9), 3 * k, 10 * k))));
-		return Math.round(Math.max(first + second + third, knoll * calm(x, z)) * 2) / 2.0;
+		double soft = shore(x, z) > 2.5 && Math.abs(x) > 5 && far(x - gx, z - gz) > garden + 5 ? swell(x, z, 8, 0.42) : 0;
+		return Math.round(Math.max(Math.max(first + second + third, soft), knoll * calm(x, z)) * 2) / 2.0;
 	}
 
 	@Override
@@ -52,7 +53,9 @@ final class CherryMap extends Site {
 		stones();
 		gate(0, gate(), r < 30 ? 4 : 5);
 		blossom();
+		lanterns();
 		petals();
+		moss();
 	}
 
 	private void islet() {
@@ -261,5 +264,50 @@ final class CherryMap extends Site {
 			double x = Math.cos(t[0]) * r * t[1], z = Math.sin(t[0]) * r * t[1];
 			if (far(x, z) < r + 11.5) trees.fir(x, s.floor((int) Math.round(x), (int) Math.round(z)), z, t[2] * m, 3.4 * m, false, "spruce", "spruce", "dark_oak");
 		}
+	}
+
+	/** Stone lanterns next to the ways, one here and one there. */
+	private void lanterns() {
+		int put = 0, most = (int) Math.round(9 * k);
+		for (int i = 0; i < 400 && put < most; i++) {
+			double a = i * 2.39996, d = r * (0.3 + 0.66 * ((i * 7 % 31) / 31.0));
+			int x = (int) Math.round(Math.cos(a) * d), z = (int) Math.round(Math.sin(a) * d), y = s.floor(x, z);
+			if (s.toStart(x, z) < 5 || shore(x, z) < 1 || !s.free(x, z, 7 * m) || !s.empty(x, y, z) || !(on(x, z, "grass_block") || on(x, z, "moss_block"))) continue;
+			boolean way = false;
+			for (int[] side : SIDES) way |= on(x + side[0] * 2, z + side[1] * 2, "dirt_path");
+			if (!way) continue;
+			put++;
+			s.take(x, z, 7 * m);
+			s.set(x, y - 1, z, "stone_bricks");
+			s.set(x, y, z, "stone_brick_wall");
+			s.set(x, y + 1, z, "chiseled_stone_bricks");
+			s.set(x, y + 2, z, "shroomlight");
+			for (int[] side : SIDES) s.set(x + side[0], y + 2, z + side[1], "stone_brick_wall");
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) s.set(x + dx, y + 3, z + dz, dx == 0 && dz == 0 ? "polished_deepslate" : dx == 0 || dz == 0 ? "deepslate_tile_stairs[facing=" + facing(-dx, -dz) + "]" : "deepslate_tile_slab");
+			s.set(x, y + 4, z, "deepslate_tile_slab");
+		}
+	}
+
+	/** Round bushes, mossy stones and patches of flowers where there'd be nothing but lawn. */
+	private void moss() {
+		int[] n = {0};
+		fill(r - 1, (int) Math.round(17 * k * k), 3.3, 5.8, (x, y, z, room) -> {
+			switch (n[0]++ % 4) {
+				case 0 -> {
+					boulder(x, y, z, 1.7 * m, 1.8 * m, Rocks.GRAY, "moss_block");
+					bush(x + 2.4 * m, y, z - 1, 1.3 * m, 1.1, "azalea");
+					drift(x, z, 3.8 * m, 0.5, "fern", "short_grass", "fern");
+				}
+				case 1 -> {
+					bush(x, y, z, 1.9 * m, 1.6, "azalea", "flowering_azalea");
+					bush(x - 2 * m, y, z + 1.6 * m, 1.4 * m, 1.1, "azalea");
+					drift(x, z, 4 * m, 0.4, "pink_tulip", "short_grass", "short_grass");
+				}
+				case 2 -> drift(x, z, 4.6 * m, 0.6, "pink_petals[flower_amount=4]", "pink_petals[flower_amount=3]", "short_grass");
+				default -> {
+					drift(x, z, 4.4 * m, 0.5, "allium", "short_grass", "short_grass", "fern");
+				}
+			}
+		}, "grass_block", "moss_block");
 	}
 }

@@ -34,7 +34,7 @@ final class Painter {
 			+ "32381E dried_kelp_block 866B5C dripstone_block pointed_dripstone 2ACB57 emerald_block 5A2A30 enchanting_table F5EFE6 end_rod DBDE9E end_stone DAE0A2 "
 			+ "end_stone_bricks 2A3B3D ender_chest 52300F farmland F0A030 fire A3232E fire_coral fire_coral_block fire_coral_fan 6A7A3A firefly_bush 7C6A55 "
 			+ "flowering_azalea_leaves 6E6E6E furnace 382B26 gilded_blackstone CFE6EA glass glass_pane F6D03D gold_block 908769 gold_ore 956755 granite "
-			+ "polished_granite 79A548 grass_block 847F7F gravel 392A23 gray_terracotta 8A8A8A grindstone A1745B hanging_roots A68B0C hay_block FBB934 honey_block "
+			+ "polished_granite 79A548 grass_block 847F7F gravel 392A23 gray_terracotta 4C532A green_terracotta 8A8A8A grindstone A1745B hanging_roots A68B0C hay_block FBB934 honey_block "
 			+ "E5952B honeycomb_block D8C742 horn_coral horn_coral_block horn_coral_fan 91B7FD ice 888B87 iron_bars DCDCDC iron_block 4A4F60 iron_chain CACACA "
 			+ "iron_trapdoor E09A2A jack_o_lantern 3F8F16 jungle_leaves 554419 jungle_log jungle_wood A07350 jungle_planks 3A7A2A kelp kelp_plant seagrass 7C6036 "
 			+ "ladder E8B35A lantern 1E438C lapis_block E8741C lava C86A2A lava_cauldron AE8A52 lectern FF00FF barrier light 716C89 light_blue_terracotta 876A61 "
@@ -137,7 +137,7 @@ final class Painter {
 		WATER = rgb(tint[2]);
 		int[] lo = {9999, 9999, 9999}, hi = {-9999, -9999, -9999};
 		for (Map.Entry<Long, String> e : blocks.entrySet()) {
-			if (e.getValue().startsWith("barrier")) continue;
+			if (e.getValue().equals("barrier")) continue;
 			int[] p = {Sketch.x(e.getKey()), Sketch.y(e.getKey()), Sketch.z(e.getKey())};
 			for (int i = 0; i < 3; i++) {
 				lo[i] = Math.min(lo[i], p[i]);
@@ -153,8 +153,8 @@ final class Painter {
 		grid = new short[NX * NY * NZ];
 		Map<String, Short> ids = new HashMap<>();
 		blocks.forEach((at, spec) -> {
-			if (spec.startsWith("barrier")) return;
-			grid[idx(Sketch.x(at) - X0, Sketch.y(at) - Y0, Sketch.z(at) - Z0)] = ids.computeIfAbsent(spec, s -> {
+			if (spec.equals("barrier")) return;
+			grid[idx(Sketch.x(at) - X0, Sketch.y(at) - Y0, Sketch.z(at) - Z0)] = ids.computeIfAbsent(spec.startsWith("barrier") ? "water" : spec, s -> {
 				mats.add(make(s));
 				return (short) mats.size();
 			});
@@ -214,7 +214,7 @@ final class Painter {
 		for (String part : PARTS)
 			if (n.endsWith(part)) {
 				String b = n.substring(0, n.length() - part.length());
-				for (String t : new String[] {b, b + "s", b + "_planks", b + "_block"})
+				for (String t : new String[] {b + "_planks", b, b + "s", b + "_block"})
 					if (colors.containsKey(t)) return colors.get(t);
 			}
 		unknown.add(n);
@@ -597,14 +597,14 @@ final class Painter {
 		for (String suf : new String[] {"_stairs", "_slab", "_wall", "_fence_gate", "_fence", "_button", "_pressure_plate"})
 			if (n.endsWith(suf)) {
 				String q = n.substring(0, n.length() - suf.length());
-				for (String t : new String[] {q, q + "s", q + "_planks", q + "_block"})
+				for (String t : new String[] {q + "_planks", q, q + "s", q + "_block"})
 					if (colors.containsKey(t)) {
 						base = t;
 						break;
 					}
 			}
 		if (n.endsWith("_wall_banner") || n.endsWith("_banner")) base = "white_wool";
-		if (n.endsWith("_bed")) base = "red_wool";
+		if (n.endsWith("_bed")) base = n.substring(0, n.length() - 4) + "_wool";
 		if (n.endsWith("_sign")) base = "oak_planks";
 		if (n.endsWith("_shelf")) base = "oak_planks";
 		m.tex[0] = texture(base, c, 0);

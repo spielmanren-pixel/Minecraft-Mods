@@ -19,6 +19,7 @@ final class RoomMap extends Site {
 		s.bottom = -3;
 		floor();
 		walls();
+		beams();
 		blocks();
 		train();
 		bed();
@@ -26,6 +27,7 @@ final class RoomMap extends Site {
 		shelf();
 		bear(wall - 13 * q, wall - 13 * q);
 		ball(-wall + 10 * q, wall - 10.5 * q, 5.6 * q);
+		toys();
 		s.glow(10, 9, 12);
 	}
 
@@ -56,6 +58,9 @@ final class RoomMap extends Site {
 				p.set(u, h, 1, "white_terracotta");
 				if (h == 0 || h == 9) p.set(u, h, -1, h == 0 ? WHITE : "smooth_quartz_slab[type=top]");
 			}
+			// Two steps of molding where the ceiling would begin.
+			for (int u = -wall; u <= wall; u++) for (int v = 1; v <= 2; v++) p.set(u, TALL + v - 2, -v, WHITE);
+			for (int u = -wall; u <= wall; u++) p.set(u, TALL, -1, WHITE);
 			if (turn == 0) window(p);
 			if (turn == 2) {
 				door(p);
@@ -63,6 +68,19 @@ final class RoomMap extends Site {
 			}
 			if (turn == 3) drawing(p, (int) Math.round(-wall * 0.35), 14);
 		}
+	}
+
+	/** What's left of the ceiling: beams from wall to wall, and the lamp that hangs in the middle. */
+	private void beams() {
+		int off = (int) Math.round(wall * 0.56);
+		for (int at : new int[] {-off, 0, off}) for (int i = -wall; i <= wall; i++) for (int w = 0; w < 2; w++) for (int y = 0; y < 2; y++) {
+			s.set(at + w, TALL + 1 + y, i, WHITE);
+			s.set(i, TALL + 1 + y, at + w, WHITE);
+		}
+		double size = 3.6 * q, y = TALL - 5;
+		s.column(0, (int) y, TALL, 0, "black_concrete");
+		sculpt.make(Forms.turned(0, 0, y - size, y + 1, h -> size * Math.sqrt(Math.max(0, 1 - Math.pow((h - y + size) / (size + 1), 2))) + 0.6), -size - 2, y - size, -size - 2, size + 2, y + 1, size + 2, (px, py, pz, up, in) -> in < 1.2 ? TEAL : null, true, false);
+		sculpt.make(Forms.ball(0, y - size + 0.4, 0, 2.1 * q), -4 * q, y - size - 3 * q, -4 * q, 4 * q, y, 4 * q, (px, py, pz, up, in) -> "ochre_froglight", true, false);
 	}
 
 	/** Wallpaper with a sky on it: a few big clouds, flat below and round above. */
@@ -288,8 +306,61 @@ final class RoomMap extends Site {
 		p.big(q, u + 11, 0, 1, u + 11, 1, 3, YELLOW);
 	}
 
-	private static void wheels(Mason.Plot p, int q, int u) {
-		for (int v : new int[] {-1, 5}) for (int a = -1; a <= 1; a++) for (int h = 0; h < 3; h++) p.big(q, u + a, h, v, u + a, h, v, a == 0 && h == 1 ? YELLOW : "black_concrete");
+	/** Two of them, on both sides of the train, with a yellow hub. */
+	private void wheels(Mason.Plot p, int q, int u) {
+		double cu = (u + 0.5) * q - 0.5, ch = 1.5 * q - 0.2;
+		for (int v : new int[] {-1, 5}) {
+			double cv = (v + 0.5) * q - 0.5;
+			mason.make(p, (a, h, c) -> Math.max(Forms.len(a - cu, h - ch) - 1.95 * q, Math.abs(c - cv) - q * 0.5), cu - 2 * q - 1, 0, cv - q, cu + 2 * q + 1, ch + 2 * q + 1, cv + q, (a, h, c, up, in) -> Forms.len(a - cu, h - ch) < 0.75 * q ? YELLOW : "polished_blackstone", true);
+		}
+	}
+
+	/** What nobody put away: crayons, marbles, dice, and a row of dominoes that's about to fall. */
+	private void toys() {
+		int[] n = {0};
+		String[] wax = {"red_concrete", "lime_concrete", "orange_concrete", "light_blue_concrete", "magenta_concrete"}, glass = {"light_blue_stained_glass", "lime_stained_glass", "orange_stained_glass"};
+		fill(wall - 1, (int) Math.round(11 * k * k), 4.4, 7.5 * m, (x, y, z, room) -> {
+			int kind = n[0]++;
+			switch (kind % 4) {
+				case 0 -> {
+					// A crayon with its paper still on.
+					boolean along = Tones.grain(x, 9, z) > 0.5;
+					double c = along ? 1 : 0, q = along ? 0 : 1, half = Math.min(6.5, room + 1);
+					for (double t = -half; t < half + 3; t += 1) if (s.toStart((int) (x + c * t), (int) (z + q * t)) < 4.2) return;
+					String color = wax[kind / 4 % wax.length];
+					sculpt.make((px, py, pz) -> {
+						double u = (px - x) * c + (pz - z) * q, v = (px - x) * q + (pz - z) * c, w = u > half ? Math.max(0.6, 2.2 - (u - half) * 0.62) : 2.3;
+						return Math.max(Forms.len(v, py - 2) - w, Math.max(-half - u, u - half - 3.4));
+					}, x - half - 4, 0, z - half - 4, x + half + 4, 5, z + half + 4, (px, py, pz, up, in) -> {
+						double u = (px - x) * c + (pz - z) * q;
+						return u > half - 0.5 || u < -half + 0.6 ? color : Math.abs(Math.abs(u) - half + 2) < 0.6 ? "black_concrete" : "white_concrete";
+					}, true, false);
+				}
+				case 1 -> {
+					for (int i = 0; i < 3; i++) {
+						double a = i * 2.2 + x, d = i == 0 ? 0 : 3.2, w = 1.7 - i * 0.25, mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d;
+						String color = glass[i];
+						if (s.toStart((int) mx, (int) mz) > 3) sculpt.make(Forms.ball(mx, w - 0.5, mz, w), mx - 3, 0, mz - 3, mx + 3, 4, mz + 3, (px, py, pz, up, in) -> in > 0.9 ? "white_concrete" : color, true, false);
+					}
+				}
+				case 2 -> {
+					// Six eyes on top, and fewer on its sides.
+					for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) for (int h = 0; h < 5; h++) {
+						boolean dot = h == 4 && Math.abs(a) == 1 && b != 1 && b != -1 || Math.abs(a) == 2 && (h == 2 && b == 0 || h == 1 && b == a / 2 || h == 3 && b == -a / 2) || Math.abs(b) == 2 && (h == 1 && a == 1 || h == 3 && a == -1);
+						if (Math.abs(a) == 2 && Math.abs(b) == 2 && (h == 0 || h == 4)) continue;
+						s.set(x + a, h, z + b, dot ? "black_concrete" : "smooth_quartz");
+					}
+				}
+				default -> {
+					boolean along = Tones.grain(x, 6, z) > 0.5;
+					for (int i = -2; i <= 2; i++) for (int w = -1; w <= 1; w++) for (int h = 0; h < 6; h++) {
+						int px = x + (along ? i * 3 : w), pz = z + (along ? w : i * 3);
+						if (s.toStart(px, pz) < 3 || !s.empty(px, h, pz)) continue;
+						s.set(px, h, pz, h == 1 && (i + w) % 2 == 0 || h == 4 && (w == 0 || i % 2 == 0) ? "white_concrete" : "black_concrete");
+					}
+				}
+			}
+		}, "oak_planks", "spruce_planks");
 	}
 
 	/** A bed with room below it, and a blanket that hangs down to the floor. */

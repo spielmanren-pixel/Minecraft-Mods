@@ -53,6 +53,8 @@ final class Ships {
 	private final Sculpt sculpt;
 	final Berth b;
 	final Look look;
+	/** The part of it that's still there, for a ship that broke in two. */
+	double from = -99, to = 99;
 	/** Half of its length and its width, its decks above the water, and its keel below it. */
 	final double half, beam, deck, keel, aft, fore, size;
 
@@ -82,11 +84,22 @@ final class Ships {
 		}
 		sculpt.make((x, y, z) -> {
 			double[] p = b.in(x, y, z);
-			return f.at(p[0], p[1], p[2]);
+			return Math.max(f.at(p[0], p[1], p[2]), broken(p[0], p[1], p[2]));
 		}, low[0] - 1, low[1] - 1, low[2] - 1, high[0] + 1, high[1] + 1, high[2] + 1, (x, y, z, up, in) -> {
 			double[] p = b.in(x, y, z);
 			return skin.at(p[0], p[1], p[2], up, in);
 		}, over, fine);
+	}
+
+	/** Where it broke it's as ragged as torn paper. Less than nothing on the part that's left. */
+	private double broken(double u, double h, double v) {
+		if (from < -90 && to > 90) return -9;
+		double teeth = (Math.abs(Math.IEEEremainder(h * 1.7 + v * 0.6, 4)) - 1) * 0.9 + s.noise(h * 2, v * 2, 3, 52) * 1.2;
+		return Math.max(from + teeth - u, u - to - teeth) * 0.8;
+	}
+
+	private boolean gone(double u) {
+		return u < from + 1 || u > to - 1;
 	}
 
 	void cut(Forms.Form f, double u, double h, double v, double wide) {
@@ -153,6 +166,7 @@ final class Ships {
 			return a < -4 ? look.low : look.hull;
 		}, true, true);
 		if (look.guns) for (int sgn : new int[] {-1, 1}) for (double u = backEnd() + 1; u < half * 0.62; u += 4.4) {
+			if (gone(u)) continue;
 			double at = deck - 2, wide = 0;
 			while (skin(u, at, wide) < -0.3) wide += 0.1;
 			double[] p = b.out(u, at, sgn * wide);
@@ -177,6 +191,7 @@ final class Ships {
 
 	/** Windows in the back, a lantern above them, and the wheel. */
 	private void stern() {
+		if (gone(-half + 2)) return;
 		double at = -half - 0.4;
 		for (int row = 0; row < 2; row++) for (int i = -2; i <= 2; i++) {
 			double v = i * beam * 0.34, h = row == 0 ? deck + 2 : deck - 2;
@@ -199,22 +214,15 @@ final class Ships {
 	}
 
 	private void rig() {
-		double[][] masts = look.masts == 3 ? new double[][] {{0.12, 1}, {0.68, 0.84}, {-0.62, 0.8}} : look.masts == 2 ? new double[][] {{0.3, 1}, {-0.5, 0.75}} : new double[][] {{0.12, 1}};
+		double[][] masts = look.wreck ? new double[][] {{-0.04, 1}, {0.68, 0.84}, {-0.62, 0.8}} : look.masts == 3 ? new double[][] {{0.12, 1}, {0.68, 0.84}, {-0.62, 0.8}} : look.masts == 2 ? new double[][] {{0.3, 1}, {-0.5, 0.75}} : new double[][] {{0.12, 1}};
 		for (int i = 0; i < masts.length; i++) {
-			double u = masts[i][0] * half, tall = masts[i][1], from = deckAt(u), top = deck + 27 * size * tall;
-			mast(u, from, top, tall, i);
+			double u = masts[i][0] * half, tall = masts[i][1], foot = deckAt(u), top = deck + 27 * size * tall;
+			if (!gone(u)) mast(u, foot, top, tall, i);
 		}
 		// Out over the bow.
+		if (gone(half - 4)) return;
 		double tip = half + 9 * size, high = fore + 5.5 * size;
 		line(half - 3, fore, 0, 0.62, tip, high, 0, 0.45, look.mast);
-		if (look.sails > 0.6 && !look.wreck) for (int i = 0; i < 2; i++) {
-			// Two sails with three corners, as flat as a board.
-			double u0 = half * 0.72 + 1.4 + i * 4.6 * size, u1 = half + (3.4 + i * 4.6) * size, h0 = fore + (2.4 + i * 1.6) * size + 0.5, h1 = deck + (16.5 + i) * size;
-			make((u, h, v) -> {
-				double t = (h - h0) / (h1 - h0), c = Forms.mix(u1, u0 + 0.6, t), a = u0 + (c - u0) * 0.12 * Math.sin(Math.PI * Sketch.clamp(t, 0, 1));
-				return Math.max(Math.abs(v) - 0.5, Math.max(Math.max(h0 + (u - u0) * 0.12 - h, h - h1), Math.max(a - u, u - c) * 0.85));
-			}, u0 - 1, h0 - 1, -2, u1 + 1, h1 + 1, 3, (u, h, v, up, in) -> look.sail, false, false);
-		}
 	}
 
 	private void mast(double u, double from, double top, double tall, int which) {
@@ -223,14 +231,14 @@ final class Ships {
 		line(u, from - 1, 0, thick, u, end, 0, 0.45, look.mast);
 		double wide = beam * 1.45 * tall, low = from + (which == 2 ? 3.4 : 5) * size + 1.5, room = top - low;
 		// A few yards with a sail between each two of them.
-		int rows = which == 2 || size < 0.65 ? 2 : 3;
-		double[] at = rows == 3 ? new double[] {0, 0.43, 0.75, 0.96} : new double[] {0, 0.55, 0.94};
+		int rows = size < 0.57 ? 1 : which == 2 || size < 0.65 ? 2 : 3;
+		double[] at = rows == 1 ? new double[] {0, 0.86} : rows == 3 ? new double[] {0, 0.43, 0.75, 0.96} : new double[] {0, 0.55, 0.94};
 		for (int i = 0; i < rows; i++) {
-			double h1 = low + room * at[i + 1], h0 = low + room * at[i] + (i == 0 ? 0 : 0.9), w = wide * (1 - i * 0.24);
+			double h1 = low + room * at[i + 1], h0 = low + room * at[i] + (i == 0 ? 0 : 0.6), w = wide * (1 - i * 0.24);
 			if (h1 > end - 0.5) break;
 			line(u + 0.9, h1, -w - 0.8, 0.45, u + 0.9, h1, w + 0.8, 0.45, look.mast);
-			if (look.sails * rows > rows - i - 0.5 && look.sails > 0) sail(u + 0.9, h0, h1 - 0.6, w * 1.04, w * 0.88, (1.5 + w * 0.1) * Math.pow(size, 0.6), i);
-			else if (look.sails >= 0.3) for (double v = -w + 0.6; v <= w - 0.6; v += 0.5) {
+			if (look.sails * rows > rows - i - 0.5 && look.sails > 0 && (!look.wreck || i < 2 && which == 0 || i == 0 && which == 1)) sail(u + 0.9, h0, h1 - 0.6, w * 1.04, w * 0.88, (1.5 + w * 0.1) * Math.pow(size, 0.6), i);
+			else if (look.sails >= 0.3 && !look.wreck) for (double v = -w + 0.6; v <= w - 0.6; v += 0.5) {
 				// Rolled up below the yard.
 				double[] p = b.out(u + 0.9, h1 - 0.9 - 0.25 * Math.abs(Math.sin(v * 1.2)), v);
 				s.add((int) Math.round(p[0]), (int) Math.round(p[1]), (int) Math.round(p[2]), look.sail);
@@ -250,18 +258,17 @@ final class Ships {
 		}
 	}
 
-	/** Full of wind: every row of it is straight, and only its height decides how far it bellies out. */
+	/** Full of wind: one sheet that stands out in its middle, from its yard down to its foot. */
 	private void sail(double at, double h0, double h1, double low, double high, double belly, int row) {
-		boolean torn = look.wreck && row > 0;
-		java.util.function.DoubleUnaryOperator bend = t -> belly * Math.sin(Math.PI * (0.1 + 0.85 * (1 - Sketch.clamp(t, 0, 1))));
+		boolean torn = look.wreck;
+		double tall = h1 - h0, most = torn ? 0 : belly > 1.9 && low > 5 ? 2 : 1;
 		make((u, h, v) -> {
-			double t = (h - h0) / (h1 - h0), w = Forms.mix(low, high, Sketch.clamp(t, 0, 1)), k = Math.min(1, Math.abs(v) / w);
-			double slope = (bend.applyAsDouble(t + 0.05) - bend.applyAsDouble(t - 0.05)) / (0.1 * (h1 - h0)), full = bend.applyAsDouble(t) * (1 - 0.45 * Math.pow(k, 6));
-			// Its foot is cut in an arch, and one that tore hangs from one end of its yard.
-			double foot = h0 + (row == 0 ? (1 - k * k) * 1.7 : 0.2);
-			if (torn) foot = Math.max(foot, h0 + (h1 - h0) * Sketch.clamp(0.42 + v / w * 0.75, 0, 0.9));
-			return Math.max(Math.abs(u - at - full) / Forms.len(1, slope) - 0.56, Math.max(Math.abs(v) - w, Math.max(foot - h, h - h1)));
-		}, at - 1, h0 - 1, -low - 1, at + belly + 2, h1 + 1, low + 1, (u, h, v, up, in) -> look.sail, false, false);
+			double t = (h - h0) / tall, w = Forms.mix(low, high, Sketch.clamp(t, 0, 1)), k = Math.min(1, Math.abs(v) / w), out = most * (1 - k * k * k) * 1.05;
+			// Its foot is cut in an arch, and one that tore has lost a corner.
+			double foot = h0 + (row == 0 ? (1 - k * k) * 0.9 : 0.2);
+			if (torn) foot = Math.max(foot, h0 + tall * Sketch.clamp((v / w + 0.25) * 0.72, 0, 0.8));
+			return Math.max(Math.abs(u - at - out) - 0.6, Math.max(Math.abs(v) - w, Math.max(foot - h, h - h1)));
+		}, at - 1, h0 - 1, -low - 1, at + most + 2, h1 + 1, low + 1, (u, h, v, up, in) -> look.sail, false, false);
 	}
 
 	/** A spar from one spot to another. */

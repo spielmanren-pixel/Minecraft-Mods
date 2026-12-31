@@ -2,7 +2,7 @@ package dev.matchpoint;
 
 /** An old house on a hill where the lights are still on, and nobody has lived there for a long time. */
 final class ManorMap extends Site {
-	private static final String WALL = "pale_oak_planks", TRIM = "dark_oak_planks", BEAM = "stripped_dark_oak_wood", TILE = "deepslate_tiles", STONE = "stone_bricks", GLASS = "orange_stained_glass";
+	private static final String WALL = "pale_oak_planks", TRIM = "dark_oak_planks", BEAM = "stripped_pale_oak_wood", TILE = "deepslate_tiles", STONE = "stone_bricks", GLASS = "orange_stained_glass";
 	private static final int UP = 5;
 	/** Half of the house, half of its hall, and the floor it stands on. */
 	private final int hx, hz, hall, base;
@@ -32,7 +32,10 @@ final class ManorMap extends Site {
 	}
 
 	private double hill(double x, double z) {
-		return terrace(x, z) <= 0 ? base - 1 : Math.round((1.4 + s.noise(x, z, 12, 132) * 1.4) * Sketch.smooth(far(x, z), r + 2.5, r + 7));
+		if (terrace(x, z) <= 0) return base - 1;
+		// Uneven ground, except in front of the door.
+		double soft = far(x, z) < r + 1 && terrace(x, z) > 2.5 && (Math.abs(x) > 6 || z < 0) && far(x + r * 0.62, z - r * 0.34) > 11 * m ? swell(x, z, 8, 0.6) : 0;
+		return Math.max(soft, Math.round((1.4 + s.noise(x, z, 12, 132) * 1.4) * Sketch.smooth(far(x, z), r + 2.5, r + 7)));
 	}
 
 	@Override
@@ -40,10 +43,12 @@ final class ManorMap extends Site {
 		s.bottom = -4;
 		land(r + 13, this::hill, (x, y, z) -> "grass_block", (x, y, z) -> "dirt");
 		coast(r + 7, r + 13, "stone");
+		hem(r + 12, "grass_block", "mossy_cobblestone");
 		shade(r + 13, (x, z) -> (far(x, z) - r - 2) * 0.4, "grass_block", "podzol");
 		double door = hz + (r < 30 ? 6 : 8);
 		path(r + 3, way(1.4, new double[] {-hx - 6, -1}, new double[] {-r * 0.6, 0}, new double[] {-r * 0.68, r * 0.2}), "gravel", "coarse_dirt", STONE);
 		avenue(door);
+		if (r >= 34) fountain((int) Math.round((door + s.startRadius) / 2));
 		wall();
 		house();
 		roof();
@@ -58,6 +63,7 @@ final class ManorMap extends Site {
 		graves();
 		fence();
 		trees();
+		wild();
 	}
 
 	/** Straight from the gate to the door, with lamps on both sides. */
@@ -75,6 +81,26 @@ final class ManorMap extends Site {
 			s.set(sgn * 5, y + 2, z, "stone_brick_wall");
 			s.set(sgn * 5, y + 3, z, "soul_lantern");
 		}
+	}
+
+	/** The way goes around it on both sides. There hasn't been water in it for a long time. */
+	private void fountain(int z) {
+		if (s.toStart(0, z) < 8) return;
+		s.around(0, z, -1, 6.6, (x, pz, d) -> {
+			int y = s.floor(x, pz);
+			if (d > 3.6) s.set(x, y - 1, pz, d > 5.8 ? STONE : s.noise(x, pz, 3, 140) > 0.35 ? "andesite" : "cobblestone");
+			else if (d > 2.6) s.set(x, y, pz, "polished_andesite");
+			else s.set(x, y - 1, pz, "podzol");
+			for (int h = d > 2.6 && d <= 3.6 ? 1 : 0; h < 5; h++) s.clear(x, y + h, pz);
+			s.take(x, pz, 1);
+		});
+		int y = s.floor(0, z);
+		s.set(0, y, z, "chiseled_stone_bricks");
+		s.column(0, y + 1, y + 2, z, "stone_brick_wall");
+		sculpt.make(Forms.turned(0, z, y + 2.6, y + 4.2, h -> 0.9 + (h - y - 2.6) * 0.9), -3, y + 2, z - 3, 3, y + 4, z + 3, (px, py, pz, up, in) -> px > 1 && pz > z ? null : "polished_andesite");
+		s.set(0, y + 4, z, "chiseled_stone_bricks");
+		s.set(0, y + 5, z, "stone_brick_wall");
+		for (int[] at : new int[][] {{1, 1}, {-2, 0}, {0, -2}}) s.add(at[0], y, z + at[1], "dead_bush");
 	}
 
 	/** A wall holds the terrace, with a rail on it that has seen better days, and stairs on every side. */
@@ -510,5 +536,53 @@ final class ManorMap extends Site {
 			if (i % 9 == 4) trees.dead(x, y, z, 1.3 * m, "dark_oak");
 			else trees.fir(x, y, z, any(12, 19) * m, any(3.2, 4.3) * m, false, "dark_oak", "spruce", "spruce");
 		}
+	}
+
+	/** What came back after the gardener left: thorns, dead leaves, and the things that nobody picked up. */
+	private void wild() {
+		shade(r + 2, (x, z) -> s.noise(x, z, 11, 145) - 0.72, "grass_block", "podzol");
+		// The hedge along the way to the door, with holes in it.
+		int door = hz + (r < 30 ? 8 : 10);
+		for (int z = door; z < r - 2; z++) for (int sgn : new int[] {-1, 1}) for (int w = 0; w < 2; w++) {
+			int x = sgn * (6 + w);
+			if (s.toStart(x, z) < 4 || s.noise(sgn * 30, z, 3.5, 147) > 0.3 || s.floor(x, z) != 0 || !s.empty(x, 0, z)) continue;
+			s.set(x, 0, z, Trees.leaves("dark_oak"));
+			if (s.noise(sgn * 30, z, 3.5, 147) < 0) s.set(x, 1, z, Trees.leaves("dark_oak"));
+		}
+		int[] n = {0};
+		fill(r - 1, (int) Math.round(18 * k * k), 3.2, 5.6, (x, y, z, room) -> {
+			switch (n[0]++ % 6) {
+				case 0, 3 -> {
+					// Thorns: a tangle of branches with few leaves.
+					bush(x, y, z, 1.7 * m, 1.6, "dark_oak", "spruce");
+					for (int i = 0; i < 5; i++) {
+						double a = i * 1.3 + x, d = 1.2 + i % 3 * 0.7;
+						int px = (int) Math.round(x + Math.cos(a) * d), pz = (int) Math.round(z + Math.sin(a) * d);
+						for (int h = 0; h < 2 + i % 2; h++) s.add(px, s.floor(px, pz) + h, pz, "dark_oak_fence");
+					}
+					drift(x, z, 4 * m, 0.4, "dead_bush", "short_dry_grass", "short_grass");
+				}
+				case 1 -> {
+					// A mound that leans, with a stone that leans even more.
+					for (int dx = -1; dx <= 1; dx++) for (int dz = -2; dz <= 1; dz++) if (Math.abs(dx) + Math.abs(dz) < 3) s.set(x + dx, y - 1, z + dz, "coarse_dirt");
+					s.set(x, y, z - 2, "mossy_stone_bricks");
+					s.set(x, y + 1, z - 2, "mossy_stone_brick_stairs[facing=" + (x % 2 == 0 ? "east" : "west") + "]");
+					s.set(x, y, z, "podzol");
+					s.set(x, y, z + 1, "coarse_dirt");
+					drift(x, z, 3.4 * m, 0.45, "short_dry_grass", "dead_bush", "wither_rose");
+				}
+				case 2 -> {
+					boulder(x, y, z, 1.5 * m, 1.8 * m, Rocks.GRAY, "moss_block");
+					drift(x, z, 3.6 * m, 0.5, "short_dry_grass", "fern", "short_grass");
+				}
+				case 4 -> {
+					// A trunk that fell a long time ago.
+					double a = any(0, 6), c = Math.cos(a), q = Math.sin(a);
+					trees.wood(new double[][] {{x - c * 3.2, y + 0.1, z - q * 3.2, 0.85}, {x + c * 3.2, y + 0.1, z + q * 3.2, 0.65}}, "dark_oak_wood");
+					drift(x, z, 4 * m, 0.4, "brown_mushroom", "red_mushroom", "short_grass", "fern");
+				}
+				default -> drift(x, z, 4.6 * m, 0.5, "short_dry_grass", "short_grass", "dead_bush", "short_grass");
+			}
+		}, "grass_block", "podzol");
 	}
 }

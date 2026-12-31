@@ -15,6 +15,9 @@ final class Houses {
 		boolean balcony;
 		/** Beams that show between the floors and along the walls. */
 		boolean frame = true;
+		/** Walls of whole logs that cross at the corners, from this floor on up. Null where nobody builds like that. */
+		String logs;
+		int from;
 	}
 
 	/** How high one floor is, with what separates it from the next. */
@@ -61,7 +64,11 @@ final class Houses {
 				// A post halfway between two windows.
 				boolean post = corner || st.frame && f > 0 && !win && !window(along - 1, len) && !window(along + 1, len);
 				for (int y = 0; y < FLOOR - 1; y++) p.set(u, h + y, v, post ? st.frame || f == 0 ? st.post : st.wall : f == 0 && y == 0 ? st.base : win && y > 0 ? st.glass : st.wall);
-				p.set(u, h + FLOOR - 1, v, st.frame || f == floors - 1 && st.roof == null ? beam(st, end) : st.wall);
+				if (st.logs != null && f >= st.from) {
+					for (int y = 0; y < FLOOR; y++) if (corner || !win || y == 0 || y == FLOOR - 1) p.set(u, h + y, v, st.logs + "[axis=" + (corner ? y % 2 == 0 ? "x" : "z" : end ? "x" : "z") + "]");
+					// Where two walls meet, the ends of the logs stick out.
+					if (corner) for (int y = 0; y < FLOOR; y++) p.add(y % 2 == 0 ? u + Integer.signum(u) : u, h + y, y % 2 == 0 ? v : v == v0 ? v - 1 : v + 1, st.logs + "[axis=" + (y % 2 == 0 ? "x" : "z") + "]");
+				} else p.set(u, h + FLOOR - 1, v, st.frame || f == floors - 1 && st.roof == null ? beam(st, end) : st.wall);
 				if (win && st.shutter != null) shutters(p, u, v, h, end, v == v0, len, along, st);
 			}
 			if (st.jut > 0 && f > 0) for (int u = -half; u <= half; u++) if (Math.abs(u) == half || f == 1 && Math.abs(u) == 2) p.add(u, h - 2, v0, st.step + "_stairs[facing=north,half=top]");

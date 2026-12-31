@@ -2,7 +2,7 @@ package dev.matchpoint;
 
 /** A village in the snow on the evening before the holidays: a round rink, the big tree, and a train that just came in. */
 final class WinterMap extends Site {
-	private static final Tones ROOF = new Tones(0.5, "dark_oak_planks", "white_wool", "white_wool", "white_wool", "white_wool", "white_wool");
+	private static final Tones ROOF = Tones.of("deepslate_tiles");
 	private final Houses houses;
 	private final Mason mason;
 	private final double rink;
@@ -33,8 +33,77 @@ final class WinterMap extends Site {
 		tree();
 		if (r >= 30) station();
 		village();
+		roofs();
 		lamps();
 		wood();
+		snow();
+	}
+
+	/** Snow on every roof, thinner where it's steep. */
+	private void roofs() {
+		java.util.Map<Long, Integer> tops = new java.util.HashMap<>();
+		s.disc(r + 10, (x, z, d) -> {
+			for (int y = 26; y > 3; y--) {
+				String at = s.get(x, y, z);
+				if (at == null || at.equals("light") || at.startsWith("light[")) continue;
+				// A few bare places, where the chimney keeps it warm or it slid off.
+				if (at.startsWith("deepslate_tile") && s.noise(x, z, 3.6, 170) < 0.52) tops.put(key(x, z), y);
+				break;
+			}
+		});
+		tops.forEach((at, y) -> {
+			int x = (int) (at >> 32), z = at.intValue();
+			s.set(x, y + 1, z, "snow_block");
+		});
+		// Half of the way up to the next step, so it lies there like a blanket.
+		tops.forEach((at, y) -> {
+			int x = (int) (at >> 32), z = at.intValue(), up = 0;
+			for (int[] side : SIDES) up = Math.max(up, tops.getOrDefault(key(x + side[0], z + side[1]), y) - y);
+			s.add(x, y + 2, z, "snow[layers=" + (up > 0 ? 4 + Math.floorMod(x * 3 + z * 5, 2) : 1 + Math.floorMod(x + z * 3, 3)) + "]");
+		});
+	}
+
+	private static long key(int x, int z) {
+		return (long) x << 32 | z & 0xffffffffL;
+	}
+
+	/** Heaps from the shovel, a fort for a fight with snowballs, and what people left outside. */
+	private void snow() {
+		int[] n = {0};
+		fill(r - 1, (int) Math.round(13 * k * k), 3.4, 5.8, (x, y, z, room) -> {
+			switch (n[0]++ % 5) {
+				case 0 -> {
+					heap(x, z, 3.2 * m, 2.2);
+					heap(x + 3 * m, z + 1, 2.2 * m, 1.2);
+				}
+				case 1, 3 -> heap(x, z, 2.6 * m, 1.7);
+				case 2 -> {
+					// Wood for the winter, under a little roof of snow.
+					boolean along = Tones.grain(x, 4, z) > 0.5;
+					for (int i = -1; i <= 1; i++) for (int h = 0; h < 2; h++) s.set(x + (along ? i : 0), y + h, z + (along ? 0 : i), "spruce_log[axis=" + (along ? "z" : "x") + "]");
+					for (int i = -1; i <= 1; i++) s.set(x + (along ? i : 0), y + 2, z + (along ? 0 : i), "snow[layers=" + (3 + i) + "]");
+				}
+				default -> {
+					// A sled.
+					for (int i = 0; i < 3; i++) s.set(x + i, y, z, "spruce_slab");
+					s.set(x - 1, y, z, "spruce_stairs[facing=west]");
+					s.set(x + 1, y + 1, z, n[0] % 2 == 0 ? "red_carpet" : "green_carpet");
+					heap(x + 1, z + 3, 1.8 * m, 1.1);
+				}
+			}
+		}, "snow_block");
+	}
+
+	/** Snow in a soft heap, as smooth as it gets. */
+	private void heap(double cx, double cz, double wide, double high) {
+		s.around((int) Math.round(cx), (int) Math.round(cz), -1, wide + 1, (x, z, d) -> {
+			double up = high * (1 - Sketch.smooth(far(x - cx, z - cz) + s.noise(x, z, 3, 125) * 0.6, wide * 0.15, wide));
+			int y = s.floor(x, z);
+			if (up < 0.1 || !s.solid(x, y - 1, z) || s.solid(x, y, z) || s.toStart(x, z) < 3) return;
+			int full = (int) up, layers = (int) Math.round((up - full) * 8);
+			for (int h = 0; h < full; h++) s.set(x, y + h, z, "snow_block");
+			if (layers > 0 && layers < 8) s.set(x, y + full, z, "snow[layers=" + layers + "]");
+		});
 	}
 
 	/** Somebody swept these. */
@@ -155,7 +224,7 @@ final class WinterMap extends Site {
 	/** It stands with its nose to the west. */
 	private void engine(int x) {
 		double z = rails, y = -0.5;
-		String black = "polished_blackstone", red = "red_concrete";
+		String black = "polished_blackstone", red = "mangrove_planks";
 		sculpt.make(Forms.box(x, y + 1.6, z, 5, 0.5, 1.6, 0), x - 6, 0, z - 3, x + 6, 2, z + 3, (a, b, c, up, in) -> black, true, false);
 		// The boiler, with brass around it.
 		sculpt.make((a, b, c) -> Math.max(Forms.len(b - y - 3.7, c - z) - 1.75, Math.max(x - 5.4 - a, a - x - 2)), x - 6, 1, z - 3, x + 3, 6, z + 3, (a, b, c, up, in) -> a == x - 3 || a == x + 1 ? "gold_block" : black, true, false);
@@ -171,42 +240,55 @@ final class WinterMap extends Site {
 		for (int c = (int) z - 1; c <= z + 1; c++) s.set(x - 6, 0, c, red);
 	}
 
-	/** Red below and white above. Its doors are open on both sides. */
+	/** Red with a light band under a dark roof, on wheels with red spokes. Its doors are open on both sides. */
 	private void wagon(int x, int len) {
 		int z = rails;
 		for (int a = x; a < x + len; a++) for (int c = z - 2; c <= z + 2; c++) {
 			boolean ea = a == x || a == x + len - 1, ec = Math.abs(c - z) == 2;
+			int door = x + len / 2;
 			s.set(a, 0, c, "polished_blackstone");
-			boolean door = ec && a == x + len / 2 || ea && c == z;
+			boolean open = ec && a == door || ea && c == z, frame = ec && Math.abs(a - door) == 1;
 			for (int b = 1; b < 5; b++) {
-				if (!ea && !ec || door && b < 3) s.clear(a, b, c);
-				else s.set(a, b, c, b == 1 ? "red_concrete" : ea && ec || (a - x) % 2 == 0 || ea ? "white_terracotta" : b < 4 ? "orange_stained_glass" : "white_terracotta");
+				if (!ea && !ec || open && b < 3) s.clear(a, b, c);
+				else s.set(a, b, c, frame || open || b == 4 || ec && ea ? "stripped_dark_oak_wood" : b == 1 || ea || (a - x) % 3 == 0 ? "mangrove_planks" : "orange_stained_glass");
 			}
-			s.set(a, 5, c, ec ? "polished_blackstone_slab" : "polished_blackstone");
-			if (!ec) s.set(a, 6, c, "snow[layers=" + (c == z ? 6 : 3) + "]");
+			s.set(a, 5, c, "polished_blackstone");
+			if (!ec) s.set(a, 6, c, ea ? "polished_blackstone_slab" : "snow_block");
+			if (c == z && !ea) s.set(a, 7, c, "snow[layers=3]");
 			s.floor(a, c, 1);
 		}
+		// The roof sticks out on both sides, with snow on its edge.
+		for (int a = x - 1; a <= x + len; a++) for (int c = z - 3; c <= z + 3; c++) if (s.empty(a, 5, c)) s.set(a, 5, c, "polished_blackstone_slab");
+		for (int a : new int[] {x + 2, x + len - 3}) for (int sgn : new int[] {-1, 1}) {
+			if (s.solid(a, 0, z + sgn * 3)) continue;
+			double wx = a;
+			sculpt.make((px, py, pz) -> Math.max(Forms.len(px - wx, py - 0.4) - 1.35, Math.abs(pz - z - sgn * 3) - 0.5), a - 2, 0, z - 4, a + 2, 2, z + 4, (px, py, pz, up, in) -> px == wx && py == 0 ? "gold_block" : "polished_blackstone", false, true);
+		}
+		// Between two wagons.
+		s.set(x - 1, 0, z, "polished_blackstone_slab");
 		s.light(x + 2, 3, z, 11);
 		s.light(x + len - 3, 3, z, 11);
 	}
 
-	/** Three ways to build: plaster between beams, a low cabin of logs, and a narrow one with a shop below. */
+	/** Three ways to build: logs over white plaster with a balcony, a low cabin, and a tall one on a foot of stone. */
 	private Houses.Style style(int kind) {
 		Houses.Style st = new Houses.Style();
 		st.base = "cobblestone";
-		st.wall = kind == 1 ? "spruce_planks" : kind == 2 ? "smooth_sandstone" : "calcite";
-		st.post = kind == 1 ? "stripped_spruce_wood" : "dark_oak_wood";
-		st.beam = kind == 1 ? "stripped_spruce_log" : "dark_oak_log";
+		st.wall = kind == 0 ? "calcite" : kind == 1 ? "spruce_planks" : "cobblestone";
+		st.post = kind == 0 ? "calcite" : "cobblestone";
+		st.beam = "dark_oak_planks";
+		st.logs = kind == 2 ? "stripped_spruce_log" : "spruce_log";
+		st.from = kind == 1 ? 0 : 1;
+		st.frame = false;
 		st.trim = "dark_oak_planks";
 		st.floor = "spruce_planks";
 		st.roof = ROOF;
 		st.bend = Mason.STRAIGHT;
-		st.pitch = kind == 1 ? 0.75 : kind == 2 ? 1.5 : 1.15;
-		st.out = kind == 1 ? 2 : 1;
-		st.jut = kind == 2 ? 1 : 0;
-		st.shutter = kind == 0 ? "spruce" : null;
+		st.pitch = kind == 2 ? 1.0 : 0.72;
+		st.out = kind == 2 ? 1.4 : 2;
+		st.shutter = kind == 1 ? null : "dark_oak";
 		st.glass = "orange_stained_glass_pane";
-		st.balcony = kind == 0;
+		st.balcony = kind != 1;
 		return st;
 	}
 

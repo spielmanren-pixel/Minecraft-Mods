@@ -115,6 +115,14 @@ final class Sketch {
 		return !plan.containsKey(key(x, y, z));
 	}
 
+	interface Each {
+		void at(int x, int y, int z, String block);
+	}
+
+	void each(Each what) {
+		plan.forEach((k, block) -> what.at(x(k), y(k), z(k), block));
+	}
+
 	/** Takes away everything above the ground in a column. */
 	void open(int x, int z, int from) {
 		for (int y = from; y < CEILING; y++) clear(x, y, z);
@@ -131,6 +139,9 @@ final class Sketch {
 	private static final java.util.Set<String> THICK = java.util.Set.of("sea_lantern", "jack_o_lantern", "shroomlight", "ochre_froglight", "verdant_froglight", "pearlescent_froglight");
 
 	/** Whether this fills its whole block, so things can stand on it and lean against it. */
+	/** What people walk right through. */
+	private static final java.util.regex.Pattern AIRY = java.util.regex.Pattern.compile("light|(hanging|crimson|warped)_roots|(short_|tall_|sea|tall_sea)grass|.*(fern|bush|vines?|vines_plant|kelp|kelp_plant|torch|tulip|flower|petals|litter|flowers|sapling|orchid|daisy|bluet|allium|poppy|dandelion|lilac|peony|sugar_cane|_fungus|sprouts)");
+
 	static boolean full(String block) {
 		if (block == null) return false;
 		String name = name(block);
@@ -359,8 +370,15 @@ final class Sketch {
 	/** Nobody gets out, and nobody sees why. */
 	void fence(int from) {
 		ring(radius + 1.5, radius + 3, (x, z, d) -> {
-			for (int y = from; y < CEILING; y++) add(x, y, z, "barrier");
+			for (int y = from; y < CEILING; y++) shut(x, y, z);
 		});
+	}
+
+	/** Nobody gets through here: not along a river, and not through a bush. */
+	void shut(int x, int y, int z) {
+		String has = get(x, y, z);
+		if (has == null || AIRY.matcher(name(has)).matches()) set(x, y, z, "barrier");
+		else if (name(has).equals("water")) set(x, y, z, "barrier[waterlogged=true]");
 	}
 
 	/** Under the ground, in case someone digs. */

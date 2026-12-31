@@ -44,6 +44,12 @@ abstract class Site {
 		return Sketch.facing(dx, dz);
 	}
 
+	/** How much something looks up here on the whole, whatever single blocks do: 1 on a flat top, 0 on a wall. */
+	static double lie(Forms.Form f, double x, double y, double z, double wide) {
+		double gx = f.at(x + wide, y, z) - f.at(x - wide, y, z), gy = f.at(x, y + wide, z) - f.at(x, y - wide, z), gz = f.at(x, y, z + wide) - f.at(x, y, z - wide), l = Forms.len(gx, gy, gz);
+		return l < 1e-9 ? 0 : gy / l;
+	}
+
 	// Ground
 
 	/** The ground as it's shaped, before anything is on it: the first open air in every column. */
@@ -104,6 +110,11 @@ abstract class Site {
 			double h = high.at(x, z);
 			int full = (int) Math.floor(h + (half.equals("snow") ? 0.06 : 0.25));
 			double rest = h - full;
+			// On a steep slope half blocks would only draw stripes.
+			if (!half.equals("snow") && rest >= 0.25 && Math.max(Math.abs(high.at(x + 1, z) - high.at(x - 1, z)), Math.abs(high.at(x, z + 1) - high.at(x, z - 1))) > 1) {
+				full = (int) Math.round(h);
+				rest = 0;
+			}
 			for (int y = Math.min(s.bottom, full - 3); y < full; y++) s.set(x, y, z, y >= full - 2 ? top : under);
 			int up = full;
 			if (half.equals("snow")) {
@@ -174,11 +185,15 @@ abstract class Site {
 		s.disc(size, (x, z, d) -> {
 			int y = s.floor(x, z) - 1;
 			if (!on.equals(s.get(x, y, z))) return;
+			// Moss grows in patches, not along every line of the ground.
+			boolean moss = s.noise(x, z, 6, 93) > 0.3;
 			for (int[] side : SIDES) if (s.floor(x + side[0], z + side[1]) <= y && !s.solid(x + side[0], y, z + side[1])) {
-				s.set(x, y, z, edge);
-				if (s.floor(x + side[0], z + side[1]) < y) s.set(x, y - 1, z, "stone");
+				boolean deep = s.floor(x + side[0], z + side[1]) < y;
+				if (deep || moss) s.set(x, y, z, edge);
+				if (deep) s.set(x, y - 1, z, "stone");
 				return;
 			}
+			if (moss && s.noise(x, z, 6, 93) > 0.42 && s.empty(x, y + 1, z)) for (int[] side : SIDES) if (s.floor(x + side[0] * 2, z + side[1] * 2) <= y) s.set(x, y, z, edge);
 		});
 	}
 
@@ -227,6 +242,117 @@ abstract class Site {
 			int y = s.floor(x, z);
 			if (s.random.nextDouble() < chance.at(x, z) && s.empty(x, y, z) && s.solid(x, y - 1, z)) s.set(x, y, z, what);
 		});
+	}
+
+	// What stands in the empty parts
+
+	interface Group {
+		/** @param room how far it is from here to the next thing */
+		void at(int x, int y, int z, double room);
+	}
+
+	/**
+	 * Puts something into the emptiest spots, one after another: away from ways, walls, water and everyone who starts.
+	 *
+	 * @param most how many at the most
+	 * @param least how much room a spot needs
+	 * @param keep how much room is taken afterwards
+	 * @param grounds what counts as empty ground
+	 */
+	void fill(double size, int most, double least, double keep, Group group, String... grounds) {
+		int n = (int) Math.ceil(size) + 2, w = n * 2 + 1;
+		double[] free = new double[w * w];
+		s.disc(size, (x, z, d) -> {
+			int y = s.floor(x, z);
+			boolean open = s.toStart(x, z) > 3.5 && !s.solid(x, y, z) && !s.solid(x, y + 1, z) && !s.solid(x, y + 2, z);
+			if (open) {
+				open = false;
+				for (String ground : grounds) open |= ground.equals(s.get(x, y - 1, z));
+			}
+			if (open) for (int[] side : SIDES) open &= Math.abs(s.floor(x + side[0], z + side[1]) - y) < 2;
+			if (open) free[(x + n) * w + z + n] = 99;
+		});
+		for (int i = 0; i < most; i++) {
+			double best = least;
+			int at = -1;
+			for (int pass = 0; pass < 2; pass++) for (int a = 1; a < w - 1; a++) for (int b = 1; b < w - 1; b++) {
+				int q = pass == 0 ? a * w + b : (w - 1 - a) * w + w - 1 - b, back = pass == 0 ? -1 : 1;
+				double v = free[q];
+				if (v == 0) continue;
+				v = Math.min(v, Math.min(free[q + back], free[q + back * w]) + 1);
+				v = Math.min(v, Math.min(free[q + back * (w + 1)], free[q + back * (w - 1)]) + 1.41);
+				free[q] = v;
+				if (pass == 1 && v + Tones.grain(q, i, 5) * 0.9 > best) {
+					best = v + Tones.grain(q, i, 5) * 0.9;
+					at = q;
+				}
+			}
+			if (at < 0) return;
+			int x = at / w - n, z = at % w - n;
+			group.at(x, s.floor(x, z), z, free[at]);
+			for (int a = (int) -keep; a <= keep; a++) for (int b = (int) -keep; b <= keep; b++) {
+				int p = x + a + n, q = z + b + n;
+				if (p >= 0 && q >= 0 && p < w && q < w && a * a + b * b <= keep * keep) free[p * w + q] = 0;
+			}
+		}
+	}
+
+	private static final java.util.Set<String> TWO_HIGH = java.util.Set.of("tall_grass", "large_fern", "peony", "rose_bush", "lilac", "sunflower");
+
+	/** A patch of plants, thick in its middle and thin at its edge. */
+	void drift(double cx, double cz, double wide, double thick, String... plants) {
+		s.around((int) Math.round(cx), (int) Math.round(cz), -1, wide + 1, (x, z, d) -> {
+			double in = 1 - far(x - cx, z - cz) / wide + s.noise(x, z, 3, 45) * 0.35;
+			int y = s.floor(x, z);
+			if (in <= 0 || s.random.nextDouble() > in * thick * 1.6 || !s.empty(x, y, z) || !s.solid(x, y - 1, z)) return;
+			String soil = String.valueOf(s.get(x, y - 1, z));
+			if (!(soil.contains("grass_block") || soil.contains("moss") || soil.contains("podzol") || soil.contains("dirt") && !soil.contains("path") || soil.contains("sand"))) return;
+			String plant = plants[s.random.nextInt(plants.length)];
+			if (!TWO_HIGH.contains(plant)) s.set(x, y, z, plant);
+			else if (s.empty(x, y + 1, z)) s.tall(x, y, z, plant);
+		});
+	}
+
+	/** Green that hangs down the walls here, thick in some places and absent in others. */
+	void ivy(double cx, double cz, double wide, int low, int high, double much, String... leaves) {
+		s.around((int) Math.round(cx), (int) Math.round(cz), -1, wide, (x, z, d) -> {
+			for (int[] side : SIDES) for (int y = high; y > low; y--) {
+				if (!s.solid(x + side[0], y, z + side[1]) || !s.empty(x, y, z)) continue;
+				String wall = String.valueOf(s.get(x + side[0], y, z + side[1]));
+				if (!(wall.contains("stone") || wall.contains("andesite") || wall.contains("brick")) || wall.contains("stairs") || wall.contains("slab")) continue;
+				if (s.noise(x + side[0] * 9, z + side[1] * 9, 3, 47) + s.noise(x + z, y, 4, 48) * 0.5 < 1 - much * 2) continue;
+				s.set(x, y, z, Trees.leaves(leaves[s.random.nextInt(leaves.length)]));
+				break;
+			}
+		});
+		// What started somewhere grows down from there.
+		s.around((int) Math.round(cx), (int) Math.round(cz), -1, wide, (x, z, d) -> {
+			for (int y = high; y > low; y--) {
+				String at = s.get(x, y, z);
+				if (at == null || !at.contains("leaves") || !s.empty(x, y - 1, z)) continue;
+				int length = s.random.nextInt(3);
+				for (int h = 1; h <= length && y - h >= low && s.empty(x, y - h, z); h++) s.set(x, y - h, z, at);
+				break;
+			}
+		});
+	}
+
+	/** A round bush, wider than it's high. */
+	void bush(double x, double y, double z, double wide, double high, String... leaves) {
+		sculpt.make(Forms.rough(Forms.egg(x, y + high * 0.2, z, wide, high * 0.8, wide), s, 0.45, 1.8, 86), x - wide - 1, y - 0.4, z - wide - 1, x + wide + 1, y + high + 1, z + wide + 1, (px, py, pz, up, in) -> Trees.leaves(leaves[(int) Sketch.clamp((py - y) / high * leaves.length + Tones.grain((int) px, (int) py, (int) pz) * 0.5, 0, leaves.length - 1)]), false, false);
+	}
+
+	/** A stone with a smaller one next to it, and moss on their backs. */
+	void boulder(double x, double y, double z, double wide, double high, Tones tones, String moss) {
+		double a = Tones.grain((int) x, 3, (int) z) * Math.TAU;
+		rocks.outcrop(x, y - 0.8, z, wide, high, tones);
+		rocks.outcrop(x + Math.cos(a) * wide * 1.1, y - 0.9, z + Math.sin(a) * wide * 1.1, wide * 0.6, high * 0.5, tones);
+		if (moss != null) rocks.overgrow(x, z, wide * 2, (int) y, (int) (y + high + 2), 0.62, moss);
+	}
+
+	/** Swells of the ground that are one step high, and none where people start. */
+	double swell(double x, double z, double wide, double much) {
+		return s.noise(x, z, wide, 46) > 1 - much && calm(x, z) > 0.7 ? 1 : 0;
 	}
 
 	boolean on(int x, int z, String ground) {
@@ -326,17 +452,25 @@ abstract class Site {
 		}
 	}
 
+	/** What clouds are made of here. */
+	String cloud() {
+		return "snow_block";
+	}
+
 	/** Clouds below everything, flat at their feet and round at their heads. */
-	void clouds(int count, double from, double to, int y) {
+	void clouds(int many, double from, double to, int y) {
+		// Only a few, and most of them out where nobody looks straight down on them.
+		int count = Math.max(3, many * 2 / 3);
 		for (int i = 0; i < count; i++) {
-			double a = Math.TAU * (i + 0.3) / count + any(-0.2, 0.2), d = Forms.mix(from, to, (i * 5 % count + 0.5) / count), x = Math.cos(a) * d, z = Math.sin(a) * d;
-			double size = Math.min(13, any(6, 9) * m), low = Math.min(y + any(0, 3), -17.5 - size * 0.55), turn = any(0, Math.PI), c = Math.cos(turn), sn = Math.sin(turn);
-			Forms.Form[] puffs = new Forms.Form[6];
+			double a = Math.TAU * (i + 0.3) / count + any(-0.2, 0.2), d = Forms.mix(from, to, Math.sqrt((i * 5 % count + 0.7) / count)), x = Math.cos(a) * d, z = Math.sin(a) * d;
+			double size = Math.min(14, any(7, 10) * m), low = Math.min(y + any(0, 3), -16.5 - size * 0.4), turn = any(0, Math.PI), c = Math.cos(turn), sn = Math.sin(turn);
+			// Long and low, and flat below: a wide base with a few soft heads on it.
+			Forms.Form[] puffs = new Forms.Form[7];
 			for (int j = 0; j < puffs.length; j++) {
-				double along = (j - 2.5) / 2.5, big = size * (0.62 - 0.36 * along * along) * any(0.85, 1.15), off = any(-0.2, 0.2) * size;
-				puffs[j] = Forms.egg(x + c * along * size - sn * off, low, z + sn * along * size + c * off, big, big * 0.72, big * 0.8);
+				double along = (j - 3) / 3.0, big = size * (0.66 - 0.34 * along * along) * any(0.85, 1.15), off = any(-0.22, 0.22) * size;
+				puffs[j] = Forms.egg(x + c * along * size * 1.35 - sn * off, low, z + sn * along * size * 1.35 + c * off, big, big * (0.26 + 0.1 * (j % 2)), big * 0.8);
 			}
-			sculpt.make(Forms.both(Forms.grown(0.8, puffs), Forms.above(low - 1)), x - size * 2, low - 2, z - size * 2, x + size * 2, low + size, z + size * 2, (p, h, q, up, in) -> "white_wool", false, false);
+			sculpt.make(Forms.both(Forms.grown(1.6, puffs), Forms.above(low - 0.6)), x - size * 2.2, low - 1, z - size * 2.2, x + size * 2.2, low + size * 0.7, z + size * 2.2, (p, h, q, up, in) -> cloud(), false, false);
 		}
 	}
 

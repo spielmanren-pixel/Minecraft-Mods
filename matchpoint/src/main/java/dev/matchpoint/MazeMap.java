@@ -10,7 +10,7 @@ final class MazeMap extends Site {
 	private static final int PITCH = 5;
 	private static final double FIRST = 8.5;
 	private static final int HIGH = 4;
-	private static final String RIB = "waxed_oxidized_cut_copper";
+	private static final String RIB = "waxed_cut_copper";
 	private final int rings;
 	/** How many parts every ring has, and what's open: to the next part of the ring, and to the ring outside. */
 	private final int[] parts;
@@ -141,28 +141,36 @@ final class MazeMap extends Site {
 		return Math.min(best, s.toStart((int) Math.round(x), (int) Math.round(z)) - 1.6);
 	}
 
+	/** What blooms in each quarter of the maze, and what grows at the foot of its hedges. */
+	private static final String[] BLOOM = {"flowering_azalea", "cherry", "birch", "azalea"}, GREEN = {"dark_oak", "spruce", "jungle", "oak"}, TOP = {"azalea", "spruce", "jungle", "azalea"}, FOOT = {"stone_bricks", "deepslate_bricks", "mud_bricks", "bricks"};
+	private static final String[][] BEDS = {{"allium", "allium", "purple_tulip"}, {"pink_tulip", "pink_tulip", "peony"}, {"oxeye_daisy", "white_tulip", "lily_of_the_valley"}, {"orange_tulip", "dandelion", "torchflower"}};
+
+	private static int quarter(double x, double z) {
+		return Math.floorMod((int) Math.floor(Math.atan2(z, x) / Math.TAU * 4 + 0.5), 4);
+	}
+
 	private void hedges() {
 		List<double[]> openings = new ArrayList<>();
 		for (int i = 1; i < rings; i++) for (int j = 0; j < parts[i]; j++) if (outward[i][j]) {
 			double line = FIRST - PITCH / 2.0 + i * PITCH, a = (j + 0.5) / parts[i] * Math.TAU;
-			openings.add(new double[] {Math.cos(a) * line, Math.sin(a) * line});
+			openings.add(new double[] {Math.cos(a) * line, Math.sin(a) * line, a});
 		}
 		s.disc(edge() + 2, (x, z, d) -> {
 			double in = hedge(x, z);
 			if (in < 0) {
-				if (d < edge() + 1 && d > 5) s.set(x, -1, z, "dirt_path");
+				if (d < edge() + 1 && d > 5) s.set(x, -1, z, d < FIRST + 2 ? s.noise(x, z, 3, 106) > 0.3 ? "stone_bricks" : "polished_andesite" : "dirt_path");
 				return;
 			}
-			// It blooms on both sides of every way further in.
-			double nearest = 99;
-			for (double[] o : openings) nearest = Math.min(nearest, far(x - o[0], z - o[1]));
 			s.set(x, -1, z, "grass_block");
 			for (int y = 0; y < HIGH; y++) {
-				boolean rose = nearest + s.cloud(x, y * 1.4, z, 2.6, 101) * 0.8 < 3.7 && y > 0;
-				s.set(x, y, z, y == 0 ? s.noise(x, z, 4, 102) > 0.25 ? "mossy_stone_bricks" : "stone_bricks" : Trees.leaves(rose ? "flowering_azalea" : y == HIGH - 1 ? "azalea" : "dark_oak"));
+				// Every quarter has a green of its own, so one always knows where one is.
+				s.set(x, y, z, y == 0 ? FOOT[quarter(x, z)] : Trees.leaves(y == HIGH - 1 ? TOP[quarter(x, z)] : GREEN[quarter(x, z)]));
 			}
 			s.floor(x, z, HIGH);
 		});
+		arches(openings);
+		beds();
+		ends();
 		// A ball on both sides of each way to the middle, and of both gates.
 		for (int i = 1; i <= rings; i += rings - 1) for (int j = 0; j < (i < rings ? parts[i] : 2); j++) {
 			if (i < rings && !outward[i][j]) continue;
@@ -170,6 +178,83 @@ final class MazeMap extends Site {
 			for (int sgn : new int[] {-1, 1}) {
 				double a = (i < rings ? (j + 0.5) / parts[i] : 0.25 + j * 0.5) * Math.TAU + sgn * (i < rings ? 2.9 : 3.6) / line, x = Math.cos(a) * line, z = Math.sin(a) * line;
 				if (hedge(x, z) > 0.2) ball(x, HIGH + 0.9, z, 1.7);
+			}
+		}
+	}
+
+	/** A round arch in flower over every way further in, with a light under each second one. */
+	private void arches(List<double[]> openings) {
+		int n = 0;
+		for (double[] o : openings) {
+			double c = Math.cos(o[2]), q = Math.sin(o[2]);
+			boolean free = s.toStart((int) o[0], (int) o[1]) > 4;
+			for (double[] court : courts) free &= far(o[0] - court[0], o[1] - court[1]) > court[2] + 2;
+			n++;
+			if (!free) continue;
+			int kind = quarter(o[0], o[1]);
+			sculpt.make((x, y, z) -> {
+				double u = x * c + z * q - far(o[0], o[1]), v = -(x - o[0]) * q + (z - o[1]) * c, away = Forms.len(v, (y - 2.2) * 1.05);
+				return Math.max(Math.max(Math.abs(away - 2.95) - 0.75, Math.abs(u) - 1.05), 2.4 - y);
+			}, o[0] - 5, 2, o[1] - 5, o[0] + 5, 6, o[1] + 5, (x, y, z, up, in) -> Trees.leaves(BLOOM[kind]), false, false);
+			int x = (int) Math.round(o[0]), z = (int) Math.round(o[1]);
+			// It rests on two piers.
+			for (int sgn : new int[] {-1, 1}) {
+				int px = (int) Math.round(o[0] - q * 2.9 * sgn), pz = (int) Math.round(o[1] + c * 2.9 * sgn);
+				if (hedge(px, pz) < -0.9) continue;
+				for (int h = 0; h < 3; h++) s.set(px, h, pz, h == 2 ? "smooth_quartz" : FOOT[kind]);
+			}
+			if (kind == 3) {
+				for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) if (!s.empty(x + a, 5, z + b) && s.empty(x + a, 4, z + b) && Tones.grain(x + a, n, z + b) > 0.4) s.set(x + a, 4, z + b, "cave_vines[age=1,berries=true]");
+			} else if (n % 2 == 0 && s.empty(x, 4, z) && !s.empty(x, 5, z)) s.set(x, 4, z, "lantern[hanging=true]");
+		}
+	}
+
+	/** Flowers along the foot of the hedges, a stretch here and a stretch there. */
+	private void beds() {
+		s.disc(edge(), (x, z, d) -> {
+			if (d < 7.5 || hedge(x, z) >= 0 || !on(x, z, "dirt_path") || s.toStart(x, z) < 3 || s.noise(x, z, 5, 105) < 0.12) return;
+			int next = 0;
+			for (int[] side : SIDES) if (s.solid(x + side[0], 0, z + side[1])) next++;
+			if (next == 0) return;
+			s.set(x, -1, z, "grass_block");
+			String[] bed = BEDS[quarter(x, z)];
+			String flower = bed[s.random.nextInt(bed.length)];
+			if (flower.equals("purple_tulip")) flower = "short_grass";
+			if (flower.equals("peony")) s.tall(x, 0, z, flower);
+			else s.set(x, 0, z, flower);
+		});
+	}
+
+	/** Where a way ends, there's something to find: a bench with a lamp, an urn, or somebody made of stone. */
+	private void ends() {
+		int n = 0;
+		for (int ring = 1; ring < rings; ring++) for (int part = 0; part < parts[ring]; part++) {
+			boolean left = along[ring][(part + parts[ring] - 1) % parts[ring]], right = along[ring][part];
+			if (left == right) continue;
+			// At the closed end of this part.
+			double a = (part + (left ? 1 : 0)) * Math.TAU / parts[ring], turn = (left ? -1 : 1) * 2.1 / way(ring), x = Math.cos(a + turn) * way(ring), z = Math.sin(a + turn) * way(ring);
+			int px = (int) Math.round(x), pz = (int) Math.round(z);
+			boolean free = s.toStart(px, pz) > 4 && hedge(px, pz) < -0.4 && s.empty(px, 0, pz);
+			for (double[] court : courts) free &= far(x - court[0], z - court[1]) > court[2] + 3;
+			if (!free) continue;
+			switch (n++ % 3) {
+				case 0 -> {
+					s.set(px, 0, pz, "chiseled_quartz_block");
+					s.set(px, 1, pz, "quartz_pillar");
+					s.set(px, 2, pz, "smooth_quartz");
+					s.set(px, 3, pz, "smooth_quartz_slab");
+					String way = facing(Math.cos(a + turn + Math.PI / 2) * (left ? 1 : -1), Math.sin(a + turn + Math.PI / 2) * (left ? 1 : -1));
+					for (int[] side : SIDES) if (s.empty(px + side[0], 2, pz + side[1]) && way != null && !facing(side[0], side[1]).equals(way) && hedge(px + side[0], pz + side[1]) < 0) s.set(px + side[0], 2, pz + side[1], "smooth_quartz_stairs[half=top,facing=" + facing(-side[0], -side[1]) + "]");
+				}
+				case 1 -> {
+					s.set(px, 0, pz, "polished_andesite");
+					s.set(px, 1, pz, "decorated_pot");
+				}
+				default -> {
+					s.set(px, 0, pz, "stone_brick_wall");
+					s.set(px, 1, pz, "stone_brick_wall");
+					s.set(px, 2, pz, "lantern");
+				}
 			}
 		}
 	}
@@ -203,7 +288,7 @@ final class MazeMap extends Site {
 						s.set(x, 6, z, "water");
 					}
 				}
-				case 1 -> trees.cherry(x, 0, z, size > 5 ? 0.95 : 0.45);
+				case 1 -> dial(x, z, size);
 				case 2 -> {
 					// A tree cut into balls, and one like a pawn on each side of it.
 					double big = size > 5 ? 1.35 : 1;
@@ -229,41 +314,62 @@ final class MazeMap extends Site {
 		}
 	}
 
-	/** The glass house: thin white ribs, a dome, and a smaller dome on top of it. */
-	private void house() {
-		double wide = 5.6, wall = 4;
-		for (int i = 0; i < 2; i++) {
-			double w = wide + 1.2 - i, h = i * 0.5;
-			sculpt.make(Forms.drum(0, -2, 0, h, w, w), -8, 0, -8, 8, 1, 8, (x, y, z, up, in) -> "smooth_quartz");
-		}
-		s.disc(7.5, (x, z, d) -> {
-			if (d < wide + 0.7) {
-				double ray = Math.abs(Math.IEEEremainder(Math.atan2(z, x), Math.TAU / 8)) * d;
-				s.set(x, 0, z, d < 1.4 ? "gold_block" : d < 3.4 && ray < 0.5 || Math.abs(d - 3.5) < 0.5 ? "polished_andesite" : "smooth_quartz");
-				s.floor(x, z, 1);
-			}
+	/** A dial as wide as the court. Its hand is of copper, and flowers stand for the hours. */
+	private void dial(int x, int z, double size) {
+		int n = (int) Math.round(size - 1.6);
+		s.around(x, z, -1, n + 0.4, (px, pz, d) -> {
+			if (hedge(px, pz) >= 0) return;
+			int a = px - x, b = pz - z;
+			boolean ray = a == 0 || b == 0 || Math.abs(a) == Math.abs(b);
+			s.set(px, -1, pz, d > n - 0.6 ? "polished_andesite" : d > n - 2 && ray ? RIB : d < 1.6 ? "polished_andesite" : "smooth_quartz");
 		});
-		Forms.Form shell = Forms.hollow(Forms.turned(0, 0, 0.5, 14, h -> h < 0.5 + wall ? wide : h < 10.4 ? wide * Math.sqrt(Math.max(0, 1 - Math.pow((h - 0.5 - wall) / 6.1, 2))) : 0.2), 1);
-		sculpt.make(shell, -7, 1, -7, 7, 11, 7, (x, y, z, up, in) -> {
-			double a = Math.abs(Math.IEEEremainder(Math.atan2(z, x), Math.TAU / 8)) * far(x, z);
-			return y == 5 || y == 1 ? "smooth_quartz" : a < 0.62 && far(x, z) > 1.2 ? RIB : "white_stained_glass";
-		}, true, false);
-		// A door on each of the four sides, between two ribs.
-		for (int i = 0; i < 4; i++) {
-			double a = Math.TAU * (i + 0.5) / 4 - Math.PI / 8;
-			sculpt.cut((x, y, z) -> {
-				double u = x * Math.cos(a) + z * Math.sin(a), v = Math.abs(-x * Math.sin(a) + z * Math.cos(a));
-				return Math.max(Math.max(3.5 - u, v - 1.25), Math.max(y - 3.6, 0.5 - y));
-			}, -8, 1, -8, 8, 4, 8);
+		if (s.toStart(x, z) < 4) return;
+		// The hand points to the sky, thin as a sail.
+		int tall = size > 5 ? 5 : 3;
+		for (int i = 0; i < tall; i++) {
+			int b = z + 1 - i;
+			for (int y = 0; y < i; y++) s.set(x, y, b, RIB);
+			s.set(x, i, b, RIB + "_stairs[facing=north]");
 		}
-		sculpt.make(Forms.drum(0, 10, 0, 11.6, 1.7, 1.7), -3, 10, -3, 3, 11, 3, (x, y, z, up, in) -> RIB);
-		sculpt.make(Forms.both(Forms.egg(0, 11.5, 0, 1.9, 1.9, 1.9), Forms.above(11.5)), -3, 11, -3, 3, 14, 3, (x, y, z, up, in) -> RIB);
-		s.set(0, 13, 0, "gold_block");
-		s.set(0, 14, 0, "lightning_rod[facing=up]");
+		for (int i = 0; i < 12; i++) {
+			double a = Math.TAU * (i + 0.5) / 12, d = n + 1;
+			int px = (int) Math.round(x + Math.cos(a) * d), pz = (int) Math.round(z + Math.sin(a) * d);
+			if (on(px, pz, "grass_block") && s.empty(px, 0, pz)) s.set(px, 0, pz, i % 3 == 0 ? "allium" : "white_tulip");
+		}
+	}
+
+	/** The glass house: thin white ribs, a roof that leans in from all sides, and a lantern on top of it. */
+	private void house() {
+		for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) {
+			int out = Math.max(Math.abs(x), Math.abs(z)), in = Math.min(Math.abs(x), Math.abs(z));
+			if (out == 7) {
+				if (in > 2) continue;
+				s.set(x, 0, z, "smooth_quartz_slab");
+			} else s.set(x, 0, z, out == 0 ? "gold_block" : out == 3 || in == 0 && out < 3 ? "polished_andesite" : "smooth_quartz");
+			s.floor(x, z, 1);
+		}
+		// Glass between white ribs, as even as a page of squared paper, and a door in the middle of each side.
+		int half = 5, up = 5;
+		for (int x = -half; x <= half; x++) for (int z = -half; z <= half; z++) {
+			int out = Math.max(Math.abs(x), Math.abs(z)), in = Math.min(Math.abs(x), Math.abs(z));
+			boolean rib = in == out;
+			if (out == half) for (int y = 1; y <= up; y++) if (in > 1 || y > 3) s.set(x, y, z, rib || y == up || in == 2 && y < 4 || y == 4 && in < 2 ? "smooth_quartz" : "light_blue_stained_glass");
+			// The roof leans in from all four sides and leaves a square for the lantern on top.
+			if (out < half && out > 1) for (int y = 0; y < (out == 3 ? 1 : 2); y++) s.set(x, up + (half - out) * 3 / 2 - y, z, rib ? "smooth_quartz" : "light_blue_stained_glass");
+		}
+		int top = up + (half - 2) * 3 / 2 + 1;
+		for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+			int out = Math.max(Math.abs(x), Math.abs(z)), in = Math.min(Math.abs(x), Math.abs(z));
+			if (out == 2) s.set(x, top - 1, z, "smooth_quartz");
+			if (out == 1) for (int y = 0; y < 2; y++) s.set(x, top + y, z, in == 1 ? "smooth_quartz" : "light_blue_stained_glass");
+			s.set(x, top + 2, z, out == 2 ? RIB + "_slab" : RIB);
+			if (out < 2) s.set(x, top + 3, z, out == 0 ? RIB : RIB + "_slab");
+		}
+		s.set(0, top + 4, 0, "lightning_rod[facing=up]");
 		// Orange trees between the doors.
 		for (int i = 0; i < 4; i++) {
-			double a = Math.TAU * i / 4 + Math.PI / 4 + Math.PI / 8;
-			int x = (int) Math.round(Math.cos(a) * 3.6), z = (int) Math.round(Math.sin(a) * 3.6);
+			double a = Math.TAU * i / 4 + Math.PI / 4;
+			int x = (int) Math.round(Math.cos(a) * 4), z = (int) Math.round(Math.sin(a) * 4);
 			s.set(x, 1, z, "terracotta");
 			s.set(x, 2, z, "oak_fence");
 			for (int y = 3; y < 5; y++) s.set(x, y, z, Trees.leaves("azalea"));
@@ -284,7 +390,7 @@ final class MazeMap extends Site {
 			if (post && off < 0.55 && Math.abs(d - line) < 0.6) s.set(x, 6, z, "stone_brick_slab");
 			s.floor(x, z, 5);
 		});
-		// The gates: a white arch with a green roof.
+		// The gates: a white arch with a copper roof.
 		Mason mason = new Mason(s);
 		for (int turn : new int[] {0, 2}) {
 			Mason.Plot p = new Mason.Plot(s, 0, 0, turn == 0 ? (int) Math.round(line) + 1 : -(int) Math.round(line) - 1, turn);
@@ -299,7 +405,7 @@ final class MazeMap extends Site {
 				if (au == 5 && (v == 0 || v == 3)) for (int h = 0; h < 7; h++) p.set(u, h, v, "smooth_quartz");
 				if (v == 2 && au < 3) for (int h = 0; h < 5; h++) if (h < 4 || au < 2) p.set(u, h, v, "iron_bars");
 			}
-			mason.gable(p, -5, 0, 5, 3, 8, 4, 1.2, 1, Mason.SWEPT, Tones.of(RIB), "smooth_quartz");
+			mason.gable(p, -5, 0, 5, 3, 8, 4, 1.2, 1, Mason.SWEPT, Tones.of(RIB), RIB);
 			mason.gableEnds(p, -5, 0, 5, 3, 8, 4, 1.2, Mason.SWEPT, "calcite", null);
 			for (int u : new int[] {-4, 4}) {
 				p.set(u, 3, 4, "lantern");

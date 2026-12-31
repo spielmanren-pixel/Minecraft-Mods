@@ -63,7 +63,7 @@ final class TownMap extends Site {
 	private Houses.Style style(int i) {
 		Houses.Style st = new Houses.Style();
 		st.wall = new String[] {"calcite", "smooth_sandstone", "white_terracotta", "calcite", "white_terracotta", "smooth_sandstone", "calcite"}[Math.floorMod(i, 7)];
-		st.roof = i % 5 == 3 ? WOOD : BRICK;
+		st.roof = i % 5 == 3 || i % 5 == 1 ? WOOD : i % 5 == 4 ? SLATE : BRICK;
 		st.trim = TRIM;
 		st.jut = 1;
 		st.pitch = 1.2 + i * 7 % 4 * 0.1;
@@ -231,10 +231,21 @@ final class TownMap extends Site {
 			for (int[] d : SIDES) bank |= far(u + d[0], v + d[1]) <= r + 0.6 ? plan(u + d[0], v + d[1]) == WATER : wet.at(u + d[0], v + d[1]) < 0;
 			if (!bank) continue;
 			for (int y = -4; y < 0; y++) s.set(x, y, z, y == -1 ? "polished_andesite" : s.noise(x + z, y, 3, 96) > 0.2 ? "mossy_stone_bricks" : "stone_bricks");
-			if (Math.floorMod(v, 7) == 3 && far(u, v) < r && s.toStart(x, z) > 2) s.set(x, 0, z, "stone_brick_wall");
+			if (far(u, v) >= r || s.toStart(x, z) < 2.5 || plan(u, v) == BUILT) continue;
+			// A low railing with gaps in it, and flowers on the edge where there's none.
+			double open = Math.floorMod(v, 11) < 4 ? -0.3 : s.noise(u, v, 6, 98);
+			if (Math.floorMod(v, 4) == 1 && open > -0.2) s.set(x, 0, z, "stone_brick_wall");
+			else if (open > -0.2 && plan(u, v) != STREET) s.set(x, 0, z, "iron_bars");
+			else if (open < -0.25 && plan(u, v) == FREE) {
+				s.set(x, -1, z, "moss_block");
+				// Reeds in some places, flowers in others.
+				if (s.noise(u, v, 4, 99) > 0.1) s.column(x, 0, 1 + s.random.nextInt(2), z, "sugar_cane");
+				else s.set(x, 0, z, s.random.nextInt(2) == 0 ? "pink_tulip" : "short_grass");
+			}
 		}
 		double[] a = {town.wx(sx + 1, 1), town.wz(sx + 1, 1)}, b = {town.wx(sx + 10, 1), town.wz(sx + 10, 1)};
-		vault(a[0], 0, a[1], b[0], 0, b[1], 2.2, 1.6, "stone_bricks", Tones.of("cobblestone", "stone_bricks", "stone_bricks"), "polished_andesite");
+		vault(a[0], 0, a[1], b[0], 0, b[1], 2.2, 1.6, "stone_bricks", Tones.of("cobblestone", "stone_bricks", "stone_bricks"), "stone_bricks");
+		ivy(town.wx(sx + 5, 1), town.wz(sx + 5, 1), 7, 0, 4, 0.62, "oak", "azalea");
 		// Two more made of wood.
 		for (double t : new double[] {21 * r / 40.0, -22 * r / 40.0}) {
 			double best = 99, at = 0;
@@ -331,17 +342,17 @@ final class TownMap extends Site {
 
 	/** The hall stands on posts, so the market goes on under it when it rains. Its front looks at the square. */
 	private void hall(Mason.Plot p) {
-		int hu = small ? 4 : 8, hv = small ? 3 : 5, low = small ? 4 : 5, eaves = low + 5;
+		int hu = small ? 4 : 8, hv = small ? 3 : 5, low = small ? 4 : 6, eaves = low + 5;
 		for (int u = -hu; u <= hu; u++) for (int v = -hv; v <= hv; v++) {
 			int au = Math.abs(u), av = Math.abs(v);
 			p.set(u, -1, v, au == hu || av == hv ? "polished_andesite" : (u + v & 1) == 0 ? "stone_bricks" : "andesite");
-			boolean post = (au == hu || au == (small ? 9 : 3)) && (av == hv || av == 0);
+			boolean post = (au == hu || au == (small ? 9 : 3)) && (av == hv || av == 0 && small);
 			if (post) for (int h = 0; h < low; h++) p.set(u, h, v, h == 0 ? "chiseled_stone_bricks" : POST);
 			boolean along = av == hv || av == 0, across = au == hu || au == (small ? 9 : 3);
 			if (!post && (along || across)) p.set(u, low - 1, v, BEAM + "[axis=" + (along ? "x" : "z") + "]");
 		}
 		// Braces from the posts to the beams.
-		for (int u : small ? new int[] {-hu, hu} : new int[] {-hu, -3, 3, hu}) for (int v : new int[] {-hv, 0, hv}) for (int sgn : new int[] {-1, 1}) {
+		for (int u : small ? new int[] {-hu, hu} : new int[] {-hu, -3, 3, hu}) for (int v : small ? new int[] {-hv, 0, hv} : new int[] {-hv, hv}) for (int sgn : new int[] {-1, 1}) {
 			if (Math.abs(u + sgn) < hu) p.add(u + sgn, low - 2, v, "dark_oak_stairs[facing=" + (sgn > 0 ? "west" : "east") + ",half=top]");
 			if (Math.abs(v + sgn) < hv) p.add(u, low - 2, v + sgn, "dark_oak_stairs[facing=" + (sgn > 0 ? "south" : "north") + ",half=top]");
 		}
@@ -382,19 +393,31 @@ final class TownMap extends Site {
 			for (int u = -1; u <= 1; u++) for (int h = eaves + 1; h < eaves + 3; h++) f.set(u, h, 0, u == 0 ? POST : "glass_pane");
 		}
 		clock(p, eaves, rise);
-		s.set(p.wx(0, -2), low - 1, p.wz(0, -2), "lantern[hanging=true]");
+		for (int u : small ? new int[] {0} : new int[] {-5, 0, 5}) for (int v : small ? new int[] {-2} : new int[] {-2, 2}) {
+			s.set(p.wx(u, v), low - 1, p.wz(u, v), "lantern[hanging=true]");
+			s.light(p.wx(u, v), 1, p.wz(u, v), 13);
+		}
 		s.light(p.x, 2, p.z, 13);
 		for (int u : small ? new int[] {0} : new int[] {-5, 0, 5}) s.light(p.wx(u, 0), low + 2, p.wz(u, 0), 13);
 		if (small) s.heart = 0;
 	}
 
-	/** The spire in the middle of the roof, with a clock on all four sides. */
+	/** The spire in the middle of the roof, with a big clock on two sides. */
 	private void clock(Mason.Plot p, int eaves, double rise) {
 		int half = small ? 1 : 2, from = (int) (eaves + rise * 0.55), to = (int) (eaves + rise + (small ? 3 : 5));
 		for (int u = -half; u <= half; u++) for (int v = -half; v <= half; v++) for (int h = from; h <= to; h++) p.set(u, h, v, Math.abs(u) == half && Math.abs(v) == half || h == to ? POST : "calcite");
 		if (!small) for (int t = 0; t < 4; t++) {
 			Mason.Plot f = new Mason.Plot(s, p.x, p.y, p.z, p.turn + t);
-			for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) f.set(a, to - 2 + b, -half, a == 0 && b == 0 ? "gold_block" : a == 0 && b == 1 || a == 1 && b == 0 ? "black_concrete" : "smooth_quartz");
+			if (t % 2 == 1) {
+				for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) f.set(a, to - 4 + b, -half, a == 0 ? "black_concrete" : b == 1 ? TRIM : "calcite");
+				continue;
+			}
+			// Round and wider than the tower, white in a dark rim, and it's three o'clock.
+			for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) {
+				double d = Math.sqrt(a * a + b * b);
+				if (d > 2.4) continue;
+				f.set(a, to - 3 + b, -half - 1, d > 1.9 ? TRIM : a == 0 && b >= 0 || b == 0 && a == 1 ? "black_concrete" : "smooth_quartz");
+			}
 		}
 		mason.cone(p.x, to + 0.6, p.z, half + 1.6, small ? 6 : 9, BRICK, TRIM);
 		int tip = to + (small ? 7 : 10);
@@ -458,6 +481,8 @@ final class TownMap extends Site {
 		int tip = Math.min(38, top + 19);
 		s.set(p.wx(0, tower), tip, p.wz(0, tower), "gold_block");
 		for (int h = 0; h < 4; h++) for (int u = -1; u <= 1; u++) if (h < 3 || u == 0) p.clear(u, h, 5);
+		// Ivy took the side with the shade.
+		ivy(p.wx(0, 11), p.wz(0, 11), 10, 0, 6, 0.5, "oak", "oak", "azalea");
 		// Benches, and a table with candles at the end.
 		for (int v = 8; v < length - 4; v += 2) for (int u = -half + 1; u < half; u++) if (Math.abs(u) > 1) p.set(u, 0, v, "dark_oak_stairs[facing=south]");
 		for (int u = -1; u <= 1; u++) p.set(u, 0, length - 2, u == 0 ? "chiseled_stone_bricks" : "polished_andesite");
@@ -547,11 +572,52 @@ final class TownMap extends Site {
 			double a = i * 2.39996 + 0.3, d = wall + 6 + i % 5, x = Math.cos(a) * d, z = Math.sin(a) * d;
 			if (land(x, z) && !on((int) Math.round(x), (int) Math.round(z), "water") && s.floor((int) Math.round(x), (int) Math.round(z)) > 0) trees.oak(x, s.floor((int) Math.round(x), (int) Math.round(z)), z, any(0.9, 1.3) * m, "oak_wood", "dark_oak", "oak", "oak");
 		}
+		corners();
 		s.disc(r + 1, (x, z, d) -> {
 			if (!on(x, z, "grass_block") || !s.empty(x, 0, z)) return;
 			double soft = s.noise(x, z, 5, 94);
 			if (soft > 0.25 && s.random.nextInt(4) == 0) s.set(x, 0, z, "short_grass");
 			else if (soft < -0.55 && s.random.nextInt(3) == 0) s.set(x, 0, z, soft < -0.7 ? "poppy" : "oxeye_daisy");
 		});
+	}
+
+	/** What people keep behind their houses: hedges, a bench, a cart, firewood and washing. */
+	private void corners() {
+		int[] n = {0};
+		fill(r, (int) Math.round(20 * k * k), 2, 4.6, (x, y, z, room) -> {
+			if (y != 0) return;
+			boolean along = Tones.grain(x, 7, z) > 0.5;
+			switch (n[0]++ % 6) {
+				case 0 -> {
+					for (int i = -2; i <= 2; i++) if (s.empty(x + (along ? i : 0), 0, z + (along ? 0 : i))) s.set(x + (along ? i : 0), 0, z + (along ? 0 : i), Trees.leaves(i % 2 == 0 ? "azalea" : "flowering_azalea"));
+					drift(x, z, 2.6, 0.5, "pink_tulip", "short_grass", "oxeye_daisy");
+				}
+				case 1 -> {
+					// A cart with hay.
+					for (int i = -1; i <= 1; i++) s.set(x + (along ? i : 0), 0, z + (along ? 0 : i), i == 1 ? "spruce_slab" : "hay_block[axis=" + (along ? "x" : "z") + "]");
+					s.set(x - (along ? 1 : 0), 1, z - (along ? 0 : 1), "spruce_slab");
+				}
+				case 2 -> {
+					for (int i = -1; i <= 1; i++) for (int h = 0; h < 2; h++) if (h == 0 || i == 0) s.set(x + (along ? i : 0), h, z + (along ? 0 : i), "spruce_log[axis=" + (along ? "z" : "x") + "]");
+				}
+				case 3 -> {
+					// Washing on a line.
+					for (int i = -2; i <= 2; i++) {
+						int px = x + (along ? i : 0), pz = z + (along ? 0 : i);
+						if (Math.abs(i) == 2) for (int h = 0; h < 3; h++) s.set(px, h, pz, "spruce_fence");
+						else {
+							s.set(px, 2, pz, "spruce_fence");
+							if (i != 0) s.set(px, 1, pz, i < 0 ? "white_wool" : "light_blue_wool");
+						}
+					}
+				}
+				case 4 -> drift(x, z, 3, 0.8, "poppy", "cornflower", "short_grass", "allium");
+				default -> {
+					s.set(x, 0, z, "spruce_stairs[facing=" + (along ? "east" : "south") + "]");
+					s.set(x + (along ? 0 : 1), 0, z + (along ? 1 : 0), "spruce_stairs[facing=" + (along ? "east" : "south") + "]");
+					drift(x, z, 2.4, 0.4, "short_grass", "oxeye_daisy");
+				}
+			}
+		}, "grass_block");
 	}
 }

@@ -4,37 +4,37 @@ package dev.matchpoint;
 public enum ArenaMap implements Settings.Named {
 	MY_WORLD("My world", "Right where you're standing.", 0),
 	COLOSSEUM("Colosseum", "Open sand, columns and stands.", 0.65),
-	FROZEN_LAKE("Frozen Lake", "A ship stuck in the ice, spikes and tents.", 0.7),
+	FROZEN_LAKE("Frozen Lake", "A ship that broke in two in the ice.", 0.7),
 	SKY_ISLANDS("Sky Islands", "A temple and a mill on islands in the sky.", 0.8),
-	JUNGLE("Jungle", "A temple under a huge tree, and huts.", 0.7),
-	MAZE("Maze", "Hedges around a glass house.", 0.7),
+	JUNGLE("Jungle", "A temple with a jade face, a river and huts.", 0.7),
+	MAZE("Maze", "Hedges, small towers and a glass house.", 0.7),
 	CANYON("Canyon", "Red cliffs, a stone arch and a river.", 0.75),
 	TOWN("Town", "A square, a church, a canal and old houses.", 0.75),
-	VOLCANO("Volcano Island", "A black mountain and a river of lava.", 0.8),
+	VOLCANO("Volcano Island", "A black mountain, lava and stone faces.", 0.8),
 	CHERRY_GROVE("Cherry Grove", "A pagoda in a pond, and pink trees.", 0.72),
 	DESERT("Desert", "A white pyramid, an oasis and dunes.", 0.75),
 	HARBOR("Pirate Harbor", "A big ship in a bay, piers and white houses.", 0.78),
 	CASTLE("Castle Siege", "A white castle. Everyone starts outside.", 0.82),
 	ROOFTOPS("Rooftops", "City roofs, trampolines and big gaps.", 0.75),
 	GIANTS_ROOM("Giant's Room", "You're tiny. Climb the toys and the bed.", 0.75),
-	WINTER_VILLAGE("Winter Village", "Snowy streets, an ice rink and a train.", 0.8),
-	HAUNTED_MANOR("Haunted Manor", "An old house and a graveyard.", 0.8),
+	WINTER_VILLAGE("Winter Village", "Log cabins, an ice rink and a train.", 0.8),
+	HAUNTED_MANOR("Haunted Manor", "An old white house and a graveyard.", 0.8),
 	VOTE("Players vote", "Everyone votes on a few maps.", 0),
 	RANDOM("Random map", "A new one every round.", 0),
 	/** One that somebody built. Which one is in the settings. */
 	OWN("Your own map", "Built by one of you.", 0.7),
 
 	// Places that belong to a goal. They aren't in the list of maps.
-	STAGE("The stage", "A giant tree stump with nothing below.", 0.55),
-	RING("The ring", "A ring on a rock that keeps shrinking.", 0.7),
-	SNOW_TOWER("The snow tower", "Floors of snow, one above the other.", 0.75),
-	PLOTS("The building site", "A plot for each of you.", 0.8),
+	STAGE("The stage", "A giant tree stump with red mushrooms.", 0.55),
+	RING("The ring", "A ring of sand between giant drums.", 0.7),
+	SNOW_TOWER("The snow tower", "A ruined tower with floors of snow.", 0.75),
+	PLOTS("The building site", "A plot for each of you under a big crane.", 0.8),
 	BED_ISLANDS("Bed Wars islands", "An island with a bed for every team.", 0.7),
 	STADIUM("The stadium", "Grass, two goals and full stands.", 0.5),
 	ANVIL_YARD("The anvil yard", "An old ironworks and a floor to stay off.", 0.6),
-	GLASS_BRIDGE("The glass bridge", "Two panes in every row.", 0.9),
+	GLASS_BRIDGE("The glass bridge", "Two panes in every row, between crystals.", 0.9),
 	BRIDGE_ISLES("Two islands", "Two islands under balloons, and a bridge.", 0.6),
-	SKY_RING("Sky wars islands", "An island with chests for each of you.", 0.7),
+	SKY_RING("Sky wars islands", "Islands around a model of the planets.", 0.7),
 	LOBBY("The lobby", "Where you wait between games.", 0.5);
 
 	/** The maps that get built in the sky. */
@@ -71,7 +71,8 @@ public enum ArenaMap implements Settings.Named {
 	/** The time of day it looks best in. Never so late that it's hard to see. */
 	int time() {
 		return switch (this) {
-			case GLASS_BRIDGE -> 14000;
+			case GLASS_BRIDGE -> 12800;
+			case SNOW_TOWER -> 12900;
 			case ANVIL_YARD, WINTER_VILLAGE -> 12300;
 			case HAUNTED_MANOR -> 12600;
 			case ROOFTOPS -> 13000;

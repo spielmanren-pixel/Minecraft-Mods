@@ -15,7 +15,7 @@ abstract class Playground extends Site {
 	/** Nobody flies further than this, so whatever stands behind it can be as big as it likes. */
 	void wall() {
 		s.ring(r + 5, r + 6.5, (x, z, d) -> {
-			for (int y = -16; y < Sketch.CEILING; y++) s.add(x, y, z, "barrier");
+			for (int y = -16; y < Sketch.CEILING; y++) s.shut(x, y, z);
 		});
 	}
 
@@ -44,5 +44,28 @@ abstract class Playground extends Site {
 				return;
 			} else if (s.get(x, b, z) != null) return;
 		});
+	}
+
+	/**
+	 * Makes something that's described where it stands: u to its right, h up, and v to where it looks.
+	 *
+	 * @param wide how far it reaches to all sides
+	 */
+	void place(double cx, double cy, double cz, double looks, Forms.Form f, double wide, double low, double high, Mason.Skin skin, boolean fine) {
+		double c = Math.cos(looks), sn = Math.sin(looks);
+		sculpt.make((x, y, z) -> f.at(-(x - cx) * sn + (z - cz) * c, y - cy, (x - cx) * c + (z - cz) * sn), cx - wide, cy + low, cz - wide, cx + wide, cy + high, cz + wide, (x, y, z, up, in) -> skin.at(-(x - cx) * sn + (z - cz) * c, y - cy, (x - cx) * c + (z - cz) * sn, up, in), true, fine);
+	}
+
+	/** A line of round pieces, thicker or thinner from point to point, in the same directions. */
+	void bend(double cx, double cy, double cz, double looks, String block, boolean both, double[]... through) {
+		double[][] line = Forms.curve(through, 7);
+		double wide = 1, low = 0, high = 0;
+		for (double[] at : line) {
+			wide = Math.max(wide, far(at[0], at[2]) + at[3] + 1);
+			low = Math.min(low, at[1] - at[3] - 1);
+			high = Math.max(high, at[1] + at[3] + 1);
+		}
+		Forms.Form one = Forms.along(line);
+		place(cx, cy, cz, looks, (u, h, v) -> one.at(both ? Math.abs(u) : u, h, v), wide, low, high, (u, h, v, up, in) -> block, true);
 	}
 }

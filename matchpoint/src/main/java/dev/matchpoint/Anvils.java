@@ -176,9 +176,9 @@ final class Anvils extends Arcade {
 
 	private static final net.minecraft.resources.Identifier SQUASH = Matchpoint.id("squashed");
 
-	/** The floor has two colors of its own. */
+	/** Big plates, with a seam between them. */
 	static String plain(int x, int z) {
-		return Math.floorMod(x + z, 2) == 0 ? "white_concrete" : "light_gray_concrete";
+		return Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0 ? "polished_andesite" : "smooth_stone";
 	}
 
 	private net.minecraft.world.level.block.Block plain(BlockPos at) {

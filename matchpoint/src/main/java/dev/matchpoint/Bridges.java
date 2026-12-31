@@ -201,7 +201,7 @@ final class Bridges extends Arcade {
 	@Override
 	boolean breaks(Contestant c, ServerPlayer p, BlockPos pos, BlockState state) {
 		BlockState old = was.get(pos.asLong());
-		boolean bridge = Math.abs(pos.getX() - game.center.getX()) < SHORE && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("terracotta");
+		boolean bridge = Math.abs(pos.getX() - game.center.getX()) < SHORE && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().matches(".*(_terracotta|_concrete)");
 		if (bridge || old == null || old.isAir()) return true;
 		game.flash(p, Component.literal("You can only break the bridge and what players built").withStyle(ChatFormatting.RED));
 		return false;

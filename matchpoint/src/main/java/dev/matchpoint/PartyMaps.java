@@ -16,7 +16,7 @@ final class PartyMaps {
 			case "ANVIL_YARD" -> new ForgeMap(s);
 			case "GLASS_BRIDGE" -> new GeodeMap(s);
 			case "BRIDGE_ISLES" -> new BalloonMap(s);
-			case "SKY_RING" -> new SwordMap(s);
+			case "SKY_RING" -> new OrreryMap(s);
 			case "LOBBY" -> new LobbyMap(s);
 			default -> throw new IllegalArgumentException(map + " doesn't belong to a goal");
 		};
@@ -31,7 +31,7 @@ final class PartyMaps {
 			if (map.equals("PLOTS")) {
 				int columns = Build.columns(players), rows = (players + columns - 1) / columns;
 				starts[i] = new int[] {(int) Math.round((i % columns - (columns - 1) / 2.0) * Build.SPACING), (int) Math.round((i / columns - (rows - 1) / 2.0) * Build.SPACING)};
-			} else if (map.equals("SKY_RING")) starts[i] = SwordMap.isle(i, players);
+			} else if (map.equals("SKY_RING")) starts[i] = OrreryMap.isle(i, players);
 			else return null;
 		}
 		return starts;

@@ -16,6 +16,7 @@ final class GeodeMap extends Playground {
 	@Override
 	void draw() {
 		s.bottom = -26;
+		groups();
 		shell();
 		crystals();
 		int rows = Glass.rows(r);
@@ -27,6 +28,8 @@ final class GeodeMap extends Playground {
 		banks(Glass.row(0, rows), Glass.row(rows - 1, rows));
 		rails(Glass.row(0, rows) - 5, Glass.row(rows - 1, rows) + 5, rows);
 		for (int x = -r; x <= r; x += 5) light(x, 3, 0);
+		// So the walls are more than a shadow.
+		for (int x = -r; x <= r; x += 8) for (int side : new int[] {-1, 1}) for (int y : new int[] {-9, 1, 9}) light(x, y, side * (c - 6) * Math.sqrt(Math.max(0.2, 1 - Math.pow(x / a, 2))));
 	}
 
 	private double hollow(double x, double y, double z) {
@@ -41,15 +44,38 @@ final class GeodeMap extends Playground {
 			if (d < 0 || d > 4.6) continue;
 			double rim = 9 + z * 0.35 + s.noise(x, z, 8, 301) * 4;
 			if (y > rim) continue;
-			s.set(x, y, z, d < 1.3 && s.cloud(x, y, z, 5, 303) > 0.12 ? "amethyst_block" : d < 2.4 ? "calcite" : d < 3.5 ? "smooth_basalt" : Tones.of("blackstone", "cobbled_deepslate", "tuff").at(s, 0.5, x, y, z));
+			// Violet where crystals grow, and calm dark rock in between.
+			double grows = 9;
+			for (double[] g : groups) grows = Math.min(grows, Forms.len(x - g[0], y - g[1], z - g[2]) + lump * 2.5);
+			String in = grows < 5.4 ? "amethyst_block" : grows < 6.6 ? "calcite" : s.cloud(x, y, z, 7, 303) > 0.1 ? "tuff" : "smooth_basalt";
+			s.set(x, y, z, d < 1.4 ? in : d < 2.7 ? "calcite" : d < 3.5 ? "smooth_basalt" : y < rim - 4 && s.cloud(x, y, z, 6, 304) > 0.3 ? "mossy_cobblestone" : Tones.of("tuff", "andesite", "stone", "stone").at(s, 0.4 + y / 30.0, x, y, z));
 		}
 	}
 
 	/** They grow out of the wall in small groups, thick at their foot and pointed. Some of them glow. */
 	private void crystals() {
-		int n = 40;
+		for (double[] g : groups) {
+			double x = g[0], y = g[1], z = g[2], gx = g[3], gy = g[4], gz = g[5], size = g[6];
+			int i = (int) g[7];
+			boolean glows = i % 2 == 0;
+			crystal(x, y, z, gx, gy, gz, 16 * size, 2.7 * size, glows);
+			for (int j = 0; j < 3; j++) {
+				double q = Math.TAU * j / 3 + i, out = 3.6 * size;
+				boolean up = Math.abs(gy) > 0.7;
+				crystal(x + Math.cos(q) * out, y + (up ? 0 : Math.sin(q) * out), z + (up ? Math.sin(q) * out : 0), gx + Math.cos(q) * 0.5, gy + Math.sin(q) * 0.3, gz + (up ? Math.sin(q) * 0.5 : 0), (6 + j * 2.4) * size, 1.6 * size, false);
+			}
+			// So that everyone sees them at night.
+			light(x + gx * 7, (int) Math.round(y + gy * 7 + 3), z + gz * 7);
+		}
+	}
+
+	/** Where they grow, which way, how big, and which one it is. */
+	private final java.util.List<double[]> groups = new java.util.ArrayList<>();
+
+	private void groups() {
+		int n = 24;
 		for (int i = 0; i < n; i++) {
-			double t = ((i * 7 + 3) % n + 0.5) / n * 2 - 1, side = i % 2 == 0 ? 1 : -1, low = i % 5 / 4.0, turn = Forms.mix(0.35, -1.35, low) + any(-0.12, 0.12);
+			double t = ((i * 7 + 3) % n + 0.5) / n * 2 - 1, side = i % 2 == 0 ? 1 : -1, low = i % 4 / 3.0, turn = Forms.mix(0.35, -1.35, low) + any(-0.12, 0.12);
 			double nx = t * 0.93, w = Math.sqrt(1 - nx * nx), nz = Math.cos(turn) * w * side, ny = Math.sin(turn) * w;
 			double x = nx * a, y = MIDDLE + ny * b, z = nz * c;
 			if (y > 4 + z * 0.35 || Math.abs(x) > r - 4 && Math.abs(z) < 12 && y > -9) continue;
@@ -58,14 +84,7 @@ final class GeodeMap extends Playground {
 			gx /= l;
 			gy /= l;
 			gz /= l;
-			boolean glows = i % 3 == 0;
-			crystal(x, y, z, gx, gy, gz, 12.5 * size, 1.9 * size, glows);
-			for (int j = 0; j < 4; j++) {
-				double q = Math.TAU * j / 4 + i, out = 2.6 * size;
-				crystal(x + Math.cos(q) * out, y + (Math.abs(gy) > 0.7 ? 0 : Math.sin(q) * out), z + (Math.abs(gy) > 0.7 ? Math.sin(q) * out : 0), gx + Math.cos(q) * 0.45, gy + Math.sin(q) * 0.3, gz + (Math.abs(gy) > 0.7 ? Math.sin(q) * 0.45 : 0), any(5, 9) * size, any(0.9, 1.3) * size, false);
-			}
-			// So that everyone sees them at night.
-			light(x + gx * 7, (int) Math.round(y + gy * 7 + 3), z + gz * 7);
+			groups.add(new double[] {x, y, z, gx, gy, gz, size, i});
 		}
 	}
 
@@ -82,8 +101,10 @@ final class GeodeMap extends Playground {
 		double ex = x + dx * length, ey = y + dy * length, ez = z + dz * length;
 		sculpt.make(f, Math.min(x, ex) - 3, Math.min(y, ey) - 3, Math.min(z, ez) - 3, Math.max(x, ex) + 3, Math.max(y, ey) + 3, Math.max(z, ez) + 3, (px, py, pz, up, in) -> {
 			if (Math.abs(pz) < 7 && py > -8 && py < 15) return null;
+			// Clear stone around a core of light, or violet all the way through.
 			double t = ((px - x) * dx + (py - y) * dy + (pz - z) * dz) / length;
-			return t > (glows ? 0.7 : 0.6) ? glows ? "pearlescent_froglight" : "magenta_stained_glass" : "amethyst_block";
+			if (glows) return in > 0.8 ? "pearlescent_froglight" : t > 0.15 ? "magenta_stained_glass" : "amethyst_block";
+			return t > 0.7 ? "purple_stained_glass" : "amethyst_block";
 		}, false, false);
 	}
 
@@ -100,10 +121,10 @@ final class GeodeMap extends Playground {
 				for (int k = 2; k <= Math.min(20, down); k++) if (!s.solid(x, -k, z)) s.set(x, -k, z, Tones.of("blackstone", "cobbled_deepslate", "tuff").at(s, 0.7 - k * 0.03, x, -k, z));
 				for (int y = 0; y < 12; y++) s.clear(x, y, z);
 				s.floor(x, z, 0);
-				for (int y = 0; y < 14; y++) for (int w : new int[] {-6, 6}) s.add(x, y, w, "barrier");
+				for (int y = 0; y < 14; y++) for (int w : new int[] {-6, 6}) s.shut(x, y, w);
 			}
 			int back = side < 0 ? from - 1 : to + 1;
-			for (int z = -6; z <= 6; z++) for (int y = 0; y < 14; y++) s.add(back, y, z, "barrier");
+			for (int z = -6; z <= 6; z++) for (int y = 0; y < 14; y++) s.shut(back, y, z);
 			// The arch at the back, cut into the wall.
 			for (int z = -6; z <= 6; z++) for (int y = -1; y <= 10; y++) {
 				double d = y < 4 ? Math.abs(z) : far(z, y - 4);
@@ -123,7 +144,7 @@ final class GeodeMap extends Playground {
 	private void rails(int from, int to, int rows) {
 		for (int side : new int[] {-1, 1}) {
 			for (int x = from; x <= to; x++) {
-				for (int y = -3; y < 14; y++) s.add(x, y, side * 5, "barrier");
+				for (int y = -3; y < 14; y++) s.shut(x, y, side * 5);
 				if (s.empty(x, -1, side * 6)) s.set(x, -1, side * 6, "polished_blackstone");
 			}
 			for (int i = 0; i < rows; i++) {

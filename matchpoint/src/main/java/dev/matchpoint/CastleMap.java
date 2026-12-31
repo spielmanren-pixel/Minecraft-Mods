@@ -2,8 +2,8 @@ package dev.matchpoint;
 
 /** A white castle on a rock over a river. Everyone starts outside, and there are four ways in. */
 final class CastleMap extends Site {
-	private static final String STONE = "stone_bricks", WHITE = "smooth_quartz", BAND = "polished_andesite", EDGE = "dark_prismarine";
-	private static final Tones ROOF = Tones.of("warped_planks", "warped_planks", "warped_planks");
+	private static final String STONE = "stone_bricks", WHITE = "smooth_quartz", BAND = "polished_andesite", EDGE = "polished_granite";
+	private static final Tones ROOF = Tones.of("mangrove_planks");
 	private static final Tones WALL = Tones.of("stone_bricks", "calcite", "calcite");
 	private final Mason mason;
 	/** How high the rock is, and how high the walls on it. */
@@ -52,7 +52,8 @@ final class CastleMap extends Site {
 		double edge = r + 1.6 + s.noise(x, z, 10, 13) * 2, north = Math.pow(Math.max(0, Math.cos(a + Math.PI / 2 + 0.5)), 2);
 		// Cliffs to the north, and open country everywhere else.
 		double cliff = Sketch.smooth(north, 0.12, 0.3), rim = cliff * ((3 + 2 * s.noise(x, z, 15, 14) + north * 4) * Sketch.smooth(d, edge, edge + 1.8) + (2 + north * 7) * Sketch.smooth(d, edge + 5.5, edge + 7.5));
-		return Math.round(Math.max(high, rim) * 2) / 2.0;
+		double soft = out > foot + 2.5 && river(x, z) > 3 && Math.abs(x) > 5 && Math.abs(z) > 5 ? swell(x, z, 17, 0.6) : 0;
+		return Math.round(Math.max(Math.max(high, rim), soft) * 2) / 2.0;
 	}
 
 	@Override
@@ -69,9 +70,25 @@ final class CastleMap extends Site {
 		stoneBridge(q);
 		steps();
 		postern();
+		weather();
 		country();
+		siege();
 		lists();
 		farm();
+		orchard();
+		meadow();
+	}
+
+	/** Where the walls stand in wet ground they're green, and patched with whatever was there. */
+	private void weather() {
+		s.disc(r, (x, z, d) -> {
+			for (int y = -1; y < 7; y++) {
+				if (!STONE.equals(s.get(x, y, z))) continue;
+				double wet = s.cloud(x, y, z, 5, 70) - y * 0.09;
+				if (wet > 0.12) s.set(x, y, z, "mossy_stone_bricks");
+				else if (y < 2 && s.cloud(x, y, z, 3.5, 71) > 0.5) s.set(x, y, z, "cobblestone");
+			}
+		});
 	}
 
 	private void court() {
@@ -121,8 +138,9 @@ final class CastleMap extends Site {
 				}
 			}
 		}
-		double[][] at = {{-side, front, tower, 3, 11}, {side, front, tower, 3, 11}, {-side, -back, tower * 1.2, 8, 14}, {side, -back, tower * 0.95, 2, 10}};
-		for (double[] t : at) tower(t[0], t[1], t[2], top + (int) Math.round(t[3] * m), t[4] * m);
+		// One of them is the keep, twice as high as any other.
+		double[][] at = {{-side, front, tower, 2, 0}, {side, front, tower, 2, 0}, {-side + 1, -back + 1, tower * 1.7, 15, 12.5}, {side, -back, tower * 0.9, 4, 9}};
+		for (double[] t : at) tower(t[0], t[1], t[2], Math.min((int) (35 - t[4] * m), top + (int) Math.round(t[3] * m)), t[4] * m);
 		// Up to the walk, on both sides of the court.
 		for (int sgn : new int[] {-1, 1}) for (int i = 0; i < walls; i++) for (int w = 2; w < 4; w++) {
 			int x = sgn * (side - w), z = front - 4 - (int) Math.ceil(tower) - i + (walls - 1) - walls + 1;
@@ -151,9 +169,38 @@ final class CastleMap extends Site {
 			if (h == top - 4) s.add(x + d[0] * (out + 1), h - 1, z + d[1] * (out + 1), "stone_brick_stairs[half=top,facing=" + facing(-d[0], -d[1]) + "]");
 			if (h == top - 3) s.add(x + d[0] * (out + 1), h + 1, z + d[1] * (out + 1), "stone_brick_stairs[facing=" + facing(-d[0], -d[1]) + "]");
 		}
+		if (roof < 1) {
+			// No roof on the two in front: a floor to stand on, teeth around it, and a flag.
+			s.around(x, z, -1, wide + 2, (px, pz, d) -> {
+				int h = top + 4;
+				while (h > top && !s.solid(px, h - 1, pz)) h--;
+				if (h <= top + 1) return;
+				if (d < wide) {
+					for (int b = top + 1; b < h; b++) s.clear(px, b, pz);
+					s.set(px, top, pz, STONE);
+					s.floor(px, pz, top + 1);
+				} else if (Math.floorMod((int) Math.floor((Math.atan2(pz - cz, px - cx) / Math.TAU + 0.5) * 12), 2) == 0) s.set(px, h, pz, STONE);
+			});
+			for (int h = top + 1; h < top + 9; h++) s.set(x, h, z, "dark_oak_fence");
+			for (int i = 1; i < 6; i++) for (int h = 0; h < 3; h++) if (i < 5 || h != 1) s.set(x + i, top + 8 - h, z + (i > 2 ? 1 : 0), h == 1 && (i == 2 || i == 3) ? "yellow_wool" : "red_wool");
+			return;
+		}
 		mason.cone(cx, top + 2.5, cz, wide + 2, roof, ROOF, EDGE);
-		s.set(x, y, z, "gold_block");
-		s.set(x, y + 1, z, "lightning_rod[facing=up]");
+		finial(x, y, z, wide > 2.6);
+	}
+
+	/** A pole on the tip of a roof, and on a big one a flag that flies to the east. */
+	private void finial(int x, int y, int z, boolean flag) {
+		int low = y;
+		while (low > y - 4 && !s.solid(x, low - 1, z)) low--;
+		int top = Math.min(39, y + (flag ? 4 : 1));
+		for (int h = low; h < top; h++) s.set(x, h, z, "dark_oak_fence");
+		if (!flag) {
+			s.set(x, top, z, "gold_block");
+			return;
+		}
+		s.set(x, top, z, "gold_block");
+		for (int i = 1; i < 5; i++) for (int h = 0; h < (i == 4 ? 1 : 2); h++) if (top - 1 - h > low) s.set(x + i, top - 1 - h, z + (i > 2 ? 1 : 0), i == 1 ? "yellow_wool" : "red_wool");
 	}
 
 	// The hall in the middle
@@ -227,7 +274,7 @@ final class CastleMap extends Site {
 	private void turret(double cx, double cz, int from, int top, double wide) {
 		sculpt.make(Forms.drum(cx, from, cz, top, wide, wide), cx - wide - 1, from, cz - wide - 1, cx + wide + 1, top, cz + wide + 1, (x, y, z, up, in) -> y < from + 1 || y >= top - 1 ? STONE : WHITE);
 		mason.cone(cx, top + 0.5, cz, wide + 1.1, 6.5 * m, ROOF, EDGE);
-		s.set((int) Math.round(cx), (int) Math.round(top + 1 + 6.5 * m), (int) Math.round(cz), "gold_block");
+		finial((int) Math.round(cx), (int) Math.round(top + 1 + 6.5 * m), (int) Math.round(cz), false);
 	}
 
 	// The ways in
@@ -235,7 +282,7 @@ final class CastleMap extends Site {
 	private void gatehouse() {
 		int top = rock + walls + (r < 30 ? 2 : 4), half = 2;
 		double w = r < 30 ? 1.8 : 2.2 * m;
-		for (int sgn : new int[] {-1, 1}) tower(sgn * (half + w + 0.4), front + 0.6, w, top, 8.5 * m);
+		for (int sgn : new int[] {-1, 1}) tower(sgn * (half + w + 0.4), front + 0.6, w, top - 1, 7 * m);
 		Mason.Plot p = new Mason.Plot(s, 0, 0, front + 2, 0);
 		int thick = r < 30 ? 3 : 4;
 		p.box(-half, rock, 0, half, top - 1, thick, WHITE);
@@ -466,5 +513,79 @@ final class CastleMap extends Site {
 			double a = -Math.PI / 2 - 0.4 + (i - 8) * 0.13, d = r + 5 + (i * 7 % 5) * 1.5, x = Math.cos(a) * d, z = Math.sin(a) * d;
 			if (river(x, z) > 2) trees.fir(x, s.floor((int) Math.round(x), (int) Math.round(z)), z, (11 + i * 5 % 6) * m, 3.2 * m, false, "spruce", "spruce", "dark_oak");
 		}
+		// A wood all around, open only where the road and the river leave.
+		for (int i = 0; i < 80 * k; i++) {
+			double a = i * 2.39996, d = r + 3 + (i * 7 % 9) * 1.1, x = Math.cos(a) * d, z = Math.sin(a) * d;
+			if (river(x, z) < 2 || Math.abs(x) < 6 && z > 0 || s.noise(x, z, 14, 72) < -0.4 || apart(a, -Math.PI / 2 - 0.4) < 1 || !s.empty((int) Math.round(x), s.floor((int) Math.round(x), (int) Math.round(z)), (int) Math.round(z))) continue;
+			int y = s.floor((int) Math.round(x), (int) Math.round(z));
+			if (i % 4 == 0) trees.oak(x, y, z, any(0.9, 1.2) * m, "oak_wood", "spruce", "dark_oak", "oak", "oak");
+			else trees.fir(x, y, z, any(10, 16) * m, any(2.8, 3.4) * m, false, "spruce", "spruce", "dark_oak");
+		}
+	}
+
+	/** Two machines that threw stones at the wall, and a heap of what they still have. */
+	private void siege() {
+		if (r < 30) return;
+		for (double[] range : new double[][] {{2.0, 2.5}, {0.75, 1.15}}) {
+			double a = quiet(range[0], range[1], r * 0.74);
+			int x = (int) Math.round(Math.cos(a) * r * 0.72), z = (int) Math.round(Math.sin(a) * r * 0.72);
+			if (s.toStart(x, z) < 5.5 || river(x, z) < 4.5 || s.floor(x, z) > 1) continue;
+			Mason.Plot p = new Mason.Plot(s, x, s.floor(x, z), z, Math.abs(x) > Math.abs(z) * 1.3 ? x > 0 ? 3 : 1 : z > 0 ? 0 : 2);
+			String wood = "stripped_spruce_wood";
+			for (int v = -4; v <= 4; v++) for (int u : new int[] {-2, 2}) p.set(u, 0, v, wood);
+			for (int v : new int[] {-4, 0, 4}) for (int u = -1; u <= 1; u++) p.set(u, 0, v, wood);
+			// Two frames shaped like an A, and the arm between them with its weight down.
+			for (int u : new int[] {-2, 2}) for (int h = 1; h < 7; h++) for (int sgn : new int[] {-1, 1}) p.set(u, h, (int) Math.round(sgn * 3 * (1 - h / 6.0)), wood);
+			for (int u = -2; u <= 2; u++) p.set(u, 6, 0, "iron_block");
+			double[] from = {p.wx(0, 3), p.y + 3.5, p.wz(0, 3)}, to = {p.wx(0, -6), p.y + 13, p.wz(0, -6)};
+			s.line((int) from[0], (int) from[1], (int) from[2], to[0], to[1], to[2], 0.4, wood);
+			for (int u = -1; u <= 1; u++) for (int v = 2; v <= 4; v++) for (int h = 2; h < 4; h++) p.set(u, h, v, h == 3 && v == 3 && u == 0 ? wood : "cobblestone");
+			for (int[] b : new int[][] {{4, 0, 1}, {4, 0, 2}, {5, 0, 1}, {4, 1, 1}}) if (s.solid(p.wx(b[0], b[2]), p.y - 1, p.wz(b[0], b[2]))) p.set(b[0], b[1], b[2], "cobblestone");
+			s.take(x, z, 6);
+		}
+	}
+
+	/** Apple trees in rows behind a low wall, where the sun is. */
+	private void orchard() {
+		if (r < 30) return;
+		double a = quiet(-2.75, -2.2, r * 0.76);
+		int cx = (int) Math.round(Math.cos(a) * r * 0.76), cz = (int) Math.round(Math.sin(a) * r * 0.76);
+		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+			int x = cx + (int) Math.round(i * 6 * m), z = cz + (int) Math.round(j * 6 * m);
+			if (far(x, z) > r - 1 || s.toStart(x, z) < 5 || outside(x, z) < tower + 6 || river(x, z) < 3 || !on(x, z, "grass_block") || Math.abs(z) < 4) continue;
+			trees.oak(x, s.floor(x, z), z, 0.5 * m, "oak_log", "oak", "oak", "azalea", "flowering_azalea");
+			drift(x, z, 2.6, 0.5, "dandelion", "short_grass", "short_grass");
+		}
+	}
+
+	/** Grass that nobody cut, stones that were always there, and flowers in one color at a time. */
+	private void meadow() {
+		int[] n = {0};
+		fill(r - 1, (int) Math.round(9 * k * k), 3.6, 7.4, (x, y, z, room) -> {
+			switch (n[0]++ % 5) {
+				case 0 -> {
+					boulder(x, y, z, 1.7 * m, 1.9 * m, Rocks.GRAY, "moss_block");
+					drift(x, z, 4.2 * m, 0.55, "short_grass", "short_grass", "short_grass", "oxeye_daisy", "tall_grass");
+				}
+				case 1 -> {
+					bush(x, y, z, 1.8 * m, 1.7, "oak", "azalea");
+					bush(x + 2 * m, y, z + 1, 1.3 * m, 1.2, "azalea", "flowering_azalea");
+					drift(x, z, 4 * m, 0.5, "short_grass", "cornflower", "short_grass");
+				}
+				case 2 -> drift(x, z, 5 * m, 0.62, "poppy", "short_grass", "short_grass", "short_grass");
+				case 3 -> {
+					// What's left of a wall between two fields.
+					boolean along = Tones.grain(x, 1, z) > 0.5;
+					for (int i = -3; i <= 3; i++) {
+						int px = x + (along ? i : 0), pz = z + (along ? 0 : i);
+						if (s.toStart(px, pz) < 4 || s.floor(px, pz) != y || !on(px, pz, "grass_block")) continue;
+						if (i != 1) s.set(px, y, pz, Tones.grain(px, 2, pz) > 0.5 ? "cobblestone" : "mossy_cobblestone");
+						if (i < 0 && i > -3) s.set(px, y + 1, pz, "cobblestone_slab");
+					}
+					drift(x, z, 4 * m, 0.45, "short_grass", "tall_grass", "fern");
+				}
+				default -> drift(x, z, 5 * m, 0.6, "cornflower", "short_grass", "short_grass", "short_grass");
+			}
+		}, "grass_block", "moss_block");
 	}
 }

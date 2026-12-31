@@ -14,7 +14,7 @@ final class BalloonMap extends Playground {
 		}
 		int shore = Bridges.SHORE;
 		for (int x = -shore + 1; x < shore; x++) for (int z = -1; z <= 1; z++) {
-			s.set(x, -1, z, (x == 0 ? "white" : x < 0 ? "red" : "blue") + "_terracotta");
+			s.set(x, -1, z, (x == 0 ? "white" : x < 0 ? "red" : "blue") + "_concrete");
 			s.floor(x, z, 0);
 		}
 		for (int x = -shore + 3; x < shore; x += 6) light(x, 5, 0);
@@ -35,10 +35,10 @@ final class BalloonMap extends Playground {
 		int shore = Bridges.SHORE, hole = Bridges.HOLE, isle = Bridges.ISLE;
 		String team = color(side);
 		for (int x = shore - 1; x <= hole + 6; x++) for (int z = -isle - 2; z <= isle + 2; z++) {
-			double t = Math.max(Math.abs(z) / (isle + 1.5), Math.abs(x - (shore + hole + 4) / 2.0) / ((hole + 4 - shore) / 2.0 + 1.2)) + s.noise(x * side, z, 3, 93) * 0.09;
+			double t = Math.pow(Math.pow(Math.abs(z) / (isle + 1.8), 3) + Math.pow(Math.abs(x - (shore + hole + 4) / 2.0) / ((hole + 4 - shore) / 2.0 + 1.6), 3), 1 / 3.0) + s.noise(x * side, z, 4, 93) * 0.1;
 			if (t > 1 && Math.abs(z) > 1 || t > 1.15) continue;
 			boolean path = Math.abs(z) <= 1 && x < hole - 2, ring = Math.max(Math.abs(x - hole), Math.abs(z)) == 2, inside = Math.max(Math.abs(x - hole), Math.abs(z)) <= 1;
-			if (!inside) s.set(side * x, -1, z, ring ? team + "_concrete" : path ? "dirt_path" : "grass_block");
+			if (!inside) s.set(side * x, -1, z, ring ? team + "_concrete" : path && !(Math.abs(z) == 1 && s.noise(side * x, z, 2.4, 97) > 0.25) ? "dirt_path" : "grass_block");
 			int down = (int) Math.round(3 + Math.pow(1 - Math.min(1, t), 0.8) * 13 + s.noise(x, z, 3, 95) * 2.4);
 			if (inside || ring) down = Math.max(down, 9);
 			for (int k = 2; k <= down; k++) {
@@ -48,6 +48,22 @@ final class BalloonMap extends Playground {
 			if (!inside) s.floor(side * x, z, 0);
 		}
 		for (int z : new int[] {-4, 4}) light(side * (shore + 5), 4, z);
+		// Grass that a block can still go on, and a tree that came along, behind the hole.
+		for (int x = shore; x <= hole + 6; x++) for (int z = -isle - 1; z <= isle + 1; z++) if (on(side * x, z, "grass_block") && s.empty(side * x, 0, z) && s.noise(side * x, z, 4, 96) > 0.25 && Math.abs(z) > 2 && s.random.nextInt(3) > 0) s.set(side * x, 0, z, "short_grass");
+		int tx = side * (hole + 4), tz = side * 4;
+		if (s.solid(tx, -1, tz)) trees.oak(tx, 0, tz, 0.52, "oak_wood", "oak", "oak", "azalea");
+		// What a balloon needs: bags of sand along the edge, and a winch with its rope.
+		for (int[] at : new int[][] {{shore + 1, 6}, {shore + 2, 6}, {shore + 9, -7}, {shore + 10, -7}}) if (s.solid(side * at[0], -1, at[1]) && s.empty(side * at[0], 0, at[1])) {
+			s.set(side * at[0], 0, at[1], "white_terracotta");
+			if (at[0] % 2 == 0) s.set(side * at[0], 1, at[1], "white_wool");
+		}
+		int wx = side * (shore + 4), wz = -6;
+		if (s.solid(wx, -1, wz) && s.solid(wx + 2, -1, wz)) {
+			for (int d : new int[] {0, 2}) s.column(wx + d, 0, 1, wz, "spruce_fence");
+			s.set(wx + 1, 1, wz, "stripped_birch_log[axis=x]");
+			s.set(wx + 1, 0, wz, "barrel[facing=up]");
+		}
+		if (s.solid(tx, -1, -tz)) bush(tx, 0, -tz, 1.5, 1.2, "azalea", "flowering_azalea");
 	}
 
 	/** Big enough to carry all that. Its ropes go all the way around the land. */
@@ -71,13 +87,14 @@ final class BalloonMap extends Playground {
 		for (double a = 0; a < Math.TAU; a += 0.15) s.set((int) Math.round(cx + Math.cos(a) * 2.6), y0, (int) Math.round(Math.sin(a) * 2.6), "dark_oak_planks");
 		s.set(x0, y0, 0, "shroomlight");
 		for (int[] q : SIDES) s.set(x0 + q[0], y0, q[1], "dark_oak_planks");
-		// Six ropes, down to the rim of the land. None of them hangs where anyone walks.
+		for (int[] q : new int[][] {{2, 2}, {2, -2}, {-2, 2}, {-2, -2}}) for (int y = y0 + 1; y < y0 + 6 && s.empty(x0 + q[0], y, q[1]); y++) s.set(x0 + q[0], y, q[1], "iron_chain[axis=y]");
+		// Six ropes that hang straight down from its widest part to the rim of the land. None of them is where anyone walks.
 		for (int i = 0; i < 6; i++) {
-			double a = (i < 3 ? 1 : -1) * (0.95 + i % 3 * 0.62), ex = cx - side + Math.cos(a) * 9.6, ez = Math.sin(a) * 9.8, fx = cx + Math.cos(a) * 2.6, fz = Math.sin(a) * 2.6;
-			s.line(fx, low - 1, fz, ex, 0, ez, 0.2, "oak_fence");
-			int x = (int) Math.round(ex), z = (int) Math.round(ez);
+			double a = (i < 3 ? 1 : -1) * (0.95 + i % 3 * 0.62);
+			int x = (int) Math.round(cx - side + Math.cos(a) * 9.2), z = (int) Math.round(Math.sin(a) * 9.4);
+			while (Math.abs(z) > 5 && !s.solid(x, -1, z)) z -= Integer.signum(z);
 			s.set(x, -1, z, "stripped_dark_oak_wood");
-			s.set(x, 0, z, "stripped_dark_oak_wood");
+			for (int y = 0; y < cy && !s.solid(x, y, z); y++) s.set(x, y, z, y == 0 ? "stripped_dark_oak_wood" : "spruce_fence");
 		}
 	}
 

@@ -22,12 +22,35 @@ final class CanyonMap extends Site {
 		gap = quiet(-0.95, -0.25, r * 0.9);
 	}
 
+	/** Which layer of stone this is. All of them dip a little, the same way everywhere. */
+	private int bed(double x, int y, double z) {
+		return (int) Math.floor(y + s.noise(x, z, 26, 3) * 1.2 + 0.5);
+	}
+
+	/** How far each layer sticks out: soft ones are eaten away, hard ones hang over them. */
+	private double jut(double x, int y, double z) {
+		int at = bed(x, y, z);
+		double worn = 0.5 + 0.5 * s.noise(x, z, 11, 30);
+		if (at < 1) return 1.7 * worn + 0.3;
+		if (at < 3) return 0.6 * worn;
+		if (at < 6) return -1.5 * worn - 0.3;
+		if (at < 8) return 1.1;
+		if (at < 13) return -0.4 * worn;
+		if (at < 15) return 0.9;
+		return at < 18 ? -1.6 * worn - 0.4 : -0.6;
+	}
+
 	/** Layers of stone, the same everywhere: dark and red below, paler above, and two thin light ones. */
 	private String layer(int x, int y, int z) {
-		int at = (int) Math.floor(y + s.noise(x, z, 26, 3) * 1.2 + 0.5);
-		if (at < -1) return "brown_terracotta";
-		if (at < 2) return "red_terracotta";
-		if (at < 6) return "terracotta";
+		int at = bed(x, y, z);
+		// Here and there a lens of something harder.
+		double lens = s.noise(x, z, 9, 31 + at / 2);
+		if (lens > 0.52 && (at == 3 || at == 4)) return "brown_terracotta";
+		if (lens > 0.46 && (at == 8 || at == 9 || at == 15)) return "cut_red_sandstone";
+		if (at < -1) return "packed_mud";
+		if (at < 2) return s.noise(x, z, 6, 33) > 0.5 ? "brown_terracotta" : "red_terracotta";
+		// Rough and smooth of the same color.
+		if (at < 6) return s.noise(x, z, 7, 34) + s.cloud(x, y, z, 3, 35) * 0.5 > 0.42 ? "brown_terracotta" : "terracotta";
 		if (at == 6) return "white_terracotta";
 		if (at < 11) return "orange_terracotta";
 		if (at < 13) return "terracotta";
@@ -57,7 +80,10 @@ final class CanyonMap extends Site {
 	/** How high the ledge is that winds up around a rock, or less than nothing where there's none. */
 	private double way(double x, double z) {
 		double out = rock(x, z);
-		if (out < 0 || out > ledge) return -1;
+		return out < 0 || out > ledge ? -1 : rise(x, z);
+	}
+
+	private double rise(double x, double z) {
 		if (x < 0) {
 			x = -x;
 			z = -z;
@@ -69,17 +95,21 @@ final class CanyonMap extends Site {
 	private double wall(double x, double z) {
 		double d = far(x, z), a = Math.atan2(z, x), north = 0.5 - 0.5 * Math.sin(a);
 		// Buttresses, with deep shadows in between.
-		double edge = r * 1.0 + Math.abs(s.noise(x, z, 8, 7)) * 7 - 2 + 2.6 * Math.sin(a * 3 + 0.8);
+		double edge = r * 1.0 + s.noise(x, z, 17, 7) * 5 + 1 + 2.6 * Math.sin(a * 3 + 0.8);
 		// The cliff where the houses are comes closer.
 		double at = apart(a, home) * r;
 		edge -= 5 * m * Sketch.smooth(13 * m - at, 0, 5);
-		if (d < edge) return 0;
+		// What came down from it lies at its foot.
+		if (d < edge) return d > edge - 2.4 - s.noise(x, z, 4, 25) && s.noise(x, z, 5, 26) > 0.05 && river(x, z) > 2.5 && calm(x, z) > 0.8 ? 1 : 0;
 		double top = Forms.mix(7, 19, north * north) + 2.5 * Math.sin(a * 5 + 1) + (d > edge + 5 + s.noise(x, z, 7, 8) * 3 ? 5 * north + 2 : 0);
 		top = Math.max(top, 13 * Sketch.smooth(13 * m - at, 0, 3));
 		// Dry side valley, just wide enough to look into.
 		double along = Math.cos(gap) * x + Math.sin(gap) * z, side = -Math.sin(gap) * x + Math.cos(gap) * z + Math.sin((d - r) * 0.35) * 2;
 		if (along > 0 && Math.abs(side) < 2.6 + s.noise(x, z, 5, 9)) return d > r + 9 ? 3 : 0;
-		return river(x, z) < 2 + s.noise(x, z, 6, 20) ? 0 : Math.round(top / 3 + s.noise(x, z, 12, 10) * 0.4) * 3 + 1;
+		if (river(x, z) < 2 + s.noise(x, z, 6, 20)) return z > 0 && d > r + 4 ? 14 : 0;
+		// A ledge where the first light layer is, wide in some places and gone in others.
+		if (top > 9 && d < edge + 1.8 + s.noise(x, z, 14, 24) * 3.4) return 7;
+		return Math.round(top / 3 + s.noise(x, z, 16, 10) * 0.4) * 3 + 1;
 	}
 
 	@Override
@@ -87,13 +117,17 @@ final class CanyonMap extends Site {
 		s.bottom = -5;
 		ground();
 		water(r + 13, (x, z) -> Math.max(river(x, z) + bed * 0.36, 2.6 - s.toStart((int) Math.round(x), (int) Math.round(z))), 0, 3, "smooth_sandstone");
+		cliffs();
 		arch();
+		spring();
 		houses();
 		mine();
 		ladders();
+		talus();
 		boulders();
 		needles();
 		plants();
+		scrub();
 	}
 
 	/** Pale sand by the river, red sand below the cliffs, and rock in layers. */
@@ -109,13 +143,69 @@ final class CanyonMap extends Site {
 			wall = Math.min(walls[x + n][z + n], by[2]);
 			double h = Math.max(wall, wet < 0.5 ? 0 : way >= 0 ? way : at < 0 ? high : 0);
 			if (s.toStart(x, z) < 3) h = 0;
-			boolean half = way >= 0 && h == way && h < high && Math.floorMod((int) Math.round(h * 2), 2) == 1;
-			int full = way >= 0 && h == way ? (int) Math.round(h * 2) / 2 : (int) Math.round(h);
-			String top = way >= 0 && full > 0 && full < high ? "smooth_red_sandstone" : full > 0 ? "red_sand" : near(x, z) + s.noise(x, z, 5, 11) * 1.6 < 4.2 ? "red_sand" : "sand";
-			for (int y = Math.min(s.bottom, full - 3); y < full; y++) s.set(x, y, z, y == full - 1 ? top : full < 1 ? y > -4 && y > full - 3 ? top.equals("sand") ? "sandstone" : "red_sandstone" : "terracotta" : layer(x, y, z));
-			if (half) s.set(x, full, z, "smooth_red_sandstone_slab");
+			boolean plain = h == 0 && s.toStart(x, z) > 4 && wet > 2 && at > ledge + 1;
+			if (plain) {
+				// Low shelves of rock and sand, one step high at the most.
+				double shelf = (s.noise(x, z, 9, 23) - 0.12) * Sketch.smooth(s.toStart(x, z), 4, 7) * Sketch.smooth(wet, 2, 4);
+				h = shelf > 0.36 ? 1 : shelf > 0.16 ? 0.5 : 0;
+			}
+			boolean half = (plain || way >= 0 && h == way && h < high) && Math.floorMod((int) Math.round(h * 2), 2) == 1;
+			int full = plain || way >= 0 && h == way ? (int) Math.round(h * 2) / 2 : (int) Math.round(h);
+			String top = way >= 0 && full > 0 && full < high ? "smooth_red_sandstone" : full > 0 && !plain ? "red_sand" : near(x, z) + s.noise(x, z, 5, 11) * 1.6 < 4.2 ? "red_sand" : "sand";
+			for (int y = Math.min(s.bottom, full - 3); y < full; y++) s.set(x, y, z, y == full - 1 ? top : full < 1 || plain ? y > -4 && y > full - 3 ? top.equals("sand") ? "sandstone" : "red_sandstone" : "terracotta" : layer(x, y, z));
+			if (half) s.set(x, full, z, plain && !top.equals("red_sand") ? "smooth_sandstone_slab" : "smooth_red_sandstone_slab");
 			s.floor(x, z, half ? full + 1 : full);
 		});
+	}
+
+	/** Every layer of the cliffs is as deep as its stone is hard. */
+	private void cliffs() {
+		int n = r + 15, top = 30;
+		s.disc(r + 11, (x, z, d) -> {
+			if (s.toStart(x, z) < 4) return;
+			double at = rock(x, z), way = way(x, z), here = wall(x, z);
+			boolean by = d > r * 0.8, stone = at < 3 && at > -4 && way < 0 && rise(x, z) < 0, face = at > ledge - 2 && at < ledge + 2;
+			if (!by && !stone && !face) return;
+			for (int y = 0; y < top; y++) {
+				double out = jut(x, y, z);
+				if (stone && y < high) {
+					if (out > 0 && at >= 0 && at < out && river(x, z) > 1) s.set(x, y, z, layer(x, y, z));
+					if (out < 0 && at < 0 && at > out && y < high - 2) s.clear(x, y, z);
+				}
+				// The way up is a shelf of the same stone, so its face is worn the same way.
+				double up = rise(x, z);
+				if (up > 2.5 && at > ledge - 2 && at < ledge + 2 && river(x, z) > 1 && y < up - 1) {
+					if (out > 0 && at >= ledge && at - ledge < out) s.set(x, y, z, layer(x, y, z));
+					if (out < 0 && at < ledge && at - ledge > out && y < up - 2) s.clear(x, y, z);
+				}
+				if (!by || at < ledge + 2) continue;
+				double c = x / d, q = z / d, there = wall(x + c * out, z + q * out);
+				if (out > 0 && here <= y && there > y && river(x, z) > 1 && s.solid((int) Math.round(x + c), y, (int) Math.round(z + q))) s.set(x, y, z, layer(x, y, z));
+				if (out < 0 && here > y + 2 && there <= y && y > 0) s.clear(x, y, z);
+			}
+			if (here == 0 && way < 0 && at >= 0) {
+				int y = 0;
+				while (y < 3 && s.solid(x, y, z)) y++;
+				if (y > 0) s.floor(x, z, y);
+			}
+		});
+	}
+
+	/** The river comes out of the rock high up and falls into its bed. */
+	private void spring() {
+		double z = Math.sqrt(Math.max(0, (r + 4) * (r + 4) - r * r * 0.04)), x = bend(z);
+		int from = (int) Math.round(z), wide = (int) Math.round(1.6 * m) + 1, top = 11;
+		for (int u = -wide; u <= wide; u++) {
+			int px = (int) Math.round(x) + u, pz = from - 3;
+			while (pz < from + 9 && !s.solid(px, 5, pz)) pz++;
+			int high = top - (Math.abs(u) == wide ? 1 : 0);
+			for (int y = high; y < high + 3 - Math.abs(u) / 2; y++) for (int v = 0; v < 5; v++) s.clear(px, y, pz + v);
+			for (int y = high + 2 - Math.abs(u) / 2; y >= -1; y--) if (y <= high) s.set(px, y, pz - 1, y == high ? "water" : "water[level=8]");
+			for (int v = 0; v < 4; v++) {
+				s.set(px, high, pz + v, "water");
+				s.set(px, high - 1, pz + v, "gravel");
+			}
+		}
 	}
 
 	/** How far it is to the foot of the next cliff. */
@@ -267,6 +357,25 @@ final class CanyonMap extends Site {
 
 	private static final Tones RED = Tones.of("red_terracotta", "terracotta", "orange_terracotta");
 
+	/** All along the foot of the cliffs lies what the rain brought down: sand first, and stones in it. */
+	private void talus() {
+		int many = (int) Math.round(34 * k);
+		for (int i = 0; i < many; i++) {
+			double a = Math.TAU * i / many + 0.3 * Math.sin(i * 5.1), d = r * 0.6;
+			while (d < r + 6 && wall(Math.cos(a) * d, Math.sin(a) * d) < 3) d += 0.5;
+			double x = Math.cos(a) * (d - 1.2), z = Math.sin(a) * (d - 1.2), size = (1.1 + i * 7 % 5 * 0.32) * m;
+			if (d > r + 5 || s.toStart((int) x, (int) z) < size + 3.5 || river(x, z) < 2.5 || rock(x, z) < ledge + 2 || apart(a, home) * r < 13 * m || apart(a, mine) * r < 6) continue;
+			Forms.Form heap = Forms.rough(Forms.egg(x + Math.cos(a) * 1.4, -0.4, z + Math.sin(a) * 1.4, size * 2.6, 1.5 + size * 0.7, size * 2.6), s, 0.5, 3, 36);
+			sculpt.make(heap, x - size * 4, 0, z - size * 4, x + size * 4, 4, z + size * 4, (px, y, pz, up, in) -> s.toStart(px, pz) < 3.5 ? null : up > 0.5 ? "red_sand" : "packed_mud", false, true);
+			if (i % 2 == 0) rocks.outcrop(x - Math.cos(a) * size, -0.7, z - Math.sin(a) * size, size, size * 1.1, RED);
+		}
+		s.disc(r, (x, z, d) -> {
+			int y = Math.max(0, s.floor(x, z));
+			while (y < 5 && !s.empty(x, y, z) && s.solid(x, y - 1, z)) y++;
+			if (y > s.floor(x, z) && y < 5) s.floor(x, z, y);
+		});
+	}
+
 	/** What fell down from the cliffs. */
 	private void boulders() {
 		for (double[] t : new double[][] {{1.12, 0.93, 3.2, 4}, {2.05, 0.95, 2.6, 3}, {-1.05, 0.84, 2.8, 4}, {-2.2, 0.92, 3.4, 5}, {0.5, 0.6, 1.8, 2}, {0.5 + Math.PI, 0.6, 1.8, 2}}) {
@@ -278,10 +387,11 @@ final class CanyonMap extends Site {
 
 	private void plants() {
 		// Trees only where the water is.
-		for (double[] t : new double[][] {{-0.72, -7, 1.25}, {0.66, 7.5, 1.2}, {0.9, -6.5, 0.85}, {-0.44, 7.5, 0.8}}) {
+		for (double[] t : new double[][] {{-0.72, -7, 1.25}, {0.5, -8.5, 1.2}, {0.9, -6.5, 0.85}, {-0.44, 7.5, 0.8}}) {
 			double z = r * t[0], x = bend(z) + t[1] * m;
 			if (s.toStart((int) x, (int) z) < 5 || s.floor((int) Math.round(x), (int) Math.round(z)) != 0 || river(x, z) < 0.5) continue;
-			trees.umbrella(x, 0, z, t[2] * m, "acacia_wood", "oak", "acacia", "acacia");
+			if (t[2] > 1) trees.umbrella(x, 0, z, t[2] * 0.72 * m, "acacia_wood", "acacia");
+			else trees.dead(x, 0, z, 0.55 * m, "acacia");
 		}
 		s.disc(r + 1, (x, z, d) -> {
 			int y = s.floor(x, z);
@@ -304,11 +414,60 @@ final class CanyonMap extends Site {
 
 	/** One of the tall ones, with arms. */
 	private void cactus(int x, int y, int z) {
-		int high = 5;
+		int high = 4 + s.random.nextInt(3), arms = 1 + s.random.nextInt(3), turn = s.random.nextInt(4);
 		s.column(x, y, y + high, z, "green_terracotta");
-		s.set(x + 1, y + 2, z, "green_terracotta");
-		s.column(x + 2, y + 2, y + 4, z, "green_terracotta");
-		s.set(x - 1, y + 3, z, "green_terracotta");
-		s.column(x - 2, y + 3, y + 5, z, "green_terracotta");
+		for (int i = 0; i < arms; i++, turn++) {
+			int dx = SIDES[turn % 4][0], dz = SIDES[turn % 4][1], from = y + 1 + s.random.nextInt(high - 2);
+			s.set(x + dx, from, z + dz, "green_terracotta");
+			s.column(x + dx * 2, from, from + 1 + s.random.nextInt(2), z + dz * 2, "green_terracotta");
+		}
+	}
+
+	/** Stones that came down, dry bushes, and a wagon that didn't get any further. */
+	private void scrub() {
+		int[] n = {0};
+		fill(r * 0.97, (int) Math.round(17 * k * k), 3.2, 5.6, (x, y, z, room) -> {
+			switch (n[0]++ % 6) {
+				case 0, 3 -> {
+					rocks.outcrop(x, y - 0.8, z, 1.9 * m, 2.4 * m, RED);
+					rocks.outcrop(x + 2.2 * m, y - 0.9, z + 1.2 * m, 1.1 * m, 1.3 * m, RED);
+					drift(x, z, 4 * m, 0.4, "short_dry_grass", "dead_bush", "tall_dry_grass");
+				}
+				case 1 -> {
+					cactus(x, y, z);
+					drift(x, z, 4 * m, 0.5, "short_dry_grass", "short_dry_grass", "bush", "bush");
+				}
+				case 2 -> {
+					if (s.toStart(x, z) < 6 || n[0] > 6) {
+						cactus(x, y, z);
+						drift(x, z, 3 * m, 0.4, "short_dry_grass", "dead_bush");
+						return;
+					}
+					// Two wheels, a bed of boards, and hoops without their cloth.
+					boolean along = Tones.grain(x, 8, z) > 0.5;
+					Mason.Plot p = new Mason.Plot(s, x, y, z, along ? 0 : 1);
+					for (int v = -3; v <= 3; v++) for (int u = -1; u <= 1; u++) {
+						p.set(u, 1, v, "spruce_planks");
+						if (Math.abs(u) == 1) p.set(u, 2, v, "spruce_slab");
+					}
+					for (int v : new int[] {-2, 2}) for (int sgn : new int[] {-1, 1}) {
+						new Mason(s).make(p, (a, h, c) -> Math.max(Math.abs(Forms.len(c - v, h - 1) - 1.1) - 0.45, Math.abs(a - sgn * 2) - 0.5), sgn * 2 - 1, 0, v - 2, sgn * 2 + 1, 3, v + 2, (a, h, c, up, in) -> "dark_oak_planks", true);
+						p.set(sgn * 2, 1, v, "stripped_dark_oak_log");
+					}
+					// Its cloth, tight over three hoops.
+					for (int v = -3; v <= 3; v++) {
+						for (int sgn : new int[] {-1, 1}) p.set(sgn * 2, 3, v, "white_wool");
+						for (int u = -1; u <= 1; u++) p.set(u, u == 0 ? 5 : 4, v, "white_wool");
+						if (v % 3 == 0) p.set(0, 5, v, "light_gray_wool");
+					}
+					p.set(0, 2, 1, "barrel[facing=up]");
+				}
+				case 4 -> drift(x, z, 5 * m, 0.45, "short_dry_grass", "short_dry_grass", "tall_dry_grass", "dead_bush");
+				default -> {
+					cactus(x, y, z);
+					drift(x, z, 3 * m, 0.4, "short_dry_grass", "dead_bush");
+				}
+			}
+		}, "sand", "red_sand");
 	}
 }

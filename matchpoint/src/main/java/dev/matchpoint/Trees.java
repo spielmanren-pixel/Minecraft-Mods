@@ -32,8 +32,24 @@ final class Trees {
 			z0 = Math.min(z0, p[2] - p[3] - 1);
 			z1 = Math.max(z1, p[2] + p[3] + 1);
 		}
-		for (int i = 0; i + 1 < line.length; i++) s.line(line[i][0], line[i][1], line[i][2], line[i + 1][0], line[i + 1][1], line[i + 1][2], 0.5, bark);
+		for (int i = 0; i + 1 < line.length; i++) thread(line[i], line[i + 1], bark);
 		sculpt.make(Forms.along(line), x0, y0, z0, x1, y1, z1, (x, y, z, up, in) -> bark, true, false);
+	}
+
+	/** One block thin, and every block of it shares a whole side with the next. */
+	private void thread(double[] a, double[] b, String bark) {
+		int steps = (int) Math.ceil(Forms.len(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 4) + 1, x = (int) Math.round(a[0]), y = (int) Math.round(a[1]), z = (int) Math.round(a[2]);
+		s.set(x, y, z, bark);
+		for (int i = 1; i <= steps; i++) {
+			double t = (double) i / steps;
+			int nx = (int) Math.round(Forms.mix(a[0], b[0], t)), ny = (int) Math.round(Forms.mix(a[1], b[1], t)), nz = (int) Math.round(Forms.mix(a[2], b[2], t));
+			while (x != nx || y != ny || z != nz) {
+				if (y != ny) y += Integer.signum(ny - y);
+				else if (x != nx) x += Integer.signum(nx - x);
+				else z += Integer.signum(nz - z);
+				s.set(x, y, z, bark);
+			}
+		}
 	}
 
 	/** Roots that run out over the ground. */
@@ -75,9 +91,14 @@ final class Trees {
 
 	/** @param lean where it leans to */
 	void cherry(double x, int y, double z, double size, double lean) {
+		cherry(x, y, z, size, lean, 1);
+	}
+
+	/** @param tall how much longer its trunk is than usual */
+	void cherry(double x, int y, double z, double size, double lean, double tall) {
 		String bark = "cherry_wood";
 		Sculpt.Skin leaf = (a, b, c, up, in) -> leaves("cherry");
-		double high = 7 * size, off = r(1.4, 2.2) * size, thick = 0.35 + 0.5 * size;
+		double high = 7 * size * tall, off = r(1.4, 2.2) * size, thick = 0.35 + 0.5 * size;
 		double bx = x + Math.cos(lean) * off * 0.9, bz = z + Math.sin(lean) * off * 0.9, tx = x - Math.cos(lean + 0.5) * off * 0.4, tz = z - Math.sin(lean + 0.5) * off * 0.4;
 		double[][] trunk = Forms.curve(new double[][] {{x, y - 1, z, thick * 1.4}, {x, y + 0.6, z, thick * 1.05}, {bx, y + high * 0.5, bz, thick * 0.85}, {tx, y + high, tz, thick * 0.55}}, 7);
 		wood(trunk, bark);
@@ -87,7 +108,7 @@ final class Trees {
 		head(tx, y + high + 2.1 * size, tz, 3 * size, 2.3 * size, 5, leaf);
 		for (int i = 0; i < limbs; i++) {
 			// The lowest one reaches out the furthest, over the side the trunk leans to.
-			double t = (double) i / limbs, a = turn + Math.TAU * i * 0.618, far = Forms.mix(6.2, 3.6, t) * size, from = Forms.mix(0.52, 0.9, t);
+			double t = (double) i / limbs, a = turn + Math.TAU * i * 0.618, far = Forms.mix(6.2, 3.6, t) * size, from = Forms.mix(size > 1.5 ? 0.7 : 0.52, 0.92, t);
 			double[] at = trunk[(int) (from * (trunk.length - 1))];
 			double ex = at[0] + Math.cos(a) * far, ez = at[2] + Math.sin(a) * far, ey = at[1] + Forms.mix(1.2, 1.9, t) * size;
 			wood(Forms.curve(new double[][] {{at[0], at[1], at[2], thick * 0.55}, {Forms.mix(at[0], ex, 0.45), at[1] + 0.3 * size, Forms.mix(at[2], ez, 0.45), thick * 0.42}, {ex, ey, ez, 0.4}}, 6), bark);
@@ -160,8 +181,7 @@ final class Trees {
 	/** A trunk that bends towards the light, and leaves that rise and then hang. */
 	void palm(double x, int y, double z, double high, double towards, double lean) {
 		double tx = x + Math.cos(towards) * lean, tz = z + Math.sin(towards) * lean, top = y + high;
-		Forms.Form trunk = Forms.along(Forms.curve(new double[][] {{x, y - 1, z, 1.25}, {x, y + 0.6, z, 0.85}, {Forms.mix(x, tx, 0.28), y + high * 0.45, Forms.mix(z, tz, 0.28), 0.62}, {tx, top, tz, 0.55}}, 8));
-		sculpt.make(trunk, Math.min(x, tx) - 2, y - 1, Math.min(z, tz) - 2, Math.max(x, tx) + 2, top + 1, Math.max(z, tz) + 2, (a, b, c, up, in) -> "mud_bricks");
+		wood(Forms.curve(new double[][] {{x, y - 1, z, 1}, {x, y + 0.6, z, 0.6}, {Forms.mix(x, tx, 0.28), y + high * 0.45, Forms.mix(z, tz, 0.28), 0.42}, {tx, top, tz, 0.4}}, 8), "stripped_jungle_wood");
 		int fronds = 9;
 		double turn = r(0, Math.TAU);
 		String leaf = leaves("jungle");
@@ -176,6 +196,21 @@ final class Trees {
 			}
 		}
 		s.add((int) Math.round(tx), (int) Math.round(top + 1), (int) Math.round(tz), leaf);
+	}
+
+	/** Big leaves straight out of the ground that bend over at their tips. */
+	void frond(double x, int y, double z, double size, String kind) {
+		int count = 6 + s.random.nextInt(3);
+		double turn = r(0, Math.TAU);
+		for (int i = 0; i < count; i++) {
+			double a = turn + Math.TAU * i / count + r(-0.2, 0.2), far = size * r(0.8, 1.2), rise = size * r(0.6, 1);
+			for (double t = 0; t <= 1; t += 0.4 / far) {
+				double out = far * t, up = rise * Math.sin(t * 2.5) * 1.15;
+				int px = (int) Math.round(x + Math.cos(a) * out), py = (int) Math.round(y + up - 0.3), pz = (int) Math.round(z + Math.sin(a) * out);
+				if (py >= y) s.add(px, py, pz, leaves(kind));
+			}
+		}
+		s.add((int) Math.round(x), y, (int) Math.round(z), leaves(kind));
 	}
 
 	/** A tree of the plains: a slanting trunk that splits, and a few flat roofs of leaves. */
@@ -212,11 +247,11 @@ final class Trees {
 		for (int i = 0; i < limbs; i++) {
 			double from = Forms.mix(0.45, 0.85, (double) i / limbs), a = lean + 2.4 * i + r(-0.3, 0.3), far = r(4.4, 6) * size * (1.2 - from * 0.6);
 			double[] at = trunk[(int) (from * (trunk.length - 1))];
-			double[][] limb = Forms.curve(new double[][] {{at[0], at[1], at[2], thick * 0.45}, {at[0] + Math.cos(a) * far * 0.5, at[1] + r(-0.2, 0.7) * size, at[2] + Math.sin(a) * far * 0.5, thick * 0.3}, {at[0] + Math.cos(a + 0.25) * far, at[1] + r(1.8, 3) * size, at[2] + Math.sin(a + 0.25) * far, 0.35}}, 6);
+			double[][] limb = Forms.curve(new double[][] {{at[0], at[1], at[2], Math.max(0.6, thick * 0.6)}, {at[0] + Math.cos(a) * far * 0.5, at[1] + r(-0.2, 0.7) * size, at[2] + Math.sin(a) * far * 0.5, Math.max(0.55, thick * 0.42)}, {at[0] + Math.cos(a + 0.25) * far, at[1] + r(1.8, 3) * size, at[2] + Math.sin(a + 0.25) * far, 0.42}}, 6);
 			wood(limb, bark);
 			double[] f = limb[limb.length - 5];
 			double b = a - 0.8, out = r(2, 3) * size;
-			wood(Forms.curve(new double[][] {{f[0], f[1], f[2], 0.35}, {f[0] + Math.cos(b) * out * 0.6, f[1] + 0.5 * size, f[2] + Math.sin(b) * out * 0.6, 0.35}, {f[0] + Math.cos(b) * out, f[1] + 2.2 * size, f[2] + Math.sin(b) * out, 0.35}}, 4), bark);
+			wood(Forms.curve(new double[][] {{f[0], f[1], f[2], 0.5}, {f[0] + Math.cos(b) * out * 0.6, f[1] + 0.5 * size, f[2] + Math.sin(b) * out * 0.6, 0.45}, {f[0] + Math.cos(b) * out, f[1] + 2.2 * size, f[2] + Math.sin(b) * out, 0.42}}, 4), bark);
 		}
 	}
 

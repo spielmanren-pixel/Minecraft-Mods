@@ -1,6 +1,6 @@
 package dev.matchpoint;
 
-/** A temple that a tree took over: it stands on the roof, and its roots run down the walls. */
+/** A temple with a face of jade on top. A tree has got hold of one of its corners. */
 final class JungleMap extends Site {
 	private static final Tones ROCK = Tones.of("cobbled_deepslate", "tuff", "andesite", "stone");
 	private static final Tones WALL = new Tones(1.1, "mossy_stone_bricks", "stone_bricks");
@@ -68,15 +68,18 @@ final class JungleMap extends Site {
 		shade(r + 12, (x, z) -> s.noise(x, z, 9, 88) * 1.2 - 0.6 + Sketch.smooth(far(x, z), r * 0.8, r) * 0.5, "grass_block", "podzol");
 		double end = r * 0.94;
 		for (double[][] line : new double[][][] {{{0, foot + 9}, {-2 * k, r * 0.72}, {3 * k, end}}, {{0, -foot - 9}, {3 * k, -r * 0.75}, {-2 * k, -end}}, {{foot + 1, 0}, {r * 0.62, 3 * k}, {end, -1 * k}}, {{-foot - 1, 0}, {-r * 0.66, -3 * k}, {-end, 2 * k}}}) {
-			Forms.Flat way = way(1.6, line);
+			Forms.Flat way = way(1.9, line);
 			s.disc(r, (x, z, d) -> {
 				int y = s.floor(x, z) - 1;
-				double at = way.at(x, z) + s.noise(x, z, 4, 89) * 0.8;
+				double at = way.at(x, z) + s.noise(x, z, 4, 89) * 0.6;
 				if (at > 0.4 || y != -1 || !s.solid(x, y, z) || stream.at(x, z) < 0.4) return;
 				double worn = s.noise(x, z, 3.5, 90);
-				s.set(x, y, z, worn > 0.4 ? "mossy_cobblestone" : worn > -0.35 && at < -0.4 ? BRICK : worn > -0.1 ? "mossy_stone_bricks" : "coarse_dirt");
+				s.set(x, y, z, worn > 0.45 ? "mossy_cobblestone" : at < -0.3 ? worn > -0.5 ? BRICK : "mossy_stone_bricks" : worn > 0 ? "mossy_stone_bricks" : "mossy_cobblestone");
 			});
 		}
+		// Flowers beside the ways, a patch here and a patch there.
+		double[][] beds = {{2.4, foot + 12, 0}, {-3.4, -foot - 12, 1}, {foot + 8, 4.2, 0}, {r * 0.78, -3.6, 1}, {-foot - 8, -4.2, 0}, {-r * 0.78, 3.6, 1}, {4.6, r * 0.8, 1}, {-4.4, -r * 0.82, 0}};
+		for (double[] b : beds) if (stream.at(b[0], b[1]) > 1.5) drift(b[0] + (Math.abs(b[0]) < 6 ? Math.signum(b[0]) * 2 : 0), b[1], 3.2, 0.8, b[2] == 0 ? new String[] {"blue_orchid", "allium", "blue_orchid"} : new String[] {"orange_tulip", "red_tulip", "peony"});
 		// A slab of stone over the stream where the stairs come down.
 		s.disc(r, (x, z, d) -> {
 			if (Math.abs(x) > 3 || z < foot || stream.at(x, z) > 1.6 || z > foot + 14 * m) return;
@@ -181,6 +184,8 @@ final class JungleMap extends Site {
 				else s.set(x, y, z, "stone");
 				s.floor(x, z, from + rise);
 			}
+			// Flat pillars along the lowest wall, so it isn't one gray face.
+			if (i == 0) for (int k = -h; k <= h; k++) if (Math.floorMod(k + h, 4) == 0 || Math.abs(k) == h) for (int[] side : SIDES) for (int y = -2; y < rise - 1; y++) s.set(side[0] != 0 ? side[0] * (h + 1) : k, y, side[0] != 0 ? k : side[1] * (h + 1), y == 0 ? "chiseled_stone_bricks" : BRICK);
 			// The edge of every step sticks out a little.
 			for (int k = -h; k <= h; k++) for (int[] side : SIDES) {
 				int x = side[0] != 0 ? side[0] * (h + 1) : k, z = side[0] != 0 ? k : side[1] * (h + 1);
@@ -191,9 +196,18 @@ final class JungleMap extends Site {
 			int y = built(x, z);
 			if (y > 0 && y < roof && s.noise(x, z, 5, 87) > 0.18 && !"polished_andesite".equals(s.get(x, y - 1, z))) s.set(x, y - 1, z, "moss_block");
 		});
+		// Strands from every step to the one below.
+		s.disc(foot * 1.5, (x, z, d) -> {
+			for (int i = 0; i < steps; i++) if (Math.max(Math.abs(x), Math.abs(z)) == half(i) + 2 && Math.min(Math.abs(x), Math.abs(z)) > 5 && s.noise(x + z, i * 9, 2.2, 96) > 0.25) {
+				int y = (i + 1) * rise - 1, length = 1 + s.random.nextInt(rise);
+				for (int h = 0; h < length; h++) if (s.empty(x, y - h, z)) s.set(x, y - h, z, Trees.leaves("jungle"));
+			}
+		});
 		shrine();
+		comb();
 		for (int turn : new int[] {0, 2}) flight(turn);
 		tunnel();
+		for (int side : new int[] {1, 3}) mask(side);
 		s.heart = top;
 		tree();
 	}
@@ -219,7 +233,44 @@ final class JungleMap extends Site {
 		}
 		for (int u : new int[] {-3, 3}) {
 			for (int v = -from - top; v > -from - top - 2; v--) for (int du = 0; du < 2; du++) for (int y = -1; y < 2; y++) p.set(u + (u < 0 ? -du : du), y, v, y == 1 ? "polished_andesite" : BRICK);
+			// A fire on both sides of the first stair.
+			p.set(u + (u < 0 ? -1 : 1), 2, -from - top - 1, "shroomlight");
 		}
+	}
+
+	/** A face as high as the temple's steps, cut from pale stone. Its mouth is the way in, and its eyes glow. */
+	private void mask(int turn) {
+		boolean small = r < 30;
+		int out = foot + (small ? 2 : 3);
+		// It looks away from the middle: u to its left, v into the temple.
+		Mason.Plot p = new Mason.Plot(s, turn == 1 ? -out : out, 0, 0, turn);
+		Mason mason = new Mason(s);
+		double f = small ? 0.72 : 1;
+		Forms.Form head = Forms.box(0, 4.4 * f, 3.4 * f, 5.6 * f, 5.4 * f, 3.4 * f, 1.6), jaw = Forms.box(0, 0.6, 2.6 * f, 4.2 * f, 1.4, 3.2 * f, 0.8), brow = Forms.box(0, 7.6 * f, 0.4, 5.2 * f, 0.9, 1.3, 0.5);
+		Forms.Form nose = (u, h, v) -> Math.max(Math.max(Math.abs(u) - 0.8 - (7.4 * f - h) * 0.22, -v - 0.4 - (7.4 * f - h) * 0.34), Math.max(4.6 * f - h, h - 7.4 * f));
+		Forms.Form crown = Forms.all(Forms.box(0, 10 * f, 3 * f, 6.2 * f, 0.8, 3.4 * f, 0.4), (u, h, v) -> Math.max(Math.max(Math.abs(v - 1) - 1.1, Math.abs(u) - 6.6 * f), Math.max(9 * f - h, h - 11.4 * f - 4.6 * f * Math.pow(Math.max(0, 1 - Math.abs(u) / (7.2 * f)), 0.6)))), ears = Forms.all(Forms.box(-6.2 * f, 5 * f, 2.6 * f, 0.9, 2.4 * f, 1.4, 0.5), Forms.box(6.2 * f, 5 * f, 2.6 * f, 0.9, 2.4 * f, 1.4, 0.5));
+		mason.make(p, Forms.all(head, jaw, brow, nose, crown, ears), -9, -1, -4, 9, 17, 8, (u, h, v, up, in) -> {
+			double au = Math.abs(u);
+			// Feathers over a golden band.
+			if (h > 10.8 * f) return h > 10.9 * f + 4.6 * f * Math.pow(Math.max(0, 1 - au / (7.2 * f)), 0.6) - 1.1 && v < 1 ? "waxed_oxidized_cut_copper!" : "polished_andesite!";
+			if (h > 9.2 * f) return au < 0.6 ? "gold_block" : Math.floorMod((int) Math.round(u), 3) == 0 ? "waxed_oxidized_cut_copper" : "polished_andesite";
+			if (up > 0.6 && s.noise(p.wx((int) u, (int) v), p.wz((int) u, (int) v), 3, 97) > 0.1) return "moss_block";
+			if (au > 5.4 * f && h < 4.2 * f) return "waxed_oxidized_cut_copper";
+			return s.noise(u * 2 + turn * 40, h * 2, 4, 98) > 0.5 ? "mossy_cobblestone" : s.noise(u * 2 + turn * 40, h * 2, 5, 99) > 0.2 ? "andesite" : "polished_andesite";
+		}, true);
+		// Eyes in deep sockets, and teeth over the way in.
+		for (int sgn : new int[] {-1, 1}) for (int u = 2; u <= (small ? 2 : 4); u++) for (int h = 0; h < (small ? 1 : 2); h++) for (int v = -2; v < 3; v++) {
+			int y = (int) Math.round(5.6 * f) + h;
+			if (v < 2) p.clear(sgn * u, y, v);
+			else p.set(sgn * u, y, v, u == 3 || small ? "shroomlight" : "black_concrete");
+		}
+		for (int v = -3; v < 9; v++) for (int u = -2; u <= 2; u++) for (int h = 0; h < 4; h++) {
+			boolean open = Math.abs(u) < 2 && h < 3 || h == 3 && v < 3 && !small || Math.abs(u) == 2 && h > 0 && v < 2;
+			if (open) p.clear(u, h, v);
+			if (Math.abs(u) < 2) p.set(u, -1, v, "polished_andesite");
+			if (Math.abs(u) < 2) p.floor(u, v, 0);
+		}
+		if (!small) for (int u : new int[] {-2, 0, 2}) p.set(u, 3, 0, "quartz_stairs[half=top,facing=" + Sketch.facing(p.wx(0, 1) - p.wx(0, 0), p.wz(0, 1) - p.wz(0, 0)) + "]");
 	}
 
 	/** A passage below, from one side to the other, with a room in the middle of it. */
@@ -267,24 +318,62 @@ final class JungleMap extends Site {
 		s.light(0, top + 2, 0, 12);
 	}
 
-	/** The tree, whose roots found every way down. */
+	/** Over the shrine, as wide as it is: a wall that nobody ever needed, with a face of jade on both sides of it. */
+	private void comb() {
+		boolean small = r < 30;
+		String jade = "waxed_oxidized_cut_copper", dark = "deepslate_tiles";
+		int wide = shrine, high = small ? 8 : 10;
+		for (int h = 0; h < high; h++) {
+			int half = h < 2 ? wide : h > high - 3 ? wide - (h - high + 3) : wide + (small ? 0 : 1);
+			for (int x = -half; x <= half; x++) for (int z = -1; z <= 1; z++) {
+				boolean edge = Math.abs(x) == half || h == high - 1;
+				s.set(x, roof + h, z, h == 0 ? "polished_andesite" : h == 1 || edge ? BRICK : z == 0 ? "stone" : "andesite");
+			}
+		}
+		// The face, row by row from its chin: j jade, w white, k black, r red, g gold.
+		String[] face = small ? new String[] {".jjj.", "jrrrj", "jjjjj", "wkjkw", "jjjjj"} : new String[] {".jjjjj.", "jrrrrrj", "jwrwrwj", "jjjjjjj", "wkkjkkw", "jjjjjjj", "jjjgjjj"};
+		for (int side : new int[] {-1, 1}) for (int h = 0; h < face.length; h++) for (int x = 0; x < face[h].length(); x++) {
+			char at = face[h].charAt(x);
+			int px = x - face[h].length() / 2, y = roof + 2 + h;
+			if (at == '.') continue;
+			s.set(px, y, side * 2, switch (at) {
+				case 'w' -> "smooth_quartz";
+				case 'k' -> "black_concrete";
+				case 'r' -> dark;
+				case 'g' -> "gold_block";
+				default -> jade;
+			});
+			boolean nose = px == 0 && h > face.length - 5 - (small ? 0 : 1) && h < face.length - 1, brow = h == face.length - (small ? 1 : 2);
+			if (nose || brow && Math.abs(px) < face[h].length() / 2) s.set(px, y, side * 3, brow && !nose ? "waxed_oxidized_cut_copper_slab" : jade);
+		}
+		// Rings in its ears, and feathers that stand up behind it.
+		if (!small) for (int side : new int[] {-1, 1}) for (int x : new int[] {-4, 4}) for (int h = 3; h < 6; h++) s.set(x, roof + h, side * 2, h == 4 ? "polished_andesite" : jade);
+		for (int x = -wide; x <= wide; x++) {
+			int tall = high + (small ? 2 : 3) - Math.abs(x) / 2;
+			for (int h = high - 1; h < tall; h++) if (s.empty(x, roof + h, 0)) s.set(x, roof + h, 0, Math.abs(x) % 2 == 0 ? h == tall - 1 ? jade : BRICK : "polished_andesite");
+		}
+		s.light(0, roof + 4, 5, 10);
+		s.light(0, roof + 4, -5, 10);
+	}
+
+	/** It sprouted in a crack of the lowest step, on the corner that nobody comes past. Now its roots hold that side together. */
 	private void tree() {
-		double thick = r < 30 ? 1.5 : 2.3 * Math.min(1.25, m), high = Math.min(39 - roof - thick * 3.2, (r < 30 ? 9 : 12) * m);
-		int count = r < 30 ? 6 : 8;
-		for (int i = 0; i < count; i++) {
-			// Two on each side, next to the stairs, and they lean out like the legs of a spider.
-			double side = Math.PI / 2 * (i / 2) + (i % 2 == 0 ? -1 : 1) * any(0.48, 0.66), end = foot + any(2, 5) * m, wave = any(0, 6);
-			double[][] line = new double[24][];
+		double thick = r < 30 ? 1.4 : 2.1 * Math.min(1.25, m), corner = half(0) - 1.2, x = corner, z = -corner;
+		int y = rise;
+		for (int i = 0; i < 9; i++) {
+			// Fanned out over the steps, up as far as they got, and down over the edge.
+			double a = Math.PI * 0.75 + (i - 4) * 0.68, far = (Math.abs(i - 4) < 3 ? 8.5 : 6.5) * m * any(0.8, 1.15), wave = any(0, 6);
+			double[][] line = new double[14][];
 			for (int j = 0; j < line.length; j++) {
-				double t = j / 23.0, away = Forms.mix(shrine - 0.4, end, Math.pow(t, 0.92)), b = side + (i % 2 == 0 ? -1 : 1) * 0.16 * t + Math.sin(t * 7 + wave) * 0.05, q = away / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b)));
-				double y = Forms.mix(roof + 0.4, -1.2, Math.pow(t, 0.8)) + Math.sin(t * 9 + wave) * 0.35;
-				line[j] = new double[] {Math.cos(b) * q, y, Math.sin(b) * q, Forms.mix(thick * 0.62, 0.5, Math.pow(t, 0.7))};
+				double t = j / 13.0, d = far * t, b = a + Math.sin(t * 5 + wave) * 0.16, px = x + Math.cos(b) * d, pz = z + Math.sin(b) * d;
+				line[j] = new double[] {px, built(px, pz) - 0.1 + (1 - t) * thick * 0.7, pz, Forms.mix(thick * 0.62, 0.45, Math.pow(t, 0.7))};
 			}
 			trees.wood(line, "jungle_wood");
 		}
-		trees.giant(0, roof, 0, high, thick, 0, "jungle_wood", "dark_oak", "jungle", "jungle");
-		trees.strands(0, 0, thick * 5, roof + 5, CEIL, r < 30 ? 8 : 22, Trees.leaves("jungle"));
+		trees.giant(x, y, z, Math.min(38 - y - thick * 3.4, 19 * m), thick, 0, "jungle_wood", "dark_oak", "jungle", "jungle");
+		trees.strands(x, z, thick * 5, y + 12, CEIL, r < 30 ? 8 : 20, Trees.leaves("jungle"));
 	}
+
 
 	/** Three trees with a round deck around each, and a bridge of rope from there to the temple. */
 	private void houses() {
@@ -354,15 +443,46 @@ final class JungleMap extends Site {
 		}
 	}
 
-	/** Dense at the edge, and a few trees by themselves inside. */
+	/** A wall of trees at the edge, and a few very tall ones inside, whose leaves close far above everybody. */
 	private void wood() {
-		for (int i = 0; i < 40; i++) {
-			double a = i * 2.39996 + 0.4, d = r * 1.04 + (i * 5 % 9) * 1.1 * m, x = Math.cos(a) * d, z = Math.sin(a) * d;
-			if (apart(a, falls) < 0.34 || stream.at(x, z) < 3 || !land(x, z)) continue;
+		int inside = 0;
+		for (int i = 0; i < 60 && inside < Math.round(6 * k * k); i++) {
+			double a = i * 2.39996 + 0.7, d = r * (0.66 + (i * 7 % 6) * 0.055), x = Math.cos(a) * d, z = Math.sin(a) * d;
+			if (s.toStart((int) x, (int) z) < 6 || stream.at(x, z) < 2.5 || Math.max(Math.abs(x), Math.abs(z)) < foot + 5 || !s.free(x, z, 5 * m) || !land(x, z) || Math.min(Math.abs(x), Math.abs(z)) < 3.5) continue;
 			int y = s.floor((int) Math.round(x), (int) Math.round(z));
-			if (i % 4 == 0) trees.giant(x, y, z, any(13, 17) * m, any(1.2, 1.5) * m, "jungle_wood", "dark_oak", "jungle", "jungle");
-			else trees.oak(x, y, z, any(0.8, 1.1) * m, "jungle_wood", "dark_oak", "jungle", "jungle");
+			boolean open = y < 2;
+			for (int dx = -3; dx <= 3 && open; dx++) for (int dz = -3; dz <= 3; dz++) for (int h = 2; h < 16; h += 2) if (s.solid((int) x + dx, y + h, (int) z + dz)) open = false;
+			if (!open) continue;
+			s.take(x, z, 6 * m);
+			trees.giant(x, y, z, any(16, 21) * Math.min(1.1, m), any(1.1, 1.45) * m, "jungle_wood", "dark_oak", "jungle", "jungle");
+			trees.strands(x, z, 6 * m, y + 12, CEIL, 9, Trees.leaves("jungle"));
+			inside++;
 		}
+		for (int i = 0; i < 95; i++) {
+			double a = i * 2.39996 + 0.4, d = r * 0.985 + 1 + (i * 5 % 9) * 1.35 * m, x = Math.cos(a) * d, z = Math.sin(a) * d;
+			if (apart(a, falls) < 0.3 || stream.at(x, z) < 3 || !land(x, z) || s.toStart((int) x, (int) z) < 5) continue;
+			int y = s.floor((int) Math.round(x), (int) Math.round(z));
+			if (i % 3 == 0) trees.giant(x, y, z, any(13, 18) * m, any(1.2, 1.6) * m, "jungle_wood", "dark_oak", "jungle", "jungle");
+			else trees.oak(x, y, z, any(0.75, 1.15) * m, "jungle_wood", "dark_oak", "jungle", "jungle");
+		}
+		drape();
+	}
+
+	/** Moss and long strands over every wall of rock around here. */
+	private void drape() {
+		for (int i = 0; i < 28; i++) {
+			double a = Math.TAU * i / 28;
+			if (apart(a, falls) > 0.2) rocks.overgrow(Math.cos(a) * r * 1.02, Math.sin(a) * r * 1.02, 9 * m, 0, 22, 0.95, "moss_block");
+		}
+		s.ring(r * 0.9, r + 7, (x, z, d) -> {
+			int y = s.floor(x, z);
+			if (y < 3 || apart(Math.atan2(z, x), falls) < 0.16) return;
+			// Down from the edge, on the side of the middle.
+			int px = x - (int) Math.round(x / d), pz = z - (int) Math.round(z / d), low = s.floor(px, pz);
+			if (low > y - 2 || s.noise(x, z, 3, 95) < -0.1) return;
+			int length = 1 + s.random.nextInt(Math.max(1, y - low));
+			for (int h = y - 1; h >= y - length && h >= low; h--) if (s.empty(px, h, pz)) s.set(px, h, pz, Trees.leaves("jungle"));
+		});
 	}
 
 	/** Ferns where it's damp, and nothing on the ways through. */
@@ -373,17 +493,28 @@ final class JungleMap extends Site {
 			// Thick in places, and always at the foot of something.
 			double next = 0;
 			for (int[] q : new int[][] {{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) if (!s.empty(x + q[0], y, z + q[1]) && s.solid(x + q[0], y, z + q[1])) next = 0.7;
-			double thick = s.noise(x, z, 6, 85) + Sketch.smooth(d, r * 0.85, r) * 0.4 + next;
-			if (thick < 0.42 || s.toStart(x, z) < 4) return;
+			double thick = s.noise(x, z, 6, 85) + Sketch.smooth(d, r * 0.7, r) * 0.6 + next;
+			if (thick < 0.25 || s.toStart(x, z) < 4) return;
 			int pick = s.random.nextInt(12);
 			if (pick < 3 && s.empty(x, y + 1, z)) s.tall(x, y, z, "large_fern");
 			else if (pick < 6) s.set(x, y, z, "fern");
 			else if (pick < 9) s.set(x, y, z, "short_grass");
 			else if (pick == 9 && thick > 0.7) s.set(x, y, z, "blue_orchid");
 		});
+		// Leaves as big as doors, in the corners where nobody runs.
+		int big = 0;
+		for (int i = 0; i < 80 && big < 16 * k * k; i++) {
+			double a = i * 2.39996 + 2.2, d = r * (0.5 + (i * 5 % 7) * 0.075), x = Math.cos(a) * d, z = Math.sin(a) * d;
+			if (s.toStart((int) x, (int) z) < 7.5 || stream.at(x, z) < 0.8 || Math.max(Math.abs(x), Math.abs(z)) < foot + 2.5 || Math.min(Math.abs(x), Math.abs(z)) < 3.5 || !s.free(x, z, 2) || !land(x, z)) continue;
+			int y = s.floor((int) Math.round(x), (int) Math.round(z));
+			if (y > 2 || !s.empty((int) Math.round(x), y, (int) Math.round(z)) && s.solid((int) Math.round(x), y, (int) Math.round(z))) continue;
+			s.take(x, z, 2.6);
+			trees.frond(x, y, z, any(2.2, 3.6), i % 3 == 0 ? "azalea" : "jungle");
+			big++;
+		}
 		for (int i = 0; i < 16 * k; i++) {
 			double a = i * 2.39996 + 1, d = r * (0.55 + (i * 3 % 5) * 0.09), x = Math.cos(a) * d, z = Math.sin(a) * d;
-			if (s.toStart((int) x, (int) z) < 5 || stream.at(x, z) < 1 || s.floor((int) x, (int) z) > 3 || Math.max(Math.abs(x), Math.abs(z)) < foot + 3) continue;
+			if (s.toStart((int) x, (int) z) < 8 || stream.at(x, z) < 1 || s.floor((int) x, (int) z) > 3 || Math.max(Math.abs(x), Math.abs(z)) < foot + 3) continue;
 			int y = s.floor((int) Math.round(x), (int) Math.round(z));
 			sculpt.make(Forms.rough(Forms.egg(x, y - 0.4, z, any(1.6, 2.6), any(1.4, 2.2), any(1.6, 2.6)), s, 0.4, 2, 86), x - 4, y - 1, z - 4, x + 4, y + 4, z + 4, (px, py, pz, up, in) -> Trees.leaves("jungle"), false, false);
 		}

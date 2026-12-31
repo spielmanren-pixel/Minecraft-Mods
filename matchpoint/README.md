@@ -1,13 +1,13 @@
 <img src="art/banner.png" alt="Matchpoint" width="640">
 
-# Matchpoint 5.3
+# Matchpoint 6.0
 
 Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecraft world, with friends or bots. When it's over, your world and everyone's items are back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 5.3](#new-in-53)
+- [New in 6.0](#new-in-60)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,16 +27,13 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 5.3
+## New in 6.0
 
-- Maps, textures and shadows are there at once when you arrive
-- The next map goes up as soon as you choose it, while you're still in the lobby
-- The menu has its tabs at the top, and more room for everything else
-- Owner is a page of its own, and only the owner sees it
-- Bots use shields, eat when they're hurt and wait for the right moment
-- A practice bot only comes when you're alone on the server, or when nobody joins you in the ring for 30 seconds
-- The dropper has 6 floors, smaller holes and beams to dodge
-- In a normal world, a game started from the lobby always begins
+- Every map is built again from nothing, with the same names and themes: round towers, bent trees, real roofs, and room to breathe
+- A new lobby on its own island
+- All eleven Bed Wars looks have their own islands, shops and middle, from a floating pyramid to a giant pumpkin
+- New places for the party games: a geode for Glass bridge, a forge for Anvil rain, a stadium, a crown of planets and more
+- Nobody can swim out of a map any more, or get stuck in a pit
 
 ## Games
 

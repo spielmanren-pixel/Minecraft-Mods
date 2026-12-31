@@ -76,6 +76,66 @@ final class HarborMap extends Site {
 		lighthouse();
 		small();
 		plants();
+		beach();
+	}
+
+	/** What the sea and the sailors left on the sand. */
+	private void beach() {
+		int[] n = {0};
+		fill(r - 1, (int) Math.round(9 * k * k), 3.6, 8, (x, y, z, room) -> {
+			switch (n[0]++ % 6) {
+				case 0 -> {
+					// An anchor that leans on its arm.
+					if (s.toStart(x, z) < 6) return;
+					double a = any(0, 3), c = Math.cos(a), q = Math.sin(a);
+					double[][] shaft = {{x - c * 2.2, y - 0.4, z - q * 2.2, 0.62}, {x + c * 2.4, y + 4.8, z + q * 2.4, 0.55}};
+					trees.wood(shaft, "polished_deepslate");
+					trees.wood(new double[][] {{x + c * 1.7 - q * 1.7, y + 4, z + q * 1.7 + c * 1.7, 0.45}, {x + c * 1.7 + q * 1.7, y + 4, z + q * 1.7 - c * 1.7, 0.45}}, "stripped_dark_oak_wood");
+					for (int sgn : new int[] {-1, 1}) trees.wood(Forms.curve(new double[][] {{x - c * 2.2, y - 0.2, z - q * 2.2, 0.6}, {x - c * 2 - q * sgn * 1.7, y, z - q * 2 + c * sgn * 1.7, 0.55}, {x - c * 0.9 - q * sgn * 2.8, y + 1.5, z - q * 0.9 + c * sgn * 2.8, 0.5}}, 4), "polished_deepslate");
+				}
+				case 1, 4 -> {
+					drift(x, z, 4.2 * m, 0.5, "short_dry_grass", "tall_dry_grass", "short_dry_grass");
+					rocks.outcrop(x, y - 0.8, z, 1.4 * m, 1.5 * m, ROCK);
+				}
+				case 2 -> {
+					// Barrels that rolled off a boat, and one that broke.
+					s.set(x, y, z, "barrel[facing=up]");
+					s.set(x, y + 1, z, "barrel[facing=up]");
+					s.set(x + 1, y, z, "barrel[facing=north]");
+					s.set(x, y, z + 1, "barrel[facing=up]");
+					s.set(x - 2, y, z + 2, "barrel[facing=east]");
+					s.set(x + 1, y + 1, z, "lantern");
+				}
+				case 3 -> {
+					// Somebody dug here, and found what they were looking for.
+					s.around(x, z, -1, 2.2, (px, pz, d) -> {
+						if (s.floor(px, pz) != y || !on(px, pz, "sand")) return;
+						s.clear(px, y - 1, pz);
+						s.set(px, y - 2, pz, "sandstone");
+						s.floor(px, pz, y - 1);
+					});
+					s.set(x, y - 1, z, "chest[facing=" + facing(-x, -z) + "]");
+					s.set(x + 1, y - 1, z, "gold_block");
+					heap(x + 3, z + 1);
+				}
+				default -> {
+					// A fire between two logs.
+					s.set(x, y, z, "campfire[lit=true]");
+					for (int i = -1; i <= 1; i++) {
+						s.set(x + i, y, z + 2, "stripped_spruce_log[axis=x]");
+						s.set(x + 2, y, z - 1 + i, "stripped_spruce_log[axis=z]");
+					}
+				}
+			}
+		}, "sand");
+	}
+
+	private void heap(int x, int z) {
+		s.around(x, z, -1, 1.6, (px, pz, d) -> {
+			int y = s.floor(px, pz);
+			if (s.toStart(px, pz) < 3 || !on(px, pz, "sand")) return;
+			s.set(px, y, pz, d < 0.8 ? "sand" : "smooth_sandstone_slab");
+		});
 	}
 
 	/** Stone where the ships land, and a street behind it. */

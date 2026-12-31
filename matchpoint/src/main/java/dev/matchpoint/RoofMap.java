@@ -45,8 +45,8 @@ final class RoofMap extends Site {
 	}
 
 	/** What a house is built of: its wall, its piers, its ledge, and what lies on its roof. */
-	private static final String[][] LOOKS = {{"bricks", "bricks", "smooth_quartz", "smooth_stone"}, {"white_terracotta", "smooth_sandstone", "smooth_quartz", "light_gray_concrete"}, {"deepslate_tiles", "polished_deepslate", "polished_andesite", "andesite"},
-			{"cyan_terracotta", "polished_andesite", "polished_andesite", "stone"}, {"terracotta", "mud_bricks", "smooth_sandstone", "smooth_stone"}};
+	private static final String[][] LOOKS = {{"bricks", "bricks", "smooth_quartz", "light_gray_terracotta"}, {"white_terracotta", "smooth_sandstone", "smooth_quartz", "terracotta"}, {"deepslate_tiles", "polished_deepslate", "polished_andesite", "andesite"},
+			{"cyan_terracotta", "polished_andesite", "polished_andesite", "polished_deepslate"}, {"terracotta", "mud_bricks", "smooth_sandstone", "spruce_planks"}};
 	private final List<Block> blocks = new ArrayList<>();
 
 	RoofMap(Sketch s) {
@@ -65,17 +65,21 @@ final class RoofMap extends Site {
 		pairs.sort(java.util.Comparator.comparingInt(p -> gap(p[0], p[1])));
 		java.util.Map<Block, Block> with = new java.util.HashMap<>();
 		List<int[]> made = new ArrayList<>();
+		java.util.Map<Block, Integer> ways = new java.util.HashMap<>();
 		// Two bridges never cross, unless there's no other way at all.
 		for (int turn = 0; turn < 2; turn++) {
 			if (turn == 1) corners(with);
 			for (Block[] p : pairs) {
 			Block a = root(with, p[0]), b = root(with, p[1]);
-			if (a == b && (turn > 0 || gap(p[0], p[1]) > 8)) continue;
+			// More than what's needed only where a roof has just one or two so far.
+			if (a == b && (turn > 0 || gap(p[0], p[1]) > 8 || ways.getOrDefault(p[0], 0) > 1 && ways.getOrDefault(p[1], 0) > 1)) continue;
 			int[] over = between(p[0], p[1]);
 			boolean cross = false;
 			for (int[] m : made) cross |= over[0] <= m[2] + 1 && over[2] >= m[0] - 1 && over[1] <= m[3] + 1 && over[3] >= m[1] - 1;
 			if (cross && turn == 0) continue;
 			made.add(over);
+			ways.merge(p[0], 1, Integer::sum);
+			ways.merge(p[1], 1, Integer::sum);
 			with.put(a, b);
 			link(p[0], p[1]);
 			}
@@ -162,7 +166,15 @@ final class RoofMap extends Site {
 			for (Block b : blocks) c = Math.min(c, Math.max(Math.max(b.x0 - x, x - b.x1), Math.max(b.z0 - z, z - b.z1)));
 			close[x + o][z + o] = c;
 			s.set(x, STREET, z, c <= 1 ? "smooth_stone" : c == 2 ? "gray_concrete" : Math.floorMod(x + z, 5) < 2 && c == 3 ? "light_gray_concrete" : "gray_concrete");
-			if (c == 1 && Math.floorMod(x + z, 6) == 0) s.set(x, STREET + 1, z, "shroomlight");
+			// Stripes to walk over, where two streets meet.
+			if (c >= 2 && c <= 6) for (Block b : blocks) {
+				boolean over = x > b.x1 && x < b.x1 + 7 && z >= b.z1 - 2 && z <= b.z1, side = z > b.z1 && z < b.z1 + 7 && x >= b.x1 - 2 && x <= b.x1;
+				if (over && Math.floorMod(x, 2) == 0 || side && Math.floorMod(z, 2) == 0) s.set(x, STREET, z, "white_concrete");
+			}
+			if (c == 1 && Math.floorMod(x + z, 6) == 0) {
+				for (int y = 1; y < 3; y++) s.set(x, STREET + y, z, "polished_blackstone_wall");
+				s.set(x, STREET + 3, z, "lantern");
+			}
 			s.floor(x, z, STREET + 1);
 		});
 		String[] paint = {"red_concrete", "white_concrete", "yellow_concrete", "light_blue_concrete", "black_concrete", "yellow_concrete"};
@@ -204,11 +216,21 @@ final class RoofMap extends Site {
 			for (int y = b.kind == 3 ? -4 : STREET + 1; y < b.roof - 1; y++) {
 				int up = b.roof - 2 - y, row = up % 4, floor = up / 4, bay = Math.floorDiv(in, 3);
 				if (up == 0) s.set(x, y, z, look[0]);
-				else if (y < STREET + 4 && b.kind != 3) s.set(x, y, z, pier ? look[1] : y == STREET + 3 ? look[2] : "ochre_froglight");
+				else if (y < STREET + 4 && b.kind != 3) {
+					s.set(x, y, z, pier ? look[1] : y == STREET + 3 ? look[2] : "glass");
+					// Shelves behind the shop window, and light on them.
+					if (!pier && !(ex && ez)) {
+						int ix = ex ? x == b.x0 ? 1 : -1 : 0, iz = ez ? z == b.z0 ? 1 : -1 : 0;
+						if (x + ix * 2 > b.x0 && x + ix * 2 < b.x1 && z + iz * 2 > b.z0 && z + iz * 2 < b.z1) {
+							s.set(x + ix * 2, y, z + iz * 2, y == STREET + 1 ? "birch_planks" : Math.floorMod(in, 3) == 1 ? "bookshelf" : "shroomlight");
+							if (y == STREET + 2) s.light(x + ix, y, z + iz, 14);
+						}
+					}
+				}
 				else if (pier) s.set(x, y, z, look[1]);
 				else if (row == 1 || row == 2) {
 					// Somebody's at home in every fourth room or so.
-					boolean lit = Math.floorMod((bay * 31 + floor * 17 + b.x0 * 7 + b.z0 * 3 + (ex ? 5 : 0)) * 2654435, 100) < 34;
+					boolean lit = Math.floorMod((bay * 31 + floor * 17 + b.x0 * 7 + b.z0 * 3 + (ex ? 5 : 0)) * 2654435, 100) < (floor > 3 ? 12 : 24);
 					s.set(x, y, z, lit ? "ochre_froglight" : "black_stained_glass");
 				} else s.set(x, y, z, look[0]);
 			}
@@ -264,7 +286,7 @@ final class RoofMap extends Site {
 				l = far(x1 - x0, z1 - z0);
 				more = Math.max(0, (high - low) * 2 - l + 2);
 			}
-			ramp(x0 - (x1 - x0) / l * more, low, z0 - (z1 - z0) / l * more, x1, high, z1, 1.2, "dark_oak_planks", null);
+			ramp(x0 - (x1 - x0) / l * more, low, z0 - (z1 - z0) / l * more, x1, high, z1, 1.2, "polished_deepslate", null);
 		}
 	}
 
@@ -291,10 +313,10 @@ final class RoofMap extends Site {
 		int low = l.roof + (l.kind == 0 ? 1 : 0), high = h.roof + (h.kind == 0 ? 1 : 0), from = (along ? l.x1 : l.z1) + (l.kind == 0 ? 2 : 0), to = (along ? h.x0 : h.z0) - (h.kind == 0 ? 2 : 0), more = Math.max(0, Math.abs(low - high) * 2 - (to - from));
 		if (low < high) from -= more;
 		else to += more;
-		// Of wood, of steel, or a wooden one with a railing.
+		// Of steel, of steel with a railing, or of wood with one.
 		int kind = low != high && Math.min(x1 - x0, z1 - z0) < 0 && more > 0 ? 0 : Math.floorMod(from * 5 + mid * 3 + low, 3);
 		if (Math.max(x1 - x0, z1 - z0) < 5) kind = 0;
-		String deck = kind == 1 ? "polished_andesite" : kind == 2 ? "spruce_planks" : "dark_oak_planks", rail = kind == 1 ? "iron_bars" : "spruce_fence";
+		String deck = kind == 2 ? "spruce_planks" : "polished_deepslate", rail = kind == 1 ? "iron_bars" : "spruce_fence";
 		if (along) ramp(from, low, mid, to, high, mid, 1, deck, null);
 		else ramp(mid, low, from, mid, high, to, 1, deck, null);
 		if (kind > 0) for (int i = (along ? l.x1 : l.z1) + 2; i < (along ? h.x0 : h.z0) - 1; i++) for (int off : new int[] {-2, 2}) {
@@ -302,6 +324,8 @@ final class RoofMap extends Site {
 			int y = (int) Math.floor(Forms.mix(low, high, t) + 0.01), x = along ? i : mid + off, z = along ? mid + off : i;
 			s.set(x, y - 1, z, deck);
 			s.add(x, y, z, rail);
+			// A light in the railing every few steps.
+			if (kind == 1 && Math.floorMod(i, 4) == 1 && rail.equals(s.get(x, y, z)) && s.empty(x, y + 1, z)) s.set(x, y + 1, z, "lantern");
 		}
 		for (int end = 0; end < 2; end++) {
 			int off = end == 0 ? -2 : 2, at = end == 0 ? (along ? l.x1 : l.z1) + 1 : (along ? h.x0 : h.z0) - 1, y = end == 0 ? l.roof : h.roof;
@@ -546,10 +570,10 @@ final class RoofMap extends Site {
 
 	/** Water for the whole house: a barrel with a pointed hat, on four legs. */
 	private void tank(int x, int y, int z) {
-		for (int a : new int[] {-2, 2}) for (int c : new int[] {-2, 2}) s.column(x + a, y, y + 4, z + c, "dark_oak_log");
+		for (int a : new int[] {-2, 2}) for (int c : new int[] {-2, 2}) s.column(x + a, y, y + 4, z + c, "stripped_spruce_log");
 		sculpt.make(Forms.drum(x, y + 3.5, z, y + 4.5, 2.9, 2.9), x - 3, y + 4, z - 3, x + 3, y + 4, z + 3, (a, b, c, up, in) -> "dark_oak_planks");
-		sculpt.make(Forms.drum(x, y + 4.5, z, y + 9.5, 2.6, 2.45), x - 3, y + 5, z - 3, x + 3, y + 9, z + 3, (a, b, c, up, in) -> b == y + 6 || b == y + 8 ? "dark_oak_planks" : "spruce_planks");
-		sculpt.make(Forms.turned(x, z, y + 9.4, y + 12.6, h -> 3.1 * (y + 12.7 - h) / 3.2), x - 4, y + 9, z - 4, x + 4, y + 13, z + 4, (a, b, c, up, in) -> "dark_oak_planks");
+		sculpt.make(Forms.drum(x, y + 4.5, z, y + 9.5, 2.6, 2.45), x - 3, y + 5, z - 3, x + 3, y + 9, z + 3, (a, b, c, up, in) -> "stripped_oak_log");
+		sculpt.make(Forms.turned(x, z, y + 9.4, y + 12.6, h -> 3.1 * (y + 12.7 - h) / 3.2), x - 4, y + 9, z - 4, x + 4, y + 13, z + 4, (a, b, c, up, in) -> "waxed_weathered_cut_copper");
 	}
 
 	/** Somebody grows tomatoes up here. */
@@ -608,10 +632,13 @@ final class RoofMap extends Site {
 		s.light(x + 1, y + 1, z + 1, 11);
 	}
 
+	private static final int[] ENDS = {0, 2, 4, 1, 3, 4, 0, 4, 2, 3, 4, 0};
+	private int crowns;
+
 	/** The towers around it all end in their own way: in steps with a needle, a green dome, a slope of glass, or a tank. */
 	private void crown(Block b) {
 		String[] look = LOOKS[b.look];
-		int x0 = b.x0, x1 = b.x1, z0 = b.z0, z1 = b.z1, y = b.roof, kind = Math.floorMod(b.mx() * 3 + b.mz() * 5, 5), small = Math.min(b.wide(), b.deep());
+		int x0 = b.x0, x1 = b.x1, z0 = b.z0, z1 = b.z1, y = b.roof, kind = ENDS[crowns++ % ENDS.length], small = Math.min(b.wide(), b.deep());
 		if (kind == 1 && small > 6) {
 			double wide = small / 2.0 - 1;
 			sculpt.make(Forms.drum(b.mx(), y - 0.5, b.mz(), y + 2.5, wide, wide), b.x0, y, b.z0, b.x1, y + 2, b.z1, (px, py, pz, up, in) -> Math.floorMod(px + pz, 2) == 0 ? "ochre_froglight" : look[1], true, false);

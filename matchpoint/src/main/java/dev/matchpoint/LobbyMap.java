@@ -83,6 +83,7 @@ final class LobbyMap extends Site {
 		parkour(Course.TREE);
 		parkour(Course.SKY);
 		pitch();
+		clouds();
 		well();
 		homes();
 		garden();
@@ -128,16 +129,16 @@ final class LobbyMap extends Site {
 		Tones tones = Tones.of("oak", "oak", "azalea", "flowering_azalea");
 		java.util.List<Forms.Form> crown = new java.util.ArrayList<>();
 		for (int ring = 0; ring < 3; ring++) {
-			int count = ring == 0 ? 9 : ring == 1 ? 6 : 1;
-			double out = ring == 0 ? 13 : ring == 1 ? 7.5 : 0, y = top + (ring == 0 ? 1.5 : ring == 1 ? 7.5 : 11);
+			int count = ring == 0 ? 8 : ring == 1 ? 5 : 1;
+			double out = ring == 0 ? 13.5 : ring == 1 ? 7 : 0, y = top + (ring == 0 ? 0.5 : ring == 1 ? 8.5 : 12);
 			for (int i = 0; i < count; i++) {
-				double a = Math.TAU * i / count + ring * 0.35, off = any(-0.9, 0.9), up = any(-1.2, 1.4), wide = ring == 2 ? 7.5 : any(4.9, 6.1);
+				double a = Math.TAU * i / count + ring * 0.35, off = any(-0.7, 0.7) - (ring == 0 && i % 2 == 1 ? 1.6 : 0), up = any(-0.8, 0.8) + (ring == 0 && i % 2 == 1 ? 4.5 : 0), wide = ring == 2 ? 6 : ring == 1 ? any(4.6, 5.6) : i % 2 == 0 ? any(5.2, 6) : any(4.2, 4.9);
 				double ex = TX + Math.cos(a) * (out + off), ez = TZ + Math.sin(a) * (out + off), ey = y + up;
 				crown.add(Forms.egg(ex, ey, ez, wide, wide * (ring == 2 ? 0.55 : 0.62), wide));
 				if (ring == 0) arm(a, out + off, top, ey, bark);
 			}
 		}
-		Forms.Form f = Forms.rough(Forms.without(Forms.grown(0.8, crown.toArray(Forms.Form[]::new)), Forms.box(TX, top + 3, TZ, 5, 4.6, 5, 2)), s, 0.8, 2.6, 144);
+		Forms.Form f = Forms.rough(Forms.without(Forms.grown(0.3, crown.toArray(Forms.Form[]::new)), Forms.box(TX, top + 3, TZ, 5, 4.6, 5, 2)), s, 0.8, 2.6, 144);
 		double low = top - 3, high = top + 15;
 		sculpt.make(f, TX - 22, low - 3, TZ - 22, TX + 22, Math.min(Sketch.CEILING - 1, high + 1), TZ + 22, (x, y, z, up, in) -> up < -0.35 ? Trees.leaves("oak") : Trees.leaves(tones.at(s, 0.28 + up * 0.4 + (y - low) / (high - low) * 0.32, x, y, z)), false, false);
 		// Four thin arms hold up what's over the lookout.
@@ -191,7 +192,7 @@ final class LobbyMap extends Site {
 	/** How wide the basin in the middle is. */
 	private static final double BASIN = 4.4;
 
-	/** One big circle with thin red lines in it, and a fountain with two bowls in its middle. */
+	/** One big circle with thin red lines in it, and a wide, low fountain in its middle, so the tree stays in view. */
 	private void square() {
 		s.around(0, SQUARE_Z, -1, SQUARE + 0.4, (x, z, d) -> {
 			boolean line = d > SQUARE - 0.7 || Math.abs(d - BASIN - 1.2) < 0.5;
@@ -207,16 +208,16 @@ final class LobbyMap extends Site {
 				s.set(x, -1, z, d < 2 ? "sea_lantern" : "prismarine_bricks");
 			}
 		});
-		// Two bowls over each other, each of them full.
-		sculpt.make(Forms.turned(0, SQUARE_Z, 0, 5.4, h -> h < 1.2 ? 1.15 : h < 4 ? 0.6 : 0.6 + (h - 4) * 0.9), -4, 0, SQUARE_Z - 4, 4, 5, SQUARE_Z + 4, (x, y, z, up, in) -> PAVE);
+		// A bowl in the middle, and water that wells up over it.
+		sculpt.make(Forms.turned(0, SQUARE_Z, 0, 3.4, h -> h < 1.2 ? 1.15 : 0.6), -4, 0, SQUARE_Z - 4, 4, 5, SQUARE_Z + 4, (x, y, z, up, in) -> PAVE);
 		s.around(0, SQUARE_Z, -1, 2.6, (x, z, d) -> {
 			if (d < 0.7) return;
 			s.set(x, 2, z, d > 1.7 ? "smooth_sandstone_slab" : "water");
 			if (d < 1.7) s.set(x, 1, z, PAVE);
 			else s.add(x, 1, z, "smooth_sandstone_slab[type=top]");
 		});
-		s.set(0, 5, SQUARE_Z, "water");
-		for (int[] side : SIDES) s.set(side[0], 5, SQUARE_Z + side[1], "smooth_sandstone_slab");
+		s.set(0, 3, SQUARE_Z, "chiseled_sandstone");
+		s.set(0, 4, SQUARE_Z, "water");
 		// Beds of one kind of flower each, behind a clipped hedge, and open wherever a way leaves.
 		String[] kinds = {"red_tulip", "white_tulip", "pink_tulip", "oxeye_daisy"};
 		s.around(0, SQUARE_Z, SQUARE + 0.5, SQUARE + 4.2, (x, z, d) -> {
@@ -393,8 +394,12 @@ final class LobbyMap extends Site {
 			boolean round = d < 6.6;
 			if (!round && Math.abs(x) > 3 || far(x, z - SQUARE_Z) < SQUARE + 0.4 && !round) continue;
 			boolean line = round ? d > 5.7 && (Math.abs(x) > 3 || z > ARRIVE_Z) : Math.abs(x) == 3;
+			// Diamonds down the middle, and a star where people arrive.
+			double ray = Math.abs(Math.IEEEremainder(Math.atan2(z - ARRIVE_Z, x), Math.TAU / 8)) * 8 / Math.PI;
+			int along = Math.floorMod(z - ARRIVE_Z + 9, 6) - 3, diamond = Math.abs(x) + Math.abs(along);
+			boolean inlay = round ? d < 4.4 * (1 - ray) + 0.9 : diamond == 1 || diamond == 2;
 			s.open(x, z, 0);
-			s.set(x, -1, z, line ? LINE : PAVE);
+			s.set(x, -1, z, line || inlay && round && d < 1 || !round && diamond == 0 ? LINE : inlay ? EDGE : round && d > 4.6 && d < 5.3 ? EDGE : PAVE);
 			for (int y = -2; y > -5; y--) s.add(x, y, z, "stone");
 			s.floor(x, z, 0);
 		}
@@ -418,6 +423,13 @@ final class LobbyMap extends Site {
 		}
 		// The gate: four pillars, and a roof of its own.
 		int z = ARRIVE_Z + 4;
+		// Urns with flowers on both sides of where everyone arrives.
+		for (int sgn : new int[] {-1, 1}) for (int d : new int[] {-3, 1}) {
+			int x = sgn * 5;
+			if (far(x, d) > 6.2 || !s.empty(x, 0, ARRIVE_Z + d)) continue;
+			s.set(x, 0, ARRIVE_Z + d, "chiseled_sandstone");
+			s.set(x, 1, ARRIVE_Z + d, Trees.leaves("flowering_azalea"));
+		}
 		for (int side : new int[] {-1, 1}) {
 			for (int u = 4; u <= 5; u++) for (int d = -1; d <= 2; d++) for (int y = -4; y < 6; y++) s.set(side * u, y, z + d, y == 0 || y == 5 ? "chiseled_sandstone" : d == -1 || d == 2 ? EDGE : PAVE);
 			for (int d = -1; d <= 2; d++) {
@@ -463,8 +475,10 @@ final class LobbyMap extends Site {
 			int mx = (int) Math.round(p.midX()), mz = (int) Math.round(p.midZ());
 			// Whatever is on the tree grows out of it.
 			if (tree && (p.kind() == Course.Kind.WOOD || p.kind() == Course.Kind.BRANCH || p.kind() == Course.Kind.LAMP)) {
-				double a = Math.atan2(p.midZ() - TZ, p.midX() - TX);
-				for (double t = 2.4; t < far(p.midX() - TX, p.midZ() - TZ) - p.wide() / 2.0 + 0.3; t += 0.4) s.add((int) Math.round(TX + Math.cos(a) * t), y - (t < 4 ? 1 : 0), (int) Math.round(TZ + Math.sin(a) * t), "oak_wood");
+				// A branch that starts lower down on the trunk and gets thinner on its way out.
+				double a = Math.atan2(p.midZ() - TZ, p.midX() - TX), out = far(p.midX() - TX, p.midZ() - TZ), cx = Math.cos(a), cz = Math.sin(a), end = Math.max(2.5, out - p.wide() * 0.2);
+				if (out > 3.4) trees.wood(Forms.curve(new double[][] {{TX + cx * 1.6, y - 2.6, TZ + cz * 1.6, 1.05}, {TX + cx * (1.6 + end) / 2, y - 2, TZ + cz * (1.6 + end) / 2, 0.75}, {TX + cx * end, y - 0.9, TZ + cz * end, 0.5}}, 5), "oak_wood");
+				for (int x = p.x(); x <= x1; x++) for (int z = p.z(); z <= z1; z++) s.set(x, y, z, p.kind() == Course.Kind.LAMP ? "shroomlight" : p.kind() == Course.Kind.BRANCH ? "stripped_oak_wood" : "brown_mushroom_block");
 			}
 			switch (p.kind()) {
 				// Stones stand on the bottom of the pond.
@@ -475,7 +489,7 @@ final class LobbyMap extends Site {
 					}
 				}
 				case WOOD -> {
-					for (int x = p.x(); x <= x1; x++) for (int z = p.z(); z <= z1; z++) s.add(x, y - 1, z, "oak_slab[type=top]");
+					for (int x = p.x(); x <= x1; x++) for (int z = p.z(); z <= z1; z++) s.add(x, y - 1, z, "smooth_sandstone_slab[type=top]");
 				}
 				case SLATE -> s.set(mx, y - 1, mz, "polished_deepslate_slab[type=top]");
 				case REST -> {
@@ -549,7 +563,7 @@ final class LobbyMap extends Site {
 			for (int k = 0; k < 9; k++) s.clear(cx + x, k, cz + z);
 			boolean in = Math.abs(x) <= PITCH_HALF && Math.abs(z) <= PITCH_WIDE;
 			boolean line = in && (Math.abs(x) == PITCH_HALF || Math.abs(z) == PITCH_WIDE || x == 0 || Math.abs(far(x, z) - 2.6) < 0.45);
-			s.set(cx + x, -1, cz + z, !in ? "polished_andesite" : line ? "white_concrete" : Math.floorMod(Math.floorDiv(x + PITCH_HALF, 2), 2) == 0 ? "grass_block" : "moss_block");
+			s.set(cx + x, -1, cz + z, !in ? PAVE : line ? "white_concrete" : Math.floorMod(Math.floorDiv(x + PITCH_HALF, 2), 2) == 0 ? "grass_block" : "moss_block");
 			// Rock that carries it where there's no island under it.
 			double t = Math.max(Math.abs(x) / (far + 1.0), Math.abs(z) / (wide + 1.0));
 			int down = (int) Math.round(2 + 9 * Math.pow(1 - t * t, 0.8) + s.noise(cx + x, cz + z, 4, 148) * 2);
@@ -580,7 +594,7 @@ final class LobbyMap extends Site {
 		// Two rows of seats on the far side.
 		for (int x = -PITCH_HALF; x <= PITCH_HALF; x++) for (int row = 0; row < 2; row++) {
 			int z = cz + wide + 1 + row;
-			for (int y = row - 1; y > -3; y--) s.set(cx + x, y, z, y == -1 ? "polished_andesite" : "stone");
+			for (int y = row - 1; y > -3; y--) s.set(cx + x, y, z, y == -1 ? EDGE : "stone");
 			s.set(cx + x, row, z, "spruce_stairs[facing=south]");
 		}
 		s.lane(cx - 1, 16, cx - 1, cz - wide, 2.2);
@@ -595,8 +609,8 @@ final class LobbyMap extends Site {
 
 	/** A piece of the wall around it, too high to jump over. */
 	private void board(int x, int z) {
-		s.set(x, 0, z, "white_concrete");
-		s.set(x, 1, z, "smooth_quartz_slab[type=bottom]");
+		s.set(x, 0, z, EDGE);
+		s.set(x, 1, z, "brick_slab[type=bottom]");
 	}
 
 	/** A round shaft through the island and far below it, with floors of glass and water at the end. */
@@ -686,7 +700,6 @@ final class LobbyMap extends Site {
 			else trees.cherry(at[0], y, at[2], 1.15);
 		}
 		balloon(-40, 17, -48, 6.5);
-		clouds();
 	}
 
 	private void clouds() {

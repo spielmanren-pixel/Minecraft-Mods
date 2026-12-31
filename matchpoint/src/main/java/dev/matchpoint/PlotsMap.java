@@ -1,8 +1,12 @@
 package dev.matchpoint;
 
-/** Build battle: a real building site. A plot of grass for everyone, sand paths between them, and big machines around. */
+/**
+ * Build battle: the yard where islands are made. Every plot is an island that's just been finished. A crane as tall as
+ * the sky puts the next one in its place, and behind it there's one that's still nothing but ribs.
+ */
 final class PlotsMap extends Playground {
-	private static final String IRON = "yellow_concrete";
+	private static final String IRON = "yellow_concrete", KERB = "smooth_stone", RIB = "stripped_oak_wood";
+	private static final Tones ROCK = Tones.of("deepslate", "tuff", "andesite", "stone");
 	/** How far the plots reach to both sides. */
 	private int wx, wz;
 
@@ -18,156 +22,196 @@ final class PlotsMap extends Playground {
 			wx = Math.max(wx, Math.abs(at[0]) + edge);
 			wz = Math.max(wz, Math.abs(at[1]) + edge);
 		}
-		ground();
-		for (int i = 0; i < s.players; i++) plot(s.start(i)[0], s.start(i)[1], edge);
-		crane(wx + 9, -wz - 8, 2.5, 33);
-		if (s.players > 2) crane(-wx - 9, wz + 9, -0.65, 27);
-		frame(-wx - 11, -wz - 10);
-		digger(wx + 10, wz + 7);
-		stacks();
-		trees();
-		clouds(6, wx * 0.5, Math.max(wx, wz) + 24, -23);
-	}
-
-	/** How far a spot is from the edge of the land. */
-	private double land1(double x, double z) {
-		double round = 14, ax = Math.abs(x) - (wx + 20 - round), az = Math.abs(z) - (wz + 20 - round);
-		return Math.min(Math.max(ax, az), 0) + far(Math.max(ax, 0), Math.max(az, 0)) - round + s.noise(x, z, 9, 280) * 2;
-	}
-
-	private void ground() {
-		int far = Math.max(wx, wz) + 24;
-		for (int x = -far; x <= far; x++) for (int z = -far; z <= far; z++) {
-			double in = -land1(x, z);
-			if (in <= 0) continue;
-			double site = Math.max(Math.abs(x) - wx, Math.abs(z) - wz) + s.noise(x, z, 7, 281) * 2.4;
-			s.set(x, -1, z, site < 6 ? "sand" : site < 7.6 && Tones.grain(x, 0, z) > -0.2 ? "coarse_dirt" : "grass_block");
-			s.set(x, -2, z, site < 6 ? "sandstone" : "dirt");
-			double down = 3 + Math.min(16, in * 0.9) * (0.75 + 0.35 * s.noise(x, z, 6, 282)) + s.noise(x, z, 2.6, 283);
-			for (int y = 3; y <= down; y++) s.set(x, -y, z, GREY.at(s, 0.75 - y * 0.03, x, -y, z));
-			s.floor(x, z, 0);
+		for (int i = 0; i < s.players; i++) plot(s.start(i)[0], s.start(i)[1], edge, i);
+		for (int i = 0; i < s.players; i++) for (int j = 0; j < i; j++) {
+			int[] a = s.start(i), b = s.start(j);
+			int dx = b[0] - a[0], dz = b[1] - a[1];
+			if (Math.abs(dx) + Math.abs(dz) == Build.SPACING) bridge(a[0] + Integer.signum(dx) * edge, a[1] + Integer.signum(dz) * edge, b[0] - Integer.signum(dx) * edge, b[1] - Integer.signum(dz) * edge);
 		}
+		for (int i = 0; i < s.players; i++) hedge(s.start(i)[0], s.start(i)[1], edge);
+		crane(-Math.min(wx * 0.55, 20), -wz - 15);
+		ribs(wx + 16, Math.min(4, wz * 0.2));
+		nursery(-wx - 15, wz * 0.3);
+		clouds(8, wx * 0.5, Math.max(wx, wz) + 26, -22);
 	}
 
-	/** Grass with a frame of stone, a post in every corner, and nothing else: the rest is up to whoever builds there. */
-	private void plot(int cx, int cz, int edge) {
+	/** Even grass in a kerb of stone, and outside of it whatever grew on the way here. */
+	private void plot(int cx, int cz, int edge, int i) {
+		Forms.Flat shape = (x, z) -> Math.pow(Math.pow(Math.abs(x - cx), 6) + Math.pow(Math.abs(z - cz), 6), 1 / 6.0) - edge - 2 - s.noise(x, z, 5, 280) * 0.9;
+		isle(cx, cz, edge + 4, shape, 17, (x, z) -> 0, "grass_block", "dirt", (x, y, z, up) -> ROCK.at(s, up, x, y / 2, z));
 		for (int dx = -edge; dx <= edge; dx++) for (int dz = -edge; dz <= edge; dz++) {
-			boolean rim = Math.max(Math.abs(dx), Math.abs(dz)) == edge;
-			s.set(cx + dx, -1, cz + dz, rim ? "polished_andesite" : "grass_block");
-			if (!rim) s.set(cx + dx, -2, cz + dz, "dirt");
+			int out = Math.max(Math.abs(dx), Math.abs(dz));
+			s.set(cx + dx, -1, cz + dz, out == edge ? KERB : "grass_block");
+			s.set(cx + dx, -2, cz + dz, out == edge ? "stone" : "dirt");
+			s.floor(cx + dx, cz + dz, 0);
 		}
-		for (int x : new int[] {-edge, edge}) for (int z : new int[] {-edge, edge}) {
-			s.set(cx + x, 0, cz + z, "stripped_spruce_log");
-			s.set(cx + x, 1, cz + z, "stripped_spruce_log");
-			s.set(cx + x, 2, cz + z, "lantern");
+		for (int x : new int[] {-1, 1}) for (int z : new int[] {-1, 1}) {
+			int px = cx + x * edge, pz = cz + z * edge;
+			s.set(px, 0, pz, "polished_andesite");
+			s.set(px, 1, pz, "smooth_stone_slab");
+			s.light(px + x, 3, pz + z, 12);
+			if ((x + z * 2 + i) % 3 == 0) drift(px + x, pz + z, 3.4, 0.9, "short_grass", i % 2 == 0 ? "poppy" : "cornflower", "oxeye_daisy");
+			// On the corner that looks away from all others stands a tree, and no two next to each other are the same.
+			if (cx * x >= 0 && cz * z >= 0 && (cx != 0 || x > 0) && (cz != 0 || z > 0)) switch (i % 4) {
+				case 0 -> trees.oak(px + x * 1.8, 0, pz + z * 1.8, 0.7, "oak_wood", "oak", "oak", "azalea");
+				case 1 -> trees.birch(px + x * 1.8, 0, pz + z * 1.8, 11, 2.6, "oak", "birch", "birch");
+				case 2 -> trees.fir(px + x * 1.8, 0, pz + z * 1.8, 11, 3, false, "dark_oak", "spruce", "spruce");
+				default -> trees.cherry(px + x * 1.8, 0, pz + z * 1.8, 0.72);
+			}
+		}
+		// Nothing leans over the kerb.
+		for (int dx = -edge; dx <= edge; dx++) for (int dz = -edge; dz <= edge; dz++) for (int y = 0; y < 4; y++) if (String.valueOf(s.get(cx + dx, y, cz + dz)).contains("leaves") || Math.max(Math.abs(dx), Math.abs(dz)) < edge) s.clear(cx + dx, y, cz + dz);
+	}
+
+	/** A low hedge around it, with roses that climb over the way in wherever a bridge arrives. */
+	private void hedge(int cx, int cz, int edge) {
+		for (int turn = 0; turn < 4; turn++) {
+			int[] to = SIDES[turn];
+			boolean open = false;
+			for (int i = 0; i < s.players; i++) open |= s.start(i)[0] == cx + to[0] * Build.SPACING && s.start(i)[1] == cz + to[1] * Build.SPACING;
+			for (int u = -edge - 1; u <= edge + 1; u++) {
+				int x = cx + to[0] * (edge + 1) + to[1] * u, z = cz + to[1] * (edge + 1) + to[0] * u, au = Math.abs(u);
+				if (!s.solid(x, -1, z) || open && au < 2) continue;
+				if (open && au == 2) s.column(x, 0, 3, z, "stripped_oak_wood");
+				else if (s.empty(x, 0, z) || String.valueOf(s.get(x, 0, z)).contains("leaves")) s.set(x, 0, z, Trees.leaves("azalea"));
+			}
+			if (open) for (int u = -3; u <= 3; u++) {
+				int x = cx + to[0] * (edge + 1) + to[1] * u, z = cz + to[1] * (edge + 1) + to[0] * u;
+				s.set(x, 4, z, Math.abs(u) == 3 ? "stripped_oak_wood" : Trees.leaves(u % 2 == 0 ? "flowering_azalea" : "azalea"));
+				if (Math.abs(u) < 3) s.set(x, 5, z, u == 0 || Math.abs(u) == 1 ? Trees.leaves("flowering_azalea") : null == s.get(x, 5, z) ? Trees.leaves("azalea") : s.get(x, 5, z));
+				if (Math.abs(u) == 3) s.set(x, 3, z, Trees.leaves("flowering_azalea"));
+			}
 		}
 	}
 
-	/** A line of steel, up or sideways: four rails, and a rung between them every few blocks. */
-	private void truss(double x0, double y0, double z0, double x1, double y1, double z1) {
-		double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Forms.len(dx, dy, dz);
-		boolean up = dy > l * 0.7;
-		int n = (int) Math.ceil(l * 1.6);
+	/** Planks that hang a little. */
+	private void bridge(int x0, int z0, int x1, int z1) {
+		span(x0, 0, z0, x1, 0, z1, 1, 0.5, "oak_planks", "oak_planks");
+	}
+
+	/** One side of a mast or an arm: four corners, and a line that runs up and down between them. */
+	private void truss(double x0, double y0, double z0, double x1, double y1, double z1, int wide, int tall) {
+		int n = (int) Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+		boolean up = Math.abs(y1 - y0) > Math.abs(x1 - x0);
 		for (int i = 0; i <= n; i++) {
-			double t = (double) i / n, x = x0 + dx * t, y = y0 + dy * t, z = z0 + dz * t;
-			int at = (int) Math.round(t * l);
-			boolean rung = at % 4 == 0;
-			for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
-				if (a == 0 && b == 0 || a * b == 0 && !rung) continue;
-				if (up) s.set((int) Math.round(x) + a, (int) Math.round(y), (int) Math.round(z) + b, IRON);
-				else s.set((int) Math.round(x - dz / l * a), (int) Math.round(y) + b, (int) Math.round(z + dx / l * a), IRON);
+			int x = (int) Math.round(Forms.mix(x0, x1, (double) i / n)), y = (int) Math.round(Forms.mix(y0, y1, (double) i / n)), z = (int) Math.round(z0);
+			for (int a = 0; a <= wide; a++) for (int b = 0; b <= tall; b++) {
+				boolean ea = a == 0 || a == wide, eb = b == 0 || b == tall;
+				// Four rails, and a square of beams in every third place.
+				if (!(ea && eb || (ea || eb) && i % tall == 0)) continue;
+				if (up) s.set(x + b, y, z + a, IRON);
+				else s.set(x, y + b, z + a, IRON);
 			}
 		}
 	}
 
-	/** A tower crane that swings something over the plots, far above everybody. */
-	private void crane(int x, int z, double towards, int top) {
-		s.box(x - 3, 0, z - 3, x + 3, 0, z + 3, "smooth_stone");
-		s.box(x - 2, 1, z - 2, x + 2, 1, z + 2, "smooth_stone");
-		truss(x, 1, z, x, top, z);
-		double c = Math.cos(towards), sn = Math.sin(towards), reach = 27, back = 9;
-		truss(x - c * back, top + 2, z - sn * back, x + c * reach, top + 2, z + sn * reach);
-		// The cabin, the point above it, and the cables that hold the arm.
-		int px = (int) Math.round(x + sn * 2 + c), pz = (int) Math.round(z - c * 2 + sn);
-		s.box(px - 1, top - 1, pz - 1, px + 1, top + 1, pz + 1, (a, y, b) -> y == top ? "light_blue_stained_glass" : IRON);
-		s.line(x, top + 3, z, x, top + 7, z, 0.4, IRON);
-		s.line(x, top + 7, z, x + c * reach * 0.7, top + 3, z + sn * reach * 0.7, 0.2, "gray_concrete");
-		s.line(x, top + 7, z, x - c * back, top + 3, z - sn * back, 0.2, "gray_concrete");
-		int bx = (int) Math.round(x - c * back), bz = (int) Math.round(z - sn * back);
-		s.box(bx - 1, top - 2, bz - 1, bx + 1, top + 1, bz + 1, "gray_concrete");
-		int hx = (int) Math.round(x + c * reach * 0.86), hz = (int) Math.round(z + sn * reach * 0.86);
-		s.box(hx - 1, top, hz - 1, hx + 1, top, hz + 1, "gray_concrete");
-		s.column(hx, top - 9, top - 1, hz, "iron_chain[axis=y]");
-		s.set(hx, top - 10, hz, "polished_blackstone");
-		for (int a = -2; a <= 2; a++) for (int b = -1; b <= 1; b++) s.set(hx + a, top - 12, hz + b, "oak_planks");
-		s.line(hx, top - 10, hz, hx - 2, top - 11, hz, 0.2, "gray_concrete");
-		s.line(hx, top - 10, hz, hx + 2, top - 11, hz, 0.2, "gray_concrete");
+	/** Yellow, and taller than anything else here. The island on its hook already has its tree. */
+	private void crane(double cx, double cz) {
+		int x = (int) Math.round(cx), z = (int) Math.round(cz), top = 29, arm = (int) Math.min(46, wx + Math.abs(cx) + 8), back = 13;
+		stack(x + 1.5, 0, z + 1.5, 7, ROCK, "grass_block");
+		for (int h = 0; h < 2; h++) s.box(x - 2 + h, h, z - 2 + h, x + 5 - h, h, z + 5 - h, "light_gray_concrete");
+		truss(x, 2, z, x, top - 1, z, 3, 3);
+		s.box(x - 1, top, z - 1, x + 4, top, z + 4, "gray_concrete");
+		// Its cabin hangs under the arm, on the side of the plots.
+		s.box(x + 5, top - 4, z + 1, x + 8, top - 1, z + 4, "white_concrete");
+		s.box(x + 6, top - 3, z + 1, x + 8, top - 2, z + 4, "light_blue_stained_glass");
+		s.box(x + 5, top - 3, z + 4, x + 7, top - 2, z + 4, "light_blue_stained_glass");
+		truss(x + 4, top + 1, z, x + arm, top + 1, z, 3, 3);
+		truss(x - back, top + 1, z, x - 1, top + 1, z, 3, 3);
+		truss(x, top + 1, z, x, top + 9, z, 3, 3);
+		s.box(x - back, top - 3, z, x - back + 4, top + 3, z + 3, "gray_concrete");
+		s.box(x - back, top - 1, z, x - back + 4, top - 1, z + 3, "light_gray_concrete");
+		for (int a : new int[] {0, 3}) {
+			s.line(x + 3, top + 9, z + a, x + arm * 0.72, top + 5, z + a, 0.5, "gray_concrete");
+			s.line(x, top + 9, z + a, x - back + 1, top + 4, z + a, 0.5, "gray_concrete");
+		}
+		s.set(x + 1, top + 10, z + 1, "redstone_block");
+		// What it carries.
+		int hx = x + (int) (arm * 0.72), hz = z + 1, hook = 21, land = 7;
+		s.box(hx - 2, top, z, hx + 2, top, z + 3, "gray_concrete");
+		for (int a : new int[] {-1, 1}) s.column(hx + a, hook + 1, top - 1, hz, "iron_chain[axis=y]");
+		s.box(hx - 6, hook, hz, hx + 6, hook, hz, IRON);
+		s.box(hx - 1, hook, hz - 1, hx + 1, hook, hz + 1, IRON);
+		isle(hx, hz, 9, blot(hx, hz, 7, 0.12, 283), 9, (p, q) -> land, "grass_block", ROCK);
+		for (int a : new int[] {-6, 6}) {
+			s.column(hx + a, land, hook - 1, hz, "iron_chain[axis=y]");
+			s.set(hx + a, land, hz, "iron_block");
+			s.set(hx + a, land - 1, hz, "stone");
+		}
+		trees.oak(hx, land, hz + 1, 0.62, "oak_wood", "oak", "oak", "azalea");
+		for (int a = -6; a <= 6; a++) for (int y = land + 7; y < hook; y++) if (Math.abs(a) == 6) s.set(hx + a, y, hz, "iron_chain[axis=y]");
+		drift(hx, hz + 4, 4, 0.8, "short_grass", "poppy", "oxeye_daisy");
 	}
 
-	/** A house that's half done: floors and pillars, and brick up to where they stopped today. */
-	private void frame(int cx, int cz) {
-		int hx = 7, hz = 6, story = 5;
-		for (int dx = -hx; dx <= hx; dx++) for (int dz = -hz; dz <= hz; dz++) {
-			int x = cx + dx, z = cz + dz;
-			boolean ex = Math.abs(dx) == hx, ez = Math.abs(dz) == hz, post = (ex || dx == 0) && (ez || dz == 0);
-			for (int f = 0; f < 3; f++) {
-				int y = f * story;
-				if (f < 2 || dx < 2) s.set(x, y - (f == 0 ? 1 : 0), z, "light_gray_concrete");
-				if (post && (f < 2 || dx < 2)) for (int h = 0; h < story; h++) s.set(x, y + h + (f == 0 ? 0 : 1), z, "light_gray_concrete");
+	/** This is what an island looks like on the inside: ribs of oak. One half has its rock already, and its grass is being rolled out. */
+	private void ribs(double cx, double cz) {
+		double wide = 10;
+		int n = 14, deep = 15;
+		java.util.function.DoubleUnaryOperator at = y -> wide * Math.pow(Sketch.clamp((y + deep + 1) / deep, 0, 1), 0.62);
+		// The finished half looks to the plots.
+		Forms.Flat done = (x, z) -> (x - cx) * 0.8 + (z - cz) * 0.6 + s.noise(x, z, 4, 284) * 1.6;
+		Forms.Form skin = Forms.hollow(Forms.rough(Forms.turned(cx, cz, -deep, -1.5, at), s, 0.5, 3, 285), 1.6);
+		sculpt.make((x, y, z) -> Math.max(skin.at(x, y, z), done.at(x, z) + 1 + y * 0.12), cx - wide - 2, -deep, cz - wide - 2, cx + wide + 2, -2, cz + wide + 2, (x, y, z, up, in) -> ROCK.at(s, 0.3 + (y + deep) * 0.04, x, y, z), true, false);
+		for (int i = 0; i < n; i++) {
+			double a = Math.TAU * i / n;
+			double[][] line = new double[7][];
+			for (int j = 0; j < 7; j++) {
+				double y = -1 - (deep - 1) * j / 6.0, d = at.applyAsDouble(y) - 0.6;
+				line[j] = new double[] {cx + Math.cos(a) * d, y, cz + Math.sin(a) * d, 0.62};
 			}
-			// The front is done downstairs, with holes where the windows go.
-			if ((ex || ez) && !post) for (int h = 0; h < story - 1; h++) {
-				boolean window = h > 0 && h < 3 && Math.floorMod(ex ? dz : dx, 6) > 1 && Math.floorMod(ex ? dz : dx, 6) < 5;
-				if (!window) s.set(x, h, z, "bricks");
-				if (dz == hz && dx < -1 && h < 2 + (dx + hx) * -0.3 + 2) s.set(x, story + 1 + h, z, "bricks");
+			trees.wood(line, RIB);
+		}
+		for (double y : new double[] {-1, -5.5, -10}) {
+			double d = at.applyAsDouble(y) - 0.6;
+			for (double a = 0; a < Math.TAU; a += 0.05) s.set((int) Math.round(cx + Math.cos(a) * d), (int) Math.round(y), (int) Math.round(cz + Math.sin(a) * d), RIB);
+		}
+		s.around((int) Math.round(cx), (int) Math.round(cz), -1, wide, (x, z, d) -> {
+			double left = done.at(x, z);
+			if (left < 0) {
+				s.set(x, -1, z, "grass_block");
+				s.set(x, -2, z, "dirt");
+			} else if (Math.floorMod(x + z, 4) == 0 || d > wide - 1.2) s.set(x, -1, z, RIB);
+			else if (left < 4) s.set(x, -1, z, "oak_planks");
+			if (left < 4) s.floor(x, z, 0);
+		});
+		// The rest of the grass, rolled up like a carpet.
+		double c = 0.8, sn = 0.6;
+		sculpt.make((x, y, z) -> {
+			double u = (x - cx) * c + (z - cz) * sn - 1.4, v = -(x - cx) * sn + (z - cz) * c;
+			return Math.max(far(u, y - 1.3) - 1.9, Math.abs(v) - 6.5);
+		}, cx - 10, 0, cz - 10, cx + 10, 4, cz + 10, (x, y, z, up, in) -> {
+			double v = Math.abs(-(x - cx) * sn + (z - cz) * c);
+			return in > 0.9 || v > 5.6 && in > 0.5 ? "dirt" : "moss_block";
+		}, true, false);
+		trees.birch(cx - 5, 0, cz - 4, 9, 2.4, "birch", "birch", "azalea");
+	}
+
+	/** Trees in boxes that wait for an island, and stone and wood in tidy heaps. */
+	private void nursery(double cx, double cz) {
+		int x = (int) Math.round(cx), z = (int) Math.round(cz);
+		for (int dx = -7; dx <= 7; dx++) for (int dz = -11; dz <= 11; dz++) {
+			boolean rim = Math.abs(dx) == 7 || Math.abs(dz) == 11;
+			s.set(x + dx, -1, z + dz, rim ? "stripped_oak_wood[axis=" + (Math.abs(dx) == 7 ? "z" : "x") + "]" : "oak_planks");
+			if (Math.floorMod(dz, 5) == 1) s.set(x + dx, -2, z + dz, RIB);
+			s.floor(x + dx, z + dz, 0);
+		}
+		// It rests on beams that come out of a rock.
+		stack(x, -3, z, 5, ROCK, "stone");
+		for (int sx : new int[] {-1, 1}) for (int sz : new int[] {-1, 0, 1}) trees.wood(new double[][] {{x + sx * 6, -2, z + sz * 9, 0.6}, {x + sx * 1.5, -11, z + sz * 3, 0.6}}, RIB);
+		for (int i = 0; i < 4; i++) {
+			int bx = x - 3 + i % 2 * 7, bz = z - 8 + i / 2 * 7;
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int y = 0; y < 2; y++) s.set(bx + dx, y, bz + dz, dx == 0 && dz == 0 || y == 1 && Math.abs(dx) + Math.abs(dz) == 1 ? "dirt" : "spruce_planks");
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (Math.abs(dx) + Math.abs(dz) == 2) s.set(bx + dx, 2, bz + dz, "spruce_slab");
+			switch (i) {
+				case 0 -> trees.oak(bx, 2, bz, 0.5, "oak_wood", "oak", "oak", "azalea");
+				case 1 -> trees.fir(bx, 2, bz, 9, 2.6, false, "dark_oak", "spruce", "spruce");
+				case 2 -> trees.birch(bx, 2, bz, 8, 2.1, "birch", "birch", "azalea");
+				default -> trees.umbrella(bx, 2, bz, 0.7, "acacia_wood", "jungle", "acacia", "acacia");
 			}
 		}
-		// Scaffolding in front of it.
-		for (int dx = -hx - 1; dx <= hx + 1; dx++) for (int f = 1; f < 3; f++) for (int dz = 1; dz <= 2; dz++) s.set(cx + dx, f * story - 1, cz + hz + dz, "spruce_slab[type=top]");
-		for (int dx = -hx - 1; dx <= hx + 1; dx += 4) for (int y = 0; y < 2 * story + 2; y++) s.add(cx + dx, y, cz + hz + 2, "scaffolding");
-	}
-
-	/** Big, yellow, and it just took a bite out of the ground. */
-	private void digger(int cx, int cz) {
-		for (int side : new int[] {-1, 1}) sculpt.make(Forms.box(cx, 1, cz + side * 3, 5, 1.5, 1.2, 1.2), cx - 6, 0, cz + side * 3 - 2, cx + 6, 3, cz + side * 3 + 2, (x, y, z, up, in) -> Math.abs(x - cx) < 4 && y == 1 ? "gray_concrete" : "black_concrete", true, false);
-		s.box(cx - 3, 1, cz - 2, cx + 3, 2, cz + 2, "gray_concrete");
-		s.box(cx - 4, 3, cz - 3, cx + 5, 5, cz + 3, (x, y, z) -> x > cx + 3 && y == 5 ? null : IRON);
-		s.box(cx - 4, 3, cz + 1, cx - 1, 8, cz + 3, (x, y, z) -> y > 5 && y < 8 && !(x == cx - 4 && z == cz + 1 || x == cx - 1 && z == cz + 3) ? "light_blue_stained_glass" : IRON);
-		// The arm: up, over, and down to the shovel.
-		double[][] arm = {{cx - 3, 4, cz - 1, 1}, {cx - 8, 10, cz - 1, 0.9}, {cx - 13, 8, cz - 1, 0.8}, {cx - 15, 3, cz - 1, 0.7}};
-		for (int i = 0; i < 3; i++) {
-			double[] a = arm[i], b = arm[i + 1];
-			s.line(a[0], a[1], a[2], b[0], b[1], b[2], i == 0 ? 0.9 : 0.6, IRON);
-		}
-		s.box(cx - 16, 0, cz - 2, cx - 14, 2, cz, (x, y, z) -> x == cx - 16 && y == 1 || x == cx - 15 && y == 2 ? null : "gray_concrete");
-		// Next to it, what it dug out.
-		sculpt.make(Forms.both(Forms.rough(Forms.egg(cx - 9, -1, cz + 6, 5, 4.2, 3.6), s, 0.5, 3, 284), Forms.above(-0.5)), cx - 15, 0, cz + 2, cx - 3, 4, cz + 11, (x, y, z, up, in) -> Tones.of("dirt", "coarse_dirt", "coarse_dirt").at(s, 0.5 + up * 0.2, x, y, z), false, false);
-	}
-
-	/** Pipes, planks and bricks, in neat piles. */
-	private void stacks() {
-		int z = wz + 6, x = -wx + 6;
-		for (int i = 0; i < 6; i++) {
-			int row = i < 3 ? 0 : i < 5 ? 1 : 2, at = i < 3 ? i * 3 : i < 5 ? (i - 3) * 3 + 1 : 3;
-			for (int l = 0; l < 9; l++) for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) if (a != 1 || b != 1) {
-				if (a % 2 == 0 && b % 2 == 0) continue;
-				s.set(x + l, row * 2 + b, z + at + a, "orange_terracotta");
-			}
-		}
-		int px = wx - 14, pz = -wz - 6;
-		for (int k = 0; k < 3; k++) {
-			int layers = 3 - k % 2;
-			for (int l = 0; l < layers; l++) s.box(px + k * 6 - 14, l, pz - 4, px + k * 6 - 11, l, pz, l % 2 == 0 ? k == 1 ? "bricks" : "spruce_planks" : k == 1 ? "bricks" : "oak_planks");
-		}
-	}
-
-	private void trees() {
-		for (int i = 0; i < 40; i++) {
-			double a = i * 2.39996, x = Math.cos(a) * (wx + 16), z = Math.sin(a) * (wz + 16);
-			if (land1(x, z) > -2.5 || !on((int) Math.round(x), (int) Math.round(z), "grass_block") || !s.empty((int) x, 1, (int) z)) continue;
-			boolean room = true;
-			for (int dx = -4; dx <= 4 && room; dx++) for (int dz = -4; dz <= 4; dz++) if (s.solid((int) x + dx, 2, (int) z + dz) || s.solid((int) x + dx, 7, (int) z + dz)) room = false;
-			if (room) trees.birch(x, 0, z, any(9, 12), any(2.2, 2.8), "birch", "birch", "azalea");
-		}
+		// Blocks on a pallet, and trunks with wedges next to them.
+		s.box(x - 5, 0, z + 5, x - 2, 0, z + 9, "oak_slab");
+		for (int dx = 0; dx < 4; dx++) for (int dz = 0; dz < 5; dz++) for (int y = 1; y < 4; y++) if (y < 3 || dz < 3 && dx > 0) s.set(x - 5 + dx, y, z + 5 + dz, "smooth_stone");
+		for (int row = 0; row < 3; row++) for (int i = 0; i < 4 - row; i++) for (int dz = 4; dz <= 9; dz++) s.set(x + 1 + i + (row > 1 ? 1 : row), row, z + dz, "oak_log[axis=z]");
 	}
 }

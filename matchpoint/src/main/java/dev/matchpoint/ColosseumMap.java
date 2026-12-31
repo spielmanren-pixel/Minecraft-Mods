@@ -29,7 +29,80 @@ final class ColosseumMap extends Site {
 		gates();
 		dais();
 		columns();
+		show();
 		outside();
+	}
+
+	/** What today's show needs stands ready along the wall, one kind of thing in each quarter: chariots, straw men to practice on, and the lions. */
+	private void show() {
+		if (r < 30) return;
+		int each = r > 55 ? 3 : 2;
+		for (int q = 0; q < 4; q++) {
+			double a = Math.PI / 4 + q * Math.PI / 2, best = a, most = -1;
+			for (double b = a - 0.42; b <= a + 0.42; b += 0.03) {
+				double free = Math.min(12, s.toStart((int) (Math.cos(b) * r * 0.86), (int) (Math.sin(b) * r * 0.86))) - Math.abs(b - a) * 3;
+				if (free > most) {
+					most = free;
+					best = b;
+				}
+			}
+			for (int i = 0; i < each; i++) {
+				double b = best + (i - (each - 1) / 2.0) * 7.6 / r, d = r - 4.2;
+				int x = (int) Math.round(Math.cos(b) * d), z = (int) Math.round(Math.sin(b) * d);
+				if (s.toStart(x, z) < 5) continue;
+				switch (q) {
+					case 0 -> cage(x, z, i);
+					case 1 -> dummy(x, z);
+					case 2 -> chariot(x, z);
+					default -> dummy(x, z);
+				}
+			}
+		}
+	}
+
+	/** Somebody made of straw, and a round target next to them. */
+	private void dummy(int x, int z) {
+		s.set(x, 0, z, "dark_oak_fence");
+		s.set(x, 1, z, "hay_block");
+		for (int q : new int[] {-1, 1}) s.set(x + q, 1, z, "dark_oak_fence");
+		s.set(x, 2, z, "carved_pumpkin[facing=" + facing(-x, -z) + "]");
+		for (int i = 0; i < 2; i++) {
+			s.set(x + 3, i, z, "hay_block[axis=x]");
+			s.set(x + 4, i, z, i == 0 ? "hay_block[axis=x]" : "target");
+		}
+		s.set(x + 3, 2, z, "target");
+	}
+
+	/** With straw on its floor. One of them is empty. */
+	private void cage(int x, int z, int i) {
+		for (int a = -2; a <= 2; a++) for (int b = -1; b <= 1; b++) {
+			boolean rim = Math.abs(a) == 2 || Math.abs(b) == 1, post = Math.abs(a) == 2 && Math.abs(b) == 1, door = i == 1 && b == -Integer.signum(z) && a == 0;
+			s.set(x + a, 0, z + b, "dark_oak_planks");
+			for (int h = 1; h < 3; h++) if (rim && !door) s.set(x + a, h, z + b, post ? "stripped_dark_oak_log" : "iron_bars");
+			s.set(x + a, 3, z + b, post ? "dark_oak_planks" : "dark_oak_slab");
+		}
+		s.set(x - 1, 1, z, "hay_block");
+	}
+
+	/** Two wheels, a red front with gold on it, and a pole for the horses that ran off. */
+	private void chariot(int x, int z) {
+		int turn = z > 0 ? 0 : 2;
+		Mason.Plot p = new Mason.Plot(s, x, 0, z - (turn == 0 ? -2 : 2), turn);
+		Mason mason = new Mason(s);
+		for (int sgn : new int[] {-1, 1}) {
+			Forms.Form wheel = (u, h, v) -> Math.max(Math.abs(Forms.len(v - 3, h - 1.6) - 1.7) - 0.5, Math.abs(u - sgn * 2.5) - 0.5);
+			mason.make(p, wheel, sgn * 2.5 - 1, 0, 0, sgn * 2.5 + 1, 4, 6, (u, h, v, up, in) -> "dark_oak_planks", true);
+			p.set(sgn * 2, 2, 3, "gold_block");
+			p.set(sgn * 3, 2, 3, "gold_block");
+			for (int v = 1; v < 5; v++) p.set(sgn, 2, v, v == 1 ? "gold_block" : "red_concrete");
+			p.set(sgn, 3, 1, "red_concrete");
+			p.set(sgn, 3, 2, "smooth_quartz_slab");
+		}
+		for (int v = 1; v < 5; v++) for (int u = -1; u <= 1; u++) p.set(u, 1, v, "dark_oak_planks");
+		p.set(0, 2, 1, "red_concrete");
+		p.set(0, 3, 1, "gold_block");
+		for (int v = 0; v > -5; v--) p.set(0, 1, v, "dark_oak_fence");
+		for (int u : new int[] {-1, 1}) p.set(u, 1, -4, "dark_oak_fence");
 	}
 
 	/** How whole it still is in this direction: 1 to the north, 0 where it came down. */
@@ -40,7 +113,9 @@ final class ColosseumMap extends Site {
 	private void floor() {
 		land(r + 2, (x, z) -> 0, (x, y, z) -> "sand", (x, y, z) -> "sandstone");
 		// Trodden hard where everyone walks: around the edge, and from the gates to the middle.
-		cover(r, (x, z) -> Math.min(Math.abs(far(x, z) - r * 0.9) - 0.9, Math.max(Math.min(Math.abs(x), Math.abs(z)) - 1.8, 0)) + s.noise(x, z, 4, 9) * 1.6, STONE);
+		cover(r, (x, z) -> Math.min(Math.abs(far(x, z) - r * 0.9) - 0.9, Math.max(Math.min(Math.abs(x), Math.abs(z)) - 1.8, 0)) + s.noise(x, z, 5, 9) * 0.8, "smooth_sandstone");
+		// Darker in the shade of the wall.
+		cover(r, (x, z) -> r * 0.965 - far(x, z) + s.noise(x, z, 6, 10) * 1.2, "sandstone");
 		s.disc(r, (x, z, d) -> {
 			if ("sand".equals(s.get(x, -1, z))) s.set(x, -2, z, "sandstone");
 		});
@@ -77,6 +152,7 @@ final class ColosseumMap extends Site {
 			s.set(x, -deep - 2, z, "sandstone");
 			for (int y = -deep; y < 0; y++) {
 				if (!wall || way && y < -1) s.clear(x, y, z);
+				else if (!rim && y == -2 && Math.floorMod(z - z0, 3) == 1) s.set(x, y, z, "iron_bars");
 				else s.set(x, y, z, y == -1 ? "cut_sandstone" : s.noise(x + z, y * 2, 3, 12) > 0.3 ? "packed_mud" : "mud_bricks");
 			}
 			s.floor(x, z, wall ? 0 : -deep);
@@ -125,8 +201,12 @@ final class ColosseumMap extends Site {
 			boolean aisle = Sketch.beside(x, z, 16, NORTH + Math.TAU / 32) < 1.1;
 			s.set(x, y - 1, z, STONE);
 			for (int b = y - 4; b < y - 1; b++) s.set(x, b, z, "sandstone");
-			if (row != before) s.set(x, y, z, stairs(aisle ? "sandstone" : STONE, facing(x, z)));
-			else if (aisle) s.set(x, y - 1, z, "cut_sandstone");
+			// A walk behind every third row, and dark steps in between, so one can count the blocks of seats.
+			boolean walk = row == 2 || row == 5;
+			if (row != before) s.set(x, y, z, stairs(aisle ? "mud_brick" : STONE, facing(x, z)));
+			else if (aisle || walk) s.set(x, y - 1, z, aisle ? "packed_mud" : "terracotta");
+			// The doors the people came in through.
+			if (aisle && row == 3 && worn > 0.25) for (int h = 0; h < 2; h++) if (Sketch.beside(x, z, 16, NORTH + Math.TAU / 32) < 0.7) s.set(x, y + h, z, "black_concrete");
 			s.floor(x, z, y);
 		});
 	}
@@ -146,11 +226,16 @@ final class ColosseumMap extends Site {
 			for (int y = wall; y <= top; y++) {
 				int up = y - foot, level = Math.floorDiv(up, floor), h = Math.floorMod(up, floor);
 				boolean pier = off > 1.55, open = !pier && up >= 0 && h < 5 && (h < 4 || off < 1.0) && level < 2;
+				// Below, a corridor in the shade. Above, nothing but sky.
+				if (open && level == 0 && d > arcade + 1.6 && d < arcade + 2.7) {
+					s.set(x, y, z, "brown_terracotta");
+					continue;
+				}
 				if (open) continue;
 				boolean band = h == floor - 1 || h == floor - 2 && !pier;
 				boolean out = d > arcade + 2.6 || d < arcade + 0.7;
 				if (out && !band && !(off > 2.0 && up >= 0) && y > foot) continue;
-				String block = h == floor - 1 && up > 0 ? MARBLE : pier || band ? STONE : "sandstone";
+				String block = h == floor - 1 && up > 0 ? MARBLE : band ? STONE : off > 2.0 ? "cut_sandstone" : pier ? STONE : "terracotta";
 				s.set(x, y, z, block);
 			}
 			if (whole > 0.97) s.set(x, top + 1, z, "smooth_quartz_slab");
@@ -169,7 +254,7 @@ final class ColosseumMap extends Site {
 	/** Cloth in red and white, from masts on top of the wall towards the middle. */
 	private void sails(int high, int bays) {
 		double left = NORTH - 0.68, width = 2.06;
-		int strips = Math.max(6, (int) Math.round(width * arcade / 4.6));
+		int strips = Math.max(6, (int) Math.round(width * arcade / 2.6));
 		s.ring(r - 1.5, arcade + 2, (x, z, d) -> {
 			double at = (Math.atan2(z, x) - left) / width * strips;
 			if (at < 0 || at >= strips) return;
@@ -248,7 +333,7 @@ final class ColosseumMap extends Site {
 		}
 	}
 
-	/** Two round steps in the middle, with a sun on them, and four bowls of fire. */
+	/** Two round steps in the middle, with a sun on them, and a tall column with a bowl of fire on each side of it. */
 	private void dais() {
 		double wide = 6.2 * m;
 		sculpt.make(Forms.drum(0, -1, 0, 0.5, wide + 1.5, wide + 1.5), -wide - 3, 0, -wide - 3, wide + 3, 0, wide + 3, (x, y, z, up, in) -> STONE);
@@ -267,46 +352,42 @@ final class ColosseumMap extends Site {
 		for (int i = 0; i < 4; i++) {
 			double a = Math.PI / 4 + i * Math.PI / 2, d = wide - 1.2;
 			int x = (int) Math.round(Math.cos(a) * d), z = (int) Math.round(Math.sin(a) * d);
-			s.set(x, 1, z, "chiseled_quartz_block");
-			s.set(x, 2, z, "shroomlight");
+			// A tall column carries each of them, so the middle is seen from every seat.
+			int tall = r < 30 ? 6 : 9;
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+				s.set(x + dx, 1, z + dz, dx == 0 && dz == 0 ? MARBLE : dx == 0 || dz == 0 ? "smooth_quartz_stairs[facing=" + facing(-dx, -dz) + "]" : "smooth_quartz_slab");
+				s.set(x + dx, tall, z + dz, dx == 0 && dz == 0 ? MARBLE : dx == 0 || dz == 0 ? "smooth_quartz_stairs[half=top,facing=" + facing(-dx, -dz) + "]" : "smooth_quartz_slab[type=top]");
+				if (dx != 0 || dz != 0) s.set(x + dx, tall + 1, z + dz, dx == 0 || dz == 0 ? "gold_block" : "smooth_quartz_slab");
+			}
+			s.column(x, 2, tall - 1, z, "quartz_pillar");
+			s.set(x, tall + 1, z, "shroomlight");
+			s.set(x, tall + 2, z, "campfire[lit=true]");
 		}
 	}
 
-	/** Two rows of columns between the emperor and the sun. One still carries its beam, and the other came down. */
+	/** A row of columns on each side of the way from the middle to the emperor, all as tall as each other. */
 	private void columns() {
-		int line = (int) Math.round(r * (r < 30 ? 0.4 : 0.42)), step = r < 30 ? 6 : 7, count = r < 30 ? 2 : r < 55 ? 3 : 4, from = -(int) Math.round(r * 0.18) - (count - 1) * step + 2;
-		int high = r < 30 ? 7 : 10;
-		int[] ruin = {high, 3, 6, high};
-		for (int i = 0; i < count; i++) {
-			int z = from + i * step;
-			column(-line, z, high, true);
-			column(line, z, ruin[i], ruin[i] == high);
-		}
-		int last = from + (count - 1) * step;
-		beam(-line, from - 2, last + 2, high + 1);
-		beam(line, from - 2, from + 1, high + 1);
-		// The one that's missing lies where it fell, in pieces.
-		int z = from + step;
-		if (s.toStart(line + 9, z) > 3) for (int i = 0; i < 4; i++) {
-			int x = line + 4 + i * 4, off = i == 1 ? 0 : i == 3 ? -1 : 1 - i % 2;
-			for (int a = 0; a < 3; a++) for (int b = -2; b <= 2; b++) for (int y = 0; y < 5; y++) if (Math.abs(b) + Math.abs(y - 2) <= 2 && (y > 0 || b == 0 || true) && s.toStart(x + a, z + off + b) > 2.6 && far(x + a, z + off + b) < r - 0.5) s.set(x + a, y, z + off + b, i == 3 && a == 2 ? MARBLE : "quartz_pillar[axis=x]");
-		}
-		// More cover further out, always two pieces that belong together.
-		for (double[] f : new double[][] {{-0.28, 0.72}, {3.4, 0.74}, {0.42, 0.78}, {2.75, 0.8}}) {
-			int x = (int) Math.round(Math.cos(f[0]) * r * f[1]), w = (int) Math.round(Math.sin(f[0]) * r * f[1]);
-			if (s.toStart(x, w) < 5 || open(x, w) < 5) continue;
-			for (int a = -3; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int y = 0; y < 3; y++) if (Math.abs(b) + Math.abs(y - 1) <= 1 || y == 0) s.set(x + b, y, w + a, "quartz_pillar[axis=z]");
-			for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
-				s.set(x + 3 + b, 0, w + 2 + a, MARBLE);
-				s.set(x + 3 + b, 1, w + 2 + a, Math.abs(a) + Math.abs(b) == 2 ? "smooth_quartz_slab" : MARBLE);
+		int line = (int) Math.round(6 * m + 2), step = r < 30 ? 5 : 6, from = (int) Math.round(6.2 * m + 5), high = r < 30 ? 7 : 10, count = Math.max(2, (r - 4 - from) / step + 1);
+		for (int side : new int[] {-1, 1}) {
+			for (int i = 0; i < count; i++) column(side * line, -from - i * step, high, true);
+			beam(side * line, -from - (count - 1) * step - 1, -from + 1, high + 1);
+			// The last cover before the wall: a low piece of an older one, the same on both sides.
+			for (double[] at : new double[][] {{0.44, 0.62}, {0.58, -0.2}}) {
+				int x = side * (int) Math.round(r * at[0]), w = (int) Math.round(r * at[1]);
+				if (s.toStart(x, w) > 4 && open(x, w) > 4) for (int a = -3; a <= 3; a++) for (int b = 0; b < 2; b++) {
+					int h = 3 - Math.abs(a + b * 2) / 2;
+					for (int y = 0; y < h; y++) s.set(x + a, y, w + b, y == 0 ? "cut_sandstone" : "sandstone");
+					if (h > 0) s.set(x + a, h, w + b, "sandstone_slab");
+				}
 			}
 		}
 	}
 
+
 	/** Round, with a square foot and a square head. */
 	private void column(int x, int z, int high, boolean whole) {
 		if (s.toStart(x, z) < 4) return;
-		int wide = r < 30 ? 1 : 2;
+		int wide = r < 55 ? 1 : 2;
 		for (int a = -wide - 1; a <= wide + 1; a++) for (int b = -wide - 1; b <= wide + 1; b++) {
 			int d = Math.abs(a) + Math.abs(b), box = Math.max(Math.abs(a), Math.abs(b));
 			if (box <= wide) s.set(x + a, 0, z + b, MARBLE);
@@ -324,7 +405,7 @@ final class ColosseumMap extends Site {
 	}
 
 	private void beam(int x, int z0, int z1, int y) {
-		int wide = r < 30 ? 1 : 2;
+		int wide = r < 55 ? 1 : 2;
 		for (int z = z0; z <= z1; z++) for (int a = -wide; a <= wide; a++) {
 			if (Math.abs(a) == wide && wide > 1) {
 				s.set(x + a, y, z, STONE);

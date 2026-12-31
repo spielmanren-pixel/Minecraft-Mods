@@ -49,7 +49,8 @@ final class StadiumMap extends Playground {
 			for (int y = 0; y <= tall; y++) {
 				boolean bar = y == tall;
 				if (k == 1 && (post || bar)) s.set(x, y, z, "white_concrete");
-				else if (post || bar || k == 4) s.set(x, y, z, "white_stained_glass");
+				else if (bar && k == 4) s.set(x, y, z, "smooth_quartz_slab");
+				else if (post && y < tall || k == 4) s.set(x, y, z, "iron_bars");
 			}
 		}
 	}
@@ -61,16 +62,16 @@ final class StadiumMap extends Playground {
 			boolean end = Math.abs(x) == r + 1, long1 = Math.abs(z) == wide + 1;
 			if (!end && !long1 || end && Math.abs(z) <= goal + 1) continue;
 			s.set(x, -1, z, "smooth_stone");
-			s.set(x, 0, z, end || Math.abs(x) > r - 8 ? x < 0 ? "red_concrete" : "blue_concrete" : "white_concrete");
+			s.set(x, 0, z, end || Math.abs(x) > r - 8 ? x < 0 ? "red_concrete" : "blue_concrete" : Math.floorMod(x + 3, 14) < 6 ? "yellow_concrete" : "white_concrete");
 			s.set(x, 1, z, "smooth_quartz_slab");
 		}
 		for (int y = 1; y <= 16; y++) {
-			for (int x = -r - 1; x <= r + 1; x++) for (int side : new int[] {-1, 1}) s.add(x, y, side * (wide + 1), "barrier");
-			for (int z = -wide - 1; z <= wide + 1; z++) for (int side : new int[] {-1, 1}) if (Math.abs(z) > goal || y >= 4) s.add(side * (r + 1), y, z, "barrier");
+			for (int x = -r - 1; x <= r + 1; x++) for (int side : new int[] {-1, 1}) s.shut(x, y, side * (wide + 1));
+			for (int z = -wide - 1; z <= wide + 1; z++) for (int side : new int[] {-1, 1}) if (Math.abs(z) > goal || y >= 4) s.shut(side * (r + 1), y, z);
 		}
 	}
 
-	/** Blocks of seats in one color each: red behind one goal, blue behind the other, and white where they meet. */
+	/** Rows of seats: red around one half, blue around the other, and white where they meet. */
 	private void stands() {
 		int far = r + FRONT + ROWS + 6;
 		for (int x = -far; x <= far; x++) for (int z = -far; z <= far; z++) {
@@ -86,7 +87,8 @@ final class StadiumMap extends Playground {
 			}
 			int row = (int) Math.floor(out - FRONT);
 			if (row > ROWS) continue;
-			double a = Math.atan2(z * 1.25, x), along = Math.IEEEremainder(a, Math.TAU / 20) * far(x, z * 1.25);
+			// Aisles run straight away from the grass, and one of them goes through every corner.
+			double cx = Math.abs(x) - (r - 6), cz = Math.abs(z) - (wide - 6), along = cx > 0 && cz > 0 ? (cx - cz) * 0.71 : cx > 0 ? Math.IEEEremainder(z, 9) : Math.IEEEremainder(x + 4.5, 9);
 			boolean stairs = Math.abs(along) < 0.75, mouth = Math.abs(x) < 2 && row < 4 || Math.abs(z) < 2 && Math.abs(x) > r && row < 4;
 			int y = LOW + row;
 			if (row == ROWS) {
@@ -94,11 +96,20 @@ final class StadiumMap extends Playground {
 				for (int b = -2; b <= y; b++) s.set(x, b, z, b > 3 && b < 8 ? "light_blue_stained_glass" : b < 1 && Math.abs(along) < 2 ? "gray_concrete" : b == 3 || b == 8 || b == y ? "smooth_quartz" : "light_gray_concrete");
 				continue;
 			}
-			double share = x / (double) (r + FRONT) + (row % 2) * 0.012;
-			String seat = share < -0.42 ? "red_concrete" : share > 0.42 ? "blue_concrete" : "white_concrete";
+			double share = x / (double) (r + FRONT);
+			// One half each, and white where they meet. Two tones, so one sees every row.
+			boolean second = row % 2 == 1;
+			String seat = share < -0.1 ? second ? "red_terracotta" : "red_concrete" : share > 0.1 ? second ? "blue_terracotta" : "blue_concrete" : second ? "light_gray_concrete" : "white_concrete";
+			if (row == ROWS - 1) seat = "smooth_quartz";
 			for (int b = -2; b < y; b++) s.set(x, b, z, b == y - 1 && !stairs ? seat : b == y - 1 || row == 0 ? "light_gray_concrete" : "smooth_stone");
 			if (mouth) {
-				for (int b = 0; b < 3; b++) if (row < 3) s.set(x, b, z, "black_concrete");
+				// The way in for the players: cut into the seats, with a door in the color of the half it's in.
+				String frame = Math.abs(z) < 2 && x < 0 ? "red_concrete" : Math.abs(z) < 2 ? "blue_concrete" : "smooth_quartz";
+				boolean edge = (Math.abs(x) > r ? Math.abs(z) : Math.abs(x)) == 1;
+				if (row < 3) {
+					for (int b = 0; b < y + 1; b++) s.clear(x, b, z);
+					s.set(x, -1, z, "polished_andesite");
+				} else for (int b = 0; b < y; b++) s.set(x, b, z, b == y - 1 || edge ? frame : "black_concrete");
 			} else if (stairs && row < ROWS - 1) s.set(x, y, z, "smooth_stone_slab");
 		}
 	}
@@ -113,7 +124,7 @@ final class StadiumMap extends Playground {
 		};
 		sculpt.make(skin, -far, 14, -far, far, 21, far, (x, y, z, up, inside) -> {
 			if (out(x, z) < in + 1.1) return "sea_lantern";
-			double along = Math.IEEEremainder(Math.atan2(z * 1.25, x) + Math.TAU / 40, Math.TAU / 20) * far(x, z * 1.25);
+			double cx = Math.abs(x) - (r - 6), cz = Math.abs(z) - (wide - 6), along = cx > 0 && cz > 0 ? (cx - cz) * 0.71 : cx > 0 ? Math.IEEEremainder(z, 9) : Math.IEEEremainder(x + 4.5, 9);
 			return Math.abs(along) < 0.7 ? "light_gray_concrete" : "smooth_quartz";
 		});
 		// Ribs from the ground behind the seats up to the roof.
@@ -129,7 +140,10 @@ final class StadiumMap extends Playground {
 		for (int side : new int[] {-1, 1}) for (int z = -6; z <= 6; z++) for (int y = 11; y <= 15; y++) {
 			int x = side * (r + FRONT + 4);
 			boolean rim = Math.abs(z) == 6 || y == 11 || y == 15;
-			s.set(x, y, z, rim ? "gray_concrete" : "black_concrete");
+			// Nil to nil, in both colors.
+			int left = z * side + 3, right = z * side - 3;
+			boolean red = Math.abs(left) == 1 || Math.abs(left) < 2 && y != 13, blue = Math.abs(right) == 1 || Math.abs(right) < 2 && y != 13;
+			s.set(x, y, z, rim ? "gray_concrete" : z == 0 && y != 13 ? "sea_lantern" : red ? "red_concrete" : blue ? "light_blue_concrete" : "black_concrete");
 			s.set(x + side, y, z, "gray_concrete");
 		}
 	}

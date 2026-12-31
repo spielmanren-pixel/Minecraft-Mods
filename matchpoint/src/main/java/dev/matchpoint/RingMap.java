@@ -1,12 +1,18 @@
 package dev.matchpoint;
 
 /**
- * Sumo: a ring of clay and straw on a pillar in the mist, between two old rocks. A thick rope of straw hangs from one to
- * the other and holds them together.
+ * Sumo: a ring of clay high up in the mist, between four red gates. Thick ropes of straw run from gate to gate, and two
+ * giant drums and two old pines stand between them on rocks of their own.
  */
 final class RingMap extends Playground {
+	/** How far from the middle the gates stand, and how much bigger they are than the usual ones. */
+	private final double far;
+	private final double big;
+
 	RingMap(Sketch s) {
 		super(s);
+		far = r + 11.5;
+		big = Sketch.clamp(0.8 + r * 0.022, 0.95, 1.15);
 	}
 
 	@Override
@@ -14,117 +20,129 @@ final class RingMap extends Playground {
 		pillar();
 		ring();
 		wall();
-		pair();
-		lanterns();
+		for (int i = 0; i < 4; i++) {
+			double a = Math.TAU * i / 4, x = Math.cos(a) * far, z = Math.sin(a) * far;
+			stack(x, -2, z, 6.8, GREY, "stone");
+			level(x, z, a, 5.4 * big, 2.4);
+			gate(x, -2, z, a + Math.PI);
+		}
+		for (int i = 0; i < 4; i++) {
+			double a = Math.TAU * (i + 0.5) / 4, d = far + 1.5, x = Math.cos(a) * d, z = Math.sin(a) * d;
+			if (i % 2 == 0) {
+				stack(x, 4, z, 8.4, GREY, "stone");
+				level(x, z, a, 7.4 * big, 3.6);
+				drum(x, 4, z, a + Math.PI);
+			} else {
+				stack(x, 1, z, 4.6, GREY, "moss_block");
+				pine(x, z, 1.35);
+				stoneLight(x - Math.cos(a) * 3.2 - Math.sin(a) * 2, z - Math.sin(a) * 3.2 + Math.cos(a) * 2);
+			}
+		}
+		ropes();
 		clouds(6, r * 0.4, r + 17, -21);
 		for (int i = 0; i < 4; i++) light(Math.cos(Math.TAU * i / 4) * r * 0.5, 5, Math.sin(Math.TAU * i / 4) * r * 0.5);
 	}
 
-	/** Clay with a rope of straw let into it, and two white lines to start from. */
+	/** Light clay, and one line of straw all the way around. */
 	private void ring() {
 		floor(0, 0, 0, r, (x, y, z) -> {
 			double d = far(x, z);
-			if (Math.abs(x) == 2 && Math.abs(z) < 2) return "smooth_quartz";
-			if (d > r - 1.7 && d <= r - 0.7) return "bamboo_planks";
-			return "packed_mud";
+			if (Math.abs(x) == 2 && Math.abs(z) < 2) return "white_concrete";
+			// Swept in one wide circle before every fight.
+			return d > r - 2.3 && d <= r - 0.9 ? "bamboo_planks" : d > r - 0.9 || Math.abs(d - r * 0.56) < 0.55 ? "cut_sandstone" : "smooth_sandstone";
 		});
 	}
 
 	/** As the ring gets smaller, so does the rock right under it. What's left stands on a thin foot. */
 	private void pillar() {
-		Tones clay = Tones.of("terracotta", "packed_mud");
+		Tones clay = Tones.of("packed_mud", "packed_mud", "sandstone");
 		Forms.Form body = rocks.layered(Forms.rough(Forms.turned(0, 0, s.bottom, -1.5, y -> y > -3.5 ? r + 0.4 : Forms.mix(r * 0.42 + 1, r - 1.4, Math.pow(Sketch.clamp((y + 17) / 13.5, 0, 1), 0.7))), s, 0.5, 4, 260), 2.4, 0.7, 261);
 		sculpt.make(body, -r - 2, s.bottom, -r - 2, r + 2, -2, r + 2, (x, y, z, up, in) -> y > -4 ? clay.at(s, 0.5, x, y, z) : GREY.at(s, 0.46 + up * 0.3 + (y + 14) * 0.02, x, y, z));
 	}
 
-	private void pair() {
-		double far = r + 14, a = -0.35, c = Math.cos(a), sn = Math.sin(a);
-		double[] big = {c * far, sn * far, 6.6, 25}, small = {-c * (far - 1.5), -sn * (far - 1.5), 4.6, 18};
-		for (double[] at : new double[][] {big, small}) {
-			double w = at[2], top = at[3];
-			// Worn round by the wind, a little thinner where the rope is.
-			Forms.Form f = Forms.all(Forms.lean(Forms.turned(at[0], at[1], s.bottom, top, y -> w * (1.12 - 0.3 * Sketch.smooth(y, -14, 10) + 0.12 * Math.sin((y - top) * 0.2)) * Math.sqrt(Sketch.clamp((top - y) / (w * 0.7), 0, 1))), at[0], s.bottom, at[1], a + 1.2, 0.05),
-				rocks.crag(at[0] - sn * w * 0.8, at[1] + c * w * 0.8, s.bottom, w * 0.75, w * 0.7, top * 0.1 - 2, a + 2, 0.9));
-			rocks.stone(rocks.layered(Forms.rough(f, s, 0.7, 4, 262), 4, 0.35, 263), at[0] - w * 2, s.bottom, at[1] - w * 2, at[0] + w * 2, top + 2, at[1] + w * 2, s.bottom + 6, top, GREY);
-			rocks.overgrow(at[0], at[1], w * 2, -8, (int) top + 2, 0.7, "moss_block");
+	/** Even ground of stone for something to stand on. */
+	private void level(double x, double z, double looks, double wide, double deep) {
+		int y = s.floor((int) Math.round(x), (int) Math.round(z));
+		double c = Math.cos(looks), sn = Math.sin(looks);
+		s.around((int) Math.round(x), (int) Math.round(z), -1, wide + deep, (px, pz, d) -> {
+			double u = Math.abs(-(px - x) * sn + (pz - z) * c), v = Math.abs((px - x) * c + (pz - z) * sn);
+			if (u > wide + 0.5 || v > deep + 0.5) return;
+			for (int h = y; h < y + 6; h++) s.clear(px, h, pz);
+			for (int h = y - 1; h > y - 3 && !s.solid(px, h, pz); h--) s.set(px, h, pz, GREY.at(s, 0.5, px, h, pz));
+			s.set(px, y - 1, pz, u > wide - 0.6 || v > deep - 0.6 ? "polished_andesite" : "stone_bricks");
+			s.floor(px, pz, y);
+		});
+	}
+
+	/** Two posts that lean on each other, and two beams, the upper one bent like a bow. */
+	private void gate(double x, int y, double z, double looks) {
+		double q = big;
+		bend(x, y, z, looks, "red_concrete", true, new double[] {5.4 * q, -1, 0, 1.15}, new double[] {4.9 * q, 13.6 * q, 0, 0.95});
+		place(x, y, z, looks, (u, h, v) -> Math.max(Math.max(Math.abs(Math.abs(u) - 5.4 * q), Math.abs(v)) - 1.7, Math.max(-h - 1, h - 1.2)), 9 * q, 0, 2, (u, h, v, up, in) -> "polished_blackstone", true);
+		place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(h - 10.4 * q) - 0.75, Math.max(Math.abs(u) - 7.4 * q, Math.abs(v) - 0.7)), 9 * q, 8 * q, 12 * q, (u, h, v, up, in) -> "red_concrete", true);
+		place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(h - 14 * q - 0.026 * u * u) - 0.8, Math.max(Math.abs(u) - 9 * q, Math.abs(v) - 1)), 12 * q, 12 * q, 19 * q, (u, h, v, up, in) -> "red_concrete", true);
+		place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(h - 15.4 * q - 0.032 * u * u) - 0.75, Math.max(Math.abs(u) - 10 * q, Math.abs(v) - 1.7)), 13 * q, 13 * q, 21 * q, (u, h, v, up, in) -> "deepslate_tiles", true);
+		// The board in the middle, with a golden rim.
+		place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(h - 12.2 * q) - 1.6, Math.max(Math.abs(u) - 1.3, Math.abs(v) - 1.2)), 4, 9 * q, 15 * q, (u, h, v, up, in) -> Math.abs(u) < 0.6 && Math.abs(h - 12.2 * q) < 1 ? "gold_block!" : "polished_blackstone!", false);
+	}
+
+	/** From gate to gate, right above the way everybody flies when they lose. */
+	private void ropes() {
+		for (int i = 0; i < 4; i++) {
+			double a = Math.TAU * i / 4, b = a + Math.TAU / 4, w = 4.9 * big, h = -2 + 8.2 * big;
+			double[] p = {Math.cos(a) * far - Math.sin(a) * w, h, Math.sin(a) * far + Math.cos(a) * w}, q = {Math.cos(b) * far + Math.sin(b) * w, h, Math.sin(b) * far - Math.cos(b) * w};
+			double dx = q[0] - p[0], dz = q[2] - p[2], l = far(dx, dz), sag = l * 0.13;
+			double[][] line = new double[(int) (l * 1.5) + 1][];
+			for (int j = 0; j < line.length; j++) {
+				double t = (double) j / (line.length - 1);
+				line[j] = new double[] {p[0] + dx * t, h - sag * 4 * t * (1 - t), p[2] + dz * t, 0.42 + 0.28 * Math.sin(Math.PI * t)};
+			}
+			for (int j = 0; j + 1 < line.length; j++) {
+				double[] m = line[j], n = line[j + 1];
+				sculpt.make(Forms.limb(m[0], m[1], m[2], m[3], n[0], n[1], n[2], n[3]), Math.min(m[0], n[0]) - 2, Math.min(m[1], n[1]) - 2, Math.min(m[2], n[2]) - 2, Math.max(m[0], n[0]) + 2, Math.max(m[1], n[1]) + 2, Math.max(m[2], n[2]) + 2, (x, y, z, up, in) -> "bamboo_planks", false, true);
+			}
+			// White paper between them, folded like lightning.
+			for (int j = 1; j < 4; j++) {
+				double t = j / 4.0;
+				int x = (int) Math.round(p[0] + dx * t), z = (int) Math.round(p[2] + dz * t), y = (int) Math.round(h - sag * 4 * t * (1 - t)) + 2;
+				int low = y - 5;
+				while (y > low && s.empty(x, y, z)) y--;
+				while (y > low && !s.empty(x, y, z)) y--;
+				if (y == low) continue;
+				for (int k = 0; k < 2; k++) s.add(x, y - k, z, "white_wool");
+			}
 		}
-		double high = 19, low = 13.5;
-		rope(new double[] {big[0] - c * 3, high, big[1] - sn * 3}, new double[] {small[0] + c * 2, low, small[1] + sn * 2}, 3.4);
-		// Around both of them, where it's tied.
-		sling(big[0], high, big[1], 6.6, 0.1);
-		sling(small[0], low, small[1], 4.6, -0.1);
-		pine(big[0] + c, big[1] + sn, 0.95);
-		pine(small[0] - c * 4.5, small[1] - sn * 4.5, 0.6);
 	}
 
 	private void pine(double x, double z, double size) {
-		for (int y = 30; y > -10; y--) if (s.solid((int) Math.round(x), y, (int) Math.round(z))) {
-			trees.umbrella(x, y + 1, z, size, "spruce_wood", "dark_oak", "spruce", "spruce");
-			return;
-		}
+		trees.umbrella(x, s.floor((int) Math.round(x), (int) Math.round(z)), z, size, "spruce_wood", "dark_oak", "spruce", "spruce");
 	}
 
-	/** Three strands turned around each other, and strips of white paper between them. */
-	private void rope(double[] p, double[] q, double sag) {
-		double dx = q[0] - p[0], dz = q[2] - p[2], l = far(dx, dz), ux = dx / l, uz = dz / l;
-		int n = (int) (l * 2);
-		for (int strand = 0; strand < 3; strand++) {
-			double[][] line = new double[n + 1][];
-			for (int i = 0; i <= n; i++) {
-				double t = (double) i / n, thick = 0.8 + 0.6 * Math.sin(Math.PI * t), w = t * l * 0.42 + Math.TAU * strand / 3, y = Forms.mix(p[1], q[1], t) - sag * 4 * t * (1 - t);
-				line[i] = new double[] {p[0] + dx * t - uz * Math.cos(w) * thick * 0.75, y + Math.sin(w) * thick * 0.75, p[2] + dz * t + ux * Math.cos(w) * thick * 0.75, thick * 0.78};
-			}
-			String straw = strand == 1 ? "birch_planks" : "bamboo_planks";
-			for (int i = 0; i < n; i++) {
-				double[] a = line[i], b = line[i + 1];
-				sculpt.make(Forms.limb(a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]), Math.min(a[0], b[0]) - 2, Math.min(a[1], b[1]) - 2, Math.min(a[2], b[2]) - 2, Math.max(a[0], b[0]) + 2, Math.max(a[1], b[1]) + 2, Math.max(a[2], b[2]) + 2,
-					(x, y, z, up, in) -> straw, false, true);
-			}
-		}
-		// Paper folded like lightning, and tassels of straw.
-		for (int i = 0; i < 5; i++) {
-			double t = (i + 1) / 6.0, y = Forms.mix(p[1], q[1], t) - sag * 4 * t * (1 - t) - 2.2;
-			int x = (int) Math.round(p[0] + dx * t), z = (int) Math.round(p[2] + dz * t), top = (int) Math.round(y);
-			while (s.empty(x, top, z) && top < y + 3) top++;
-			top--;
-			boolean paper = i % 2 == 0;
-			if (!paper) {
-				for (int h = 0; h < 3; h++) s.add(x, top - h, z, "hay_block");
-				continue;
-			}
-			boolean alongX = Math.abs(ux) > Math.abs(uz);
-			for (int h = 0; h < 4; h++) for (int w = 0; w < 2; w++) {
-				int off = w - (h / 2 % 2 == 0 ? 0 : 1);
-				s.add(x + (alongX ? off : 0), top - h, z + (alongX ? 0 : off), "white_wool");
-			}
-		}
+	private void stoneLight(double x, double z) {
+		int px = (int) Math.round(x), pz = (int) Math.round(z), y = s.floor(px, pz);
+		if (!s.solid(px, y - 1, pz)) return;
+		s.set(px, y, pz, "polished_andesite");
+		s.set(px, y + 1, pz, "andesite_wall");
+		s.set(px, y + 2, pz, "shroomlight");
+		new Mason(s).cone(px, y + 2.6, pz, 1.8, 1.8, Tones.of("polished_andesite"), "polished_andesite");
 	}
 
-	private void sling(double cx, double y, double cz, double wide, double tilt) {
-		for (double a = 0; a < Math.TAU; a += 0.05) for (double out = wide + 2.5; out > 1; out -= 0.4) {
-			int x = (int) Math.round(cx + Math.cos(a) * out), z = (int) Math.round(cz + Math.sin(a) * out), h = (int) Math.round(y + Math.cos(a) * out * tilt);
-			if (!s.solid(x, h, z) || String.valueOf(s.get(x, h, z)).contains("hay") || String.valueOf(s.get(x, h, z)).contains("bamboo")) continue;
-			int px = (int) Math.round(cx + Math.cos(a) * (out + 0.9)), pz = (int) Math.round(cz + Math.sin(a) * (out + 0.9));
-			for (int b = 0; b < 2; b++) s.set(px, h + b, pz, "bamboo_planks");
-			break;
-		}
-	}
-
-	/** Two stone lanterns on rocks of their own, to the north and the south. */
-	private void lanterns() {
+	/** A drum as tall as a house, on a frame of red beams, with its skin to the ring. */
+	private void drum(double x, int y, double z, double looks) {
+		double q = big, wide = 4.6 * q, h0 = 6.6 * q;
+		// Dark wood, thicker in the middle, with a dark rim on both ends.
+		place(x, y, z, looks, (u, h, v) -> Math.max(Forms.len(u, h - h0) - wide - 0.4 + v * v * 0.06, Math.abs(v) - 2.4), 8 * q, 0, 14 * q, (u, h, v, up, in) -> {
+			double d = Forms.len(u, h - h0);
+			if (Math.abs(v) < 1.6) return "stripped_mangrove_wood!";
+			// One black ring on a white skin.
+			return d > wide - 0.9 ? "polished_blackstone!" : d < 1.9 && d > 0.8 ? "black_concrete!" : "white_concrete!";
+		}, false);
+		// What holds it, and a small roof against the rain.
 		for (int side : new int[] {-1, 1}) {
-			double a = -0.35 + side * Math.PI / 2 + 0.12, d = r + 11, x = Math.cos(a) * d, z = Math.sin(a) * d;
-			int y = side < 0 ? -1 : -3, px = (int) Math.round(x), pz = (int) Math.round(z);
-			stack(x, y, z, 3.6, GREY, "moss_block");
-			for (int b = y; b < y + 4; b++) s.clear(px, b, pz);
-			s.box(px - 1, y, pz - 1, px + 1, y, pz + 1, "polished_andesite");
-			s.set(px, y + 1, pz, "polished_andesite");
-			s.set(px, y + 2, pz, "andesite_wall");
-			s.box(px - 1, y + 3, pz - 1, px + 1, y + 3, pz + 1, "polished_andesite_slab[type=top]");
-			s.set(px, y + 4, pz, "shroomlight");
-			for (int[] q : new int[][] {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) s.set(px + q[0], y + 4, pz + q[1], "andesite_wall");
-			new Mason(s).cone(px, y + 5, pz, 2.6, 2.2, Tones.of("andesite", "polished_andesite"), "polished_andesite");
-			trees.umbrella(x + Math.cos(a) * 2.4, s.floor((int) Math.round(x + Math.cos(a) * 2.4), (int) Math.round(z + Math.sin(a) * 2.4)), z + Math.sin(a) * 2.4, 0.55, "spruce_wood", "dark_oak", "spruce");
+			for (int end : new int[] {-1, 1}) place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(u - side * (wide + 1.6)), Math.abs(v - end * 1.8)) - 0.6, 9 * q, 0, 12 * q, (u, h, v, up, in) -> "red_concrete", false);
+			place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(h - 1.2) - 0.6, Math.max(Math.abs(u - side * (wide + 0.4)) - 1.8, Math.abs(v) - 3)), 9 * q, 0, 3, (u, h, v, up, in) -> "red_concrete", false);
 		}
+		place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(h - 12.4 * q) - 0.6, Math.max(Math.abs(u) - 7.4 * q, Math.abs(v) - 2.2)), 9 * q, 11 * q, 14 * q, (u, h, v, up, in) -> "red_concrete", false);
+		place(x, y, z, looks, (u, h, v) -> Math.max(Math.abs(h - 15.8 * q + Math.abs(v) * 0.62 - 0.018 * u * u) - 0.7, Math.max(Math.abs(u) - 8.8 * q, Math.abs(v) - 4.4)), 11 * q, 12 * q, 19 * q, (u, h, v, up, in) -> Math.abs(v) < 0.7 ? "polished_blackstone" : "deepslate_tiles", true);
 	}
 }
