@@ -159,9 +159,7 @@ public class FiveTest implements FabricClientGameTest {
 		});
 		until(server, s -> statues(s).isEmpty(), 160);
 		Friend other = server.computeOnServer(s -> new Friend(s, "Friend2").look());
-		prank(server, "troll", "Friend1", "conga");
 		prank(server, "troll", "Friend1", "boss");
-		prank(server, "troll", "Friend1", "paparazzi");
 		prank(server, "sneaky", "Friend1", "stink");
 		for (int i = 0; i < 30; i++) {
 			server.runOnServer(s -> {
@@ -170,13 +168,15 @@ public class FiveTest implements FabricClientGameTest {
 			});
 			context.waitTicks(1);
 		}
-		context.takeScreenshot("conga");
-		check(server.computeOnServer(s -> statues(s).size()) == 4, "Four of them in a line");
+		context.takeScreenshot("prank-boss");
 		server.runOnServer(s -> check(other.look().bars.containsValue("Friend1, the final boss"), "And a boss bar for everyone: " + other.bars));
 		prank(server, "sneaky", "Friend1", "echo");
 		server.runOnServer(s -> Matchpoint.game().mentions(friend(s, "Friend1"), "well hello there everyone"));
 		context.waitTicks(70);
 		server.runOnServer(s -> check(other.look().chat.contains("...hello there everyone") && other.chat.contains("...everyone"), "What they said comes back: " + other.chat));
+		prank(server, "troll", "Friend1", "twin");
+		context.waitTicks(3);
+		check(server.computeOnServer(s -> statues(s).size()) == 1, "The twin is there again");
 		prank(server, "undoall", null, null);
 		context.waitTicks(3);
 		check(server.computeOnServer(s -> statues(s).isEmpty()), "Undo takes all of it away");
