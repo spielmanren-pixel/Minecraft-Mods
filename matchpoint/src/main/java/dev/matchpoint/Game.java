@@ -152,7 +152,7 @@ public class Game {
 	Match match = new Match(settings);
 	private boolean matchRunning;
 	/** Ticks until the match continues, or 0 when nothing is waiting. */
-	private int nextRoundIn;
+	int nextRoundIn;
 	/** How long the break is this time. */
 	private int breakLength = 200;
 	/** The maps that were played, latest first, so the next surprise is one that hasn't been seen for a while. */

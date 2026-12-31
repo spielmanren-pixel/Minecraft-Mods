@@ -102,6 +102,11 @@ public class StatsTest implements FabricClientGameTest {
 			check(Peek.statsBackup("Player0").wins == 1, "The copy is one round behind, in case the file breaks");
 		});
 		reset(server);
+		context.waitTicks(25);
+		server.runOnServer(s -> {
+			check("Player0  2 wins in a row".equals(Peek.tab(host(s))) && Peek.tab(friend(s, "Friend1")) == null, "Tab has how many games in a row someone won: " + Peek.tab(host(s)));
+			check(s.getStatus().description().getString().contains("Nobody is playing right now"), "The list of servers says what's going on: " + s.getStatus().description().getString());
+		});
 	}
 
 	private static void chest(ClientGameTestContext context, TestServerContext server) {

@@ -64,12 +64,13 @@ def info = tasks.register('info') {
 	inputs.files(whole)
 	outputs.dir(folder)
 	doLast {
-		def mod = new groovy.json.JsonSlurper().parse(whole.singleFile), core = mod.clone(), outside = mod.clone()
-		core.id = 'matchpoint-core'
-		core.name = 'Matchpoint core'
-		core.custom = [modmenu: [parent: 'matchpoint', badges: ['library']]]
+		Map core = new LinkedHashMap(new groovy.json.JsonSlurper().parse(whole.singleFile))
+		Map outside = new LinkedHashMap(core)
+		core['id'] = 'matchpoint-core'
+		core['name'] = 'Matchpoint core'
+		core['custom'] = [modmenu: [parent: 'matchpoint', badges: ['library']]]
 		['entrypoints', 'mixins'].each { outside.remove(it) }
-		outside.jars = [[file: 'META-INF/jars/matchpoint-core.jar']]
+		outside['jars'] = [[file: 'META-INF/jars/matchpoint-core.jar']]
 		['core': core, 'outside': outside].each { name, json ->
 			def to = folder.get().dir(name).asFile
 			to.mkdirs()

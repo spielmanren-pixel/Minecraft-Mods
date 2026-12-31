@@ -39,6 +39,7 @@ public class MatchTest implements FabricClientGameTest {
 			replay(server);
 			randomLoot(server);
 			match(context, server);
+			fast(server);
 			teams(server);
 			action(server, "reset", null);
 			waitFor(server, Phase.IDLE, 400);
@@ -92,6 +93,23 @@ public class MatchTest implements FabricClientGameTest {
 		}
 		// 432 picks out of about 1500 items. A fair draw repeats itself little.
 		check(seen.size() > 300, "Random loot really is random: " + seen.size() + " different items");
+	}
+
+	/** With faster rounds, the winner shows for two seconds, and the next round starts. */
+	private static void fast(TestServerContext server) {
+		Settings settings = kit();
+		settings.matchMode = Settings.MatchMode.ROUNDS;
+		settings.matchTarget = 2;
+		settings.breakSeconds = 60;
+		settings.fastRounds = true;
+		action(server, "reset", null);
+		waitFor(server, Phase.IDLE, 400);
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 1200);
+		for (String name : List.of("Friend1", "Friend2", "Friend3")) slay(server, name, "Player0");
+		waitFor(server, Phase.ENDED, 40);
+		server.runOnServer(s -> check(Peek.untilNext() <= 40, "The next round comes after 2 seconds: " + Peek.untilNext()));
+		waitFor(server, Phase.FIGHT, 1200);
 	}
 
 	private static void match(ClientGameTestContext context, TestServerContext server) {

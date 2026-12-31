@@ -257,6 +257,17 @@ public final class Peek {
 		return b.rounds + " played, " + b.broken + " broken, " + b.lost + " lost, " + b.finals + " final, " + b.finalDeaths + " final deaths";
 	}
 
+	/** How many ticks it takes until the next round. */
+	public static int untilNext() {
+		return Matchpoint.game().nextRoundIn;
+	}
+
+	/** What stands in the list of players for someone, or null for just their name. */
+	public static String tab(ServerPlayer p) {
+		net.minecraft.network.chat.Component name = Matchpoint.game().tabNames.of(p);
+		return name == null ? null : name.getString();
+	}
+
 	/** What goes where in someone's hotbar. */
 	public static void slots(ServerPlayer p, String... kinds) {
 		Matchpoint.game().prefs.bar(p.getUUID(), List.of(kinds));
