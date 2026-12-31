@@ -73,7 +73,7 @@ final class Poster extends Piece {
 		List<Fact> facts = new ArrayList<>();
 		long playing = state.players.stream().filter(p -> !s.spectators.contains(p.id())).count();
 		facts.add(new Fact("player_head", playing + (playing == 1 ? " player" : " players")));
-		facts.add(new Fact("filled_map", s.goal.arena != null ? s.goal.arena.label : s.mapLabel()));
+		facts.add(new Fact("filled_map", s.whereLabel()));
 		if (s.teamCount() > 0) facts.add(new Fact("white_banner", s.teamCount() + " teams"));
 		if (s.usesItems()) facts.add(new Fact("chest", switch (s.gatherMode) {
 			case TIMER -> Settings.duration(s.gatherSeconds) + " to gather items";

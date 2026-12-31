@@ -101,10 +101,13 @@ final class FindScreen extends Sheet {
 				panel.openPage(MatchpointScreen.GAME);
 			})));
 			for (Mode m : Mode.ALL) all.add(new Entry(m.label(), "Game", m.icon(), s.goal == m.goal() ? "Chosen" : "", m.line(), m.line(), false, () -> back(() -> panel.choose(m))));
-			for (dev.matchpoint.OwnMaps.Shown m : MatchpointClient.maps) all.add(new Entry(m.name, "Map", "filled_map", s.goal == dev.matchpoint.Settings.Goal.BEDWARS ? s.bedMap.equals(m.name) ? "Chosen" : "" : s.map == ArenaMap.OWN && s.ownMap.equals(m.name) ? "Chosen" : "", m.by, null, true, () -> {
+			for (dev.matchpoint.OwnMaps.Shown m : MatchpointClient.maps) all.add(new Entry(m.name, "Map", "filled_map", s.goal == dev.matchpoint.Settings.Goal.BEDWARS ? s.bedMap.equals(m.name) ? "Chosen" : "" : s.goal == dev.matchpoint.Settings.Goal.SKYWARS ? s.skyMap.equals(m.name) ? "Chosen" : "" : s.map == ArenaMap.OWN && s.ownMap.equals(m.name) ? "Chosen" : "", m.by, null, true, () -> {
 				if (s().goal == dev.matchpoint.Settings.Goal.BEDWARS && m.beds > 1) {
 					s().bedTheme = dev.matchpoint.BedPlan.Theme.OWN;
 					s().bedMap = m.name;
+				} else if (s().goal == dev.matchpoint.Settings.Goal.SKYWARS && m.sky) {
+					s().skyTheme = dev.matchpoint.SkyTheme.OWN;
+					s().skyMap = m.name;
 				} else s().place(new dev.matchpoint.Place(ArenaMap.OWN, m.name));
 				panel.changedElsewhere();
 			}));

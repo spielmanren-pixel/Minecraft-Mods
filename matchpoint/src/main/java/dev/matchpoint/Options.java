@@ -305,7 +305,7 @@ public final class Options {
 		@Override
 		public String value(Settings s) {
 			T now = get(s);
-			return now == ArenaMap.OWN ? s.ownMap : now == BedPlan.Theme.OWN ? s.bedMap : name(now);
+			return now == ArenaMap.OWN ? s.ownMap : now == BedPlan.Theme.OWN ? s.bedMap : now == SkyTheme.OWN ? s.skyMap : name(now);
 		}
 	}
 
@@ -412,7 +412,7 @@ public final class Options {
 	public static final int FIRST = 10;
 	/** The ones that matter most. A page shows these first, and fills up with others. */
 	private static final Set<String> MATTER = Set.of(
-		"goal", "lives", "map", "matchMode", "bedLineup", "bedTheme", "fightMinutes", "mapSize", "afterDying", "respawnSeconds", "matchTarget", "winBy",
+		"goal", "lives", "map", "matchMode", "bedLineup", "bedTheme", "skyTheme", "fightMinutes", "mapSize", "afterDying", "respawnSeconds", "matchTarget", "winBy",
 		"twists", "heroes", "cards", "chaos", "lootChests", "supplyMinutes", "healing", "killItem", "killItems", "bounty",
 		"players", "bots", "botSkill", "botsTogether", "teams", "pickTeams", "lateJoin", "hearts", "useHandicaps", "handicaps",
 		"pvp", "combat", "knockback", "building", "naturalRegen", "hunger", "fallDamage", "graceSeconds", "borderMinutes",
@@ -490,6 +490,7 @@ public final class Options {
 			number("lives", "Lives", Unit.PLAIN, null, 1, 20, 1).then(100, 5).help("After this many deaths, you're out.").when(Settings::usesLives),
 			choice("bedLineup", "Line-up", Settings.BedLineup.values()).wide().when(Options::beds),
 			choice("bedTheme", "Map", BedPlan.THEMES.toArray(BedPlan.Theme[]::new)).list().when(Options::beds),
+			choice("skyTheme", "Map", SkyTheme.BUILT.toArray(SkyTheme[]::new)).list().when(s -> s.goal == Goal.SKYWARS),
 			choice("bedSpeed", "Resource speed", Settings.BedSpeed.values()).when(Options::beds),
 			choice("bedPace", "Game speed", Settings.BedPace.values()).when(Options::beds),
 			choice("bedDistance", "Island distance", Settings.BedDistance.values()).when(Options::beds),
@@ -550,7 +551,7 @@ public final class Options {
 			toggle("bedKeepTools", "Keep tools", "When you die, you keep your pickaxe and axe as they are.").when(Options::beds),
 			toggle("bedSale", "Half price", null).when(Options::beds)),
 		section("Where",
-			note("This game has its own arena.").when(s -> s.goal.arena != null),
+			note("This game has its own arena.").when(s -> s.goal.arena != null && s.goal != Goal.BEDWARS && s.goal != Goal.SKYWARS),
 			choice("map", "Map", ArenaMap.choices()).list().when(s -> s.goal.arena == null),
 			choice("mapSize", "Map size", MapSize.values()).when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.map != ArenaMap.OWN),
 			new Number("mapRadius", s -> "Radius", Unit.BLOCKS, null, 16, 100, 1).help("Bigger maps take longer to build.").when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.map != ArenaMap.OWN && s.mapSize == MapSize.CUSTOM),

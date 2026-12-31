@@ -1293,6 +1293,9 @@ public class Settings {
 	public BedPlan.Theme bedTheme = BedPlan.Theme.RANDOM;
 	/** The map somebody built that Bed Wars is on, when that's what was chosen. */
 	public String bedMap = "";
+	public SkyTheme skyTheme = SkyTheme.ISLANDS;
+	/** The same for Sky wars. */
+	public String skyMap = "";
 	public BedSpeed bedSpeed = BedSpeed.NORMAL;
 	public BedPace bedPace = BedPace.NORMAL;
 	public BedDistance bedDistance = BedDistance.NORMAL;
@@ -1447,6 +1450,13 @@ public class Settings {
 		return map == ArenaMap.OWN ? ownMap : map == ArenaMap.BED_ISLANDS && !bedMap.isEmpty() ? bedMap : map.label;
 	}
 
+	/** The same, but for a game that brings its own map it's that one. */
+	public String whereLabel() {
+		if (goal == Goal.BEDWARS && !bedMap.isEmpty()) return bedMap;
+		if (goal == Goal.SKYWARS && !skyMap.isEmpty()) return skyMap;
+		return goal.arena != null ? goal.arena.label : mapLabel();
+	}
+
 	/** The maps that can come up by themselves. When every single one was left out, they're all back. */
 	public List<ArenaMap> mapsIn() {
 		List<ArenaMap> in = ArenaMap.BUILT.stream().filter(m -> !mapsOut.contains(m)).toList();
@@ -1468,6 +1478,8 @@ public class Settings {
 		if (map == ArenaMap.OWN && ownMap.isEmpty()) map = ArenaMap.MY_WORLD;
 		bedMap = bedTheme == BedPlan.Theme.OWN ? OwnMaps.clean(bedMap) : "";
 		if (bedTheme == BedPlan.Theme.OWN && bedMap.isEmpty()) bedTheme = BedPlan.Theme.RANDOM;
+		skyMap = skyTheme == SkyTheme.OWN ? OwnMaps.clean(skyMap) : "";
+		if (skyTheme == SkyTheme.OWN && skyMap.isEmpty()) skyTheme = SkyTheme.ISLANDS;
 		twistPower.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getKey().power == null);
 		twistPower.replaceAll((twist, power) -> Math.clamp(power, twist.power.min(), twist.power.max()));
 		items.removeIf(Objects::isNull);
@@ -1652,7 +1664,7 @@ public class Settings {
 			case FIRST_TO -> ", first to " + (winBy == WinBy.SURVIVAL ? duration(matchTarget * 10) : matchTarget);
 		};
 		int odd = twists.size() + randomTwists;
-		return gather + ", " + (goal.arena != null ? goal.arena.label : map.label) + ", " + win + match + (odd == 0 ? "" : odd == 1 ? ", 1 twist" : ", " + odd + " twists");
+		return gather + ", " + whereLabel() + ", " + win + match + (odd == 0 ? "" : odd == 1 ? ", 1 twist" : ", " + odd + " twists");
 	}
 
 	/** Splits seconds the way people say them: 45s, 3 min, 2:30. */

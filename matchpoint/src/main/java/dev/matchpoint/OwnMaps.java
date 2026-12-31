@@ -51,6 +51,7 @@ public final class OwnMaps {
 		int size, low, high;
 		/** How many teams have a bed here, or -1 when nobody has counted yet. */
 		transient int beds = -1;
+		transient int chests = -1;
 		/** In the order they're placed. */
 		long[] keys = {};
 		BlockState[] blocks = {};
@@ -73,6 +74,8 @@ public final class OwnMaps {
 	public static final class Shown {
 		public String name = "", by = "";
 		public int size, starts, beds, version;
+		/** Whether Sky wars can be played on it. */
+		public boolean sky;
 		/** Whether whoever sees this may change it or throw it away. */
 		public boolean mine;
 	}
@@ -89,6 +92,11 @@ public final class OwnMaps {
 	/** The ones that Bed Wars can be played on. */
 	List<Own> withBeds() {
 		return all().stream().filter(m -> BedOwn.beds(m) > 1).toList();
+	}
+
+	/** And the ones for Sky wars. */
+	List<Own> forSky() {
+		return all().stream().filter(SkyTheme::fits).toList();
 	}
 
 	/** What to do when something changed. */
@@ -134,6 +142,7 @@ public final class OwnMaps {
 			s.size = m.size;
 			s.starts = m.starts.length;
 			s.beds = BedOwn.beds(m);
+			s.sky = SkyTheme.fits(m);
 			s.version = m.version;
 			s.mine = owner || m.by.equals(p.getUUID());
 			return s;

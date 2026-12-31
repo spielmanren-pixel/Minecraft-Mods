@@ -16,4 +16,9 @@ public final class Knows {
 		return new MapScreen(null, MatchpointClient::settings, place -> MatchpointClient.settings().place(place), () -> {
 		});
 	}
+
+	/** How many players the panel knows of. */
+	public static int people() {
+		return MatchpointClient.state.players.size();
+	}
 }

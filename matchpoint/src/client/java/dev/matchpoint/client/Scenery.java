@@ -54,6 +54,7 @@ final class Scenery {
 	/** Which one belongs to these settings. When it's a surprise, a different one every few seconds. */
 	static Object next(Settings s) {
 		if (s.goal == Settings.Goal.BEDWARS) return s.bedTheme == BedPlan.Theme.OWN && has(new Place(ArenaMap.OWN, s.bedMap)) ? new Place(ArenaMap.OWN, s.bedMap) : BedPlan.BUILT.contains(s.bedTheme) ? s.bedTheme : some(BedPlan.BUILT);
+		if (s.goal == Settings.Goal.SKYWARS && s.skyTheme == dev.matchpoint.SkyTheme.OWN && has(new Place(ArenaMap.OWN, s.skyMap))) return new Place(ArenaMap.OWN, s.skyMap);
 		Object own = s.goal.arena != null ? s.goal.arena : s.place();
 		return has(own) ? own : some(ArenaMap.BUILT);
 	}

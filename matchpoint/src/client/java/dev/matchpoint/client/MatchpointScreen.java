@@ -782,6 +782,7 @@ public class MatchpointScreen extends Stage {
 			refresh();
 		}).tip(Hints.value(map));
 		if (now instanceof dev.matchpoint.BedPlan.Theme) return bedMap(label, icon, width);
+		if (now instanceof dev.matchpoint.SkyTheme) return skyMap(label, icon, width);
 		return choice.list ? pick(label, icon, choice.values, now, normal, choice::name, choice::about, about, onChange, width, choice.group) : cycle(label, icon, choice.values, now, normal, choice::name, about, onChange, width);
 	}
 
@@ -794,6 +795,18 @@ public class MatchpointScreen extends Stage {
 		return pick(label, icon, all, value, dev.matchpoint.BedPlan.Theme.RANDOM, v -> v instanceof Place p ? p.label() : ((dev.matchpoint.BedPlan.Theme) v).label(), v -> "", v -> null, v -> {
 			s().bedTheme = v instanceof dev.matchpoint.BedPlan.Theme theme ? theme : dev.matchpoint.BedPlan.Theme.OWN;
 			s().bedMap = v instanceof Place p ? p.own() : "";
+		}, width, null);
+	}
+
+	/** The same for Sky wars. */
+	private AbstractWidget skyMap(String label, String icon, int width) {
+		List<Object> all = new ArrayList<>(MatchpointClient.maps.stream().filter(m -> m.sky).map(m -> new Place(dev.matchpoint.ArenaMap.OWN, m.name)).toList());
+		all.addAll(dev.matchpoint.SkyTheme.BUILT);
+		dev.matchpoint.SkyTheme now = s().skyTheme;
+		Object value = now == dev.matchpoint.SkyTheme.OWN ? new Place(dev.matchpoint.ArenaMap.OWN, s().skyMap) : now;
+		return pick(label, icon, all, value, dev.matchpoint.SkyTheme.ISLANDS, v -> v instanceof Place p ? p.label() : ((dev.matchpoint.SkyTheme) v).label(), v -> "", v -> null, v -> {
+			s().skyTheme = v instanceof dev.matchpoint.SkyTheme theme ? theme : dev.matchpoint.SkyTheme.OWN;
+			s().skyMap = v instanceof Place p ? p.own() : "";
 		}, width, null);
 	}
 

@@ -465,11 +465,13 @@ final class Hub {
 				if (may(p)) page.put(49, Chest.picture("crafting_table", Chest.text("Save a new map", ChatFormatting.GREEN), List.of()), () -> menus.newMap(p, OwnMaps.USUAL));
 				tools(p, page);
 			}
-			if (choice.values.contains(BedPlan.Theme.RANDOM)) {
-				List<OwnMaps.Own> mine = game.ownMaps.withBeds();
+			boolean beds = choice.values.contains(BedPlan.Theme.RANDOM);
+			if (beds || choice.values.contains(SkyTheme.ISLANDS)) {
+				List<OwnMaps.Own> mine = beds ? game.ownMaps.withBeds() : game.ownMaps.forSky();
+				String chosen = beds ? settings(p).bedMap : settings(p).skyMap;
 				for (int i = 0; i < 18 && i < mine.size(); i++) {
 					OwnMaps.Own map = mine.get(i);
-					page.put(27 + i, tabbed(Chest.picture("filled_map", Chest.text(map.name, settings(p).bedMap.equals(map.name) ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.hint("By " + map.byName))), settings(p).bedMap.equals(map.name)), () -> {
+					page.put(27 + i, tabbed(Chest.picture("filled_map", Chest.text(map.name, chosen.equals(map.name) ? ChatFormatting.GREEN : ChatFormatting.AQUA), lines(Chest.hint("By " + map.byName))), chosen.equals(map.name)), () -> {
 						menus.map(p, "use", map.name, "", 0);
 						next(p, 2);
 						back(p);

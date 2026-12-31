@@ -18,7 +18,7 @@ public final class Icons {
 	}
 
 	static {
-		options("filled_map", "map", "voteMaps", "bedTheme");
+		options("filled_map", "map", "voteMaps", "bedTheme", "skyTheme");
 		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance");
 		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "fastRounds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
 			"siegeBreak", "hideSeconds", "lavaSeconds", "fuseSeconds", "killEffectSeconds", "supplyMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
@@ -136,6 +136,7 @@ public final class Icons {
 			case ArenaMap map -> map(map);
 			case Settings.Goal goal -> GOALS.getOrDefault(goal, "compass");
 			case Twist twist -> twist(twist);
+			case SkyTheme theme -> "ender_pearl";
 			case BedPlan.Theme theme -> switch (theme) {
 				case BLOSSOM -> "cherry_sapling";
 				case OASIS -> "chiseled_sandstone";

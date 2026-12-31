@@ -1116,7 +1116,7 @@ public final class Peek {
 		Options.all().forEach(o -> missing.remove(o.key));
 		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "preset",
 			// These have a page of their own.
-			"roundParts", "matchParts", "summaryColumns", "mapsOut", "ownMap", "ownOut", "bedMap"));
+			"roundParts", "matchParts", "summaryColumns", "mapsOut", "ownMap", "ownOut", "bedMap", "skyMap"));
 		return missing;
 	}
 

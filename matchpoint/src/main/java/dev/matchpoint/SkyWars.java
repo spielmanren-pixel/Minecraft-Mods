@@ -84,6 +84,7 @@ final class SkyWars extends Play {
 			if (chunk == null) continue;
 			for (var e : chunk.getBlockEntities().entrySet()) if (e.getValue() instanceof ChestBlockEntity && Math.abs(e.getKey().getY() - game.center.getY()) < 24) chests.add(e.getKey().immutable());
 		}
+		if (game.ownMap() != null) for (BlockPos at : chests) if (level.getBlockEntity(at) instanceof ChestBlockEntity chest && !chest.isEmpty()) theirs.add(at);
 		fill();
 	}
 
@@ -98,7 +99,11 @@ final class SkyWars extends Play {
 		return all;
 	}
 
+	/** On a map somebody built: what they put in a chest themselves stays in it. */
+	private final Set<BlockPos> theirs = new HashSet<>();
+
 	private boolean mid(BlockPos at) {
+		if (game.ownMap() != null) return game.starts.stream().noneMatch(s -> Math.hypot(at.getX() + 0.5 - s.x, at.getZ() + 0.5 - s.z) < 13);
 		return Math.hypot(at.getX() - game.center.getX(), at.getZ() - game.center.getZ()) < ring(game.starts == null ? game.contestants.size() : game.starts.size()) - 8;
 	}
 
@@ -131,7 +136,7 @@ final class SkyWars extends Play {
 		ServerLevel level = game.arenaLevel();
 		java.util.Random random = new java.util.Random(level.getRandom().nextLong());
 		List<ChestBlockEntity> all = new ArrayList<>();
-		for (BlockPos at : into) if (level.getBlockEntity(at) instanceof ChestBlockEntity chest) {
+		for (BlockPos at : into) if (!theirs.contains(at) && level.getBlockEntity(at) instanceof ChestBlockEntity chest) {
 			chest.clearContent();
 			all.add(chest);
 		}

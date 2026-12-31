@@ -669,6 +669,13 @@ public class Game {
 				return;
 			}
 		}
+		if (chosen.goal == Settings.Goal.SKYWARS && chosen.skyTheme == SkyTheme.OWN) {
+			OwnMaps.Own map = ownMaps.find(chosen.skyMap);
+			if (map == null || !SkyTheme.fits(map)) {
+				by.sendSystemMessage(Component.literal(map == null ? "Matchpoint: the map " + chosen.skyMap + " isn't on this computer. Pick another one." : "Matchpoint: " + map.name + " needs two starts and a chest.").withStyle(ChatFormatting.RED));
+				return;
+			}
+		}
 		// The bots come before anyone is counted.
 		bots.fill(chosen);
 		if (playing == 1 && !toldAlone && Mode.of(chosen.goal).least() > 1) by.sendSystemMessage(Component.literal("You're the only one here. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[Add 5 bots]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp bots 5")))).append(Component.literal(" to the next game?").withStyle(ChatFormatting.GRAY)));
@@ -938,6 +945,7 @@ public class Game {
 		if (settings.goal == Settings.Goal.SIEGE && settings.difficulty == Settings.Difficulty.PEACEFUL) settings.difficulty = Settings.Difficulty.EASY;
 		play = Play.of(settings.goal, this);
 		if (settings.goal.arena != null) settings.map = settings.goal.arena;
+		if (settings.goal == Settings.Goal.SKYWARS && settings.skyTheme == SkyTheme.OWN && ownMaps.find(settings.skyMap) != null) settings.place(new Place(ArenaMap.OWN, settings.skyMap));
 		// Only for this round: what was chosen in the panel stays as it is.
 		if (play != null) play.settle(settings);
 		if (settings.fastRounds && settings.matchMode != Settings.MatchMode.SINGLE) {
@@ -962,6 +970,11 @@ public class Game {
 
 	/** The rules of this round's goal, or null for a goal the game knows by itself. */
 	Play play;
+	/** The map somebody built that this round is on, or null. */
+	OwnMaps.Own ownMap() {
+		return settings.map == ArenaMap.OWN ? own : null;
+	}
+
 	/** Falling this far below the middle of the map counts as leaving it. */
 	int deathDepth = MapBuilder.DEATH_DEPTH;
 
@@ -1068,6 +1081,7 @@ public class Game {
 	}
 
 	int mapRadius() {
+		if (own != null && settings.map == ArenaMap.OWN) return own.size;
 		if (settings.goal.arena != null && play != null) return play.radius(starts != null ? starts.size() : contestants.size());
 		if (own != null) return own.size;
 		return settings.mapSize == Settings.MapSize.CUSTOM ? settings.mapRadius : settings.mapSize.radius;

@@ -584,25 +584,30 @@ public class Menus {
 		}
 		if (!owner && !map.by.equals(player.getUUID())) return "Only the owner or whoever built it can change it.";
 		if (what.equals("change")) return mayStart(player) ? game.change(player, map) : "The owner has to open it.";
-		boolean chosen = settingsOf(player).ownMap.equals(map.name), beds = settingsOf(player).bedMap.equals(map.name);
+		boolean chosen = settingsOf(player).ownMap.equals(map.name), beds = settingsOf(player).bedMap.equals(map.name), sky = settingsOf(player).skyMap.equals(map.name);
 		if (what.equals("rename")) {
 			String problem = maps.rename(map, to);
 			if (problem != null) return problem;
 			if (chosen) change(player, s -> s.place(Place.of(map)));
 			if (beds) change(player, s -> s.bedMap = map.name);
+			if (sky) change(player, s -> s.skyMap = map.name);
 		} else if (what.equals("delete")) {
 			maps.delete(map);
 			if (chosen) change(player, s -> s.place(Place.of(ArenaMap.RANDOM)));
 			if (beds) change(player, s -> s.bedTheme = BedPlan.Theme.RANDOM);
+			if (sky) change(player, s -> s.skyTheme = SkyTheme.ISLANDS);
 		}
 		return null;
 	}
 
-	/** Bed Wars has a map of its own, as long as there are beds on it. */
+	/** Bed Wars and Sky wars have a map of their own, as long as it has what they need. */
 	private static void use(Settings s, OwnMaps.Own map) {
 		if (s.goal == Settings.Goal.BEDWARS && BedOwn.beds(map) > 1) {
 			s.bedTheme = BedPlan.Theme.OWN;
 			s.bedMap = map.name;
+		} else if (s.goal == Settings.Goal.SKYWARS && SkyTheme.fits(map)) {
+			s.skyTheme = SkyTheme.OWN;
+			s.skyMap = map.name;
 		} else s.place(Place.of(map));
 	}
 

@@ -32,7 +32,7 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 	public static final List<Mode> ALL = List.of(
 		of(Goal.LAST_STANDING, "Be the last one alive", "iron_sword", 2, "map", "lives", "teams", "gatherMode", "gatherSeconds", "itemSlots", "loadout", "randomItems", "starterGear", "matchMode", "matchTarget", "passItOn", "lootChests", "borderMinutes", "heroes", "combat"),
 		of(Goal.MOST_KILLS, "Most kills wins", "diamond_sword", 2, "map", "killTarget", "fightMinutes"),
-		small(Goal.SKYWARS, "Loot your island, then everyone else", "ender_pearl", 2, "teams", "lives", "combat", "borderMinutes"),
+		small(Goal.SKYWARS, "Loot your island, then everyone else", "ender_pearl", 2, "skyTheme", "teams", "lives", "combat", "borderMinutes"),
 		of(Goal.ONE_SHOT, "One arrow, one hit, one kill", "arrow", 2, "shotTarget", "map", "teams", "fightMinutes"),
 		of(Goal.ARMS_RACE, "Every kill gives you a worse weapon", "wooden_sword", 2, "weapons", "killsPerWeapon", "armsArmor", "map"),
 		of(Goal.JUGGERNAUT, "One giant against everyone", "netherite_chestplate", 3, "hillSeconds", "juggernautHearts", "juggernautDamage", "juggernautSize", "map", "fightMinutes"),

@@ -154,7 +154,7 @@ public class OwnTest implements FabricClientGameTest {
 		}
 	}
 
-	private static void click(ServerPlayer p, BlockPos at, net.minecraft.core.Direction side) {
+	private static void press(ServerPlayer p, BlockPos at, net.minecraft.core.Direction side) {
 		Boolean says = dev.matchpoint.Matchpoint.game().onUseOn(p, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), side, at, false));
 		check(Boolean.TRUE.equals(says), "The building tools do something with a block");
 	}
@@ -195,23 +195,23 @@ public class OwnTest implements FabricClientGameTest {
 
 				// Two corners, and what's between them.
 				dev.matchpoint.Matchpoint.game().onKnock(me, up.offset(2, 0, 2));
-				click(me, up.offset(4, 1, 2), net.minecraft.core.Direction.UP);
+				press(me, up.offset(4, 1, 2), net.minecraft.core.Direction.UP);
 				Peek.wandFill(me, Blocks.OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST));
 				for (int x = 2; x <= 4; x++) for (int y = 0; y < 2; y++) check(level.getBlockState(up.offset(x, y, 2)).is(Blocks.OAK_STAIRS), "It's full of stairs");
 				level.setBlockAndUpdate(up.offset(4, 0, 2), Blocks.GOLD_BLOCK.defaultBlockState());
 
 				// The same again somewhere else, turned and the other way round.
 				check(Peek.wandCopy(me), "It's copied");
-				click(me, up.offset(-5, -1, -5), net.minecraft.core.Direction.UP);
+				press(me, up.offset(-5, -1, -5), net.minecraft.core.Direction.UP);
 				check(level.getBlockState(up.offset(-4, 0, -5)).is(Blocks.GOLD_BLOCK) && level.getBlockState(up.offset(-6, 1, -5)).is(Blocks.OAK_STAIRS), "The copy stands where they clicked");
 				Peek.wandTurn(me, false);
-				click(me, up.offset(5, -1, -5), net.minecraft.core.Direction.UP);
+				press(me, up.offset(5, -1, -5), net.minecraft.core.Direction.UP);
 				check(level.getBlockState(up.offset(5, 0, -4)).is(Blocks.GOLD_BLOCK), "A quarter turn");
 				check(level.getBlockState(up.offset(5, 0, -6)).getValue(net.minecraft.world.level.block.StairBlock.FACING) == net.minecraft.core.Direction.SOUTH, "The stairs turned with it");
 				Peek.wandUndo(me);
 				check(level.getBlockState(up.offset(5, 0, -4)).isAir() && level.getBlockState(up.offset(-4, 0, -5)).is(Blocks.GOLD_BLOCK), "Only the last one is gone again");
 				Peek.wandTurn(me, true);
-				click(me, up.offset(5, -1, -5), net.minecraft.core.Direction.UP);
+				press(me, up.offset(5, -1, -5), net.minecraft.core.Direction.UP);
 				check(level.getBlockState(up.offset(5, 0, -4)).is(Blocks.GOLD_BLOCK) ^ level.getBlockState(up.offset(5, 0, -6)).is(Blocks.GOLD_BLOCK), "It's there in the mirror too");
 
 				// The ring and two flags, placed by hand.
@@ -318,6 +318,50 @@ public class OwnTest implements FabricClientGameTest {
 			action(server, "reset", null);
 			waitFor(server, Phase.IDLE, 2400);
 			same(before, server.computeOnServer(s -> snapshot(s.overworld(), middle, 20)), "after all of that");
+
+			// Sky wars on islands somebody built.
+			BlockPos sky = middle.offset(0, 30, 0);
+			server.runOnServer(s -> {
+				ServerPlayer me = host(s);
+				ServerLevel level = me.level();
+				for (int side : new int[] {-1, 1}) {
+					island(level, sky.offset(side * 20, 0, 0), 4, Blocks.STONE);
+					level.setBlockAndUpdate(sky.offset(side * 20, 0, 0), Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE.defaultBlockState());
+					level.setBlockAndUpdate(sky.offset(side * 22, 0, 1), Blocks.CHEST.defaultBlockState());
+				}
+				island(level, sky, 4, Blocks.STONE);
+				for (int z : new int[] {-2, 2}) level.setBlockAndUpdate(sky.offset(0, 0, z), Blocks.CHEST.defaultBlockState());
+				((ChestBlockEntity) level.getBlockEntity(sky.offset(0, 0, 2))).setItem(4, new ItemStack(Items.ELYTRA));
+				me.teleportTo(sky.getX() + 0.5, sky.getY(), sky.getZ() + 0.5);
+				check(Peek.saveMap(me, "Cloud isles", 26) == null, "The islands are saved");
+			});
+			Settings skies = new Settings();
+			skies.goal = Settings.Goal.SKYWARS;
+			skies.skyTheme = dev.matchpoint.SkyTheme.OWN;
+			skies.skyMap = "Yard";
+			skies.countdown = 1;
+			skies.summarySeconds = 0;
+			skies.bots = 2;
+			action(server, "start", skies);
+			context.waitTicks(5);
+			check(server.computeOnServer(s -> dev.matchpoint.Matchpoint.game().phase()) == Phase.IDLE, "There's no chest in the yard, so it's nothing for Sky wars");
+			skies.skyMap = "Cloud isles";
+			action(server, "start", skies);
+			waitFor(server, Phase.FIGHT, 2400);
+			server.runOnServer(s -> {
+				BlockPos at = Peek.center();
+				check(Peek.place().equals("Cloud isles"), "They play on it: " + Peek.place());
+				for (int side : new int[] {-1, 1}) {
+					check(s.overworld().getBlockEntity(at.offset(side * 22, 0, 1)) instanceof ChestBlockEntity chest && !chest.isEmpty(), "There's something to find on every island");
+					check(Peek.starts().stream().anyMatch(v -> v.distanceTo(Vec3.atBottomCenterOf(at.offset(side * 20, 0, 0))) < 0.1), "Someone starts on every plate: " + Peek.starts());
+				}
+				check(s.overworld().getBlockEntity(at.offset(0, 0, -2)) instanceof ChestBlockEntity chest && !chest.isEmpty(), "And in the middle");
+				check(s.overworld().getBlockEntity(at.offset(0, 0, 2)) instanceof ChestBlockEntity chest && chest.getItem(4).is(Items.ELYTRA) && chest.countItem(Items.ELYTRA) == 1, "What they put in a chest themselves stays in it");
+			});
+			context.takeScreenshot("workshop-sky");
+			action(server, "stop", null);
+			action(server, "reset", null);
+			waitFor(server, Phase.IDLE, 2400);
 		}
 	}
 
