@@ -160,6 +160,23 @@ public final class Peek {
 		return Matchpoint.game().lobby.mend.whole(Matchpoint.game().arenaLevel());
 	}
 
+	/** Whether every block of the lobby counts as a part of it, so clearing up after a game never takes one away. */
+	public static boolean lobbyIsOne() {
+		return Matchpoint.game().lobby.mend.within(Matchpoint.game().lobby::isIsland);
+	}
+
+	/** How many blocks a map has at its very edge, further out than this from its middle. */
+	public static int edge(net.minecraft.core.BlockPos middle, int from) {
+		int n = 0;
+		var level = Matchpoint.game().arenaLevel();
+		var at = new net.minecraft.core.BlockPos.MutableBlockPos();
+		for (int x = -127; x <= 127; x++) for (int z = -127; z <= 127; z++) {
+			if (Math.max(Math.abs(x), Math.abs(z)) <= from) continue;
+			for (int y = -4; y < 30; y++) if (!level.getBlockState(at.setWithOffset(middle, x, y, z)).isAir()) n++;
+		}
+		return n;
+	}
+
 	/** How many blocks of the island were put back because they were gone. */
 	public static int mended() {
 		return Matchpoint.game().lobby.mend.mended;

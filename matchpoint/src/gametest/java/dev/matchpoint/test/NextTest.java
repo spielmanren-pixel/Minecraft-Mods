@@ -129,7 +129,7 @@ public class NextTest implements FabricClientGameTest {
 		until(server, s -> s.getTickCount() > from + 60 || Matchpoint.game().phase() != Phase.FIGHT, 400);
 		server.runOnServer(s -> {
 			String above = Peek.above(host(s));
-			check(above.isEmpty() || Matchpoint.game().phase() != Phase.FIGHT || above.matches("(Respawn in|They're hiding|Right-click a block|Waiting for|Your knife comes in) .*"), now + ": nothing is always there above the hotbar: " + above);
+			check(above.isEmpty() || Matchpoint.game().phase() != Phase.FIGHT || above.matches("(Respawn in|They're hiding\\.|Right-click a block|Waiting for|Your knife comes in) .*"), now + ": nothing is always there above the hotbar: " + above);
 		});
 		server.runOnServer(s -> {
 			ServerPlayer friend = friend(s, "Friend1");

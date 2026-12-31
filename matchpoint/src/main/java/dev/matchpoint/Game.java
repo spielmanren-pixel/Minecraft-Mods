@@ -2038,8 +2038,7 @@ public class Game {
 			return;
 		}
 		if (lobby != null && lobby.middle == null) {
-			lobby.built(builder.center, builder.starts());
-			lobby.mend.knows(builder.blocks(), builder.states(), lobby::fixed);
+			lobby.built(builder.center, builder.starts(), builder.blocks(), builder.states());
 			builder = null;
 			enterLobby();
 			return;

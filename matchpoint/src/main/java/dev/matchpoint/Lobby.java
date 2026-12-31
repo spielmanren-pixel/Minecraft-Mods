@@ -33,7 +33,7 @@ final class Lobby {
 	/** The size of the island, and how far the things around it reach. */
 	static final int RADIUS = 34, AROUND = 40;
 	/** How far the island and the two places for maps are from each other, and how much room each of those takes. */
-	static final int AWAY = 256, ROOM = 110;
+	static final int AWAY = 256, ROOM = 127;
 	/** How many pieces of the world around the middle of each are kept ready. */
 	private static final int READY = 7;
 	/** This far below the island nobody finds their way back alone. */
@@ -164,12 +164,22 @@ final class Lobby {
 	}
 
 	boolean isIsland(BlockPos at) {
-		return near(at, beside(), RADIUS + AROUND);
+		return near(at, beside(), reach);
 	}
 
-	void built(BlockPos middle, List<Vec3> spots) {
+	/** How far everything that stands on the island goes from its middle. The tip of a tree can be further out than the rest. */
+	private int reach = RADIUS + AROUND;
+
+	void built(BlockPos middle, List<Vec3> spots, long[] where, BlockState[] what) {
 		this.middle = middle;
 		this.spots = spots;
+		reach = RADIUS + AROUND;
+		for (int i = 0; i < where.length; i++) {
+			if (what[i].isAir()) continue;
+			BlockPos at = BlockPos.of(where[i]);
+			reach = Math.max(reach, Math.max(Math.abs(at.getX() - middle.getX()), Math.abs(at.getZ() - middle.getZ())));
+		}
+		mend.knows(where, what, this::fixed);
 	}
 
 	Vec3 spot(int i) {

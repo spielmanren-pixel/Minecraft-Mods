@@ -38,6 +38,7 @@ On a dedicated server, put both jars on the server. The first operator who joins
 - Land that never arrived is asked for again, and a lobby with holes repairs itself
 - Your hand holds still while the camera flies over a map, and the camera no longer goes black far away from spawn
 - The ball in the lobby can be kicked after the first game, too
+- The biggest custom maps keep their outer edge, and the trees in the lobby keep their tips
 - **Test everything** on the Testing page: the owner gets an item called Next that leads from one thing to the next, through every game, map and twist
 - The numbers of the countdown are in the middle, and nothing tells you where the juggernaut is
 
