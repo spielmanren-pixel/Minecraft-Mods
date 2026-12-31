@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 /** The page with lifetime stats: one player's, everyone's who ever played here, and everyone's in the world. */
 final class StatsTab {
 	static final String YOU = "you", HERE = "", WORLD = "world";
+	private static final String EMPTY = "Nobody is on it yet. Games with bots don't count here.";
 	private static final int GAP = 5;
 
 	/** What the server sent last, or null before it did. */
@@ -227,7 +228,7 @@ final class StatsTab {
 		List<Stats.Line> lines = world ? info.world == null ? List.of() : info.world.players : goal.isEmpty() ? Stats.sorted(info.players, sort)
 			: info.players.stream().filter(l -> l.goals.containsKey(goal)).sorted(Comparator.comparingInt((Stats.Line l) -> -l.goals.get(goal).wins).thenComparingInt(l -> -l.goals.get(goal).kills)).toList();
 		if (world && info.world != null && info.world.problem != null) wide.accept(new Words(full, info.world.problem));
-		if (lines.isEmpty()) wide.accept(new Words(full, world && (info.world == null || info.world.problem == null) ? "Loading..." : world ? "" : goal.isEmpty() ? "No rounds yet" : "No rounds of this yet"));
+		if (lines.isEmpty()) wide.accept(new Words(full, world ? info.world != null && info.world.here ? EMPTY : info.world == null || info.world.problem == null ? "Loading..." : "" : goal.isEmpty() ? "No rounds yet" : "No rounds of this yet"));
 		else {
 			// The best in the middle, with the next two beside them.
 			LinearLayout podium = LinearLayout.horizontal().spacing(GAP);

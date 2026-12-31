@@ -232,7 +232,9 @@ public class PlayTest implements FabricClientGameTest {
 			Friend one = all.getFirst();
 			check(one.title().equals("What should everyone build?") && one.asks("idea") && Peek.theme().isEmpty(), "Everyone is asked for an idea: " + one.title());
 			ServerPlayer p = friend(s, "Friend1");
-			BlockPos under = p.blockPosition().below();
+			BlockPos under = p.blockPosition();
+			while (p.level().getBlockState(under).isAir() && under.getY() > p.getBlockY() - 5) under = under.below();
+			check(!p.level().getBlockState(under).isAir(), "Everyone stands on a plot");
 			p.gameMode.destroyBlock(under);
 			check(!p.level().getBlockState(under).isAir(), "Nobody builds yet");
 			one.click("Suggest it", java.util.Map.of("idea", net.minecraft.nbt.StringTag.valueOf("  a   tiny castle ")));

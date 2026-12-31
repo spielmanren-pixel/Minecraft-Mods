@@ -64,6 +64,8 @@ public final class Online {
 		public List<Stats.Line> players = new ArrayList<>();
 		/** What went wrong, in words, or null. */
 		public String problem;
+		/** It answered, so when nobody is on it, that's how it is. */
+		public boolean here;
 		transient long at;
 		transient boolean asking;
 	}
@@ -414,6 +416,7 @@ public final class Online {
 				now.problem = problem != null ? "The leaderboard is offline. Your games are saved and sent later." : answer.statusCode() == 429 ? "The leaderboard is full for today. Your games are saved and sent tomorrow."
 					: answer.statusCode() != 200 ? "The leaderboard has a problem. Your games are saved and sent later." : null;
 				if (now.problem == null) {
+					now.here = true;
 					try {
 						Board got = Settings.GSON.fromJson(answer.body(), Board.class);
 						now.total = got.total;

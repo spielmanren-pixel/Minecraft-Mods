@@ -946,7 +946,7 @@ public class Menus {
 				}
 			}
 			case "every" -> every.open(player, parts.length > 1 ? Math.max(0, number(parts[1])) : 0);
-			case "tab", "more", "help", "twists", "settwists", "pick", "choose" -> {
+			case "tab", "more", "twists", "settwists", "pick", "choose" -> {
 				int p = parts.length > 1 ? number(parts[1]) : -1;
 				if (!mayChange(player)) main(player, "You can start games, but not change the settings.");
 				else if (p < 0 || p >= pages(player).size()) main(player, null);
@@ -958,7 +958,6 @@ public class Menus {
 
 	private void tabClick(ServerPlayer player, int p, String[] parts, CompoundTag data, String message) {
 		switch (parts[0]) {
-			case "help" -> help(player, p);
 			case "more" -> {
 				if (!everything.remove(player.getUUID())) everything.add(player.getUUID());
 				tab(player, p, message);
@@ -1421,13 +1420,11 @@ public class Menus {
 		status(player, settings, body, message);
 		List<Input> inputs = new ArrayList<>();
 		List<ActionButton> extras = new ArrayList<>();
-		boolean explained = false;
 		List<Option> all = shown(page, settings), first = first(page, settings), rest = new ArrayList<>(first);
 		boolean whole = everything.contains(player.getUUID());
 		if (whole) all.stream().filter(o -> !first.contains(o)).forEach(rest::add);
 		for (Option option : rest) {
 			String label = option.label(settings);
-			explained |= option.help() != null || option instanceof Options.Choice<?>;
 			switch (option) {
 				case Options.Note note -> body.add(text(label, ChatFormatting.GRAY));
 				case Options.Special special -> special(special.key, settings, inputs, extras, p);
@@ -1459,7 +1456,6 @@ public class Menus {
 		actions.addAll(extras);
 		actions.add(action(Component.literal("In pictures").withStyle(ChatFormatting.GREEN), "One click for each change", BUTTON, save + "every:" + p));
 		if (first.size() < all.size()) actions.add(action(whole ? "Less" : "More", null, save + "more:" + p));
-		if (explained) actions.add(action("What do these do?", null, save + "help:" + p));
 		if (mayChange(player) && !inputs.isEmpty()) actions.add(action("Reset this page", null, save + "resettab:" + p));
 		controls(player, save, actions);
 		if (!inputs.isEmpty()) actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, save + "tab:" + p));
@@ -1601,25 +1597,5 @@ public class Menus {
 			actions.add(action(name, Hints.value(value), BUTTON, "choose:" + p + ":" + choice.key + ":" + i));
 		}
 		show(player, choice.label(settings) + (group == null ? "" : ": " + group), List.of(text("Now: " + choice.value(settings), ChatFormatting.GRAY)), List.of(), actions, action("Back", null, "tab:" + p));
-	}
-
-	private void help(ServerPlayer player, int p) {
-		Settings settings = settingsOf(player);
-		List<DialogBody> body = new ArrayList<>();
-		for (Section section : pages(player).get(p).sections()) {
-			List<Option> shown = options(section, settings).stream().filter(o -> o instanceof Options.Choice<?> || o.help() != null).toList();
-			if (shown.isEmpty()) continue;
-			body.add(text(section.title(), ChatFormatting.AQUA));
-			for (Option option : shown) {
-				String help = option instanceof Options.Choice<?> choice ? about(choice, settings) : option.help();
-				if (help != null) body.add(new PlainMessage(Component.literal(option.label(settings) + ": ").withStyle(ChatFormatting.YELLOW).append(Component.literal(help).withStyle(ChatFormatting.GRAY)), WIDTH));
-			}
-		}
-		show(player, "What do these do?", body, List.of(), List.of(action("Back", null, "tab:" + p)), null);
-	}
-
-	private static <T> String about(Options.Choice<T> choice, Settings settings) {
-		String about = choice.about(choice.get(settings));
-		return about == null ? null : choice.value(settings) + ". " + about;
 	}
 }

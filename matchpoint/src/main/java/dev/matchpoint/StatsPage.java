@@ -194,7 +194,7 @@ final class StatsPage {
 			boolean hidden = game.online.hides(p.getStringUUID());
 			page.put(7, Chest.picture(hidden ? "gray_dye" : "lime_dye", Chest.text(hidden ? "You're hidden" : "You're on the list", hidden ? ChatFormatting.GRAY : ChatFormatting.GREEN), Chest.hint(hidden ? "Click to show yourself" : "Click to hide yourself")), () -> game.online.hide(p, !hidden));
 			if (board.problem != null) page.put(6, Chest.picture("barrier", Chest.text("Maybe out of date", ChatFormatting.YELLOW), Chest.wrap(board.problem, ChatFormatting.GRAY)), (Chest.Click) null);
-			if (lines.isEmpty() && board.problem == null) page.put(22, Chest.picture("clock", Chest.text(board.at == 0 ? "Loading..." : "Nobody yet", ChatFormatting.GRAY), List.of()), (Chest.Click) null);
+			if (lines.isEmpty() && board.problem == null) page.put(22, Chest.picture("clock", Chest.text(board.here ? "Nobody yet" : "Loading...", ChatFormatting.WHITE), board.here ? Chest.hint("Games with bots don't count here") : List.of()), (Chest.Click) null);
 		} else lines = view.goal == null ? game.stats.board(view.sort) : ofGoal(game.stats.board(Stats.Sort.WINS), view.goal.name());
 		if (!world && lines.isEmpty()) page.put(22, Chest.picture("writable_book", Chest.text("Nobody yet", ChatFormatting.WHITE), Chest.hint("Play a round first")), (Chest.Click) null);
 		for (int i = 0; i < Math.min(44, lines.size()); i++) {

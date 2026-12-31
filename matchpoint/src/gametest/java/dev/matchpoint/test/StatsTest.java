@@ -169,14 +169,22 @@ public class StatsTest implements FabricClientGameTest {
 		check(shows(context, "Worldwide"), "The page is in the strip on the left");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTicks(3);
+		type(server, null, "mp me");
+		context.waitTicks(10);
+		check(context.computeOnClient(c -> c.gui.screen() instanceof dev.matchpoint.client.MatchpointScreen), "Your own page is in the panel too, and not the one for people without the mod");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitTicks(3);
 	}
+
+	/** Whether nobody is on the leaderboard yet. */
+	private static volatile boolean empty = true;
 
 	private static HttpServer board() throws IOException {
 		HttpServer board = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		board.createContext("/", exchange -> {
 			String path = exchange.getRequestURI().toString(), body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 			SENT.add(new Sent(path, body));
-			String says = path.startsWith("/top") ? "{\"by\":\"xp\",\"goal\":null,\"total\":7,\"players\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Someone\",\"seen\":5,\"xp\":5000,\"rounds\":80,\"wins\":40,\"kills\":200,\"deaths\":90,\"streak\":9,\"shot\":44,\"seconds\":9000,\"damage\":1500},"
+			String says = path.startsWith("/top") && empty ? "{\"by\":\"wins\",\"goal\":null,\"total\":0,\"players\":[]}" : path.startsWith("/top") ? "{\"by\":\"xp\",\"goal\":null,\"total\":7,\"players\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Someone\",\"seen\":5,\"xp\":5000,\"rounds\":80,\"wins\":40,\"kills\":200,\"deaths\":90,\"streak\":9,\"shot\":44,\"seconds\":9000,\"damage\":1500},"
 				+ "{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Another\",\"xp\":300,\"rounds\":9,\"wins\":2}]}" : "{\"ok\":true}";
 			byte[] bytes = says.getBytes(StandardCharsets.UTF_8);
 			exchange.sendResponseHeaders(answer, bytes.length);
@@ -202,6 +210,14 @@ public class StatsTest implements FabricClientGameTest {
 		until(server, s -> last("/bring") != null && Peek.waiting() == 0, 200);
 		JsonObject before = last("/bring").json();
 		check(before.getAsJsonArray("players").size() == 3 && before.get("host").getAsString().length() == 36 && before.get("secret").getAsString().length() >= 16, "Everything played before is brought along");
+		type(server, null, "mp leaderboard");
+		until(server, s -> SENT.stream().anyMatch(x -> x.path.startsWith("/top")), 200);
+		context.waitTicks(20);
+		check(shows(context, "Nobody is on it yet"), "When nobody is on it, the page says so, and doesn't go on loading");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitTicks(3);
+		empty = false;
+		SENT.removeIf(x -> x.path.startsWith("/top"));
 		round(context, server);
 		until(server, s -> last("/round") != null && Peek.waiting() == 0, 200);
 		JsonObject sent = last("/round").json(), first = sent.getAsJsonArray("players").get(0).getAsJsonObject();

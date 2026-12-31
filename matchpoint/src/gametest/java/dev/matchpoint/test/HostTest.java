@@ -208,10 +208,10 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Hit info");
 			one.click("Back");
 			one.click("More info");
-			check(one.title().equals("More info") && one.says().contains("Friend2"), "The answers are right on the page");
+			check(one.title().equals("More info") && one.says().contains("How to play"), "The answers are right on the page");
 			check(p.containerMenu == page, "The mouse stays where it is from page to page");
-			one.click("Who's here");
-			check(one.chat.stream().anyMatch(m -> m.contains("players here")) && p.containerMenu == p.inventoryMenu, "A click puts one in chat");
+			one.click("Commands");
+			check(one.chat.stream().anyMatch(m -> m.contains("/ready")) && p.containerMenu == p.inventoryMenu, "A click puts one in chat");
 		});
 		// The same on a real screen, also coming from the other kind of menu.
 		server.runOnServer(s -> Peek.click(host(s), "me"));

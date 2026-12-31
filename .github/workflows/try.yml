@@ -49,13 +49,24 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "panel"
-          - "paintbuild stats"
-          - "display quick"
-          - "newmenus icons"
-          - "speed summary"
-          - "floorgames partygames"
-          - "friends heads"
+          - "speed cup icons killcam ownmaps ownbeds workshop"
+          - "soak3 again bedteams bedextras"
+          - "soak2 quick match bots"
+          - "surprises round stats moretwists"
+          - "panel rooftops,giants_room botrain hunt"
+          - "soak4 haunted_manor teamgoals bedwars"
+          - "monkey1 goals rejoin guard"
+          - "summary partygames friends feel"
+          - "fly jungle,maze,canyon,cherry_grove tools,freshtwists combat"
+          - "soak1 display fun races sports"
+          - "botfights heads twists rewards"
+          - "botballs winter_village modes replays"
+          - "monkey2 botsecrets botbuild floorgames jokes"
+          - "botparty desert,harbor,castle botbeds cards isles"
+          - "colosseum,frozen_lake,sky_islands paintbuild,hidebluff extras bedlooks sologoals"
+          - "bottogether heroes newgoals botraces owner bedrules"
+          - "botteams botplaces newmenus lobby bossfight"
+          - "town,volcano botislands tour pairs lobbygames"
     defaults:
       run:
         working-directory: matchpoint
