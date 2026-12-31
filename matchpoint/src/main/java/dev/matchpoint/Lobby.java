@@ -196,6 +196,23 @@ final class Lobby {
 		return anchor.offset(0, 0, outside ? 0 : place * AWAY);
 	}
 
+	/** The other one. That's where the next map is built while everyone's still here. */
+	BlockPos spare() {
+		return anchor.offset(0, 0, (1 - place) * AWAY);
+	}
+
+	/** The next map stands on the other place already. What's on the last one is cleared away while they play. */
+	void turn() {
+		place = 1 - place;
+		outside = false;
+		BlockPos to = stage();
+		game.journal().startTidying(game.server.getLevel(where), at -> isIsland(at) || near(at, to, ROOM));
+	}
+
+	boolean onSpare(BlockPos at) {
+		return near(at, spare(), ROOM);
+	}
+
 	/** Runs this as soon as there's a clean place for it. The last map is cleared away meanwhile, also while they play already. */
 	void onto(boolean outside, Runnable then) {
 		this.outside = outside;
@@ -234,8 +251,11 @@ final class Lobby {
 
 	/** Whether the piece of the world it goes on is there already, so it can appear at once. */
 	boolean arrives() {
+		return ready(beside());
+	}
+
+	boolean ready(BlockPos to) {
 		ServerLevel level = game.server.getLevel(where);
-		BlockPos to = beside();
 		for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) if (level.getChunkSource().getChunkNow((to.getX() >> 4) + x, (to.getZ() >> 4) + z) == null) return false;
 		return true;
 	}

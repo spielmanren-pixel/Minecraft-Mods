@@ -1,5 +1,6 @@
 package dev.matchpoint.client.mixin;
 
+import dev.matchpoint.client.Curtain;
 import java.util.Deque;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.spongepowered.asm.mixin.Final;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ClientLevel.class)
 abstract class LightMixin {
-	private static final long ROOM = 5_000_000;
+	private static final long ROOM = 5_000_000, UNSEEN = 40_000_000;
 
 	@Shadow
 	@Final
@@ -23,7 +24,7 @@ abstract class LightMixin {
 
 	@Inject(method = "pollLightUpdates", at = @At("TAIL"), require = 0)
 	private void matchpoint$more(CallbackInfo info) {
-		long until = System.nanoTime() + ROOM;
+		long until = System.nanoTime() + (Curtain.down() ? UNSEEN : ROOM);
 		for (Runnable next; System.nanoTime() < until && (next = lightUpdateQueue.poll()) != null; ) next.run();
 	}
 }

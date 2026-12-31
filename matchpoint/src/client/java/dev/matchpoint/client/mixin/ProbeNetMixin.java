@@ -20,8 +20,15 @@ abstract class ProbeNetMixin {
 	}
 
 	@Inject(method = "handleChunkBlocksUpdate", at = @At("TAIL"))
-	private void matchpoint$blocks(CallbackInfo info) {
+	private void matchpoint$blocks(net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket packet, CallbackInfo info) {
 		Probe.blocks.incrementAndGet();
+		packet.runUpdates(Probe::changed);
+	}
+
+	@Inject(method = "handleBlockUpdate", at = @At("TAIL"))
+	private void matchpoint$block(net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket packet, CallbackInfo info) {
+		Probe.blocks.incrementAndGet();
+		Probe.changed(packet.pos(), packet.blockState());
 	}
 
 	@Inject(method = "handleChunksBiomes", at = @At("TAIL"))

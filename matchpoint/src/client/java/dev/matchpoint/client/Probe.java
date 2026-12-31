@@ -41,6 +41,7 @@ public final class Probe {
 				case "wait" -> step("wait", () -> {
 				}, () -> ticks > Integer.parseInt(w[1]) * 20, 100);
 				case "game" -> step(what, () -> game(ArenaMap.valueOf(w[1]), w.length > 2 ? w[2] : "LAST_STANDING", w.length > 3 ? w[3] : "MEDIUM"), () -> phase() == Phase.FIGHT && quiet > 60, 70);
+				case "choose" -> step(what, () -> choose(ArenaMap.valueOf(w[1])), () -> ProbeServer.early(), 40);
 				case "tp" -> step(what, () -> command("tp @s " + w[1] + " " + w[2] + " " + w[3]), () -> ticks > 800, 60);
 				case "fly" -> step(what, () -> command("gamemode spectator"), () -> ticks > 20, 60);
 				case "stop" -> step("stop", () -> MatchpointClient.send("stop", ""), () -> (phase() == Phase.LOBBY || phase() == Phase.IDLE) && quiet > 60, 60);
@@ -64,7 +65,21 @@ public final class Probe {
 		Minecraft.getInstance().player.connection.sendCommand(text);
 	}
 
+	private static void choose(ArenaMap map) {
+		Settings s = settings(map, "LAST_STANDING", "MEDIUM");
+		MatchpointClient.use(s);
+		MatchpointClient.saveSettings();
+		MatchpointClient.sync();
+	}
+
 	private static void game(ArenaMap map, String goal, String size) {
+		Settings s = settings(map, goal, size);
+		MatchpointClient.use(s);
+		MatchpointClient.saveSettings();
+		MatchpointClient.send("start", MatchpointClient.complete(s));
+	}
+
+	private static Settings settings(ArenaMap map, String goal, String size) {
 		Settings s = new Settings();
 		s.goal = Settings.Goal.valueOf(goal);
 		s.gatherMode = Settings.GatherMode.NOTHING;
@@ -74,12 +89,21 @@ public final class Probe {
 		s.lives = 5;
 		s.countdown = 5;
 		s.fightMinutes = 10;
-		MatchpointClient.use(s);
-		MatchpointClient.saveSettings();
-		MatchpointClient.send("start", MatchpointClient.complete(s));
+		return s;
 	}
 
+	private static int looked;
+	private static boolean down, near;
+
 	private static void frame() {
+		if (arrived != 0 || down) {
+			long ms = (System.nanoTime() - arrived) / 1_000_000;
+			looked++;
+			if (Curtain.down() != down) {
+				down = !down;
+				ProbeServer.say("CURTAIN " + (down ? "down" : "up") + " picture " + looked + ", " + ms + " ms after the jump, " + Minecraft.getInstance().levelRenderer.visibleSections().size() + " in sight");
+			}
+		}
 		long now = System.nanoTime();
 		if (lastFrame != 0) worstFrame = Math.max(worstFrame, now - lastFrame);
 		lastFrame = now;
@@ -106,10 +130,11 @@ public final class Probe {
 		Vec3 here = mc.getCameraEntity().getEyePosition();
 		if (was != null && here.distanceTo(was) > 60) {
 			arrived = now;
+			looked = 0;
 			ProbeServer.say(String.format(Locale.ROOT, "JUMP to %.0f %.0f %.0f", here.x, here.y, here.z));
 		}
 		was = here;
-		if (arrived != 0 && done(mc)) {
+		if (arrived != 0 && !down && looked > 3 && done(mc)) {
 			ProbeServer.say(String.format(Locale.ROOT, "DRAWN %d ms after the jump, %d in sight", (now - arrived) / 1_000_000, mc.levelRenderer.visibleSections().size()));
 			arrived = 0;
 		}
@@ -117,6 +142,21 @@ public final class Probe {
 		long passed = now - said;
 		said = now;
 		say(mc, passed);
+	}
+
+	private static final java.util.Map<String, Integer> changes = new java.util.TreeMap<>();
+	private static long toldChanges;
+
+	/** What changes, and roughly where. */
+	public static void changed(BlockPos at, net.minecraft.world.level.block.state.BlockState to) {
+		int[] m = ProbeServer.middle;
+		changes.merge(to.toString().replace("Block{minecraft:", "").replace("}", "") + (m == null ? "" : " @" + (at.getX() - m[0] >> 3) * 8 + "," + (at.getY() - m[1] >> 3) * 8 + "," + (at.getZ() - m[2] >> 3) * 8), 1, Integer::sum);
+		long now = System.nanoTime();
+		if (now - toldChanges < 4_000_000_000L) return;
+		toldChanges = now;
+		String most = changes.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(14).map(e -> e.getValue() + "x " + e.getKey()).collect(java.util.stream.Collectors.joining("; "));
+		if (changes.values().stream().mapToInt(i -> i).sum() > 200) ProbeServer.say("CHANGES " + changes.size() + " kinds: " + most);
+		changes.clear();
 	}
 
 	private static Vec3 was;

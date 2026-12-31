@@ -20,6 +20,10 @@ public final class ProbeServer {
 		Matchpoint.LOGGER.info("PROBE {}", text);
 	}
 
+	public static boolean early() {
+		return Matchpoint.game() != null && Matchpoint.game().builtEarly();
+	}
+
 	public static void start() {
 		if (System.getenv("PROBE") == null) return;
 		ServerTickEvents.END_SERVER_TICK.register(server -> {

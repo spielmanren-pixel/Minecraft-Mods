@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 public final class Painter {
 	private static final TracingExecutor PIECES = threads("Matchpoint drawing", Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 2, 8)), SIGHT = threads("Matchpoint sight", 1);
 	/** Everything this close has to be there before a place counts as drawn. */
-	private static final int CLOSE = 80;
+	private static final int CLOSE = 80, EDGE = 32;
 
 	private static TracingExecutor threads(String name, int count) {
 		ThreadPoolExecutor pool = new ThreadPoolExecutor(count, count, 20, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadFactoryBuilder().setNameFormat(name + " %d").setDaemon(true).build());
@@ -47,16 +47,19 @@ public final class Painter {
 	/** Whether everything around the camera is there, came with its light and is drawn. */
 	static boolean done(Minecraft client) {
 		LevelRenderer world = client.levelRenderer;
-		if (client.level == null || client.getCameraEntity() == null || world.viewArea() == null || !world.hasRenderedAllSections()) return false;
+		if (client.level == null || client.getCameraEntity() == null || world.viewArea() == null) return false;
 		Vec3 eye = client.getCameraEntity().getEyePosition();
+		// Whoever sees only a few chunks far doesn't get the others at all.
+		int close = Math.clamp(client.options.getEffectiveRenderDistance() * 16 - EDGE, EDGE, CLOSE);
 		// What the game would show there if it only had it.
 		for (long at : world.sectionOcclusionGraph().expectedChunks()) {
-			if (Math.abs((ChunkPos.getX(at) << 4) + 8 - eye.x) < CLOSE && Math.abs((ChunkPos.getZ(at) << 4) + 8 - eye.z) < CLOSE) return false;
+			if (Math.abs((ChunkPos.getX(at) << 4) + 8 - eye.x) < close && Math.abs((ChunkPos.getZ(at) << 4) + 8 - eye.z) < close) return false;
 		}
+		// Right after a jump the game still has what was in sight before, and none of that is near.
 		boolean something = false;
 		for (RenderSection piece : world.visibleSections()) {
 			BlockPos at = piece.getRenderOrigin();
-			if (Math.abs(at.getX() + 8 - eye.x) > CLOSE || Math.abs(at.getZ() + 8 - eye.z) > CLOSE) continue;
+			if (Math.abs(at.getX() + 8 - eye.x) > close || Math.abs(at.getZ() + 8 - eye.z) > close) continue;
 			if (piece.getSectionMesh() == CompiledSectionMesh.UNCOMPILED) return false;
 			something |= piece.getSectionMesh().hasRenderableLayers();
 		}
