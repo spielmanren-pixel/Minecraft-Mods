@@ -114,6 +114,12 @@ public final class BedPlan {
 		emeralds.addAll(own.emeralds);
 	}
 
+	/** Whether the same islands would be drawn for both. */
+	static boolean same(BedPlan a, BedPlan b) {
+		if (a == null || b == null) return a == b;
+		return a.teams == b.teams && a.theme == b.theme && a.bridges == b.bridges && a.ring == b.ring && a.middle == b.middle && (a.own == null ? null : a.own.map) == (b.own == null ? null : b.own.map);
+	}
+
 	/** Where something of a team's is, counted from the middle of the map. */
 	int[] at(int team, Spot spot) {
 		if (own != null) return own.teams.get(team).spots.get(spot);

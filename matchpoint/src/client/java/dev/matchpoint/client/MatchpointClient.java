@@ -124,10 +124,9 @@ public class MatchpointClient implements ClientModInitializer {
 		tickDrawn(client);
 		Sure.tick();
 		SummaryScreen.tickWaiting();
-		if (++ticks % 20 == 0) {
-			sync();
-			friendSync();
-		}
+		// What they choose is known right away, so the map can go up while they're still looking at the menu.
+		if (++ticks % (client.gui.screen() == null ? 20 : 5) == 0) sync();
+		if (ticks % 20 == 0) friendSync();
 	}
 
 	private static int stillDrawn;
@@ -135,7 +134,7 @@ public class MatchpointClient implements ClientModInitializer {
 	/** While a camera flies around the map, the server hears once everything in view is drawn, so nobody lands in nothing. */
 	private static void tickDrawn(Minecraft client) {
 		boolean flying = state.phase == dev.matchpoint.Phase.COUNTDOWN && client.level != null && client.player != null && client.getCameraEntity() != client.player;
-		stillDrawn = flying && client.levelRenderer.hasRenderedAllSections() ? stillDrawn + 1 : 0;
+		stillDrawn = flying && WorldDrawing.done(client) ? stillDrawn + 1 : 0;
 		if (stillDrawn >= 4 && stillDrawn % 4 == 0 && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("drawn", "");
 	}
 

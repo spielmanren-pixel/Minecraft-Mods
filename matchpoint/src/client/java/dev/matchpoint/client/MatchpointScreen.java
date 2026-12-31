@@ -44,11 +44,12 @@ public class MatchpointScreen extends Stage {
 	static final int GAP = 5;
 	/** The bar at the bottom, in a window that's too narrow for the card on the right. */
 	private static final int FOOTER = 32;
-	private static final int HEADER = 38;
+	/** The bar with the tabs at the top, and where what's under it begins. */
+	private static final int BAR = 28, HEADER = BAR + 8;
 	static final int HOME = 0, GAME = 1, STATS = 2, FIRST = 3;
 	/** The number of the Owner page, counted like {@link Options#PAGES}. */
 	static final int OWNER_TAB = Options.page("Owner");
-	private static final int PLAYERS_TAB = Options.page("Players");
+	private static final int OWNER = FIRST + OWNER_TAB, PLAYERS_TAB = Options.page("Players");
 	private static final int PLAYING = -1;
 	private static final int WATCHING = -2;
 	/** This many presets are on the first page right away. The rest are a click further. */
@@ -92,7 +93,9 @@ public class MatchpointScreen extends Stage {
 	private Page page;
 
 	/** Where everything is. The window grows with the screen, up to a point. */
-	private int x0, y0, wide, high, side, card, columns, column;
+	private int x0, y0, wide, high, card, columns, column;
+	/** Where the name in the bar ends, or 0 when there's no room for it. */
+	private int named;
 	/** Which page was seen before this one, so the new one comes from the right side. */
 	private int came = -1;
 
@@ -139,7 +142,7 @@ public class MatchpointScreen extends Stage {
 		if (Tour.step() != 1) tourFrom = null;
 		else if (tourFrom == null) tourFrom = s().toJson();
 		at = page(at);
-		if (at >= FIRST) tab = at;
+		if (at >= FIRST && at != OWNER) tab = at;
 		lit.clear();
 		keep = null;
 
@@ -147,14 +150,12 @@ public class MatchpointScreen extends Stage {
 		high = Math.min(height - 14, 440);
 		x0 = (width - wide) / 2;
 		y0 = (height - high) / 2;
-		side = wide >= 480 ? 92 : 30;
 		card = wide >= 540 ? Math.clamp(wide * 3 / 10, 160, 216) : 0;
-		int room = wide - side - 28 - (card == 0 ? 0 : card + 4);
+		int room = wide - 26 - (card == 0 ? 0 : card + 4);
 		columns = Math.clamp(room / 142, 1, 3);
 		column = (room - 6 - GAP * (columns - 1)) / columns;
 
-		addPages();
-		addHeader();
+		addPages(addTools());
 		page = switch (at) {
 			case HOME -> home();
 			case GAME -> game();
@@ -182,16 +183,19 @@ public class MatchpointScreen extends Stage {
 	void ground(GuiGraphicsExtractor g) {
 		placeFooter();
 		Look.window(g, x0, y0, wide, high);
-		Draw.round(g, x0 + 1, y0 + 1, side, high - 2, Look.WINDOW_ROUND, Look.SIDE, Draw.LEFT);
+		Draw.round(g, x0 + 1, y0 + 1, wide - 2, BAR, Look.WINDOW_ROUND, Look.SIDE, Draw.TOP);
+		Draw.rect(g, x0 + 1, y0 + BAR + 0.5f, wide - 2, 0.5f, Look.EDGE);
 		// The name, with a light next to it that's on while a game is.
 		Phase phase = MatchpointClient.state.phase;
 		boolean on = phase != Phase.IDLE;
 		float beat = on ? Motion.wave(1.4) : 0;
-		float dx = x0 + (side > 40 ? 14 : side / 2f), dy = y0 + 17;
-		if (on) Draw.circle(g, dx, dy, 3 + 3 * beat, Look.fade(Look.accent(), 0.35f * (1 - beat)));
-		Draw.circle(g, dx, dy, 3, on ? Look.accent() : 0xFF515459);
-		if (side > 40) Type.STRONG.left(g, Component.literal("Matchpoint"), dx + 9, dy, side - 24, Look.TEXT);
-		if (card == 0) Draw.rect(g, x0 + side + 1, y0 + high - FOOTER, wide - side - 2, 0.5f, Look.EDGE);
+		float dx = x0 + 13, dy = y0 + 1 + BAR / 2f;
+		if (named > 0) {
+			if (on) Draw.circle(g, dx, dy, 3 + 3 * beat, Look.fade(Look.accent(), 0.35f * (1 - beat)));
+			Draw.circle(g, dx, dy, 3, on ? Look.accent() : 0xFF515459);
+			Type.STRONG.left(g, Component.literal("Matchpoint"), dx + 9, dy, named, Look.TEXT);
+		}
+		if (card == 0) Draw.rect(g, x0 + 1, y0 + high - FOOTER, wide - 2, 0.5f, Look.EDGE);
 	}
 
 	/** Shows someone around again, from the first page. */
@@ -244,38 +248,56 @@ public class MatchpointScreen extends Stage {
 		return at;
 	}
 
-	/** The strip on the left. */
-	private void addPages() {
-		int top = 34, each = Math.clamp((high - top - 14) / 4, 20, 25), y = y0 + top;
-		for (int i = 0; i < 4; i++) {
-			int to = i == FIRST ? lastTab() : i;
-			if (!pages().contains(to)) continue;
-			Nav nav = new Nav(x0 + 6, y, side - 11, each - 2, List.of("Home", "This game", "Stats", "Settings").get(i), List.of("compass", "diamond_sword", "book", "comparator").get(i), i == Math.min(at, FIRST), () -> openPage(to));
-			// On a small window there's only room for the pictures.
-			if (side <= 41) nav.tip(nav.getMessage().getString());
-			addRenderableWidget(nav);
-			y += each;
+	private record Tab(String label, String icon, int to) {
+	}
+
+	/** The tabs along the top. Nobody but the owner has the last one. */
+	private void addPages(int end) {
+		List<Tab> tabs = java.util.stream.Stream.of(new Tab("Home", "compass", HOME), new Tab("This game", "diamond_sword", GAME), new Tab("Stats", "book", STATS), new Tab("Settings", "comparator", lastTab()), new Tab("Owner", "nether_star", OWNER)).filter(t -> pages().contains(t.to)).toList();
+		int words = tabs.stream().mapToInt(t -> Nav.width(t.label, false)).sum(), pictures = tabs.stream().mapToInt(t -> Nav.width(t.label, true)).sum(), name = (int) Math.ceil(Type.STRONG.width("Matchpoint")), room = end - x0 - 6;
+		// A small window has no room for the name, and an even smaller one none for the pictures.
+		named = pictures + name + 34 <= room ? name : 0;
+		boolean both = pictures <= room;
+		int x = x0 + 5 + (named > 0 ? name + 29 : 0), squeeze = both ? 0 : Math.max(0, (int) Math.ceil((words - room) / (double) tabs.size()));
+		for (Tab t : tabs) {
+			int each = Nav.width(t.label, both) - squeeze;
+			addRenderableWidget(new Nav(x, y0 + 1, each, BAR, t.label, both ? t.icon : null, t.to == at || t.to == lastTab() && at >= FIRST && at != OWNER, () -> openPage(t.to)));
+			x += each;
 		}
 	}
 
 	/** The page of settings that was open last, or the first one there is. */
 	private static int lastTab() {
-		return pages().contains(tab) ? tab : pages().stream().filter(p -> p >= FIRST).findFirst().orElse(FIRST);
+		return pages().contains(tab) && tab != OWNER ? tab : pages().stream().filter(p -> p >= FIRST && p != OWNER).findFirst().orElse(FIRST);
 	}
 
 	/** Every kind of setting, next to each other. */
 	private void addTabs(Rows rows) {
-		List<Integer> all = pages().stream().filter(p -> p >= FIRST).toList();
+		List<Integer> all = pages().stream().filter(p -> p >= FIRST && p != OWNER).toList();
 		if (all.size() < 2) return;
-		int count = all.size(), perRow = full() / count < 46 ? (count + 1) / 2 : count;
-		LinearLayout row = null;
-		for (int i = 0; i < count; i++) {
-			if (i % perRow == 0) rows.wide(row = LinearLayout.horizontal().spacing(3));
-			int to = all.get(i), inRow = Math.min(perRow, count - i / perRow * perRow), each = (full() - 3 * (inRow - 1)) / inRow;
-			Flat flat = Flat.builder(Options.PAGES.get(to - FIRST).title(), b -> openPage(to)).width(i % perRow == inRow - 1 ? full() - (each + 3) * (inRow - 1) : each).height(19).build();
-			flat.chosen = to == at;
-			row.addChild(flat);
+		chips(rows, all.stream().map(p -> Options.PAGES.get(p - FIRST).title()).toList(), all.indexOf(at), i -> openPage(all.get(i)));
+	}
+
+	/** Buttons next to each other, each as wide as its word needs. In two rows when there's no room for them in one. */
+	private List<Flat> chips(Rows rows, List<String> labels, int chosen, IntConsumer press) {
+		int count = labels.size(), gap = 4, words = labels.stream().mapToInt(l -> (int) Math.ceil(Type.STRONG.width(l))).sum();
+		int perRow = words + count * 12 + gap * (count - 1) <= full() ? count : (count + 1) / 2;
+		List<Flat> all = new ArrayList<>();
+		for (int from = 0; from < count; from += perRow) {
+			List<String> these = labels.subList(from, Math.min(count, from + perRow));
+			LinearLayout row = LinearLayout.horizontal().spacing(gap);
+			int left = full() - gap * (these.size() - 1), rest = left - these.stream().mapToInt(l -> (int) Math.ceil(Type.STRONG.width(l))).sum();
+			for (int i = 0; i < these.size(); i++) {
+				int at = from + i, wide = i == these.size() - 1 ? left : (int) Math.ceil(Type.STRONG.width(these.get(i))) + rest / these.size();
+				left -= wide;
+				Flat flat = Flat.builder(Component.literal(these.get(i)), b -> press.accept(at)).width(wide).height(19).build();
+				flat.chosen = at == chosen;
+				row.addChild(flat);
+				all.add(flat);
+			}
+			rows.wide(row);
 		}
+		return all;
 	}
 
 	/** Where what's in the middle ends, and the card on the right begins. */
@@ -283,26 +305,18 @@ public class MatchpointScreen extends Stage {
 		return x0 + wide - 12 - (card == 0 ? 0 : card + 2);
 	}
 
-	/** What this page is, and what you can do from everywhere. */
-	private void addHeader() {
-		int x = x0 + side + 14, right = middleEnd(), y = y0 + 10;
-		if (card == 0) {
-			addRenderableWidget(icon("Done", Glyph.X, right - 20, y, "Close (Esc)", b -> onClose()));
-			right -= 23;
-		}
-		if (mayChange()) {
-			addRenderableWidget(icon("Find", "spyglass", right - 20, y, "Find (Ctrl+F)", b -> minecraft.gui.setScreen(new FindScreen(this))));
-			back = addRenderableWidget(icon("Undo the last change", Glyph.UNDO_2, right - 43, y, "Undo (Ctrl+Z)", b -> undo()));
-			back.active = !HISTORY.isEmpty();
-			right -= 46;
-			if (at == GAME) {
-				keep = addRenderableWidget(icon("Save this game", "writable_book", right - 20, y, "Save as a preset", b -> minecraft.gui.setScreen(PresetScreen.make(this, () -> Tour.did(2, null)))));
-				right -= 23;
-			}
-		}
-		int room = right - 6 - x;
-		String title = at == HOME ? "Pick a game" : at == GAME ? name() : at == STATS ? StatsTab.title() : "Settings";
-		addRenderableWidget(new Still.Words(x, y0 + 11, room, 18, Component.literal(title), Look.TEXT).type(Type.HEAD.width(title) <= room ? Type.HEAD : Type.TITLE));
+	/** What you can do from everywhere, at the right end of the bar. Says where that begins. */
+	private int addTools() {
+		int x = x0 + wide - 25, y = y0 + 1 + (BAR - 20) / 2;
+		addRenderableWidget(icon("Done", Glyph.X, x, y, "Close (Esc)", b -> onClose()));
+		if (!mayChange()) return x - 4;
+		addRenderableWidget(icon("Find", "spyglass", x -= 23, y, "Find (Ctrl+F)", b -> minecraft.gui.setScreen(new FindScreen(this))));
+		back = addRenderableWidget(icon("Undo the last change", Glyph.UNDO_2, x -= 23, y, "Undo (Ctrl+Z)", b -> undo()));
+		back.active = !HISTORY.isEmpty();
+		// Its place stays free on the other pages, so nothing else moves.
+		x -= 23;
+		if (at == GAME) keep = addRenderableWidget(icon("Save this game", "writable_book", x, y, "Save as a preset", b -> minecraft.gui.setScreen(PresetScreen.make(this, () -> Tour.did(2, null)))));
+		return x - 4;
 	}
 
 	/** A small button with only a picture on it. */
@@ -324,7 +338,7 @@ public class MatchpointScreen extends Stage {
 		};
 		statusTip = "";
 		if (card > 0) {
-			int x = x0 + wide - card - 8, y = y0 + 8, tall = high - 16, w = card - 16, bottom = y + tall - 8;
+			int x = x0 + wide - card - 8, y = y0 + BAR + 9, tall = high - BAR - 17, w = card - 16, bottom = y + tall - 8;
 			poster = addRenderableWidget(new Poster(x, y, card, tall, name(), s(), () -> openPage(GAME)));
 			status = addRenderableWidget(new Still.Words(x + 10, bottom - 78, w - 4, 20, Component.empty(), Look.mix(Look.accent(), 0xFFFFFFFF, 0.4f)).type(Type.SMALL));
 			go = addRenderableWidget(Flat.builder("Go!", b -> pressGo()).bounds(x + 8, bottom - 32, w, 32).tone(Look.GOOD).main().icon(Glyph.PLAY).build());
@@ -332,11 +346,10 @@ public class MatchpointScreen extends Stage {
 			reset = addRenderableWidget(Flat.builder("Reset world", b -> askReset()).height(20).build());
 			more = addRenderableWidget(Flat.builder("One more bot", b -> bots(1)).bounds(x + card - 28, y, 18, 18).icon(Glyph.PLUS).alone().tip("One more bot").build());
 			fewer = addRenderableWidget(Flat.builder("One bot less", b -> bots(-1)).bounds(x + card - 50, y, 18, 18).icon(Glyph.MINUS).alone().tip("One bot less").build());
-			addRenderableWidget(Flat.builder("Done", b -> onClose()).bounds(x + card - 24, y + 5, 19, 19).icon(Glyph.X).alone().glass().tip("Close (Esc)").build());
 			return;
 		}
-		int left = x0 + side + 10, y = y0 + high - FOOTER + 6;
-		int each = Math.min(76, (wide - side - 20 - GAP * 2) / 3), x = x0 + wide - 10 - each * 3 - GAP * 2;
+		int left = x0 + 12, y = y0 + high - FOOTER + 6;
+		int each = Math.min(76, (wide - 22 - GAP * 2) / 3), x = x0 + wide - 10 - each * 3 - GAP * 2;
 		status = addRenderableWidget(new Still.Words(left, y, Math.max(0, x - left - 6), 20, Component.empty(), Look.QUIET).type(Type.SMALL));
 		go = addRenderableWidget(Flat.builder("Go!", b -> pressGo()).bounds(x + (each + GAP) * 2, y, each, 20).tone(Look.GOOD).main().icon(Glyph.PLAY).build());
 		middle = addRenderableWidget(Flat.builder("Stop", stop).bounds(x + each + GAP, y, each, 20).build());
@@ -491,20 +504,11 @@ public class MatchpointScreen extends Stage {
 		boolean changed = MatchpointClient.state.presetChanged;
 		if (card == 0) rows.wide(new Banner(full(), name(), icon(), () -> openPage(GAME)));
 
-		// A narrow window gets the kinds of games in two rows, so their names still fit.
-		int count = Mode.GROUPS.size(), perRow = full() / count < 74 ? 3 : count;
-		LinearLayout chips = null;
-		for (int i = 0; i < count; i++) {
-			if (i % perRow == 0) rows.wide(chips = LinearLayout.horizontal().spacing(GAP));
-			int to = i, inRow = Math.min(perRow, count - i / perRow * perRow), each = (full() - GAP * (inRow - 1)) / inRow;
-			Flat flat = Flat.builder(Component.literal(Mode.GROUPS.get(i).label), b -> {
-				group = to;
-				refresh();
-			}).width(i % perRow == inRow - 1 ? full() - (each + GAP) * (inRow - 1) : each).height(19).build();
-			flat.chosen = i == group;
-			chips.addChild(flat);
-			lit.add(flat);
-		}
+		List<Flat> kinds = chips(rows, Mode.GROUPS.stream().map(g -> g.label).toList(), group, i -> {
+			group = i;
+			refresh();
+		});
+		lit.addAll(kinds);
 		for (Mode mode : Mode.in(Mode.GROUPS.get(group))) {
 			Tile tile = able(Tile.of(mode, column, mode.goal() == s.goal, () -> choose(mode)));
 			rows.add(tile);
@@ -659,7 +663,7 @@ public class MatchpointScreen extends Stage {
 	private Page page(Options.Page from) {
 		Page page = new Page();
 		Rows rows = page.rows;
-		addTabs(rows);
+		if (at != OWNER) addTabs(rows);
 		List<Cell> own = from == Options.DISPLAY ? taste() : List.of();
 		int few = guest() ? own.size() : Math.min(OWN, own.size());
 		if (!own.isEmpty()) {
@@ -1113,7 +1117,7 @@ public class MatchpointScreen extends Stage {
 		Scroller scroll;
 
 		void show() {
-			int left = x0 + side + 14, top = y0 + HEADER;
+			int left = x0 + 12, top = y0 + HEADER;
 			scroll = addRenderableWidget(new Scroller(content, left, top, middleEnd() - left + 2, y0 + high - (card == 0 ? FOOTER : 1) - top));
 		}
 	}
@@ -1399,7 +1403,7 @@ public class MatchpointScreen extends Stage {
 		State state = MatchpointClient.state;
 		// The Owner page also shows everyone's health and kills, so keep those fresh there.
 		if (at == GAME) return Settings.GSON.toJson(state.deeds) + (state.phase == Phase.IDLE);
-		String about = at == FIRST + OWNER_TAB ? state.players.stream().map(p -> p.about).toList().toString() + state.recent : "";
+		String about = at == OWNER ? state.players.stream().map(p -> p.about).toList().toString() + state.recent : "";
 		return state.players.toString() + about + (state.phase == Phase.FIGHT);
 	}
 
@@ -1436,7 +1440,7 @@ public class MatchpointScreen extends Stage {
 			Tour.did(1, getHovered());
 			rebuildWidgets();
 		}
-		if ((at == FIRST + OWNER_TAB || at == FIRST + PLAYERS_TAB || at == GAME) && !nowShowing().equals(shownFor)) refreshSoon();
+		if ((at == OWNER || at == FIRST + PLAYERS_TAB || at == GAME) && !nowShowing().equals(shownFor)) refreshSoon();
 		if (refreshWanted && !mouseDown && !typing() && !armed()) refresh();
 		updateFooter();
 	}
@@ -1462,9 +1466,9 @@ public class MatchpointScreen extends Stage {
 			return true;
 		}
 		// The number keys go straight to a page: 1 is Home, 2 the chosen game, and so on.
-		if (!typing() && !control && event.key() >= InputConstants.KEY_1 && event.key() <= InputConstants.KEY_4) {
+		if (!typing() && !control && event.key() >= InputConstants.KEY_1 && event.key() <= InputConstants.KEY_5) {
 			int to = event.key() - InputConstants.KEY_1;
-			if (to == FIRST) to = lastTab();
+			if (to >= FIRST) to = to == FIRST ? lastTab() : OWNER;
 			if (pages().contains(to)) {
 				openPage(to);
 				return true;

@@ -13,6 +13,7 @@
 		"HearMixin",
 		"HiddenMixin",
 		"LevelChunkMixin",
+		"LightLineMixin",
 		"OldCombatMixin",
 		"PageMixin",
 		"ProjectileMixin",

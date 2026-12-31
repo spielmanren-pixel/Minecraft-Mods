@@ -384,10 +384,26 @@ final class BedWars extends Play {
 		return players <= 10 ? (players + 1) / 2 : 4;
 	}
 
+	/** Where everything will be in a game with these settings. Islands that are a surprise are only drawn from the hat once. */
+	static BedPlan plan(Game game, Settings s, int players) {
+		int teams = s.againstBots() && s.bedLineup.teams == 0 ? 2 : teams(s, players);
+		OwnMaps.Own own = s.bedTheme == BedPlan.Theme.OWN ? game.ownMaps.find(s.bedMap) : null;
+		if (own != null && BedOwn.beds(own) > 1) return new BedPlan(new BedOwn(own, teams));
+		BedPlan.Theme theme = s.bedTheme;
+		if (!BedPlan.BUILT.contains(theme)) {
+			if (game.nextIslands == null) {
+				List<BedPlan.Theme> all = new ArrayList<>(BedPlan.BUILT);
+				all.remove(lastTheme);
+				game.nextIslands = all.get(game.random().nextInt(all.size()));
+			}
+			theme = game.nextIslands;
+		}
+		return new BedPlan(teams, theme, s.bedDistance.factor, s.bedBridges);
+	}
+
 	@Override
 	void settle(Settings s) {
 		int players = (int) game.contestantsHere();
-		s.teams = s.againstBots() && s.bedLineup.teams == 0 ? 2 : teams(s, players);
 		s.pvp = true;
 		s.building = true;
 		s.hunger = false;
@@ -405,19 +421,11 @@ final class BedWars extends Play {
 		s.noCooldown = s.noCooldown || s.oldCombat();
 		s.teamChatDefault |= players > s.teams;
 		if (s.difficulty == Settings.Difficulty.PEACEFUL) s.difficulty = Settings.Difficulty.EASY;
-		OwnMaps.Own own = s.bedTheme == BedPlan.Theme.OWN ? game.ownMaps.find(s.bedMap) : null;
-		if (own != null && BedOwn.beds(own) > 1) {
-			plan = new BedPlan(new BedOwn(own, s.teams));
-			s.teams = plan.teams;
-		} else {
-			BedPlan.Theme theme = s.bedTheme;
-			if (!BedPlan.BUILT.contains(theme)) {
-				List<BedPlan.Theme> all = new ArrayList<>(BedPlan.BUILT);
-				all.remove(lastTheme);
-				theme = all.get(game.random().nextInt(all.size()));
-			}
-			lastTheme = theme;
-			plan = new BedPlan(s.teams, theme, s.bedDistance.factor, s.bedBridges);
+		plan = plan(game, s, players);
+		s.teams = plan.teams;
+		if (plan.theme == game.nextIslands) {
+			lastTheme = plan.theme;
+			game.nextIslands = null;
 		}
 		for (int i = 0; i < plan.teams; i++) teams.add(new Team(i));
 	}

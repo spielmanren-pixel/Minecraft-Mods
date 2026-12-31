@@ -35,7 +35,7 @@ final class Lobby {
 	/** How far the island and the two places for maps are from each other, and how much room each of those takes. */
 	private static final int AWAY = 256, ROOM = 110;
 	/** How many pieces of the world around the middle of each are kept ready. */
-	private static final int READY = 6;
+	private static final int READY = 7;
 	/** This far below the island nobody finds their way back alone. */
 	private static final int DEEP = 16;
 	private static final int BLOCKS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
@@ -196,6 +196,50 @@ final class Lobby {
 		return anchor.offset(0, 0, outside ? 0 : place * AWAY);
 	}
 
+	/** The other one. That's where the next map is built while everyone's still here. */
+	BlockPos spare() {
+		return anchor.offset(0, 0, (1 - place) * AWAY);
+	}
+
+	/** The next map stands on the other place already. What's on the last one is cleared away while they play. */
+	void turn() {
+		place = 1 - place;
+		outside = false;
+		BlockPos to = stage();
+		tidy(at -> near(at, to, ROOM));
+	}
+
+	/** How far down the maps on the two places ever went. */
+	private final int[] lowest = {Integer.MAX_VALUE, Integer.MAX_VALUE};
+	/** Whether a game was played in the world itself since everything was cleared away the last time, and whether that's being cleared away. */
+	private boolean wild, clearsAll;
+
+	/** A map is going up here, and that's the lowest it goes. */
+	void stands(BlockPos center, int low) {
+		for (int i = 0; i < 2; i++) if (near(center, anchor.offset(0, 0, i * AWAY), 8)) lowest[i] = Math.min(lowest[i], low);
+	}
+
+	/**
+	 * Clears away what the games left behind, except where this says to keep it. The land far below a map isn't a part of
+	 * that: water flows there, sand falls and leaves wither all by themselves, and putting that back would never end.
+	 */
+	void tidy(java.util.function.Predicate<BlockPos> keep) {
+		clearsAll = wild || clearsAll && game.journal().tidying();
+		wild = false;
+		boolean all = clearsAll;
+		int[] low = lowest.clone();
+		game.journal().startTidying(game.server.getLevel(where), at -> isIsland(at) || keep.test(at) || !all && isLand(at, low));
+	}
+
+	private boolean isLand(BlockPos at, int[] low) {
+		for (int i = 0; i < 2; i++) if (near(at, anchor.offset(0, 0, i * AWAY), ROOM)) return at.getY() < low[i];
+		return at.getY() < Math.min(low[0], low[1]);
+	}
+
+	boolean onSpare(BlockPos at) {
+		return near(at, spare(), ROOM);
+	}
+
 	/** Runs this as soon as there's a clean place for it. The last map is cleared away meanwhile, also while they play already. */
 	void onto(boolean outside, Runnable then) {
 		this.outside = outside;
@@ -220,9 +264,10 @@ final class Lobby {
 			turned = true;
 			place = outside ? 0 : 1 - place;
 			BlockPos to = stage();
-			game.journal().startTidying(level, at -> isIsland(at) || !outside && near(at, to, ROOM));
+			tidy(at -> !outside && near(at, to, ROOM));
 		}
 		if (outside && game.journal().tidying()) return;
+		if (outside) wild = true;
 		Runnable go = next;
 		next = null;
 		go.run();
@@ -234,8 +279,11 @@ final class Lobby {
 
 	/** Whether the piece of the world it goes on is there already, so it can appear at once. */
 	boolean arrives() {
+		return ready(beside());
+	}
+
+	boolean ready(BlockPos to) {
 		ServerLevel level = game.server.getLevel(where);
-		BlockPos to = beside();
 		for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) if (level.getChunkSource().getChunkNow((to.getX() >> 4) + x, (to.getZ() >> 4) + z) == null) return false;
 		return true;
 	}

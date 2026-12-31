@@ -428,6 +428,7 @@ class Goals {
 		}
 		ServerPlayer thief = own.carrier == null || contestant(own.carrier) == null ? null : game.player(contestant(own.carrier));
 		if (thief != null && b.fair(thief) && b.far(thief) < 45) {
+			b.rush();
 			b.fight(thief);
 			return true;
 		}

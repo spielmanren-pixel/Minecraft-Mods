@@ -979,6 +979,8 @@ public class Game {
 	/** The one of those that this round is on, or null. */
 	private OwnMaps.Own own;
 
+	/** The islands of the next Bed Wars game, when they're a surprise. */
+	BedPlan.Theme nextIslands;
 	/** Maps that are drawn already. */
 	final Blueprints plans = new Blueprints();
 	/** What a surprise map is going to be. */
@@ -1025,12 +1027,87 @@ public class Game {
 		}
 		Settings next = nextRoundIn > 0 ? Settings.fromJson(chosenJson) : server.getTickCount() - lookedAt < 200 ? menus.startSettings() : null;
 		if (next == null || keeps(next)) return;
-		if (next.map == ArenaMap.RANDOM) {
-			List<Place> choices = freshMaps(next, 1);
-			if (ahead == null || !choices.contains(ahead)) ahead = choices.get(random().nextInt(choices.size()));
-		}
+		pickAhead(next);
 		Blueprints.Key plan = planOf(next, next.map == ArenaMap.RANDOM ? ahead : next.place());
-		if (plan != null) plans.want(plan);
+		if (plan != null && (early == null || !early.need.key.equals(plan))) plans.want(plan);
+	}
+
+	/** What a round is built on, and where everything is in Bed Wars. */
+	private record Need(Blueprints.Key key, BedPlan beds) {
+		boolean same(Need o) {
+			return o != null && key.equals(o.key) && BedPlan.same(beds, o.beds);
+		}
+	}
+
+	/** The next map, already on its way while everyone's still in the lobby. */
+	private record Early(Need need, MapBuilder builder) {
+	}
+
+	private Early early;
+	private Need needed;
+	/** For how long it has been that one. */
+	private int neededFor;
+
+	/** What a round with these settings needs, or null when that's not settled yet. */
+	private Need needOf(Settings next) {
+		if (next.gathering() || next.goal == Settings.Goal.RANDOM || next.map == ArenaMap.VOTE && next.goal.arena == null) return null;
+		if (next.goal.arena == null) {
+			Blueprints.Key key = planOf(next, next.map == ArenaMap.RANDOM ? ahead : next.place());
+			return key == null ? null : new Need(key, null);
+		}
+		int players = expected(next);
+		if (next.goal == Settings.Goal.BEDWARS) {
+			BedPlan beds = BedWars.plan(this, next, players);
+			return new Need(new Blueprints.Key(next.goal.arena, beds.radius(), players, next.floors, beds.own == null ? null : beds.own.map), beds);
+		}
+		OwnMaps.Own mine = next.goal == Settings.Goal.SKYWARS && next.skyTheme == SkyTheme.OWN ? ownMaps.find(next.skyMap) : null;
+		if (mine != null) return new Need(new Blueprints.Key(ArenaMap.OWN, mine.size, players, next.floors, mine), null);
+		Play its = Play.of(next.goal, this);
+		return its == null ? null : new Need(new Blueprints.Key(next.goal.arena, its.radius(players), players, next.floors), null);
+	}
+
+	/** Builds the map as soon as anyone chose it, where the next game will be. When they press Start it's there. */
+	private void buildEarly() {
+		// That was for a round that never came.
+		if (early != null && lobby.middle != null && phase != Phase.GATHER && !waitsThere()) early = null;
+		if (early != null) early.builder.quietly();
+		if (server.getTickCount() % 5 != 0 || lobby.middle == null || lobby.starting() || phase != Phase.LOBBY && phase != Phase.ENDED) return;
+		Settings next = nextRoundIn > 0 ? Settings.fromJson(chosenJson) : menus.startSettings();
+		pickAhead(next);
+		Need now = needOf(next);
+		neededFor = now == null ? needed == null ? neededFor + 1 : 0 : now.same(needed) ? neededFor + 1 : 0;
+		needed = now;
+		// Nobody has made up their mind while they still click through all of them.
+		if (neededFor < 2) return;
+		boolean there = keeps(next);
+		if (early != null && (there || !early.need.same(now))) dropEarly();
+		if (early != null || there || now == null || journal.tidying() || phase == Phase.LOBBY && !cleared && standing == null || !lobby.ready(lobby.spare())) return;
+		early = new Early(now, new MapBuilder(arenaLevel(), lobby.spare(), now.key, now.beds, plans));
+		lobby.stands(early.builder.center, early.builder.lowest);
+	}
+
+	/** Whether that one stands on the clean place, where nobody clears it away. */
+	private boolean waitsThere() {
+		return early != null && lobby.onSpare(early.builder.center);
+	}
+
+	/** Somebody chose something else, so that one is cleared away again. */
+	private void dropEarly() {
+		if (early == null) return;
+		early = null;
+		lobby.tidy(at -> !lobby.onSpare(at));
+	}
+
+	/** The next map if it stands there already, for the tests. */
+	MapBuilder builtEarly() {
+		return early != null && early.builder.progress() >= 1 ? early.builder : null;
+	}
+
+	/** Which map a surprise is going to be. */
+	private void pickAhead(Settings next) {
+		if (next.map != ArenaMap.RANDOM) return;
+		List<Place> choices = freshMaps(next, 1);
+		if (ahead == null || !choices.contains(ahead)) ahead = choices.get(random().nextInt(choices.size()));
 	}
 
 	/** A map that's still there after a round, and everything that has to be the same to play on it again. */
@@ -1570,6 +1647,7 @@ public class Game {
 	}
 
 	private void tickGathering() {
+		buildMeanwhile();
 		if (clock == 5 && settings.pickTeams && settings.teams > 0 && !(matchRunning && match.byTeam() && !match.teams.isEmpty())) eachContestant((c, p) -> offerTeams(p));
 		eachContestant((c, p) -> {
 			if (voteOnly) return;
@@ -1799,8 +1877,51 @@ public class Game {
 			reset(() -> begin(id, Settings.fromJson(chosenJson), items));
 			return;
 		}
+		Need need = needNow();
+		Early ready = early;
+		early = null;
+		if (ready != null && !ready.need.same(need)) {
+			// Someone came or went in the very last moment, and that one stands where this one would go.
+			bar.setName(Mark.bar("Building the map", ""));
+			builder = null;
+			flown = false;
+			setPhase(Phase.BUILDING);
+			Runnable then = () -> {
+				if (phase != Phase.BUILDING) return;
+				if (lobby != null) center = lobby.stage();
+				construct(new MapBuilder(arenaLevel(), center, need.key, need.beds, plans));
+			};
+			if (lobby != null) lobby.onto(false, then);
+			else {
+				journal.startTidying(arenaLevel(), at -> false);
+				cleaned = then;
+			}
+			return;
+		}
+		construct(ready != null ? ready.builder : new MapBuilder(arenaLevel(), center, need.key, need.beds, plans));
+	}
+
+	/** What to do once the place for the map is empty, when there's no lobby that looks after that. */
+	private Runnable cleaned;
+
+	/** What this round is built on, now that everyone who plays is known. */
+	private Need needNow() {
+		return new Need(new Blueprints.Key(settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, own), play instanceof BedWars war ? war.plan : null);
+	}
+
+	/** While everyone chooses a loadout, the map goes up already. */
+	private void buildMeanwhile() {
+		if (early != null) early.builder.quietly();
+		else if (!voteOnly && !settings.gathering() && ballot().isEmpty() && !keeping && settings.map != ArenaMap.MY_WORLD && clock > 5 && !journal.tidying()) {
+			early = new Early(needNow(), new MapBuilder(arenaLevel(), center, needNow().key, needNow().beds, plans));
+			if (lobby != null) lobby.stands(early.builder.center, early.builder.lowest);
+		}
+	}
+
+	private void construct(MapBuilder by) {
 		bar.setName(Mark.bar("Building the map", ""));
-		builder = new MapBuilder(arenaLevel(), center, new Blueprints.Key(settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, own), play instanceof BedWars war ? war.plan : null, plans);
+		builder = by;
+		if (lobby != null) lobby.stands(by.center, by.lowest);
 		flown = false;
 		air.begin(arenaLevel(), builder.center, mapRadius(), look(), play instanceof BedWars war ? war.biome() : null);
 		still(true);
@@ -1808,6 +1929,8 @@ public class Game {
 		tellVote();
 	}
 
+	/** How many ticks it took until this map stood there. */
+	private int builtIn;
 	/** Everyone has seen this map from above already, and it's on their screen. */
 	private boolean flown;
 
@@ -1815,12 +1938,20 @@ public class Game {
 	private void fly(Vec3 middle, Sketch map) {
 		if (flyover != null || flown || Flyover.off || !settings.flyover) return;
 		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, random().nextDouble() * Math.TAU);
+		flyover.waited = builtIn;
 		note(Mark.on(Component.literal(settings.mapLabel()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.PLACE), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE));
 	}
 
 	private void tickBuilding() {
 		if (lobby != null && lobby.middle != null) lobby.catchFallers();
-		if (lobby == null && workshop == null && flyover == null && builder.progress() > 0) fly(Vec3.atBottomCenterOf(builder.center), builder.sketch());
+		if (builder == null) {
+			// There's no room for it yet.
+			if (cleaned == null || journal.tidying()) return;
+			Runnable then = cleaned;
+			cleaned = null;
+			then.run();
+			return;
+		}
 		if (!builder.tick()) {
 			if (clock % 5 == 0) {
 				bar.setName(Mark.bar("Building " + settings.mapLabel(), Math.round(builder.progress() * 100) + "%"));
@@ -1841,6 +1972,7 @@ public class Game {
 			return;
 		}
 		center = builder.center;
+		builtIn = clock;
 		replays.arenaAt(center);
 		starts = builder.starts();
 		ground = builder.ground();
@@ -1994,7 +2126,10 @@ public class Game {
 			opening.hold();
 			plans.want(lobbyPlan());
 			if (server.getTickCount() - openingSince > 300 || plans.has(lobbyPlan()) && opening.arrives()) openLobby();
-		} else if (lobby != null) lobby.hold();
+		} else if (lobby != null) {
+			lobby.hold();
+			if (lobby != null) buildEarly();
+		}
 	}
 
 	private void openLobby() {
@@ -2059,7 +2194,7 @@ public class Game {
 		cleared = true;
 		standing = null;
 		journal.unmark();
-		journal.startTidying(arenaLevel(), lobby::isIsland);
+		lobby.tidy(at -> waitsThere() && lobby.onSpare(at));
 	}
 
 	/** One player, brought to the lobby with full health and nothing but the menu in their hands. */
@@ -2088,12 +2223,20 @@ public class Game {
 			then.run();
 		};
 		if (keeps(next)) {
+			dropEarly();
 			again(go);
 			return;
 		}
+		Need need = needOf(next);
 		standing = null;
 		keeping = false;
 		journal.unmark();
+		if (early != null && early.need.same(need)) {
+			lobby.turn();
+			go.run();
+			return;
+		}
+		dropEarly();
 		lobby.onto(next.map == ArenaMap.MY_WORLD && next.goal.arena == null, go);
 	}
 
@@ -2258,8 +2401,8 @@ public class Game {
 		// Nobody sees the map before their game has it, so the countdown waits for that, instead of
 		// leaving people standing among blocks they can't see yet.
 		if (loadedAt < 0) {
-			// They come from the lobby, so their game gets the first pieces of the map before the camera goes up.
-			if (lobby != null && flyover == null && !flown && !Flyover.off && settings.flyover && settings.map != ArenaMap.MY_WORLD) {
+			// Their game gets the first pieces of the map before the camera goes up.
+			if (flyover == null && !flown && !Flyover.off && settings.flyover && settings.map != ArenaMap.MY_WORLD) {
 				if (clock < 40 && !contestants.values().stream().allMatch(c -> player(c) == null || hasChunksAround(player(c), center, 2))) return;
 				fly(Vec3.atBottomCenterOf(center), scenery);
 			}
@@ -5353,6 +5496,8 @@ public class Game {
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
 		saveWorkshop();
 		lobby = null;
+		early = null;
+		cleaned = null;
 		standing = null;
 		keeping = false;
 		if (phase.running()) endRound();
@@ -5424,6 +5569,8 @@ public class Game {
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
 		saveWorkshop();
 		lobby = null;
+		early = null;
+		cleaned = null;
 		standing = null;
 		keeping = false;
 		if (phase.running()) endRound();

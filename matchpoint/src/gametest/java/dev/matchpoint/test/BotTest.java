@@ -121,6 +121,29 @@ public class BotTest implements FabricClientGameTest {
 		until(server, x -> x.getPlayerList().getPlayers().size() == 1, 100);
 		server.runOnServer(x -> check(!java.nio.file.Files.exists(x.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(java.util.UUID.nameUUIDFromBytes("matchpoint-bot:Jaxonn04".getBytes()) + ".dat")), "They leave no files behind"));
 
+		// One against one, with a shield and something to eat, and not in the best of health.
+		s.bots = 1;
+		s.botSkill = Settings.BotSkill.NORMAL;
+		action(server, "start", s);
+		waitFor(server, Phase.FIGHT, 2400);
+		server.runOnServer(x -> {
+			ServerPlayer p = friend(x, "Jaxonn04");
+			host(x).addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 12000, 4));
+			p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+			p.getInventory().setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 3));
+			p.setHealth(6);
+			p.teleportTo(host(x).getX() + 3, host(x).getY(), host(x).getZ());
+		});
+		until(server, x -> Peek.botManners(friend(x, "Jaxonn04")).get(1) > 0, 1200);
+		server.runOnServer(x -> check(friend(x, "Jaxonn04").isAlive(), "It steps back and eats when it's hurt: " + Peek.botManners(friend(x, "Jaxonn04"))));
+		until(server, x -> Peek.botManners(friend(x, "Jaxonn04")).stream().allMatch(n -> n > 0), 2400);
+		server.runOnServer(x -> {
+			Matchpoint.LOGGER.info("BOTS shield, bites, waits: {}", Peek.botManners(friend(x, "Jaxonn04")));
+			check(Peek.botTrouble().isEmpty(), "Its shield goes up, and it doesn't always go straight in: " + Peek.botTrouble());
+		});
+		action(server, "stop", null);
+		reset(server);
+
 		// All alone, and walled in with nothing to break it with.
 		s.bots = 1;
 		action(server, "start", s);

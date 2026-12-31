@@ -68,6 +68,12 @@ public final class Peek {
 		return Bots.is(p);
 	}
 
+	/** How often a bot had its shield up, ate and waited for a better moment. */
+	public static List<Integer> botManners(ServerPlayer p) {
+		Brain b = Matchpoint.game().bots.brain(p.getUUID());
+		return List.of(b.guards, b.bites, b.waited);
+	}
+
 	/** Everything there is to know about how the bots are doing, for the log. */
 	public static List<String> bots() {
 		Game game = Matchpoint.game();
@@ -76,7 +82,7 @@ public final class Peek {
 			Contestant c = game.contestants.get(b.id);
 			ServerPlayer p = game.server.getPlayerList().getPlayer(b.id);
 			all.add(b.name + " (" + b.level + "): " + (c == null ? "not in" : c.kills + " kills, " + c.deaths + " deaths, " + Math.round(c.dealt) + " dealt, " + Math.round(c.walked) + " blocks, " + c.beds + " beds, " + (c.lives > 0 ? "in" : "out at " + c.outAt) + (c.camp == null ? "" : ", " + c.camp))
-				+ ", stuck " + b.stucks + ", ways " + b.finds + (p == null ? ", gone" : ", at " + p.blockPosition().subtract(game.center).toShortString() + " with " + p.getMainHandItem()));
+				+ ", shield " + b.guards + ", ate " + b.bites + ", waited " + b.waited + ", stuck " + b.stucks + ", ways " + b.finds + (p == null ? ", gone" : ", at " + p.blockPosition().subtract(game.center).toShortString() + " with " + p.getMainHandItem()));
 		}
 		all.add("thinking " + Math.round(game.bots.thought / 1000.0 / Math.max(1, game.bots.ticks)) + " us a tick over " + game.bots.ticks + " ticks, clock " + game.clock + ", trouble " + game.bots.trouble);
 		return all;
@@ -493,6 +499,22 @@ public final class Peek {
 	/** What's drawn on the menu that a game would start with. */
 	public static void choose(java.util.function.Consumer<Settings> how) {
 		Matchpoint.game().menus.change(Matchpoint.game().bots.people().getFirst(), how);
+	}
+
+	/** The map that stands there before anyone started a game on it, or nothing. */
+	public static String early() {
+		MapBuilder early = Matchpoint.game().builtEarly();
+		return early == null ? "" : early.map.name();
+	}
+
+	/** And where. */
+	public static BlockPos earlyAt() {
+		return Matchpoint.game().builtEarly().center;
+	}
+
+	/** What a game would start with right now, and the map of the one being played. */
+	public static String chosen() {
+		return Matchpoint.game().menus.startSettings().toJson();
 	}
 
 	public static boolean tidying() {

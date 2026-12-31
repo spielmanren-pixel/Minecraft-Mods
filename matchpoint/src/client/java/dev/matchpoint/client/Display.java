@@ -63,6 +63,7 @@ final class Display {
 	}
 
 	static void register() {
+		HudElementRegistry.addFirst(id("curtain"), g -> Stage.safely(() -> Curtain.draw(g)));
 		HudElementRegistry.attachElementBefore(VanillaHudElements.BOSS_BAR, id("cinema"), g -> only(g, Display::cinema));
 		replace(VanillaHudElements.BOSS_BAR, Display::bars);
 		replace(VanillaHudElements.SCOREBOARD, Display::score);
@@ -116,6 +117,7 @@ final class Display {
 	}
 
 	static void forget() {
+		Curtain.forget();
 		SCORE.forget();
 		BARS.forget();
 		TITLE.forget();
