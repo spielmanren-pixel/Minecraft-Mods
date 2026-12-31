@@ -26,14 +26,10 @@ final class Sketch {
 		String at(int x, int y, int z);
 	}
 
-	interface Spot {
-		void at(int x, int y, int z);
-	}
-
 	/** The lowest ground there is. Everything has at least this much under it. Some maps go deeper. */
 	int bottom = -4;
 	/** Nobody gets higher than this, and nobody sees why. */
-	static final int CEILING = 28;
+	static final int CEILING = 40;
 
 	final int radius;
 	final int players;
@@ -61,6 +57,37 @@ final class Sketch {
 		this.floor = new int[reach * 2 + 1][reach * 2 + 1];
 	}
 
+	// Directions
+
+	/** The side of a block that points this way. */
+	static String facing(double dx, double dz) {
+		return Math.abs(dx) > Math.abs(dz) ? dx > 0 ? "east" : "west" : dz > 0 ? "south" : "north";
+	}
+
+	/** The turn that makes a thing's south side look at the middle of the map. */
+	static int lookIn(int x, int z) {
+		return switch (facing(-x, -z)) {
+			case "south" -> 0;
+			case "west" -> 1;
+			case "north" -> 2;
+			default -> 3;
+		};
+	}
+
+	/** How far this is from a line between two spots. */
+	static double fromLine(double x, double z, double x0, double z0, double x1, double z1) {
+		double dx = x1 - x0, dz = z1 - z0, length = dx * dx + dz * dz;
+		double t = length == 0 ? 0 : clamp(((x - x0) * dx + (z - z0) * dz) / length, 0, 1);
+		return Math.hypot(x - x0 - dx * t, z - z0 - dz * t);
+	}
+
+	/** How far this is along a circle from the nearest of so many evenly spaced spots, in blocks. */
+	static double beside(int x, int z, int spots, double turn) {
+		double a = (Math.atan2(z, x) + Math.TAU - turn) / Math.TAU * spots;
+		double off = Math.abs(a - Math.round(a));
+		return off / spots * Math.TAU * Math.hypot(x, z);
+	}
+
 	// Blocks
 
 	static long key(int x, int y, int z) {
@@ -78,10 +105,6 @@ final class Sketch {
 
 	void clear(int x, int y, int z) {
 		plan.remove(key(x, y, z));
-	}
-
-	Map<Long, String> all() {
-		return plan;
 	}
 
 	String get(int x, int y, int z) {
@@ -250,7 +273,7 @@ final class Sketch {
 
 	double toLane(double x, double z) {
 		double nearest = Double.MAX_VALUE;
-		for (double[] l : lanes) nearest = Math.min(nearest, Drawn.fromLine(x, z, l[0], l[1], l[2], l[3]) - l[4]);
+		for (double[] l : lanes) nearest = Math.min(nearest, fromLine(x, z, l[0], l[1], l[2], l[3]) - l[4]);
 		return nearest;
 	}
 
@@ -259,43 +282,6 @@ final class Sketch {
 		if (!lanes.isEmpty() && toLane(x, z) < size) return false;
 		for (double[] t : taken) if (Math.hypot(x - t[0], z - t[1]) < t[2] + size) return false;
 		return toStart((int) x, (int) z) > size + 2.5;
-	}
-
-	/**
-	 * Spreads things evenly, never on top of each other.
-	 *
-	 * @param area how much ground each of them gets, about
-	 * @param size how much room one takes up from its middle
-	 */
-	void spread(double area, double size, double from, double to, Spot spot) {
-		int count = (int) Math.round(Math.PI * (to * to - from * from) / area);
-		for (int i = 0; i < count; i++) {
-			int bestX = 0, bestZ = 0;
-			double best = -1;
-			for (int attempt = 0; attempt < 14; attempt++) {
-				double angle = random.nextDouble() * Math.TAU, away = Math.sqrt(from * from + random.nextDouble() * (to * to - from * from));
-				int x = (int) Math.round(Math.cos(angle) * away), z = (int) Math.round(Math.sin(angle) * away);
-				if (!free(x, z, size) || !solid(x, floor(x, z) - 1, z)) continue;
-				double room = Double.MAX_VALUE;
-				for (double[] t : taken) room = Math.min(room, Math.hypot(x - t[0], z - t[1]) - t[2]);
-				if (room > best) {
-					best = room;
-					bestX = x;
-					bestZ = z;
-				}
-			}
-			if (best < 0) continue;
-			take(bestX, bestZ, size);
-			spot.at(bestX, floor(bestX, bestZ), bestZ);
-		}
-	}
-
-	/** Small things on every free bit of ground, with this chance. */
-	void sprinkle(double chance, double from, double to, Spot spot) {
-		ring(from, to, (x, z, d) -> {
-			int y = floor(x, z);
-			if (random.nextDouble() < chance && empty(x, y, z) && solid(x, y - 1, z)) spot.at(x, y, z);
-		});
 	}
 
 	// Ground
@@ -308,26 +294,6 @@ final class Sketch {
 			set(x, h - 1, z, top.at(x, h - 1, z));
 			floor(x, z, h);
 		});
-	}
-
-	/** Still water or lava that's level with the ground, with a soft shore. */
-	void pool(double cx, double cz, double size, int level, String fluid, String bed, String shore) {
-		around((int) Math.round(cx), (int) Math.round(cz), -1, size + 3, (x, z, d) -> {
-			double edge = size + noise(x, z, 5, 90) * 1.3;
-			if (d > edge + 1.6) return;
-			open(x, z, level - 1);
-			if (d <= edge) {
-				int deep = edge - d > 2 ? 2 : 1;
-				for (int y = 1; y <= deep; y++) set(x, level - y, z, fluid);
-				set(x, level - deep - 1, z, bed);
-				floor(x, z, level);
-			} else {
-				set(x, level - 1, z, shore);
-				set(x, level - 2, z, bed);
-				floor(x, z, level);
-			}
-		});
-		take(cx, cz, size + 1);
 	}
 
 	// Shapes
@@ -369,39 +335,6 @@ final class Sketch {
 		}
 	}
 
-	/** A rock that sits in the ground. */
-	void rock(int x, int y, int z, double size, Paint paint) {
-		double wide = size * (0.8 + random.nextDouble() * 0.5), deep = size * (0.8 + random.nextDouble() * 0.5);
-		blob(x, y - 0.4, z, wide, size * (0.7 + random.nextDouble() * 0.4), deep, 0.5, paint, true);
-	}
-
-	/**
-	 * A path that climbs at most one block at a time.
-	 *
-	 * @param rail what stands along both sides, or null
-	 */
-	void bridge(int x0, int y0, int z0, int x1, int y1, int z1, int half, Paint deck, String rail) {
-		double length = Math.hypot(x1 - x0, z1 - z0);
-		if (length < 1) return;
-		double dx = (x1 - x0) / length, dz = (z1 - z0) / length;
-		for (double along = 0; along <= length; along += 0.5) {
-			int y = (int) Math.round(y0 + (y1 - y0) * smooth(along, 0, length));
-			for (double side = -half - 0.4; side <= half + 0.4; side += 0.5) {
-				int x = (int) Math.round(x0 + dx * along - dz * side), z = (int) Math.round(z0 + dz * along + dx * side);
-				if (solid(x, y, z) || solid(x, y - 1, z)) continue;
-				set(x, y - 1, z, deck.at(x, y - 1, z));
-				floor(x, z, y);
-			}
-			if (rail == null) continue;
-			for (int side : new int[] {-half - 1, half + 1}) {
-				int x = (int) Math.round(x0 + dx * along - dz * side), z = (int) Math.round(z0 + dz * along + dx * side);
-				if (!empty(x, y - 1, z) || !empty(x, y, z)) continue;
-				set(x, y - 1, z, deck.at(x, y - 1, z));
-				set(x, y, z, rail);
-			}
-		}
-	}
-
 	// Things that turn up on more than one map
 
 	/** A light nobody can see or bump into. */
@@ -412,82 +345,6 @@ final class Sketch {
 	/** Invisible light everywhere it would be dark, high enough not to notice. */
 	void glow(int every, int up, int level) {
 		for (int x = -radius; x <= radius; x += every) for (int z = -radius; z <= radius; z += every) if (inside(x, z, 2)) light(x, floor(x, z) + up, z, level);
-	}
-
-	void lamp(int x, int y, int z, String post, int height, String lantern) {
-		column(x, y, y + height - 1, z, post);
-		set(x, y + height, z, lantern);
-	}
-
-	private static String leaf(String kind) {
-		return kind + "_leaves[persistent=true]";
-	}
-
-	/** A round tree with a few thick branches. */
-	void roundTree(int x, int y, int z, String kind, int height, double crown) {
-		String log = kind + "_log", leaves = leaf(kind);
-		double lean = random.nextDouble() * Math.TAU, far = crown * 0.45;
-		blob(x, y + height, z, crown, crown * 0.72, crown, 0.35, (a, b, c) -> leaves, false);
-		for (int i = 0; i < 3; i++) {
-			double angle = lean + Math.TAU * i / 3;
-			double bx = x + Math.cos(angle) * far * 1.5, bz = z + Math.sin(angle) * far * 1.5, by = y + height - 1 + random.nextInt(3) * 0.5;
-			blob(bx, by, bz, crown * 0.62, crown * 0.5, crown * 0.62, 0.35, (a, b, c) -> leaves, false);
-			line(x, y + height * 0.6, z, bx, by, bz, 0.5, log + "[axis=" + (Math.abs(Math.cos(angle)) > 0.7 ? "x" : "z") + "]");
-		}
-		column(x, y - 1, y + height, z, log);
-		// Roots that show.
-		for (int i = 0; i < 2; i++) {
-			double angle = random.nextDouble() * Math.TAU;
-			int rx = x + (int) Math.round(Math.cos(angle)), rz = z + (int) Math.round(Math.sin(angle));
-			if (empty(rx, y, rz) && solid(rx, y - 1, rz)) set(rx, y, rz, kind + "_wood");
-		}
-	}
-
-	/** A pine: layer on layer, wide at the bottom. */
-	void pine(int x, int y, int z, String kind, int height, boolean snowy) {
-		String leaves = leaf(kind);
-		for (int up = 2; up <= height + 1; up++) {
-			double t = (double) (up - 2) / height;
-			double wide = Math.max(0.4, (1 - t) * height * 0.3 * ((height + 1 - up) % 3 == 0 ? 0.62 : (height + 1 - up) % 3 == 2 ? 1.15 : 0.9));
-			int fy = y + up;
-			around(x, z, -1, wide + 0.3, (a, c, d) -> {
-				if (d > wide - 0.4 && random.nextInt(5) == 0) return;
-				add(a, fy, c, leaves);
-			});
-		}
-		column(x, y - 1, y + height, z, kind + "_log");
-		if (snowy) for (int up = 3; up <= height + 3; up++) {
-			int fy = y + up;
-			around(x, z, -1, height * 0.36, (a, c, d) -> {
-				String under = get(a, fy - 1, c);
-				if (under != null && under.startsWith(kind + "_leaves") && empty(a, fy, c)) set(a, fy, c, "snow[layers=" + (1 + random.nextInt(2)) + "]");
-			});
-		}
-	}
-
-	/** Bent trunk, long leaves hanging down all around. */
-	void palm(int x, int y, int z, int height) {
-		double angle = random.nextDouble() * Math.TAU, lean = 1 + random.nextDouble() * 1.8;
-		double tx = x, tz = z;
-		for (int up = -1; up <= height; up++) {
-			double t = Math.max(0, up) / (double) height;
-			tx = x + Math.cos(angle) * lean * t * t;
-			tz = z + Math.sin(angle) * lean * t * t;
-			set((int) Math.round(tx), y + up, (int) Math.round(tz), "jungle_log");
-		}
-		int cx = (int) Math.round(tx), cz = (int) Math.round(tz), top = y + height + 1;
-		String leaves = leaf("jungle");
-		set(cx, top, cz, leaves);
-		for (int i = 0; i < 8; i++) {
-			double a = Math.TAU * i / 8;
-			int far = i % 2 == 0 ? 4 : 3;
-			for (int out = 1; out <= far; out++) add(cx + (int) Math.round(Math.cos(a) * out), top - (out >= far ? 2 : out >= far - 1 ? 1 : 0), cz + (int) Math.round(Math.sin(a) * out), leaves);
-		}
-		if (random.nextBoolean()) add(cx + 1, top - 1, cz, "cocoa[age=2,facing=west]");
-	}
-
-	void bush(int x, int y, int z, String leaves, double size) {
-		blob(x, y, z, size, size * 0.8, size, 0.6, (a, b, c) -> b < y ? null : leaves + "[persistent=true]", false);
 	}
 
 	/** Two halves of a plant that's taller than one block. */
@@ -552,7 +409,7 @@ final class Sketch {
 	}
 
 	/**
-	 * Leaves that nobody can see, deep inside a treetop, become wood. The game draws all six sides of every leaf block,
+	 * Leaves that nobody can see, deep inside a treetop, become something that isn't see-through. The game draws all six sides of every leaf block,
 	 * also between two of them, and thick forests were by far the slowest thing on any map.
 	 */
 	private void fillLeaves() {
@@ -565,7 +422,7 @@ final class Sketch {
 			for (int i = 0; hidden && i < 4; i++) hidden = hides(x + SIDES[i][0], y, z + SIDES[i][1]);
 			if (!hidden) continue;
 			String kind = name.substring(0, name.length() - "_leaves".length());
-			wood.put(entry.getKey(), kind.endsWith("azalea") ? "oak_wood" : kind + "_wood");
+			wood.put(entry.getKey(), kind.equals("cherry") ? "pink_terracotta" : kind.startsWith("pale") ? "light_gray_terracotta" : kind.equals("spruce") || kind.equals("dark_oak") ? "green_terracotta" : "green_concrete");
 		}
 		plan.putAll(wood);
 	}

@@ -1,354 +1,321 @@
 package dev.matchpoint;
 
-/** Rings of walls around a pavilion. Every quarter is another place: a rose garden, a crypt, a library and a temple of water. */
-final class MazeMap extends Craft {
-	private static final int GARDEN = 0, CRYPT = 1, LIBRARY = 2, TEMPLE = 3;
-	/** How high the walls are. Nobody jumps over them. */
-	private static final int HIGH = 5;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Rings of hedges around a glass house. Wherever there's a way further in, the hedge blooms. */
+final class MazeMap extends Site {
+	/** From one hedge to the next: two for the hedge, three for the way. The first way goes around the middle at 8.5. */
+	private static final int PITCH = 5;
+	private static final double FIRST = 8.5;
+	private static final int HIGH = 4;
+	private static final String RIB = "waxed_oxidized_cut_copper";
+	private final int rings;
+	/** How many parts every ring has, and what's open: to the next part of the ring, and to the ring outside. */
+	private final int[] parts;
+	private final boolean[][] along, outward;
+	/** Open places in the maze: ring, angle, and how far they reach. */
+	private final List<double[]> courts = new ArrayList<>();
 
 	MazeMap(Sketch s) {
 		super(s);
-		deep = 16;
+		rings = Math.max(3, (int) Math.floor((r - 2 - FIRST + 2.5) / PITCH) + 1);
+		parts = new int[rings];
+		along = new boolean[rings][];
+		outward = new boolean[rings][];
+		for (int i = 0; i < rings; i++) {
+			// Twice as many whenever there's room for it, so the parts of two rings line up.
+			parts[i] = i == 0 ? 6 : Math.TAU * way(i) / (parts[i - 1] * 2) > 8 ? parts[i - 1] * 2 : parts[i - 1];
+			along[i] = new boolean[parts[i]];
+			outward[i] = new boolean[parts[i]];
+		}
 	}
 
-	/** Which of the four places this is in. */
-	private static int part(double x, double z) {
-		return x >= 0 ? z >= 0 ? GARDEN : CRYPT : z >= 0 ? TEMPLE : LIBRARY;
+	private static double way(int ring) {
+		return FIRST + ring * PITCH;
 	}
 
-	/** How far this is from the wall further in, from 0 to 5. */
-	private static double across(double d) {
-		return ((d - 6) % 5 + 5) % 5;
-	}
-
+	@Override
 	void draw() {
-		land((x, z, d) -> d < r + 2.5 ? 0 : Math.max(0, s.rough(x, z, 8, 251) + 0.2) * 1.6 * Sketch.smooth(d, r + 2, r + 5), this::floor, (x, y, z) -> y > -4 ? mix(x, y, z, "dirt", "stone", "dirt") : mix(x, y, z, "stone", "andesite", "tuff", "stone", "mossy_cobblestone"));
-		for (int ring = 6; ring < r - 2; ring += 5) circle(ring);
-		if (r > 30) water();
-		finds();
-		pavilion();
-		palace();
-		s.glow(5, 3, 9);
+		s.bottom = -4;
+		land(r + 13, (x, z) -> far(x, z) < edge() + 6 ? 0 : Math.max(0, s.noise(x, z, 12, 100) + 0.3) * 2.6 * Sketch.smooth(far(x, z), edge() + 6, edge() + 10), (x, y, z) -> "grass_block", (x, y, z) -> y > -2 ? "dirt" : "stone");
+		coast(edge() + 7, r + 13, "stone");
+		plan();
+		hedges();
+		courts();
+		house();
+		around();
 	}
 
-	private String floor(int x, int y, int z, double steep) {
-		double d = Math.hypot(x, z), in = across(d);
-		if (d > r + 1.5) return s.noise(x, z, 5, 252) > 0.5 ? "moss_block" : "grass_block";
-		if (d < 5.6) return d > 4.7 ? "polished_andesite" : Math.floorMod((int) Math.floor(angle(x, z) / Math.TAU * 16 + 32) + (d > 3 ? 1 : 0), 2) == 0 ? "smooth_quartz" : "polished_diorite";
-		boolean middle = Math.abs(in - 2.5) < 0.95, border = in < 1.2 || in > 3.8;
-		return switch (part(x, z)) {
-			case GARDEN -> middle ? mix(x, y, z, "dirt_path", "gravel", "dirt_path", "coarse_dirt") : s.noise(x, z, 4, 253) > 0.3 ? "moss_block" : "grass_block";
-			case CRYPT -> border ? "polished_deepslate" : middle && Math.floorMod((int) (angle(x, z) * d), 6) == 0 ? "chiseled_deepslate" : mix(x, y, z, "deepslate_tiles", "deepslate_tiles", "cracked_deepslate_tiles", "deepslate_bricks");
-			case LIBRARY -> middle ? Math.abs(in - 2.5) > 0.6 ? "yellow_terracotta" : "red_wool" : (x + z & 1) == 0 ? "spruce_planks" : "stripped_spruce_wood";
-			default -> border ? "dark_prismarine" : mix(x, y, z, "prismarine_bricks", "smooth_quartz", "prismarine_bricks", "prismarine");
-		};
+	private double edge() {
+		return way(rings - 1) + 2.5;
 	}
 
-	/** What a wall is made of here. Along is how far around the ring it is. */
-	private String wall(int part, int x, int y, int z, double along) {
-		return switch (part) {
-			case GARDEN -> y == 0 ? mix(x, y, z, "mossy_stone_bricks", "stone_bricks", "mossy_stone_bricks") : (s.cloud(x, y, z, 2.6, 254) > 0.42 ? "flowering_azalea" : s.cloud(x, y, z, 3, 255) > 0.3 ? "azalea" : "oak") + "_leaves[persistent=true]";
-			case CRYPT -> y == 0 || y == HIGH ? "polished_deepslate" : y == 2 && Math.floorMod((int) Math.floor(along), 7) == 3 ? "soul_lantern" : y == 3 && Math.floorMod((int) Math.floor(along), 7) == 3 ? "chiseled_deepslate" : mix(x, y, z, "deepslate_bricks", "deepslate_bricks", "cracked_deepslate_bricks", "deepslate_tiles");
-			case LIBRARY -> y == 0 || y == HIGH ? "dark_oak_planks" : Math.floorMod((int) Math.floor(along), 5) == 0 ? "stripped_dark_oak_log" : y == 3 ? chance(0.4) ? "chiseled_bookshelf[facing=north]" : "bookshelf" : chance(0.1) ? "chiseled_bookshelf[facing=south]" : "bookshelf";
-			default -> y == 0 ? "dark_prismarine" : y == HIGH ? "smooth_quartz" : y == 3 && Math.floorMod((int) Math.floor(along), 4) == 0 ? "sea_lantern" : y == 2 ? "dark_prismarine" : mix(x, y, z, "prismarine_bricks", "prismarine", "prismarine_bricks");
-		};
-	}
+	// Where the ways are
 
-	private static String post(int part) {
-		return switch (part) {
-			case GARDEN -> "mossy_stone_bricks";
-			case CRYPT -> "polished_deepslate";
-			case LIBRARY -> "stripped_dark_oak_log";
-			default -> "quartz_pillar";
-		};
-	}
-
-	private static String trim(int part) {
-		return switch (part) {
-			case GARDEN -> "mossy_stone_brick";
-			case CRYPT -> "deepslate_tile";
-			case LIBRARY -> "dark_oak";
-			default -> "smooth_quartz";
-		};
-	}
-
-	private static String lamp(int part) {
-		return part == CRYPT ? "soul_lantern[hanging=true]" : "lantern[hanging=true]";
-	}
-
-	private void circle(int ring) {
-		int openings = Math.max(3, ring / 5);
-		double turn = s.random.nextDouble() * Math.TAU;
-		double[] gaps = new double[openings];
-		for (int i = 0; i < openings; i++) gaps[i] = turn + Math.TAU * (i + s.random.nextDouble() * 0.5) / openings;
-		s.ring(ring - 0.5, ring + 0.5, (x, z, d) -> {
-			double a = angle(x, z);
-			for (double gap : gaps) if (Math.abs(Math.IEEEremainder(a - gap, Math.TAU)) * ring < 1.8) return;
-			int part = part(x, z);
-			for (int y = 0; y <= HIGH; y++) s.set(x, y, z, wall(part, x, y, z, a * ring));
-			if (part == LIBRARY || part == CRYPT) s.set(x, HIGH + 1, z, trim(part) + "_slab");
-			s.floor(x, z, HIGH + 1);
-		});
-		for (double gap : gaps) portal(gap, ring);
-		// Pillars along the wall, with something on top of them.
-		int posts = Math.max(6, (int) Math.round(Math.TAU * ring / 7));
-		for (int i = 0; i < posts; i++) {
-			double a = turn + Math.TAU * (i + 0.5) / posts;
-			boolean open = false;
-			for (double gap : gaps) open |= Math.abs(Math.IEEEremainder(a - gap, Math.TAU)) * ring < 3.6;
-			if (!open) pillar(a, ring, i);
+	private void plan() {
+		int count = r < 30 ? 2 : r < 50 ? 4 : 7;
+		double turn = any(0, Math.TAU);
+		for (int i = 0; i < count; i++) {
+			int ring = r < 30 ? 1 : 1 + (i % 2 == 0 ? 1 : rings - 4 > 1 ? rings - 4 : 0) + (r > 50 ? i % 3 : 0);
+			double a = turn + Math.TAU * i / count, d = way(Math.min(rings - 2, ring)) + 2.5;
+			courts.add(new double[] {Math.cos(a) * d, Math.sin(a) * d, r < 30 ? 4 : r < 50 ? 6.4 : 7.4, i});
 		}
-		if (ring + 5 >= r - 2) return;
-		// Walls across the corridor. Two of them always leave a way around.
-		int across = Math.max(2, ring / 6);
-		for (int i = 0; i < across; i++) {
-			double a = turn + Math.TAU * (i + 0.6 + s.random.nextDouble() * 0.3) / across;
-			boolean clear = true;
-			int[] mid = s.polar(a, ring + 2.5);
-			if (s.toStart(mid[0], mid[1]) < 4) continue;
-			for (double gap : gaps) clear &= Math.abs(Math.IEEEremainder(a - gap, Math.TAU)) * ring > 3.5;
-			if (!clear) continue;
-			boolean window = s.random.nextInt(3) == 0;
-			for (double out = 0; out <= 5; out += 0.5) {
-				int[] p = s.polar(a, ring + out);
-				int part = part(p[0], p[1]);
-				for (int y = 0; y <= HIGH; y++) s.set(p[0], y, p[1], wall(part, p[0], y, p[1], out));
-				s.floor(p[0], p[1], HIGH + 1);
-				if (window && out > 1 && out < 4) {
-					// A window, and under it sometimes just enough room to crawl.
-					for (int y = 1; y < 4; y++) s.set(p[0], y, p[1], part == GARDEN ? y == 3 ? "oak_leaves[persistent=true]" : "" : y == 3 ? post(part) : part == LIBRARY ? "yellow_stained_glass" : part == TEMPLE ? "light_blue_stained_glass" : "iron_bars");
-					for (int y = 1; y < 4; y++) if ("".equals(s.get(p[0], y, p[1]))) s.clear(p[0], y, p[1]);
-				}
+		// Every part gets reached from one other part first, and then a third of what's left opens too.
+		boolean[][] seen = new boolean[rings][];
+		for (int i = 0; i < rings; i++) seen[i] = new boolean[parts[i]];
+		ArrayDeque<int[]> open = new ArrayDeque<>();
+		open.push(new int[] {0, 0});
+		seen[0][0] = true;
+		while (!open.isEmpty()) {
+			int[] at = open.peek();
+			List<int[]> next = new ArrayList<>();
+			for (int[] n : around(at[0], at[1])) if (!seen[n[0]][n[1]]) next.add(n);
+			if (next.isEmpty()) {
+				open.pop();
+				continue;
 			}
+			int[] to = next.get(s.random.nextInt(next.size()));
+			join(at, to);
+			seen[to[0]][to[1]] = true;
+			open.push(to);
+		}
+		for (int i = 0; i < rings; i++) for (int j = 0; j < parts[i]; j++) {
+			if (s.random.nextInt(100) < 38) along[i][j] = true;
+			if (i + 1 < rings && s.random.nextInt(100) < 24) outward[i + 1][j * (parts[i + 1] / parts[i])] = true;
+		}
+		// The first way goes all around the middle.
+		java.util.Arrays.fill(along[0], true);
+	}
+
+	private List<int[]> around(int ring, int part) {
+		List<int[]> out = new ArrayList<>();
+		out.add(new int[] {ring, (part + 1) % parts[ring]});
+		out.add(new int[] {ring, (part + parts[ring] - 1) % parts[ring]});
+		if (ring > 0) out.add(new int[] {ring - 1, part / (parts[ring] / parts[ring - 1])});
+		if (ring + 1 < rings) for (int k = 0; k < parts[ring + 1] / parts[ring]; k++) out.add(new int[] {ring + 1, part * (parts[ring + 1] / parts[ring]) + k});
+		return out;
+	}
+
+	private void join(int[] a, int[] b) {
+		if (a[0] == b[0]) {
+			int n = parts[a[0]];
+			if ((a[1] + 1) % n == b[1]) along[a[0]][a[1]] = true;
+			else along[a[0]][b[1]] = true;
+		} else {
+			int[] out = a[0] > b[0] ? a : b;
+			outward[out[0]][out[1]] = true;
 		}
 	}
 
-	/** A gate through a wall, made of whatever the place is made of. */
-	private void portal(double a, int ring) {
-		for (double off = -2.6; off <= 2.6; off += 0.4) {
-			int[] p = s.polar(a + off / ring, ring);
-			int part = part(p[0], p[1]);
-			boolean pier = Math.abs(off) > 1.7;
-			for (int y = 0; y <= HIGH + 1; y++) {
-				if (!pier && y < (Math.abs(off) > 1 ? HIGH - 1 : HIGH)) continue;
-				s.set(p[0], y, p[1], y == HIGH + 1 ? pier ? post(part) : trim(part) + "_slab" : pier && y == 0 && part != LIBRARY ? trim(part).equals("smooth_quartz") ? "chiseled_quartz_block" : post(part) : post(part).equals("quartz_pillar") && !pier ? "smooth_quartz" : post(part).endsWith("_log") && !pier ? "dark_oak_planks" : post(part));
+	/** How deep in a hedge a spot is, or less than nothing on a way. */
+	private double hedge(double x, double z) {
+		double d = far(x, z);
+		if (d < way(0) - 2.5 - 0.5 || d > edge() + 1) return -9;
+		double turn = Math.atan2(z, x) / Math.TAU;
+		if (turn < 0) turn += 1;
+		int ring = (int) Math.floor((d - (FIRST - PITCH / 2.0)) / PITCH);
+		double best = -9;
+		// The hedge between two rings.
+		for (int i = Math.max(0, ring); i <= ring + 1; i++) {
+			double line = FIRST - PITCH / 2.0 + i * PITCH, in = 1.05 - Math.abs(d - line);
+			if (i == 0 || i > rings) continue;
+			if (i < rings) {
+				int part = (int) (turn * parts[i]);
+				double mid = (part + 0.5) / parts[i], off = Math.abs(Math.IEEEremainder(turn - mid, 1)) * Math.TAU * line;
+				if (outward[i][part]) in = Math.min(in, off - 1.7);
+			} else {
+				// Two gates to the outside.
+				for (double gate : new double[] {0.25, 0.75}) in = Math.min(in, Math.abs(Math.IEEEremainder(turn - gate, 1)) * Math.TAU * line - 2.2);
 			}
-			if (!pier) s.floor(p[0], p[1], 0);
+			best = Math.max(best, in);
 		}
-		int[] m = s.polar(a, ring);
-		s.set(m[0], HIGH - 1, m[1], lamp(part(m[0], m[1])));
-		if (part(m[0], m[1]) == GARDEN) for (double off = -2.6; off <= 2.6; off += 0.5) for (int side : new int[] {-1, 1}) {
-			// Roses over the gate.
-			int[] p = s.polar(a + off / ring, ring + side);
-			if (chance(0.5) && s.empty(p[0], HIGH, p[1])) s.set(p[0], HIGH, p[1], s.pick("flowering_azalea_leaves[persistent=true]", "cherry_leaves[persistent=true]"));
+		// The hedge across a way.
+		if (ring >= 0 && ring < rings) {
+			double at = turn * parts[ring];
+			int line = (int) Math.round(at) % parts[ring], before = (line + parts[ring] - 1) % parts[ring];
+			if (!along[ring][before]) best = Math.max(best, 1.05 - Math.abs(Math.IEEEremainder(at - line, parts[ring])) / parts[ring] * Math.TAU * d);
 		}
+		for (double[] c : courts) best = Math.min(best, far(x - c[0], z - c[1]) - c[2]);
+		return Math.min(best, s.toStart((int) Math.round(x), (int) Math.round(z)) - 1.6);
 	}
 
-	private void pillar(double a, int ring, int i) {
-		int[] p = s.polar(a, ring);
-		int part = part(p[0], p[1]);
-		String post = post(part);
-		s.column(p[0], 0, HIGH, p[1], post);
-		boolean outward = ring + 5 < r;
-		switch (part) {
-			case GARDEN -> {
-				s.set(p[0], HIGH + 1, p[1], "mossy_stone_brick_wall");
-				if (i % 2 == 0) clump(p[0], HIGH + 3, p[1], 1.6, 1.6, "azalea", "oak");
-				else {
-					s.set(p[0], HIGH + 1, p[1], "stone_bricks");
-					s.set(p[0], HIGH + 2, p[1], "lantern");
-				}
-			}
-			case CRYPT -> {
-				if (outward && i % 2 == 0) rib(a, ring, "polished_deepslate", "deepslate_tile", "soul_lantern[hanging=true]");
-				else {
-					s.set(p[0], HIGH + 1, p[1], "polished_deepslate");
-					s.set(p[0], HIGH + 2, p[1], "white_candle[candles=3,lit=true]");
-				}
-			}
-			case LIBRARY -> {
-				if (outward) rib(a, ring, "stripped_dark_oak_log", "dark_oak", "lantern[hanging=true]");
-			}
-			default -> {
-				s.set(p[0], 0, p[1], "chiseled_quartz_block");
-				s.set(p[0], HIGH, p[1], "chiseled_quartz_block");
-				if (outward && i % 2 == 0) rib(a, ring, "smooth_quartz", "smooth_quartz", "lantern[hanging=true]");
-				else s.set(p[0], HIGH + 1, p[1], "sea_lantern");
-			}
+	private void hedges() {
+		List<double[]> openings = new ArrayList<>();
+		for (int i = 1; i < rings; i++) for (int j = 0; j < parts[i]; j++) if (outward[i][j]) {
+			double line = FIRST - PITCH / 2.0 + i * PITCH, a = (j + 0.5) / parts[i] * Math.TAU;
+			openings.add(new double[] {Math.cos(a) * line, Math.sin(a) * line});
 		}
-	}
-
-	/** A beam from one wall to the next, with a lamp on it. */
-	private void rib(double a, int ring, String beam, String cut, String lamp) {
-		String axis = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? "x" : "z";
-		for (double out = 0; out <= 5; out += 0.4) {
-			int[] p = s.polar(a, ring + out);
-			s.set(p[0], HIGH + 1, p[1], beam.endsWith("_log") ? beam + "[axis=" + axis + "]" : beam);
-			if (out > 0.6 && out < 1.5 || out > 3.5 && out < 4.4) if (s.empty(p[0], HIGH, p[1])) s.set(p[0], HIGH, p[1], under(cut, out < 2 ? facing(-Math.cos(a), -Math.sin(a)) : facing(Math.cos(a), Math.sin(a))));
-			if (!beam.endsWith("_log") && s.empty(p[0], HIGH + 2, p[1]) && Math.abs(out - 2.5) < 1.2) s.set(p[0], HIGH + 2, p[1], cut + "_slab");
-		}
-		int[] m = s.polar(a, ring + 2.5);
-		s.set(m[0], HIGH, m[1], lamp);
-	}
-
-	/** Channels through the temple, one step wide, with lamps under the water. */
-	private void water() {
-		s.disc(r - 1, (x, z, d) -> {
-			if (d < 7 || part(x, z) != TEMPLE || x > -2 || z < 2 || Math.abs(across(d) - 2.5) > 0.6 || s.toStart(x, z) < 3 || !s.empty(x, 0, z)) return;
-			// Stones to step on, now and then.
-			if (Math.floorMod((int) (angle(x, z) * d), 9) == 0) return;
-			s.set(x, -1, z, "water");
-			s.set(x, -2, z, chance(0.3) ? "sea_lantern" : "prismarine_bricks");
-			if (chance(0.09)) s.set(x, 0, z, "lily_pad");
-		});
-	}
-
-	/** Something small around every other corner. */
-	private void finds() {
-		int want = r * r / 30;
-		for (int i = 0; i < want; i++) {
-			double way = 8.5 + 5 * s.random.nextInt(Math.max(1, (r - 9) / 5)), a = s.random.nextDouble() * Math.TAU;
-			boolean outer = s.random.nextBoolean();
-			int[] p = s.polar(a, way + (outer ? 1.4 : -1.4));
-			if (!s.empty(p[0], 0, p[1]) || !s.empty(p[0], 1, p[1]) || !s.solid(p[0], -1, p[1]) || s.toStart(p[0], p[1]) < 3.5) continue;
-			String away = outer ? facing(Math.cos(a), Math.sin(a)) : facing(-Math.cos(a), -Math.sin(a));
-			int kind = s.random.nextInt(5);
-			switch (part(p[0], p[1])) {
-				case GARDEN -> {
-					if (kind == 0) s.set(p[0], 0, p[1], stairs("birch", away));
-					else if (kind == 1) {
-						// A small statue on a foot.
-						s.set(p[0], 0, p[1], "polished_diorite");
-						s.set(p[0], 1, p[1], "diorite_wall");
-						s.set(p[0], 2, p[1], "carved_pumpkin[facing=" + opposite(away) + "]");
-					} else if (kind == 2) s.tall(p[0], 0, p[1], s.pick("rose_bush", "peony", "lilac"));
-					else if (kind == 3) {
-						s.set(p[0], 0, p[1], "stone_brick_wall");
-						s.set(p[0], 1, p[1], "water_cauldron[level=3]");
-					} else shrub(p[0], 0, p[1], 1.1, "azalea", "flowering_azalea");
-				}
-				case CRYPT -> {
-					if (kind == 0) {
-						s.set(p[0], 0, p[1], "polished_deepslate");
-						s.set(p[0], 1, p[1], "skeleton_skull[rotation=" + s.random.nextInt(16) + "]");
-					} else if (kind == 1) s.set(p[0], 0, p[1], "white_candle[candles=4,lit=true]");
-					else if (kind == 2) s.set(p[0], 3, p[1], "cobweb");
-					else if (kind == 3) {
-						// A coffin along the wall.
-						boolean along = away.equals("north") || away.equals("south");
-						for (int k = 0; k < 2; k++) {
-							int x = p[0] + (along ? k : 0), z = p[1] + (along ? 0 : k);
-							if (s.empty(x, 0, z)) s.set(x, 0, z, "dark_oak_planks");
-							if (s.empty(x, 1, z)) s.set(x, 1, z, k == 0 ? "dark_oak_slab" : "dark_oak_trapdoor[facing=north,half=bottom,open=false]");
-						}
-					} else s.set(p[0], 0, p[1], "bone_block[axis=x]");
-				}
-				case LIBRARY -> {
-					if (kind == 0) {
-						s.set(p[0], 0, p[1], "dark_oak_fence");
-						s.set(p[0], 1, p[1], "dark_oak_slab");
-						s.set(p[0], 2, p[1], "white_candle[candles=3,lit=true]");
-					} else if (kind == 1) s.set(p[0], 0, p[1], "lectern[facing=" + opposite(away) + "]");
-					else if (kind == 2) s.set(p[0], 0, p[1], stairs("dark_oak", away));
-					else if (kind == 3) {
-						s.set(p[0], 0, p[1], "bookshelf");
-						s.set(p[0], 1, p[1], "lantern");
-					} else s.set(p[0], 0, p[1], s.pick("cartography_table", "decorated_pot", "chest[facing=" + opposite(away) + "]"));
-				}
-				default -> {
-					if (kind == 0) s.set(p[0], 0, p[1], "decorated_pot");
-					else if (kind == 1) {
-						s.set(p[0], 0, p[1], "prismarine_wall");
-						s.set(p[0], 1, p[1], "sea_lantern");
-					} else if (kind == 2) {
-						s.set(p[0], 0, p[1], "dark_prismarine");
-						s.set(p[0], 1, p[1], "azalea");
-					} else if (kind == 3) s.set(p[0], 0, p[1], s.pick("brain_coral_block", "tube_coral_block", "horn_coral_block"));
-					else s.set(p[0], 0, p[1], stairs("smooth_quartz", away));
-				}
-			}
-		}
-		// Flowers along the hedges.
-		s.disc(r - 1, (x, z, d) -> {
-			if (d < 6 || part(x, z) != GARDEN || !s.empty(x, 0, z) || s.toStart(x, z) < 1.5) return;
-			String ground = String.valueOf(s.get(x, -1, z));
-			if ((ground.equals("grass_block") || ground.equals("moss_block")) && chance(0.4)) s.set(x, 0, z, s.pick("poppy", "allium", "oxeye_daisy", "short_grass", "short_grass", "pink_tulip", "cornflower"));
-		});
-	}
-
-	/** In the middle: eight columns, a roof of glass and roses, and water to splash through. */
-	private void pavilion() {
-		s.disc(2.3, (x, z, d) -> {
-			if (d > 1.7) {
-				s.set(x, -1, z, "chiseled_quartz_block");
+		s.disc(edge() + 2, (x, z, d) -> {
+			double in = hedge(x, z);
+			if (in < 0) {
+				if (d < edge() + 1 && d > 5) s.set(x, -1, z, "dirt_path");
 				return;
 			}
-			s.set(x, -1, z, "water");
-			s.set(x, -2, z, "sea_lantern");
+			// It blooms on both sides of every way further in.
+			double nearest = 99;
+			for (double[] o : openings) nearest = Math.min(nearest, far(x - o[0], z - o[1]));
+			s.set(x, -1, z, "grass_block");
+			for (int y = 0; y < HIGH; y++) {
+				boolean rose = nearest + s.cloud(x, y * 1.4, z, 2.6, 101) * 0.8 < 3.7 && y > 0;
+				s.set(x, y, z, y == 0 ? s.noise(x, z, 4, 102) > 0.25 ? "mossy_stone_bricks" : "stone_bricks" : Trees.leaves(rose ? "flowering_azalea" : y == HIGH - 1 ? "azalea" : "dark_oak"));
+			}
+			s.floor(x, z, HIGH);
 		});
-		for (int i = 0; i < 8; i++) {
-			int[] p = s.polar(Math.TAU * (i + 0.5) / 8, 4.6);
-			for (int y = 0; y < 6; y++) s.set(p[0], y, p[1], y == 0 || y == 5 ? "chiseled_quartz_block" : "quartz_pillar");
-			if (i % 2 == 0) s.set(p[0], 6, p[1], "smooth_quartz");
+		// A ball on both sides of each way to the middle, and of both gates.
+		for (int i = 1; i <= rings; i += rings - 1) for (int j = 0; j < (i < rings ? parts[i] : 2); j++) {
+			if (i < rings && !outward[i][j]) continue;
+			double line = FIRST - PITCH / 2.0 + i * PITCH;
+			for (int sgn : new int[] {-1, 1}) {
+				double a = (i < rings ? (j + 0.5) / parts[i] : 0.25 + j * 0.5) * Math.TAU + sgn * (i < rings ? 2.9 : 3.6) / line, x = Math.cos(a) * line, z = Math.sin(a) * line;
+				if (hedge(x, z) > 0.2) ball(x, HIGH + 0.9, z, 1.7);
+			}
 		}
-		s.ring(3.9, 5.4, (x, z, d) -> {
-			s.set(x, 6, z, "smooth_quartz");
-			if (d > 4.8) s.set(x, 7, z, "smooth_quartz_slab");
-		});
-		dome(0, 6.6, 0, 4.7, 4.6, 1.1, (x, y, z) -> {
-			double rib = Math.abs(Math.IEEEremainder(angle(x, z), Math.TAU / 8)) * Math.hypot(x, z);
-			return rib < 0.55 || Math.hypot(x, z) < 1.2 ? "waxed_oxidized_cut_copper" : s.cloud(x, y, z, 3, 256) > 0.3 ? "flowering_azalea_leaves[persistent=true]" : "white_stained_glass";
-		});
-		s.set(0, 11, 0, "gold_block");
-		s.set(0, 12, 0, "lightning_rod[facing=up]");
-		s.set(0, 10, 0, "iron_chain");
-		s.set(0, 9, 0, "lantern[hanging=true]");
-		s.take(0, 0, 6);
 	}
 
-	/** The wall around it all, towers with pointed roofs, and a park. */
-	private void palace() {
-		int posts = (int) Math.round(Math.TAU * r / 8);
-		s.ring(r - 0.4, r + 1.6, (x, z, d) -> {
-			int part = part(x, z);
-			double post = beside(x, z, posts, 0);
-			boolean front = d < r + 0.6;
-			for (int y = 0; y < 9; y++) {
-				String block = post < 0.8 ? post(part) : y == 8 ? post(part).endsWith("_log") ? "dark_oak_planks" : post(part).equals("quartz_pillar") ? "smooth_quartz" : post(part) : y < 5 ? wall(part, x, y, z, angle(x, z) * r) : part == GARDEN ? mix(x, y, z, "stone_bricks", "mossy_stone_bricks", "stone_bricks") : part == LIBRARY ? "dark_oak_planks" : part == CRYPT ? "deepslate_tiles" : "prismarine_bricks";
-				if (y >= 5 && y < 8 && post > 2.4) block = front ? new String[] {"lime", "purple", "orange", "light_blue"}[part] + "_stained_glass" : y == 6 ? "ochre_froglight" : block;
-				s.set(x, y, z, block);
+	private void ball(double x, double y, double z, double size) {
+		sculpt.make(Forms.ball(x, y, z, size), x - 3, y - 3, z - 3, x + 3, y + 3, z + 3, (a, b, c, up, in) -> Trees.leaves(up > 0.2 ? "azalea" : "dark_oak"), false, false);
+	}
+
+	// What you find in there
+
+	private void courts() {
+		for (double[] c : courts) {
+			int x = (int) Math.round(c[0]), z = (int) Math.round(c[1]);
+			double size = c[2];
+			s.around(x, z, -1, size + 1, (px, pz, d) -> {
+				if (hedge(px, pz) >= 0) return;
+				if (d < size - 0.4) s.set(px, -1, pz, d > size - 1.5 ? "polished_andesite" : "grass_block");
+			});
+			if (s.toStart(x, z) < 4) continue;
+			switch ((int) c[3] % 4) {
+				case 0 -> {
+					// Water in three bowls, one above the other.
+					double w = size > 5 ? 3.6 : 2.6;
+					sculpt.make(Forms.drum(x, -1, z, 0.5, w, w), x - 5, 0, z - 5, x + 5, 1, z + 5, (a, y, b, up, in) -> "smooth_quartz");
+					s.around(x, z, -1, w - 0.8, (px, pz, d) -> s.set(px, 0, pz, "water"));
+					sculpt.make(Forms.turned(x, z, 0, 3.4, h -> h < 1.9 ? 0.6 : 0.6 + (h - 1.9) * 1.1), x - 3, 0, z - 3, x + 3, 3, z + 3, (a, y, b, up, in) -> "smooth_quartz");
+					s.around(x, z, -1, 1.2, (px, pz, d) -> s.set(px, 3, pz, "water"));
+					if (size > 5) {
+						s.column(x, 3, 5, z, "quartz_pillar");
+						for (int[] d : SIDES) s.set(x + d[0], 6, z + d[1], "smooth_quartz_stairs[facing=" + facing(-d[0], -d[1]) + ",half=top]");
+						s.set(x, 6, z, "water");
+					}
+				}
+				case 1 -> trees.cherry(x, 0, z, size > 5 ? 0.95 : 0.45);
+				case 2 -> {
+					// A tree cut into balls, and one like a pawn on each side of it.
+					double big = size > 5 ? 1.35 : 1;
+					s.column(x, 0, (int) (8 * big), z, "oak_fence");
+					ball(x, 1.7 * big, z, 2.3 * big);
+					ball(x, 5 * big, z, 1.8 * big);
+					ball(x, 7.7 * big, z, 1.25 * big);
+				}
+				default -> {
+					// A round roof on eight columns.
+					double w = size > 5 ? 3.8 : 2.7;
+					int high = size > 5 ? 5 : 4;
+					for (int i = 0; i < 8; i++) {
+						double a = Math.TAU * (i + 0.5) / 8;
+						s.column((int) Math.round(x + Math.cos(a) * w), 0, high - 1, (int) Math.round(z + Math.sin(a) * w), "quartz_pillar");
+					}
+					sculpt.make(Forms.drum(x, high - 0.4, z, high + 0.5, w + 0.6, w + 0.6), x - 6, high, z - 6, x + 6, high + 1, z + 6, (a, y, b, up, in) -> "smooth_quartz");
+					sculpt.make(Forms.both(Forms.egg(x, high + 0.4, z, w + 0.3, w * 0.9, w + 0.3), Forms.above(high + 0.5)), x - 6, high, z - 6, x + 6, high + 6, z + 6, (a, y, b, up, in) -> RIB);
+					s.set(x, (int) Math.round(high + 1 + w * 0.9), z, "gold_block");
+					s.set(x, high - 1, z, "lantern[hanging=true]");
+				}
 			}
-			s.set(x, 9, z, post < 0.8 ? trim(part).equals("smooth_quartz") ? "smooth_quartz" : post(part) : trim(part) + "_slab");
-			s.floor(x, z, 10);
+		}
+	}
+
+	/** The glass house: thin white ribs, a dome, and a smaller dome on top of it. */
+	private void house() {
+		double wide = 5.6, wall = 4;
+		for (int i = 0; i < 2; i++) {
+			double w = wide + 1.2 - i, h = i * 0.5;
+			sculpt.make(Forms.drum(0, -2, 0, h, w, w), -8, 0, -8, 8, 1, 8, (x, y, z, up, in) -> "smooth_quartz");
+		}
+		s.disc(7.5, (x, z, d) -> {
+			if (d < wide + 0.7) {
+				double ray = Math.abs(Math.IEEEremainder(Math.atan2(z, x), Math.TAU / 8)) * d;
+				s.set(x, 0, z, d < 1.4 ? "gold_block" : d < 3.4 && ray < 0.5 || Math.abs(d - 3.5) < 0.5 ? "polished_andesite" : "smooth_quartz");
+				s.floor(x, z, 1);
+			}
 		});
-		int towers = r < 30 ? 8 : 12;
-		String[] roofs = {"dark_prismarine", "deepslate_tiles", "bricks", "waxed_oxidized_cut_copper"};
-		for (int i = 0; i < towers; i++) {
-			int[] p = s.polar(Math.TAU * (i + 0.5) / towers, r + 4.5);
-			int part = part(p[0], p[1]), up = 11 + s.random.nextInt(5);
-			String[] main = {"stone_bricks", "deepslate_bricks", "smooth_sandstone", "calcite"};
-			tube(p[0], p[1], 2.7, 1.2, -2, up, (x, y, z) -> y == up || y == 5 ? post(part).endsWith("_log") ? "dark_oak_planks" : post(part).equals("quartz_pillar") ? "smooth_quartz" : post(part) : y % 5 == 3 && (x == p[0] || z == p[1]) ? "yellow_stained_glass" : mix(x, y, z, main[part], main[part], part == GARDEN ? "mossy_stone_bricks" : main[part]));
-			s.set(p[0], 3, p[1], "ochre_froglight");
-			s.set(p[0], 8, p[1], "ochre_froglight");
-			for (int k = 0; k < 10; k++) {
-				double b = Math.TAU * k / 10;
-				s.set((int) Math.round(p[0] + Math.cos(b) * 3), up, (int) Math.round(p[1] + Math.sin(b) * 3), under(trim(part), facing(-Math.cos(b), -Math.sin(b))));
-			}
-			spire(p[0], up + 1, p[1], 3.2, 8, (x, y, z) -> roofs[part], "gold_block");
-			s.take(p[0], p[1], 4);
+		Forms.Form shell = Forms.hollow(Forms.turned(0, 0, 0.5, 14, h -> h < 0.5 + wall ? wide : h < 10.4 ? wide * Math.sqrt(Math.max(0, 1 - Math.pow((h - 0.5 - wall) / 6.1, 2))) : 0.2), 1);
+		sculpt.make(shell, -7, 1, -7, 7, 11, 7, (x, y, z, up, in) -> {
+			double a = Math.abs(Math.IEEEremainder(Math.atan2(z, x), Math.TAU / 8)) * far(x, z);
+			return y == 5 || y == 1 ? "smooth_quartz" : a < 0.62 && far(x, z) > 1.2 ? RIB : "white_stained_glass";
+		}, true, false);
+		// A door on each of the four sides, between two ribs.
+		for (int i = 0; i < 4; i++) {
+			double a = Math.TAU * (i + 0.5) / 4 - Math.PI / 8;
+			sculpt.cut((x, y, z) -> {
+				double u = x * Math.cos(a) + z * Math.sin(a), v = Math.abs(-x * Math.sin(a) + z * Math.cos(a));
+				return Math.max(Math.max(3.5 - u, v - 1.25), Math.max(y - 3.6, 0.5 - y));
+			}, -8, 1, -8, 8, 4, 8);
 		}
-		for (int i = 0; i < r * 2; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(r + 4, r + 10));
-			int y = s.floor(p[0], p[1]);
-			if (y > 5 || !s.free(p[0], p[1], 1.6)) continue;
-			switch (part(p[0], p[1])) {
-				case GARDEN -> tree(p[0], y, p[1], "cherry", between(5, 8), between(2.8, 4), 0.55, 4, 2);
-				case CRYPT -> bareTree(p[0], y, p[1], "dark_oak", between(5, 8));
-				case LIBRARY -> tree(p[0], y, p[1], "oak", between(6, 8), between(3, 4), 0.6, 4, 0);
-				default -> palmTree(p[0], y, p[1], between(5, 8));
-			}
-			s.take(p[0], p[1], 2.4);
+		sculpt.make(Forms.drum(0, 10, 0, 11.6, 1.7, 1.7), -3, 10, -3, 3, 11, 3, (x, y, z, up, in) -> RIB);
+		sculpt.make(Forms.both(Forms.egg(0, 11.5, 0, 1.9, 1.9, 1.9), Forms.above(11.5)), -3, 11, -3, 3, 14, 3, (x, y, z, up, in) -> RIB);
+		s.set(0, 13, 0, "gold_block");
+		s.set(0, 14, 0, "lightning_rod[facing=up]");
+		// Orange trees between the doors.
+		for (int i = 0; i < 4; i++) {
+			double a = Math.TAU * i / 4 + Math.PI / 4 + Math.PI / 8;
+			int x = (int) Math.round(Math.cos(a) * 3.6), z = (int) Math.round(Math.sin(a) * 3.6);
+			s.set(x, 1, z, "terracotta");
+			s.set(x, 2, z, "oak_fence");
+			for (int y = 3; y < 5; y++) s.set(x, y, z, Trees.leaves("azalea"));
 		}
-		bloom(0.5, 0.6, r + 2, r + 12, "poppy", "cornflower", "allium", "oxeye_daisy", "pink_tulip");
+		s.light(0, 3, 0, 14);
+		s.heart = 1;
+	}
+
+	/** A wall of hedge with two gates, and the park behind it. */
+	private void around() {
+		double line = edge() + 4.6;
+		s.ring(edge() + 1.5, line - 0.9, (x, z, d) -> s.set(x, -1, z, "dirt_path"));
+		s.ring(line - 1, line + 1, (x, z, d) -> {
+			if (Math.abs(x) < 4) return;
+			double turn = Math.atan2(z, x) / Math.TAU * 36, off = Math.abs(turn - Math.round(turn)) / 36 * Math.TAU * d;
+			boolean post = off < 1.1;
+			for (int y = 0; y < (post ? 6 : 5); y++) s.set(x, y, z, post ? y == 0 || y == 5 ? "polished_andesite" : "stone_bricks" : y == 0 ? "stone_bricks" : Trees.leaves(y == 4 ? "azalea" : "dark_oak"));
+			if (post && off < 0.55 && Math.abs(d - line) < 0.6) s.set(x, 6, z, "stone_brick_slab");
+			s.floor(x, z, 5);
+		});
+		// The gates: a white arch with a green roof.
+		Mason mason = new Mason(s);
+		for (int turn : new int[] {0, 2}) {
+			Mason.Plot p = new Mason.Plot(s, 0, 0, turn == 0 ? (int) Math.round(line) + 1 : -(int) Math.round(line) - 1, turn);
+			for (int u = -5; u <= 5; u++) for (int v = 0; v <= 3; v++) {
+				int au = Math.abs(u);
+				p.set(u, -1, v, "polished_andesite");
+				for (int h = 0; h < 8; h++) {
+					boolean open = au < 3 && h < 5 && (h < 4 || au < 2);
+					if (open) p.clear(u, h, v);
+					else p.set(u, h, v, h == 0 || h == 7 ? "polished_andesite" : au == 3 || h == 5 && au < 3 ? "smooth_quartz" : "calcite");
+				}
+				if (au == 5 && (v == 0 || v == 3)) for (int h = 0; h < 7; h++) p.set(u, h, v, "smooth_quartz");
+				if (v == 2 && au < 3) for (int h = 0; h < 5; h++) if (h < 4 || au < 2) p.set(u, h, v, "iron_bars");
+			}
+			mason.gable(p, -5, 0, 5, 3, 8, 4, 1.2, 1, Mason.SWEPT, Tones.of(RIB), "smooth_quartz");
+			mason.gableEnds(p, -5, 0, 5, 3, 8, 4, 1.2, Mason.SWEPT, "calcite", null);
+			for (int u : new int[] {-4, 4}) {
+				p.set(u, 3, 4, "lantern");
+				p.set(u, 2, 4, "smooth_quartz_slab[type=top]");
+			}
+		}
+		// Outside they stand together in groups.
+		for (int i = 0; i < 130 * k; i++) {
+			double a = i * 2.39996, d = line + 3.5 + i * 7 % 10 * 0.55, x = Math.cos(a) * d, z = Math.sin(a) * d;
+			if (s.noise(x, z, 11, 103) < -0.1 || Math.abs(x) < 8 || !land(x, z)) continue;
+			int y = s.floor((int) Math.round(x), (int) Math.round(z));
+			boolean free = true;
+			for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) free &= s.empty((int) Math.round(x) + dx, y + 3, (int) Math.round(z) + dz);
+			if (!free) continue;
+			if (i % 4 == 0) trees.oak(x, y, z, any(0.8, 1.1) * m, "oak_wood", "dark_oak", "oak", "azalea");
+			else trees.cypress(x, y, z, any(10, 16) * m, any(1.7, 2.2) * m);
+		}
 	}
 }

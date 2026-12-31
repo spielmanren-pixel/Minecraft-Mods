@@ -306,6 +306,12 @@ public class LobbyTest implements FabricClientGameTest {
 		put(context, server, () -> Peek.dock("BOW", false), 6);
 		server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(0)));
 		context.waitTicks(4);
+		server.runOnServer(s -> {
+			for (BlockPos t : Peek.targets()) {
+				var hit = s.overworld().clip(new net.minecraft.world.level.ClipContext(host(s).getEyePosition(), Vec3.atCenterOf(t), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, host(s)));
+				check(hit.getBlockPos().equals(t), "Nothing hides the target at " + t + ": " + hit.getBlockPos());
+			}
+		});
 		for (int i = 0; i < 5; i++) {
 			int target = i;
 			server.runOnServer(s -> {
@@ -315,7 +321,8 @@ public class LobbyTest implements FabricClientGameTest {
 				arrow.setDeltaMovement(1.5, 0, 0);
 				s.overworld().addFreshEntity(arrow);
 			});
-			context.waitTicks(5);
+			// The world can be a few ticks behind the game that shows it. The last one brings them all back.
+			until(server, s -> target < 4 ? s.overworld().getBlockState(Peek.targets().get(target)).isAir() : Peek.best("practice_bow", host(s)) > 0, 100);
 		}
 		server.runOnServer(s -> {
 			check(Peek.best("practice_bow", host(s)) > 0, "Hitting every target counts: " + Peek.practice(host(s)) + " " + Peek.doing(host(s)) + " " + s.overworld().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(Peek.targets().getFirst()).inflate(60)).stream().map(a -> a.position().toString()).toList());

@@ -46,9 +46,9 @@ public final class Air {
 			case WINTER_VILLAGE -> "snowy_taiga";
 			case HAUNTED_MANOR -> "pale_garden";
 			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE -> "cherry_grove";
-			case JUNGLE -> "jungle";
+			case JUNGLE -> "dark_forest";
 			case COLOSSEUM, MAZE, TOWN, CASTLE, PLOTS -> "flower_forest";
-			case CANYON -> "badlands";
+			case CANYON -> "plains";
 			case VOLCANO, HARBOR -> "warm_ocean";
 			case DESERT -> "lukewarm_ocean";
 			default -> null;

@@ -5,7 +5,7 @@ enum Lane {
 	BOW("Bow", -14), FIREBALLS("Fireball jumps", -7), BRIDGING("Bridging", 0), CLUTCHES("Clutches", 7), BEDS("Bed breaking", 14);
 
 	/** Where the planks begin and end. */
-	static final int FROM = 22, END = 33;
+	static final int FROM = 27, END = 38;
 
 	final String label;
 	final int z;
@@ -31,5 +31,5 @@ enum Lane {
 	}
 
 	/** Where the targets for the bow hang. */
-	static final int[][] TARGETS = {{END + 11, 1, -15}, {END + 16, 4, -11}, {END + 21, 2, -17}, {END + 25, 6, -13}, {END + 19, 7, -18}};
+	static final int[][] TARGETS = {{END + 11, 1, -15}, {END + 16, 4, -11}, {END + 21, 2, -17}, {END + 25, 6, -13}, {END + 19, 7, -21}};
 }

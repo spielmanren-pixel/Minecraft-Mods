@@ -1,405 +1,344 @@
 package dev.matchpoint;
 
-/** Open sand under rows of marble seats. Half of the outer wall fell down long ago, and green grew into it. */
-final class ColosseumMap extends Craft {
-	private static final int SEATS = 4;
-	private final double fallen;
-	private final int arches, tier;
+/** White sand under a ring of seats. To the north the arcades still stand two floors high, to the south they have come down. */
+final class ColosseumMap extends Site {
+	private static final double NORTH = -Math.PI / 2;
+	private static final String STONE = "smooth_sandstone", MARBLE = "smooth_quartz", RED = "red_concrete";
+	/** How high the wall around the sand is, how many rows of seats there are, and where the arcades begin. */
+	private final int wall, rows;
+	private final double arcade;
+
+	private final Mason mason;
 
 	ColosseumMap(Sketch s) {
 		super(s);
-		// The broken side is never behind the emperor.
-		fallen = Math.PI / s.players + Math.PI * 0.62;
-		arches = (int) Math.round(Math.TAU * (r + 12) / 7.2);
-		tier = r < 30 ? 6 : 7;
-		deep = 15;
+		mason = new Mason(s);
+		wall = 4;
+		rows = 6;
+		arcade = r + 2 + rows * 1.35;
 	}
 
 	@Override
-	double edge(int x, int z) {
-		double a = angle(x, z);
-		return r + 13.7 + s.noise(Math.cos(a) * 9, Math.sin(a) * 9, 2.6, 40) * 0.5;
-	}
-
-	/** How much of the building is missing here, from 0 to 1. */
-	private double ruin(int x, int z) {
-		double off = Math.abs(Math.IEEEremainder(angle(x, z) - fallen, Math.TAU));
-		return 1 - Sketch.smooth(off + s.noise(x, z, 5, 101) * 0.1, 0.5, 1.15);
-	}
-
-	/** Nothing of the building is left above this. */
-	private double top(int x, int z) {
-		double gone = ruin(x, z);
-		return tier * 3 + 2 - gone * (tier * 3 - 5) + (gone > 0.02 && gone < 0.98 ? s.noise(x, z, 2.4, 102) * 2.6 : gone * s.noise(x, z, 3, 103) * 2.2);
-	}
-
-	private String marble(int x, int y, int z) {
-		double old = s.cloud(x, y, z, 5, 104);
-		return old > 0.45 ? mix(x, y, z, "sandstone", "cut_sandstone", "smooth_sandstone") : old < -0.5 ? mix(x, y, z, "diorite", "calcite", "smooth_quartz") : mix(x, y, z, "smooth_sandstone", "smooth_sandstone", "cut_sandstone", "smooth_sandstone", "calcite");
-	}
-
 	void draw() {
-		views(2.6);
-		double sun = r * 0.52;
-		land((x, z, d) -> d > r + 2 ? 0 : Math.max(0, s.noise(x, z, 5, 105) - 0.35) * 2.6 * Sketch.smooth(d, r - 4, r) * calm(x, z, 3, 8), (x, y, z, steep) -> {
-			double d = Math.hypot(x, z), a = angle(x, z);
-			if (d > r + 1) return s.noise(x, z, 4, 106) > 0.2 || ruin(x, z) > 0.3 ? "grass_block" : mix(x, y, z, "coarse_dirt", "sandstone", "grass_block");
-			boolean worn = s.noise(x, z, 3.4, 107) + s.random.nextDouble() * 0.3 > 0.5;
-			// A sun with long rays, and a ring for the chariots.
-			double ray = Math.abs(Math.IEEEremainder(a, Math.TAU / 16)) * d;
-			boolean rays = d > 6 && d < sun && ray < 1.5 * (1 - (d - 6) / (sun - 6)) + 0.35;
-			boolean ring = Math.abs(d - sun - 1.6) < 0.62 || Math.abs(d - sun - 3.6) < 0.5;
-			if (!worn && rays) return d < sun * 0.62 ? "smooth_red_sandstone" : "packed_mud";
-			if (!worn && ring) return Math.abs(d - sun - 1.6) < 0.62 ? "packed_mud" : "smooth_sandstone";
-			double n = s.noise(x, z, 8, 108);
-			return n > 0.56 ? "smooth_sandstone" : "sand";
-		}, (x, y, z) -> y > -5 ? "sandstone" : mix(x, y, z, "sandstone", "stone", "andesite", "stone", "calcite"));
-		podium();
+		s.bottom = -6;
+		floor();
+		below();
 		seats();
-		shell();
-		cloth();
+		arcades();
 		box();
-		middle();
+		gates();
+		dais();
 		columns();
-		rubble();
-		green();
-		s.glow(9, 6, 9);
+		outside();
 	}
 
-	/** The wall around the sand: marble, with gates, shields and lions' mouths. */
-	private void podium() {
-		int posts = Math.max(12, (int) Math.round(Math.TAU * r / 6));
-		s.ring(r - 0.5, r + 1.6, (x, z, d) -> {
-			double gate = beside(x, z, 4, Math.PI / 4), post = beside(x, z, posts, 0);
-			boolean front = d < r + 0.6;
-			for (int y = 0; y < SEATS; y++) {
-				if (gate < 2.3 && y < 3 + (gate < 1.2 ? 1 : 0)) {
-					s.set(x, y, z, front ? "iron_bars" : y == 0 && gate < 1 ? "gravel" : "black_terracotta");
-					continue;
-				}
-				s.set(x, y, z, gate < 3.4 ? y == 3 && gate < 2.4 ? "chiseled_sandstone" : "cut_sandstone" : y == 0 ? "smooth_red_sandstone" : post < 0.62 ? "quartz_pillar" : y == 3 ? "smooth_quartz" : front && y == 2 && post > 2.2 ? "chiseled_sandstone" : marble(x, y, z));
-			}
-			s.set(x, SEATS, z, front ? gate < 3.4 ? "red_sandstone_slab" : "smooth_quartz_slab" : "smooth_sandstone");
-			if (!front) return;
-			if (post < 0.62 && gate > 3.4) s.set(x, SEATS, z, chance(0.5) ? "sandstone_wall" : "smooth_quartz");
-		});
-		// Torches beside the gates, flags between them.
-		s.ring(r - 1.7, r - 0.5, (x, z, d) -> {
-			for (int i = 0; i < 4; i++) if (s.empty(x + SIDES[i][0], 2, z + SIDES[i][1])) continue;
-			else {
-				if (Sketch.name(s.get(x + SIDES[i][0], 2, z + SIDES[i][1])).equals("iron_bars")) return;
-				double gate = beside(x, z, 4, Math.PI / 4), flag = beside(x, z, posts, Math.PI / posts);
-				String away = opposite(NAMES[i]);
-				if (gate > 2.9 && gate < 3.7 && s.empty(x, 2, z)) s.set(x, 2, z, "wall_torch[facing=" + away + "]");
-				else if (flag < 0.5 && s.empty(x, 2, z)) s.set(x, 2, z, s.pick("red", "red", "yellow", "white") + "_wall_banner[facing=" + away + "]");
-				return;
-			}
+	/** How whole it still is in this direction: 1 to the north, 0 where it came down. */
+	private double whole(double a) {
+		return Sketch.smooth(Math.cos(a - NORTH - 0.35) + 0.16 * Math.sin(a * 7) + 0.1 * Math.sin(a * 13 + 1), -0.75, 0.35);
+	}
+
+	private void floor() {
+		land(r + 2, (x, z) -> 0, (x, y, z) -> "sand", (x, y, z) -> "sandstone");
+		// Trodden hard where everyone walks: around the edge, and from the gates to the middle.
+		cover(r, (x, z) -> Math.min(Math.abs(far(x, z) - r * 0.9) - 0.9, Math.max(Math.min(Math.abs(x), Math.abs(z)) - 1.8, 0)) + s.noise(x, z, 4, 9) * 1.6, STONE);
+		s.disc(r, (x, z, d) -> {
+			if ("sand".equals(s.get(x, -1, z))) s.set(x, -2, z, "sandstone");
 		});
 	}
 
-	/** Rows of marble, a walk halfway up, and stairs that cut them into blocks. */
+	/** Where the floor is gone: how far outside of that a spot is. */
+	private double open(double x, double z) {
+		return r < 30 ? 99 : Math.max(Math.abs(x) - half(), Math.max(near() - z, z - far()));
+	}
+
+	/** Half of the hole in the floor, a wall on both ends of it, and four blocks from one passage to the next. */
+	private int half() {
+		return (int) Math.round(r * 0.3 / 4) * 4;
+	}
+
+	private int near() {
+		return (int) Math.round(r * 0.27);
+	}
+
+	private int far() {
+		return (int) Math.round(r * 0.52);
+	}
+
+	/** To the south the floor is gone and shows the passages under it. You can go down there, or balance over it on the walls. */
+	private void below() {
+		if (r < 30) return;
+		int deep = 3, wide = half(), z0 = near(), z1 = far(), mid = (z0 + z1) / 2;
+		for (int x = -wide; x <= wide; x++) for (int z = z0; z <= z1; z++) {
+			boolean rim = Math.abs(x) == wide || z == z0 || z == z1, wall = rim || Math.floorMod(x, 4) == 0 && x != 0;
+			// Each wall has its doors somewhere else than the one next to it.
+			int n = Math.floorDiv(x, 4), door = Math.floorMod(n, 2) == 0 ? z0 + 3 : z1 - 3;
+			boolean way = !rim && (Math.abs(z - door) <= 1 || Math.abs(n) % 3 == 0 && Math.abs(z - mid) <= 1);
+			s.set(x, -deep - 1, z, s.noise(x, z, 4, 10) > 0.3 ? "packed_mud" : "sandstone");
+			s.set(x, -deep - 2, z, "sandstone");
+			for (int y = -deep; y < 0; y++) {
+				if (!wall || way && y < -1) s.clear(x, y, z);
+				else s.set(x, y, z, y == -1 ? "cut_sandstone" : s.noise(x + z, y * 2, 3, 12) > 0.3 ? "packed_mud" : "mud_bricks");
+			}
+			s.floor(x, z, wall ? 0 : -deep);
+		}
+		// Down at both ends, half a block at a time.
+		for (int sgn : new int[] {-1, 1}) for (int i = 0; i < deep * 2; i++) for (int w = 0; w < 4; w++) {
+			int x = sgn * (wide + deep * 2 - 1 - i), z = z0 + 1 + w, down = i / 2 + 1;
+			for (int y = -deep - 1; y < 0; y++) s.clear(x, y, z);
+			for (int y = -deep - 1; y < -down; y++) s.set(x, y, z, "sandstone");
+			s.set(x, -down, z, i % 2 == 0 ? "smooth_sandstone" : "sandstone_slab");
+			if (i % 2 == 0) s.set(x, -down, z, "sandstone_slab");
+			s.floor(x, z, i % 2 == 0 ? -down + 1 : -down);
+			if (i % 2 == 1) s.clear(x, -down, z);
+			if (i % 2 == 1) s.set(x, -down - 1, z, STONE);
+			for (int side : new int[] {z0, z0 + 5}) {
+				for (int y = -deep - 1; y < -1; y++) s.set(x, y, side, "mud_bricks");
+				s.set(x, -1, side, "cut_sandstone");
+			}
+		}
+		for (int sgn : new int[] {-1, 1}) for (int w = 0; w < 4; w++) for (int y = -deep; y < 0; y++) s.clear(sgn * wide, y, z0 + 1 + w);
+		// Planks from the south gate straight to the middle.
+		for (int z = z0 - 1; z <= z1 + 1; z++) for (int x = -1; x <= 1; x++) {
+			s.set(x, -1, z, "spruce_planks");
+			s.floor(x, z, 0);
+		}
+		for (int i = 0; i < 6; i++) {
+			int x = (i % 2 == 0 ? -1 : 1) * (2 + i / 2 * 4), z = i % 4 < 2 ? z0 + 1 : z1 - 1;
+			if (Math.abs(x) >= wide || !s.empty(x, -deep, z)) continue;
+			s.set(x, -deep, z, "lantern");
+		}
+		for (int x = 2; x < wide; x += 4) for (int sgn : new int[] {-1, 1}) s.light(sgn * x, -2, mid, 11);
+	}
+
 	private void seats() {
-		int aisles = Math.max(10, (int) Math.round(Math.TAU * r / 14));
-		s.ring(r + 1.6, r + 10, (x, z, d) -> {
-			int row = (int) Math.floor(d - r - 1.6), y = SEATS + row - (row > 3 ? 1 : 0);
-			double gone = top(x, z);
-			boolean aisle = beside(x, z, aisles, 0.2) < 0.95, walk = row == 4;
-			if (y > gone) {
-				// It slid down: earth, blocks of stone, and grass over it.
-				int h = (int) Math.max(1, Math.min(y, gone + s.noise(x, z, 3, 109)));
-				for (int up = 0; up < h; up++) s.set(x, up, z, up == h - 1 ? s.noise(x, z, 3, 110) > -0.1 ? "grass_block" : mix(x, up, z, "coarse_dirt", "sandstone", "gravel") : mix(x, up, z, "dirt", "sandstone", "dirt"));
-				s.floor(x, z, h);
+		s.ring(r + 0.5, arcade + 1, (x, z, d) -> {
+			double a = Math.atan2(z, x);
+			if (d <= r + 2) {
+				for (int y = -2; y < wall; y++) s.set(x, y, z, y == wall - 1 ? MARBLE : y == wall - 2 ? RED : y < 1 ? "sandstone" : MARBLE);
+				s.set(x, wall, z, "smooth_quartz_slab");
 				return;
 			}
-			for (int up = Math.max(0, y - 2); up < y; up++) s.set(x, up, z, "sandstone");
-			if (walk) {
-				s.set(x, y, z, "smooth_red_sandstone");
-				s.set(x, y + 1, z, "");
-				s.clear(x, y + 1, z);
-			} else s.set(x, y, z, aisle ? stairs(row % 2 == 0 ? "sandstone" : "red_sandstone", facing(x, z)) : stairs(s.cloud(x, y, z, 5, 111) > 0.4 ? "sandstone" : s.cloud(x, y, z, 5, 111) < -0.45 ? "quartz" : "smooth_sandstone", facing(x, z)));
-			s.floor(x, z, y + 1);
-			// What the crowd left on its seats.
-			if (!aisle && !walk && ruin(x, z) < 0.3 && s.noise(x, z, 6, 112) > 0.05 && chance(0.2)) s.set(x, y + 1, z, s.pick("red", "red", "white", "yellow", "orange", "light_blue") + "_carpet");
+			int row = (int) Math.floor((d - r - 2) / 1.35), before = (int) Math.floor((far(x - x / d, z - z / d) - r - 2) / 1.35), y = wall + row;
+			double worn = whole(a);
+			if (worn < 0.25) y -= (int) Math.round((0.25 - worn) * 7 * (0.6 + 0.4 * s.noise(x, z, 5, 3)));
+			// Flights of steps between the blocks of seats.
+			boolean aisle = Sketch.beside(x, z, 16, NORTH + Math.TAU / 32) < 1.1;
+			s.set(x, y - 1, z, STONE);
+			for (int b = y - 4; b < y - 1; b++) s.set(x, b, z, "sandstone");
+			if (row != before) s.set(x, y, z, stairs(aisle ? "sandstone" : STONE, facing(x, z)));
+			else if (aisle) s.set(x, y - 1, z, "cut_sandstone");
+			s.floor(x, z, y);
 		});
 	}
 
-	/** The outside: three floors of arches with lit halls behind them. */
-	private void shell() {
-		int roof = tier * 3 - 1;
-		s.ring(r + 10, r + 13.1, (x, z, d) -> {
-			double post = beside(x, z, arches, 0), limit = top(x, z), half = Math.PI * d / arches, center = half - post;
-			boolean out = d > r + 11.7;
-			for (int y = -1; y <= roof; y++) {
-				if (y > limit) break;
-				int floor = Math.min(2, (y + 1) / tier), up = y + 1 - floor * tier;
-				String block;
-				if (up == tier - 1 || y == roof) block = d > r + 12.5 ? "smooth_quartz" : "smooth_sandstone";
-				else if (!out) {
-					// The hall behind the arches.
-					if (d > r + 10.9) {
-						if (center < 0.5 && up == tier - 2) s.set(x, y, z, "lantern[hanging=true]");
-						else if (up == 0 && y >= 0) s.set(x, y, z, "sandstone");
-						continue;
-					}
-					block = up == 0 ? "sandstone" : fade(up / 5.0, "packed_mud", "brown_terracotta", "brown_terracotta", "gray_terracotta");
-				} else {
-					double open = floor == 2 ? up < 2 || up > tier - 3 ? 0 : 1.1 : up == 0 && floor > 0 ? 0 : up == tier - 2 ? 1 : 2.1;
-					if (center < open) {
-						if (up == 1 && floor == 1 && d > r + 12.4) s.set(x, y, z, "sandstone_wall");
-						continue;
-					}
-					boolean pillar = post < 0.62;
-					if (d > r + 12.5 && !pillar) continue;
-					block = pillar && d > r + 12.3 ? up == 0 || up == tier - 2 ? "chiseled_quartz_block" : "quartz_pillar" : marble(x, y, z);
-				}
+	private static String stairs(String block, String facing) {
+		return block + "_stairs[facing=" + facing + "]";
+	}
+
+	/** Arches with the sky behind them, one floor above the other as long as there's a wall to hold them. */
+	private void arcades() {
+		int bays = (int) Math.round(Math.TAU * (arcade + 1.5) / 5.2), foot = wall + rows, floor = 7;
+		s.ring(arcade, arcade + 3.2, (x, z, d) -> {
+			double a = Math.atan2(z, x), whole = whole(a), at = (a - NORTH) / Math.TAU * bays, off = Math.abs(at - Math.floor(at) - 0.5) / bays * Math.TAU * d;
+			double ruin = foot - 2 + whole * (floor * 2 + 3.4) + (whole < 0.95 ? s.noise(x, z, 2.5, 4) * 2.2 * (1 - whole) + 0.5 : 0);
+			// It comes down bay by bay, not evenly.
+			int top = whole > 0.97 ? foot + floor * 2 + 1 : (int) Math.round(ruin);
+			for (int y = wall; y <= top; y++) {
+				int up = y - foot, level = Math.floorDiv(up, floor), h = Math.floorMod(up, floor);
+				boolean pier = off > 1.55, open = !pier && up >= 0 && h < 5 && (h < 4 || off < 1.0) && level < 2;
+				if (open) continue;
+				boolean band = h == floor - 1 || h == floor - 2 && !pier;
+				boolean out = d > arcade + 2.6 || d < arcade + 0.7;
+				if (out && !band && !(off > 2.0 && up >= 0) && y > foot) continue;
+				String block = h == floor - 1 && up > 0 ? MARBLE : pier || band ? STONE : "sandstone";
 				s.set(x, y, z, block);
 			}
-			if (limit > roof && out) s.set(x, roof + 1, z, post < 0.62 || center < 0.5 ? "smooth_quartz" : "smooth_sandstone_slab");
-			s.floor(x, z, (int) Math.min(roof + 1, limit) + 1);
-		});
-		// The hall on top, open to the inside, with a row of thin columns.
-		s.ring(r + 9.4, r + 10.4, (x, z, d) -> {
-			double post = beside(x, z, arches * 2, 0);
-			for (int y = 10; y <= roof - 1; y++) {
-				if (y > top(x, z)) break;
-				if (y == 10) s.set(x, y, z, "smooth_sandstone");
-				else if (y >= roof - 2) s.set(x, y, z, y == roof - 2 ? "smooth_quartz" : "smooth_sandstone_slab");
-				else if (post < 0.55) s.set(x, y, z, "quartz_pillar");
+			if (whole > 0.97) s.set(x, top + 1, z, "smooth_quartz_slab");
+			for (int level = 0; level < 2; level++) if (off <= 1.55 && off >= 0.8 && d > arcade + 0.7 && d < arcade + 2.6 && top >= foot + level * floor + 5) {
+				int y = foot + level * floor + 4;
+				if (s.empty(x, y, z)) {
+					double turn = (at - Math.floor(at) - 0.5) > 0 ? 1 : -1;
+					s.set(x, y, z, "smooth_sandstone_stairs[half=top,facing=" + facing(-Math.sin(a) * turn, Math.cos(a) * turn) + "]");
+				}
 			}
+			s.floor(x, z, top + 1);
 		});
+		sails(foot + floor * 2 + 2, bays);
 	}
 
-	/** Cloth on ropes over the best seats, red and white. */
-	private void cloth() {
-		int sails = (int) Math.round(arches / 1.5);
-		s.ring(r + 1, r + 11, (x, z, d) -> {
-			if (ruin(x, z) > 0.02) return;
-			double a = (angle(x, z) + Math.PI) / Math.TAU * sails;
-			int sail = (int) Math.floor(a);
-			double across = a - sail, t = (r + 11 - d) / 10;
-			if (Math.floorMod(sail * 7, 5) == 0 || t > 0.72 + 0.24 * Math.sin(across * Math.PI)) return;
-			double h = tier * 3 + 1.4 - t * 4.2 - Math.sin(across * Math.PI) * 1.3 - Math.sin(t * Math.PI) * 0.8;
-			String wool = (int) Math.floor(a * 2) % 2 == 0 ? "red_wool" : "white_wool";
-			s.set(x, (int) Math.round(h), z, wool);
+	/** Cloth in red and white, from masts on top of the wall towards the middle. */
+	private void sails(int high, int bays) {
+		double left = NORTH - 0.68, width = 2.06;
+		int strips = Math.max(6, (int) Math.round(width * arcade / 4.6));
+		s.ring(r - 1.5, arcade + 2, (x, z, d) -> {
+			double at = (Math.atan2(z, x) - left) / width * strips;
+			if (at < 0 || at >= strips) return;
+			double in = Math.abs(at - Math.floor(at) - 0.5) * 2, t = (arcade + 2 - d) / (arcade + 3.5 - r);
+			// Every strip ends in a round edge, and all of them hang the same way.
+			if (d < r - 1.5 + in * in * 2.2) return;
+			s.set(x, high + 2 - (int) Math.floor(t * 3.4), z, (int) at % 2 == 0 ? "red_wool" : "white_wool");
 		});
+		for (int i = 0; i <= strips; i++) {
+			double a = left + width * i / strips;
+			int x = (int) Math.round(Math.cos(a) * (arcade + 2.4)), z = (int) Math.round(Math.sin(a) * (arcade + 2.4));
+			s.column(x, high - 1, high + 4, z, "stripped_dark_oak_log");
+			s.set(x, high + 5, z, "gold_block");
+		}
 	}
 
-	/** Where the emperor sits. */
+	/** Where the emperor sat: columns, a roof with a gable, and red cloth down to the sand. */
 	private void box() {
-		double a = fallen + Math.PI;
-		double snap = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
-		int[] at = {(int) Math.round(Math.cos(snap) * (r + 4)), (int) Math.round(Math.sin(snap) * (r + 4))};
-		Place p = new Place(at[0], SEATS + 1, at[1], lookIn(at[0], at[1]));
-		int w = r < 30 ? 3 : 4;
-		p.open(-w, 1, -4, w, 16, 3);
-		p.box(-w, -4, -3, w, 0, 3, (x, y, z) -> y == 0 ? Math.abs(x) == w || z == 3 ? "smooth_quartz" : "red_concrete" : z == 3 || Math.abs(x) == w ? Math.abs(x) % 2 == 0 ? "quartz_pillar" : "smooth_quartz" : "sandstone");
-		for (int x = -w; x <= w; x += w) for (int z : new int[] {-3, 2}) if (x != 0) {
-			p.column(x, 1, 6, z, "quartz_pillar");
-			p.set(x, 7, z, "chiseled_quartz_block");
+		int half = r < 30 ? 5 : 8, z0 = -r - 1, foot = wall + 2, high = r < 30 ? 5 : 7;
+		Mason.Plot p = new Mason.Plot(s, 0, 0, z0 + 2, 0);
+		p.box(-half, 0, 0, half, wall + 1, 9, MARBLE);
+		p.box(-half, foot, 1, half, foot + 15, 11, null);
+		p.box(-half, foot, 8, half, foot + high + 1, 9, STONE);
+		p.box(-half + 1, foot + 1, 8, half - 1, foot + high - 1, 8, RED);
+		for (int u = -half; u <= half; u++) {
+			boolean post = Math.abs(u) == half || (half > 5 ? Math.abs(u) == 5 : false) || Math.abs(u) == 2;
+			for (int h = 1; h <= wall; h++) p.set(u, h, -1, Math.abs(u) <= 1 ? h == 1 ? "gold_block" : RED : MARBLE);
+			p.set(u, wall + 1, -1, "smooth_quartz_stairs[facing=north,half=top]");
+			p.set(u, foot, -1, "smooth_quartz_slab");
+			if (post) for (int v : new int[] {0, 6}) {
+				p.box(u, foot, v, u, foot + high - 1, v, "quartz_pillar");
+				p.set(u, foot + high, v, "chiseled_quartz_block");
+			} else if (Math.abs(u) > 2) p.set(u, foot, 0, "smooth_quartz_slab");
+			for (int v = 1; v < 8; v++) p.floor(u, v, foot);
 		}
-		for (int x = -w; x <= w; x++) {
-			if (Math.abs(x) < w && x != 0) p.set(x, 1, 3, "iron_bars");
-			else p.set(x, 1, 3, "smooth_quartz");
-			p.column(x, 1, 7, -4, Math.abs(x) % 2 == 0 ? "smooth_quartz" : "red_terracotta");
-		}
-		// A roof with a low gable, and gold on it.
-		p.box(-w - 1, 8, -4, w + 1, 8, 3, (x, y, z) -> z == 3 ? x % 2 == 0 ? "chiseled_quartz_block" : "smooth_quartz" : "smooth_quartz");
-		for (int row = 0; row * 2 <= w + 1; row++) for (int x = -w - 1 + row * 2; x <= w + 1 - row * 2; x++) for (int z = -4; z <= 3; z++) p.set(x, 9 + row, z, z == 3 && x == 0 && row == 0 ? "gold_block" : z == 3 ? "smooth_quartz" : "brick_slab");
-		for (int x = -w + 1; x < w; x++) p.set(x, 7, 2, (x & 1) == 0 ? "red_wool" : "yellow_wool");
-		p.set(0, 1, -2, "gold_block");
-		p.set(0, 2, -3, "red_wool");
-		p.set(0, 3, -3, "red_wool");
-		p.set(0, 1, -1, "quartz_stairs[facing=north]");
-		p.set(-1, 1, -2, "quartz_stairs[facing=west]");
-		p.set(1, 1, -2, "quartz_stairs[facing=east]");
-		for (int side : new int[] {-1, 1}) {
-			p.set(side * 2, 1, -2, "gold_block");
-			p.set(side * 2, 2, -2, "lantern");
-			for (int y = -3; y <= -1; y++) p.set(side * 2, y, 4, y == -1 ? "yellow_wool" : "red_wool");
-		}
-		p.set(0, 6, 0, "lantern[hanging=true]");
-		p.set(0, 7, 0, "smooth_quartz");
+		p.box(-half - 1, foot + high + 1, -1, half + 1, foot + high + 1, 8, MARBLE);
+		p.box(-half, foot + high + 1, -1, half, foot + high + 1, -1, STONE);
+		double rise = half * 0.52 + 1, eaves = foot + high + 2;
+		// The gable looks at the sand.
+		Forms.Flat top = (u, v) -> eaves + rise * (1 - Math.abs(u) / (half + 2.0));
+		mason.make(p, Forms.both(Forms.both((u, h, v) -> h - top.at(u, v) + 0.6, Forms.above(eaves - 0.5)), (u, h, v) -> Math.max(-v, v - 8)), -half - 2, eaves, -1, half + 2, eaves + rise, 9, (u, h, v, up, in) -> MARBLE, true);
+		mason.make(p, Forms.both(Forms.sheet(top, 1), (u, h, v) -> Math.max(Math.max(-1.5 - v, v - 8.5), Math.abs(u) - half - 2)), -half - 3, eaves - 1, -2, half + 3, eaves + rise + 1, 9, (u, h, v, up, in) -> v < 0 ? MARBLE : "waxed_cut_copper", true);
+		for (int h = 0; h < 2; h++) p.set(0, (int) eaves + h, 0, "gold_block");
+		// The seat.
+		for (int u = -1; u <= 1; u++) for (int v = 5; v < 8; v++) p.set(u, foot, v, v == 5 ? "smooth_quartz_stairs[facing=north]" : RED);
+		p.set(0, foot + 1, 6, "smooth_quartz_stairs[facing=north]");
+		for (int h = 1; h < 4; h++) p.set(0, foot + h, 7, h == 3 ? "gold_block" : MARBLE);
+		s.light(0, foot + 3, z0 - 1, 13);
+		s.light(-half + 1, foot + 3, z0 - 1, 13);
+		s.light(half - 1, foot + 3, z0 - 1, 13);
 	}
 
-	/** Three low steps, with four stone needles around them. */
-	private void middle() {
-		double size = r < 30 ? 4.6 : 5.6;
-		s.disc(size, (x, z, d) -> {
-			if (d > size - 1) s.set(x, 0, z, "smooth_quartz_slab");
-			else {
-				s.set(x, 0, z, d < 1.2 ? "gold_block" : d < 2.4 ? "red_terracotta" : Math.floorMod((int) Math.floor(angle(x, z) / Math.TAU * 16), 2) == 0 ? "smooth_sandstone" : "smooth_quartz");
+	/** Three dark gates with bars, where the lions came out. */
+	private void gates() {
+		for (int turn : new int[] {1, 2, 3}) {
+			int ox = turn == 1 ? r : turn == 3 ? -r : 0, oz = turn == 2 ? r : 0;
+			// They look towards the middle.
+			Mason.Plot p = new Mason.Plot(s, ox, 0, oz, turn);
+			p.box(-4, 0, 0, 4, wall + 2, 3, STONE);
+			for (int u = -4; u <= 4; u++) {
+				p.set(u, wall + 3, 0, "smooth_sandstone_slab");
+				p.set(u, wall + 1, -1, "smooth_quartz_stairs[facing=north,half=top]");
+				p.set(u, wall + 2, -1, "smooth_quartz_slab");
+			}
+			for (int u = -2; u <= 2; u++) for (int h = 0; h < 5; h++) {
+				boolean open = h < 3 || h == 3 && Math.abs(u) < 2 || h == 4 && u == 0;
+				if (!open) {
+					if (h == 3) p.set(u, h, 0, "smooth_sandstone_stairs[half=top,facing=" + (u < 0 ? "west" : "east") + "]");
+					continue;
+				}
+				p.clear(u, h, 0);
+				p.set(u, h, 1, "iron_bars");
+				p.set(u, h, 2, "black_concrete");
+			}
+			for (int u : new int[] {-3, 3}) for (int h = 0; h < 4; h++) p.set(u, h, -1, h == 0 || h == 3 ? "chiseled_quartz_block" : "quartz_pillar");
+		}
+	}
+
+	/** Two round steps in the middle, with a sun on them, and four bowls of fire. */
+	private void dais() {
+		double wide = 6.2 * m;
+		sculpt.make(Forms.drum(0, -1, 0, 0.5, wide + 1.5, wide + 1.5), -wide - 3, 0, -wide - 3, wide + 3, 0, wide + 3, (x, y, z, up, in) -> STONE);
+		s.disc(wide + 1.5, (x, z, d) -> {
+			double a = Math.atan2(z, x), ray = Math.abs(Math.IEEEremainder(a, Math.TAU / 8)) * 8 / Math.PI;
+			if (d > wide) {
+				s.set(x, 0, z, "smooth_quartz_slab");
 				s.floor(x, z, 1);
+				return;
 			}
+			boolean sun = d < wide * 0.34 || d < wide * 0.86 * (1 - ray) + wide * 0.1;
+			s.set(x, 0, z, d > wide - 1.1 ? MARBLE : sun ? d < wide * 0.2 ? "gold_block" : "red_terracotta" : STONE);
+			s.floor(x, z, 1);
 		});
-		double out = size + 1.6;
+		s.heart = 1;
 		for (int i = 0; i < 4; i++) {
-			double a = Math.PI / 4 + Math.PI / 2 * i + (s.players == 8 ? Math.PI / 8 : 0);
-			int[] p = s.polar(a, out);
-			for (int[] side : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0, 0}}) s.set(p[0] + side[0], 0, p[1] + side[1], side[0] == 0 && side[1] == 0 ? "smooth_quartz" : stairs("smooth_quartz", facing(-side[0], -side[1])));
-			int tall = r < 30 ? 5 : 7;
-			for (int y = 1; y <= tall; y++) s.set(p[0], y, p[1], y == tall ? "smooth_quartz" : y % 3 == 1 ? "chiseled_sandstone" : "cut_sandstone");
-			s.set(p[0], tall + 1, p[1], "gold_block");
-			s.set(p[0], tall + 2, p[1], "lightning_rod[facing=up]");
-			s.take(p[0], p[1], 1.6);
+			double a = Math.PI / 4 + i * Math.PI / 2, d = wide - 1.2;
+			int x = (int) Math.round(Math.cos(a) * d), z = (int) Math.round(Math.sin(a) * d);
+			s.set(x, 1, z, "chiseled_quartz_block");
+			s.set(x, 2, z, "shroomlight");
 		}
-		s.take(0, 0, size + 0.5);
 	}
 
-	/** A drum of marble as thick as three blocks, whole or broken off. */
-	private void pillar(int x, int z, int tall, boolean whole) {
-		int y = s.floor(x, z);
-		for (int a = -1; a <= 1; a++) for (int c = -1; c <= 1; c++) {
-			boolean corner = a != 0 && c != 0;
-			s.set(x + a, y - 1, z + c, "smooth_sandstone");
-			s.set(x + a, y, z + c, corner ? "smooth_quartz_slab" : a == 0 && c == 0 ? "smooth_quartz" : stairs("smooth_quartz", facing(-a, -c)));
-			if (corner) continue;
-			int up = whole ? tall : a == 0 && c == 0 ? tall : Math.max(1, tall - 1 - (a + c + 2) / 2 - s.random.nextInt(2));
-			for (int b = 1; b <= up; b++) s.set(x + a, y + b, z + c, s.cloud(x + a, y + b, z + c, 3, 113) > 0.42 ? "calcite" : "quartz_pillar");
-			if (!whole) s.set(x + a, y + up + 1, z + c, chance(0.6) ? "quartz_slab" : "quartz_stairs[facing=" + s.pick(NAMES) + "]");
-		}
-		if (whole) for (int a = -1; a <= 1; a++) for (int c = -1; c <= 1; c++) s.set(x + a, y + tall + 1, z + c, a == 0 && c == 0 ? "smooth_quartz" : a != 0 && c != 0 ? "smooth_quartz_slab[type=top]" : under("smooth_quartz", facing(-a, -c)));
-	}
-
-	/** What's left of a ring of columns, some still carrying their beams. */
+	/** Two rows of columns between the emperor and the sun. One still carries its beam, and the other came down. */
 	private void columns() {
-		int count = Math.max(6, (int) Math.round(r / 3.6));
-		if (count % s.players == 0 && s.players > 2) count++;
-		double way = r < 30 ? r * 0.8 : r * 0.7;
-		int tall = r < 30 ? 6 : 8;
-		int[][] at = new int[count][];
-		boolean[] whole = new boolean[count];
+		int line = (int) Math.round(r * (r < 30 ? 0.4 : 0.42)), step = r < 30 ? 6 : 7, count = r < 30 ? 2 : r < 55 ? 3 : 4, from = -(int) Math.round(r * 0.18) - (count - 1) * step + 2;
+		int high = r < 30 ? 7 : 10;
+		int[] ruin = {high, 3, 6, high};
 		for (int i = 0; i < count; i++) {
-			int[] p = s.polar(Math.TAU * (i + 0.5) / count, way);
-			if (!s.free(p[0], p[1], 1.6)) continue;
-			at[i] = p;
-			whole[i] = i % 6 < 4;
-			pillar(p[0], p[1], whole[i] ? tall : 2 + s.random.nextInt(3), whole[i]);
-			s.take(p[0], p[1], 2);
+			int z = from + i * step;
+			column(-line, z, high, true);
+			column(line, z, ruin[i], ruin[i] == high);
 		}
-		for (int i = 0; i < count; i++) {
-			int j = (i + 1) % count;
-			if (at[i] == null || at[j] == null || !whole[i] || !whole[j]) continue;
-			double far = Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]);
-			for (double t = 0; t <= 1; t += 0.4 / far) for (double w = -0.5; w <= 0.5; w += 0.5) {
-				double nx = (at[j][1] - at[i][1]) / far, nz = -(at[j][0] - at[i][0]) / far;
-				int x = (int) Math.round(at[i][0] + (at[j][0] - at[i][0]) * t + nx * w), z = (int) Math.round(at[i][1] + (at[j][1] - at[i][1]) * t + nz * w);
-				s.set(x, tall + 2, z, marble(x, tall + 2, z));
-				s.set(x, tall + 3, z, Math.abs(t * far - Math.round(t * far / 2) * 2) < 0.5 ? "smooth_quartz" : "smooth_sandstone_slab");
+		int last = from + (count - 1) * step;
+		beam(-line, from - 2, last + 2, high + 1);
+		beam(line, from - 2, from + 1, high + 1);
+		// The one that's missing lies where it fell, in pieces.
+		int z = from + step;
+		if (s.toStart(line + 9, z) > 3) for (int i = 0; i < 4; i++) {
+			int x = line + 4 + i * 4, off = i == 1 ? 0 : i == 3 ? -1 : 1 - i % 2;
+			for (int a = 0; a < 3; a++) for (int b = -2; b <= 2; b++) for (int y = 0; y < 5; y++) if (Math.abs(b) + Math.abs(y - 2) <= 2 && (y > 0 || b == 0 || true) && s.toStart(x + a, z + off + b) > 2.6 && far(x + a, z + off + b) < r - 0.5) s.set(x + a, y, z + off + b, i == 3 && a == 2 ? MARBLE : "quartz_pillar[axis=x]");
+		}
+		// More cover further out, always two pieces that belong together.
+		for (double[] f : new double[][] {{-0.28, 0.72}, {3.4, 0.74}, {0.42, 0.78}, {2.75, 0.8}}) {
+			int x = (int) Math.round(Math.cos(f[0]) * r * f[1]), w = (int) Math.round(Math.sin(f[0]) * r * f[1]);
+			if (s.toStart(x, w) < 5 || open(x, w) < 5) continue;
+			for (int a = -3; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int y = 0; y < 3; y++) if (Math.abs(b) + Math.abs(y - 1) <= 1 || y == 0) s.set(x + b, y, w + a, "quartz_pillar[axis=z]");
+			for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+				s.set(x + 3 + b, 0, w + 2 + a, MARBLE);
+				s.set(x + 3 + b, 1, w + 2 + a, Math.abs(a) + Math.abs(b) == 2 ? "smooth_quartz_slab" : MARBLE);
 			}
-		}
-		// An inner ring on bigger maps.
-		if (r < 34) return;
-		int inner = Math.max(6, (int) Math.round(r / 6.0));
-		for (int i = 0; i < inner; i++) {
-			int[] p = s.polar(Math.TAU * (i + 0.25) / inner, r * 0.4);
-			if (!s.free(p[0], p[1], 1.4)) continue;
-			pillar(p[0], p[1], 2 + s.random.nextInt(4), i % 3 == 0);
-			s.take(p[0], p[1], 2);
 		}
 	}
 
-	private void rubble() {
-		s.spread(r < 30 ? 90 : 115, 1.9, 9, r - 3, (x, y, z) -> {
-			switch (s.random.nextInt(6)) {
-				case 0, 1 -> {
-					// A column that fell and broke into drums.
-					boolean along = s.random.nextBoolean();
-					for (int i = -3; i <= 3; i++) {
-						if (i == 1) continue;
-						int px = x + (along ? i : 0), pz = z + (along ? 0 : i);
-						int side = i > 1 ? 1 : 0;
-						for (int up = 0; up < 2; up++) for (int w = 0; w < 2; w++) if (!(up == 1 && w == 1) && !(i == 3 && up == 1)) s.set(px + (along ? 0 : w + side), y + up, pz + (along ? w + side : 0), "quartz_pillar[axis=" + (along ? "x" : "z") + "]");
-					}
-					s.set(x + (along ? 1 : -1), y, z + (along ? -1 : 1), "quartz_slab");
-				}
-				case 2 -> goods(x, y, z, 6, "barrel[facing=up]", "barrel[facing=east]", "hay_block", "spruce_planks", "hay_block[axis=x]");
-				case 3 -> {
-					// Shields and spears on a rack.
-					for (int i = -1; i <= 1; i++) {
-						s.set(x + i, y, z, i == 0 ? "stripped_spruce_wood" : "spruce_fence");
-						s.set(x + i, y + 1, z, "spruce_fence");
-						s.set(x + i, y + 2, z, i == 0 ? "lightning_rod[facing=up]" : "spruce_fence");
-					}
-					s.set(x, y + 1, z + 1, "red_wall_banner[facing=south]");
-					s.set(x - 1, y + 1, z + 1, "spruce_trapdoor[facing=south,half=bottom,open=true]");
-					s.set(x + 1, y + 1, z + 1, "spruce_trapdoor[facing=south,half=bottom,open=true]");
-				}
-				case 4 -> boulder(x, y, z, 1.7, 1.2, (a, b, c) -> mix(a, b, c, "cut_sandstone", "smooth_sandstone", "calcite", "sandstone"));
-				default -> {
-					// A chariot without its horses.
-					Place p = new Place(x, y, z, s.random.nextInt(4));
-					for (int a = -1; a <= 1; a++) for (int c = -1; c <= 0; c++) p.set(a, 1, c, "red_terracotta");
-					for (int side : new int[] {-2, 2}) for (int up = 0; up < 2; up++) for (int c = -1; c <= 0; c++) p.set(side, up, c, "dark_oak_trapdoor[facing=" + (side < 0 ? "west" : "east") + ",open=true]");
-					for (int a = -1; a <= 1; a++) p.set(a, 2, 1, a == 0 ? "gold_block" : "red_concrete");
-					p.set(0, 1, 1, "gold_block");
-					p.set(0, 1, 2, "spruce_fence");
-					p.set(0, 1, 3, "spruce_fence");
-					p.set(0, 0, 4, "spruce_fence");
-				}
+	/** Round, with a square foot and a square head. */
+	private void column(int x, int z, int high, boolean whole) {
+		if (s.toStart(x, z) < 4) return;
+		int wide = r < 30 ? 1 : 2;
+		for (int a = -wide - 1; a <= wide + 1; a++) for (int b = -wide - 1; b <= wide + 1; b++) {
+			int d = Math.abs(a) + Math.abs(b), box = Math.max(Math.abs(a), Math.abs(b));
+			if (box <= wide) s.set(x + a, 0, z + b, MARBLE);
+			else if (d < wide * 2 + 2) s.set(x + a, 0, z + b, "smooth_quartz_slab");
+			if (d <= wide) for (int y = 1; y < high - (whole ? 0 : (a + 2 * b + 8) % 3); y++) s.set(x + a, y, z + b, "quartz_pillar");
+			if (whole && box <= wide) {
+				s.set(x + a, high, z + b, d <= wide ? MARBLE : "smooth_quartz_slab[type=top]");
+				if (d > wide) s.set(x + a, high - 1, z + b, null == s.get(x + a, high - 1, z + b) ? "smooth_quartz_slab[type=top]" : MARBLE);
 			}
-		});
-		// Swords in the sand would be nice. Bones and dry grass have to do.
-		s.sprinkle(0.012, 7, r - 1, (x, y, z) -> {
-			String ground = Sketch.name(s.get(x, y - 1, z));
-			if (s.toStart(x, z) > 2) s.set(x, y, z, ground.equals("sand") ? s.pick("dead_bush", "short_dry_grass", "tall_dry_grass", "short_dry_grass", "skeleton_skull[rotation=5]") : "sandstone_slab");
-		});
-	}
-
-	private void cypress(int x, int y, int z, int tall) {
-		s.column(x, y, y + tall - 2, z, "spruce_log");
-		for (int up = 1; up <= tall; up++) {
-			double t = (double) up / tall, w = up == tall ? 0.4 : t > 0.8 ? 0.9 : t < 0.12 ? 0.9 : 1.45;
-			int fy = y + up;
-			s.around(x, z, -1, w, (a, c, d) -> {
-				if (d < 1.2 || !chance(0.3)) s.add(a, fy, c, "dark_oak_leaves[persistent=true]");
-			});
+		}
+		if (whole) for (int a = -wide; a <= wide; a++) for (int b = -wide; b <= wide; b++) if (Math.abs(a) + Math.abs(b) > wide) {
+			s.clear(x + a, high - 1, z + b);
+			s.set(x + a, high, z + b, MARBLE);
 		}
 	}
 
-	/** Ivy, olive trees in the broken half, and cypresses outside. */
-	private void green() {
-		s.ring(r + 3, r + 13, (x, z, d) -> {
-			int y = s.floor(x, z);
-			String ground = s.get(x, y - 1, z);
-			if (!"grass_block".equals(ground) || !s.empty(x, y, z)) return;
-			if (chance(0.012) && y < 12) tree(x, y, z, "oak", between(4, 6), between(2.4, 3.2), 0.6, 3, 0, "oak", "azalea", "oak");
-			else if (chance(0.05)) shrub(x, y, z, between(1, 1.6), "oak", "azalea", "flowering_azalea");
-			else if (chance(0.5)) s.set(x, y, z, s.pick("short_grass", "short_grass", "fern", "poppy", "oxeye_daisy"));
-		});
-		// Cypresses, as thin as candles, in the gap and outside.
-		int rows = (int) (r * 0.7);
-		for (int i = 0; i < rows * 6; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(r + 6, r + 13));
-			int y = s.floor(p[0], p[1]);
-			if (ruin(p[0], p[1]) < 0.75 || y > 9 || !s.free(p[0], p[1], 1.4) || !"grass_block".equals(s.get(p[0], y - 1, p[1]))) continue;
-			cypress(p[0], y, p[1], (int) between(9, 15));
-			s.take(p[0], p[1], 1.6);
+	private void beam(int x, int z0, int z1, int y) {
+		int wide = r < 30 ? 1 : 2;
+		for (int z = z0; z <= z1; z++) for (int a = -wide; a <= wide; a++) {
+			if (Math.abs(a) == wide && wide > 1) {
+				s.set(x + a, y, z, STONE);
+				s.set(x + a, y + 1, z, MARBLE);
+			} else {
+				s.set(x + a, y, z, STONE);
+				s.set(x + a, y + 1, z, MARBLE);
+			}
 		}
-		// Ivy climbs up the columns.
-		s.disc(r - 1, (x, z, d) -> {
-			if (s.noise(x, z, 6, 115) < 0.1) return;
-			for (int y = 10; y > 0; y--) {
-				if (!s.empty(x, y, z) || !chance(0.16)) continue;
-				for (int i = 0; i < 4; i++) {
-					String on = s.get(x + SIDES[i][0], y, z + SIDES[i][1]);
-					if (on == null || !on.contains("quartz") && !on.contains("calcite") && !on.contains("sandstone") || !Sketch.full(on)) continue;
-					int far = 1 + s.random.nextInt(4);
-					for (int down = 0; down < far && s.empty(x, y - down, z) && y - down > 0; down++) s.set(x, y - down, z, "vine[" + NAMES[i] + "=true]");
-					break;
-				}
-			}
-		});
-		s.ring(r - 1, r + 13.6, (x, z, d) -> {
-			double gone = ruin(x, z);
-			for (int y = tier * 3; y >= Math.min(1, s.floor(x, z)); y--) {
-				if (!s.empty(x, y, z) || !chance((0.03 + 0.14 * gone) * (0.4 + Math.max(0, s.noise(x, z, 5, 114)) * 3))) continue;
-				for (int i = 0; i < 4; i++) {
-					if (!s.solid(x + SIDES[i][0], y, z + SIDES[i][1])) continue;
-					int far = 2 + s.random.nextInt(5);
-					for (int down = 0; down < far && s.empty(x, y - down, z); down++) s.set(x, y - down, z, "vine[" + NAMES[i] + "=true]");
-					break;
-				}
-			}
-		});
+		for (int z = z0; z <= z1; z++) for (int sgn : new int[] {-1, 1}) s.set(x + sgn * (wide + 1), y + 1, z, "smooth_quartz_slab[type=top]");
+	}
+
+	/** Ivy on what came down, and trees that look over it. */
+	private void outside() {
+		for (double[] t : new double[][] {{1.25, 12}, {1.42, 15}, {1.85, 13}, {2.05, 11}}) trees.cypress(Math.cos(t[0]) * (arcade + 1.5), wall + 2, Math.sin(t[0]) * (arcade + 1.5), t[1], 1.6);
 	}
 }
