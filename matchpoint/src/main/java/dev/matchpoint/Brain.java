@@ -86,6 +86,8 @@ final class Brain {
 	private Vec3 here;
 	/** How often it got stuck and how often it looked for a way, for the tests. */
 	int stucks, finds;
+	/** Where that was lately, and where it wanted to go. */
+	final java.util.ArrayDeque<BlockPos[]> snags = new java.util.ArrayDeque<>();
 	private Vec3 dodge = Vec3.ZERO;
 
 	// Fighting
@@ -1419,6 +1421,8 @@ final class Brain {
 		if (wants && me.position().distanceToSqr(wasAt) < 0.35) {
 			stuck++;
 			stucks++;
+			snags.add(new BlockPos[] {me.blockPosition(), wayTo == null ? me.blockPosition() : BlockPos.containing(wayTo)});
+			if (snags.size() > 40) snags.remove();
 			way = List.of();
 			wayTo = null;
 			double turn = random.nextDouble() * Math.PI * 2;

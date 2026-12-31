@@ -208,6 +208,7 @@ public class BotTest implements FabricClientGameTest {
 		server.runOnServer(x -> {
 			boolean over = Matchpoint.game().phase() != Phase.FIGHT;
 			Matchpoint.LOGGER.info("TRAVELED {} {} after {} ticks, first hurt in part {}: {}", map, over ? "to the end" : "and it GOES ON", x.getTickCount() - from, first, Peek.bots());
+			Matchpoint.LOGGER.info("SNAGS {}: {}", map, Peek.snags());
 			check(Peek.botTrouble().isEmpty(), "Nothing went wrong in their heads on " + map + ": " + Peek.botTrouble());
 			check(first > 0, "They find each other on " + map);
 		});
