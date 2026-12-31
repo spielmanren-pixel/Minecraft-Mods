@@ -303,10 +303,10 @@ final class Hub {
 			open(p);
 		});
 		int at = 46;
-		if (menus.mayChange(p)) page.put(at++, Chest.picture("comparator", Chest.text("Every setting", ChatFormatting.AQUA), List.of()), () -> menus.every.open(p));
+		if (menus.mayChange(p)) page.put(at++, Chest.picture("comparator", Chest.text("Every setting", ChatFormatting.AQUA), List.of()), () -> menus.every.settings(p));
 		page.put(at++, Chest.picture("golden_helmet", Chest.text("Stats and leaderboards", ChatFormatting.GOLD), List.of()), () -> game.menus.stats.open(p, "you", p.getStringUUID()));
 		page.put(at++, Chest.picture("player_head", Chest.text("My options", ChatFormatting.AQUA), List.of()), () -> menus.click(p, "me"));
-		if (menus.powers(p)) page.put(at++, Chest.picture("command_block", Chest.text("Owner powers", ChatFormatting.GOLD), List.of()), () -> menus.click(p, "powers"));
+		if (menus.powers(p)) page.put(at++, Chest.picture("command_block", Chest.text("Owner", ChatFormatting.GOLD), List.of()), () -> menus.every.owner(p));
 		if (menus.previews(p)) page.put(at++, Chest.picture("spectral_arrow", Chest.text("Back to my own", ChatFormatting.GOLD), Chest.hint("This is what your friends see")), () -> menus.click(p, "back"));
 		at = go(p, page) ? 52 : 53;
 		boolean stop = menus.mayStop(p);

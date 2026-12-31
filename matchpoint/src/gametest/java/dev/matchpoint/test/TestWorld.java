@@ -164,7 +164,7 @@ public final class TestWorld {
 		context.getInput().pressMouse(button);
 	}
 
-	/** Goes to a page of the panel. The ones with settings are behind the last one on the left. */
+	/** Goes to a page of the panel. The ones with settings are behind Settings. */
 	/** Opens a page of the panel, with everything on it. */
 	static void page(ClientGameTestContext context, String name) {
 		open(context, name, true);
@@ -172,7 +172,7 @@ public final class TestWorld {
 
 	/** The same, as it is before someone clicks More. */
 	static void open(ClientGameTestContext context, String name, boolean everything) {
-		if (!List.of("Home", "This game", "Stats", "Settings").contains(name)) {
+		if (!List.of("Home", "This game", "Stats", "Settings", "Owner").contains(name)) {
 			click(context, "Settings");
 			context.waitTicks(3);
 		}

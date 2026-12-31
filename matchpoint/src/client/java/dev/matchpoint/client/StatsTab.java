@@ -68,14 +68,6 @@ final class StatsTab {
 		return null;
 	}
 
-	/** How it reads at the top of the page. */
-	static String title() {
-		if (tab.equals(HERE)) return "Leaderboard";
-		if (tab.equals(WORLD)) return "Worldwide leaderboard";
-		Stats.Line l = info == null || who.isEmpty() ? null : line(who);
-		return l == null ? "Your stats" : l.name;
-	}
-
 	// The page
 
 	static void fill(Consumer<LayoutElement> wide, Consumer<Piece> add, int full, int columns, int column, MatchpointScreen screen) {

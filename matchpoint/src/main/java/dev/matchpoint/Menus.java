@@ -1444,13 +1444,14 @@ public class Menus {
 		}
 		List<ActionButton> actions = new ArrayList<>();
 		for (int i = 0; i < pages.size(); i++) {
+			// What's only the owner's is a page of its own, and not one of these.
+			if (i != p && i >= Options.SHARED.size() || i != p && p >= Options.SHARED.size()) continue;
 			Page other = pages.get(i);
 			Component name = Component.literal((i == p ? "\u25B6 " : "") + other.title()).withStyle(i == p ? ChatFormatting.YELLOW : i >= Options.SHARED.size() ? ChatFormatting.GOLD : ChatFormatting.WHITE);
 			actions.add(action(name, null, BUTTON, save + "tab:" + i));
 		}
-		// The owner without the mod gets the panel's Players and Everyone powers here.
 		if (previewing.contains(player.getUUID())) actions.add(action(Component.literal("Back to my own").withStyle(ChatFormatting.GOLD), null, BUTTON, save + "back"));
-		if (game.mayControl(player) && !previewing.contains(player.getUUID()) && p < Options.SHARED.size()) actions.add(action(Component.literal("Owner powers...").withStyle(ChatFormatting.GOLD), null, BUTTON, save + "powers"));
+		if (game.mayControl(player) && !previewing.contains(player.getUUID()) && p < Options.SHARED.size()) actions.add(action(Component.literal("Owner...").withStyle(ChatFormatting.GOLD), null, BUTTON, save + "tab:" + Options.SHARED.size()));
 		actions.add(action(Component.literal("All games").withStyle(ChatFormatting.GREEN), null, BUTTON, save + "main"));
 		actions.add(action(Component.literal("You...").withStyle(ChatFormatting.AQUA), null, BUTTON, save + "me"));
 		actions.addAll(extras);

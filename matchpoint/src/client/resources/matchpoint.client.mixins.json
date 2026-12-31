@@ -4,13 +4,17 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"BossAccess",
+		"DrawMixin",
+		"FadeMixin",
 		"GhostMixin",
 		"HudAccess",
+		"LightMixin",
 		"MadeMixin",
 		"ProbeNetMixin",
 		"ProbeSectionMixin",
 		"ProbeSectionAccess",
 		"ProbeLevelAccess",
+		"SightMixin",
 		"SkinMixin",
 		"TabAccess"
 	],

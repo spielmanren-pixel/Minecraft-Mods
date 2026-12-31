@@ -17,6 +17,8 @@ jobs:
             far: 12
           - probe: "game:CASTLE:LAST_STANDING:LARGE"
             far: 12
+          - probe: "lobby game:JUNGLE"
+            far: 20
     defaults:
       run:
         working-directory: matchpoint
@@ -71,7 +73,7 @@ jobs:
         run: |
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
-          P="$J:$C"
+          J=$(realpath $J); C=$(realpath $C); P="$J:$C"
           show() { javap -p -c -constants -cp "$P" "$1" 2>/dev/null | awk -v w="$2" '/^  [a-z].*\(/{m=$0} m ~ w' | grep -E "Method|Field|ldc|if|goto|push|cmp|^  [a-z]" | sed 's/^ *[0-9]*: //; s/net\/minecraft\///g; s/java\/util\///g; s/com\/mojang\/blaze3d\///g' | cut -c1-190 | head -${3:-300}; }
           for c in 'net.minecraft.client.renderer.SectionOcclusionGraph' 'net.minecraft.server.network.PlayerChunkSender'; do echo "CALLS $c"; show "$c" . 420; done
           echo "CALLS RenderSection"; show 'net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection' 'getVisibility|compile|upload|reset|setSectionMesh|cancel'
@@ -82,4 +84,8 @@ jobs:
           echo "CALLS ClientChunkCache"; show net.minecraft.client.multiplayer.ClientChunkCache 'updateViewCenter|replaceBiomes|replaceWithPacketData|onLightUpdate' 120
           echo "CALLS Options"; show net.minecraft.client.Options 'hunk.*ade|ade.*hunk' 60
           echo "CALLS Util"; show net.minecraft.util.Util 'makeExecutor|maxAllowed|getMaxThreads|backgroundExecutor' 120
+          echo "CALLS ChunkMap"; show net.minecraft.server.level.ChunkMap 'ChunkMap\\(' 160
+          echo "CALLS ThreadedLevelLightEngine"; show net.minecraft.server.level.ThreadedLevelLightEngine 'waitForPending|tryScheduleUpdate|runUpdate|addTask|ThreadedLevelLightEngine\\(|getLightEngine' 160
+          mkdir -p /tmp/co && cd /tmp/co && unzip -q -o $C 'net/minecraft/server/level/*' 'net/minecraft/util/thread/*'; grep -rl "ConsecutiveExecutor" . | head -20
+          echo "CALLS ConsecutiveExecutor"; show net.minecraft.util.thread.ConsecutiveExecutor . 80
           echo "CALLS LevelLoadTracker"; for f in $(cd /tmp/cl; ls net/minecraft/client/multiplayer/ | grep -i "LoadTracker\|LoadingScreen\|LevelLoad"); do echo $f; done

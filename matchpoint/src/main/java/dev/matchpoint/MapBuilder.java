@@ -31,6 +31,9 @@ final class MapBuilder {
 	/** How far the things to look at reach behind the edge. The arenas of the party games are small, so there it's further. */
 	private static final int SCENERY = 14, ARENA_SCENERY = 26;
 
+	/** Whatever happens, nobody waits longer than this for light. */
+	private static final int LONGEST_DARK = 60;
+
 	private final ServerLevel level;
 	private final ArenaMap map;
 	final RandomSource random = RandomSource.create();
@@ -163,8 +166,24 @@ final class MapBuilder {
 		return ((x - 32) * (x - 32) + (z - 32) * (z - 32)) * 4096 + x * 64 + z;
 	}
 
+	/** The light on the new map, until it's all worked out. */
+	private CompletableFuture<?> light;
+	private int dark;
+
+	/** Nobody goes there before its light is done, or the shadows would come later than the map. */
+	private boolean lit() {
+		if (light == null) {
+			int reach = (radius + ARENA_SCENERY >> 4) + 1;
+			List<CompletableFuture<?>> all = new ArrayList<>();
+			for (int x = -reach; x <= reach; x++) for (int z = -reach; z <= reach; z++) all.add(level.getChunkSource().getLightEngine().waitForPendingTasks((center.getX() >> 4) + x, (center.getZ() >> 4) + z));
+			light = CompletableFuture.allOf(all.toArray(CompletableFuture[]::new));
+		}
+		return light.isDone() || ++dark > LONGEST_DARK;
+	}
+
 	/** Places as much as fits in one tick. Returns true once the map is finished. */
 	boolean tick() {
+		if (light != null) return lit();
 		if (where == null) {
 			if (!drawing.isDone()) return false;
 			drawn = drawing.join();
@@ -188,7 +207,7 @@ final class MapBuilder {
 			BlockPos at = center.offset(Sketch.x(key), Sketch.y(key), Sketch.z(key));
 			WorldJournal.restoreContainer(level, at, tag);
 		});
-		return true;
+		return lit();
 	}
 
 	/** Everywhere this put something, once it's done. */

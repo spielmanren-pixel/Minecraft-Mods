@@ -35,7 +35,7 @@ final class Lobby {
 	/** How far the island and the two places for maps are from each other, and how much room each of those takes. */
 	private static final int AWAY = 256, ROOM = 110;
 	/** How many pieces of the world around the middle of each are kept ready. */
-	private static final int READY = 6;
+	private static final int READY = 7;
 	/** This far below the island nobody finds their way back alone. */
 	private static final int DEEP = 16;
 	private static final int BLOCKS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;

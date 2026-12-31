@@ -103,10 +103,40 @@ public final class Probe {
 		}
 		ticks++;
 		long now = System.nanoTime();
+		Vec3 here = mc.getCameraEntity().getEyePosition();
+		if (was != null && here.distanceTo(was) > 60) {
+			arrived = now;
+			ProbeServer.say(String.format(Locale.ROOT, "JUMP to %.0f %.0f %.0f", here.x, here.y, here.z));
+		}
+		was = here;
+		if (arrived != 0 && done(mc)) {
+			ProbeServer.say(String.format(Locale.ROOT, "DRAWN %d ms after the jump, %d in sight", (now - arrived) / 1_000_000, mc.levelRenderer.visibleSections().size()));
+			arrived = 0;
+		}
 		if (now - said < 240_000_000L) return;
 		long passed = now - said;
 		said = now;
 		say(mc, passed);
+	}
+
+	private static Vec3 was;
+	private static long arrived;
+
+	/** Everything within five pieces of the world is there and drawn. */
+	private static boolean done(Minecraft mc) {
+		var world = mc.levelRenderer;
+		if (world.viewArea() == null || !world.hasRenderedAllSections()) return false;
+		Vec3 eye = mc.getCameraEntity().getEyePosition();
+		for (long at : world.sectionOcclusionGraph().expectedChunks())
+			if (Math.abs((net.minecraft.world.level.ChunkPos.getX(at) << 4) + 8 - eye.x) < 80 && Math.abs((net.minecraft.world.level.ChunkPos.getZ(at) << 4) + 8 - eye.z) < 80) return false;
+		boolean something = false;
+		for (var piece : world.visibleSections()) {
+			BlockPos at = piece.getRenderOrigin();
+			if (Math.abs(at.getX() + 8 - eye.x) > 80 || Math.abs(at.getZ() + 8 - eye.z) > 80) continue;
+			if (piece.getSectionMesh() == net.minecraft.client.renderer.chunk.CompiledSectionMesh.UNCOMPILED) return false;
+			something |= piece.getSectionMesh().hasRenderableLayers();
+		}
+		return something;
 	}
 
 	private static void say(Minecraft mc, long passed) {

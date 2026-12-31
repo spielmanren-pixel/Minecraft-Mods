@@ -43,6 +43,21 @@ final class SettingsPage {
 		open(p);
 	}
 
+	/** The settings of a game, on the tab they had open last. */
+	void settings(ServerPlayer p) {
+		if (own(tab(p))) open(p, 0);
+		else open(p);
+	}
+
+	/** The page that's only the owner's. */
+	void owner(ServerPlayer p) {
+		open(p, Options.SHARED.size());
+	}
+
+	private static boolean own(int tab) {
+		return tab >= Options.SHARED.size();
+	}
+
 	/** The tab they had open last. */
 	void open(ServerPlayer p) {
 		if (!menus.mayChange(p)) {
@@ -51,7 +66,7 @@ final class SettingsPage {
 		}
 		int tab = tab(p);
 		menus.hub.from(p, () -> open(p, tab));
-		Chest.open(p, "Settings: " + menus.pages(p).get(tab).title(), page -> draw(p, page));
+		Chest.open(p, (own(tab) ? "" : "Settings: ") + menus.pages(p).get(tab).title(), page -> draw(p, page));
 	}
 
 	private int tab(ServerPlayer p) {
@@ -84,11 +99,12 @@ final class SettingsPage {
 		Settings s = menus.settingsOf(p);
 		List<Options.Page> pages = menus.pages(p);
 		int tab = tab(p);
-		for (int i = 0; i < pages.size(); i++) {
+		// What's only the owner's is a page of its own, and not one of these.
+		for (int i = own(tab) ? tab : 0; i < (own(tab) ? tab + 1 : Options.SHARED.size()); i++) {
 			int at = i;
 			Options.Page one = pages.get(i);
-			ItemStack picture = Chest.picture(one.icon(), Chest.text(one.title(), i == tab ? ChatFormatting.GREEN : i >= Options.SHARED.size() ? ChatFormatting.GOLD : ChatFormatting.AQUA), List.of());
-			page.put(i, i == tab ? Chest.shining(picture) : picture, () -> open(p, at));
+			ItemStack picture = Chest.picture(one.icon(), Chest.text(one.title(), i == tab ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
+			page.put(own(tab) ? 0 : i, i == tab ? Chest.shining(picture) : picture, () -> open(p, at));
 		}
 		page.put(8, Chest.picture("spyglass", Chest.text("Find...", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
 		boolean everything = menus.everything.contains(id);
