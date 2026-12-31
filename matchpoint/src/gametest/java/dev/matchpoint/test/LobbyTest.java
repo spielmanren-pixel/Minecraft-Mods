@@ -306,6 +306,12 @@ public class LobbyTest implements FabricClientGameTest {
 		put(context, server, () -> Peek.dock("BOW", false), 6);
 		server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(0)));
 		context.waitTicks(4);
+		server.runOnServer(s -> {
+			for (BlockPos t : Peek.targets()) {
+				var hit = s.overworld().clip(new net.minecraft.world.level.ClipContext(host(s).getEyePosition(), Vec3.atCenterOf(t), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, host(s)));
+				check(hit.getBlockPos().equals(t), "Nothing hides the target at " + t + ": " + hit.getBlockPos());
+			}
+		});
 		for (int i = 0; i < 5; i++) {
 			int target = i;
 			server.runOnServer(s -> {

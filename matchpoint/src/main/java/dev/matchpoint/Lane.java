@@ -31,5 +31,5 @@ enum Lane {
 	}
 
 	/** Where the targets for the bow hang. */
-	static final int[][] TARGETS = {{END + 11, 1, -15}, {END + 16, 4, -11}, {END + 21, 2, -17}, {END + 25, 6, -13}, {END + 19, 7, -18}};
+	static final int[][] TARGETS = {{END + 11, 1, -15}, {END + 16, 4, -11}, {END + 21, 2, -17}, {END + 25, 6, -13}, {END + 19, 7, -21}};
 }
