@@ -511,6 +511,7 @@ public class LobbyTest implements FabricClientGameTest {
 		over(context, server);
 		context.takeScreenshot("lobby-back");
 		server.runOnServer(s -> check(Peek.whole(), "Nothing of the lobby is missing when they come back"));
+		server.runOnServer(s -> check(Peek.lobbyIsOne(), "All of it counts as the lobby"));
 		kicks(context, server);
 		play(context, server, s1, "the same map again");
 		over(context, server);
@@ -632,6 +633,21 @@ public class LobbyTest implements FabricClientGameTest {
 		waitFor(server, Phase.FIGHT, 1200);
 		server.runOnServer(s -> check(beds.closerThan(Peek.middle(), 60), "Bed Wars too: " + beds + " and " + Peek.middle()));
 		over(context, server);
+		// The biggest map there can be keeps its edge when the last one is cleared away.
+		choose(server, plain.andThen(c -> {
+			c.map = ArenaMap.CASTLE;
+			c.mapSize = Settings.MapSize.CUSTOM;
+			c.mapRadius = 100;
+		}), ArenaMap.CASTLE);
+		BlockPos big = server.computeOnServer(s -> Peek.earlyAt());
+		int edge = server.computeOnServer(s -> Peek.edge(big, 110));
+		check(edge > 1000, "It's a big one: " + edge);
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
+		waitFor(server, Phase.FIGHT, 1200);
+		until(server, s -> !Peek.tidying(), 1200);
+		server.runOnServer(s -> check(Peek.middle().closerThan(big, 60) && Peek.edge(big, 110) > edge * 0.98, "All of its edge is still there: " + Peek.edge(big, 110) + " of " + edge));
+		over(context, server);
+		server.runOnServer(s -> Peek.choose(c -> c.mapSize = new Settings().mapSize));
 		// Someone joins in the very last moment, so there's one more to make room for.
 		choose(server, plain, ArenaMap.JUNGLE);
 		server.runOnServer(s -> {

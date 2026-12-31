@@ -164,12 +164,22 @@ final class Lobby {
 	}
 
 	boolean isIsland(BlockPos at) {
-		return near(at, beside(), RADIUS + AROUND);
+		return near(at, beside(), reach);
 	}
 
-	void built(BlockPos middle, List<Vec3> spots) {
+	/** How far everything that stands on the island goes from its middle. The tip of a tree can be further out than the rest. */
+	private int reach = RADIUS + AROUND;
+
+	void built(BlockPos middle, List<Vec3> spots, long[] where, BlockState[] what) {
 		this.middle = middle;
 		this.spots = spots;
+		reach = RADIUS + AROUND;
+		for (int i = 0; i < where.length; i++) {
+			if (what[i].isAir()) continue;
+			BlockPos at = BlockPos.of(where[i]);
+			reach = Math.max(reach, Math.max(Math.abs(at.getX() - middle.getX()), Math.abs(at.getZ() - middle.getZ())));
+		}
+		mend.knows(where, what, this::fixed);
 	}
 
 	Vec3 spot(int i) {

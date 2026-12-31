@@ -34,6 +34,11 @@ final class Mend {
 		return where.length > 0 && IntStream.range(0, where.length).noneMatch(i -> level.getBlockState(BlockPos.of(where[i])).isAir());
 	}
 
+	/** Whether all of it is where this says, for the tests. */
+	boolean within(Predicate<BlockPos> place) {
+		return Arrays.stream(where).allMatch(at -> place.test(BlockPos.of(at)));
+	}
+
 	void tick(ServerLevel level) {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int i = 0; i < EACH && at < where.length; i++, at++) {
@@ -42,7 +47,6 @@ final class Mend {
 			if (!level.isLoaded(pos.set(where[at])) || !level.getBlockState(pos).isAir()) continue;
 			level.setBlock(pos.immutable(), wants, FLAGS);
 			mended++;
-			if (mended < 40 || mended % 40 == 0) Matchpoint.LOGGER.info("MENDED {} {} {} tick {} phase {}", mended, wants, pos.toShortString(), level.getServer().getTickCount(), Matchpoint.game().phase());
 		}
 		if (at >= where.length) at = 0;
 	}
