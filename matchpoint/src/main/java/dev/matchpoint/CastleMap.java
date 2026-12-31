@@ -48,12 +48,14 @@ final class CastleMap extends Site {
 
 	private double hill(double x, double z) {
 		double d = far(x, z), a = Math.atan2(z, x), out = outside(x, z);
-		double foot = tower + 1.6 + s.noise(x, z, 6, 12) * 1.1, high = rock * (1 - Sketch.smooth(out, foot, foot + 1.5));
+		double high = out < 1.2 ? rock : 0;
 		double edge = r + 1.6 + s.noise(x, z, 10, 13) * 2, north = Math.pow(Math.max(0, Math.cos(a + Math.PI / 2 + 0.5)), 2);
 		// Cliffs to the north, and open country everywhere else.
 		double cliff = Sketch.smooth(north, 0.12, 0.3), rim = cliff * ((3 + 2 * s.noise(x, z, 15, 14) + north * 4) * Sketch.smooth(d, edge, edge + 1.8) + (2 + north * 7) * Sketch.smooth(d, edge + 5.5, edge + 7.5));
-		double soft = out > foot + 2.5 && river(x, z) > 3 && Math.abs(x) > 5 && Math.abs(z) > 5 ? swell(x, z, 17, 0.6) : 0;
-		return Math.round(Math.max(Math.max(high, rim), soft) * 2) / 2.0;
+		double water = Sketch.smooth(river(x, z), 2.5, 7), soft = out > tower + 6 && water >= 1 && Math.abs(x) > 5 && Math.abs(z) > 5 ? swell(x, z, 17, 0.6) : 0;
+		// Everywhere else the country rolls away in green hills.
+		double far = (1 - cliff) * water * (6 + 2 * s.noise(x, z, 9, 15)) * Sketch.smooth(d, r + 2.5, r + 13);
+		return Math.round(Math.max(Math.max(high, rim), Math.max(soft, far)) * 2) / 2.0;
 	}
 
 	@Override
@@ -86,7 +88,7 @@ final class CastleMap extends Site {
 				if (!STONE.equals(s.get(x, y, z))) continue;
 				double wet = s.cloud(x, y, z, 5, 70) - y * 0.09;
 				if (wet > 0.12) s.set(x, y, z, "mossy_stone_bricks");
-				else if (y < 2 && s.cloud(x, y, z, 3.5, 71) > 0.5) s.set(x, y, z, "cobblestone");
+				else if (y < 2 && s.cloud(x, y, z, 3.5, 71) > 0.5) s.set(x, y, z, "cracked_stone_bricks");
 			}
 		});
 	}
@@ -113,8 +115,17 @@ final class CastleMap extends Site {
 			int from = -half, to = half;
 			for (int u = from; u <= to; u++) {
 				for (int h = rock - 1; h < top; h++) for (int v = -1; v <= 1; v++) p.set(u, h, v, h < rock + 2 || h == top - 1 ? STONE : v == 0 ? STONE : WHITE);
-				p.add(u, rock, -2, "stone_brick_stairs[facing=north]");
-				p.add(u, rock - 1, -2, STONE);
+				// It stands on the ground with a wide foot, held up by a buttress between every two fields.
+				boolean pier = Math.floorMod(u, 6) == 0;
+				for (int h = -4; h < rock; h++) for (int v = -2; v <= 1; v++) p.set(u, h, v, STONE);
+				p.set(u, rock, -2, "stone_brick_stairs[facing=north]");
+				for (int h = -4; h < (pier ? rock + 1 : 1); h++) p.set(u, h, -3, h < 1 && !pier ? "cobbled_deepslate" : STONE);
+				p.set(u, pier ? rock + 1 : 1, -3, pier ? "stone_brick_stairs[facing=north]" : "cobbled_deepslate_stairs[facing=north]");
+				if (pier) {
+					for (int h = -4; h < 1; h++) p.set(u, h, -4, STONE);
+					p.set(u, 1, -4, "stone_brick_stairs[facing=north]");
+				}
+				p.floor(u, -3, pier ? rock + 2 : 2);
 				p.set(u, top - 2, -1, BAND);
 				// The walk sticks out on a row of corbels.
 				p.set(u, top - 1, -2, "stone_brick_stairs[facing=north,half=top]");
@@ -305,8 +316,22 @@ final class CastleMap extends Site {
 			p.set(u, top, thick, u % 2 == 0 ? STONE : "stone_brick_slab");
 			p.set(u, top - 2, 0, u == 0 ? "black_concrete" : WHITE);
 		}
-		p.set(0, rock + 8, -1, "red_wall_banner[facing=south]");
+		// Teeth of the portcullis, and long red cloths on both towers.
+		for (int u = -half; u <= half; u += 2) p.set(u, rock + 3, 1, "iron_bars");
+		if (r >= 30) for (int sgn : new int[] {-1, 1}) cloth(p, (int) Math.round(sgn * (half + w + 0.4)), 1, rock + walls + 1, 8);
 		s.light(0, rock + 3, front, 12);
+	}
+
+	/** A long cloth with a gold sign on it, in front of whatever wall is behind. It ends in a point. */
+	private void cloth(Mason.Plot p, int u, int half, int top, int len) {
+		int v = -8;
+		while (v < 8 && p.get(u, top - 2, v) == null) v++;
+		for (int i = 0; i < len; i++) for (int q = -half; q <= half; q++) {
+			if (i == len - 1 && q != 0 && half > 0) continue;
+			boolean sign = half == 0 ? i == 0 || i == len - 1 : i == 0 || Math.abs(q) + Math.abs(i - 3) == 1;
+			p.set(u + q, top - i, v - 1, sign ? "yellow_wool" : "red_wool");
+			for (int b = v; b < v + 2; b++) if (p.get(u + q, top - i, b) == null) p.set(u + q, top - i, b, "red_wool");
+		}
 	}
 
 	/** Three arches over the river, up to the gate. */
@@ -314,7 +339,7 @@ final class CastleMap extends Site {
 		int from = front + 3, to = (int) Math.ceil(q + 3.6 * m + 3);
 		for (int z = from; z <= to; z++) {
 			double t = (double) (z - from) / (to - from), high = rock * (1 - Sketch.smooth(t, 0.1, 1));
-			int y = (int) Math.round(high);
+			int twice = (int) Math.round(high * 2), y = twice / 2;
 			boolean over = river(0, z) < 0.6;
 			double span = (z - from) % 5 - 2;
 			for (int x = -3; x <= 3; x++) {
@@ -327,7 +352,11 @@ final class CastleMap extends Site {
 				if (wall && (y > 0 || over)) {
 					s.set(x, y, z, Math.abs(span) == 2 ? STONE : "stone_brick_wall");
 					if (Math.abs(span) == 2) s.set(x, y + 1, z, "stone_brick_slab");
-				} else s.floor(x, z, y);
+				} else {
+					// Half a block at a time.
+					if (twice % 2 == 1) s.set(x, y, z, "andesite_slab");
+					s.floor(x, z, y + twice % 2);
+				}
 			}
 		}
 	}
@@ -351,8 +380,6 @@ final class CastleMap extends Site {
 			else p.set(u, h, v, STONE);
 			if (Math.abs(u) == half && h == rock + 4) p.set(u, h, v, "stone_brick_stairs[facing=" + (u < 0 ? "west" : "east") + ",half=top]");
 		}
-		p.set(-half - 1, rock + 3, -3, "red_wall_banner[facing=south]");
-		p.set(half + 1, rock + 3, -3, "red_wall_banner[facing=south]");
 		int flat = (int) Math.ceil(tower + 1);
 		for (int i = 0; i < flat + rock * 2 + 1; i++) for (int u = -half - 1; u <= half + 1; u++) {
 			int v = -3 - i, down = Math.max(0, i - flat);

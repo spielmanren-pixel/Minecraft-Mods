@@ -165,7 +165,7 @@ final class RoofMap extends Site {
 			int c = 99;
 			for (Block b : blocks) c = Math.min(c, Math.max(Math.max(b.x0 - x, x - b.x1), Math.max(b.z0 - z, z - b.z1)));
 			close[x + o][z + o] = c;
-			s.set(x, STREET, z, c <= 1 ? "smooth_stone" : c == 2 ? "gray_concrete" : Math.floorMod(x + z, 5) < 2 && c == 3 ? "light_gray_concrete" : "gray_concrete");
+			s.set(x, STREET, z, c <= 1 ? "smooth_stone" : c == 2 ? "gray_concrete" : "gray_concrete");
 			// Stripes to walk over, where two streets meet.
 			if (c >= 2 && c <= 6) for (Block b : blocks) {
 				boolean over = x > b.x1 && x < b.x1 + 7 && z >= b.z1 - 2 && z <= b.z1, side = z > b.z1 && z < b.z1 + 7 && x >= b.x1 - 2 && x <= b.x1;
@@ -230,7 +230,7 @@ final class RoofMap extends Site {
 				else if (pier) s.set(x, y, z, look[1]);
 				else if (row == 1 || row == 2) {
 					// Somebody's at home in every fourth room or so.
-					boolean lit = Math.floorMod((bay * 31 + floor * 17 + b.x0 * 7 + b.z0 * 3 + (ex ? 5 : 0)) * 2654435, 100) < (floor > 3 ? 12 : 24);
+					boolean lit = Math.floorMod((bay * 31 + floor * 17 + b.x0 * 7 + b.z0 * 3 + (ex ? 5 : 0)) * 2654435, 100) < (floor > 3 ? 20 : 34);
 					s.set(x, y, z, lit ? "ochre_froglight" : "black_stained_glass");
 				} else s.set(x, y, z, look[0]);
 			}
@@ -505,9 +505,10 @@ final class RoofMap extends Site {
 		}
 		for (int sgn : new int[] {-1, 1}) {
 			int x = b.mx() + (along ? sgn * (half + 1) : 0), z = b.mz() + (along ? 0 : sgn * (half + 1)), ix = along ? -sgn : 0, iz = along ? 0 : -sgn;
-			if (s.toStart(x, z) < 2.5) continue;
+			if (s.toStart(x, z) < 6) continue;
 			for (int h = 0; h < 3; h++) s.set(x, b.roof + h, z, "polished_deepslate_wall");
-			for (int q = -1; q <= 1; q++) for (int h = 3; h < 5; h++) s.set(x + (along ? 0 : q), b.roof + h, z + (along ? q : 0), "white_concrete");
+			// A white board with a red square on it, behind the ring.
+			for (int q = -2; q <= 2; q++) for (int h = 3; h < 6; h++) s.set(x + (along ? 0 : q), b.roof + h, z + (along ? q : 0), Math.abs(q) < 2 && h < 5 && !(q == 0 && h == 3) ? "red_concrete" : "white_concrete");
 			s.set(x + ix, b.roof + 3, z + iz, "orange_stained_glass");
 		}
 	}

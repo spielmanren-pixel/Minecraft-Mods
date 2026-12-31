@@ -88,6 +88,19 @@ public final class Peek {
 		return all;
 	}
 
+	/** Where they got stuck since the last time, and where they wanted to go. */
+	public static String snags() {
+		Game game = Matchpoint.game();
+		StringBuilder all = new StringBuilder();
+		for (Brain b : game.bots.all()) {
+			for (net.minecraft.core.BlockPos[] at : b.snags) {
+				all.append(b.name, 0, 3).append(' ').append(at[0].subtract(game.center).toShortString().replace(" ", "")).append('>').append(at[1].subtract(game.center).toShortString().replace(" ", "")).append(' ').append(game.arenaLevel().getBlockState(at[0]).getBlock().getDescriptionId().replace("block.minecraft.", "")).append("; ");
+			}
+			b.snags.clear();
+		}
+		return all.toString();
+	}
+
 	public static List<String> botTrouble() {
 		return Matchpoint.game().bots.trouble;
 	}

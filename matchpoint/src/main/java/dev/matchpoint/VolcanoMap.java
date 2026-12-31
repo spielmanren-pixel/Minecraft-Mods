@@ -10,6 +10,8 @@ final class VolcanoMap extends Site {
 	private final int rim;
 	private Forms.Flat stream, finger;
 	private double poolX, poolZ;
+	/** The middle of the column that was looked at last. */
+	private double cellX, cellZ;
 	/** Where the old faces stand. */
 	private double faceX = 999, faceZ = 999;
 
@@ -53,7 +55,40 @@ final class VolcanoMap extends Site {
 		return new double[] {best, at};
 	}
 
+	/** Where the mountain begins, the rock stands in columns, as it does when lava cools slowly. Gives how high one is, or -1 where there is none. */
+	private double column(double x, double z) {
+		int gx = (int) Math.floor(x / 2.7), gz = (int) Math.floor(z / 2.7);
+		double best = 99, cx = 0, cz = 0, more = 0;
+		for (int a = gx - 1; a <= gx + 1; a++) for (int b = gz - 1; b <= gz + 1; b++) {
+			double px = (a + 0.2 + 0.6 * Tones.grain(a, 5, b)) * 2.7, pz = (b + 0.2 + 0.6 * Tones.grain(b, 9, a)) * 2.7, d = far(x - px, z - pz);
+			if (d >= best) continue;
+			best = d;
+			cx = px;
+			cz = pz;
+			more = Tones.grain(a, 13, b);
+		}
+		cellX = cx;
+		cellZ = cz;
+		double h = cone(cx, cz), d = far(cx, cz);
+		if (d < crater + 3 || h > high * 0.42 || ridge(cx, cz) < 0.42 || trail(cx, cz)[0] < 1.9 || hot(cx, cz) < 2.6) return -1;
+		double[] l = trail(cx, cz);
+		// Along the trails they hold up its edge.
+		if (l[0] < 3.6) h = Math.max(h, l[1] + 0.4);
+		h *= calm(cx, cz);
+		return h < 1.2 ? 0 : Math.max(1, Math.round(h + (more - 0.4) * 2));
+	}
+
 	private double hill(double x, double z) {
+		double low = slope(x, z);
+		if (r < 30 || low < 0) return low;
+		double bx = Math.round(x), bz = Math.round(z);
+		double[] l = trail(bx, bz);
+		if (l[0] < 1.8 && far(bx, bz) > crater + 3) return Math.round(l[1] * calm(bx, bz));
+		double col = column(bx, bz);
+		return col >= 0 ? col : low;
+	}
+
+	private double slope(double x, double z) {
 		double d = far(x, z), beach = r * 0.95 + s.noise(x, z, 11, 4) * 2.6, h = cone(x, z);
 		double[] l = trail(x, z);
 		if (d > crater + 0.4 && l[0] < 3.2) h = Forms.mix(Math.round(l[1]), h, Sketch.smooth(l[0], 1.6, 3.2));
@@ -65,7 +100,7 @@ final class VolcanoMap extends Site {
 	@Override
 	void draw() {
 		s.bottom = -6;
-		double c = Math.cos(lava), n = Math.sin(lava), w = r < 30 ? 0.75 : 1.35;
+		double c = Math.cos(lava), n = Math.sin(lava), w = r < 30 ? 0.75 : 1.7;
 		poolX = c * foot * 0.62 - n * 1.5;
 		poolZ = n * foot * 0.62 + c * 1.5;
 		double ex = Math.cos(lava + 0.12), ez = Math.sin(lava + 0.12), fx = Math.cos(lava - 0.3), fz = Math.sin(lava - 0.3);
@@ -185,6 +220,7 @@ final class VolcanoMap extends Site {
 		double d = far(x, z), sand = r * 0.83 + s.noise(x, z, 9, 6) * 3.4;
 		if (d > sand) return "sand";
 		if (trail(x, z)[0] < 1.7 && y > 0) return "gravel";
+		if (y >= 0 && r >= 30) return "tuff";
 		// Where it gets steep, the earth is washed away.
 		if (y > 0 && Math.abs(hill(x + 1, z) - hill(x - 1, z)) + Math.abs(hill(x, z + 1) - hill(x, z - 1)) >= 1) return "tuff";
 		return y < 1 + high * 0.2 * (1.1 - ridge(x, z)) + s.noise(x, z, 6, 7) * 1.4 ? "grass_block" : "tuff";
@@ -194,11 +230,21 @@ final class VolcanoMap extends Site {
 	private void shades() {
 		cracks();
 		s.disc(foot * 1.3, (x, z, d) -> {
+			boolean col = r >= 30 && trail(x, z)[0] >= 1.8 && column(x, z) > 0;
 			for (int y = 0; y < rim * 1.6; y++) {
 				String at = s.get(x, y, z);
 				if (at == null || !at.startsWith("tuff")) continue;
+				if (r >= 30 && !col && y < high * 0.5 && at.length() == 4 && trail(x, z)[0] < 1.8) {
+					s.set(x, y, z, "smooth_basalt");
+					continue;
+				}
+				if (col) {
+					s.set(x, y, z, Tones.grain((int) (cellX * 10), 3, (int) (cellZ * 10)) < 0.4 ? "polished_basalt" : "basalt");
+					continue;
+				}
 				double v = y / high + s.noise(x, z, 5, 13) * 0.13 + (1 - ridge(x, z)) * 0.3 - Sketch.smooth(hot(x, z), 1, 4) * 0.35 + 0.35 + Tones.grain(x, y, z) * 0.05;
-				String stone = v > 0.52 ? "blackstone" : v > 0.33 ? "cobbled_deepslate" : v > 0.12 ? "tuff" : "andesite";
+				String stone = v > 0.42 ? "blackstone" : v > 0.2 ? "cobbled_deepslate" : "deepslate";
+				if (at.length() > 4 && stone.equals("deepslate")) stone = "cobbled_deepslate";
 				s.set(x, y, z, stone + at.substring(4));
 			}
 		});
@@ -283,7 +329,7 @@ final class VolcanoMap extends Site {
 					y = Math.min(y, Math.max(1, level));
 				}
 				// It cools where it's slow, and cracks open again.
-				boolean crust = at < -0.7 && s.noise(x, z, 3.4, 91) > (pool ? 0.1 : 0.42);
+				boolean crust = pool && at < -0.7 && s.noise(x, z, 3.4, 91) > 0.1;
 				s.set(x, y - 1, z, crust ? s.noise(x, z, 2, 92) > 0.3 ? "magma_block" : "blackstone" : "lava");
 				s.clear(x, y, z);
 				// Where it falls, it falls all the way.
@@ -336,7 +382,7 @@ final class VolcanoMap extends Site {
 			if (!on(x, z, "grass_block") || !s.empty(x, y, z)) return;
 			double soft = s.noise(x, z, 6, 11);
 			if (soft > 0.4 && s.random.nextInt(3) > 0) s.set(x, y, z, s.random.nextInt(3) == 0 ? "fern" : "short_grass");
-			else if (soft > 0.3 && s.random.nextInt(5) == 0) s.set(x, y, z, "azalea");
+			else if (soft > 0.3 && s.random.nextInt(5) == 0) s.set(x, y, z, "large_fern");
 		});
 		scree();
 		canoes();
@@ -350,13 +396,13 @@ final class VolcanoMap extends Site {
 
 	/** What rolled down and stayed at its foot, with ferns that grew up between the stones. */
 	private void scree() {
-		int many = (int) Math.round(26 * k);
+		int many = (int) Math.round(15 * k);
 		for (int i = 0; i < many; i++) {
 			double a = i * 2.39996 + 0.3, d = foot * (0.86 + 0.1 * Math.sin(i * 1.7)) * (0.8 + 0.3 * ridge(Math.cos(a) * foot, Math.sin(a) * foot)), x = Math.cos(a) * d, z = Math.sin(a) * d, size = 1 + i * 7 % 5 * 0.45;
 			if (Math.abs(x) < 6 && z < 0 || Math.abs(z) < 6 && x < 0 || s.toStart((int) x, (int) z) < 4 || hot(x, z) < 3 || trail(x, z)[0] < 3.2 || far(x - faceX, z - faceZ) < 9 || !s.free(x, z, size * 0.7)) continue;
 			int y = s.floor((int) Math.round(x), (int) Math.round(z));
 			s.take(x, z, size * m);
-			rocks.outcrop(x, y - 1.2, z, size * 1.5 * m, size * 1.5 * m, i % 3 == 0 ? DARK : Tones.of("tuff", "tuff", "andesite"));
+			rocks.outcrop(x, y - 1.2, z, size * 1.5 * m, size * 1.5 * m, DARK);
 			if (i % 2 == 0) bush(x + Math.cos(a) * size * 1.8 * m, y - 0.6, z + Math.sin(a) * size * 1.8 * m, 1.5 * m, 1.2, "jungle", "azalea");
 			drift(x + Math.cos(a) * 2, z + Math.sin(a) * 2, 3.4 * m, 0.6, "fern", "large_fern", "fern", "short_grass");
 		}

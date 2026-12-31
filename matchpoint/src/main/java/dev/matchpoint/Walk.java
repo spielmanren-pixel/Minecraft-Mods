@@ -64,9 +64,9 @@ final class Walk {
 	private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>();
 	private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
 	private final PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.all(), b.all()));
-	/** How many blocks there are to lay, whether digging is fine, and how far down is still fine. */
+	/** How many blocks there are to lay, how long digging takes or null for no digging, and how far down is still fine. */
 	private int lay;
-	private boolean dig;
+	private ToDoubleFunction<BlockPos> dig;
 	private int drop = 3;
 	/** How many blocks high whoever walks here is. */
 	private int tall = 2;
@@ -86,8 +86,9 @@ final class Walk {
 		return this;
 	}
 
-	Walk digs(boolean yes) {
-		dig = yes;
+	/** Lets it go through walls as well. Gets how long a block takes, in ticks. */
+	Walk digs(ToDoubleFunction<BlockPos> time) {
+		dig = time;
 		return this;
 	}
 
@@ -315,7 +316,7 @@ final class Walk {
 				}
 			}
 			if (!room(nx, y, nz)) {
-				if (dig && !slant) digs(at, nx, y, nz, to);
+				if (dig != null && !slant) digs(at, nx, y, nz, to);
 				continue;
 			}
 			boolean floor = false;
@@ -341,7 +342,8 @@ final class Walk {
 			if (cell(x, y - 1, z).climb) reach(at, x, y - 1, z, y - 1, 1, By.CLIMB, to);
 		} else if (cell(x, y - 1, z).climb) reach(at, x, y - 1, z, y - 1, 1, By.CLIMB, to);
 		if (wet) {
-			if (over.water || over.open) reach(at, x, y + 1, z, y + 1, 1.8, By.SWIM, to);
+			// Nobody jumps out of the water onto something a whole block above it.
+			if (over.water) reach(at, x, y + 1, z, y + 1, 1.8, By.SWIM, to);
 			if (cell(x, y - 1, z).water) reach(at, x, y - 1, z, y - 1, 1.8, By.SWIM, to);
 		} else if (above && at.laid < lay && at.feet == y) reach(at, x, y + 1, z, y + 1, 5, By.PILE, to);
 	}
@@ -367,15 +369,18 @@ final class Walk {
 	}
 
 	private void digs(Node at, int x, int y, int z, Vec3 to) {
-		double hard = 0;
+		double hard = 0, time = 0;
 		for (int h = 0; h < tall; h++) {
 			Cell c = cell(x, y + h, z);
 			if (c.open) continue;
 			if (c.bad || c.hard < 0 || c.hard > 6 || firm != null && firm.test(new BlockPos(x, y + h, z))) return;
 			hard += 1 + c.hard;
+			time += dig.applyAsDouble(new BlockPos(x, y + h, z));
 		}
+		// Nobody digs for ten seconds when there's a way around.
+		if (time > 200 && !eager) return;
 		Cell floor = cell(x, y - 1, z);
 		if (floor.bad || floor.top != 1) return;
-		reach(at, x, y, z, y, 3 + hard * 3, By.DIG, to);
+		reach(at, x, y, z, y, eager ? 3 + hard * 3 : 6 + time / 4, By.DIG, to);
 	}
 }

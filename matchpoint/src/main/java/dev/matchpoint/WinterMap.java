@@ -240,29 +240,28 @@ final class WinterMap extends Site {
 		for (int c = (int) z - 1; c <= z + 1; c++) s.set(x - 6, 0, c, red);
 	}
 
-	/** Red with a light band under a dark roof, on wheels with red spokes. Its doors are open on both sides. */
+	/** Red with a light band under a dark roof, and black wheels under it. Its doors are open on both sides. */
 	private void wagon(int x, int len) {
-		int z = rails;
+		int z = rails, door = x + len / 2;
 		for (int a = x; a < x + len; a++) for (int c = z - 2; c <= z + 2; c++) {
-			boolean ea = a == x || a == x + len - 1, ec = Math.abs(c - z) == 2;
-			int door = x + len / 2;
+			boolean ea = a == x || a == x + len - 1, ec = Math.abs(c - z) == 2, open = ec && a == door || ea && c == z;
 			s.set(a, 0, c, "polished_blackstone");
-			boolean open = ec && a == door || ea && c == z, frame = ec && Math.abs(a - door) == 1;
 			for (int b = 1; b < 5; b++) {
-				if (!ea && !ec || open && b < 3) s.clear(a, b, c);
-				else s.set(a, b, c, frame || open || b == 4 || ec && ea ? "stripped_dark_oak_wood" : b == 1 || ea || (a - x) % 3 == 0 ? "mangrove_planks" : "orange_stained_glass");
+				if (!ea && !ec || open && b < 4) s.clear(a, b, c);
+				else s.set(a, b, c, b == 4 ? "birch_planks" : b == 1 || ea || ec && Math.abs(a - door) % 3 == 1 ? "mangrove_planks" : "yellow_stained_glass");
 			}
-			s.set(a, 5, c, "polished_blackstone");
-			if (!ec) s.set(a, 6, c, ea ? "polished_blackstone_slab" : "snow_block");
-			if (c == z && !ea) s.set(a, 7, c, "snow[layers=3]");
+			// The roof is round: lower where it meets the walls.
+			if (ec) s.set(a, 5, c, "polished_blackstone_slab");
+			else {
+				s.set(a, 5, c, "polished_blackstone");
+				s.set(a, 6, c, "snow[layers=" + (c == z ? 5 : 3) + "]");
+			}
 			s.floor(a, c, 1);
 		}
-		// The roof sticks out on both sides, with snow on its edge.
-		for (int a = x - 1; a <= x + len; a++) for (int c = z - 3; c <= z + 3; c++) if (s.empty(a, 5, c)) s.set(a, 5, c, "polished_blackstone_slab");
-		for (int a : new int[] {x + 2, x + len - 3}) for (int sgn : new int[] {-1, 1}) {
-			if (s.solid(a, 0, z + sgn * 3)) continue;
-			double wx = a;
-			sculpt.make((px, py, pz) -> Math.max(Forms.len(px - wx, py - 0.4) - 1.35, Math.abs(pz - z - sgn * 3) - 0.5), a - 2, 0, z - 4, a + 2, 2, z + 4, (px, py, pz, up, in) -> px == wx && py == 0 ? "gold_block" : "polished_blackstone", false, true);
+		for (int a = x - 1; a <= x + len; a += len + 1) for (int c = z - 1; c <= z + 1; c++) s.set(a, 5, c, "polished_blackstone_slab");
+		for (int side : new int[] {-1, 1}) for (int a : new int[] {x + 1, x + 2, x + len - 3, x + len - 2}) {
+			if (s.solid(a, 0, z + side * 3)) continue;
+			s.set(a, 0, z + side * 3, "dark_oak_trapdoor[facing=" + (side < 0 ? "north" : "south") + ",half=bottom,open=true]");
 		}
 		// Between two wagons.
 		s.set(x - 1, 0, z, "polished_blackstone_slab");
@@ -294,7 +293,7 @@ final class WinterMap extends Site {
 
 	private void village() {
 		// Around the rink first, then further up between the trees. What kind, how wide, how deep, how high.
-		double[][] at = {{-0.42, 0.52, 4, 8, 2, 0}, {-2.72, 0.52, 3, 8, 3, 2}, {0.38, 0.5, 3, 6, 2, 2}, {2.76, 0.5, 4, 6, 1, 1}, {-1.02, 0.68, 3, 6, 3, 2}, {-2.12, 0.68, 4, 8, 2, 0}, {-0.3, 1.0, 4, 8, 1, 1}, {-0.75, 1.08, 3, 6, 2, 0}, {-1.57, 1.0, 5, 8, 2, 0}, {-2.4, 1.08, 4, 6, 1, 1}, {-2.84, 1.0, 3, 6, 2, 2}, {0.3, 1.02, 3, 6, 2, 0}, {2.84, 1.02, 3, 6, 2, 0}, {-1.2, 1.12, 4, 6, 1, 1}, {-1.95, 1.12, 3, 6, 2, 2}};
+		double[][] at = {{-0.5, 0.53, 4, 8, 2, 0}, {-2.64, 0.53, 3, 8, 3, 2}, {0.48, 0.52, 3, 6, 2, 2}, {2.66, 0.53, 4, 6, 1, 1}, {-1.02, 0.68, 3, 6, 3, 2}, {-2.12, 0.68, 4, 8, 2, 0}, {-0.3, 1.0, 4, 8, 1, 1}, {-0.75, 1.08, 3, 6, 2, 0}, {-1.57, 1.0, 5, 8, 2, 0}, {-2.4, 1.08, 4, 6, 1, 1}, {-2.84, 1.0, 3, 6, 2, 2}, {0.3, 1.02, 3, 6, 2, 0}, {2.84, 1.02, 3, 6, 2, 0}, {-1.2, 1.12, 4, 6, 1, 1}, {-1.95, 1.12, 3, 6, 2, 2}};
 		int n = 0;
 		for (double[] h : at) {
 			int half = (int) h[2], deep = (int) h[3], kind = (int) h[5];
@@ -336,20 +335,19 @@ final class WinterMap extends Site {
 			}
 			if (!free) continue;
 			String cloth = put++ % 2 == 0 ? "red_wool" : "green_wool";
+			// Open to the front and to the back, with something to sell on both sides.
 			for (int u = -2; u <= 2; u++) for (int v = 0; v <= 2; v++) {
-				for (int h = 0; h < 4; h++) p.clear(u, h, v);
+				for (int h = 0; h < 5; h++) p.clear(u, h, v);
 				p.set(u, -1, v, "spruce_planks");
 				boolean side = Math.abs(u) == 2;
-				if (side || v == 2) {
-					p.set(u, 0, v, "spruce_planks");
-					p.set(u, 1, v, side && v != 2 ? null : "spruce_planks");
-					p.set(u, 2, v, side && v == 0 ? "spruce_fence" : v == 2 || side ? "spruce_planks" : null);
-					if (side && v != 2) p.set(u, 1, v, "spruce_fence");
-				} else if (v == 0) p.set(u, 0, v, u == 0 ? "barrel[facing=up]" : "spruce_slab[type=top]");
-				p.set(u, 3, v, v == 0 ? (u & 1) == 0 ? cloth : "white_wool" : "spruce_slab");
-				if (v > 0) p.set(u, 3, v, "snow_block");
+				if (side && v != 1) for (int h = 0; h < 3; h++) p.set(u, h, v, h == 0 ? "stripped_spruce_log" : "spruce_fence");
+				else if (side) p.set(u, 0, v, "spruce_slab[type=top]");
+				else if (v == 0) p.set(u, 0, v, u == 0 ? "barrel[facing=up]" : "spruce_slab[type=top]");
+				else if (v == 2 && u != 0) p.set(u, 0, v, u < 0 ? "barrel[facing=up]" : "spruce_planks");
+				p.set(u, 3, v, (u & 1) == 0 ? cloth : "white_wool");
+				p.set(u, 4, v, "snow[layers=" + (v == 1 ? 3 : 2) + "]");
 			}
-			for (int u = -2; u <= 2; u++) p.set(u, 2, -1, (u & 1) == 0 ? cloth : "white_wool");
+			for (int u = -2; u <= 2; u++) for (int v : new int[] {-1, 3}) if (p.get(u, 2, v) == null) p.set(u, 2, v, (u & 1) == 0 ? cloth : "white_wool");
 			p.set(0, 2, 1, "lantern[hanging=true]");
 			p.set(1, 1, 0, "candle[candles=3,lit=true]");
 			i += 2;

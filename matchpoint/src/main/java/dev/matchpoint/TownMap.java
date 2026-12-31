@@ -506,7 +506,13 @@ final class TownMap extends Site {
 			if (d < wall - 1.4) return;
 			int u = town.turn == 0 ? x : town.turn == 1 ? z : town.turn == 2 ? -x : -z, v = town.turn == 0 ? -z : town.turn == 1 ? x : town.turn == 2 ? z : -x;
 			boolean front = d > wall + 0.6, arch = wet.at(u, v) < 0.3;
-			for (int y = arch ? 1 : -1; y < high; y++) s.set(x, y, z, y == high - 1 ? "polished_andesite" : y < 1 ? "cobblestone" : s.noise(x + z, y * 3, 5, 93) > 0.4 ? "cobblestone" : "stone_bricks");
+			for (int y = arch ? 1 : -1; y < high; y++) s.set(x, y, z, y == high - 1 || y == 1 ? "polished_andesite" : y < 1 ? "cobblestone" : s.noise(x + z, y * 3, 5, 93) > 0.4 ? "cobblestone" : "stone_bricks");
+			// On the inside a row of round niches, so it isn't one long blank wall.
+			double round = Math.atan2(z, x) * wall / 7, off = Math.abs(round - Math.round(round)) * 7;
+			if (!arch && !small && d < wall - 0.4 && off < 2.2) for (int y = 2; y < high - 1 - (off > 1.3 ? 1 : 0); y++) {
+				s.clear(x, y, z);
+				if (y == 2) s.set(x, 1, z, "polished_andesite");
+			}
 			if (arch && front) s.set(x, 0, z, "iron_bars");
 			if (front) {
 				s.set(x, high, z, "stone_bricks");

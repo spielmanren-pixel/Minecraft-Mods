@@ -113,7 +113,8 @@ final class ColosseumMap extends Site {
 	private void floor() {
 		land(r + 2, (x, z) -> 0, (x, y, z) -> "sand", (x, y, z) -> "sandstone");
 		// Trodden hard where everyone walks: around the edge, and from the gates to the middle.
-		cover(r, (x, z) -> Math.min(Math.abs(far(x, z) - r * 0.9) - 0.9, Math.max(Math.min(Math.abs(x), Math.abs(z)) - 1.8, 0)) + s.noise(x, z, 5, 9) * 0.8, "smooth_sandstone");
+		cover(r, (x, z) -> Math.max(Math.min(Math.abs(x), Math.abs(z)) - 1.8, 0) + s.noise(x, z, 5, 9) * 0.8, "smooth_sandstone");
+		cover(r, (x, z) -> Math.abs(far(x, z) - r * 0.83) - (r < 30 ? 0.9 : 1.7) + s.noise(x, z, 5, 9) * 0.7, "dirt_path");
 		// Darker in the shade of the wall.
 		cover(r, (x, z) -> r * 0.965 - far(x, z) + s.noise(x, z, 6, 10) * 1.2, "sandstone");
 		s.disc(r, (x, z, d) -> {
@@ -374,15 +375,45 @@ final class ColosseumMap extends Site {
 			// The last cover before the wall: a low piece of an older one, the same on both sides.
 			for (double[] at : new double[][] {{0.44, 0.62}, {0.58, -0.2}}) {
 				int x = side * (int) Math.round(r * at[0]), w = (int) Math.round(r * at[1]);
-				if (s.toStart(x, w) > 4 && open(x, w) > 4) for (int a = -3; a <= 3; a++) for (int b = 0; b < 2; b++) {
-					int h = 3 - Math.abs(a + b * 2) / 2;
-					for (int y = 0; y < h; y++) s.set(x + a, y, w + b, y == 0 ? "cut_sandstone" : "sandstone");
-					if (h > 0) s.set(x + a, h, w + b, "sandstone_slab");
-				}
+				if (s.toStart(x, w) < 5 || open(x, w) < 4) continue;
+				if (at[1] > 0) lying(x, w);
+				else plinth(x, w, side);
 			}
 		}
 	}
 
+
+	/** A column that fell and broke into drums. Its foot still stands. */
+	private void lying(int x, int z) {
+		for (int a = -4; a <= 4; a++) {
+			if (a == -2 || a == 2) continue;
+			int off = a > 2 ? 1 : 0;
+			for (int b = -1; b <= 1; b++) for (int y = 0; y < 3; y++) {
+				if (a < -2) {
+					// What still stands: a square foot and the lowest drum.
+					if (y == 0) s.set(x + a, 0, z + b, MARBLE);
+					continue;
+				}
+				if (Math.abs(b) + Math.abs(y - 1) < 2) s.set(x + a, y, z + b + off, a == -1 || a == 1 || a == 3 ? MARBLE : "quartz_pillar[axis=x]");
+			}
+		}
+		for (int y = 1; y < 3; y++) s.set(x - 3, y, z, "quartz_pillar");
+		s.set(x - 4, 1, z, "smooth_quartz_slab");
+	}
+
+	/** Somebody famous stood here. Only the feet are left. */
+	private void plinth(int x, int z, int side) {
+		for (int a = -2; a <= 2; a++) for (int b = -1; b <= 1; b++) {
+			s.set(x + b, 0, z + a, MARBLE);
+			s.set(x + b, 1, z + a, Math.abs(a) == 2 || b == 0 ? MARBLE : a == 0 ? "gold_block" : RED);
+			s.set(x + b, 2, z + a, "smooth_quartz_slab");
+		}
+		for (int a : new int[] {-1, 1}) {
+			s.set(x, 2, z + a, MARBLE);
+			s.set(x - side, 2, z + a, "smooth_quartz_stairs[facing=" + (side > 0 ? "east" : "west") + "]");
+			s.set(x, 3, z + a, a > 0 ? "quartz_pillar" : "smooth_quartz_slab");
+		}
+	}
 
 	/** Round, with a square foot and a square head. */
 	private void column(int x, int z, int high, boolean whole) {
@@ -420,6 +451,6 @@ final class ColosseumMap extends Site {
 
 	/** Ivy on what came down, and trees that look over it. */
 	private void outside() {
-		for (double[] t : new double[][] {{1.25, 12}, {1.42, 15}, {1.85, 13}, {2.05, 11}}) trees.cypress(Math.cos(t[0]) * (arcade + 1.5), wall + 2, Math.sin(t[0]) * (arcade + 1.5), t[1], 1.6);
+		for (double[] t : new double[][] {{1.12, 11}, {1.24, 15}, {1.36, 12}, {1.82, 12}, {1.95, 16}, {2.07, 13}, {0.38, 13}, {0.5, 10}}) trees.cypress(Math.cos(t[0]) * (arcade + 1.5), wall + 2, Math.sin(t[0]) * (arcade + 1.5), t[1] + 2, 1.35);
 	}
 }

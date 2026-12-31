@@ -138,7 +138,7 @@ final class MazeMap extends Site {
 			if (!along[ring][before]) best = Math.max(best, 1.05 - Math.abs(Math.IEEEremainder(at - line, parts[ring])) / parts[ring] * Math.TAU * d);
 		}
 		for (double[] c : courts) best = Math.min(best, far(x - c[0], z - c[1]) - c[2]);
-		return Math.min(best, s.toStart((int) Math.round(x), (int) Math.round(z)) - 1.6);
+		return Math.min(best, s.toStart((int) Math.round(x), (int) Math.round(z)) - 2.7);
 	}
 
 	/** What blooms in each quarter of the maze, and what grows at the foot of its hedges. */
@@ -158,7 +158,10 @@ final class MazeMap extends Site {
 		s.disc(edge() + 2, (x, z, d) -> {
 			double in = hedge(x, z);
 			if (in < 0) {
-				if (d < edge() + 1 && d > 5) s.set(x, -1, z, d < FIRST + 2 ? s.noise(x, z, 3, 106) > 0.3 ? "stone_bricks" : "polished_andesite" : "dirt_path");
+				// Everyone begins on a round floor of stone.
+				double start = s.toStart(x, z);
+				if (start < 2.7) s.set(x, -1, z, start > 1.8 ? "polished_andesite" : "stone_bricks");
+				else if (d < edge() + 1 && d > 5) s.set(x, -1, z, d < FIRST + 2 ? s.noise(x, z, 3, 106) > 0.3 ? "stone_bricks" : "polished_andesite" : "dirt_path");
 				return;
 			}
 			s.set(x, -1, z, "grass_block");
@@ -280,7 +283,7 @@ final class MazeMap extends Site {
 					double w = size > 5 ? 3.6 : 2.6;
 					sculpt.make(Forms.drum(x, -1, z, 0.5, w, w), x - 5, 0, z - 5, x + 5, 1, z + 5, (a, y, b, up, in) -> "smooth_quartz");
 					s.around(x, z, -1, w - 0.8, (px, pz, d) -> s.set(px, 0, pz, "water"));
-					sculpt.make(Forms.turned(x, z, 0, 3.4, h -> h < 1.9 ? 0.6 : 0.6 + (h - 1.9) * 1.1), x - 3, 0, z - 3, x + 3, 3, z + 3, (a, y, b, up, in) -> "smooth_quartz");
+					sculpt.make(Forms.turned(x, z, 0, 3.4, h -> h < 1.9 ? 0.6 : 0.6 + (h - 1.9) * 1.65), x - 3, 0, z - 3, x + 3, 3, z + 3, (a, y, b, up, in) -> "smooth_quartz");
 					s.around(x, z, -1, 1.2, (px, pz, d) -> s.set(px, 3, pz, "water"));
 					if (size > 5) {
 						s.column(x, 3, 5, z, "quartz_pillar");

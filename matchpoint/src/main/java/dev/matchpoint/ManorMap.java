@@ -33,9 +33,7 @@ final class ManorMap extends Site {
 
 	private double hill(double x, double z) {
 		if (terrace(x, z) <= 0) return base - 1;
-		// Uneven ground, except in front of the door.
-		double soft = far(x, z) < r + 1 && terrace(x, z) > 2.5 && (Math.abs(x) > 6 || z < 0) && far(x + r * 0.62, z - r * 0.34) > 11 * m ? swell(x, z, 8, 0.6) : 0;
-		return Math.max(soft, Math.round((1.4 + s.noise(x, z, 12, 132) * 1.4) * Sketch.smooth(far(x, z), r + 2.5, r + 7)));
+		return Math.max(0, Math.round((1.4 + s.noise(x, z, 12, 132) * 1.4) * Sketch.smooth(far(x, z), r + 2.5, r + 7)));
 	}
 
 	@Override
@@ -47,6 +45,7 @@ final class ManorMap extends Site {
 		shade(r + 13, (x, z) -> (far(x, z) - r - 2) * 0.4, "grass_block", "podzol");
 		double door = hz + (r < 30 ? 6 : 8);
 		path(r + 3, way(1.4, new double[] {-hx - 6, -1}, new double[] {-r * 0.6, 0}, new double[] {-r * 0.68, r * 0.2}), "gravel", "coarse_dirt", STONE);
+		if (r >= 30) walk();
 		avenue(door);
 		if (r >= 34) fountain((int) Math.round((door + s.startRadius) / 2));
 		wall();
@@ -64,6 +63,28 @@ final class ManorMap extends Site {
 		fence();
 		trees();
 		wild();
+	}
+
+	/** Around the house and out to the gate runs a walk of gravel, with small blue lights along it. */
+	private void walk() {
+		s.disc(r - 1, (x, z, d) -> {
+			double at = Math.abs(terrace(x, z) - 4.2 - s.noise(x, z, 9, 146) * 1.2) - 1.1 + s.noise(x, z, 3, 147) * 0.5;
+			int y = s.floor(x, z);
+			if (at > 0.9 || !on(x, z, "grass_block")) return;
+			if (at < 0.1) s.set(x, y - 1, z, "gravel");
+			else if (s.noise(x, z, 4, 148) > 0.1) s.set(x, y - 1, z, "coarse_dirt");
+		});
+		int put = 0;
+		for (int i = 0; i < 90; i++) {
+			double a = i * 2.39996, d = r * (0.45 + 0.5 * ((i * 11 % 37) / 37.0));
+			int x = (int) Math.round(Math.cos(a) * d), z = (int) Math.round(Math.sin(a) * d), y = s.floor(x, z);
+			double out = terrace(x, z);
+			if (out < 6.1 || out > 7.4 || s.toStart(x, z) < 3 || Math.abs(x) < 9 && z > 0 || !s.free(x, z, 6) || !on(x, z, "grass_block") || put > 12 * k) continue;
+			put++;
+			s.take(x, z, 7);
+			s.set(x, y, z, "stone_brick_wall");
+			s.set(x, y + 1, z, "soul_lantern");
+		}
 	}
 
 	/** Straight from the gate to the door, with lamps on both sides. */
@@ -424,6 +445,7 @@ final class ManorMap extends Site {
 				s.set(cx + x, y - 3, cz + z, "water");
 				s.set(cx + x, y - 2, cz + z, "water");
 				s.set(cx + x, y - 1, cz + z, "water");
+				s.set(cx + x, y, cz + z, "water");
 			} else if (d < 2.4) s.set(cx + x, y, cz + z, "mossy_stone_bricks");
 		}
 		for (int sgn : new int[] {-1, 1}) for (int h = 1; h < 4; h++) s.set(cx + sgn * 2, y + h, cz, "dark_oak_fence");
@@ -438,9 +460,9 @@ final class ManorMap extends Site {
 	private void graves() {
 		double cx = -r * 0.62, cz = r * 0.34;
 		int n = 0;
-		for (int row = 0; row < (r < 30 ? 2 : (int) Math.round(4 * m)); row++) for (int i = 0; i < (r < 30 ? 3 : (int) Math.round(4 * m * m)); i++) {
-			int x = (int) Math.round(cx - 5 + i * 3.6), z = (int) Math.round(cz - 4 + row * 4.2);
-			if (s.toStart(x, z) < 3.2 || outside(x, z) < 4 || far(x, z) > r - 2) continue;
+		for (int row = 0; row < (r < 30 ? 2 : (int) Math.round(6 * m)); row++) for (int i = 0; i < (r < 30 ? 3 : (int) Math.round(6 * m * m)); i++) {
+			int x = (int) Math.round(cx - 8 + i * 3), z = (int) Math.round(cz - 4 + row * 3.8);
+			if (s.toStart(x, z) < 3.2 || terrace(x, z) < 6 || far(x, z) > r - 2) continue;
 			int y = s.floor(x, z);
 			switch (n++ % 4) {
 				case 0 -> {
@@ -507,12 +529,12 @@ final class ManorMap extends Site {
 	}
 
 	private void trees() {
-		double[][] dead = r < 30 ? new double[][] {{-0.75, 0.72, 1.1}} : new double[][] {{0.8, 0.8, 1.45}, {2.35, 0.7, 1.35}, {-2.3, 0.72, 1.6}, {-0.35, 0.82, 1.25}};
+		double[][] dead = r < 30 ? new double[][] {{-0.75, 0.72, 1.1}} : new double[][] {{0.8, 0.84, 1.05}, {2.35, 0.8, 1.0}, {-2.3, 0.82, 1.15}, {-0.35, 0.86, 0.9}};
 		// Bigger grounds have more of them.
 		int more = (int) Math.round((k - 1) * 9);
 		if (more > 0) {
 			java.util.List<double[]> all = new java.util.ArrayList<>(java.util.Arrays.asList(dead));
-			for (int i = 0; i < more; i++) all.add(new double[] {1.1 + i * 2.39996, any(0.5, 0.92), any(0.8, 1.3)});
+			for (int i = 0; i < more; i++) all.add(new double[] {1.1 + i * 2.39996, any(0.6, 0.92), any(0.7, 1.05)});
 			dead = all.toArray(double[][]::new);
 		}
 		for (double[] t : dead) {
@@ -526,6 +548,10 @@ final class ManorMap extends Site {
 			double bx = x, bz = z;
 			shade(r, (a, b) -> 4.5 * m - far(a - bx, b - bz), "grass_block", "podzol");
 			trees.dead(x, s.floor((int) Math.round(x), (int) Math.round(z)), z, t[2] * m, "dark_oak");
+			s.around((int) Math.round(x), (int) Math.round(z), -1, 7 * m, (a, b, d) -> {
+				int y = s.floor(a, b);
+				if (s.empty(a, y, b) && s.solid(a, y - 1, b) && s.toStart(a, b) > 2 && s.noise(a, b, 4, 149) > d / (7 * m) * 1.4 - 0.75) s.set(a, y, b, "leaf_litter[segment_amount=" + (d < 4 * m ? 4 : 2 + s.random.nextInt(2)) + "]");
+			});
 		}
 		// A black forest, thicker in some places than in others.
 		int count = (int) Math.round(52 * k);

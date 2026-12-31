@@ -74,8 +74,20 @@ public final class Mark {
 	static void title(ServerPlayer p, Component title, Component subtitle, int in, int stay) {
 		p.connection.send(new ClientboundSetTitlesAnimationPacket(in, stay, 10));
 		p.connection.send(new ClientboundSetSubtitleTextPacket(marked(subtitle)));
-		Component big = marked(title);
+		Component big = marked(slim(title));
 		if (!Moves.title(p, big)) p.connection.send(new ClientboundSetTitleTextPacket(big));
+	}
+
+	/** Thick letters run into each other at that size, and only capitals can take it. */
+	public static Component slim(Component text) {
+		String all = text.getString();
+		return all.equals(all.toUpperCase(java.util.Locale.ROOT)) ? text : thin(text);
+	}
+
+	private static MutableComponent thin(Component text) {
+		MutableComponent same = text.plainCopy().withStyle(text.getStyle().withBold(false));
+		for (Component part : text.getSiblings()) same.append(thin(part));
+		return same;
 	}
 
 	private static Component marked(Component text) {

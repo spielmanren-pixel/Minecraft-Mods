@@ -234,7 +234,7 @@ final class JungleMap extends Site {
 		for (int u : new int[] {-3, 3}) {
 			for (int v = -from - top; v > -from - top - 2; v--) for (int du = 0; du < 2; du++) for (int y = -1; y < 2; y++) p.set(u + (u < 0 ? -du : du), y, v, y == 1 ? "polished_andesite" : BRICK);
 			// A fire on both sides of the first stair.
-			p.set(u + (u < 0 ? -1 : 1), 2, -from - top - 1, "shroomlight");
+			p.set(u + (u < 0 ? -1 : 1), 2, -from - top - 1, "campfire[lit=true]");
 		}
 	}
 
@@ -494,7 +494,7 @@ final class JungleMap extends Site {
 			double next = 0;
 			for (int[] q : new int[][] {{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) if (!s.empty(x + q[0], y, z + q[1]) && s.solid(x + q[0], y, z + q[1])) next = 0.7;
 			double thick = s.noise(x, z, 6, 85) + Sketch.smooth(d, r * 0.7, r) * 0.6 + next;
-			if (thick < 0.25 || s.toStart(x, z) < 4) return;
+			if (thick < 0.25 || s.toStart(x, z) < 4 || Math.min(Math.abs(x), Math.abs(z)) < 5 && thick < 1.1) return;
 			int pick = s.random.nextInt(12);
 			if (pick < 3 && s.empty(x, y + 1, z)) s.tall(x, y, z, "large_fern");
 			else if (pick < 6) s.set(x, y, z, "fern");

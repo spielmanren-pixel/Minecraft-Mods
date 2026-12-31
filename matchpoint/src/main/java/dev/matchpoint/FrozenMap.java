@@ -3,7 +3,7 @@ package dev.matchpoint;
 /** A ship that didn't leave in time. The lake froze around it, lifted it, and broke it in two. */
 final class FrozenMap extends Site {
 	private static final Tones ROCK = Tones.of("cobbled_deepslate", "tuff", "andesite", "stone");
-	private static final Tones ICE = Tones.of("blue_ice", "blue_ice", "packed_ice", "packed_ice");
+	private static final Tones ICE = Tones.of("blue_ice", "packed_ice", "packed_ice", "packed_ice");
 	/** Its back half still stands almost straight. The front one was pushed up until it pointed at the sky. */
 	private Ships ship, bow;
 	private final double turn = -Math.atan(0.5);
@@ -92,12 +92,15 @@ final class FrozenMap extends Site {
 			if (out > 0) return;
 			double crack = 9;
 			for (Forms.Flat c : cracks) crack = Math.min(crack, c.at(x, z));
-			s.set(x, -1, z, crack < 0.3 ? "snow_block" : out > -2.4 || crack < 1.3 ? "packed_ice" : "blue_ice");
+			s.set(x, -1, z, crack < 0.3 ? "blue_ice" : "packed_ice");
 			s.set(x, -2, z, "blue_ice");
 			s.floor(x, z, 0);
 			// Snow that the wind left on the ice, in long streaks.
-			double c = Math.cos(0.5), n = Math.sin(0.5), blown = s.noise((x * c + z * n) * 0.42, -x * n + z * c, 6, 59) - 0.22 + Sketch.smooth(out, -7, -1) * 0.35;
-			if (blown > 0 && crack > 1) s.set(x, 0, z, "snow[layers=" + (int) Sketch.clamp(1 + blown * 4, 1, 3) + "]");
+			double c = Math.cos(0.5), n = Math.sin(0.5), blown = s.noise((x * c + z * n) * 0.42, -x * n + z * c, 6, 59) + 0.12 + Sketch.smooth(out, -7, -1) * 0.35;
+			if (blown > 0 && crack > 0.7) {
+				s.set(x, -1, z, "snow_block");
+				s.set(x, 0, z, "snow[layers=" + (int) Sketch.clamp(1 + blown * 3, 1, 3) + "]");
+			}
 		});
 	}
 
@@ -153,7 +156,7 @@ final class FrozenMap extends Site {
 			double x = Math.cos(a + p[0]) * d * p[1], z = Math.sin(a + p[0]) * d * p[1], high = Math.min(34, p[2] * m), wide = p[3] * m;
 			// Ridges that run up to one point, with sheer walls of bare rock where no snow holds.
 			Forms.Form f = Forms.rough(rocks.peak(x, z, -6, wide * 1.7, high, a + p[0] + 0.4), s, 0.5, 6, 57);
-			sculpt.make(f, x - wide * 2.6, 0, z - wide * 2.6, x + wide * 2.6, high + 1, z + wide * 2.6, (bx, y, bz, up, in) -> in < 1.8 && (up > 0.62 || (bx - x) * 0.8 + (bz - z) * 0.6 + s.noise(bx, bz, 7, 51) * 2.5 > 0 || y > high * 0.8 - s.noise(bx, bz, 5, 51) * 3) ? "snow_block" : Tones.of("tuff", "andesite", "stone", "stone").at(s, 0.5 + up * 0.3, bx, y, bz));
+			sculpt.make(f, x - wide * 2.6, 0, z - wide * 2.6, x + wide * 2.6, high + 1, z + wide * 2.6, (bx, y, bz, up, in) -> in < 1.8 && ((bx - x) * 0.8 + (bz - z) * 0.6 + s.noise(bx, bz, 9, 51) * 5 > 0 || y > high * 0.72 - s.noise(bx, bz, 5, 51) * 4 || y < 2) ? "snow_block!" : Tones.of("tuff", "andesite", "stone", "stone").at(s, 0.5 + up * 0.3, bx, y, bz));
 		}
 		// A fall that froze on its way down.
 		double fx = Math.cos(a + 0.03) * d * 0.79, fz = Math.sin(a + 0.03) * d * 0.79;
@@ -189,7 +192,7 @@ final class FrozenMap extends Site {
 			return Math.max(Math.max(Math.abs(u) / 0.62 + Math.abs(v) - w * 1.25, Math.abs(u) - w * 0.55) * 0.66, Math.max(py - high, -3 - py));
 		}, x, 0, z, towards, tip);
 		double out = high * 0.7 + wide + 2;
-		sculpt.make(f, x - out, -1, z - out, x + out, high + 1, z + out, (a, y, b, up, in) -> ICE.at(s, 0.1 + y / high * 0.8 + up * 0.3, a, y, b), true, false);
+		sculpt.make(f, x - out, -1, z - out, x + out, high + 1, z + out, (a, y, b, up, in) -> up > 0.45 && y > high * 0.3 || y > high * (0.74 + 0.12 * s.noise(a, b, 3, 62)) ? "snow_block!" : ICE.at(s, 0.1 + y / high * 0.8 + up * 0.3, a, y, b), true, false);
 	}
 
 	/** Whoever was on board lives here now: two tents, a fire, and a sledge that's ready to go. */

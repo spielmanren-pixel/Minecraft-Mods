@@ -230,7 +230,8 @@ final class RoomMap extends Site {
 		}
 		for (int i = 0; i < high * 2; i++) for (int q = -half; q <= half; q++) {
 			int px = x + dx * i + (dx == 0 ? q : 0), pz = z + dz * i + (dz == 0 ? q : 0), twice = high * 2 - 1 - i;
-			for (int y = 0; y < twice / 2; y++) s.set(px, y, pz, wood);
+			// Its sides have a lighter piece let into them.
+			for (int y = 0; y < twice / 2; y++) s.set(px, y, pz, Math.abs(q) == half && i > 0 && y > 0 && y < twice / 2 - 1 ? "birch_planks" : wood);
 			if (twice % 2 == 1) s.set(px, twice / 2, pz, Tones.steps(wood) + "_slab");
 			s.floor(px, pz, (twice + 1) / 2);
 		}
@@ -333,7 +334,7 @@ final class RoomMap extends Site {
 						return Math.max(Forms.len(v, py - 2) - w, Math.max(-half - u, u - half - 3.4));
 					}, x - half - 4, 0, z - half - 4, x + half + 4, 5, z + half + 4, (px, py, pz, up, in) -> {
 						double u = (px - x) * c + (pz - z) * q;
-						return u > half - 0.5 || u < -half + 0.6 ? color : Math.abs(Math.abs(u) - half + 2) < 0.6 ? "black_concrete" : "white_concrete";
+						return u > half - 0.5 || u < -half + 0.6 ? color : Math.abs(Math.abs(u) - half + 2) < 0.6 || Math.abs(u) < 0.6 ? "black_concrete" : color.replace("concrete", "wool");
 					}, true, false);
 				}
 				case 1 -> {
@@ -353,10 +354,13 @@ final class RoomMap extends Site {
 				}
 				default -> {
 					boolean along = Tones.grain(x, 6, z) > 0.5;
-					for (int i = -2; i <= 2; i++) for (int w = -1; w <= 1; w++) for (int h = 0; h < 6; h++) {
+					for (int i = -2; i <= 2; i++) for (int w = -2; w <= 2; w++) for (int h = 0; h < 9; h++) {
 						int px = x + (along ? i * 3 : w), pz = z + (along ? w : i * 3);
 						if (s.toStart(px, pz) < 3 || !s.empty(px, h, pz)) continue;
-						s.set(px, h, pz, h == 1 && (i + w) % 2 == 0 || h == 4 && (w == 0 || i % 2 == 0) ? "white_concrete" : "black_concrete");
+						// Two halves with two to five eyes each, and a line between them.
+						int row = h > 4 ? h - 6 : h - 2, eyes = h > 4 ? 5 - Math.floorMod(i, 4) : 2 + Math.floorMod(i, 4);
+						boolean eye = h != 4 && Math.abs(row) < 2 && (w == 0 && row == 0 ? eyes % 2 == 1 : w == row && w != 0 || w == -row && w != 0 && eyes > 3);
+						s.set(px, h, pz, eye ? "black_concrete" : h == 4 ? "light_gray_concrete" : "smooth_quartz");
 					}
 				}
 			}
