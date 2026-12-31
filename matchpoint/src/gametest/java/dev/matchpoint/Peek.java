@@ -616,7 +616,8 @@ public final class Peek {
 
 	/** What's drawn on the menu that a game would start with. */
 	public static void choose(java.util.function.Consumer<Settings> how) {
-		ServerPlayer owner = Matchpoint.game().bots.people().getFirst();
+		// Whoever came back to life is the last one in the list.
+		ServerPlayer owner = Matchpoint.game().bots.people().stream().filter(Matchpoint.game()::mayControl).findFirst().orElseThrow();
 		// As if they had opened the menu before.
 		Matchpoint.game().menus.begin(owner);
 		Matchpoint.game().menus.change(owner, how);
