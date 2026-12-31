@@ -76,6 +76,7 @@ public class Matchpoint implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (game != null) Guard.run("closing the world", () -> {
 				game.replays.stop();
+				game.replays.settle();
 				game.closing();
 			});
 		});

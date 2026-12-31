@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,6 +141,42 @@ final class Recording {
 			boolean air() {
 				return real != null ? real.hasOnlyAir() : palette.length == 1 && palette[0].isAir();
 			}
+
+			boolean same(Part other) {
+				if (real == null || other.real == null) return false;
+				if (real == other.real) return true;
+				for (int i = 0; i < 4096; i++) if (at(i) != other.at(i)) return false;
+				return true;
+			}
+
+			CompoundTag write(java.util.function.ToIntFunction<BlockState> idOf) {
+				CompoundTag tag = new CompoundTag();
+				Map<BlockState, Integer> own = new LinkedHashMap<>();
+				int[] all = new int[4096];
+				BlockState last = null;
+				for (int i = 0; i < 4096; i++) {
+					BlockState now = at(i);
+					// Next to a stone there's mostly another one.
+					all[i] = now == last ? all[i - 1] : own.computeIfAbsent(now, s -> own.size());
+					last = now;
+				}
+				tag.putIntArray("states", own.keySet().stream().mapToInt(idOf).toArray());
+				if (own.size() > 256) tag.putIntArray("many", all);
+				else if (own.size() > 1) {
+					byte[] small = new byte[4096];
+					for (int i = 0; i < 4096; i++) small[i] = (byte) all[i];
+					tag.put("cells", new ByteArrayTag(small));
+				}
+				return tag;
+			}
+
+			static Part read(CompoundTag tag, List<BlockState> palette) {
+				Part part = new Part();
+				part.palette = java.util.Arrays.stream(tag.getIntArray("states").orElse(new int[1])).mapToObj(palette::get).toArray(BlockState[]::new);
+				part.cells = tag.getByteArray("cells").filter(c -> c.length == 4096).orElse(null);
+				part.many = tag.getIntArray("many").filter(c -> c.length == 4096).orElse(null);
+				return part;
+			}
 		}
 
 		static final class Column {
@@ -194,7 +231,26 @@ final class Recording {
 			return all;
 		}
 
-		CompoundTag write(java.util.function.ToIntFunction<BlockState> idOf) {
+		/**
+		 * Most of the ground is the same in every round of a match, so it's only kept once. That takes a moment, but nobody
+		 * waits for it: until then there are two of the same.
+		 */
+		void share(List<Scene> earlier) {
+			for (Long2ObjectMap.Entry<Column> e : columns.long2ObjectEntrySet()) for (int i = 0; i < count; i++) {
+				Part part = e.getValue().parts[i];
+				if (part.air()) continue;
+				for (int n = earlier.size() - 1; n >= 0; n--) {
+					Scene other = earlier.get(n);
+					Column column = other.columns.get(e.getLongKey());
+					int at = i + low - other.low;
+					if (column == null || at < 0 || at >= other.count || !part.same(column.parts[at])) continue;
+					part.real = column.parts[at].real;
+					break;
+				}
+			}
+		}
+
+		CompoundTag write(java.util.function.ToIntFunction<Part> number) {
 			CompoundTag root = new CompoundTag();
 			root.putInt("low", low);
 			root.putInt("count", count);
@@ -202,22 +258,7 @@ final class Recording {
 			for (Long2ObjectMap.Entry<Column> e : columns.long2ObjectEntrySet()) {
 				CompoundTag column = new CompoundTag();
 				column.putLong("at", e.getLongKey());
-				ListTag parts = new ListTag();
-				for (Part part : e.getValue().parts) {
-					CompoundTag tag = new CompoundTag();
-					Map<BlockState, Integer> own = new LinkedHashMap<>();
-					int[] cells = new int[4096];
-					for (int i = 0; i < 4096; i++) cells[i] = own.computeIfAbsent(part.at(i), s -> own.size());
-					tag.putIntArray("states", own.keySet().stream().mapToInt(idOf).toArray());
-					if (own.size() > 256) tag.putIntArray("many", cells);
-					else if (own.size() > 1) {
-						byte[] small = new byte[4096];
-						for (int i = 0; i < 4096; i++) small[i] = (byte) cells[i];
-						tag.put("cells", new ByteArrayTag(small));
-					}
-					parts.add(tag);
-				}
-				column.put("parts", parts);
+				column.putIntArray("parts", java.util.Arrays.stream(e.getValue().parts).mapToInt(number).toArray());
 				column.put("extras", tags(e.getValue().extras));
 				all.add(column);
 			}
@@ -225,21 +266,17 @@ final class Recording {
 			return root;
 		}
 
-		static Scene read(CompoundTag root, List<BlockState> palette) {
+		/** Null when a part of it is missing. */
+		static Scene read(CompoundTag root, List<Part> pieces) {
 			Scene scene = new Scene();
 			scene.low = root.getIntOr("low", 0);
 			scene.count = root.getIntOr("count", 0);
 			for (Tag t : root.getListOrEmpty("columns")) {
 				CompoundTag tag = (CompoundTag) t;
-				ListTag parts = tag.getListOrEmpty("parts");
+				int[] parts = tag.getIntArray("parts").orElse(new int[0]);
+				if (parts.length != scene.count) return null;
 				Column column = new Column(scene.count);
-				for (int i = 0; i < scene.count; i++) {
-					CompoundTag one = (CompoundTag) parts.get(i);
-					Part part = column.parts[i] = new Part();
-					part.palette = java.util.Arrays.stream(one.getIntArray("states").orElse(new int[0])).mapToObj(palette::get).toArray(BlockState[]::new);
-					part.cells = one.getByteArray("cells").filter(c -> c.length == 4096).orElse(null);
-					part.many = one.getIntArray("many").filter(c -> c.length == 4096).orElse(null);
-				}
+				for (int i = 0; i < parts.length; i++) column.parts[i] = pieces.get(parts[i]);
 				untag(tag.getListOrEmpty("extras"), column.extras);
 				scene.columns.put(tag.getLongOr("at", 0), column);
 			}
@@ -396,6 +433,17 @@ final class Recording {
 			palette.add(k);
 			return palette.size() - 1;
 		});
+		// Every piece of a map once, even when it's in all of the rounds. Of nothing but air there's only one.
+		ListTag pieces = new ListTag();
+		Map<Object, Integer> numbers = new IdentityHashMap<>();
+		java.util.function.ToIntFunction<Scene.Part> number = part -> {
+			Object what = part.air() ? pieces : part.real != null ? part.real : part;
+			Integer known = numbers.get(what);
+			if (known != null) return known;
+			numbers.put(what, pieces.size());
+			pieces.add(part.write(idOf));
+			return pieces.size() - 1;
+		};
 		writeHeard(root, registries);
 		ListTag actorTags = new ListTag();
 		for (Actor a : actors.values()) {
@@ -420,7 +468,7 @@ final class Recording {
 			t.putLong("air_at", round.airAt.asLong());
 			t.putInt("air_size", round.airSize);
 			t.putLong("time", round.time);
-			if (round.scene != null) t.put("scene", round.scene.write(idOf));
+			if (round.scene != null) t.put("scene", round.scene.write(number));
 			long[] basePos = new long[round.baseline.size()];
 			int[] baseState = new int[basePos.length];
 			int b = 0;
@@ -469,6 +517,7 @@ final class Recording {
 			roundTags.add(t);
 		}
 		root.put("rounds", roundTags);
+		root.put("pieces", pieces);
 		// Last, because everything before it may have added to it.
 		ListTag paletteTag = new ListTag();
 		for (BlockState s : palette) paletteTag.add(NbtUtils.writeBlockState(s));
@@ -564,6 +613,8 @@ final class Recording {
 		r.grain = Math.max(1, root.getIntOr("grain", 64));
 		List<BlockState> palette = new ArrayList<>();
 		for (Tag t : root.getListOrEmpty("palette")) palette.add(NbtUtils.readBlockState(BuiltInRegistries.BLOCK, (CompoundTag) t));
+		List<Scene.Part> pieces = new ArrayList<>();
+		for (Tag t : root.getListOrEmpty("pieces")) pieces.add(Scene.Part.read((CompoundTag) t, palette));
 		r.readHeard(root, registries);
 		for (Tag t : root.getListOrEmpty("actors")) {
 			CompoundTag a = (CompoundTag) t;
@@ -588,7 +639,7 @@ final class Recording {
 			round.airAt = BlockPos.of(from.getLongOr("air_at", 0));
 			round.airSize = from.getIntOr("air_size", 40);
 			round.time = rt.getLongOr("time", -1);
-			if (rt.get("scene") instanceof CompoundTag scene) round.scene = Scene.read(scene, palette);
+			if (rt.get("scene") instanceof CompoundTag scene && (round.scene = Scene.read(scene, pieces)) == null) return null;
 			round.changes(from, palette, old);
 			for (Tag tt : rt.getListOrEmpty("things")) {
 				if (!(tt instanceof CompoundTag c)) continue;

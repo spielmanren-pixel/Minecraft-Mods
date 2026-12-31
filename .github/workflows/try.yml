@@ -5,77 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  look:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - probe: "lobby choose:CASTLE game:CASTLE wait:12 win replay eyes wait:3 back"
-            far: 12
-          - probe: "lobby walk:LOBBY:6 walk:GAMES:8:0:7"
-            far: 8
-          - probe: "lobby walk:GAMES:8:7:7"
-            far: 8
-          - probe: "lobby walk:GAMES:8:14:7"
-            far: 8
-          - probe: "lobby walk:GAMES:8:21:7"
-            far: 8
-          - probe: "lobby walk:MAPS:8:0:6"
-            far: 10
-          - probe: "lobby walk:MAPS:8:6:6"
-            far: 10
-          - probe: "lobby walk:TWISTS:7:0:10"
-            far: 8
-          - probe: "lobby walk:TWISTS:7:10:10"
-            far: 8
-          - probe: "lobby walk:TWISTS:7:20:10"
-            far: 8
-          - probe: "lobby walk:TWISTS:7:30:12"
-            far: 8
-          - probe: "lobby walk:BEDS:8:0:6"
-            far: 10
-          - probe: "lobby walk:REST:8:0:7"
-            far: 8
-          - probe: "lobby walk:REST:8:7:8"
-            far: 8
-    defaults:
-      run:
-        working-directory: matchpoint
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: gradle
-      - name: Download Minecraft
-        run: |
-          ./gradlew help || ./gradlew help
-          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
-          exit 1
-      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
-      - name: A normal world
-        run: |
-          mkdir -p /tmp/srv && cd /tmp/srv
-          I=$(curl -s https://meta.fabricmc.net/v2/versions/installer | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['version'])")
-          curl -s -o srv.jar https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/$I/server/jar
-          echo eula=true > eula.txt; printf 'online-mode=false\nlevel-seed=matchpoint\n' > server.properties
-          (sleep 40; echo stop) | timeout 120 java -Xmx2G -jar srv.jar nogui > out.txt 2>&1 || true
-          grep -n "Done\|ERROR" out.txt | head -5; ls world
-          mkdir -p $GITHUB_WORKSPACE/matchpoint/run/saves && cp -a world $GITHUB_WORKSPACE/matchpoint/run/saves/look
-      - name: Look
-        timeout-minutes: 12
-        env:
-          PROBE: ${{ matrix.probe }}
-          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
-          LP_NUM_THREADS: 2
-        run: |
-          printf 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:${{ matrix.far }}\nsimulationDistance:8\npauseOnLostFocus:false\nnarrator:0\nenableVsync:false\nmaxFps:120\nskipMultiplayerWarning:true\nsoundCategory_master:0.0\n' > run/options.txt
-          nproc; free -m | head -2
-          xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClient --args="--quickPlaySingleplayer look --width 320 --height 180" > /tmp/look.txt 2>&1 || true
-          grep -a "PROBE" /tmp/look.txt | sed 's/.*PROBE/PROBE/' || true
-          echo "-----"; grep -a "error:\|ERROR\|Exception\|Caused by\|^\s*at knot" /tmp/look.txt | grep -v "OpenAL\|ALSA\|JWT\|Realms\|yggdrasil" | cut -c1-260 | head -60; tail -15 /tmp/look.txt | cut -c1-300
   play-test:
     runs-on: ubuntu-24.04
     strategy:
@@ -84,8 +13,8 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "killcam replays"
-          - "colosseum"
+          - "replays"
+          - "killcam"
     defaults:
       run:
         working-directory: matchpoint

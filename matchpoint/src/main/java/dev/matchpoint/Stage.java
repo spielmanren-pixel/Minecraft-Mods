@@ -139,8 +139,7 @@ final class Stage {
 		int low = scene == null ? 0 : real.getSectionIndexFromSectionY(scene.low), high = column == null ? low : low + scene.count;
 		for (int i = 0; i < from.length; i++) {
 			Recording.Scene.Part part = i >= low && i < high ? column.parts[i - low] : null;
-			to[i] = part != null && part.real != null ? part.real.copy() : from[i].copy();
-			if (part != null && part.real == null) for (int k = 0; k < 4096; k++) to[i].setBlockState(k & 15, k >> 8, k >> 4 & 15, part.at(k), false);
+			to[i] = part == null || part.air() && from[i].hasOnlyAir() ? from[i].copy() : piece(part, from[i]);
 		}
 		for (Map.Entry<BlockPos, BlockEntity> e : real.getBlockEntities().entrySet()) {
 			int up = real.getSectionIndex(e.getKey().getY());
@@ -155,6 +154,16 @@ final class Stage {
 		copy = new Copy(chunk, key, column != null);
 		copies.put(key, copy);
 		return copy;
+	}
+
+	/** A piece of the map. One from the disk becomes a real one the first time, because the other rounds have it too. */
+	private static LevelChunkSection piece(Recording.Scene.Part part, LevelChunkSection real) {
+		if (part.real != null && !part.air()) return part.real.copy();
+		LevelChunkSection made = real.copy();
+		for (int k = 0; k < 4096; k++) made.setBlockState(k & 15, k >> 8, k >> 4 & 15, part.at(k), false);
+		if (part.air()) return made;
+		part.real = made;
+		return made.copy();
 	}
 
 	/** Copies a part of the world ahead of time. Where a map had nothing but air, and there still is nothing else, the real one will do. */

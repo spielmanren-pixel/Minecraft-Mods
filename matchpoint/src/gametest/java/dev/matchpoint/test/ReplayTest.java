@@ -128,7 +128,9 @@ public class ReplayTest implements FabricClientGameTest {
 			c.teams = 0;
 			c.chaos = Settings.Chaos.OFF;
 		}));
-		until(server, s -> Peek.early().equals("CASTLE"), 1200);
+		for (int i = 0; i < 40 && !server.computeOnServer(s -> Peek.early().equals("CASTLE")); i++) context.waitTicks(20);
+		String state = server.computeOnServer(s -> Peek.earlyState());
+		check(server.computeOnServer(s -> Peek.early().equals("CASTLE")), "The map stands there before the match: " + state);
 		context.waitTicks(40);
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
 		List<Map<BlockPos, BlockState>> stood = new ArrayList<>();
@@ -359,6 +361,10 @@ public class ReplayTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			Peek.replay(host(s), "save");
 			Peek.replay(host(s), "save");
+		});
+		until(server, s -> !Peek.savedReplays().isEmpty(), 200);
+		context.waitTicks(10);
+		server.runOnServer(s -> {
 			check(Peek.savedReplays().size() == 1, "The match can be kept, once");
 			Peek.replay(host(s), "stop");
 			check(!Matchpoint.game().replaying(), "The owner can stop it");

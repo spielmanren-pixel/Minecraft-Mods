@@ -6,6 +6,7 @@ import dev.matchpoint.Recording.Thing;
 import dev.matchpoint.Recording.Track;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -20,6 +21,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -44,6 +47,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -145,7 +149,10 @@ public final class Replays {
 		if (level == null || round == null || round.end >= 0) return;
 		live.clear();
 		changed.clear();
-		round.begins(last.length, center, Recording.Scene.of(level, center));
+		List<Recording.Scene> earlier = last.rounds.stream().filter(r -> r != round && r.scene != null).map(r -> r.scene).toList();
+		Recording.Scene now = Recording.Scene.of(level, center);
+		round.begins(last.length, center, now);
+		if (!earlier.isEmpty()) Util.backgroundExecutor().execute(() -> now.share(earlier));
 	}
 
 	/** Whether block changes matter now, for a recording or for whoever watches one. */
@@ -532,7 +539,7 @@ public final class Replays {
 	void click(ServerPlayer owner, String[] parts) {
 		String what = parts.length > 1 ? parts[1] : "";
 		String said = press(owner, what, parts.length > 2 ? parts[2] : "");
-		if (said != null) owner.sendSystemMessage(Component.literal(said).withStyle(said.startsWith("Saved") ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		if (said != null) owner.sendSystemMessage(Component.literal(said).withStyle(ChatFormatting.YELLOW));
 	}
 
 	/** For /replay and what comes after it. */
@@ -556,8 +563,12 @@ public final class Replays {
 				return from == null || open && playing == null ? "There's nothing to save yet." : save(from, owner);
 			}
 			case "open" -> {
-				Recording saved = load(with);
-				return saved == null ? "That replay is broken." : watch(saved);
+				if (busy()) return "One moment.";
+				loading = CompletableFuture.supplyAsync(() -> load(with), Util.ioPool()).thenAcceptAsync(saved -> {
+					String problem = saved == null ? "That replay is broken." : watch(saved);
+					if (problem != null) owner.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+				}, game.server);
+				return null;
 			}
 			case "saved" -> savedPage(owner);
 			case "delete" -> delete(with);
@@ -813,23 +824,47 @@ public final class Replays {
 		}
 	}
 
-	/** Keeps a whole match for good. */
+	/** A replay that's being written or read right now. */
+	private CompletableFuture<?> saving, loading;
+
+	private boolean busy() {
+		return saving != null && !saving.isDone() || loading != null && !loading.isDone();
+	}
+
+	/** Before the world closes, what's being saved has to be on the disk. */
+	void settle() {
+		if (saving != null) saving.handle((done, e) -> null).completeOnTimeout(null, 20, TimeUnit.SECONDS).join();
+	}
+
+	/** Keeps a whole match for good. A long one takes a second, and nobody has to notice that. */
 	private String save(Recording match, ServerPlayer owner) {
 		if (!match.name.isEmpty()) return "It's saved already.";
+		if (busy()) return "One moment.";
 		String id = Long.toString(System.currentTimeMillis(), 36);
 		match.name = (match.rounds.size() == 1 ? match.rounds.getFirst().goal : match.rounds.size() + " rounds") + ", " + when(match);
-		try {
-			Files.createDirectories(folder());
-			NbtIo.writeCompressed(match.write(owner.registryAccess()), folder().resolve(id + ".dat"));
-			// The name on its own, so the list doesn't have to open every replay there is.
-			Files.writeString(folder().resolve(id + ".name"), match.name);
-			names.put(id, match.name);
-			return "Saved as \"" + match.name + "\". Find it under Saved replays.";
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save a replay", e);
-			match.name = "";
-			return "Couldn't save it: " + e.getMessage();
-		}
+		Path folder = folder();
+		String name = match.name;
+		saving = CompletableFuture.runAsync(() -> {
+			try {
+				Files.createDirectories(folder);
+				Path part = folder.resolve(id + ".part");
+				NbtIo.writeCompressed(match.write(game.server.registryAccess()), part);
+				// The name on its own, so the list doesn't have to open every replay there is.
+				Files.writeString(folder.resolve(id + ".name"), name);
+				Files.move(part, folder.resolve(id + ".dat"));
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		}, Util.ioPool());
+		saving.whenCompleteAsync((done, e) -> {
+			if (e == null) names.put(id, name);
+			else {
+				Matchpoint.LOGGER.warn("Could not save a replay", e);
+				match.name = "";
+			}
+			owner.sendSystemMessage(Component.literal(e == null ? "Saved as \"" + name + "\". Find it under Saved replays." : "Couldn't save it. Is the disk full?").withStyle(e == null ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+		}, game.server);
+		return null;
 	}
 
 	private Recording load(String id) {

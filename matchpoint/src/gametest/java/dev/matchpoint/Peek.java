@@ -620,6 +620,10 @@ public final class Peek {
 	}
 
 	/** The map that stands there before anyone started a game on it, or nothing. */
+	public static String earlyState() {
+		return Matchpoint.game().earlyState();
+	}
+
 	public static String early() {
 		MapBuilder early = Matchpoint.game().builtEarly();
 		return early == null ? "" : early.map.name();

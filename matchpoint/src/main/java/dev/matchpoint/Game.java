@@ -1152,6 +1152,14 @@ public class Game {
 	}
 
 	/** The next map if it stands there already, for the tests. */
+	/** Why it isn't there yet, for the tests. */
+	String earlyState() {
+		Settings next = upcoming();
+		Need need = next == null ? null : needOf(next);
+		return phase + " " + clock + ", next " + (next == null ? "nothing" : next.map + " " + next.goal + " " + next.gatherMode + (need == null ? ", needs nothing" : "")) + ", steady " + neededFor + (early == null ? "" : ", built " + Math.round(early.builder.progress() * 100) + "%")
+			+ (journal.tidying() ? ", tidying" : "") + (cleared ? ", cleared" : "") + (standing != null ? ", standing" : "") + (lobby != null && lobby.middle != null && lobby.ready(lobby.spare()) ? ", land there" : ", no land") + (lobby != null && lobby.starting() ? ", starting" : "");
+	}
+
 	MapBuilder builtEarly() {
 		return early != null && early.builder.progress() >= 1 ? early.builder : null;
 	}
