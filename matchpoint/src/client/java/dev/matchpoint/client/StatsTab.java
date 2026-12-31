@@ -30,6 +30,8 @@ final class StatsTab {
 	static String tab = YOU;
 	/** Whose stats are open. Empty for your own. */
 	static String who = "";
+	/** Everything there is to know about them, and not only the few that matter most. */
+	private static boolean more;
 	private static Stats.Sort sort = Stats.Sort.WINS;
 	/** Only one kind of game, or empty for all of them. */
 	private static String goal = "";
@@ -51,6 +53,7 @@ final class StatsTab {
 		who = "";
 		tab = YOU;
 		goal = "";
+		more = false;
 	}
 
 	/** Asks for what this page shows now. */
@@ -81,6 +84,7 @@ final class StatsTab {
 			Flat button = Flat.builder(Component.literal(to.equals(YOU) ? "My stats" : to.equals(HERE) ? "Leaderboard" : "Worldwide"), b -> {
 				tab = to;
 				who = "";
+				more = false;
 				screen.again();
 			}).width(third).height(22).icon(to.equals(YOU) ? "player_head" : to.equals(HERE) ? "nether_star" : "grass_block").build();
 			button.chosen = tab.equals(to) && (!to.equals(YOU) || who.isEmpty() || info != null && who.equals(info.me));
@@ -106,39 +110,50 @@ final class StatsTab {
 		wide.accept(new Person(full, l, place));
 		Stats.Line me = mine ? null : line(info.me);
 		if (me != null && me.rounds > 0) wide.accept(new Against(full, me, l));
-		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", "Most in a row: " + l.bestRow, columnOf(full, columns)));
-		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", number(l.wins) + " of " + number(l.rounds) + " rounds", columnOf(full, columns)));
-		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", "Assists: " + number(l.assists), columnOf(full, columns)));
-		add.accept(new Fact("skeleton_skull", oneDecimal(l.ratio()), "kills per death", "Died " + number(l.deaths) + (l.deaths == 1 ? " time" : " times"), columnOf(full, columns)));
-		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Kills without dying", columnOf(full, columns)));
-		add.accept(new Fact("red_dye", number(Math.round(l.damage)), "hearts of damage", "Taken: " + number(Math.round(l.taken)), columnOf(full, columns)));
-		add.accept(new Fact("bow", l.shot == 0 ? "None yet" : l.shot + " blocks", "furthest kill", weapon(l), columnOf(full, columns)));
-		if (l.bed == null || l.bed.rounds == 0) add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", "Final kills: " + number(l.finals), columnOf(full, columns)));
-		add.accept(new Fact("clock", Stats.time(l.seconds), "played", null, columnOf(full, columns)));
+		int one = one;
+		add.accept(new Fact("gold_ingot", number(l.wins), l.wins == 1 ? "win" : "wins", null, one));
+		add.accept(new Fact("iron_sword", number(l.kills), l.kills == 1 ? "kill" : "kills", null, one));
+		add.accept(new Fact("skeleton_skull", number(l.deaths), l.deaths == 1 ? "death" : "deaths", null, one));
+		add.accept(new Fact("red_bed", number(l.beds), l.beds == 1 ? "bed broken" : "beds broken", null, one));
+		if (!more) {
+			wide.accept(Flat.builder(Component.literal("More"), b -> {
+				more = true;
+				screen.again();
+			}).width(full).height(22).build());
+			return;
+		}
+		wide.accept(new Still.Heading(full, "All games"));
+		add.accept(new Fact("compass", Math.round(l.rate() * 100) + "%", "win rate", number(l.wins) + " of " + number(l.rounds) + " rounds", one));
+		add.accept(new Fact("diamond", number(l.bestRow), l.bestRow == 1 ? "win in a row" : "wins in a row", null, one));
+		add.accept(new Fact("golden_sword", oneDecimal(l.ratio()), "kills per death", "Assists: " + number(l.assists), one));
+		add.accept(new Fact("blaze_powder", number(l.streak), "best streak", "Kills without dying", one));
+		add.accept(new Fact("red_dye", number(Math.round(l.damage)), "hearts of damage", "Taken: " + number(Math.round(l.taken)), one));
+		add.accept(new Fact("bow", l.shot == 0 ? "None yet" : l.shot + " blocks", "furthest kill", weapon(l), one));
+		add.accept(new Fact("clock", Stats.time(l.seconds), "played", null, one));
 		// Someone from another leaderboard: that's all there is to know about them.
 		if (l.goals.isEmpty() && l.weapons.isEmpty() && info.players.stream().noneMatch(o -> o.id.equals(l.id))) return;
 		if (l.bed != null && l.bed.rounds > 0) {
 			Stats.Bed b = l.bed;
 			wide.accept(new Still.Heading(full, "Bed Wars"));
-			add.accept(new Fact("gold_ingot", number(b.wins), b.wins == 1 ? "win" : "wins", "Losses: " + number(b.losses()), columnOf(full, columns)));
-			add.accept(new Fact("blaze_powder", number(b.row), "win streak", "Best: " + b.bestRow, columnOf(full, columns)));
-			add.accept(new Fact("red_bed", number(b.broken), b.broken == 1 ? "bed broken" : "beds broken", "Beds lost: " + number(b.lost), columnOf(full, columns)));
-			add.accept(new Fact("diamond_sword", number(b.finals), b.finals == 1 ? "final kill" : "final kills", "Final deaths: " + number(b.finalDeaths), columnOf(full, columns)));
-			add.accept(new Fact("skeleton_skull", oneDecimal(b.ratio()), "final kills per death", null, columnOf(full, columns)));
-			add.accept(new Fact("iron_sword", number(b.kills), b.kills == 1 ? "kill" : "kills", "Deaths: " + number(b.deaths), columnOf(full, columns)));
+			add.accept(new Fact("gold_ingot", number(b.wins), b.wins == 1 ? "win" : "wins", "Losses: " + number(b.losses()), one));
+			add.accept(new Fact("blaze_powder", number(b.row), "win streak", "Best: " + b.bestRow, one));
+			add.accept(new Fact("red_bed", number(b.broken), b.broken == 1 ? "bed broken" : "beds broken", "Beds lost: " + number(b.lost), one));
+			add.accept(new Fact("diamond_sword", number(b.finals), b.finals == 1 ? "final kill" : "final kills", "Final deaths: " + number(b.finalDeaths), one));
+			add.accept(new Fact("skeleton_skull", oneDecimal(b.ratio()), "final kills per death", null, one));
+			add.accept(new Fact("iron_sword", number(b.kills), b.kills == 1 ? "kill" : "kills", "Deaths: " + number(b.deaths), one));
 		}
 		if (!l.goals.isEmpty()) {
 			wide.accept(new Still.Heading(full, "Games"));
-			top(l.goals).forEach(e -> add.accept(new Share(goalIcon(e.getKey()), goalName(e.getKey()), e.getValue(), columnOf(full, columns))));
+			top(l.goals).forEach(e -> add.accept(new Share(goalIcon(e.getKey()), goalName(e.getKey()), e.getValue(), one)));
 		}
 		if (!l.maps.isEmpty()) {
 			wide.accept(new Still.Heading(full, "Maps"));
-			top(l.maps).forEach(e -> add.accept(new Share(mapIcon(e.getKey()), mapName(e.getKey()), e.getValue(), columnOf(full, columns))));
+			top(l.maps).forEach(e -> add.accept(new Share(mapIcon(e.getKey()), mapName(e.getKey()), e.getValue(), one)));
 		}
 		List<Stats.Line> rivals = info.players.stream().filter(o -> o != l && l.took.getOrDefault(o.id, 0) + o.took.getOrDefault(l.id, 0) > 0)
 			.sorted(Comparator.comparingInt(o -> -(l.took.getOrDefault(o.id, 0) + o.took.getOrDefault(l.id, 0)))).limit(12).toList();
 		if (!rivals.isEmpty()) wide.accept(new Still.Heading(full, "Rivals"));
-		for (Stats.Line o : rivals) add.accept(new Rival(o, l.took.getOrDefault(o.id, 0), o.took.getOrDefault(l.id, 0), columnOf(full, columns), () -> show(o.id, screen)));
+		for (Stats.Line o : rivals) add.accept(new Rival(o, l.took.getOrDefault(o.id, 0), o.took.getOrDefault(l.id, 0), one, () -> show(o.id, screen)));
 	}
 
 	private static int third(int full) {
@@ -169,6 +184,7 @@ final class StatsTab {
 	private static void show(String id, MatchpointScreen screen) {
 		who = id;
 		tab = YOU;
+		more = false;
 		screen.again();
 	}
 

@@ -51,7 +51,7 @@ final class StatsPage {
 		page.put(1, tab(new ItemStack(Items.GOLDEN_HELMET), "Leaderboard", view.tab.isEmpty()), () -> view.tab = "");
 		page.put(2, tab(new ItemStack(Items.ENDER_EYE), "Worldwide", view.tab.equals("world")), () -> view.tab = "world");
 		page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> menus.click(p, menus.mayOpen(p) || game.mayControl(p) ? "main" : "me"));
-		if (view.tab.equals("you")) player(p, view, page);
+		if (view.tab.equals("you") || view.tab.equals("more")) player(p, view, page);
 		else if (view.tab.equals("bed")) bed(view, page);
 		else board(p, view, page);
 	}
@@ -101,6 +101,18 @@ final class StatsPage {
 		}
 		List<Component> about = List.of(line("Here", "number " + game.stats.place(l.id, Stats.Sort.WINS)), line("Last rounds", "").copy().append(form(l.form)));
 		page.put(4, Chest.picture(head(l.id), Component.literal(l.name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), about), (Chest.Click) null);
+		Stats.Line mine = game.stats.of(p.getStringUUID());
+		if (mine != null && mine != l && mine.rounds > 0) number(page, 6, "iron_sword", "You against " + l.name, Stats.versus(mine, l).stream().map(v -> Component.literal(v.label() + ": ").withStyle(ChatFormatting.GRAY)
+			.append(Component.literal(v.left()).withStyle(v.a() > v.b() ? ChatFormatting.GREEN : v.a() < v.b() ? ChatFormatting.RED : ChatFormatting.WHITE)).append(" to " + v.right())).toArray(Component[]::new));
+		if (view.tab.equals("you")) {
+			number(page, 19, "gold_ingot", l.wins + (l.wins == 1 ? " win" : " wins"));
+			number(page, 21, "iron_sword", l.kills + (l.kills == 1 ? " kill" : " kills"));
+			number(page, 23, "skeleton_skull", l.deaths + (l.deaths == 1 ? " death" : " deaths"));
+			number(page, 25, "red_bed", l.beds + (l.beds == 1 ? " bed broken" : " beds broken"));
+			page.put(40, Chest.picture("writable_book", Chest.text("More", ChatFormatting.WHITE), List.of()), () -> view.tab = "more");
+			page.line(5, "gray");
+			return;
+		}
 		number(page, 10, "gold_ingot", l.wins + (l.wins == 1 ? " win" : " wins"), line("Rounds", l.rounds), line("Win rate", Math.round(l.rate() * 100) + "%"), line("Matches won", l.matches), line("Best row", l.bestRow + " in a row"));
 		number(page, 11, "iron_sword", l.kills + (l.kills == 1 ? " kill" : " kills"), line("Deaths", l.deaths), line("Kills per death", Stats.oneDecimal(l.ratio())), line("Assists", l.assists), line("Double kills", l.doubles), line("Triple kills", l.triples));
 		number(page, 12, "blaze_powder", "Best streak: " + l.streak, line("First kills of a round", l.firsts), line("Won with 1 heart left", l.close), line("Rounds without dying", l.perfect));
@@ -108,9 +120,6 @@ final class StatsPage {
 		number(page, 14, "bow", "Furthest kill: " + l.shot + " blocks", weapons(l));
 		page.put(15, Chest.picture("red_bed", Chest.text("Bed Wars", ChatFormatting.AQUA), List.of(line("Wins", l.bed.wins), line("Win streak", l.bed.row), line("Beds broken", l.beds), line("Final kills", l.finals))), l.bed.rounds == 0 ? null : (Chest.Click) (right, shift) -> view.tab = "bed");
 		number(page, 16, "clock", Stats.time(l.seconds), line("First game", day(l.first)), line("Last game", day(l.seen)));
-		Stats.Line mine = game.stats.of(p.getStringUUID());
-		if (mine != null && mine != l && mine.rounds > 0) number(page, 6, "iron_sword", "You against " + l.name, Stats.versus(mine, l).stream().map(v -> Component.literal(v.label() + ": ").withStyle(ChatFormatting.GRAY)
-			.append(Component.literal(v.left()).withStyle(v.a() > v.b() ? ChatFormatting.GREEN : v.a() < v.b() ? ChatFormatting.RED : ChatFormatting.WHITE)).append(" to " + v.right())).toArray(Component[]::new));
 		number(page, 30, "compass", "By game", best(l.goals, true).toArray(Component[]::new));
 		number(page, 31, "filled_map", "By map", best(l.maps, false).toArray(Component[]::new));
 		number(page, 32, "skeleton_skull", "Rivals", rivals(l).toArray(Component[]::new));

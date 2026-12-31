@@ -110,7 +110,9 @@ public class StatsTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerPlayer p = friend(s, "Friend1");
 			Map<Integer, String> page = Peek.pictures(p);
-			check(page.get(4).startsWith("Friend1") && page.get(11).startsWith("2 kills"), "Without the mod, a page shows your stats");
+			check(page.get(4).startsWith("Friend1") && page.get(21).startsWith("2 kills") && !page.containsKey(32), "Without the mod, a page shows your stats");
+			Peek.press(p, 40);
+			check(Peek.pictures(p).get(11).contains("Assists"), "And more of them after a click");
 			Peek.press(p, 1);
 			page = Peek.pictures(p);
 			check(page.get(9).startsWith("1.  Player0") && page.containsKey(11), "The leaderboard has everyone, best first");
@@ -137,7 +139,10 @@ public class StatsTest implements FabricClientGameTest {
 		type(server, null, "mp stats");
 		context.waitTicks(10);
 		context.takeScreenshot("stats-mine");
-		check(shows(context, "2 wins") && shows(context, "Friend1: 2 to 0"), "/mp stats opens the page in the panel, with your own numbers");
+		check(shows(context, "2 wins") && shows(context, "2 kills") && !shows(context, "Friend1: 2 to 0"), "/mp stats opens the page in the panel, with the few numbers that matter most");
+		click(context, "More");
+		context.waitTicks(10);
+		check(shows(context, "Friend1: 2 to 0"), "And everything else is one click away");
 		context.getInput().setCursorPos(420, 300);
 		context.getInput().scroll(-20);
 		context.waitTicks(3);

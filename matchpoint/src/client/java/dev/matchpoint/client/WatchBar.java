@@ -3,12 +3,9 @@ package dev.matchpoint.client;
 import dev.matchpoint.Phase;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -88,8 +85,7 @@ final class WatchBar {
 
 	/** The color of their name, which is the color of their team. */
 	private static int color(PlayerInfo p) {
-		Component name = client().gui.hud.getTabList().getNameForDisplay(p);
-		return name.visit((style, text) -> style.getColor() == null || text.isEmpty() ? Optional.<Integer>empty() : Optional.of(style.getColor().getValue()), Style.EMPTY).orElse(0xFFFFFF) | 0xFF000000;
+		return new Words(client().gui.hud.getTabList().getNameForDisplay(p)).color(0xFFFFFFFF);
 	}
 
 	static boolean draw(GuiGraphicsExtractor g) {
