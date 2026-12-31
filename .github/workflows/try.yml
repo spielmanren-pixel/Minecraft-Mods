@@ -17,6 +17,8 @@ jobs:
           - "quick bots"
           - "bots match"
           - "match bots quick"
+          - "soak2 quick match bots"
+          - "bots quick"
     defaults:
       run:
         working-directory: matchpoint

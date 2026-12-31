@@ -138,10 +138,16 @@ public class BotTest implements FabricClientGameTest {
 			p.setHealth(6);
 			p.teleportTo(host(x).getX() + 3, host(x).getY(), host(x).getZ());
 		});
+		Vec3 stood = server.computeOnServer(x -> host(x).position());
 		until(server, x -> Peek.botManners(friend(x, "Jaxonn04")).get(1) > 0, 1200);
 		server.runOnServer(x -> check(friend(x, "Jaxonn04").isAlive(), "It steps back and eats when it's hurt: " + Peek.botManners(friend(x, "Jaxonn04"))));
 		for (int i = 0; i < 12 && !server.computeOnServer(x -> Peek.botManners(friend(x, "Jaxonn04")).stream().allMatch(n -> n > 0)); i++) {
 			server.runOnServer(x -> Matchpoint.LOGGER.info("BOTS manners {} at {} of {}, foe at {}: {}", Peek.botManners(friend(x, "Jaxonn04")), friend(x, "Jaxonn04").position(), Peek.center(), host(x).position(), Peek.bots()));
+			// Nobody moves this player, so it ends up in a corner with its back to the bot, where there's nothing to wait for. Back to the start, eye to eye.
+			if (i > 0) server.runOnServer(x -> {
+				Vec3 to = friend(x, "Jaxonn04").position().subtract(stood);
+				host(x).teleportTo(host(x).level(), stood.x, stood.y, stood.z, java.util.Set.of(), (float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90, 0, true);
+			});
 			int next = server.computeOnServer(x -> x.getTickCount()) + 200;
 			until(server, x -> x.getTickCount() >= next || Peek.botManners(friend(x, "Jaxonn04")).stream().allMatch(n -> n > 0), 300);
 		}
