@@ -50,6 +50,17 @@ public final class Peek {
 	}
 
 	/** The same for the arenas of the party games, small and big. */
+	/** Blocks that belong to no piece of a map's plan, and gaps nobody fits through. Maps without a plan have none. */
+	public static java.util.Set<String> planProblems() {
+		java.util.Set<String> wrong = new java.util.TreeSet<>();
+		for (ArenaMap map : ArenaMap.BUILT) for (int[] c : new int[][] {{16, 2}, {24, 3}, {40, 4}, {40, 8}, {50, 9}, {64, 12}, {100, 16}}) {
+			Sketch sketch = new Sketch(c[0], c[1], c[0] * 0.7, 7);
+			Maps.draw(map.name(), sketch);
+			if (!sketch.pieces.isEmpty()) for (String problem : Plan.wrong(sketch, c[0] < 32 ? c[0] - 2.5 : c[0] - 4)) wrong.add(map.label + " " + c[0] + ": " + problem);
+		}
+		return wrong;
+	}
+
 	public static java.util.Set<String> partyMapProblems() {
 		java.util.Set<String> wrong = new java.util.TreeSet<>();
 		for (ArenaMap map : ArenaMap.values()) if (map.special() && map != ArenaMap.BED_ISLANDS) for (int people : new int[] {1, 6, 16}) {

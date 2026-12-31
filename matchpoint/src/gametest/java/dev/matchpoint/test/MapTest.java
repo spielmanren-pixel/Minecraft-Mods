@@ -35,6 +35,7 @@ public class MapTest implements FabricClientGameTest {
 				java.util.Set<String> wrong = dev.matchpoint.Peek.mapProblems();
 				for (String problem : wrong) dev.matchpoint.Matchpoint.LOGGER.error("MAP BLOCK {}", problem);
 				check(wrong.isEmpty(), "Every block on every map exists");
+				if (maps.contains(ArenaMap.COLOSSEUM)) check(dev.matchpoint.Peek.planProblems().isEmpty(), "Every block of a planned map belongs to one of its pieces: " + dev.matchpoint.Peek.planProblems());
 			});
 			for (ArenaMap map : maps) {
 				for (Settings.MapSize size : Settings.MapSize.values()) {

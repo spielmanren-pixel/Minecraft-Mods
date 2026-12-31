@@ -109,7 +109,7 @@ public class CamTest implements FabricClientGameTest {
 
 	private static boolean rolling(ClientGameTestContext context, TestServerContext server) {
 		for (int i = 0; i < 60; i++) {
-			if (context.computeOnClient(c -> c.getCameraEntity() != null && c.getCameraEntity().getType() == EntityTypes.MANNEQUIN)) return true;
+			if (context.computeOnClient(c -> c.getCameraEntity() != null && c.getCameraEntity().getType() == EntityTypes.ITEM_DISPLAY)) return true;
 			context.waitTicks(1);
 		}
 		return false;

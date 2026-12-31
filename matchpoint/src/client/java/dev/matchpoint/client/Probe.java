@@ -30,6 +30,12 @@ public final class Probe {
 	private static int at = -1, ticks, quiet, frames;
 	private static long since, lastFrame, worstFrame, said;
 
+	private static boolean told(String what, int after) {
+		if (ticks < after) return false;
+		Glitches.tell(what);
+		return true;
+	}
+
 	public static void start() {
 		if (System.getenv("PROBE") == null) return;
 		step("world", () -> {
@@ -51,6 +57,10 @@ public final class Probe {
 				case "tp" -> step(what, () -> command("tp @s " + w[1] + " " + w[2] + " " + w[3]), () -> ticks > 800, 60);
 				// walk:PART:seconds:first:count
 				case "walk" -> step(what, () -> ProbeServer.walk(w[1], w.length > 3 ? Integer.parseInt(w[3]) : 0), () -> Glitches.walk(Minecraft.getInstance(), Integer.parseInt(w[2]), w.length > 4 ? Integer.parseInt(w[4]) : 200), 1500);
+				// The last match again, from the outside and through someone's eyes.
+				case "replay" -> step(what, () -> command("replay watch"), () -> told("replay", 500), 60);
+				case "eyes" -> step(what, () -> MatchpointClient.send("looknext", ""), () -> told("eyes", 300), 60);
+				case "back" -> step(what, () -> command("replay stop"), () -> told("back", 200), 60);
 				case "fly" -> step(what, () -> command("gamemode spectator"), () -> ticks > 20, 60);
 				case "stop" -> step("stop", () -> MatchpointClient.send("stop", ""), () -> (phase() == Phase.LOBBY || phase() == Phase.IDLE) && quiet > 60, 60);
 				case "reset" -> step("reset", () -> MatchpointClient.send("reset", ""), () -> phase() == Phase.IDLE && quiet > 60, 60);
