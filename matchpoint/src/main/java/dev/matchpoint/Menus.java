@@ -1561,7 +1561,7 @@ public class Menus {
 		Settings settings = settingsOf(player);
 		String here = "settwists:" + p + ":" + group.name() + ":";
 		List<Input> inputs = new ArrayList<>();
-		for (Twist twist : Twist.in(group)) inputs.add(new Input("twist_" + twist.name(), new BooleanInput(Component.literal(twist.label + ": " + twist.description), settings.twists.contains(twist), "true", "false")));
+		for (Twist twist : Twist.in(group)) inputs.add(new Input("twist_" + twist.name(), new BooleanInput(Component.literal(twist.label + (Hints.value(twist) == null ? "" : ": " + Hints.value(twist))), settings.twists.contains(twist), "true", "false")));
 		List<ActionButton> actions = new ArrayList<>();
 		for (Twist.Group other : Twist.Group.values()) {
 			long on = Twist.in(other).stream().filter(settings.twists::contains).count();
@@ -1570,7 +1570,7 @@ public class Menus {
 		if (!settings.twists.isEmpty()) actions.add(action("All off", null, "settwists:" + p + ":none"));
 		actions.add(action(Component.literal("3 random ones").withStyle(ChatFormatting.AQUA), null, BUTTON, "settwists:" + p + ":random"));
 		actions.add(action(Component.literal("Save").withStyle(ChatFormatting.GREEN), null, BUTTON, here + "done"));
-		String on = settings.twists.isEmpty() ? "No twists yet. Pick as many as you want." : "On: " + String.join(", ", settings.twists.stream().map(t -> t.label).toList());
+		String on = settings.twists.isEmpty() ? "No twists" : "On: " + String.join(", ", settings.twists.stream().map(t -> t.label).toList());
 		show(player, "Twists: " + group.label, List.of(text(on, settings.twists.isEmpty() ? ChatFormatting.GRAY : ChatFormatting.GREEN)), inputs, actions, action("Back without saving", null, "tab:" + p));
 	}
 

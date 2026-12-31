@@ -252,7 +252,6 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Volcano Island");
 			check(one.title().equals("Last one standing") && one.shows("Map: Volcano Island"), "Long lists have a page of their own");
 			one.click("Twists");
-			one.click("Size");
 			one.click("Giants");
 			one.click("Back");
 			// Their own preset of it.

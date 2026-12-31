@@ -77,7 +77,7 @@ public final class Pictures {
 		int size = Integer.parseInt(scene[1]), players = Integer.parseInt(scene[2]);
 		String name = scene[0].toUpperCase(Locale.ROOT);
 		if (name.startsWith("BED_")) {
-			BedPlan plan = new BedPlan(players, BedPlan.Theme.valueOf(name.substring(4)), 1, true);
+			BedPlan plan = new BedPlan(players, BedPlan.Theme.valueOf(name.substring(4)), 1, false);
 			Sketch sketch = new Sketch((int) plan.ring + size, players, plan.ring, 7);
 			BedMaps.draw(sketch, plan);
 			return sketch.finish();

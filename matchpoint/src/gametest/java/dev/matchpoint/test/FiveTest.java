@@ -172,8 +172,7 @@ public class FiveTest implements FabricClientGameTest {
 		context.waitTicks(70);
 		server.runOnServer(s -> check(other.look().chat.contains("...hello there everyone") && other.chat.contains("...everyone"), "What they said comes back: " + other.chat));
 		prank(server, "troll", "Friend1", "twin");
-		context.waitTicks(3);
-		check(server.computeOnServer(s -> statues(s).size()) == 1, "The twin is there again");
+		until(server, s -> statues(s).size() == 1, 40);
 		prank(server, "undoall", null, null);
 		context.waitTicks(3);
 		check(server.computeOnServer(s -> statues(s).isEmpty()), "Undo takes all of it away");

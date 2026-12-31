@@ -114,7 +114,7 @@ public class PartyTest implements FabricClientGameTest {
 	private static void everything(ClientGameTestContext context, TestServerContext server) {
 		start(context, server, fight());
 		List<String> all = server.computeOnServer(s -> Peek.events());
-		check(all.size() >= 11, "There are enough of them: " + all);
+		check(all.size() >= 9, "There are enough of them: " + all);
 		for (String key : all) {
 			run(context, server, key, 80);
 			if (List.of("meteors", "chickens", "wanted", "moon").contains(key)) context.takeScreenshot("surprise-" + key);

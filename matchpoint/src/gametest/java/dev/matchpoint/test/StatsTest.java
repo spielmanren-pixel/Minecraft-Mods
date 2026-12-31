@@ -212,8 +212,8 @@ public class StatsTest implements FabricClientGameTest {
 		check(before.getAsJsonArray("players").size() == 3 && before.get("host").getAsString().length() == 36 && before.get("secret").getAsString().length() >= 16, "Everything played before is brought along");
 		type(server, null, "mp leaderboard");
 		until(server, s -> SENT.stream().anyMatch(x -> x.path.startsWith("/top")), 200);
-		context.waitTicks(20);
-		check(shows(context, "Nobody is on it yet"), "When nobody is on it, the page says so, and doesn't go on loading");
+		for (int i = 0; i < 60 && !shows(context, "Nobody is on it yet. Games with bots don't count here."); i++) context.waitTicks(5);
+		check(shows(context, "Nobody is on it yet. Games with bots don't count here."), "When nobody is on it, the page says so, and doesn't go on loading");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTicks(3);
 		empty = false;

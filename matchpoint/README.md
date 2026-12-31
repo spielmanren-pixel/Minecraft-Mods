@@ -51,7 +51,7 @@ On a dedicated server, put both jars on the server. The first operator who joins
 
 - Daily challenges, levels, the wardrobe, bets, awards, Game Night, and a lot of games, maps, twists, sounds and hints that only got in the way
 
-The jar is about a third of the size it was.
+The jar went from 6.6 MB to 2.
 
 ## Games
 
@@ -63,7 +63,7 @@ The jar is about a third of the size it was.
 | **Hide and bluff** | Murder mystery, Prop hunt, Infection |
 | **All together** | Boss battle, Monster siege |
 
-Play one round, several, first to a score, or a tournament. Any game can have bots, 20 twists such as moon jumps and lucky blocks, 10 heroes with a power on F, cards between rounds, and 1.8.9 or modern PvP.
+Play one round, several, first to a score, or a tournament. Any game can have bots, twists such as moon jumps and lucky blocks, heroes with a power on F, cards between rounds, and 1.8.9 or modern PvP.
 
 ## Bed Wars
 

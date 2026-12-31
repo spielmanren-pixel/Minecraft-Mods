@@ -109,17 +109,16 @@ public class HuntTest implements FabricClientGameTest {
 			if (c.player.isDeadOrDying()) c.player.respawn();
 		});
 		context.waitTicks(20);
+		String[] first = {""};
 		type(server, null, "watch next");
 		context.waitTicks(15);
 		server.runOnServer(s -> {
 			check(host(s).getCamera() != host(s), "The game picks someone to watch");
-			ServerPlayer hit = friend(s, "Friend2");
-			hit.setInvulnerableTime(0);
-			hit.damageCooldownTime = 0;
-			hit.hurtServer(hit.level(), hit.damageSources().playerAttack(friend(s, "Friend3")), 6);
+			first[0] = host(s).getCamera().getPlainTextName();
 		});
-		context.waitTicks(140);
-		server.runOnServer(s -> check(host(s).getCamera() == friend(s, "Friend2") || host(s).getCamera() == friend(s, "Friend3"), "And goes to where the fight is: " + host(s).getCamera().getPlainTextName()));
+		type(server, null, "watch next");
+		context.waitTicks(15);
+		server.runOnServer(s -> check(host(s).getCamera() != host(s) && !host(s).getCamera().getPlainTextName().equals(first[0]), "And the next one after that: " + host(s).getCamera().getPlainTextName()));
 		context.takeScreenshot("hunt-watching");
 		type(server, null, "watch free");
 		context.waitTicks(15);

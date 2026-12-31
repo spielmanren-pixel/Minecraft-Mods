@@ -81,7 +81,7 @@ final class Gallery {
 	/** Whether it's there. When it isn't, it's the next one to be painted. */
 	static boolean has(String name) {
 		if (READY.containsKey(name)) return true;
-		if (TODO.peekFirst() != name && TODO.remove(name)) TODO.addFirst(name);
+		if (!name.equals(TODO.peekFirst()) && TODO.remove(name)) TODO.addFirst(name);
 		return false;
 	}
 
