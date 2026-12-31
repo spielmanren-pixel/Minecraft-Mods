@@ -128,7 +128,8 @@ final class Trees {
 		int limbs = size > 1.3 ? 6 : 5;
 		for (int i = 0; i < limbs; i++) {
 			double a = lean + Math.TAU * i / limbs + r(-0.2, 0.2), far = r(3.1, 4) * size, ey = y + high + r(0.2, 1.9) * size, ex = tx + Math.cos(a) * far, ez = tz + Math.sin(a) * far;
-			wood(Forms.curve(new double[][] {{Forms.mix(x, tx, 0.7), y + high * 0.72, Forms.mix(z, tz, 0.7), thick * 0.5}, {Forms.mix(tx, ex, 0.5), y + high * 0.95, Forms.mix(tz, ez, 0.5), thick * 0.4}, {ex, ey, ez, 0.4}}, 5), bark);
+			// On a small one they'd be as thick as the trunk.
+			if (size > 0.7) wood(Forms.curve(new double[][] {{Forms.mix(x, tx, 0.7), y + high * 0.72, Forms.mix(z, tz, 0.7), thick * 0.5}, {Forms.mix(tx, ex, 0.5), y + high * 0.95, Forms.mix(tz, ez, 0.5), thick * 0.4}, {ex, ey, ez, 0.4}}, 5), bark);
 			head(ex, ey + size, ez, r(2.6, 3.1) * size, r(2.1, 2.5) * size, 4, leaf);
 		}
 		head(tx, y + high + 4.4 * size, tz, 3.6 * size, 3 * size, 5, leaf);

@@ -34,6 +34,9 @@ public final class Bots {
 
 	/** How many more there are than the settings say, because someone has nobody to fight in the lobby. */
 	int guests;
+	/** The owner is testing: they all stand still, or they're all as good as this. */
+	boolean still;
+	Settings.BotSkill all;
 	/** Above 0 while one of them comes or goes, and nobody has to read about it. */
 	private static int hush;
 
@@ -42,6 +45,7 @@ public final class Bots {
 	private int searches, idle;
 	/** How long they thought, in how many ticks, for the tests. */
 	long thought;
+	private double recently;
 	int ticks;
 	/** What went wrong inside one of them, for the log and the tests. The game goes on without that one for a moment. */
 	final List<String> trouble = new ArrayList<>();
@@ -109,12 +113,26 @@ public final class Bots {
 			if (brains.containsKey(idOf(name)) || game.server.getPlayerList().getPlayers().stream().anyMatch(p -> p.getPlainTextName().equalsIgnoreCase(name))) continue;
 			join(name);
 		}
-		int i = 0;
-		for (Brain b : brains.values()) b.level = level(s, i++);
+		sort(s);
 	}
 
-	private static int level(Settings s, int i) {
-		return s.botSkill == Settings.BotSkill.MIXED ? new int[] {1, 0, 2, 1, 3, 0, 2, 1}[i % 8] : s.botSkill.ordinal();
+	/** How good each of them is. */
+	void sort(Settings s) {
+		int i = 0;
+		for (Brain b : brains.values()) {
+			b.good(b.asked != null ? b.asked.ordinal() : all != null ? all.ordinal() : grade(s, i));
+			i++;
+		}
+	}
+
+	/** How long they thought about the last ticks, in milliseconds for each. */
+	double took() {
+		return recently / 1e6;
+	}
+
+	/** From 0, who only just learned how to play, to 4, who's as good as people get. */
+	private static int grade(Settings s, int i) {
+		return s.botSkill == Settings.BotSkill.MIXED ? new int[] {2, 1, 3, 2, 4, 1, 3, 2}[i % 8] : s.botSkill.ordinal();
 	}
 
 	private boolean join(String name) {
@@ -130,7 +148,7 @@ public final class Bots {
 		} finally {
 			hush--;
 		}
-		Brain brain = new Brain(game, this, profile.id(), name, 1);
+		Brain brain = new Brain(game, this, profile.id(), name, 2);
 		brains.put(profile.id(), brain);
 		settle(bot);
 		bot.setGameMode(GameType.ADVENTURE);
@@ -182,7 +200,10 @@ public final class Bots {
 	// Every tick
 
 	void tick() {
-		if (brains.isEmpty()) return;
+		if (brains.isEmpty()) {
+			recently = 0;
+			return;
+		}
 		if (game.phase() == Phase.IDLE) {
 			if (++idle > 20) leave();
 			return;
@@ -206,7 +227,9 @@ public final class Bots {
 				b.fresh();
 			}
 		}
-		thought += System.nanoTime() - began;
+		long took = System.nanoTime() - began;
+		recently += (took - recently) * 0.05;
+		thought += took;
 		ticks++;
 	}
 

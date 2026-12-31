@@ -17,7 +17,7 @@ final class Well {
 	/** One color for each floor. */
 	private static final String[] COLORS = {"yellow", "orange", "red", "magenta", "purple", "blue"};
 	/** How far the next hole is, and how much room there always is between a beam and the shortest way. */
-	private static final double LEAST = 1.4, MOST = 2.1, ROOM = 1.5;
+	private static final double LEAST = 1, MOST = 2.1, ROOM = 1.5;
 
 	private Well() {
 	}
@@ -42,9 +42,9 @@ final class Well {
 		for (int i = 0; i < FLOORS.length; i++) {
 			int[] hole = holes.get(i);
 			boolean last = i == FLOORS.length - 1;
-			// One beam across in the upper half, and two from there on.
+			// One beam across in most of it, and two in what's left at the end.
 			int[] beam = last ? null : new int[] {beam(hole[0], holes.get(i + 1)[0], random), beam(hole[1], holes.get(i + 1)[1], random)};
-			if (beam != null && i < 2) beam[random.nextInt(2)] = 99;
+			if (beam != null && i < 4) beam[random.nextInt(2)] = 99;
 			for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) {
 				if (Math.hypot(x, z) > WIDE) continue;
 				int out = Math.max(Math.max(hole[0] - x, x - hole[0] - 1), Math.max(hole[1] - z, z - hole[1] - 1));

@@ -43,6 +43,7 @@ class OwnerMenus {
 		List<Group> groups;
 		if (target.equals("all")) groups = everyone();
 		else if (target.equals("world")) groups = List.of(world());
+		else if (target.equals("test")) groups = tests();
 		else {
 			ServerPlayer player = game.server.getPlayerList().getPlayers().stream().filter(p -> p.getStringUUID().equals(target)).findFirst().orElse(null);
 			if (player == null) return List.of();
@@ -78,6 +79,7 @@ class OwnerMenus {
 		for (int i = 0; i < recent.size(); i++) actions.add(Menus.action(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), null, Menus.WIDE_BUTTON, "powers:again:" + i));
 		actions.add(Menus.action(Component.literal("Everyone").withStyle(ChatFormatting.GOLD), null, Menus.BUTTON, "powers:all"));
 		actions.add(Menus.action(Component.literal("The world").withStyle(ChatFormatting.AQUA), null, Menus.BUTTON, "powers:world"));
+		actions.add(Menus.action(Component.literal("Testing").withStyle(ChatFormatting.AQUA), null, Menus.BUTTON, "powers:test"));
 		for (ServerPlayer player : game.server.getPlayerList().getPlayers()) {
 			String name = player.getPlainTextName() + (owner.isOwner(player) ? " (you)" : "");
 			actions.add(Menus.action(Component.literal(name), about(player), Menus.BUTTON, "powers:p:" + player.getStringUUID()));
@@ -280,6 +282,35 @@ class OwnerMenus {
 			Power.of("Storm", "Starts a thunderstorm.", "storm")));
 	}
 
+	/** Everything to try things out with. */
+	private List<Group> tests() {
+		List<Settings.BotSkill> skills = java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s != Settings.BotSkill.MIXED).toList();
+		Settings.BotSkill all = game.bots.all;
+		int next = all == null ? 0 : skills.indexOf(all) + 1;
+		List<Group> groups = new ArrayList<>(List.of(new Group("Right now", "", List.of(
+			Power.of("Bots stand still: " + (game.bots.still ? "On" : "Off"), "", "still"),
+			new Power("All bots: " + (all == null ? "As set" : all.label), "", "skill", next < skills.size() ? skills.get(next).name() : "set", false),
+			Power.of("Bot paths: " + (game.testing.ways() ? "On" : "Off"), "", "ways"),
+			Power.of("Speed numbers: " + (game.testing.numbers() ? "On" : "Off"), "", "numbers")))));
+		if (game.phase() == Phase.FIGHT) {
+			List<Power> round = new ArrayList<>();
+			if (game.contestants.values().stream().anyMatch(c -> c.in() && game.player(c) != null && owner.isOwner(game.player(c)))) round.add(Power.of("Win the round", "", "winnow"));
+			if (game.play instanceof BedWars) round.addAll(List.of(Power.of("64 of everything", "", "coins"), Power.of("Next upgrade", "", "hurry"), Power.of("Break other beds", "", "beds")));
+			if (!round.isEmpty()) groups.add(new Group("This round", "", round));
+		}
+		if (game.phase().running()) return groups;
+		groups.add(new Group("Go to a map", "", visits(Visit.maps())));
+		if (!game.ownMaps.all().isEmpty()) groups.add(new Group("Go to one of your maps", "", visits(Visit.own(game))));
+		groups.add(new Group("Go to a Bed Wars map", "", visits(Visit.beds())));
+		groups.add(new Group("Go where a game is played", "", visits(Visit.arenas())));
+		groups.add(new Group("Go somewhere in the lobby", "", Spot.all().stream().map(s -> new Power(s.label(), "", "spot", s.key(), false)).toList()));
+		return groups;
+	}
+
+	private static List<Power> visits(List<Visit.Stop> stops) {
+		return stops.stream().map(s -> new Power(s.label(), "", "visit", s.key(), false)).toList();
+	}
+
 	private static boolean allOf(List<ServerPlayer> players, Predicate<ServerPlayer> test) {
 		return !players.isEmpty() && players.stream().allMatch(test);
 	}
@@ -347,15 +378,20 @@ class OwnerMenus {
 			title = "The world";
 			groups = List.of(world());
 			i = 2;
+		} else if (parts[1].equals("test")) {
+			where = "powers:test";
+			title = "Testing";
+			groups = tests();
+			i = 2;
 		} else {
 			list(me, null);
 			return;
 		}
-		String back = player != null ? where : groups.size() == 1 ? "powers" : "powers:all";
+		String back = player != null || !where.equals("powers:all") && groups.size() > 1 ? where : groups.size() == 1 ? "powers" : "powers:all";
 		if (parts.length <= i) {
 			if (player != null) player(me, player, null);
 			else if (groups.size() == 1) group(me, where, title, groups.getFirst(), null, "powers");
-			else everyonePage(me, groups, null);
+			else pages(me, where, title, groups);
 			return;
 		}
 		String kind = parts[i];
@@ -397,28 +433,25 @@ class OwnerMenus {
 			return;
 		}
 		// The page again, with the buttons as they are now.
-		List<Group> now = player != null ? groups(me, player) : parts[1].equals("world") ? List.of(world()) : everyone();
+		List<Group> now = player != null ? groups(me, player) : parts[1].equals("world") ? List.of(world()) : parts[1].equals("test") ? tests() : everyone();
 		Group again = now.stream().filter(g -> g.name().equals(group.name())).findFirst().orElse(null);
 		if (again == null) {
 			if (player != null) player(me, player, done);
 			else list(me, done);
 			return;
 		}
-		// Watching puts the owner in someone else's view, so the menu gets out of the way.
-		if (what.equals("watch")) {
+		// These put the owner somewhere else, so the menu gets out of the way.
+		if (what.equals("watch") || what.equals("visit") || what.equals("spot")) {
 			Menus.close(me);
 			return;
 		}
 		group(me, where, title, again, done, back);
 	}
 
-	private void everyonePage(ServerPlayer me, List<Group> groups, String message) {
-		List<DialogBody> body = new ArrayList<>();
-		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
-		body.add(Menus.text("Powers for everyone at once.", ChatFormatting.GRAY));
+	private void pages(ServerPlayer me, String where, String title, List<Group> groups) {
 		List<ActionButton> actions = new ArrayList<>();
-		for (Group group : groups) actions.add(Menus.action(group.name() + "...", null, "powers:all:open:" + group.name()));
-		Menus.show(me, "Matchpoint: Everyone", body, List.of(), actions, Menus.action("Back", null, "powers"), false);
+		for (Group group : groups) actions.add(Menus.action(group.name() + "...", null, where + ":open:" + group.name()));
+		Menus.show(me, "Matchpoint: " + title, List.of(), List.of(), actions, Menus.action("Back", null, "powers"), false);
 	}
 
 	private void do_(ServerPlayer me, String what, String text, ServerPlayer player) {

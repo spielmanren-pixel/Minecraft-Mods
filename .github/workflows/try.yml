@@ -13,13 +13,12 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "botmaps1"
-          - "botmaps2"
-          - "botmaps3"
-          - "botmaps4"
-          - "botbeds"
-          - "botislands bottogether"
-          - "botteams botparty"
+          - "lobby"
+          - "ladder"
+          - "lobbygames quick"
+          - "bots panel"
+          - "owner newmenus"
+          - "botfights sports"
     defaults:
       run:
         working-directory: matchpoint

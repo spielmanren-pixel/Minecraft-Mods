@@ -634,8 +634,22 @@ final class BedWars extends Play {
 		return "";
 	}
 
+	/** How many seconds the owner skipped to see what comes next. */
+	private int skipped;
+
 	private int left(Stage s) {
-		return (int) Math.max(0, Math.round(s.seconds * settings().bedPace.factor) - game.clock / 20);
+		return (int) Math.max(0, Math.round(s.seconds * settings().bedPace.factor) - game.clock / 20 - skipped);
+	}
+
+	/** For the owner: the next thing that happens to everyone comes in 3 seconds. */
+	void hurry() {
+		Stage s = next();
+		if (s != null) skipped += Math.max(0, left(s) - 3);
+	}
+
+	/** For the owner: every bed but the one of this team is gone. */
+	void breakBeds(int but) {
+		for (Team t : teams) if (t.index != but) breakBed(t, null);
 	}
 
 	boolean reached(Stage s) {

@@ -507,7 +507,7 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Friends' menu: OFF");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-on");
-		check(shows(context, "Settings: Shared") && shows(context, "New friends can: Start games and change settings") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
+		check(shows(context, "Settings: Shared") && shows(context, "New friends can: Start games and change settings") && shows(context, "Everyone..."), "The Owner page shows who may do what, and everyone in the world");
 		use(context, new Settings());
 	}
 

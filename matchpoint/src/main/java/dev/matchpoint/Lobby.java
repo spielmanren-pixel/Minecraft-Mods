@@ -102,6 +102,7 @@ final class Lobby {
 	final Docks docks;
 	final Kickabout soccer;
 	final Dropper dropper;
+	final Visit visit;
 	private final List<Fun> fun;
 	private final Fields fields;
 	/** Words and other things on the island that aren't blocks. */
@@ -118,7 +119,8 @@ final class Lobby {
 		docks = new Docks(this);
 		soccer = new Kickabout(this);
 		dropper = new Dropper(this);
-		fun = List.of(climb, high, ring, docks, soccer, dropper);
+		visit = new Visit(this);
+		fun = List.of(climb, high, ring, docks, soccer, dropper, visit);
 		fields = new Fields(this);
 	}
 
@@ -149,6 +151,15 @@ final class Lobby {
 
 	private static boolean near(BlockPos a, BlockPos b, int far) {
 		return Math.abs(a.getX() - b.getX()) <= far && Math.abs(a.getZ() - b.getZ()) <= far;
+	}
+
+	/** Where a map stands that somebody only looks at. */
+	BlockPos visiting() {
+		return anchor.offset(0, 0, -AWAY);
+	}
+
+	boolean onVisit(BlockPos at) {
+		return near(at, visiting(), ROOM);
 	}
 
 	boolean isIsland(BlockPos at) {
@@ -209,14 +220,20 @@ final class Lobby {
 		tidy(at -> near(at, to, ROOM));
 	}
 
-	/** How far down the maps on the two places ever went. */
-	private final int[] lowest = {Integer.MAX_VALUE, Integer.MAX_VALUE};
+	/** How far down the maps on the two places ever went, and the ones somebody looked at. */
+	private final int[] lowest = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+
+	/** The two places for games, and the one for looking around. */
+	private BlockPos place(int i) {
+		return i == 2 ? visiting() : anchor.offset(0, 0, i * AWAY);
+	}
+
 	/** Whether a game was played in the world itself since everything was cleared away the last time, and whether that's being cleared away. */
 	private boolean wild, clearsAll;
 
 	/** A map is going up here, and that's the lowest it goes. */
 	void stands(BlockPos center, int low) {
-		for (int i = 0; i < 2; i++) if (near(center, anchor.offset(0, 0, i * AWAY), 8)) lowest[i] = Math.min(lowest[i], low);
+		for (int i = 0; i < 3; i++) if (near(center, place(i), 8)) lowest[i] = Math.min(lowest[i], low);
 	}
 
 	/**
@@ -228,12 +245,12 @@ final class Lobby {
 		wild = false;
 		boolean all = clearsAll;
 		int[] low = lowest.clone();
-		game.journal().startTidying(game.server.getLevel(where), at -> isIsland(at) || keep.test(at) || !all && isLand(at, low));
+		game.journal().startTidying(game.server.getLevel(where), at -> isIsland(at) || visit.stays(at) || keep.test(at) || !all && isLand(at, low));
 	}
 
 	private boolean isLand(BlockPos at, int[] low) {
-		for (int i = 0; i < 2; i++) if (near(at, anchor.offset(0, 0, i * AWAY), ROOM)) return at.getY() < low[i];
-		return at.getY() < Math.min(low[0], low[1]);
+		for (int i = 0; i < 3; i++) if (near(at, place(i), ROOM)) return at.getY() < low[i];
+		return at.getY() < Math.min(low[0], Math.min(low[1], low[2]));
 	}
 
 	boolean onSpare(BlockPos at) {
@@ -258,6 +275,7 @@ final class Lobby {
 		// So nobody waits for them when they get there.
 		keep(level, beside());
 		if (middle != null && (game.phase() == Phase.LOBBY || game.phase() == Phase.ENDED || game.journal().tidying())) for (int i = 0; i < 2; i++) keep(level, anchor.offset(0, 0, i * AWAY));
+		if (visit.wants()) keep(level, visiting());
 		if (next == null) return;
 		if (!turned) {
 			if (game.journal().tidying()) return;
@@ -408,6 +426,7 @@ final class Lobby {
 				f.tick(p, now);
 				if (f.has(p.getUUID())) break;
 			}
+			if (now % 10 == 0) p.getFoodData().setFoodLevel(20);
 			if (now % 10 == 0 && at(p) == null && (p.getInventory().getItem(0).isEmpty() || !Goals.marked(p.getInventory().getItem(0), "menu"))) carry(p);
 		}
 		catchFallers();
@@ -429,11 +448,15 @@ final class Lobby {
 		return true;
 	}
 
-	Boolean usesOn(ServerPlayer p, ItemStack held, BlockPos at) {
+	/** They use what they hold on a block, or put it down at a spot. */
+	Boolean usesOn(ServerPlayer p, ItemStack held, BlockPos on, BlockPos at) {
+		// Doors open for everyone. Nobody eats the cakes, sleeps in the beds or goes through the chests.
+		if (p.level().getBlockState(on).is(net.minecraft.tags.BlockTags.DOORS)) return null;
 		if (Goals.marked(held, "menu") || Goals.marked(held, "leave")) return uses(p, held);
-		if (!(held.getItem() instanceof net.minecraft.world.item.BlockItem)) return null;
 		Fun f = at(p);
-		return f != null && f.builds(p, at) ? null : Boolean.FALSE;
+		if (f == null) return Boolean.FALSE;
+		if (!(held.getItem() instanceof net.minecraft.world.item.BlockItem)) return null;
+		return f.builds(p, at) ? null : Boolean.FALSE;
 	}
 
 	boolean breaks(ServerPlayer p, BlockPos at, BlockState state) {

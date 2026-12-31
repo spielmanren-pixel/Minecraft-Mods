@@ -61,6 +61,8 @@ final class Course {
 	final String key, label, title;
 	/** What it goes around. */
 	final int x, z;
+	/** How far from its middle somebody has made it to the end. */
+	final double top;
 	/** From the start to the end. */
 	final List<Step> steps;
 
@@ -70,6 +72,7 @@ final class Course {
 		this.title = title;
 		this.x = x;
 		this.z = z;
+		top = lookout ? 4.2 : 11;
 		List<Step> all = new ArrayList<>(List.of(start));
 		double angle = Math.atan2(start.midZ() - z, start.midX() - x);
 		for (int p = 0; p < parts.size(); p++) {

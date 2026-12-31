@@ -51,13 +51,14 @@ public class BotTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		List<String> parts = PARTS.keySet().stream().filter(TestWorld::wanted).toList();
 		List<String> tours = TOUR.keySet().stream().filter(TestWorld::wanted).toList();
-		if (parts.isEmpty() && tours.isEmpty() && !wanted("bots")) return;
+		if (parts.isEmpty() && tours.isEmpty() && !wanted("bots") && !wanted("ladder")) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
 			if (wanted("bots")) {
 				basics(context, server);
 			}
+			if (wanted("ladder")) for (int[] two : new int[][] {{0, 4}, {0, 1}, {1, 2}, {2, 3}, {3, 4}}) ladder(server, two[0], two[1]);
 			for (String part : parts) for (Goal goal : PARTS.get(part)) play(context, server, goal);
 			for (String tour : tours) for (ArenaMap map : TOUR.get(tour)) travel(server, map);
 		}
@@ -184,6 +185,32 @@ public class BotTest implements FabricClientGameTest {
 		});
 		// It looks around and thinks in between, so give it a while.
 		until(server, x -> !friend(x, "Jaxonn04").blockPosition().closerThan(cell, 2), 1100);
+		action(server, "stop", null);
+		reset(server);
+	}
+
+	/** Two of them, one better than the other, with the same things in their hands for a minute and a half. */
+	private static void ladder(TestServerContext server, int worse, int better) {
+		Settings s = settings(Goal.MOST_KILLS);
+		s.map = ArenaMap.COLOSSEUM;
+		s.bots = 2;
+		s.killTarget = 0;
+		s.fightMinutes = 10;
+		s.respawnSeconds = 0;
+		server.runOnServer(x -> s.spectators.add(host(x).getStringUUID()));
+		action(server, "start", s);
+		waitFor(server, Phase.FIGHT, 2400);
+		int from = server.computeOnServer(x -> {
+			Peek.grade(friend(x, "Jaxonn04"), worse);
+			Peek.grade(friend(x, "lilyrose_"), better);
+			return x.getTickCount();
+		});
+		until(server, x -> x.getTickCount() > from + 1800, 2400);
+		server.runOnServer(x -> {
+			int[] kills = {Peek.kills("Jaxonn04"), Peek.kills("lilyrose_")};
+			Matchpoint.LOGGER.info("LADDER {} against {}: {} to {} kills, {}", worse, better, kills[0], kills[1], Peek.bots());
+			check(better - worse < 4 || kills[1] > kills[0] + 1, "Ultra beats very easy: " + kills[1] + " to " + kills[0]);
+		});
 		action(server, "stop", null);
 		reset(server);
 	}

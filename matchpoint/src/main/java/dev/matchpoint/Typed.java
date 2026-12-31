@@ -277,7 +277,7 @@ final class Typed {
 			case "loadout" -> count(fits, game.settings.loadouts.stream().map(l -> l.name).toList());
 			case "bots" -> {
 				for (int bots : new int[] {0, 3, 5, 7, 11}) fits.put(String.valueOf(bots), bots == 0 ? "No bots" : bots + " bots");
-				for (Settings.BotSkill skill : Settings.BotSkill.values()) if (skill != Settings.BotSkill.MIXED) fits.put(skill.label.toLowerCase(java.util.Locale.ROOT), skill.help);
+				for (Settings.BotSkill skill : Settings.BotSkill.values()) if (skill != Settings.BotSkill.MIXED) fits.put(skill.label.toLowerCase(java.util.Locale.ROOT).replace(" ", ""), skill.help);
 			}
 			case "help" -> {
 				for (Word w : WORDS) if (w.kind != Kind.OWNER || game.mayControl(player)) fits.put(w.name, w.help);

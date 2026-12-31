@@ -639,10 +639,11 @@ public class Settings {
 
 	/** How good the bots are. */
 	public enum BotSkill implements Named {
+		VERY_EASY("Very easy", "They only just learned how to play."),
 		EASY("Easy", "They miss a lot and turn slowly."),
-		NORMAL("Normal", "About as good as most people."),
+		NORMAL("Medium", "About as good as most people."),
 		HARD("Hard", "They block, combo and hardly miss."),
-		INSANE("Insane", "As good as they get."),
+		INSANE("Ultra", "As good as people get."),
 		MIXED("A bit of everything", "Every bot is as good as it is.");
 
 		public final String label, help;

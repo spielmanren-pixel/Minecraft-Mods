@@ -354,10 +354,13 @@ final class RoomMap extends Site {
 				}
 				default -> {
 					boolean along = Tones.grain(x, 6, z) > 0.5;
-					for (int i = -2; i <= 2; i++) for (int w = -1; w <= 1; w++) for (int h = 0; h < 6; h++) {
+					for (int i = -2; i <= 2; i++) for (int w = -2; w <= 2; w++) for (int h = 0; h < 9; h++) {
 						int px = x + (along ? i * 3 : w), pz = z + (along ? w : i * 3);
 						if (s.toStart(px, pz) < 3 || !s.empty(px, h, pz)) continue;
-						s.set(px, h, pz, (h == 1 && (i + w) % 2 == 0 || h == 4 && (w == 0 || i % 2 == 0)) && h != 3 || h == 3 ? "black_concrete" : "smooth_quartz");
+						// Two halves with two to five eyes each, and a line between them.
+						int row = h > 4 ? h - 6 : h - 2, eyes = h > 4 ? 5 - Math.floorMod(i, 4) : 2 + Math.floorMod(i, 4);
+						boolean eye = h != 4 && Math.abs(row) < 2 && (w == 0 && row == 0 ? eyes % 2 == 1 : w == row && w != 0 || w == -row && w != 0 && eyes > 3);
+						s.set(px, h, pz, eye ? "black_concrete" : h == 4 ? "light_gray_concrete" : "smooth_quartz");
 					}
 				}
 			}

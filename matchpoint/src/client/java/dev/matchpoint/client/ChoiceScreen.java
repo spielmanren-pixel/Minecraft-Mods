@@ -21,6 +21,8 @@ final class ChoiceScreen<T> extends Sheet {
 	private Function<T, String> group;
 	/** Turns everything off. Set when any number can be on. */
 	private Runnable clear;
+	/** What comes of closing it without picking anything. */
+	private Runnable skipped;
 	private Scroller scroll;
 	private double scrolled = -1;
 	private String find = "";
@@ -37,6 +39,18 @@ final class ChoiceScreen<T> extends Sheet {
 	ChoiceScreen<T> grouped(Function<T, String> group) {
 		this.group = group;
 		return this;
+	}
+
+	ChoiceScreen<T> skipped(Runnable skipped) {
+		this.skipped = skipped;
+		return this;
+	}
+
+	@Override
+	public void removed() {
+		super.removed();
+		if (skipped != null) skipped.run();
+		skipped = null;
 	}
 
 	/** Several can be on at once. A click turns one on or off, and the list stays open. */
@@ -141,6 +155,7 @@ final class ChoiceScreen<T> extends Sheet {
 
 		@Override
 		void press(int button) {
+			screen.skipped = null;
 			if (screen.clear == null) screen.onClose();
 			else Sounds.click();
 			screen.onPick.accept(value);

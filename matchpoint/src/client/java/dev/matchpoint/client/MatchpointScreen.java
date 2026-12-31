@@ -1082,9 +1082,10 @@ public class MatchpointScreen extends Stage {
 			rows.wide(Flat.builder(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), b -> power("again", null, index)).width(full()).build());
 		}
 		LinearLayout all = LinearLayout.horizontal().spacing(GAP);
-		int half = (full() - GAP) / 2;
-		all.addChild(Flat.builder(Component.literal("Everyone at once..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.ALL))).width(half).icon("command_block").build());
-		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(half).icon("grass_block").tip("Time, weather and game speed").build());
+		int third = (full() - 2 * GAP) / 3;
+		all.addChild(Flat.builder(Component.literal("Everyone..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.ALL))).width(third).icon("command_block").build());
+		all.addChild(Flat.builder(Component.literal("The world..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.WORLD))).width(third).icon("grass_block").tip("Time, weather and game speed").build());
+		all.addChild(Flat.builder(Component.literal("Testing..."), b -> minecraft.gui.setScreen(new PowersScreen(this, PowersScreen.TEST))).width(third).icon("spyglass").tip("Go to any map, and more").build());
 		rows.wide(all);
 		for (State.PlayerInfo player : MatchpointClient.state.players) rows.add(new Person(column, player, () -> minecraft.gui.setScreen(new PowersScreen(this, player.id()))));
 	}

@@ -1,13 +1,13 @@
 <img src="art/banner.png" alt="Matchpoint" width="640">
 
-# Matchpoint 6.0
+# Matchpoint 6.1
 
 Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecraft world, with friends or bots. When it's over, your world and everyone's items are back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 6.0](#new-in-60)
+- [New in 6.1](#new-in-61)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,13 +27,21 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 6.0
+## New in 6.1
+
+- All 16 maps look better from the ground: cleaner hills, lava that runs all the way down, banners on the castle, a gravel walk around the manor and more
+- Everybody gets out of the water again: Pirate Harbor has a real beach, and ladders at its piers
+- Bots no longer creep around with a drawn bow or dig themselves into a hill
+- Big words on the screen are easier to read, and whoever wins reads just that
+- The map vote fits small windows
+- New pictures of the maps, each from its best side
+
+### New in 6.0
 
 - Every map is built again from nothing, with the same names and themes: round towers, bent trees, real roofs, and room to breathe
 - A new lobby on its own island
 - All eleven Bed Wars looks have their own islands, shops and middle, from a floating pyramid to a giant pumpkin
 - New places for the party games: a geode for Glass bridge, a forge for Anvil rain, a stadium, a crown of planets and more
-- Nobody can swim out of a map any more, or get stuck in a pit
 
 ## Games
 

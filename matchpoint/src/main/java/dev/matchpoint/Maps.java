@@ -45,8 +45,9 @@ final class Maps {
 			});
 		}
 		skirts(s);
-		Pockets.fill(s);
+		// The wall around it first: what's shut in between a rock and the wall is a hole too.
 		s.fence(s.bottom);
+		Pockets.fill(s);
 		s.base();
 	}
 

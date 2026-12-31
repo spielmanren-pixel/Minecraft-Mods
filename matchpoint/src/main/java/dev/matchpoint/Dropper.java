@@ -68,7 +68,7 @@ final class Dropper extends Lobby.Fun {
 		}
 		if (streaks.putIfAbsent(p.getUUID(), 0) == null) {
 			// A lot lighter, so there's time to steer.
-			Game.setModifier(p, Attributes.GRAVITY, SLOW, -0.75, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			Game.setModifier(p, Attributes.GRAVITY, SLOW, -0.78, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		}
 		double y = from(p).y;
 		if (y > -2) return;
@@ -86,7 +86,7 @@ final class Dropper extends Lobby.Fun {
 	}
 
 	/** On the edge again, looking in. */
-	private void back(ServerPlayer p) {
+	void back(ServerPlayer p) {
 		used = true;
 		double x = 0.53, z = -0.85, out = Well.WIDE + 1.2;
 		lobby.put(p, lobby.at(Well.X + x * out, 0, Well.Z + z * out), lobby.at(Well.X, 0, Well.Z));

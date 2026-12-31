@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -30,10 +31,18 @@ final class Ring extends Lobby.Fun {
 	private final Map<UUID, Fighter> in = new HashMap<>();
 	private Entity board;
 	/** Whoever has the whole server to themselves gets someone to fight after this long, and anyone else when nobody came for half a minute. */
-	private static final int SOON = 40, LATER = 600;
+	private static final int SOON = 12, LATER = 600;
+	/** Whoever still hasn't said how good that should be after this long gets the usual. */
+	private static final int PATIENCE = 600;
 	/** For how long someone's alone in there, and the bot who came to fight them. */
 	private int alone;
 	private UUID guest;
+	/** Who has to say how good the bot should be, since when, and the page they do that on without the mod. */
+	private UUID asks;
+	private int askedAt;
+	private Consumer<Chest> page;
+	/** What everyone in there said, until they leave, and what they said the last time. */
+	private final Map<UUID, Settings.BotSkill> said = new HashMap<>(), last = new HashMap<>();
 
 	Ring(Lobby lobby) {
 		super(lobby);
@@ -60,6 +69,9 @@ final class Ring extends Lobby.Fun {
 		in.clear();
 		alone = 0;
 		guest = null;
+		asks = null;
+		page = null;
+		said.clear();
 		game.bots.guests = 0;
 		board = null;
 		show();
@@ -143,8 +155,10 @@ final class Ring extends Lobby.Fun {
 		for (UUID id : List.copyOf(in.keySet())) {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 			Fighter f = in.get(id);
-			if (p == null) in.remove(id);
-			else if (f.backAt > 0 && now >= f.backAt) {
+			if (p == null) {
+				in.remove(id);
+				said.remove(id);
+			} else if (f.backAt > 0 && now >= f.backAt) {
 				f.backAt = 0;
 				f.safeUntil = now + SAFE;
 				p.setGameMode(GameType.ADVENTURE);
@@ -155,16 +169,74 @@ final class Ring extends Lobby.Fun {
 		// Nobody has to wait for someone to fight.
 		long people = in.keySet().stream().filter(id -> !Bots.is(id)).count();
 		if (people == 1 && in.size() == 1) {
-			int waits = game.bots.people().size() == 1 ? SOON : LATER;
-			// Again when that one never got here.
-			if (++alone >= waits && (guest == null || alone % 100 == 0)) invite();
+			ServerPlayer p = game.server.getPlayerList().getPlayer(in.keySet().iterator().next());
+			if (++alone < (game.bots.people().size() == 1 ? SOON : LATER)) return;
+			if (!said.containsKey(p.getUUID())) {
+				if (asks == null) ask(p);
+				else if (game.clock - askedAt > PATIENCE || page != null && game.clock - askedAt > 5 && !Chest.shows(p, page)) says(p, "");
+			} else if (guest == null || alone % 100 == 0) invite(said.get(p.getUUID()));
 		} else {
 			alone = 0;
+			asked();
 			if (people == 0 && !in.isEmpty() || people != 1 && guest != null) sendAway();
 		}
 	}
 
-	private void invite() {
+	private static final List<Settings.BotSkill> SKILLS = List.of(Settings.BotSkill.VERY_EASY, Settings.BotSkill.EASY, Settings.BotSkill.NORMAL, Settings.BotSkill.HARD, Settings.BotSkill.INSANE);
+
+	/** How good someone wanted the bot to be the last time, while they have to say it again. Null when they don't. */
+	Settings.BotSkill asks(UUID who) {
+		return who.equals(asks) ? last.getOrDefault(who, Settings.BotSkill.NORMAL) : null;
+	}
+
+	private void ask(ServerPlayer p) {
+		asks = p.getUUID();
+		askedAt = game.clock;
+		if (game.hasMod(p)) {
+			game.sendState(p);
+			return;
+		}
+		page = chest -> {
+			for (int i = 0; i < SKILLS.size(); i++) {
+				Settings.BotSkill skill = SKILLS.get(i);
+				ItemStack picture = Chest.picture(Icons.value(skill), Component.literal(skill.label).withStyle(ChatFormatting.AQUA), List.of());
+				chest.put(20 + i, skill == asks(p.getUUID()) ? Chest.shining(picture) : picture, () -> says(p, skill.name()));
+			}
+		};
+		Chest.open(p, "Bot difficulty", page);
+	}
+
+	/** That's settled, or nobody has to know any more. */
+	private void asked() {
+		if (asks == null) return;
+		ServerPlayer p = game.server.getPlayerList().getPlayer(asks);
+		asks = null;
+		if (p != null && Chest.shows(p, page)) p.closeContainer();
+		page = null;
+		if (p != null) game.sendState(p);
+	}
+
+	/** Someone picked how good the bot is, or closed the page and gets the usual. It stays that way until they leave. */
+	void says(ServerPlayer p, String what) {
+		if (!p.getUUID().equals(asks)) return;
+		Settings.BotSkill skill = SKILLS.stream().filter(s -> s.name().equals(what)).findFirst().orElse(asks(p.getUUID()));
+		said.put(p.getUUID(), skill);
+		last.put(p.getUUID(), skill);
+		asked();
+		invite(skill);
+	}
+
+	/** On the floor of it. */
+	Vec3 middle() {
+		return lobby.at(LobbyMap.RING_X, -LobbyMap.DOWN, LobbyMap.RING_Z);
+	}
+
+	/** Whether this bot still has to jump in. */
+	boolean awaits(UUID bot) {
+		return bot.equals(guest) && !in.containsKey(bot);
+	}
+
+	private void invite(Settings.BotSkill skill) {
 		ServerPlayer bot = game.bots.someone();
 		if (bot == null) {
 			game.bots.guests = 1;
@@ -172,8 +244,14 @@ final class Ring extends Lobby.Fun {
 			bot = game.bots.someone();
 		}
 		if (bot == null) return;
+		Brain brain = game.bots.brain(bot.getUUID());
+		brain.asked = skill;
+		brain.good(skill.ordinal());
+		brain.fresh();
+		// It walks in like anyone else. When it got lost on the way, it's just there.
+		boolean lost = bot.getUUID().equals(guest);
 		guest = bot.getUUID();
-		lobby.put(bot, freeSpot(bot), lobby.at(LobbyMap.RING_X, 0, LobbyMap.RING_Z));
+		lobby.put(bot, lost ? freeSpot(bot) : lobby.at(LobbyMap.RING_X + LobbyMap.RING + 3, 0, LobbyMap.RING_Z), middle());
 	}
 
 	private void sendAway() {
@@ -181,6 +259,8 @@ final class Ring extends Lobby.Fun {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 			if (p != null && Bots.is(p)) leave(p);
 		}
+		Brain brain = guest == null ? null : game.bots.brain(guest);
+		if (brain != null) brain.asked = null;
 		guest = null;
 		game.bots.guests = 0;
 	}
@@ -223,6 +303,8 @@ final class Ring extends Lobby.Fun {
 	void leave(ServerPlayer p) {
 		Fighter f = in.remove(p.getUUID());
 		if (f == null) return;
+		said.remove(p.getUUID());
+		if (p.getUUID().equals(asks)) asked();
 		if (p.isSpectator()) p.setGameMode(GameType.ADVENTURE);
 		game.hud.gone(p, Hud.Line.GOAL);
 		game.combat.clear(p);
