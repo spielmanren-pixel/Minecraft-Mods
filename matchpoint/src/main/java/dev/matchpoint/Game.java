@@ -5871,7 +5871,7 @@ public class Game {
 	/** A sound only this player hears. */
 	/** The same for one of the many that have no name in the code. */
 	static void soundFor(ServerPlayer p, String sound, float pitch) {
-		BuiltInRegistries.SOUND_EVENT.get(Identifier.withDefaultNamespace(sound)).ifPresent(s -> soundFor(p, s.value(), pitch));
+		net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(Identifier.withDefaultNamespace(sound)).ifPresent(s -> soundFor(p, s.value(), pitch));
 	}
 
 	static void soundFor(ServerPlayer p, SoundEvent sound, float pitch) {
