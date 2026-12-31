@@ -1,410 +1,446 @@
 package dev.matchpoint;
 
-import java.util.ArrayList;
-import java.util.List;
-
-/** A cove full of ships, with a rock that looks like a skull in the middle, and a town of planks around it. */
-final class HarborMap extends Craft {
-	private static final int SEA = -1;
-	private static final Look[] LOOKS = {
-		new Look("spruce", new String[] {"cobblestone", "stone_bricks", "cobblestone", "mossy_cobblestone"}, new String[] {"white_terracotta", "calcite", "white_terracotta"}, "brick", "spruce", "dark_oak"),
-		new Look("oak", new String[] {"stone_bricks", "cobblestone", "andesite"}, new String[] {"light_blue_terracotta", "cyan_terracotta", "light_blue_terracotta"}, "dark_oak", "oak", "spruce"),
-		new Look("dark_oak", new String[] {"cobblestone", "mossy_cobblestone", "tuff_bricks"}, new String[] {"yellow_terracotta", "smooth_sandstone", "yellow_terracotta"}, "deepslate_tile", "dark_oak", "mangrove"),
-		new Look("spruce", new String[] {"spruce_planks", "stripped_spruce_wood"}, new String[] {"stripped_oak_wood", "oak_planks"}, "spruce", "dark_oak", "warped"),
-	};
-	private final double lagoon, rock;
+/** A round bay with one way out to the sea. A big ship lies in the middle of it, and white houses climb up behind the quay. */
+final class HarborMap extends Site {
+	private static final Tones ROCK = Tones.of("tuff", "andesite", "stone", "stone");
+	private final double bay, mouth, gate;
+	private Ships ship;
 
 	HarborMap(Sketch s) {
 		super(s);
-		s.bottom = -8;
-		deep = 15;
-		lagoon = r * (r < 30 ? 0.66 : 0.73);
-		rock = r < 30 ? 4.4 : r < 50 ? 6.2 : 8;
-	}
-
-	/** How far it is to the nearest way out to the open sea. */
-	private double channel(int x, int z) {
-		double best = 99, d = Math.hypot(x, z);
-		int ways = r < 30 ? 2 : 3;
-		for (int i = 0; i < ways; i++) {
-			double a = Math.TAU * (Math.floor(i * s.players / (double) ways) + 0.5) / s.players + (s.players < 3 ? i * 1.9 : 0);
-			if (d > lagoon * 0.8) best = Math.min(best, Math.abs(Math.IEEEremainder(angle(x, z) - a, Math.TAU)) * d);
+		bay = r * 0.63;
+		mouth = 5.5 * m;
+		// The way out is to the south, between two people.
+		double best = Math.PI / 2, most = -1;
+		for (double a = Math.PI / 2 - 0.5; a <= Math.PI / 2 + 0.5; a += 0.02) {
+			double free = Math.min(9, s.toStart((int) Math.round(Math.cos(a) * s.startRadius), (int) Math.round(Math.sin(a) * s.startRadius))) - Math.abs(a - Math.PI / 2) * 3;
+			if (free > most) {
+				most = free;
+				best = a;
+			}
 		}
-		return best;
+		gate = best;
 	}
 
+	/** Less than nothing over water: in the bay, in its mouth, and outside. */
+	private double sea(double x, double z) {
+		double d = far(x, z), a = Math.atan2(z, x), in = d - bay * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.04 * Math.sin(a * 5)) + s.noise(x, z, 9, 60) * 1.6;
+		// The quay to the north is straight.
+		in = Math.max(in, -z - bay * 0.8);
+		double along = Math.cos(gate) * x + Math.sin(gate) * z, off = Math.abs(-Math.sin(gate) * x + Math.cos(gate) * z), out = Math.max(off - mouth - Math.max(0, d - r * 0.9) * 0.6 + s.noise(x, z, 6, 61), -along);
+		double coast = r + 6 + Math.sin(a * 4 + 2) * 1.5 + s.noise(x, z, 9, 62) * 2 - d;
+		if (z < 0) coast += Sketch.smooth(-z, 0, r * 0.4) * 14;
+		return Math.max(Math.min(in, Math.min(out, coast)), 3.2 - s.toStart((int) Math.round(x), (int) Math.round(z)));
+	}
+
+	/** Where the street begins, and the two streets above it. */
+	private int row(int i) {
+		int first = (int) Math.round(-bay * 0.8) - 8, second = r > 44 ? Math.min(first - 7, (int) Math.round(-s.startRadius) - 5) : first - 7;
+		return i == 0 ? first : i == 1 ? second : second - 11;
+	}
+
+	/** How far the town reaches to both sides on each of its streets. */
+	private double reach(int i) {
+		return r * (i == 0 ? 0.74 : i == 1 ? 0.72 : 0.52);
+	}
+
+	private double hill(double x, double z) {
+		double up = 0, wave = s.noise(x, z, 9, 63) * 2;
+		for (int i = 1; i < 3; i++) {
+			double side = Math.abs(x) - reach(i) - 2, back = row(i) + 0.5 - z;
+			up += 5 * (side <= 0 ? back > 0 ? 1 : 0 : Sketch.smooth(back - side * 0.4 + wave, 0, 2.5) * Sketch.smooth(r * 0.55 - side, 0, r * 0.3));
+		}
+		double cape = 0;
+		for (int sgn : new int[] {-1, 1}) {
+			double a = gate + sgn * (mouth + 7.5 * m) / r, d = far(x - Math.cos(a) * r * 1.02, z - Math.sin(a) * r * 1.02);
+			cape = Math.max(cape, (sgn < 0 ? 5 : 3) * (1 - Sketch.smooth(d + s.noise(x, z, 5, 64), 4.2 * m, 5.4 * m)));
+		}
+		return Math.max(up, cape) * calm(x, z);
+	}
+
+	@Override
 	void draw() {
-		land((x, z, d) -> {
-			double shore = lagoon + s.noise(x, z, 9, 121) * r * 0.05;
-			double land = -7 + 7.2 * Sketch.smooth(d, shore - 4.5, shore + 0.5);
-			land += Math.max(0, s.rough(x, z, 9, 122)) * 1.8 * Sketch.smooth(d, shore, shore + 4) * calm(x, z, 5, 9);
-			double cliff = Sketch.smooth(d, r - 1.5, r + 4) * (6 + s.rough(x, z, 9, 123) * 5) * (1 - Sketch.smooth(d, r + 8, r + 13) * 0.6);
-			land += cliff;
-			land = -6.5 + (land + 6.5) * Sketch.smooth(channel(x, z) + s.noise(x, z, 5, 124) * 1.4, 2.6, 6.4);
-			double isle = -7 + 7.3 * Sketch.smooth(rock + 5.5 + s.noise(x, z, 4, 125) * 1.2 - d, 0, 5);
-			return Math.max(land, isle);
-		}, (x, y, z, steep) -> {
-			double d = Math.hypot(x, z);
-			if (y < SEA - 1) return s.noise(x, z, 5, 126) > 0.35 ? "gravel" : "sand";
-			if (steep > 1.7) return mix(x, y, z, "stone", "andesite", "mossy_cobblestone", "stone");
-			if (y < 0) return s.noise(x, z, 5, 127) > 0.4 ? "gravel" : "sand";
-			return d < lagoon + 3 + s.noise(x, z, 5, 128) * 2 ? "sand" : s.noise(x, z, 6, 129) > 0.5 ? "coarse_dirt" : "grass_block";
-		}, (x, y, z) -> y > -9 ? mix(x, y, z, "stone", "andesite", "stone", "tuff", "cobblestone") : mix(x, y, z, "stone", "tuff", "deepslate", "andesite"));
-		sea(SEA, "water", 0.85);
-		skull();
-		for (int i = 0; i < s.players; i++) pier(i);
-		ships();
-		lighthouse();
+		s.bottom = -8;
+		terrain(r + 13, this::hill, (x, y, z) -> z < -r * 0.45 + s.noise(x, z, 9, 65) * 5 ? "grass_block" : "sand", ROCK, (x, y, z) -> z < -r * 0.45 ? "stone" : "sandstone");
+		water(r + 13, (x, z) -> sea(x, z), -1, 5, "sand");
+		quay();
+		walls();
+		double length = r < 30 ? 26 : Math.min(60, bay * 1.62);
+		Ships.Look look = new Ships.Look();
+		ship = new Ships(s, new Ships.Berth(0, -1, r < 30 ? 0 : -1, Math.PI / 2, 0, 0), look, length);
+		ship.draw();
+		ship.floors();
+		s.heart = s.floor(0, 0);
+		piers();
 		town();
-		floating();
-		green();
-		soak(SEA);
-		s.glow(9, 5, 9);
+		lighthouse();
+		small();
+		plants();
+		beach();
 	}
 
-	private String bone(int x, int y, int z) {
-		double old = y + s.cloud(x, y, z, 3.5, 130) * 4;
-		return old < 1 ? mix(x, y, z, "mossy_cobblestone", "andesite", "stone", "tuff") : old < 4 ? mix(x, y, z, "andesite", "diorite", "stone", "andesite") : mix(x, y, z, "diorite", "calcite", "diorite", "andesite");
-	}
-
-	/** Hollow, with a cave on every side: the mouth, both ears and the neck. */
-	private void skull() {
-		double w = rock, tall = rock * 1.55;
-		int face = s.random.nextInt(4);
-		Place p = new Place(0, 0, 0, face);
-		double cy = rock * 0.95;
-		p.box((int) -w - 2, -1, (int) -w - 2, (int) w + 2, (int) (cy + tall), (int) w + 3, (x, y, z) -> {
-			double rough = s.cloud(p.atX(x, z), y, p.atZ(x, z), 3, 131) * 0.13;
-			double head = Math.pow(x / (w * 1.02), 2) + Math.pow((z + 0.6) / (w * 1.1), 2) + Math.pow((y - cy - 0.6) / (tall * 0.62), 2) + rough;
-			// Cheeks and teeth stand out below.
-			double jaw = Math.pow(x / (w * 0.72), 2) + Math.pow((z - w * 0.35) / (w * 0.72), 2) + Math.pow((y - 1) / 3.4, 2) + rough;
-			if (Math.min(head, jaw) > 1) return null;
-			double hollow = Math.pow(x / (w * 0.7), 2) + Math.pow((z + 0.4) / (w * 0.76), 2) + Math.pow((y - 0.5) / (cy + tall * 0.2), 2);
-			if (hollow < 1 && y >= 0) return null;
-			double ex = Math.abs(x) - w * 0.42;
-			if (z > 0 && Math.pow(ex / (w * 0.27), 2) + Math.pow((y - cy - 0.4) / (w * 0.27), 2) < 1) return z > w * 0.62 ? null : "black_concrete";
-			if (z > 0 && Math.abs(x) <= (y < cy - w * 0.3 ? 1 : 0) && y > cy - w * 0.55 && y < cy - w * 0.12) return z > w * 0.7 ? null : "black_concrete";
-			return bone(p.atX(x, z), y, p.atZ(x, z));
-		});
-		int out = (int) w + 4, high = r < 30 ? 2 : 3;
-		// The mouth, with teeth from above.
-		for (int z = 0; z <= out; z++) for (int x = -2; x <= 2; x++) for (int y = 0; y <= high; y++) {
-			if (y == high && Math.abs(x) == 2) continue;
-			boolean front = p.empty(x, y, z + 1) && !p.empty(x, y, z);
-			p.clear(x, y, z);
-			if (front && y == high && x % 2 == 0) p.set(x, y, z, "smooth_quartz");
-		}
-		for (int side = 1; side < 4; side++) {
-			Place q = new Place(0, 0, 0, face + side);
-			for (int z = 0; z <= out; z++) for (int x = -1; x <= 1; x++) for (int y = 0; y < 3; y++) if (y < 2 || x == 0) q.clear(x, y, z);
-		}
-		// Two fires burn behind its eyes, and what the crews brought here lies under them.
-		for (int side : new int[] {-1, 1}) {
-			int ex = (int) Math.round(side * w * 0.42), ey = (int) Math.round(cy + 0.4), ez = (int) (w * 0.62);
-			p.set(ex, ey, ez, "shroomlight");
-			p.set(ex, ey - 1, ez, "magma_block");
-		}
-		s.disc(w * 0.7, (x, z, d) -> {
-			s.set(x, -1, z, d < 1.5 ? "gold_block" : mix(x, 0, z, "sand", "gravel", "sand", "suspicious_sand"));
-			s.floor(x, z, 0);
-		});
-		int k = (int) Math.round(w * 0.42);
-		int[][] heaps = {{-k, -k}, {k, -k}, {-k, k}, {k, k}};
-		for (int i = 0; i < 4; i++) {
-			int x = heaps[i][0], z = heaps[i][1];
-			s.set(x, 0, z, i == 0 ? "chest[facing=south]" : i == 1 ? "gold_block" : i == 2 ? "raw_gold_block" : "barrel[facing=up]");
-			s.set(x, 1, z, i == 1 ? "lantern" : i == 2 ? "decorated_pot" : "");
-			if (i != 1 && i != 2) s.clear(x, 1, z);
-			if (i == 3) s.set(x, 1, z, "lantern");
-		}
-		for (int y = 5; y < cy + tall; y++) if (s.solid(0, y, 0)) {
-			s.set(0, y - 1, 0, "lantern[hanging=true]");
-			break;
-		}
-		// Bushes and a flag on top.
-		int top = (int) (cy + tall);
-		while (top > 3 && s.empty(0, top, -1)) top--;
-		flag(0, top + 1, -1, 5, 4, "stripped_spruce_log", "black", "black", "black");
-		s.set(2, top + 5, -1, "white_wool");
-		s.around(0, 0, -1, w + 1, (x, z, d) -> {
-			for (int y = (int) (cy + tall); y > 2; y--) {
-				if (s.empty(x, y, z)) continue;
-				if (s.solid(x, y, z) && chance(0.24) && y > cy) {
-					s.set(x, y, z, "moss_block");
-					if (s.empty(x, y + 1, z)) s.set(x, y + 1, z, s.pick("short_grass", "moss_carpet", "fern", "azalea"));
-				}
-				return;
-			}
-		});
-		s.take(0, 0, w + 3);
-	}
-
-	/** Planks on posts, from the stone quay to the skull. */
-	private void pier(int i) {
-		int[] from = s.start(i);
-		double away = Math.hypot(from[0], from[1]), dx = -from[0] / away, dz = -from[1] / away, reach = away - rock - 2.5;
-		s.lane(from[0], from[1], from[0] + dx * reach, from[1] + dz * reach, 2);
-		double shore = away - lagoon - 1;
-		// The quay.
-		for (double along = -3; along <= shore + 2.5; along += 0.5) for (double side = -5; side <= 5; side += 0.5) {
-			int x = (int) Math.round(from[0] + dx * along - dz * side), z = (int) Math.round(from[1] + dz * along + dx * side);
-			if (along < shore - 0.5) {
-				if (Math.abs(side) < 1.8 + s.noise(x, z, 3, 132) * 0.7 && s.solid(x, -1, z) && s.floor(x, z) == 0) s.set(x, -1, z, mix(x, 0, z, "cobblestone", "stone_bricks", "gravel", "andesite"));
-				continue;
-			}
-			boolean rim = Math.abs(side) > 4.3 || along > shore + 1.8;
-			s.open(x, z, 0);
-			for (int y = -7; y < 0; y++) s.set(x, y, z, y == -1 ? rim ? "polished_andesite" : mix(x, y, z, "stone_bricks", "cobblestone", "andesite", "stone_bricks") : y > -4 ? mix(x, y, z, "mossy_stone_bricks", "stone_bricks", "mossy_cobblestone") : "stone_bricks");
-			s.floor(x, z, 0);
-		}
-		for (int side : new int[] {-4, 4}) {
-			int x = (int) Math.round(from[0] + dx * (shore + 1) - dz * side), z = (int) Math.round(from[1] + dz * (shore + 1) + dx * side);
-			if (s.toStart(x, z) < 2) continue;
-			s.set(x, 0, z, "polished_andesite");
-			s.set(x, 1, z, "stone_brick_wall");
-			s.set(x, 2, z, "lantern");
-			int gx = (int) Math.round(from[0] + dx * (shore - 1.5) - dz * side * 1.4), gz = (int) Math.round(from[1] + dz * (shore - 1.5) + dx * side * 1.4);
-			if (s.toStart(gx, gz) > 3 && s.floor(gx, gz) >= 0) {
-				goods(gx, s.floor(gx, gz), gz, 5);
-				s.take(gx, gz, 2);
-			}
-		}
-		// The pier.
-		int n = 0;
-		for (double along = shore + 2; along <= reach; along += 0.5, n++) {
-			boolean wide = Math.abs(along - (shore + reach) / 2) < 2.6;
-			double half = wide ? 2.6 : 1.3;
-			for (double side = -half; side <= half; side += 0.5) {
-				int x = (int) Math.round(from[0] + dx * along - dz * side), z = (int) Math.round(from[1] + dz * along + dx * side);
-				if (s.solid(x, 0, z) || s.floor(x, z) == 0 && s.solid(x, -1, z) && !s.get(x, -1, z).contains("planks")) continue;
-				s.set(x, -1, z, mix(x, 0, z, "spruce_planks", "spruce_planks", "stripped_spruce_wood[axis=x]", "oak_planks"));
-				s.floor(x, z, 0);
-			}
-			if (n % 8 != 3) continue;
-			for (double side : new double[] {-half - 0.7, half + 0.7}) {
-				int x = (int) Math.round(from[0] + dx * along - dz * side), z = (int) Math.round(from[1] + dz * along + dx * side);
-				if (s.floor(x, z) >= 0) continue;
-				int bed = -1;
-				while (bed > -9 && !s.solid(x, bed, z)) bed--;
-				s.column(x, bed + 1, 0, z, "stripped_spruce_log");
-				if (n % 16 == 3) {
-					s.set(x, 1, z, "spruce_fence");
-					s.set(x, 2, z, "lantern");
-				} else s.set(x, 1, z, "spruce_slab");
-				// A ladder up from the water.
-				String way = facing(-dz * side, dx * side);
-				int lx = x + (way.equals("east") ? 1 : way.equals("west") ? -1 : 0), lz = z + (way.equals("south") ? 1 : way.equals("north") ? -1 : 0);
-				if (s.floor(lx, lz) < 0 && !s.solid(lx, -2, lz)) for (int y = -4; y < 1; y++) s.set(lx, y, lz, "ladder[facing=" + way + "]");
-			}
-		}
-	}
-
-	/** Big ships, wherever there's enough water for them. */
-	private void ships() {
-		Ship.Look[] looks = {
-			new Ship.Look("spruce", "dark_oak", "dark_oak", "spruce", "dark_oak", "black", "gray", "black"),
-			new Ship.Look("oak", "spruce", "spruce", "oak", "spruce", "white", "red", "red"),
-			new Ship.Look("mangrove", "dark_oak", "dark_oak", "spruce", "oak", "white", "white", "yellow"),
-			new Ship.Look("acacia", "spruce", "spruce", "oak", "spruce", "yellow", "white", "light_blue"),
-		};
-		int want = r < 30 ? 2 : r < 50 ? 4 : 7, made = 0, half = r < 30 ? 6 : r < 50 ? 9 : 12, wide = r < 30 ? 2 : 3;
-		List<int[]> decks = new ArrayList<>();
-		for (int size = half; size >= Math.max(6, half - 3) && made < want; size--) for (int i = 0; i < 900 && made < want; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(rock + 3, lagoon - 2));
-			int turn = s.random.nextInt(4);
-			boolean room = true;
-			for (int k = -size - 1; k <= size + 1 && room; k++) for (int w = -wide - 1; w <= wide + 1 && room; w++) {
-				// The bow is narrow.
-				if (k < -size * 0.6 && Math.abs(w) > wide - 1) continue;
-				int x = p[0] + (turn % 2 == 0 ? w : k * (turn == 1 ? -1 : 1)), z = p[1] + (turn % 2 == 0 ? k * (turn == 0 ? 1 : -1) : w);
-				room = s.floor(x, z) == SEA && "water".equals(s.get(x, -3, z)) && s.toLane(x, z) > 0 && s.empty(x, 0, z);
-			}
-			for (int[] other : decks) room &= Math.hypot(p[0] - other[0], p[1] - other[1]) > size + 4;
-			if (!room) continue;
-			Place place = new Place(p[0], 0, p[1], turn);
-			new Ship(this, place, looks[made % looks.length], size, wide, 2, false).draw();
-			decks.add(p);
-			s.take(p[0], p[1], size * 0.8);
-			plank(place, wide);
-			made++;
-		}
-	}
-
-	/** A gangway from the deck to the nearest pier or quay. */
-	private void plank(Place ship, int wide) {
-		double best = 15;
-		double[] way = null;
-		for (int side : new int[] {-1, 1}) for (int z = -3; z <= 3; z++) {
-			int x = ship.atX(side * wide, z), c = ship.atZ(side * wide, z), sx = ship.atX(side * (wide + 1), z) - x, sz = ship.atZ(side * (wide + 1), z) - c;
-			for (int out = 2; out < best; out++) {
-				int px = x + sx * out, pz = c + sz * out;
-				if (s.floor(px, pz) != 0 || !s.solid(px, -1, pz)) continue;
-				best = out;
-				way = new double[] {x, c, px, pz, side * wide, z};
-				break;
-			}
-		}
-		if (way == null) return;
-		for (int y = 3; y < 6; y++) ship.clear((int) way[4], y, (int) way[5]);
-		hangingBridge(way[0], 3, way[1], way[2], 0, way[3], 0, 0, "spruce", best > 5);
-	}
-
-	/** Red and white, on the cliff, with a light that burns all day. */
-	private void lighthouse() {
-		for (int i = 0; i < 600; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, r + 4.5);
-			int y = s.floor(p[0], p[1]);
-			if (y < 4 || y > 10 || channel(p[0], p[1]) < 9 || beside(p[0], p[1], s.players, 0) < 7) continue;
-			int tall = r < 30 ? 12 : 14, x = p[0], z = p[1];
-			tower(x, z, 4.4, 4.2, y - 6, y - 1, (a, b, c) -> mix(a, b, c, "stone_bricks", "cobblestone", "andesite"));
-			for (int up = 0; up < tall; up++) {
-				double w = 3.3 - 1.1 * up / tall;
-				String color = up / 3 % 2 == 0 ? "white_concrete" : "red_concrete";
-				tube(x, z, w, 1.2, y + up, y + up, (a, b, c) -> color);
-				if (up % 3 == 1) s.set(x + (int) Math.round(w), y + up, z, "glass_pane");
-			}
-			int top = y + tall;
-			tower(x, z, 3.4, 3.4, top, top, (a, b, c) -> "polished_andesite");
-			s.around(x, z, 2.6, 3.4, (a, c, d) -> s.set(a, top + 1, c, "iron_bars"));
-			tower(x, z, 1.5, 1.5, top + 1, top + 3, (a, b, c) -> Math.hypot(a - x, c - z) < 1 ? "sea_lantern" : "yellow_stained_glass");
-			spire(x, top + 4, z, 2.4, 3, (a, b, c) -> "red_concrete", "red_concrete");
-			// A little house at its foot.
-			s.take(x, z, 5);
-			return;
-		}
-	}
-
-	private void town() {
-		int want = r < 30 ? 4 : r < 50 ? 8 : 15, made = 0;
-		for (int i = 0; i < 2500 && made < want; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(lagoon + 3.5, r - 2));
-			int w = 2 + s.random.nextInt(r < 30 ? 1 : 2), y = 0;
-			if (!s.free(p[0], p[1], w + 1.8) || channel(p[0], p[1]) < w + 6) continue;
-			boolean flat = true;
-			for (int a = -w; a <= w; a += w) for (int c = -w; c <= w; c += w) flat &= s.floor(p[0] + a, p[1] + c) >= 0 && s.floor(p[0] + a, p[1] + c) < 3;
-			if (!flat) continue;
-			house(new Place(p[0], y, p[1], lookIn(p[0], p[1])), w, 2, chance(0.55), LOOKS[made % LOOKS.length]);
-			for (int a = -w - 1; a <= w + 1; a++) for (int c = -w - 1; c <= w + 1; c++) if (Math.max(Math.abs(a), Math.abs(c)) > w) s.floor(p[0] + a, p[1] + c, Math.max(0, Math.min(1, s.floor(p[0] + a, p[1] + c))));
-			s.take(p[0], p[1], w + 1.6);
-			made++;
-		}
-		// A crane, stalls with fish, nets that dry in the sun, and cannons that watch the way in.
-		s.spread(r < 30 ? 60 : 90, 2, lagoon + 2, r - 1.5, (x, y, z) -> {
-			if (y < 0) return;
-			Place p = new Place(x, y, z, lookIn(x, z));
-			switch (s.random.nextInt(6)) {
+	/** What the sea and the sailors left on the sand. */
+	private void beach() {
+		int[] n = {0};
+		fill(r - 1, (int) Math.round(9 * k * k), 3.6, 8, (x, y, z, room) -> {
+			switch (n[0]++ % 6) {
 				case 0 -> {
-					p.column(0, 0, 6, 0, "stripped_spruce_log");
-					for (int c = 0; c < 5; c++) p.set(0, 7, c, "stripped_spruce_log[axis=z]");
-					p.set(0, 6, 1, under("spruce", "south"));
-					p.set(0, 6, 4, "iron_chain");
-					p.set(0, 5, 4, "iron_chain");
-					p.set(0, 4, 4, "barrel[facing=up]");
-					p.set(1, 0, 0, stairs("spruce", "west"));
-					p.set(-1, 0, 0, stairs("spruce", "east"));
+					// An anchor that leans on its arm.
+					if (s.toStart(x, z) < 6) return;
+					double a = any(0, 3), c = Math.cos(a), q = Math.sin(a);
+					double[][] shaft = {{x - c * 2.2, y - 0.4, z - q * 2.2, 0.62}, {x + c * 2.4, y + 4.8, z + q * 2.4, 0.55}};
+					trees.wood(shaft, "polished_deepslate");
+					trees.wood(new double[][] {{x + c * 1.7 - q * 1.7, y + 4, z + q * 1.7 + c * 1.7, 0.45}, {x + c * 1.7 + q * 1.7, y + 4, z + q * 1.7 - c * 1.7, 0.45}}, "stripped_dark_oak_wood");
+					for (int sgn : new int[] {-1, 1}) trees.wood(Forms.curve(new double[][] {{x - c * 2.2, y - 0.2, z - q * 2.2, 0.6}, {x - c * 2 - q * sgn * 1.7, y, z - q * 2 + c * sgn * 1.7, 0.55}, {x - c * 0.9 - q * sgn * 2.8, y + 1.5, z - q * 0.9 + c * sgn * 2.8, 0.5}}, 4), "polished_deepslate");
 				}
-				case 1, 2 -> {
-					String cloth = s.pick("red", "light_blue", "yellow", "lime");
-					for (int a : new int[] {-1, 1}) {
-						p.column(a, 0, 2, 1, "spruce_fence");
-						p.column(a, 0, 1, -1, "spruce_fence");
-						p.set(a, 2, -1, "spruce_fence");
-					}
-					for (int a = -1; a <= 1; a++) {
-						p.set(a, 0, 1, "barrel[facing=up]");
-						for (int c = -1; c <= 2; c++) p.set(a, 3, c, (a & 1) == 0 ? "white_wool" : cloth + "_wool");
-					}
-					p.clear(0, 1, 1);
-					p.set(-1, 0, 1, "blue_ice");
-					p.set(0, 0, 1, "barrel[facing=up]");
-					p.set(1, 0, 1, "dried_kelp_block");
+				case 1, 4 -> {
+					drift(x, z, 4.2 * m, 0.5, "short_dry_grass", "tall_dry_grass", "short_dry_grass");
+					rocks.outcrop(x, y - 0.8, z, 1.4 * m, 1.5 * m, ROCK);
+				}
+				case 2 -> {
+					// Barrels that rolled off a boat, and one that broke.
+					s.set(x, y, z, "barrel[facing=up]");
+					s.set(x, y + 1, z, "barrel[facing=up]");
+					s.set(x + 1, y, z, "barrel[facing=north]");
+					s.set(x, y, z + 1, "barrel[facing=up]");
+					s.set(x - 2, y, z + 2, "barrel[facing=east]");
+					s.set(x + 1, y + 1, z, "lantern");
 				}
 				case 3 -> {
-					for (int a : new int[] {-2, 2}) p.column(a, 0, 3, 0, "stripped_oak_log");
-					for (int a = -1; a <= 1; a++) {
-						p.set(a, 3, 0, "stripped_oak_log[axis=x]");
-						for (int up = 0; up < 3; up++) if (chance(0.8)) p.set(a, up, 0, "white_stained_glass_pane");
-					}
-				}
-				case 4 -> {
-					p.set(0, 0, 0, "dark_oak_planks");
-					p.set(0, 0, 1, "dark_oak_slab");
-					p.set(0, 1, 0, "black_concrete");
-					p.set(0, 1, 1, "polished_blackstone");
-					p.set(0, 1, 2, "polished_blackstone_wall");
-					for (int side : new int[] {-1, 1}) p.set(side, 0, 0, "dark_oak_trapdoor[facing=" + (side < 0 ? "west" : "east") + ",open=true]");
-					p.set(1, 0, -1, "black_concrete_powder");
-				}
-				default -> goods(x, y, z, 6);
-			}
-		});
-	}
-
-	/** Small boats, buoys and barrels. */
-	private void floating() {
-		int bits = (int) (r * r / 190.0);
-		for (int i = 0, made = 0; i < 900 && made < bits; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(rock + 3, lagoon));
-			boolean room = s.free(p[0], p[1], 2);
-			for (int a = -2; a <= 2; a++) for (int c = -2; c <= 2; c++) room &= "water".equals(s.get(p[0] + a, -2, p[1] + c)) && s.empty(p[0] + a, -1, p[1] + c) && s.empty(p[0] + a, 0, p[1] + c);
-			if (!room) continue;
-			Place p1 = new Place(p[0], -2, p[1], s.random.nextInt(4));
-			switch (made % 3) {
-				case 0 -> {
-					// A rowing boat.
-					for (int c = -2; c <= 2; c++) {
-						int w = Math.abs(c) == 2 ? 0 : 1;
-						for (int a = -w; a <= w; a++) p1.set(a, 0, c, "spruce_planks");
-						if (w == 1) for (int side : new int[] {-1, 1}) p1.set(side, 1, c, "oak_slab");
-					}
-					p1.set(0, 1, -2, stairs("oak", "south"));
-					p1.set(0, 1, 2, stairs("oak", "north"));
-					p1.set(0, 1, 1, "barrel[facing=up]");
-					for (int a = -1; a <= 1; a++) for (int c = -1; c <= 1; c++) s.floor(p1.atX(a, c), p1.atZ(a, c), 0);
-				}
-				case 1 -> {
-					p1.set(0, 0, 0, "red_concrete");
-					p1.set(0, 1, 0, "white_concrete");
-					p1.set(0, 2, 0, "red_concrete");
-					p1.set(0, 3, 0, "lantern");
+					// Somebody dug here, and found what they were looking for.
+					s.around(x, z, -1, 2.2, (px, pz, d) -> {
+						if (s.floor(px, pz) != y || !on(px, pz, "sand")) return;
+						s.clear(px, y - 1, pz);
+						s.set(px, y - 2, pz, "sandstone");
+						s.floor(px, pz, y - 1);
+					});
+					s.set(x, y - 1, z, "chest[facing=" + facing(-x, -z) + "]");
+					s.set(x + 1, y - 1, z, "gold_block");
+					heap(x + 3, z + 1);
 				}
 				default -> {
-					for (int a = -1; a <= 1; a++) for (int c = -1; c <= 1; c++) p1.set(a, 0, c, "stripped_oak_log[axis=x]");
-					p1.set(0, 1, 0, "chest[facing=south]");
-					p1.set(1, 1, 1, "barrel[facing=up]");
+					// A fire between two logs.
+					s.set(x, y, z, "campfire[lit=true]");
+					for (int i = -1; i <= 1; i++) {
+						s.set(x + i, y, z + 2, "stripped_spruce_log[axis=x]");
+						s.set(x + 2, y, z - 1 + i, "stripped_spruce_log[axis=z]");
+					}
 				}
 			}
-			s.take(p[0], p[1], 2.5);
-			made++;
-		}
-		for (int i = 0; i < r * 6; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(0, r + 9));
-			int bed = -3;
-			while (bed > -10 && "water".equals(s.get(p[0], bed, p[1]))) bed--;
-			if (bed == -3 || !s.solid(p[0], bed, p[1])) continue;
-			if (chance(0.3) && bed < -5) for (int y = bed + 1; y < bed + 2 + s.random.nextInt(3); y++) s.set(p[0], y, p[1], "kelp_plant");
-			else s.set(p[0], bed + 1, p[1], "seagrass");
+		}, "sand");
+	}
+
+	private void heap(int x, int z) {
+		s.around(x, z, -1, 1.6, (px, pz, d) -> {
+			int y = s.floor(px, pz);
+			if (s.toStart(px, pz) < 3 || !on(px, pz, "sand")) return;
+			s.set(px, y, pz, d < 0.8 ? "sand" : "smooth_sandstone_slab");
+		});
+	}
+
+	/** Stone where the ships land, and a street behind it. */
+	private void quay() {
+		int z0 = (int) Math.round(-bay * 0.8);
+		s.disc(r + 1, (x, z, d) -> {
+			double in = sea(x, z);
+			if (z > z0 + 2 || z < z0 - 7 || in <= 0 || s.floor(x, z) != 0) return;
+			boolean edge = sea(x, z + 1) <= 0 || sea(x + 1, z) <= 0 || sea(x - 1, z) <= 0;
+			s.set(x, -1, z, edge ? "polished_andesite" : s.noise(x, z, 6, 66) > 0.3 ? "andesite" : "stone_bricks");
+			if (edge) for (int y = -2; y > -7; y--) s.set(x, y, z, "stone_bricks");
+		});
+	}
+
+	private void deck(int x0, int z0, int x1, int z1) {
+		for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) {
+			if (sea(x, z) > 0.5) continue;
+			s.set(x, -1, z, "spruce_planks");
+			s.floor(x, z, 0);
+			boolean long1 = Math.abs(x1 - x0) > Math.abs(z1 - z0), edge = long1 ? z == z0 || z == z1 : x == x0 || x == x1;
+			if (edge && Math.floorMod(long1 ? x : z, 4) == 0) {
+				s.column(x, -7, 0, z, "stripped_dark_oak_log");
+				s.set(x, 1, z, "dark_oak_slab");
+			}
 		}
 	}
 
-	private void green() {
-		s.spread(34, 1.4, lagoon + 1, r + 1, (x, y, z) -> {
-			if (y < 0) return;
-			if (chance(0.7)) palmTree(x, y, z, between(6, 10));
-			else boulder(x, y, z, 1.5, 1.2, (a, b, c) -> mix(a, b, c, "stone", "andesite", "mossy_cobblestone"));
-		});
-		for (int i = 0; i < r * 2; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(r + 1.5, r + 10));
-			int y = s.floor(p[0], p[1]);
-			if (y < 1 || y > 15 || !s.free(p[0], p[1], 1.8) || !s.solid(p[0], y - 1, p[1])) continue;
-			if (chance(0.4)) palmTree(p[0], y, p[1], between(5, 9));
-			else shrub(p[0], y, p[1], between(1.2, 2.2), "jungle", "azalea", "oak");
-			s.take(p[0], p[1], 2);
+	/** Two piers with a gangway each, one from every side. */
+	private void piers() {
+		double y = -1 + ship.deck + 0.5, wide = ship.beam;
+		int high = (int) Math.round(y), run = (int) Math.round(high * 1.9);
+		for (int sgn : new int[] {-1, 1}) {
+			int z = sgn > 0 ? 3 : -2, edge = (int) Math.round(wide) + 1;
+			deck(sgn * (int) (bay * 1.2), z - 2, sgn * (edge + 1), z + 2);
+			for (int x = edge - 2; x <= edge; x++) for (int dz = -1; dz <= 1; dz++) for (int b = high; b < high + 3; b++) s.clear(sgn * x, b, z + dz);
+			for (int dz = -1; dz <= 1; dz++) for (int x = edge - 1; x <= edge; x++) {
+				s.set(sgn * x, high - 1, z + dz, "spruce_planks");
+				s.floor(sgn * x, z + dz, high);
+			}
+			ramp(sgn * (edge + run), 0, z, sgn * (edge + 1), high, z, 1, "spruce_planks", null);
 		}
-		bloom(0.5, 0.5, lagoon, r + 11, "poppy", "dandelion", "oxeye_daisy", "allium");
-		s.ring(lagoon - 3, r, (x, z, d) -> {
-			if (s.floor(x, z) >= 0 && chance(0.02) && s.empty(x, s.floor(x, z), z) && "sand".equals(s.get(x, s.floor(x, z) - 1, z)) && s.toLane(x, z) > 0) s.set(x, s.floor(x, z), z, s.pick("dead_bush", "short_dry_grass", "turtle_egg[eggs=2]"));
+		// From the quay up to the stern.
+		int stern = (int) Math.round(-ship.half) + (r < 30 ? 0 : -1), quay = (int) Math.round(-bay * 0.8), top = (int) Math.round(-1 + ship.aft + 0.5);
+		deck(-2, quay, 2, stern - 1);
+		if (stern - quay > 5) {
+			int x = (int) Math.round(ship.beam * 0.72) + 3;
+			deck(x - 1, quay, x + 1, stern + 9);
+			ramp(x, 0, stern + 1, x, high, stern + 1 + run, 1, "spruce_planks", null);
+			for (int z = stern + 1 + run; z <= stern + 3 + run; z++) for (int px = (int) Math.round(ship.beam * 0.72) - 3; px <= x + 1; px++) {
+				for (int b = high; b < high + 3; b++) s.clear(px, b, z);
+				if (!s.solid(px, high - 1, z)) s.set(px, high - 1, z, "spruce_planks");
+				s.floor(px, z, high);
+			}
+		}
+	}
+
+	private static final String[] WALLS = {"calcite", "white_terracotta", "smooth_sandstone", "calcite", "pink_terracotta", "white_terracotta"};
+
+	private Houses.Style style(int i) {
+		Houses.Style st = new Houses.Style();
+		st.wall = WALLS[Math.floorMod(i, WALLS.length)];
+		st.base = "sandstone";
+		st.post = st.wall;
+		st.frame = false;
+		st.trim = "smooth_red_sandstone";
+		st.roof = Tones.of("smooth_red_sandstone", "smooth_red_sandstone", "cut_red_sandstone");
+		st.shutter = i % 2 == 0 ? "warped" : "spruce";
+		st.floor = "birch_planks";
+		st.bend = Mason.STRAIGHT;
+		st.pitch = 0.6;
+		st.step = "sandstone";
+		return st;
+	}
+
+	/** Where a street ends at the one above it, there's a wall of cut stone and no rock. */
+	private void walls() {
+		for (int i = 1; i < 3; i++) for (int x = (int) -reach(i) - 1; x <= reach(i) + 1; x++) for (int z = row(i) - 1; z <= row(i) + 2; z++) for (int y = i * 5 - 5; y < i * 5; y++) {
+			String at = s.get(x, y, z);
+			if (at != null && (at.contains("andesite") || at.contains("tuff") || at.equals("stone") || at.startsWith("stone_s"))) s.set(x, y, z, "stone_bricks");
+		}
+	}
+
+	/** Wall to wall along three streets, with stairs in the middle that lead up to the church. */
+	private void town() {
+		Houses houses = new Houses(s);
+		int[][] kinds = {{3, 2}, {4, 3}, {3, 2}, {4, 2}, {3, 3}, {4, 1}, {3, 2}, {4, 3}, {3, 2}, {3, 1}, {4, 2}, {3, 3}};
+		java.util.List<int[]> all = new java.util.ArrayList<>();
+		for (int row = 0; row < 3; row++) for (int sgn : new int[] {-1, 1}) {
+			double from = row == 0 ? 5 : row == 1 ? 12 : 0;
+			for (int i = 0; from < reach(row); i++) {
+				int[] kind = kinds[Math.floorMod(i + row * 5 + (sgn > 0 ? 3 : 0), kinds.length)];
+				int half = kind[0], x = (int) Math.round(sgn * (from + half)), z = row(row) - (row == 0 ? 0 : 3) - (i + row) % 2, y = row * 5;
+				from += half * 2 + 1;
+				if (row == 2 && sgn < 0 && i == 0) continue;
+				if (far(x, z - 6) > r + 13 || row == 0 && (sea(x, z + 2) < 1 || near(x, z, half + 1, 6))) continue;
+				all.add(new int[] {x, y, z, half, row == 0 || kind[1] < 3 ? kind[1] : 2, i * 2 + row + (sgn > 0 ? 1 : 0)});
+			}
+		}
+		// Whoever is taller is built later, and stands over the roof next door.
+		all.sort(java.util.Comparator.comparingInt(h -> h[4]));
+		for (int[] h : all) {
+			level(h[0], h[2], h[3], 6, h[1]);
+			Mason.Plot p = new Mason.Plot(s, h[0], h[1], h[2], 0);
+			houses.build(p, h[3], 6, h[4], false, style(h[5]));
+			if (h[5] % 3 == 0) houses.chimney(p, h[3] - 1, 5, h[4] * Houses.FLOOR, h[4] * Houses.FLOOR + 3, "calcite");
+		}
+		stairs();
+		church();
+		stalls();
+	}
+
+	/** Up from the street to the square in front of the church, half a block at a time. */
+	private void stairs() {
+		int from = Math.min(row(1) + 1, (int) Math.round(-s.startRadius - 4)), y = 0;
+		for (int x = -5; x <= 5; x++) for (int z = row(0) + 1; z > row(1) - 8; z--) {
+			boolean side = Math.abs(x) > 3;
+			int top = z > from ? 0 : Math.min(5, from - z);
+			if (z <= row(1) - 6) top = 5;
+			if (side && z <= from) top = Math.max(top, z > row(1) ? 0 : 5);
+			for (int b = top; b < top + 9; b++) s.clear(x, b, z);
+			for (int b = -1; b < top - 1; b++) s.set(x, b, z, "stone_bricks");
+			s.set(x, top - 1, z, side ? "stone_bricks" : top == 5 ? Math.abs(x) == 3 ? "polished_andesite" : "smooth_sandstone" : Math.abs(x) == 3 || top > 0 ? "polished_andesite" : "andesite");
+			s.floor(x, z, top);
+			if (!side && z <= from && top < 5) {
+				s.set(x, top, z, "polished_andesite_stairs[facing=north]");
+			}
+			if (side && top == 5 && z > from - 6 && z <= from && Math.abs(x) == 4) s.set(x, 5, z, "stone_brick_wall");
+		}
+		for (int sgn : new int[] {-1, 1}) trees.cypress(sgn * 7, 5, row(1) - 3, 9, 1.4);
+	}
+
+	/** The one building everybody sees: a white front with a round window, and a bell tower next to it. */
+	private void church() {
+		int z = row(1) - 8, half = 5, deep = 9, high = 9;
+		if (r < 30) deep = 6;
+		level(0, z, half + 1, deep, 5);
+		Mason.Plot p = new Mason.Plot(s, 0, 5, z, 0);
+		Mason mason = new Mason(s);
+		for (int u = -half; u <= half; u++) for (int v = 0; v <= deep; v++) {
+			boolean wall = Math.abs(u) == half || v == 0 || v == deep;
+			p.set(u, -1, v, wall ? "sandstone" : "smooth_sandstone");
+			if (wall) for (int h = 0; h < high; h++) p.set(u, h, v, Math.abs(u) == half && (v == 0 || v == deep) || h == 0 ? "smooth_sandstone" : "calcite");
+		}
+		Mason.Plot q = new Mason.Plot(s, p.wx(-half, 0), 5, p.wz(-half, 0), 1);
+		Tones tiles = style(0).roof;
+		mason.gableEnds(q, -deep, 0, 0, half * 2, high, 5, 0, Mason.STRAIGHT, "calcite", null);
+		mason.gable(q, -deep, 0, 0, half * 2, high, 5, 0.6, 0.4, Mason.STRAIGHT, tiles, "smooth_sandstone");
+		for (int u = -1; u <= 1; u++) for (int h = 0; h < 4; h++) if (h < 3 || u == 0) p.set(u, h, 0, h < 3 && u != 0 ? "warped_planks" : h < 3 ? "warped_planks" : "calcite");
+		for (int u : new int[] {-2, 2}) for (int h = 0; h < 4; h++) p.set(u, h, 0, "smooth_sandstone");
+		for (int u = -2; u <= 2; u++) p.set(u, 4, 0, "smooth_sandstone");
+		p.set(-1, 3, 0, "smooth_sandstone_stairs[facing=west,half=top]");
+		p.set(1, 3, 0, "smooth_sandstone_stairs[facing=east,half=top]");
+		p.set(0, 3, 0, "smooth_sandstone_slab[type=top]");
+		for (int u = -1; u <= 1; u++) for (int h = 7; h < 10; h++) p.set(u, h, 0, Math.abs(u) + Math.abs(h - 8) < 2 ? "cyan_stained_glass" : "smooth_sandstone");
+		for (int side : new int[] {-half, half}) for (int v = 2; v < deep; v += 3) for (int h = 3; h < 6; h++) p.set(side, h, v, "cyan_stained_glass");
+		// The tower: open where its bells are, and a small dome on top.
+		int tx = half + 3, tall = r < 30 ? 13 : 17;
+		for (int u = tx - 2; u <= tx + 2; u++) for (int v = 0; v <= 4; v++) {
+			boolean edge = u == tx - 2 || u == tx + 2 || v == 0 || v == 4, corner = (u == tx - 2 || u == tx + 2) && (v == 0 || v == 4);
+			for (int b = 4; p.y - 5 + b >= 0 && b > -1; b--) if (!s.solid(p.wx(u, v), b, p.wz(u, v))) s.set(p.wx(u, v), b, p.wz(u, v), "stone_bricks");
+			for (int h = 0; h <= tall; h++) {
+				boolean open = h > tall - 5 && h < tall - 1, band = h == tall - 5 || h >= tall - 1;
+				if (corner) p.set(u, h, v, "smooth_sandstone");
+				else if (edge && !(open && (u == tx || v == 2))) p.set(u, h, v, band ? "smooth_sandstone" : "calcite");
+				else if (!edge && (h == tall - 5 || h == tall)) p.set(u, h, v, "smooth_sandstone");
+				else p.clear(u, h, v);
+			}
+		}
+		p.set(tx, tall - 1, 2, "smooth_sandstone");
+		p.set(tx, tall - 2, 2, "bell[attachment=ceiling]");
+		for (int u = tx - 3; u <= tx + 3; u++) for (int v = -1; v <= 5; v++) if (u == tx - 3 || u == tx + 3 || v == -1 || v == 5) p.add(u, tall, v, "smooth_sandstone_slab");
+		int wx = p.wx(tx, 2), wz = p.wz(tx, 2), wy = 5 + tall;
+		sculpt.make(Forms.both(Forms.egg(wx, wy + 0.4, wz, 2.6, 3.4, 2.6), Forms.above(wy + 0.5)), wx - 3, wy + 1, wz - 3, wx + 3, wy + 5, wz + 3, (a, y, b, up, in) -> tiles.at(s, 0.6, a, y, b));
+		s.set(wx, wy + 4, wz, "smooth_sandstone");
+		s.set(wx, wy + 5, wz, "gold_block");
+	}
+
+	/** A market where the ships land. */
+	private void stalls() {
+		int z = (int) Math.round(-bay * 0.8) - 5;
+		int i = 0;
+		for (int x : new int[] {-10, 11, -18, 19}) {
+			i++;
+			if (Math.abs(x) > r * 0.6 || s.toStart(x, z) < 6 || sea(x, z + 3) < 0.5) continue;
+			String cloth = i % 2 == 0 ? "yellow_wool" : "cyan_wool";
+			for (int u = -2; u <= 2; u++) {
+				for (int v = 0; v < 3; v++) s.set(x + u, 3 + (v == 0 ? 1 : 0), z - 1 + v, u % 2 == 0 ? cloth : "white_wool");
+				s.set(x + u, 0, z + 1, "spruce_planks");
+			}
+			for (int u : new int[] {-2, 2}) {
+				for (int h = 0; h < 3; h++) s.set(x + u, h, z + 1, "spruce_fence");
+				for (int h = 0; h < 4; h++) s.set(x + u, h, z - 1, "spruce_fence");
+			}
+			s.set(x - 1, 1, z + 1, "barrel[facing=up]");
+			s.set(x + 1, 1, z + 1, i % 2 == 0 ? "melon" : "hay_block");
+		}
+	}
+
+	private boolean near(int x, int z, int half, int deep) {
+		for (int dx = -half; dx <= half; dx++) for (int dz = -2; dz <= deep; dz++) if (s.toStart(x + dx, z - dz) < 3) return true;
+		return false;
+	}
+
+	/** Even ground for a house, cut into the slope or filled up with stone. */
+	private void level(int x, int z, int half, int deep, int y) {
+		for (int dx = -half; dx <= half; dx++) for (int dz = -1; dz <= deep; dz++) {
+			for (int b = y; b < y + 14; b++) if (z - dz > row(1) || y > 0 || dz <= deep) s.clear(x + dx, b, z - dz);
+			for (int b = y - 1; b > y - 9 && !s.solid(x + dx, b, z - dz); b--) s.set(x + dx, b, z - dz, "stone_bricks");
+			s.floor(x + dx, z - dz, y);
+		}
+	}
+
+	/** White, with a red band, on the rocks where the bay opens. */
+	private void lighthouse() {
+		double a = gate - (mouth + 7.5 * m) / r;
+		int x = (int) Math.round(Math.cos(a) * r * 1.02), z = (int) Math.round(Math.sin(a) * r * 1.02), y = 5;
+		double high = 19 * m, foot = 3.4 * m, head = 2.2 * m;
+		sculpt.make(Forms.turned(x, z, -1, y + high, h -> head + (foot - head) * Math.pow(Sketch.clamp((y + high - h) / high, 0, 1.4), 1.8)), x - foot - 3, -1, z - foot - 3, x + foot + 3, y + high, z + foot + 3, (bx, h, bz, up, in) -> h < y + 1.5 ? "stone_bricks" : h > y + high * 0.42 && h < y + high * 0.66 ? "red_concrete" : "smooth_quartz");
+		int top = (int) Math.round(y + high);
+		sculpt.make(Forms.turned(x, z, top - 1.4, top + 0.5, h -> head + 0.5 + (h - top + 1.4) * 0.6), x - 6, top - 2, z - 6, x + 6, top + 1, z + 6, (bx, h, bz, up, in) -> "polished_andesite");
+		s.around(x, z, -1, head + 1.6, (px, pz, d) -> {
+			if (d > head + 0.6) s.add(px, top + 1, pz, "iron_bars");
+			else if (d > head - 0.8 && d < head + 0.2) for (int h = top + 1; h < top + 4; h++) s.set(px, h, pz, "glass");
+			else if (d < head - 0.8) for (int h = top + 1; h < top + 3; h++) s.set(px, h, pz, "shroomlight");
 		});
-		vines(0.02, r + 9, 3);
+		new Mason(s).cone(x, top + 3.6, z, head + 0.9, 3.4 * m, Tones.of("red_concrete"), "red_concrete");
+	}
+
+	/** What the people here live from: boats at the quay, boats on the sand, and one that never left it again. */
+	private void small() {
+		double z = -bay * 0.62;
+		if (r >= 30) {
+			skiff(-bay * 0.62, -1, z * 0.7, 1.9, 4.8, "red_wool");
+			skiff(bay * 0.5, -1, z * 0.86, 1.2, 4.2, "yellow_wool");
+			skiff(-bay * 0.52, -1, bay * 0.56, 0.7, 4.8, "cyan_wool");
+		}
+		double a = quiet(-0.25, 0.75, r * 0.88);
+		skiff(Math.cos(a) * r * 0.86, 0, Math.sin(a) * r * 0.86, a + 0.5, 3.8, null);
+		if (r >= 30) skiff(Math.cos(a + 0.2) * r * 0.95, 0, Math.sin(a + 0.2) * r * 0.95, a + 1.1, 3.6, null);
+		bones(quiet(2.5, 3.4, r * 0.92));
+	}
+
+	/** A boat for two, with a sail in one color or none. */
+	private void skiff(double x, double y, double z, double towards, double half, String sail) {
+		if (s.toStart((int) x, (int) z) < half + 1.5) return;
+		Ships.Berth b = new Ships.Berth(x, y, z, towards, 0, 0);
+		double beam = half * 0.44;
+		Forms.Form f = (px, py, pz) -> {
+			double[] q = b.in(px, py, pz);
+			double t = q[0] / half, w = beam * (1 - Math.pow(Math.min(1, Math.abs(t)), 2.6)) * Math.sqrt(Sketch.clamp((q[1] + 0.9) / 1.4, 0, 1));
+			return Math.max(Math.max(Math.abs(q[2]) - w, Math.abs(q[0]) - half), Math.max(-0.7 - q[1], q[1] - 0.95 - t * t * 0.6));
+		};
+		double out = half + 2;
+		sculpt.make(Forms.without(f, (px, py, pz) -> Math.max(f.at(px, py, pz) + 0.85, -0.1 - (py - y))), x - out, y - 1, z - out, x + out, y + 3, z + out, (px, h, pz, up, in) -> h >= y + 0.9 ? "dark_oak_planks" : "spruce_planks");
+		if (sail == null) return;
+		double[] foot = b.out(half * 0.2, 0, 0);
+		int mx = (int) Math.round(foot[0]), mz = (int) Math.round(foot[2]);
+		s.column(mx, (int) y, (int) (y + half * 2.2), mz, "stripped_spruce_wood");
+		// One corner at the top of the mast, one behind it, and one at its foot.
+		for (double h = 2.6; h < half * 2; h += 0.5) for (double u = 0; u < (1 - (h - 2.6) / (half * 2 - 2.6)) * half * 1.05; u += 0.4) {
+			double[] q = b.out(half * 0.2 - 0.8 - u, h, 0);
+			s.add((int) Math.round(q[0]), (int) Math.round(q[1]), (int) Math.round(q[2]), sail);
+		}
+	}
+
+	/** An old hull in the sand, and only its ribs are left. */
+	private void bones(double a) {
+		double x = Math.cos(a) * r * 0.9, z = Math.sin(a) * r * 0.9, half = 8 * m;
+		if (s.toStart((int) x, (int) z) < 7) half = 5;
+		if (s.toStart((int) x, (int) z) < 5) return;
+		Ships.Berth b = new Ships.Berth(x, -0.4, z, a + 1.35, 0.16, 0.06);
+		String wood = "dark_oak_wood";
+		double[] p = b.out(-half, 0, 0), q = b.out(half, 0.2, 0), e = b.out(half * 1.28, half * 0.6, 0);
+		trees.wood(new double[][] {{p[0], p[1], p[2], 0.6}, {q[0], q[1], q[2], 0.6}, {e[0], e[1], e[2], 0.45}}, wood);
+		int ribs = (int) Math.round(half * 0.8);
+		for (int i = 0; i < ribs; i++) for (int sgn : new int[] {-1, 1}) {
+			double t = (i + 0.4) / ribs * 2 - 1, u = t * half, wide = half * 0.42 * (1 - Math.pow(Math.abs(t), 2.6) * 0.75), high = half * (0.62 + 0.1 * t);
+			// A few are broken off.
+			if ((i * 3 + (sgn > 0 ? 1 : 0)) % 7 == 2) high *= 0.45;
+			double[] p0 = b.out(u, 0, 0), p1 = b.out(u, 0.3, sgn * wide * 0.65), p2 = b.out(u, high * 0.5, sgn * wide), p3 = b.out(u, high, sgn * wide * 0.92);
+			trees.wood(Forms.curve(new double[][] {{p0[0], p0[1], p0[2], 0.4}, {p1[0], p1[1], p1[2], 0.4}, {p2[0], p2[1], p2[2], 0.4}, {p3[0], p3[1], p3[2], 0.35}}, 4), wood);
+		}
+	}
+
+	private void plants() {
+		// Palms in groups, each a little taller than the next.
+		double[][] groups = {{0.42, 1.06}, {1.0, 1.12}, {2.15, 1.1}, {2.72, 1.08}, {-0.2, 1.12}, {3.4, 1.12}, {0.2, 0.84}, {0.95, 0.86}, {2.4, 0.84}, {2.95, 0.9}, {0.62, 0.96}, {2.6, 0.97}};
+		for (double[] g : r > 50 ? groups : java.util.Arrays.copyOf(groups, 6)) for (int i = 0; i < 3; i++) {
+			double a = g[0] + (i - 1) * 3.4 * m / r, d = r * g[1] + (i % 2) * 2.6 * m, x = Math.cos(a) * d, z = Math.sin(a) * d;
+			int y = s.floor((int) Math.round(x), (int) Math.round(z));
+			if (sea(x, z) < 1.2 || y > 1 || s.toStart((int) x, (int) z) < 4 || !"sand".equals(s.get((int) Math.round(x), y - 1, (int) Math.round(z)))) continue;
+			trees.palm(x, y, z, (i == 1 ? 11 : 7.5) * m, a + Math.PI + (i - 1) * 0.7, (2 + i) * m);
+		}
+		// Slim and dark on the hill beside the town.
+		for (int i = 0; i < 26; i++) {
+			double a = -Math.PI / 2 + (i % 2 == 0 ? 1 : -1) * (0.62 + (i / 2) * 0.075), d = r * (0.98 + (i * 5 % 7) * 0.045), x = Math.cos(a) * d, z = Math.sin(a) * d;
+			int y = s.floor((int) Math.round(x), (int) Math.round(z));
+			if (!on((int) Math.round(x), (int) Math.round(z), "grass_block") || s.toStart((int) x, (int) z) < 4 || !s.empty((int) Math.round(x), y + 1, (int) Math.round(z))) continue;
+			trees.cypress(x, y, z, any(8, 13), any(1.3, 1.8));
+		}
+		// Rocks on the capes and in the water.
+		for (double[] t : new double[][] {{gate + (mouth + 7) / r, 1.02, 3.4, 5}, {gate - (mouth + 15 * m) / r, 1.12, 2.4, 3}, {gate + 0.75, 1.14, 2.6, 3.4}}) {
+			double x = Math.cos(t[0]) * r * t[1], z = Math.sin(t[0]) * r * t[1];
+			if (s.toStart((int) x, (int) z) > 6) rocks.outcrop(x, Math.max(-3, s.floor((int) x, (int) z) - 1), z, t[2] * m, t[3] * m, ROCK);
+		}
+		scatter(r + 8, (x, z) -> on((int) x, (int) z, "grass_block") && s.noise(x, z, 7, 69) > 0.15 ? 0.12 : 0, "short_grass");
 	}
 }

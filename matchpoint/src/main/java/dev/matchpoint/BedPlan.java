@@ -13,17 +13,17 @@ public final class BedPlan {
 	/** What the islands look like. */
 	public enum Theme implements Settings.Named {
 		RANDOM("Random", "Random islands every round."),
-		BLOSSOM("Cherry blossom", "Pink trees, red gates and paper lanterns."),
-		OASIS("Desert temple", "Sandstone, palms and a pyramid with gold on top."),
-		FROST("Frozen peaks", "Snowy pines and a spire of ice."),
-		RUINS("Jungle ruins", "Mossy stone, vines and an old temple."),
-		EMBER("Ember keep", "Black stone and basalt over glowing lava."),
-		ENDLESS("The end", "Pale stone, purple towers and crystals."),
-		CANDY("Candy land", "Lollipops, frosting and a giant cake."),
-		PUMPKIN("Pumpkin hollow", "Crooked houses, bare trees and a pumpkin as big as a house."),
-		NEON("Neon city", "Dark towers with glowing edges, high above the clouds."),
-		COVE("Pirate cove", "Sandy islands, plank huts and a wreck full of holes."),
-		COPPER("Clockwork", "Brick, copper roofs, big gears and a clock tower."),
+		BLOSSOM("Cherry blossom", "Red gates around a giant cherry tree."),
+		OASIS("Desert temple", "Palms and a pyramid that floats."),
+		FROST("Frozen peaks", "Snowy cabins and a castle of ice."),
+		RUINS("Jungle ruins", "A stone head with a tree growing on it."),
+		EMBER("Ember keep", "Black stone and a fire as tall as a house."),
+		ENDLESS("The end", "Pale stone and a crystal in four claws."),
+		CANDY("Candy land", "Islands of cake and a birthday cake."),
+		PUMPKIN("Pumpkin hollow", "Witch hats and a giant pumpkin."),
+		NEON("Neon city", "One tall tower of lights at night."),
+		COVE("Pirate cove", "Huts under old boats, and a giant octopus."),
+		COPPER("Clockwork", "Brick, copper roofs and a clock tower."),
 		OWN("Your own map", "");
 
 		final String label, help;
@@ -177,7 +177,7 @@ public final class BedPlan {
 		for (int i = 0; i < this.teams; i++) {
 			double angle = Math.TAU * i / this.teams;
 			int x = (int) Math.round(Math.cos(angle) * ring), z = (int) Math.round(Math.sin(angle) * ring);
-			bases.add(new Base(x, z, Drawn.lookIn(x, z)));
+			bases.add(new Base(x, z, Sketch.lookIn(x, z)));
 		}
 		// As many as there are gaps, or one for every two teams once there are a lot of them.
 		int stops = this.teams >= 6 && this.teams % 2 == 0 ? this.teams / 2 : this.teams;

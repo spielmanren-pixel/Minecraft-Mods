@@ -10,7 +10,7 @@ import java.util.List;
  */
 final class Course {
 	/** The middle of the tree. */
-	static final int TREE_X = 0, TREE_Z = -17;
+	static final int TREE_X = 0, TREE_Z = -21;
 
 	/** What a place to land is made of. */
 	enum Kind {
@@ -44,18 +44,18 @@ final class Course {
 	}
 
 	/** Up the tree. */
-	static final Course TREE = new Course("parkour", "Parkour", "the parkour", TREE_X, TREE_Z, new Step(-8, 0, -9, 3, Kind.REST), true, List.of(
+	static final Course TREE = new Course("parkour", "Parkour", "the parkour", TREE_X, TREE_Z, new Step(-8, 0, -13, 3, Kind.REST), true, List.of(
 		new Part(Kind.STONE, 2, new double[] {1, 1, 1.5, 1, 1.5, 2, 1.5}, new int[] {0, 0, 1, 0, 1, 0, 1}, 8.5),
 		new Part(Kind.WOOD, 2, new double[] {1.5, 2, 2, 2, 2.3, 2, 2.3, 2}, new int[] {1, 0, 1, 1, 0, 1, 1, 0}, 7),
 		new Part(Kind.BRANCH, 1, new double[] {2, 2.3, 2.3, 2.6, 2.3, 2.6, 2.3, 2.6}, new int[] {1, 1, 0, 1, 1, 0, 1, 1}, 6.5),
 		new Part(Kind.LAMP, 1, new double[] {2.6, 3, 2.6, 3, 3.2, 2.6, 3.2, 3}, new int[] {1, 0, 1, 0, 0, 1, 0, 1}, 6)));
 
 	/** Around the island, over the void. Hardly anything is wider than a block, and some of it goes down. */
-	static final Course SKY = new Course("sky", "Hard parkour", "the hard parkour", 0, 0, new Step(-28, 0, -6, 3, Kind.REST), false, List.of(
-		new Part(Kind.SLATE, 1, new double[] {2.6, 3, 3, 2.6}, new int[] {1, 0, 1, 1}, 36),
-		new Part(Kind.GLASS, 1, new double[] {3.2, 3, 4, 3}, new int[] {0, 1, -1, 1}, 42),
-		new Part(Kind.COPPER, 1, new double[] {3, 3.2, 3, 3.6}, new int[] {1, 0, 1, 0}, 41),
-		new Part(Kind.PEARL, 1, new double[] {3.6, 4.1, 3, 3.6, 3}, new int[] {0, -2, 1, 0, 1}, 42)));
+	static final Course SKY = new Course("sky", "Hard parkour", "the hard parkour", 0, 0, new Step(-34, 0, -10, 3, Kind.REST), false, List.of(
+		new Part(Kind.SLATE, 1, new double[] {2.6, 3, 3, 2.6}, new int[] {1, 0, 1, 1}, 42),
+		new Part(Kind.GLASS, 1, new double[] {3.2, 3, 4, 3}, new int[] {0, 1, -1, 1}, 48),
+		new Part(Kind.COPPER, 1, new double[] {3, 3.2, 3, 3.6}, new int[] {1, 0, 1, 0}, 47),
+		new Part(Kind.PEARL, 1, new double[] {3.6, 4.1, 3, 3.6, 3}, new int[] {0, -2, 1, 0, 1}, 48)));
 
 	/** What its best times are kept under, what stands above it, and what it's called in a sentence. */
 	final String key, label, title;

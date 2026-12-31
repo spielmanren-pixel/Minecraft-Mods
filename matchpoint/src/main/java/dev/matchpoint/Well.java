@@ -9,7 +9,7 @@ import java.util.random.RandomGenerator;
 /** The shaft that hangs under the lobby, to fall through. Only what's where: floors of glass with a small hole in each, beams between them, and water at the end. */
 final class Well {
 	/** Its middle, and how wide it is. */
-	static final int X = -12, Z = 23;
+	static final int X = -16, Z = 27;
 	static final double WIDE = 3.6;
 	/** How far down every floor is, where the water begins, and where the shaft ends. */
 	static final int[] FLOORS = {8, 16, 25, 34, 43, 52};

@@ -1,372 +1,399 @@
 package dev.matchpoint;
 
-import java.util.ArrayList;
-import java.util.List;
-
-/** A village in the snow: warm windows, a market, an ice rink, a small train, and a tree full of lights in the middle. */
-final class WinterMap extends Craft {
-	private static final String LAMP = "lantern[hanging=true]", GREEN = "spruce_leaves[persistent=true]";
-	private static final String[] BALLS = {"red_concrete", "gold_block", "light_blue_concrete", "red_concrete", "magenta_concrete", "shroomlight"};
+/** A village in the snow on the evening before the holidays: a round rink, the big tree, and a train that just came in. */
+final class WinterMap extends Site {
+	private static final Tones ROOF = Tones.of("deepslate_tiles");
+	private final Houses houses;
+	private final Mason mason;
+	private final double rink;
+	/** Where the train stands. */
+	private final int rails;
 
 	WinterMap(Sketch s) {
 		super(s);
+		houses = new Houses(s);
+		mason = new Mason(s);
+		rink = r < 30 ? 7.5 : 10.5 * m;
+		rails = (int) Math.round(r * 0.56);
 	}
 
+	private double hill(double x, double z) {
+		double d = far(x, z), a = Math.atan2(z, x), north = 0.5 - 0.5 * Math.sin(a);
+		double edge = r * 0.94 + s.noise(x, z, 12, 120) * 3, rim = Math.max(0, d - edge) * (0.35 + north * 0.6) * Sketch.smooth(Math.abs(z - rails), 3.5, 7);
+		return Math.min(11, rim * calm(x, z)) * Sketch.smooth(Math.abs(z - rails), 2.5, 4);
+	}
+
+	@Override
 	void draw() {
-		views(2.6);
-		int square = r < 30 ? 9 : 11;
-		double back = -Math.PI / 2 + 0.3;
-		int[] peak = s.polar(back, r + 8), other = s.polar(back + 1.15, r + 9);
-		land((x, z, d) -> {
-			double hills = (s.rough(x, z, 14, 1) + 0.25) * 3.2 * Sketch.smooth(d, square + 5, square + 13) * calm(x, z, 3.5, 10) * (1 - Sketch.smooth(d, r - 3, r) * 0.5);
-			double a = 21 * Math.pow(Math.max(0, 1 - Math.hypot(x - peak[0], z - peak[1]) / 21), 1.25), b = 14 * Math.pow(Math.max(0, 1 - Math.hypot(x - other[0], z - other[1]) / 16), 1.2);
-			return Math.max(Math.max(0, hills) + ridge(x, z, d, 6), Math.max(a, b) * Sketch.smooth(d, r - 0.5, r + 4) + s.noise(x, z, 3, 8) * (d > r + 2 ? 0.8 : 0));
-		}, (x, y, z, steep) -> steep > 2.2 ? mix(x, y, z, "stone", "andesite", "tuff") : "snow_block",
-			(x, y, z) -> y < -13 ? fade((-y - 13) / 8.0, "stone", "andesite", "deepslate") : mix(x, y, z, "stone", "andesite", "stone", "diorite"));
-		for (int i = 0; i < s.players; i++) {
-			int[] p = s.start(i);
-			double a = Math.TAU * i / s.players, bend = r * 0.05 * (i % 2 == 0 ? 1 : -1);
-			trail(new double[][] {{p[0] * 1.06, p[1] * 1.06}, {p[0] * 0.7 - Math.sin(a) * bend, p[1] * 0.7 + Math.cos(a) * bend}, {p[0] * 0.25, p[1] * 0.25}}, 1.6, "stone_bricks", "cobblestone", "andesite", "gravel", "stone_bricks", "snow_block");
-		}
-		square(square);
-		greatTree(square);
-		rink();
-		if (r >= 34) train();
-		village(square);
-		market(square);
-		lamps(square);
-		woods();
-		snowmen();
-		s.glow(8, 4, 9);
-		frost();
+		s.bottom = -4;
+		dunes(r + 13, this::hill, "snow_block", "snow", "stone");
+		coast(r + 8, r + 13, "stone");
+		lanes();
+		ice();
+		tree();
+		if (r >= 30) station();
+		village();
+		roofs();
+		lamps();
+		wood();
+		snow();
 	}
 
-	private void square(int size) {
-		s.disc(size + 0.4, (x, z, d) -> {
-			s.open(x, z, 0);
-			s.set(x, -1, z, d > size - 1 ? "polished_andesite" : Math.abs(d - size * 0.6) < 0.6 ? "polished_diorite" : mix(x, 0, z, "stone_bricks", "cobblestone", "stone_bricks", "andesite", "cracked_stone_bricks"));
-			s.set(x, -2, z, "stone");
+	/** Snow on every roof, thinner where it's steep. */
+	private void roofs() {
+		java.util.Map<Long, Integer> tops = new java.util.HashMap<>();
+		s.disc(r + 10, (x, z, d) -> {
+			for (int y = 26; y > 3; y--) {
+				String at = s.get(x, y, z);
+				if (at == null || at.equals("light") || at.startsWith("light[")) continue;
+				// A few bare places, where the chimney keeps it warm or it slid off.
+				if (at.startsWith("deepslate_tile") && s.noise(x, z, 3.6, 170) < 0.52) tops.put(key(x, z), y);
+				break;
+			}
+		});
+		tops.forEach((at, y) -> {
+			int x = (int) (at >> 32), z = at.intValue();
+			s.set(x, y + 1, z, "snow_block");
+		});
+		// Half of the way up to the next step, so it lies there like a blanket.
+		tops.forEach((at, y) -> {
+			int x = (int) (at >> 32), z = at.intValue(), up = 0;
+			for (int[] side : SIDES) up = Math.max(up, tops.getOrDefault(key(x + side[0], z + side[1]), y) - y);
+			s.add(x, y + 2, z, "snow[layers=" + (up > 0 ? 4 + Math.floorMod(x * 3 + z * 5, 2) : 1 + Math.floorMod(x + z * 3, 3)) + "]");
+		});
+	}
+
+	private static long key(int x, int z) {
+		return (long) x << 32 | z & 0xffffffffL;
+	}
+
+	/** Heaps from the shovel, a fort for a fight with snowballs, and what people left outside. */
+	private void snow() {
+		int[] n = {0};
+		fill(r - 1, (int) Math.round(13 * k * k), 3.4, 5.8, (x, y, z, room) -> {
+			switch (n[0]++ % 5) {
+				case 0 -> {
+					heap(x, z, 3.2 * m, 2.2);
+					heap(x + 3 * m, z + 1, 2.2 * m, 1.2);
+				}
+				case 1, 3 -> heap(x, z, 2.6 * m, 1.7);
+				case 2 -> {
+					// Wood for the winter, under a little roof of snow.
+					boolean along = Tones.grain(x, 4, z) > 0.5;
+					for (int i = -1; i <= 1; i++) for (int h = 0; h < 2; h++) s.set(x + (along ? i : 0), y + h, z + (along ? 0 : i), "spruce_log[axis=" + (along ? "z" : "x") + "]");
+					for (int i = -1; i <= 1; i++) s.set(x + (along ? i : 0), y + 2, z + (along ? 0 : i), "snow[layers=" + (3 + i) + "]");
+				}
+				default -> {
+					// A sled.
+					for (int i = 0; i < 3; i++) s.set(x + i, y, z, "spruce_slab");
+					s.set(x - 1, y, z, "spruce_stairs[facing=west]");
+					s.set(x + 1, y + 1, z, n[0] % 2 == 0 ? "red_carpet" : "green_carpet");
+					heap(x + 1, z + 3, 1.8 * m, 1.1);
+				}
+			}
+		}, "snow_block");
+	}
+
+	/** Snow in a soft heap, as smooth as it gets. */
+	private void heap(double cx, double cz, double wide, double high) {
+		s.around((int) Math.round(cx), (int) Math.round(cz), -1, wide + 1, (x, z, d) -> {
+			double up = high * (1 - Sketch.smooth(far(x - cx, z - cz) + s.noise(x, z, 3, 125) * 0.6, wide * 0.15, wide));
+			int y = s.floor(x, z);
+			if (up < 0.1 || !s.solid(x, y - 1, z) || s.solid(x, y, z) || s.toStart(x, z) < 3) return;
+			int full = (int) up, layers = (int) Math.round((up - full) * 8);
+			for (int h = 0; h < full; h++) s.set(x, y + h, z, "snow_block");
+			if (layers > 0 && layers < 8) s.set(x, y + full, z, "snow[layers=" + layers + "]");
+		});
+	}
+
+	/** Somebody swept these. */
+	private void lanes() {
+		Forms.Flat[] ways = {(x, z) -> Math.abs(far(x, z) - rink - 3) - 1.8, way(1.6, new double[] {rink + 3, 0}, new double[] {r * 0.55, r * 0.06}, new double[] {r * 0.86, -r * 0.04}), way(1.6, new double[] {-rink - 3, 0}, new double[] {-r * 0.55, -r * 0.05}, new double[] {-r * 0.86, r * 0.05}), way(1.6, new double[] {0, rink + 3}, new double[] {0, rails - 3}),
+			way(1.4, new double[] {rink * 0.8, -rink * 0.9}, new double[] {r * 0.42, -r * 0.5}, new double[] {r * 0.55, -r * 0.62}), way(1.4, new double[] {-rink * 0.8, -rink * 0.9}, new double[] {-r * 0.42, -r * 0.5}, new double[] {-r * 0.55, -r * 0.62})};
+		s.disc(r + 2, (x, z, d) -> {
+			double at = 9;
+			for (Forms.Flat w : ways) at = Math.min(at, w.at(x, z));
+			at += s.noise(x, z, 3, 122) * 0.7;
+			if (at > 0) return;
+			int y = s.floor(x, z);
+			if (y > 1) return;
+			for (int b = 0; b < 3; b++) s.clear(x, b, z);
+			s.set(x, -1, z, s.noise(x, z, 4, 123) > 0.3 ? "andesite" : "stone_bricks");
 			s.floor(x, z, 0);
 		});
 	}
 
-	/** So big that there's room inside of its trunk. */
-	private void greatTree(int size) {
-		int tall = r < 30 ? 20 : 23, first = 6;
-		double wide = r < 30 ? 6.2 : 7.4;
-		s.around(0, 0, -1, 3.4, (x, z, d) -> {
-			for (int y = 0; y < first + 2; y++) {
-				boolean open = Math.min(Math.abs(x), Math.abs(z)) < 1.1 && y < 4;
-				if (d <= 1.7 && y < first) continue;
-				if (d > 1.7 && (d <= 2.9 || y == 0 && d <= 3.4) && !open) s.set(x, y, z, "spruce_wood");
-				else if (d <= 1.7) s.set(x, y, z, "spruce_wood");
-			}
+	/** The rink, and a little stage for a band in the middle of it. */
+	private void ice() {
+		s.disc(rink + 1.2, (x, z, d) -> {
+			for (int b = 0; b < 3; b++) s.clear(x, b, z);
+			boolean rim = d > rink, open = Math.min(Math.abs(x), Math.abs(z)) < 2;
+			s.set(x, -1, z, rim ? "spruce_planks" : Math.abs(d - rink * 0.66) < 0.5 ? "blue_ice" : "packed_ice");
+			if (rim && !open) s.set(x, 0, z, "spruce_slab");
+			s.floor(x, z, 0);
 		});
-		s.set(0, first - 1, 0, LAMP);
-		for (int up = first; up <= tall; up++) {
-			double t = (double) (up - first) / (tall - first + 1);
-			int skirt = Math.floorMod(tall - up, 4);
-			double w = wide * Math.pow(1 - t, 0.92) * (skirt == 0 ? 0.62 : skirt == 1 ? 0.8 : skirt == 2 ? 0.96 : 1.12) + 0.4;
-			int fy = up;
-			s.disc(w + 0.5, (x, z, d) -> {
-				double ragged = Math.cos((angle(x, z) + fy * 0.7) * 9) * 0.35;
-				if (d <= w + ragged) s.add(x, fy, z, GREEN);
-			});
+		double wide = r < 30 ? 2.9 : 3.6;
+		for (int i = 0; i < 2; i++) {
+			double w = wide + 1 - i, h = i * 0.5;
+			sculpt.make(Forms.drum(0, -2, 0, h, w, w), -6, 0, -6, 6, 1, 6, (x, y, z, up, in) -> "spruce_planks");
 		}
-		s.column(0, first, tall - 1, 0, "spruce_log");
-		// Balls and lights in a spiral, on the tips where everyone sees them.
+		s.disc(wide + 0.4, (x, z, d) -> {
+			s.set(x, 0, z, d < 1.2 ? "dark_oak_planks" : "spruce_planks");
+			s.floor(x, z, 1);
+		});
+		for (int i = 0; i < 8; i++) {
+			double a = Math.TAU * (i + 0.5) / 8;
+			int x = (int) Math.round(Math.cos(a) * (wide - 0.2)), z = (int) Math.round(Math.sin(a) * (wide - 0.2));
+			s.column(x, 1, 4, z, "spruce_fence");
+		}
+		sculpt.make(Forms.turned(0, 0, 4.6, 8.4, h -> (wide + 1.2) * Math.pow(1 - (h - 4.6) / 4, 0.85)), -6, 5, -6, 6, 9, 6, (x, y, z, up, in) -> up < 0 || y < 5.6 && far(x, z) > wide ? "spruce_planks" : "snow_block");
+		s.set(0, 9, 0, "gold_block");
+		s.set(0, 4, 0, "lantern[hanging=true]");
+		s.heart = 1;
+	}
+
+	/** The biggest one they could find, with lights that wind around it from top to bottom. */
+	private void tree() {
+		double x = 0, z = -rink - 7.5 * m - 2, high = r < 30 ? 18 : Math.min(30, 25 * m), wide = high * 0.31;
+		int y = s.floor((int) x, (int) z);
+		s.around(0, (int) z, -1, wide * 0.5, (a, b, d) -> s.floor(a, b, y));
+		trees.fir(x, y, z, high, wide, false, "spruce", "spruce", "spruce");
+		// The lights sit on whatever branch is there.
+		int turns = 6;
+		String[] balls = {"shroomlight", "red_concrete", "shroomlight", "gold_block"};
 		int n = 0;
-		for (double a = 0; a < Math.TAU * 6.5; a += 0.34) {
-			double t = a / (Math.TAU * 6.5);
-			int y = first + (int) Math.round(t * (tall - first - 2));
-			for (double out = wide * 1.3; out > 0.6; out -= 0.3) {
-				int x = (int) Math.round(Math.cos(a) * out), z = (int) Math.round(Math.sin(a) * out);
-				if (s.empty(x, y, z)) continue;
-				if (!s.get(x, y, z).startsWith("spruce_leaves")) break;
-				s.set(x, y, z, BALLS[n++ % BALLS.length]);
+		for (double t = 0.12; t < 0.95; t += 2.6 / (Math.TAU * turns * (wide * (1 - t) + 1))) {
+			double a = t * turns * Math.TAU, h = y + high * (0.14 + t * 0.82);
+			for (double d = wide + 1; d > 0; d -= 0.4) {
+				int px = (int) Math.round(x + Math.cos(a) * d), pz = (int) Math.round(z + Math.sin(a) * d), py = (int) Math.round(h);
+				if (!String.valueOf(s.get(px, py, pz)).contains("leaves")) continue;
+				s.set(px, py, pz, balls[n++ % balls.length]);
 				break;
 			}
 		}
-		s.disc(wide + 1, (x, z, d) -> {
-			if (d > 3 && s.empty(x, first - 1, z) && !s.empty(x, first, z) && chance(0.2)) s.set(x, first - 1, z, LAMP);
-		});
-		for (int[] side : SIDES) s.set(side[0], tall + 2, side[1], "gold_block");
-		s.set(0, tall + 1, 0, "gold_block");
-		s.set(0, tall + 2, 0, "sea_lantern");
-		s.set(0, tall + 3, 0, "gold_block");
+		int top = (int) Math.round(y + high + 1);
+		for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0, 2}}) s.set((int) x + d[0], top + 1 + d[1], (int) Math.round(z), d[0] == 0 && d[1] == 0 ? "ochre_froglight" : "gold_block");
 		// Presents.
-		for (int i = 0; i < 12; i++) {
-			int[] p = s.polar(Math.TAU * (i + 0.5) / 12 + 0.13, 5.2);
-			if (Math.min(Math.abs(p[0]), Math.abs(p[1])) < 2) continue;
-			present(p[0], p[1], i);
+		for (int[] p : new int[][] {{-3, 5, 0}, {-2, 5, 1}, {3, 5, 1}, {4, 4, 0}, {-5, 3, 1}}) {
+			int px = p[0], pz = (int) z + p[1], py = s.floor(px, pz);
+			s.clear(px, py, pz);
+			s.set(px, Math.min(py, 0), pz, p[2] == 0 ? "red_concrete" : "white_concrete");
 		}
-		s.heart = 0;
-		s.take(0, 0, 7);
 	}
 
-	private void present(int x, int z, int kind) {
+	/** A track through the snow, a platform, and a steam engine with its wagons. */
+	private void station() {
+		int out = (int) Math.sqrt((r + 12.0) * (r + 12) - rails * rails);
+		for (int x = -out; x <= out; x++) for (int z = rails - 2; z <= rails + 2; z++) {
+			for (int b = 0; b < 5; b++) s.clear(x, b, z);
+			boolean rail = Math.abs(z - rails) == 1;
+			s.set(x, -1, z, rail ? "polished_deepslate" : Math.floorMod(x, 2) == 0 ? "spruce_planks" : "gravel");
+			s.floor(x, z, 0);
+		}
+		int from = (int) Math.round(-r * 0.42);
+		// The platform is as high as the floor of the wagons.
+		int p0 = -(int) (r * 0.3), p1 = (int) (r * 0.3);
+		for (int x = p0; x <= p1; x++) for (int z = rails - 6; z <= rails - 3; z++) {
+			for (int b = 0; b < 4; b++) s.clear(x, b, z);
+			s.set(x, -1, z, "stone_bricks");
+			s.set(x, 0, z, z == rails - 3 ? "polished_andesite" : "stone_bricks");
+			if (z == rails - 6 && Math.abs(x) < 4) s.set(x, 0, z, "stone_brick_stairs[facing=south]");
+			s.floor(x, z, 1);
+		}
+		for (int x : new int[] {p0, p1}) for (int z = rails - 5; z <= rails - 3; z++) s.set(x, 0, z, "stone_brick_stairs[facing=" + (x < 0 ? "east" : "west") + "]");
+		// A roof over it on a row of posts.
+		for (int x = p0 + 2; x <= p1 - 2; x++) {
+			for (int z = rails - 7; z <= rails - 3; z++) {
+				int h = z == rails - 5 ? 6 : z == rails - 4 || z == rails - 6 ? 5 : 5;
+				boolean edge = x == p0 + 2 || x == p1 - 2;
+				s.set(x, h, z, z == rails - 7 || z == rails - 3 ? "spruce_slab" : z == rails - 5 ? "spruce_slab" : edge ? "spruce_planks" : "spruce_planks");
+				if (z > rails - 7 && z < rails - 3) s.set(x, h + 1, z, "snow[layers=" + (z == rails - 5 ? 1 : 4) + "]");
+			}
+			if (Math.floorMod(x - p0 - 2, 5) == 1) {
+				s.column(x, 1, 5, rails - 5, "stripped_spruce_log");
+				s.set(x, 4, rails - 6, "lantern[hanging=true]");
+				s.set(x, 4, rails - 4, "lantern[hanging=true]");
+				s.set(x, 5, rails - 6, "spruce_planks");
+				s.set(x, 5, rails - 4, "spruce_planks");
+			}
+		}
+		engine(from - 1);
+		for (int i = 0; i < 3; i++) wagon(from + 7 + i * 11, 9);
+	}
+
+	/** It stands with its nose to the west. */
+	private void engine(int x) {
+		double z = rails, y = -0.5;
+		String black = "polished_blackstone", red = "mangrove_planks";
+		sculpt.make(Forms.box(x, y + 1.6, z, 5, 0.5, 1.6, 0), x - 6, 0, z - 3, x + 6, 2, z + 3, (a, b, c, up, in) -> black, true, false);
+		// The boiler, with brass around it.
+		sculpt.make((a, b, c) -> Math.max(Forms.len(b - y - 3.7, c - z) - 1.75, Math.max(x - 5.4 - a, a - x - 2)), x - 6, 1, z - 3, x + 3, 6, z + 3, (a, b, c, up, in) -> a == x - 3 || a == x + 1 ? "gold_block" : black, true, false);
+		sculpt.make(Forms.turned(x - 3.6, z, 4.4, 8, h -> h < 6.6 ? 0.55 : 0.6 + (h - 6.6) * 0.75), x - 6, 4, z - 3, x, 8, z + 3, (a, b, c, up, in) -> black, true, false);
+		sculpt.make(Forms.drum(x - 0.5, 4.4, z, 6, 0.9, 0.7), x - 3, 4, z - 2, x + 2, 6, z + 2, (a, b, c, up, in) -> "gold_block", true, false);
+		for (int a = x + 2; a <= x + 5; a++) for (int c = (int) z - 2; c <= z + 2; c++) for (int b = 1; b < 7; b++) {
+			boolean ea = a == x + 2 || a == x + 5, ec = Math.abs(c - z) == 2;
+			if (b == 6) s.set(a, b, c, "polished_blackstone");
+			else if (b == 1 || (ea || ec) && !(b > 3 && b < 5 && !(ea && ec)) && !(ec && b > 1 && (a == x + 3 || a == x + 4) && b < 4)) s.set(a, b, c, red);
+		}
+		for (double wx : new double[] {x - 4, x - 1.5, x + 1}) for (int sgn : new int[] {-1, 1}) sculpt.make((a, b, c) -> Math.max(Forms.len(a - wx, b - y - 1.1) - 1.15, Math.abs(c - z - sgn * 2) - 0.5), wx - 2, 0, z - 3, wx + 2, 2, z + 3, (a, b, c, up, in) -> red, true, false);
+		s.set(x - 6, 4, (int) z, "ochre_froglight");
+		for (int c = (int) z - 1; c <= z + 1; c++) s.set(x - 6, 0, c, red);
+	}
+
+	/** Red with a light band under a dark roof, on wheels with red spokes. Its doors are open on both sides. */
+	private void wagon(int x, int len) {
+		int z = rails;
+		for (int a = x; a < x + len; a++) for (int c = z - 2; c <= z + 2; c++) {
+			boolean ea = a == x || a == x + len - 1, ec = Math.abs(c - z) == 2;
+			int door = x + len / 2;
+			s.set(a, 0, c, "polished_blackstone");
+			boolean open = ec && a == door || ea && c == z, frame = ec && Math.abs(a - door) == 1;
+			for (int b = 1; b < 5; b++) {
+				if (!ea && !ec || open && b < 3) s.clear(a, b, c);
+				else s.set(a, b, c, frame || open || b == 4 || ec && ea ? "stripped_dark_oak_wood" : b == 1 || ea || (a - x) % 3 == 0 ? "mangrove_planks" : "orange_stained_glass");
+			}
+			s.set(a, 5, c, "polished_blackstone");
+			if (!ec) s.set(a, 6, c, ea ? "polished_blackstone_slab" : "snow_block");
+			if (c == z && !ea) s.set(a, 7, c, "snow[layers=3]");
+			s.floor(a, c, 1);
+		}
+		// The roof sticks out on both sides, with snow on its edge.
+		for (int a = x - 1; a <= x + len; a++) for (int c = z - 3; c <= z + 3; c++) if (s.empty(a, 5, c)) s.set(a, 5, c, "polished_blackstone_slab");
+		for (int a : new int[] {x + 2, x + len - 3}) for (int sgn : new int[] {-1, 1}) {
+			if (s.solid(a, 0, z + sgn * 3)) continue;
+			double wx = a;
+			sculpt.make((px, py, pz) -> Math.max(Forms.len(px - wx, py - 0.4) - 1.35, Math.abs(pz - z - sgn * 3) - 0.5), a - 2, 0, z - 4, a + 2, 2, z + 4, (px, py, pz, up, in) -> px == wx && py == 0 ? "gold_block" : "polished_blackstone", false, true);
+		}
+		// Between two wagons.
+		s.set(x - 1, 0, z, "polished_blackstone_slab");
+		s.light(x + 2, 3, z, 11);
+		s.light(x + len - 3, 3, z, 11);
+	}
+
+	/** Three ways to build: logs over white plaster with a balcony, a low cabin, and a tall one on a foot of stone. */
+	private Houses.Style style(int kind) {
+		Houses.Style st = new Houses.Style();
+		st.base = "cobblestone";
+		st.wall = kind == 0 ? "calcite" : kind == 1 ? "spruce_planks" : "cobblestone";
+		st.post = kind == 0 ? "calcite" : "cobblestone";
+		st.beam = "dark_oak_planks";
+		st.logs = kind == 2 ? "stripped_spruce_log" : "spruce_log";
+		st.from = kind == 1 ? 0 : 1;
+		st.frame = false;
+		st.trim = "dark_oak_planks";
+		st.floor = "spruce_planks";
+		st.roof = ROOF;
+		st.bend = Mason.STRAIGHT;
+		st.pitch = kind == 2 ? 1.0 : 0.72;
+		st.out = kind == 2 ? 1.4 : 2;
+		st.shutter = kind == 1 ? null : "dark_oak";
+		st.glass = "orange_stained_glass_pane";
+		st.balcony = kind != 1;
+		return st;
+	}
+
+	private void village() {
+		// Around the rink first, then further up between the trees. What kind, how wide, how deep, how high.
+		double[][] at = {{-0.42, 0.52, 4, 8, 2, 0}, {-2.72, 0.52, 3, 8, 3, 2}, {0.38, 0.5, 3, 6, 2, 2}, {2.76, 0.5, 4, 6, 1, 1}, {-1.02, 0.68, 3, 6, 3, 2}, {-2.12, 0.68, 4, 8, 2, 0}, {-0.3, 1.0, 4, 8, 1, 1}, {-0.75, 1.08, 3, 6, 2, 0}, {-1.57, 1.0, 5, 8, 2, 0}, {-2.4, 1.08, 4, 6, 1, 1}, {-2.84, 1.0, 3, 6, 2, 2}, {0.3, 1.02, 3, 6, 2, 0}, {2.84, 1.02, 3, 6, 2, 0}, {-1.2, 1.12, 4, 6, 1, 1}, {-1.95, 1.12, 3, 6, 2, 2}};
+		int n = 0;
+		for (double[] h : at) {
+			int half = (int) h[2], deep = (int) h[3], kind = (int) h[5];
+			if (r < 30 && h[1] < 0.9) continue;
+			Mason.Plot found = null;
+			// A bit to the left or to the right if somebody starts there.
+			for (double off = 0; off < 0.34 && found == null; off += 0.03) for (int sgn : new int[] {1, -1}) {
+				double a = h[0] + sgn * off;
+				int x = (int) Math.round(Math.cos(a) * r * h[1]), z = (int) Math.round(Math.sin(a) * r * h[1]);
+				int turn = Math.abs(x) > Math.abs(z) * 1.1 ? x > 0 ? 1 : 3 : z > 0 ? 2 : 0, y = s.floor(x, z);
+				Mason.Plot p = new Mason.Plot(s, x, y, z, turn);
+				if (found == null && Math.abs(z - rails) > deep + 4 && land(x, z) && land(p.wx(0, deep), p.wz(0, deep)) && houses.free(p, half, deep, 1)) found = p;
+			}
+			if (found == null) continue;
+			houses.level(found, half, deep, "cobblestone", "snow_block");
+			houses.build(found, half, deep, (int) h[4], kind != 1, style(kind));
+			houses.chimney(found, half - 1, deep - 2, (int) h[4] * Houses.FLOOR, (int) h[4] * Houses.FLOOR + (kind == 1 ? 3 : 5), "bricks");
+			// Wood for the winter, against the wall, and a lamp next to the door.
+			int side = n % 2 == 0 ? half + 1 : -half - 1;
+			for (int v = 2; v < 6; v++) for (int y = 0; y < (v == 2 ? 1 : 2); y++) found.add(side, y, v, "spruce_log[axis=x]");
+			if ((int) h[4] > 1 && kind == 2) found.add(n % 2 == 0 ? 2 : -2, 2, -1, "lantern[hanging=true]");
+			n++;
+		}
+		market();
+	}
+
+	/** Small huts around the ice, with striped cloth in front, and someone made of snow. */
+	private void market() {
+		if (r < 30) return;
+		int count = 7, put = 0;
+		for (int i = 0; i < 28 && put < count; i++) {
+			double a = Math.PI * 0.13 + Math.TAU * i / 28, d = rink + 6.6;
+			int x = (int) Math.round(Math.cos(a) * d), z = (int) Math.round(Math.sin(a) * d), turn = Math.abs(x) > Math.abs(z) ? x > 0 ? 1 : 3 : z > 0 ? 2 : 0;
+			Mason.Plot p = new Mason.Plot(s, x, 0, z, turn);
+			boolean free = true;
+			for (int u = -3; u <= 3; u++) for (int v = -1; v <= 3; v++) {
+				int wx = p.wx(u, v), wz = p.wz(u, v);
+				free &= s.toStart(wx, wz) > 2.6 && s.empty(wx, 1, wz) && s.empty(wx, 3, wz) && s.floor(wx, wz) <= 1 && Math.abs(wz - rails) > 8 && !(v > 0 && "stone_bricks".equals(s.get(wx, -1, wz)) && Math.min(Math.abs(wx), Math.abs(wz)) < 3);
+			}
+			if (!free) continue;
+			String cloth = put++ % 2 == 0 ? "red_wool" : "green_wool";
+			for (int u = -2; u <= 2; u++) for (int v = 0; v <= 2; v++) {
+				for (int h = 0; h < 4; h++) p.clear(u, h, v);
+				p.set(u, -1, v, "spruce_planks");
+				boolean side = Math.abs(u) == 2;
+				if (side || v == 2) {
+					p.set(u, 0, v, "spruce_planks");
+					p.set(u, 1, v, side && v != 2 ? null : "spruce_planks");
+					p.set(u, 2, v, side && v == 0 ? "spruce_fence" : v == 2 || side ? "spruce_planks" : null);
+					if (side && v != 2) p.set(u, 1, v, "spruce_fence");
+				} else if (v == 0) p.set(u, 0, v, u == 0 ? "barrel[facing=up]" : "spruce_slab[type=top]");
+				p.set(u, 3, v, v == 0 ? (u & 1) == 0 ? cloth : "white_wool" : "spruce_slab");
+				if (v > 0) p.set(u, 3, v, "snow_block");
+			}
+			for (int u = -2; u <= 2; u++) p.set(u, 2, -1, (u & 1) == 0 ? cloth : "white_wool");
+			p.set(0, 2, 1, "lantern[hanging=true]");
+			p.set(1, 1, 0, "candle[candles=3,lit=true]");
+			i += 2;
+		}
+		for (double a : new double[] {1.95, -0.62}) {
+			int x = (int) Math.round(Math.cos(a) * (rink + 9.5)), z = (int) Math.round(Math.sin(a) * (rink + 9.5)), y = s.floor(x, z);
+			if (s.toStart(x, z) < 3 || !s.empty(x, y + 1, z) || Math.abs(z - rails) < 8) continue;
+			sculpt.make(Forms.all(Forms.ball(x, y + 0.6, z, 1.5), Forms.ball(x, y + 2.6, z, 1.05)), x - 3, y, z - 3, x + 3, y + 5, z + 3, (p, h, q, up, in) -> "snow_block", true, false);
+			s.set(x, y + 4, z, "carved_pumpkin[facing=" + facing(-x, -z) + "]");
+			for (int sgn : new int[] {-1, 1}) s.add(x + (Math.abs(x) < Math.abs(z) ? sgn * 2 : 0), y + 2, z + (Math.abs(x) < Math.abs(z) ? 0 : sgn * 2), "dark_oak_fence");
+		}
+	}
+
+	private void lamps() {
+		for (int i = 0; i < 8; i++) {
+			double a = Math.TAU * (i + 0.5) / 8;
+			lamp((int) Math.round(Math.cos(a) * (rink + 5.4)), (int) Math.round(Math.sin(a) * (rink + 5.4)));
+		}
+		for (int sgn : new int[] {-1, 1}) for (double d : new double[] {0.6, 0.8}) lamp((int) Math.round(sgn * r * d), (int) Math.round(-sgn * r * 0.0 + 3));
+	}
+
+	private void lamp(int x, int z) {
 		int y = s.floor(x, z);
-		String[] paper = {"red", "green", "white", "blue", "purple"}, ribbon = {"yellow", "red", "red", "white", "yellow"};
-		int k = Math.floorMod(kind, paper.length);
-		if (kind % 3 == 0) {
-			for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) for (int up = 0; up < 2; up++) s.set(x + a, y + up, z + b, up == 1 && a == 0 ? ribbon[k] + "_wool" : paper[k] + "_wool");
-			s.set(x, y + 2, z, ribbon[k] + "_carpet");
-		} else {
-			s.set(x, y, z, paper[k] + "_wool");
-			s.set(x, y + 1, z, ribbon[k] + "_carpet");
-		}
+		if (!s.empty(x, y + 1, z) || s.toStart(x, z) < 2.5 || y > 2) return;
+		// Never in front of a door.
+		for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (s.solid(x + dx, y + 1, z + dz)) return;
+		s.clear(x, y, z);
+		s.column(x, y - (s.solid(x, y - 1, z) ? 0 : 1), y + 2, z, "polished_blackstone_wall");
+		s.set(x, y + 3, z, "lantern");
 	}
 
-	/** Smooth ice in an oval with a low fence, and someone's hockey goals. */
-	private void rink() {
-		double wide = r < 30 ? 6 : r < 50 ? 8 : 10, deep = wide * 0.68;
-		int[] best = spot(wide + 1, r * 0.42, r - wide - 1.5);
-		if (best == null) return;
-		int cx = best[0], cz = best[1];
-		flat(cx, cz, wide + 1.6, 0);
-		s.around(cx, cz, -1, wide + 2, (x, z, d) -> {
-			double e = Math.sqrt(Math.pow((x - cx) / wide, 2) + Math.pow((z - cz) / deep, 2));
-			if (e > 1.16) return;
-			s.set(x, -1, z, e > 1 ? "polished_andesite" : Math.abs(x - cx) == 0 && e < 0.95 ? "red_stained_glass" : mix(x, 0, z, "packed_ice", "ice", "packed_ice", "ice"));
-			if (e <= 1) s.set(x, -2, z, "blue_ice");
-			if (e > 1 && Math.min(Math.abs(x - cx), Math.abs(z - cz)) > 1) s.set(x, 0, z, "spruce_fence");
-		});
-		for (int side : new int[] {-1, 1}) {
-			int x = cx + side * (int) Math.round(wide * 0.78);
-			for (int z = -1; z <= 1; z += 2) s.set(x, 0, cz + z, "red_concrete");
-			for (int z = -1; z <= 1; z++) s.set(x, 1, cz + z, "iron_bars");
+	/** A dense wood on the far side of the tracks, and thinner everywhere else. */
+	private void wood() {
+		int put = 0;
+		for (int i = 0; i < 420 && put < 85 * k; i++) {
+			double a = i * 2.39996, d = Forms.mix(r * 0.78, r + 11, Math.sqrt((i * 37 % 100) / 100.0)), x = Math.cos(a) * d, z = Math.sin(a) * d;
+			boolean south = z > rails + 5;
+			int px = (int) Math.round(x), pz = (int) Math.round(z), y = s.floor(px, pz);
+			if (!south && (d < r * 0.93 || s.noise(x, z, 13, 124) < 0.05) || Math.abs(z - rails) < 6 || s.toStart(px, pz) < 4.6 || !land(x, z)) continue;
+			boolean free = true;
+			for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int b = y + 2; b < y + 7; b++) free &= s.empty(px + dx, b, pz + dz);
+			if (!free) continue;
+			put++;
+			trees.fir(x, y, z, any(8, 17) * m, any(2.5, 3.6) * m, true, "spruce", "spruce", "spruce");
 		}
-		s.take(cx, cz, wide + 1.8);
-	}
-
-	/** Somewhere nothing stands yet, or null. */
-	private int[] spot(double size, double from, double to) {
-		for (int i = 0; i < 400; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(from, Math.max(from + 0.1, to)));
-			if (s.free(p[0], p[1], size * (i < 250 ? 1 : 0.85))) return p;
-		}
-		return null;
-	}
-
-	/** Level ground at this height that joins the hills around it. */
-	private void flat(int cx, int cz, double size, int y) {
-		s.around(cx, cz, -1, size, (x, z, d) -> {
-			int was = s.floor(x, z);
-			if (Math.hypot(x, z) > r) return;
-			for (int up = Math.min(was, y) - 2; up < y; up++) s.set(x, up, z, up == y - 1 ? "snow_block" : "dirt");
-			s.open(x, z, y);
-			s.floor(x, z, y);
-		});
-	}
-
-	/** An engine and two wagons in a small station. The wagons are open, and the roof of the platform can be climbed. */
-	private void train() {
-		int[] at = null;
-		for (int i = 0; i < 300 && at == null; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, r - 6.5);
-			if (Math.min(Math.abs(p[0]), Math.abs(p[1])) < r * 0.45 && s.free(p[0], p[1], 5.5)) at = p;
-		}
-		if (at == null) return;
-		int look = lookIn(at[0], at[1]);
-		flat(at[0], at[1], 9.5, 0);
-		Place p = new Place(at[0], 0, at[1], look);
-		for (int x = -11; x <= 11; x++) for (int z = -3; z <= 0; z++) {
-			if (Math.hypot(p.atX(x, z), p.atZ(x, z)) > r + 1) continue;
-			for (int y = 0; y < 8; y++) p.clear(x, y, z);
-			p.set(x, -1, z, z == -2 || z == 0 ? "light_gray_concrete" : (x & 1) == 0 ? "spruce_planks" : "gravel");
-			p.set(x, -2, z, "gravel");
-			s.floor(p.atX(x, z), p.atZ(x, z), 0);
-		}
-		// The engine.
-		p.box(5, 0, -2, 9, 0, 0, (x, y, z) -> z == -1 ? "black_concrete" : x == 5 || x == 7 || x == 9 ? "red_concrete" : "polished_blackstone");
-		p.box(5, 1, -2, 9, 2, 0, (x, y, z) -> x == 9 && z == -1 && y == 1 ? "gold_block" : y == 2 && z != -1 ? "polished_blackstone_slab" : (x & 1) == 0 && y == 1 ? "gold_block" : "black_concrete");
-		p.set(8, 3, -1, "black_concrete");
-		p.set(8, 4, -1, "blackstone_wall");
-		p.set(8, 5, -1, "campfire");
-		p.set(10, 0, -1, stairs("polished_blackstone", "west"));
-		p.set(6, 3, -1, "gold_block");
-		p.box(2, 0, -2, 4, 4, 0, (x, y, z) -> y == 0 ? "red_concrete" : y == 4 ? "black_concrete" : x == 4 || z == -2 && x == 2 || z == 0 && x == 2 ? "red_concrete" : z == -2 ? "glass_pane" : null);
-		for (int car = 0; car < 2; car++) {
-			int from = -3 - car * 5;
-			String color = car == 0 ? "green" : "blue";
-			int c = car;
-			p.box(from, 0, -2, from + 3, 4, 0, (x, y, z) -> {
-				if (y == 0) return z == -1 ? "spruce_planks" : (x - from) % 3 == 0 ? "polished_blackstone" : color + "_concrete";
-				if (y == 4) return c == 0 ? "spruce_slab" : null;
-				boolean corner = (x == from || x == from + 3) && z != -1;
-				if (corner) return y < 4 && (c == 0 || y < 2) ? "gold_block" : null;
-				return z != -1 && y == 1 && (x != from + 1 || z != 0) ? color + "_concrete" : z == -2 && y > 1 && c == 0 ? "glass_pane" : null;
-			});
-			p.set(from + 4, 0, -1, "iron_chain[axis=x]");
-			if (car == 1) for (int x = from + 1; x < from + 3; x++) p.set(x, 1, -1, x % 2 == 0 ? "red_wool" : "white_wool");
-		}
-		// The platform.
-		p.box(-6, 0, 1, 6, 0, 4, (x, y, z) -> z == 1 ? "yellow_concrete" : z == 4 || Math.abs(x) == 6 ? "stone_bricks" : "spruce_planks");
-		p.floor(-6, 1, 6, 4, 1);
-		for (int x = -3; x <= 3; x++) p.set(x, 0, 5, stairs("stone_brick", "north"));
-		for (int x : new int[] {-5, 0, 5}) {
-			p.column(x, 1, 4, 3, "stripped_spruce_log");
-			p.set(x, 3, 2, under("spruce", "south"));
-		}
-		for (int x = -6; x <= 6; x++) for (int z = 1; z <= 4; z++) p.set(x, 5, z, z == 1 ? "spruce_slab" : z == 4 ? "spruce_slab" : "spruce_planks");
-		for (int x : new int[] {-3, 3}) p.set(x, 4, 3, LAMP);
-		p.set(-4, 1, 3, stairs("spruce", "north"));
-		p.set(-3, 1, 3, stairs("spruce", "north"));
-		p.set(4, 1, 3, "chest[facing=south]");
-		p.set(4, 2, 3, "red_carpet");
-		s.take(at[0], at[1], 9);
-	}
-
-	private void village(int square) {
-		Look[] looks = {
-			new Look("spruce", new String[] {"stone_bricks", "cobblestone", "stone_bricks"}, new String[] {"white_terracotta", "calcite"}, "smooth_quartz", "spruce", "dark_oak"),
-			new Look("dark_oak", new String[] {"bricks", "bricks", "granite"}, new String[] {"spruce_planks", "stripped_spruce_wood"}, "smooth_quartz", "dark_oak", "spruce"),
-			new Look("oak", new String[] {"cobblestone", "andesite", "cobblestone"}, new String[] {"red_terracotta", "terracotta"}, "smooth_quartz", "spruce", "spruce")
-		};
-		int most = r < 30 ? 4 : r < 50 ? 8 : 14, made = 0;
-		for (int i = 0; i < 260 && made < most; i++) {
-			boolean tall = made % 3 != 2;
-			int w = 2 + s.random.nextInt(r < 30 ? 1 : 2), d = 2 + (made + i) % 2;
-			double size = Math.max(w, d) + 2.6;
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(square + size + 1, r - size + 1));
-			if (!s.free(p[0], p[1], size)) continue;
-			int y = Math.max(0, s.floor(p[0], p[1]));
-			flat(p[0], p[1], size + 0.3, y);
-			house(new Place(p[0], y, p[1], lookIn(p[0], p[1])), w, d, tall, looks[made % looks.length]);
-			wreath(new Place(p[0], y, p[1], lookIn(p[0], p[1])), d, tall);
-			s.take(p[0], p[1], size);
-			made++;
-		}
-	}
-
-	/** Green around the door, and colored lamps along the front. */
-	private void wreath(Place p, int d, boolean tall) {
-		for (int side : new int[] {-1, 1}) {
-			p.add(side, 2, d + 1, GREEN);
-			if (p.empty(side * 2, 0, d + 1)) p.set(side * 2, 0, d + 1, "potted_spruce_sapling");
-		}
-		if (tall) p.add(0, 3, d + 2, "redstone_lamp[lit=true]");
-	}
-
-	private void market(int square) {
-		int made = 0, most = r < 30 ? 4 : 7;
-		for (int i = 0; i < 120 && made < most; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(square - 1.8, square + 5));
-			if (!s.free(p[0], p[1], 2.5)) continue;
-			int y = s.floor(p[0], p[1]);
-			flat(p[0], p[1], 3, y);
-			stall(new Place(p[0], y, p[1], lookIn(p[0], p[1])), made);
-			s.take(p[0], p[1], 2.7);
-			made++;
-		}
-	}
-
-	private void stall(Place p, int kind) {
-		String color = kind % 2 == 0 ? "red" : "green";
-		p.box(-2, -1, -1, 2, -1, 1, "spruce_planks");
-		for (int x : new int[] {-2, 2}) for (int z : new int[] {-1, 1}) p.column(x, 0, 2, z, "spruce_fence");
-		p.box(-1, 0, 1, 1, 0, 1, (x, y, z) -> x == 0 ? "barrel[facing=up]" : "spruce_planks");
-		for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) p.set(x, z == 2 || z == -2 ? 3 : 4, z, (x & 1) == 0 ? color + "_wool" : "white_wool");
-		p.set(0, 3, 0, LAMP);
-		switch (kind % 4) {
-			case 0 -> {
-				p.set(-1, 1, 1, "cake");
-				p.set(1, 1, 1, "red_candle[candles=3,lit=true]");
-				p.set(-1, 0, -1, "smoker[facing=south,lit=true]");
-			}
-			case 1 -> {
-				p.set(-1, 1, 1, "potted_spruce_sapling");
-				p.set(1, 1, 1, "potted_red_tulip");
-				p.set(1, 0, -1, "red_wool");
-				p.set(1, 1, -1, "yellow_carpet");
-			}
-			case 2 -> {
-				p.set(-1, 0, -1, "cauldron");
-				p.set(1, 1, 1, "white_candle[candles=4,lit=true]");
-				p.set(1, 0, -1, "barrel[facing=south]");
-			}
-			default -> {
-				p.set(-1, 0, -1, "bookshelf");
-				p.set(1, 0, -1, "note_block");
-				p.set(-1, 1, 1, "decorated_pot");
-			}
-		}
-	}
-
-	/** Lamp posts around the square, with green garlands and lights between them. */
-	private void lamps(int square) {
-		int posts = 10;
-		List<int[]> all = new ArrayList<>();
-		for (int i = 0; i < posts; i++) {
-			int[] p = s.polar(Math.TAU * (i + 0.5) / posts, square + 0.6);
-			all.add(p);
-			if (s.toLane(p[0], p[1]) < 0) {
-				s.set(p[0], 6, p[1], "spruce_planks");
-				continue;
-			}
-			int y = Math.min(1, s.floor(p[0], p[1]));
-			s.set(p[0], y, p[1], "polished_andesite");
-			s.column(p[0], y + 1, 5, p[1], "spruce_fence");
-			s.set(p[0], 6, p[1], "spruce_planks");
-			s.set(p[0], 7, p[1], "lantern");
-			s.take(p[0], p[1], 0.8);
-		}
-		for (int i = 0; i < posts; i++) {
-			int[] a = all.get(i), b = all.get((i + 1) % posts);
-			int[] n = {0};
-			cord(a[0], 6, a[1], b[0], 6, b[1], 1.1, (x, y, z) -> {
-				if (!s.empty(x, y, z)) return;
-				s.set(x, y, z, GREEN);
-				if (n[0]++ % 2 == 1 && s.empty(x, y - 1, z)) s.set(x, y - 1, z, LAMP);
-			});
-		}
-	}
-
-	private void woods() {
-		s.spread(r < 30 ? 90 : 120, 2.4, 13, r - 1, (x, y, z) -> {
-			if (y < 0) return;
-			if (s.random.nextInt(6) == 0) boulder(x, y, z, 1.5, 1.2, (a, b, c) -> b > y ? "snow_block" : mix(a, b, c, "stone", "andesite"));
-			else fir(x, y, z, 7 + s.random.nextInt(5), between(2.4, 3.3), "spruce", false);
-		});
-		for (int i = 0; i < r * 2.4; i++) {
-			int[] p = s.polar(s.random.nextDouble() * Math.TAU, between(r + 3.4, r + 10.5));
-			int y = s.floor(p[0], p[1]);
-			if (y > 11 || !s.free(p[0], p[1], 1.9) || !s.solid(p[0], y - 1, p[1])) continue;
-			fir(p[0], y, p[1], 8 + s.random.nextInt(6), between(2.4, 3.4), "spruce", false);
-			s.take(p[0], p[1], 2.1);
-		}
-	}
-
-	private void snowmen() {
-		s.spread(230, 1.6, 10, r - 2, (x, y, z) -> {
-			if (!s.solid(x, y - 1, z)) return;
-			if (chance(0.62)) {
-				s.set(x, y, z, "snow_block");
-				s.set(x, y + 1, z, "snow_block");
-				s.set(x, y + 2, z, "carved_pumpkin[facing=" + facing(-x, -z) + "]");
-				if (chance(0.5)) s.set(x, y + 3, z, "black_carpet");
-			} else {
-				// A sled with something on it.
-				s.set(x, y, z, "spruce_slab");
-				s.set(x + 1, y, z, stairs("spruce", "east"));
-				s.set(x - 1, y, z, "spruce_slab");
-				if (s.empty(x, y + 1, z)) s.set(x, y + 1, z, s.pick("red", "green") + "_carpet");
-			}
-		});
-	}
-
-	/** Snow on top of everything that lies open to the sky, and never on a path. */
-	private void frost() {
-		s.disc(r + 13, (x, z, d) -> {
-			for (int y = Sketch.CEILING + 4; y > -3; y--) {
-				String under = s.get(x, y - 1, z);
-				if (under == null || under.startsWith("light[")) continue;
-				String name = Sketch.name(under);
-				boolean leaves = name.endsWith("_leaves"), roof = name.endsWith("_wool") || name.endsWith("_planks") || name.endsWith("spruce_wood");
-				if (y - 1 >= s.floor(x, z) && (leaves || roof && Sketch.full(under)) && s.empty(x, y, z) && chance(leaves ? 0.8 : 0.9)) s.set(x, y, z, "snow[layers=" + (1 + s.random.nextInt(leaves ? 3 : 2)) + "]");
-				else if (y - 1 < s.floor(x, z) && (name.equals("snow_block")) && s.empty(x, y, z) && s.toStart(x, z) > 2 && chance(0.1)) s.set(x, y, z, chance(0.06) ? "fern" : "snow[layers=1]");
-				return;
-			}
-		});
 	}
 }

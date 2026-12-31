@@ -95,6 +95,12 @@ final class Glass extends Arcade {
 		for (int i = 0; i < left.length; i++) left[i] = game.random().nextBoolean();
 	}
 
+	/** The crystals under the bridge catch nobody. */
+	@Override
+	boolean fallen(Contestant c, ServerPlayer p) {
+		return p.getY() < middle().y - (p.onGround() ? 1.5 : 7);
+	}
+
 	/** Which row someone is on, or -1 at the start, or as many as there are when they're across. */
 	private int on(ServerPlayer p) {
 		double x = p.getX() - middle().x;

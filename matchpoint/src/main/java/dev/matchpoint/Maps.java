@@ -44,6 +44,7 @@ final class Maps {
 				for (int y = -1; y < 2; y++) if (String.valueOf(s.get(x, y, z)).matches("(magma_block|.*campfire|fire|cactus|sweet_berry).*")) s.set(x, y, z, "blackstone");
 			});
 		}
+		Pockets.fill(s);
 		s.fence(s.bottom);
 		s.base();
 	}

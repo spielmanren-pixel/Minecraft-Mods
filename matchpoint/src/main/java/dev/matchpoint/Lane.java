@@ -5,7 +5,7 @@ enum Lane {
 	BOW("Bow", -14), FIREBALLS("Fireball jumps", -7), BRIDGING("Bridging", 0), CLUTCHES("Clutches", 7), BEDS("Bed breaking", 14);
 
 	/** Where the planks begin and end. */
-	static final int FROM = 22, END = 33;
+	static final int FROM = 27, END = 38;
 
 	final String label;
 	final int z;
