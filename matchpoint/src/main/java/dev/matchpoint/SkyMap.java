@@ -292,11 +292,18 @@ final class SkyMap extends Site {
 					s.set(x, -1, z, "water");
 					if (d < plateau + 1.6) for (int h = 0; h < rock; h++) s.set(x, h, z, "water[level=8]");
 					s.floor(x, z, 0);
-				} else if (land.at(x, z) < 1) for (int y = -1; y > -15 - Tones.grain(x, 3, z) * 6; y--) {
+				} else if (land.at(x, z) < 1) for (int y = -1; y > -21; y--) {
 					if (!s.empty(x, y, z)) break;
 					s.set(x, y, z, "water[level=8]");
 				}
 			});
+			// It ends in a cloud of its own.
+			double edge = middle * 0.7;
+			while (land.at(c * edge, sn * edge) < 0.5 && edge < middle * 1.5) edge += 0.5;
+			for (int i = -1; i <= 1; i++) {
+				double x = c * edge - sn * i * 4.5, z = sn * edge + c * i * 4.5, big = i == 0 ? 5.5 : 3.8;
+				sculpt.make(Forms.both(Forms.egg(x, -20, z, big, big * 0.45, big * 0.85), Forms.above(-20.6)), x - 7, -21, z - 7, x + 7, -15, z + 7, (p, h, q, up, in) -> cloud(), false, false);
+			}
 		}
 	}
 

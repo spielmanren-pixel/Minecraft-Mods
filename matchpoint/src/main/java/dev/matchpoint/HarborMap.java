@@ -423,7 +423,7 @@ final class HarborMap extends Site {
 	private void plants() {
 		// Palms in groups, each a little taller than the next.
 		double[][] groups = {{0.42, 1.06}, {1.0, 1.12}, {2.15, 1.1}, {2.72, 1.08}, {-0.2, 1.12}, {3.4, 1.12}, {0.2, 0.84}, {0.95, 0.86}, {2.4, 0.84}, {2.95, 0.9}, {0.62, 0.96}, {2.6, 0.97}};
-		for (double[] g : r > 50 ? groups : java.util.Arrays.copyOf(groups, 6)) for (int i = 0; i < 3; i++) {
+		for (double[] g : r > 36 ? groups : java.util.Arrays.copyOf(groups, 6)) for (int i = 0; i < 3; i++) {
 			double a = g[0] + (i - 1) * 3.4 * m / r, d = r * g[1] + (i % 2) * 2.6 * m, x = Math.cos(a) * d, z = Math.sin(a) * d;
 			int y = s.floor((int) Math.round(x), (int) Math.round(z));
 			if (sea(x, z) < 1.2 || y > 1 || s.toStart((int) x, (int) z) < 4 || !"sand".equals(s.get((int) Math.round(x), y - 1, (int) Math.round(z)))) continue;
@@ -442,5 +442,7 @@ final class HarborMap extends Site {
 			if (s.toStart((int) x, (int) z) > 6) rocks.outcrop(x, Math.max(-3, s.floor((int) x, (int) z) - 1), z, t[2] * m, t[3] * m, ROCK);
 		}
 		scatter(r + 8, (x, z) -> on((int) x, (int) z, "grass_block") && s.noise(x, z, 7, 69) > 0.15 ? 0.12 : 0, "short_grass");
+		// Dry grass where the beach ends.
+		scatter(r + 8, (x, z) -> on((int) x, (int) z, "sand") && s.toStart((int) x, (int) z) > 3 ? Sketch.smooth(far(x, z), r * 0.9, r + 2) * Sketch.clamp(s.noise(x, z, 6, 70) + 0.5, 0, 1) * 0.4 : 0, "short_dry_grass");
 	}
 }

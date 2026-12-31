@@ -44,8 +44,21 @@ final class Maps {
 				for (int y = -1; y < 2; y++) if (String.valueOf(s.get(x, y, z)).matches("(magma_block|.*campfire|fire|cactus|sweet_berry).*")) s.set(x, y, z, "blackstone");
 			});
 		}
+		skirts(s);
 		Pockets.fill(s);
 		s.fence(s.bottom);
 		s.base();
+	}
+
+	/** Grass grows where the ground goes up a step, so nobody looks at bare earth. */
+	private static void skirts(Sketch s) {
+		s.disc(s.radius + 12, (x, z, d) -> {
+			int y = s.floor(x, z);
+			if (!s.empty(x, y, z) || !"grass_block".equals(s.get(x, y - 1, z)) || s.toStart(x, z) < 1.5) return;
+			for (int[] side : Site.SIDES) if ("grass_block".equals(s.get(x + side[0], y, z + side[1])) && s.empty(x + side[0], y + 1, z + side[1])) {
+				if (Tones.grain(x, y, z) < 0.8) s.set(x, y, z, Tones.grain(z, y + 7, x) < 0.12 ? "fern" : "short_grass");
+				return;
+			}
+		});
 	}
 }

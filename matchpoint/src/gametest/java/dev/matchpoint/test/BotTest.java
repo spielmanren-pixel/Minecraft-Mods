@@ -40,10 +40,18 @@ public class BotTest implements FabricClientGameTest {
 
 	private static final List<ArenaMap> MAPS = List.of(ArenaMap.COLOSSEUM, ArenaMap.JUNGLE, ArenaMap.CASTLE, ArenaMap.ROOFTOPS, ArenaMap.CANYON, ArenaMap.TOWN, ArenaMap.VOLCANO, ArenaMap.HARBOR);
 
+	/** Every built map, four at a time: they find each other, and one of them is the last. */
+	private static final Map<String, List<ArenaMap>> TOUR = new java.util.TreeMap<>(Map.of(
+		"botmaps1", List.of(ArenaMap.COLOSSEUM, ArenaMap.MAZE, ArenaMap.DESERT, ArenaMap.FROZEN_LAKE),
+		"botmaps2", List.of(ArenaMap.CHERRY_GROVE, ArenaMap.JUNGLE, ArenaMap.VOLCANO, ArenaMap.CANYON),
+		"botmaps3", List.of(ArenaMap.TOWN, ArenaMap.CASTLE, ArenaMap.HARBOR, ArenaMap.ROOFTOPS),
+		"botmaps4", List.of(ArenaMap.SKY_ISLANDS, ArenaMap.GIANTS_ROOM, ArenaMap.WINTER_VILLAGE, ArenaMap.HAUNTED_MANOR)));
+
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		List<String> parts = PARTS.keySet().stream().filter(TestWorld::wanted).toList();
-		if (parts.isEmpty() && !wanted("bots")) return;
+		List<String> tours = TOUR.keySet().stream().filter(TestWorld::wanted).toList();
+		if (parts.isEmpty() && tours.isEmpty() && !wanted("bots")) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
@@ -51,6 +59,7 @@ public class BotTest implements FabricClientGameTest {
 				basics(context, server);
 			}
 			for (String part : parts) for (Goal goal : PARTS.get(part)) play(context, server, goal);
+			for (String tour : tours) for (ArenaMap map : TOUR.get(tour)) travel(server, map);
 		}
 	}
 
@@ -176,6 +185,33 @@ public class BotTest implements FabricClientGameTest {
 		// It looks around and thinks in between, so give it a while.
 		until(server, x -> !friend(x, "Jaxonn04").blockPosition().closerThan(cell, 2), 1100);
 		action(server, "stop", null);
+		reset(server);
+	}
+
+	/** Six of them fight it out on one map, at the size it has for that many. */
+	private static void travel(TestServerContext server, ArenaMap map) {
+		Settings s = settings(Goal.LAST_STANDING);
+		s.map = map;
+		s.mapSize = Settings.MapSize.AUTO;
+		s.fightMinutes = 5;
+		server.runOnServer(x -> s.spectators.add(host(x).getStringUUID()));
+		action(server, "start", s);
+		waitFor(server, Phase.FIGHT, 3000);
+		int from = server.computeOnServer(x -> x.getTickCount()), met = 0;
+		for (int i = 0; i < 12 && server.computeOnServer(x -> Matchpoint.game().phase() == Phase.FIGHT); i++) {
+			int next = from + (i + 1) * 400;
+			until(server, x -> x.getTickCount() >= next || Matchpoint.game().phase() != Phase.FIGHT, 600);
+			if (met == 0 && server.computeOnServer(x -> Peek.botWork()[1] > 0)) met = i + 1;
+			if (i % 3 == 0) server.runOnServer(x -> Matchpoint.LOGGER.info("TRAVEL {} at {}: {}", map, x.getTickCount() - from, Peek.bots()));
+		}
+		int first = met;
+		server.runOnServer(x -> {
+			boolean over = Matchpoint.game().phase() != Phase.FIGHT;
+			Matchpoint.LOGGER.info("TRAVELED {} {} after {} ticks, first hurt in part {}: {}", map, over ? "to the end" : "and it GOES ON", x.getTickCount() - from, first, Peek.bots());
+			check(Peek.botTrouble().isEmpty(), "Nothing went wrong in their heads on " + map + ": " + Peek.botTrouble());
+			check(first > 0, "They find each other on " + map);
+		});
+		if (server.computeOnServer(x -> Matchpoint.game().phase() == Phase.FIGHT)) action(server, "stop", null);
 		reset(server);
 	}
 

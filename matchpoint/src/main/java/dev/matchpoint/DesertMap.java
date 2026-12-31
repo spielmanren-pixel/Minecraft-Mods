@@ -114,16 +114,9 @@ final class DesertMap extends Site {
 					drift(x, z, 4 * m, 0.3, "dead_bush", "short_dry_grass", "short_dry_grass");
 				}
 				case 1 -> {
-					// The corner of a house that isn't there anymore.
-					for (int i = 0; i < 5; i++) for (int side = 0; side < 2; side++) {
-						int px = x + (side == 0 ? i - 1 : -1), pz = z + (side == 0 ? -1 : i - 1), high = 3 - i + (i * 7 + side) % 2;
-						if (s.toStart(px, pz) < 3) continue;
-						int b = s.floor(px, pz);
-						for (int h = -1; h < high; h++) s.set(px, b + h, pz, "mud_bricks");
-						if (high > 0) s.set(px, b + high, pz, "mud_brick_slab");
-					}
-					s.set(x + 1, s.floor(x + 1, z + 1), z + 1, "decorated_pot");
-					drift(x, z, 4 * m, 0.25, "dead_bush", "short_dry_grass");
+					// Whatever fell off a cart: jars, one of them broken.
+					for (int[] at : new int[][] {{0, 0}, {1, 1}, {-1, 1}}) s.set(x + at[0], s.floor(x + at[0], z + at[1]), z + at[1], "decorated_pot");
+					drift(x, z, 4.5 * m, 0.35, "dead_bush", "short_dry_grass", "tall_dry_grass", "short_dry_grass");
 				}
 				case 2 -> drift(x, z, 5 * m, 0.42, "short_dry_grass", "short_dry_grass", "tall_dry_grass", "dead_bush");
 				default -> {
@@ -187,8 +180,8 @@ final class DesertMap extends Site {
 				for (int u = -edge; u <= edge; u++) {
 					if (v < (h > tall / 2 ? 1 : 0) || Math.abs(u) <= 1 && h < 3) continue;
 					boolean front = v == (h > tall / 2 ? 1 : 0);
-					if (h == tall) p.set(u, h, v, "smooth_quartz_slab");
-					else p.set(u, h, v, front && Math.abs(u) <= 1 && h < Math.max(3, tall - 2) ? null : front && h == tall - 2 ? "lapis_block" : front && h == tall - 1 ? u == 0 ? "gold_block" : "smooth_quartz" : front && Math.abs(u) == 2 ? "chiseled_sandstone" : CASING);
+					if (h == tall) p.set(u, h, v, "smooth_sandstone_slab");
+					else p.set(u, h, v, front && Math.abs(u) <= 1 && h < Math.max(3, tall - 2) ? null : front && h == tall - 2 ? "lapis_block" : front && h == tall - 1 ? u == 0 ? "gold_block" : CASING : front && Math.abs(u) == 2 ? "chiseled_sandstone" : CASING);
 				}
 			}
 			// Panels set back into its sides, a carved row at the height of your eyes, and a rim on top that swings out.
@@ -198,12 +191,12 @@ final class DesertMap extends Site {
 					if (h == 2) p.set(side * wide, h, v, "chiseled_sandstone");
 					else if (v % 3 == 2) p.clear(side * wide, h, v);
 				}
-				if (p.get(side * wide, tall - 1, v) == null) p.set(side * wide, tall - 1, v, "smooth_quartz_stairs[half=top,facing=" + (side < 0 ? "east" : "west") + "]");
-				p.set(side * wide, tall, v, "smooth_quartz_slab");
+				if (p.get(side * wide, tall - 1, v) == null) p.set(side * wide, tall - 1, v, "smooth_sandstone_stairs[half=top,facing=" + (side < 0 ? "east" : "west") + "]");
+				p.set(side * wide, tall, v, "smooth_sandstone_slab");
 			}
 			for (int u = -wide; u <= wide; u++) {
-				if (p.get(u, tall - 1, 0) == null) p.set(u, tall - 1, 0, "smooth_quartz_stairs[half=top,facing=north]");
-				p.set(u, tall, 0, "smooth_quartz_slab");
+				if (p.get(u, tall - 1, 0) == null) p.set(u, tall - 1, 0, "smooth_sandstone_stairs[half=top,facing=north]");
+				p.set(u, tall, 0, "smooth_sandstone_slab");
 			}
 			for (int h = 0; h < tall - 2; h++) for (int u = -1; u <= 1; u++) {
 				p.clear(u, h, h > tall / 2 ? 1 : 0);
@@ -395,7 +388,7 @@ final class DesertMap extends Site {
 		if (r < 30) return;
 		double a = quiet(0.15, 0.75, r * 0.72), x = Math.cos(a) * r * 0.74, z = Math.sin(a) * r * 0.74;
 		if (s.toStart((int) x, (int) z) < 8) return;
-		double b = a + 1.9, c = Math.cos(b), n = Math.sin(b);
+		double b = Math.round((a + 1.9) / (Math.PI / 2)) * (Math.PI / 2), c = Math.cos(b), n = Math.sin(b);
 		for (int part = 0; part < 2; part++) {
 			double from = part == 0 ? -7 * m : 1.4, to = part == 0 ? 0 : 6 * m, tilt = part == 0 ? 0.04 : -0.08, off = part == 0 ? 0 : 0.8;
 			boolean tip = part == 1;
@@ -403,7 +396,10 @@ final class DesertMap extends Site {
 				double u = (px - x) * c + (pz - z) * n, v = -(px - x) * n + (pz - z) * c - off, wide = 1.7 - (u + 7 * m) * 0.04;
 				if (tip && u > to - 2) wide *= (to - u) / 2;
 				return Math.max(Math.max(from - u, u - to), Math.max(Math.abs(v) - wide, Math.max(py - 1.6 - u * tilt - (wide - 1.6), -1.5 - py)));
-			}, x - 9 * m, -1, z - 9 * m, x + 9 * m, 4, z + 9 * m, (px, py, pz, up, in) -> tip && (px - x) * c + (pz - z) * n > to - 2 ? "gold_block" : CASING);
+			}, x - 9 * m, -1, z - 9 * m, x + 9 * m, 4, z + 9 * m, (px, py, pz, up, in) -> {
+				double u = (px - x) * c + (pz - z) * n;
+				return tip && u > to - 2 ? "gold_block!" : tip && u > to - 3.5 ? "lapis_block!" : CASING + "!";
+			});
 		}
 	}
 }

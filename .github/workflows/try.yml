@@ -13,12 +13,12 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "bots"
-          - "quick bots"
-          - "bots match"
-          - "match bots quick"
-          - "soak2 quick match bots"
-          - "bots quick"
+          - "botmaps1 volcano,castle"
+          - "botmaps2 winter_village,desert"
+          - "botmaps3 haunted_manor,maze"
+          - "botmaps4 canyon,harbor"
+          - "colosseum,frozen_lake,sky_islands cherry_grove,jungle"
+          - "rooftops,giants_room,town lobby"
     defaults:
       run:
         working-directory: matchpoint

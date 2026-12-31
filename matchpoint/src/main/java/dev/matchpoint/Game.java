@@ -5856,7 +5856,7 @@ public class Game {
 		Vec3 eye = spot.add(0, 1.6, 0);
 		float best = yaw;
 		double most = 0;
-		for (int turn = 0; turn <= 90; turn += 15) for (int side = turn == 0 ? 1 : -1; side < 2; side += 2) {
+		for (int turn = 0; turn < 180; turn += 15) for (int side = turn == 0 ? 1 : -1; side < 2; side += 2) {
 			float to = yaw + turn * side;
 			net.minecraft.world.phys.BlockHitResult hit = arenaLevel().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(Vec3.directionFromRotation(0, to).scale(9)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
 			double far = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? 9 : hit.getLocation().distanceTo(eye);

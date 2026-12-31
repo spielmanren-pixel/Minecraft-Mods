@@ -72,6 +72,7 @@ abstract class Site {
 		// Every height that's needed is looked up twice in each direction of each block.
 		double[][] h = new double[n * 4 + 2][n * 4 + 2];
 		for (int i = 0; i < h.length; i++) for (int j = 0; j < h.length; j++) h[i][j] = high.at(i * 0.5 - n - 0.25, j * 0.5 - n - 0.25);
+		int[][] level = levels(n, h);
 		s.disc(size, (x, z, d) -> {
 			int i = (x + n) * 2, j = (z + n) * 2;
 			double a = h[i][j], b = h[i + 1][j], c = h[i][j + 1], e = h[i + 1][j + 1], low = Math.min(Math.min(a, b), Math.min(c, e)), mid = (a + b + c + e) / 4;
@@ -81,6 +82,7 @@ abstract class Site {
 			boolean steep = mid - lowest > 1.3;
 			int full = steep ? (int) Math.floor(low * 2 + 1e-6) / 2 : (int) Math.round(mid);
 			if (steep && low < 0 && low != Math.floor(low)) full = (int) Math.floor(low);
+			if (!steep && level[x + n][z + n] != NONE) full = level[x + n][z + n];
 			for (int y = Math.min(s.bottom, full - 3); y < full; y++) s.set(x, y, z, steep && y > lowest - 2 ? rock.at(s, 0.4 + (y - lowest) * 0.05, x, y, z) : y == full - 1 ? top.at(x, y, z) : under.at(x, y, z));
 			if (!steep) {
 				s.floor(x, z, full);
@@ -98,6 +100,44 @@ abstract class Site {
 			}
 			s.floor(x, z, full);
 		});
+	}
+
+	private static final int NONE = 99;
+
+	/** How high the ground is where people walk, without the little bumps and dents: every level is wide, and its edge is one clean line. */
+	private int[][] levels(int n, double[][] h) {
+		int w = n * 2 + 1;
+		int[][] level = new int[w][w];
+		for (int x = 0; x < w; x++) for (int z = 0; z < w; z++) {
+			double low = 99, high = -99, sum = 0;
+			for (int i = x * 2; i < x * 2 + 2; i++) for (int j = z * 2; j < z * 2 + 2; j++) {
+				low = Math.min(low, h[i][j]);
+				high = Math.max(high, h[i][j]);
+				sum += h[i][j];
+			}
+			int full = (int) Math.round(sum / 4);
+			level[x][z] = high - low > 1.3 || full < 0 || full > 4 ? NONE : full;
+		}
+		for (int turn = 0; turn < 3; turn++) {
+			int[][] next = new int[w][];
+			for (int x = 0; x < w; x++) next[x] = level[x].clone();
+			for (int x = 3; x < w - 3; x++) for (int z = 3; z < w - 3; z++) {
+				if (level[x][z] == NONE) continue;
+				int[] many = new int[5];
+				int all = 0;
+				for (int a = -3; a <= 3; a++) for (int b = -3; b <= 3; b++) {
+					int o = level[x + a][z + b];
+					if (o == NONE || a * a + b * b > 11) continue;
+					many[o]++;
+					all++;
+				}
+				int at = 0;
+				for (int seen = many[0]; seen * 2 < all; seen += many[at]) at++;
+				next[x][z] = at;
+			}
+			level = next;
+		}
+		return level;
 	}
 
 	/**
@@ -180,20 +220,16 @@ abstract class Site {
 		});
 	}
 
-	/** Where the ground goes down a step, its edge gets another block, so nobody looks at bare earth. */
+	/** Where the ground goes down more than a step, its edge gets another block, so nobody looks at bare earth. */
 	void hem(double size, String on, String edge) {
 		s.disc(size, (x, z, d) -> {
 			int y = s.floor(x, z) - 1;
 			if (!on.equals(s.get(x, y, z))) return;
-			// Moss grows in patches, not along every line of the ground.
-			boolean moss = s.noise(x, z, 6, 93) > 0.3;
-			for (int[] side : SIDES) if (s.floor(x + side[0], z + side[1]) <= y && !s.solid(x + side[0], y, z + side[1])) {
-				boolean deep = s.floor(x + side[0], z + side[1]) < y;
-				if (deep || moss) s.set(x, y, z, edge);
-				if (deep) s.set(x, y - 1, z, "stone");
+			for (int[] side : SIDES) if (s.floor(x + side[0], z + side[1]) < y && !s.solid(x + side[0], y, z + side[1])) {
+				s.set(x, y, z, edge);
+				s.set(x, y - 1, z, "stone");
 				return;
 			}
-			if (moss && s.noise(x, z, 6, 93) > 0.42 && s.empty(x, y + 1, z)) for (int[] side : SIDES) if (s.floor(x + side[0] * 2, z + side[1] * 2) <= y) s.set(x, y, z, edge);
 		});
 	}
 
@@ -345,8 +381,8 @@ abstract class Site {
 	/** A stone with a smaller one next to it, and moss on their backs. */
 	void boulder(double x, double y, double z, double wide, double high, Tones tones, String moss) {
 		double a = Tones.grain((int) x, 3, (int) z) * Math.TAU;
-		rocks.outcrop(x, y - 0.8, z, wide, high, tones);
-		rocks.outcrop(x + Math.cos(a) * wide * 1.1, y - 0.9, z + Math.sin(a) * wide * 1.1, wide * 0.6, high * 0.5, tones);
+		// Broad and low, half of it in the ground.
+		rocks.stone(Forms.all(rocks.shard(x, y, z, wide * 1.3, high * 0.8, wide, 0.7), rocks.shard(x + Math.cos(a) * wide * 1.5, y - 0.3, z + Math.sin(a) * wide * 1.5, wide * 0.75, high * 0.55, wide * 0.7, 0.7)), x - wide * 3, y - 2, z - wide * 3, x + wide * 3, y + high, z + wide * 3, y - 1, y + high, tones);
 		if (moss != null) rocks.overgrow(x, z, wide * 2, (int) y, (int) (y + high + 2), 0.62, moss);
 	}
 

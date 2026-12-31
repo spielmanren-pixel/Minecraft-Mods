@@ -30,9 +30,11 @@ final class CherryMap extends Site {
 
 	private double hill(double x, double z) {
 		double d = far(x, z), a = Math.atan2(z, x), edge = r + 1.5 + s.noise(x, z, 9, 4) * 2.2, north = Math.pow(Math.max(0, Math.cos(a - NORTH - 0.35)), 3);
-		double first = (2.6 + 1.6 * s.noise(x, z, 16, 5) + north * 3) * Sketch.smooth(d, edge, edge + 1.6);
-		double second = (3 * Sketch.smooth(s.noise(x, z, 14, 7), -0.2, 0.3) + north * 8) * Sketch.smooth(d, edge + 5, edge + 7);
-		double third = north * 5 * Sketch.smooth(d, edge + 8.5, edge + 10);
+		// Terraces with grass on them, each one cut back by the rain in other places than the one below.
+		edge += 1.3 * Math.sin(a * 11 + s.noise(x, z, 14, 32) * 3);
+		double first = (2.4 + 1.2 * s.noise(x, z, 16, 5) + north) * Sketch.smooth(d, edge, edge + 0.9);
+		double second = (2.4 + north * 3) * Sketch.smooth(d + s.noise(x, z, 7, 7) * 1.6, edge + 3.4, edge + 4.3);
+		double third = (1.6 + 1.4 * s.noise(x, z, 12, 33) + north * 4.5) * Sketch.smooth(d + s.noise(x, z, 6, 34) * 1.6, edge + 6.8, edge + 7.8) + north * 5 * Sketch.smooth(d + s.noise(x, z, 6, 35), edge + 9.4, edge + 10.4);
 		// One low knoll to the west, for the oldest tree.
 		double kx = -r * 0.56, kz = -r * 0.3, off = far(x - kx, z - kz), knoll = Math.min(2, Math.floor(3.2 * (1 - Sketch.smooth(off + s.noise(x, z, 6, 9), 3 * k, 10 * k))));
 		double soft = shore(x, z) > 2.5 && Math.abs(x) > 5 && far(x - gx, z - gz) > garden + 5 ? swell(x, z, 8, 0.42) : 0;
@@ -256,8 +258,15 @@ final class CherryMap extends Site {
 			double d = pond;
 			while (shore(Math.cos(t[0]) * d, Math.sin(t[0]) * d) > 0 && d > rock) d -= 0.5;
 			while (shore(Math.cos(t[0]) * d, Math.sin(t[0]) * d) < 0.8 && d < r) d += 0.5;
-			rocks.outcrop(Math.cos(t[0]) * d, -1, Math.sin(t[0]) * d, t[1] * m + 0.8, t[1] * any(1, 1.8) * m + 1, Rocks.GRAY);
+			rocks.outcrop(Math.cos(t[0]) * d, -1, Math.sin(t[0]) * d, t[1] * m + 0.8, t[1] * any(0.7, 1.1) * m + 1, Rocks.GRAY);
 			rocks.overgrow(Math.cos(t[0]) * d, Math.sin(t[0]) * d, t[1] * 2 * m + 2, 0, 7, 0.62, "moss_block");
+		}
+		// Green on the ledges of the cliff.
+		for (int i = 0; i < 34 * k; i++) {
+			double a = i * 2.39996, d = r + 3 + (i * 7 % 11) * 0.8, x = Math.cos(a) * d, z = Math.sin(a) * d;
+			int px = (int) Math.round(x), pz = (int) Math.round(z), y = s.floor(px, pz);
+			if (!on(px, pz, "grass_block") || !s.empty(px, y, pz)) continue;
+			bush(x, y - 0.3, z, any(1.1, 1.9) * m, any(1, 1.7), i % 3 == 0 ? new String[] {"azalea", "flowering_azalea"} : new String[] {"azalea"});
 		}
 		double[][] firs = {{NORTH + 0.05, 1.2, 15}, {NORTH - 0.2, 1.24, 12}, {NORTH + 0.45, 1.25, 13}, {NORTH - 0.75, 1.2, 12}, {0.62, 1.25, 11}, {2.2, 1.26, 12}, {-2.35, 1.24, 13}};
 		for (double[] t : firs) {
@@ -268,16 +277,16 @@ final class CherryMap extends Site {
 
 	/** Stone lanterns next to the ways, one here and one there. */
 	private void lanterns() {
-		int put = 0, most = (int) Math.round(9 * k);
-		for (int i = 0; i < 400 && put < most; i++) {
+		int put = 0, most = (int) Math.round(14 * k);
+		for (int i = 0; i < 700 && put < most; i++) {
 			double a = i * 2.39996, d = r * (0.3 + 0.66 * ((i * 7 % 31) / 31.0));
 			int x = (int) Math.round(Math.cos(a) * d), z = (int) Math.round(Math.sin(a) * d), y = s.floor(x, z);
-			if (s.toStart(x, z) < 5 || shore(x, z) < 1 || !s.free(x, z, 7 * m) || !s.empty(x, y, z) || !(on(x, z, "grass_block") || on(x, z, "moss_block"))) continue;
+			if (s.toStart(x, z) < 5 || shore(x, z) < 1 || !s.free(x, z, 5 * m) || !s.empty(x, y, z) || !(on(x, z, "grass_block") || on(x, z, "moss_block"))) continue;
 			boolean way = false;
 			for (int[] side : SIDES) way |= on(x + side[0] * 2, z + side[1] * 2, "dirt_path");
 			if (!way) continue;
 			put++;
-			s.take(x, z, 7 * m);
+			s.take(x, z, 5 * m);
 			s.set(x, y - 1, z, "stone_bricks");
 			s.set(x, y, z, "stone_brick_wall");
 			s.set(x, y + 1, z, "chiseled_stone_bricks");

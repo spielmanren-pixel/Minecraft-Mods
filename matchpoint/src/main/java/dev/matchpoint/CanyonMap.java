@@ -119,6 +119,7 @@ final class CanyonMap extends Site {
 		water(r + 13, (x, z) -> Math.max(river(x, z) + bed * 0.36, 2.6 - s.toStart((int) Math.round(x), (int) Math.round(z))), 0, 3, "smooth_sandstone");
 		cliffs();
 		arch();
+		butte();
 		spring();
 		houses();
 		mine();
@@ -189,6 +190,18 @@ final class CanyonMap extends Site {
 				if (y > 0) s.floor(x, z, y);
 			}
 		});
+	}
+
+	/** Behind the arch the river bends around a last tall rock, so nobody looks at the end of the world. */
+	private void butte() {
+		double z0 = -Math.sqrt(Math.max(0, (r + 9.5) * (r + 9.5) - r * r * 0.04)), x0 = bend(z0) + 1.5 * m;
+		int n = (int) Math.ceil(7 * m);
+		for (int x = -n; x <= n; x++) for (int z = -n; z <= n; z++) {
+			int px = (int) Math.round(x0) + x, pz = (int) Math.round(z0) + z;
+			if (far(px, pz) < r + 4.5) continue;
+			double at = far(x, z * 1.25) - 4.2 * m - s.noise(px, pz, 6, 36) * 1.2;
+			for (int y = -3; y < 12 * m; y++) if (at + y * 0.09 < jut(px, y, pz) * 0.6 && s.empty(px, y, pz) | "water".equals(s.get(px, y, pz))) s.set(px, y, pz, layer(px, y, pz));
+		}
 	}
 
 	/** The river comes out of the rock high up and falls into its bed. */
@@ -391,7 +404,7 @@ final class CanyonMap extends Site {
 			double z = r * t[0], x = bend(z) + t[1] * m;
 			if (s.toStart((int) x, (int) z) < 5 || s.floor((int) Math.round(x), (int) Math.round(z)) != 0 || river(x, z) < 0.5) continue;
 			if (t[2] > 1) trees.umbrella(x, 0, z, t[2] * 0.72 * m, "acacia_wood", "acacia");
-			else trees.dead(x, 0, z, 0.55 * m, "acacia");
+			else trees.dead(x, 0, z, 0.95 * m, "acacia");
 		}
 		s.disc(r + 1, (x, z, d) -> {
 			int y = s.floor(x, z);
@@ -414,12 +427,16 @@ final class CanyonMap extends Site {
 
 	/** One of the tall ones, with arms. */
 	private void cactus(int x, int y, int z) {
-		int high = 4 + s.random.nextInt(3), arms = 1 + s.random.nextInt(3), turn = s.random.nextInt(4);
-		s.column(x, y, y + high, z, "green_terracotta");
-		for (int i = 0; i < arms; i++, turn++) {
-			int dx = SIDES[turn % 4][0], dz = SIDES[turn % 4][1], from = y + 1 + s.random.nextInt(high - 2);
-			s.set(x + dx, from, z + dz, "green_terracotta");
-			s.column(x + dx * 2, from, from + 1 + s.random.nextInt(2), z + dz * 2, "green_terracotta");
+		int high = 5 + s.random.nextInt(3), turn = s.random.nextInt(4);
+		String green = "green_wool";
+		s.column(x, y, y + high, z, green);
+		// One arm low and long, the other one higher and short, on the other side.
+		for (int i = 0; i < 2; i++) {
+			int dx = SIDES[(turn + i * (turn % 2 == 0 ? 1 : 2)) % 4][0], dz = SIDES[(turn + i * (turn % 2 == 0 ? 1 : 2)) % 4][1], from = y + (i == 0 ? 2 : 3), to = from + (i == 0 ? 3 : 1);
+			if (s.solid(x + dx * 2, from, z + dz * 2) || s.solid(x + dx, from, z + dz)) continue;
+			s.set(x + dx, from, z + dz, green);
+			s.column(x + dx * 2, from, Math.min(to, y + high - 1), z + dz * 2, green);
+			if (i == 0) s.set(x + dx * 2, Math.min(to, y + high - 1) + 1, z + dz * 2, "pink_petals[flower_amount=4]");
 		}
 	}
 
