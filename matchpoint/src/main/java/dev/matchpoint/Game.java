@@ -3371,11 +3371,13 @@ public class Game {
 				: Component.literal("It's a draw!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
 			if (matchRunning && match.tied()) title(Mark.on(text, Mark.OVER), Component.literal("It's a tie. One more round!"), 80);
 			else {
-				// Under the winner's name, everyone sees how it went for them.
+				// Whoever won reads just that. Everyone else sees who did, and how it went for themselves.
 				for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 					String mine = roundEnd.get(p.getUUID());
-					titleFor(p, Mark.on(text, "You won!".equals(mine) ? Mark.WIN : Mark.OVER), mine == null ? Component.empty() : Component.literal(mine).withStyle(mine.equals("You won!") ? ChatFormatting.GREEN : ChatFormatting.GRAY), 80);
-					if ("You won!".equals(mine)) soundFor(p, SoundEvents.PLAYER_LEVELUP, 1);
+					if ("You won!".equals(mine)) {
+						titleFor(p, Mark.on(Component.literal(mine).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.WIN), Component.empty(), 80);
+						soundFor(p, SoundEvents.PLAYER_LEVELUP, 1);
+					} else titleFor(p, Mark.on(text, Mark.OVER), mine == null ? Component.empty() : Component.literal(mine).withStyle(ChatFormatting.GRAY), 80);
 				}
 			}
 			roundEnd.clear();

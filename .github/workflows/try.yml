@@ -17,8 +17,9 @@ jobs:
           - "botmaps2"
           - "botmaps3"
           - "botmaps4"
-          - "bots"
-          - "bots bedwars"
+          - "botbeds"
+          - "botislands bottogether"
+          - "botteams botparty"
     defaults:
       run:
         working-directory: matchpoint

@@ -194,6 +194,8 @@ final class Brain {
 
 	private void live() {
 		if (guarding() && now > blockUntil + 1) lower();
+		// Nobody walks around with a drawn bow when there's no one left to shoot at.
+		if (me.isUsingItem() && !eating() && !guarding() && now - sawAt > 30) me.stopUsingItem();
 		if (me.isSpectator()) {
 			hover();
 			return;

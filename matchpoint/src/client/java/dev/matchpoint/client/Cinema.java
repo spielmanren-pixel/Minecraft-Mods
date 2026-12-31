@@ -47,7 +47,6 @@ final class Cinema {
 		float x = Math.max(18, wide * 0.045f), y = high - Math.round(high * 0.095f) - 26, one = Motion.calm ? 1 : Motion.out(Math.clamp((t - 0.25f) / 0.5f, 0, 1)), two = Motion.calm ? 1 : Motion.out(Math.clamp((t - 0.45f) / 0.5f, 0, 1));
 		Draw.alpha = before * in * one;
 		Draw.glow(g, x + placeWide * 0.42f, y - 6, placeWide * 0.8f + 50, 52, 0xA8000000);
-		Draw.rect(g, x, y - 30, 26 * one, 2, Look.accent());
 		Type.HERO.at(g, place, x - (1 - one) * 30, y, 0xFFFFFFFF);
 		Draw.alpha = before * in * two;
 		Type.TITLE.at(g, game, x - (1 - two) * 30, y + 16, 0xFFE7E9EB);

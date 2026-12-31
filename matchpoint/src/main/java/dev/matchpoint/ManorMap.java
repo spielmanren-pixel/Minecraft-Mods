@@ -445,6 +445,7 @@ final class ManorMap extends Site {
 				s.set(cx + x, y - 3, cz + z, "water");
 				s.set(cx + x, y - 2, cz + z, "water");
 				s.set(cx + x, y - 1, cz + z, "water");
+				s.set(cx + x, y, cz + z, "water");
 			} else if (d < 2.4) s.set(cx + x, y, cz + z, "mossy_stone_bricks");
 		}
 		for (int sgn : new int[] {-1, 1}) for (int h = 1; h < 4; h++) s.set(cx + sgn * 2, y + h, cz, "dark_oak_fence");

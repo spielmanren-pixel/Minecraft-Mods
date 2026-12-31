@@ -64,6 +64,7 @@ final class HarborMap extends Site {
 		terrain(r + 13, this::hill, (x, y, z) -> z < -r * 0.45 + s.noise(x, z, 9, 65) * 5 ? "grass_block" : "sand", ROCK, (x, y, z) -> z < -r * 0.45 ? "stone" : "sandstone");
 		water(r + 13, (x, z) -> sea(x, z), -1, 5, "sand");
 		quay();
+		shore();
 		walls();
 		double length = r < 30 ? 26 : Math.min(60, bay * 1.62);
 		Ships.Look look = new Ships.Look();
@@ -150,15 +151,38 @@ final class HarborMap extends Site {
 		});
 	}
 
+	/** The beach goes down to the water, so that everybody gets out again, and the quay has ladders. */
+	private void shore() {
+		s.disc(r + 13, (x, z, d) -> {
+			double in = sea(x, z);
+			if (in < 0 || s.floor(x, z) != 0) return;
+			if (in < 2.2 + s.noise(x, z, 5, 71) && s.toStart(x, z) > 3 && "sand".equals(s.get(x, -1, z))) {
+				s.clear(x, -1, z);
+				s.set(x, -2, z, "sand");
+				s.floor(x, z, -1);
+			} else if (Math.floorMod(x, 9) == 4 && "polished_andesite".equals(s.get(x, -1, z)) && sea(x, z + 1) < 0) {
+				s.set(x, -1, z + 1, "ladder[facing=south]");
+				for (int y = -2; y > -4; y--) if ("water".equals(s.get(x, y, z + 1))) s.set(x, y, z + 1, "ladder[facing=south,waterlogged=true]");
+			}
+		});
+	}
+
 	private void deck(int x0, int z0, int x1, int z1) {
 		for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) {
-			if (sea(x, z) > 0.5) continue;
+			if (sea(x, z) > 0.5 && s.floor(x, z) == 0) continue;
 			s.set(x, -1, z, "spruce_planks");
 			s.floor(x, z, 0);
 			boolean long1 = Math.abs(x1 - x0) > Math.abs(z1 - z0), edge = long1 ? z == z0 || z == z1 : x == x0 || x == x1;
 			if (edge && Math.floorMod(long1 ? x : z, 4) == 0) {
 				s.column(x, -7, 0, z, "stripped_dark_oak_log");
 				s.set(x, 1, z, "dark_oak_slab");
+				// Whoever falls in climbs out at a post.
+				int out = long1 ? 0 : x == Math.min(x0, x1) ? -1 : 1, down = !long1 ? 0 : z == Math.min(z0, z1) ? -1 : 1;
+				if ("water".equals(s.get(x + out, -2, z + down)) && s.empty(x + out, -1, z + down)) {
+					String side = out < 0 ? "west" : out > 0 ? "east" : down < 0 ? "north" : "south";
+					s.set(x + out, -1, z + down, "ladder[facing=" + side + "]");
+					for (int y = -2; y > -4; y--) if ("water".equals(s.get(x + out, y, z + down))) s.set(x + out, y, z + down, "ladder[facing=" + side + ",waterlogged=true]");
+				}
 			}
 		}
 	}

@@ -342,7 +342,8 @@ final class Walk {
 			if (cell(x, y - 1, z).climb) reach(at, x, y - 1, z, y - 1, 1, By.CLIMB, to);
 		} else if (cell(x, y - 1, z).climb) reach(at, x, y - 1, z, y - 1, 1, By.CLIMB, to);
 		if (wet) {
-			if (over.water || over.open) reach(at, x, y + 1, z, y + 1, 1.8, By.SWIM, to);
+			// Nobody jumps out of the water onto something a whole block above it.
+			if (over.water) reach(at, x, y + 1, z, y + 1, 1.8, By.SWIM, to);
 			if (cell(x, y - 1, z).water) reach(at, x, y - 1, z, y - 1, 1.8, By.SWIM, to);
 		} else if (above && at.laid < lay && at.feet == y) reach(at, x, y + 1, z, y + 1, 5, By.PILE, to);
 	}

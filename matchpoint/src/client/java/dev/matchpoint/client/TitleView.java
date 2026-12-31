@@ -116,12 +116,6 @@ final class TitleView {
 			float shake = alarm && !Motion.calm ? (float) Math.sin(t * 60) * 4 * Math.max(0, 1 - t / 0.45f) : 0;
 			Draw.alpha = whole * in * leaves;
 			Draw.glow(g, x, y + 4, big * fits * 0.72f + 46, 44, 0xB0000000);
-			if (won) {
-				// Two lines run outwards from the name.
-				float far = 26 + 54 * Motion.out(Math.clamp((t - 0.12f) / 0.6f, 0, 1)), side = big * fits / 2 + 12;
-				Draw.side(g, x + side, y - 0.5f, far, 1.5f, tone, true);
-				Draw.side(g, x - side - far, y - 0.5f, far, 1.5f, tone, false);
-			}
 			scaled(g, this.big, now, big, x + shake, y, size, tone);
 		}
 		sub(g, x, bigWide <= 0 ? y + 14 : bigWide > wide - 24 ? y + 21 : y + 27, t, leaves, whole, wide);
