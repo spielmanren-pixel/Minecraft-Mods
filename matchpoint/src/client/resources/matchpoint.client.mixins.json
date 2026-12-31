@@ -10,6 +10,7 @@
 		"ProbeNetMixin",
 		"ProbeSectionMixin",
 		"ProbeSectionAccess",
+		"ProbeLevelAccess",
 		"SkinMixin",
 		"TabAccess"
 	],

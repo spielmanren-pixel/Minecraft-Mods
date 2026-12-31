@@ -24,7 +24,8 @@ import net.minecraft.world.item.ItemStack;
  */
 final class PowersScreen extends Stage {
 	static final String ALL = "all", WORLD = "world";
-	private static final int BAR = 36, GAP = 5;
+	/** The row with everyone at the top, and the one with the last powers at the bottom. */
+	private static final int TOP = 28, BAR = 36, GAP = 5;
 
 	/** Powers on one side, pranks on the other. */
 	private enum Tab {
@@ -90,10 +91,10 @@ final class PowersScreen extends Stage {
 		high = Math.min(height - 24, 430);
 		x0 = (width - wide) / 2;
 		y0 = (height - high) / 2;
-		int right = x0 + wide - 5, search = Math.min(130, wide / 4), middle = y0 + 1 + (TOP - 20) / 2;
-		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(right - 20, middle, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
-		people = right - 20 - 6 - search;
-		box = addRenderableWidget(new Field(people, middle, search, 20, "Find a power", "Find a power", "spyglass"));
+		int right = x0 + wide - 5;
+		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(right - 20, y0 + 1 + (TOP - 20) / 2, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
+		people = right - 20;
+		box = addRenderableWidget(new Field(x0 + 12, y0 + TOP + 8, 100, 20, "Find a power", "Find a power", "spyglass"));
 		about = addRenderableWidget(new Still.Words(x0 + 13, y0 + TOP + 5, wide - 26, 12, Component.empty(), Look.QUIET).type(Type.SMALL));
 		box.setMaxLength(30);
 		box.setValue(find);
@@ -137,19 +138,22 @@ final class PowersScreen extends Stage {
 		int x = x0 + 12, room = wide - 22, y = y0 + TOP + (says.isEmpty() ? 8 : 20);
 		List<Tab> tabs = List.of(Tab.values()).stream().filter(t -> groups.stream().anyMatch(g -> Tab.of(g) == t)).toList();
 		if (!tabs.isEmpty() && !tabs.contains(tab)) tab = tabs.getFirst();
-		if (tabs.size() > 1) {
-			int each = (room - GAP) / 2;
-			for (Tab to : tabs) {
-				Flat chip = put(Flat.builder(Component.literal(to.label), b -> {
-					tab = to;
-					find = "";
-					box.setValue("");
-					fill();
-				}).bounds(x + to.ordinal() * (each + GAP), y, each, 20).icon(to.icon).build());
-				chip.chosen = find.isBlank() && to == tab;
-			}
-			y += 26;
+		// The search is next to them, or alone when there's only one kind of power.
+		int each = tabs.size() > 1 ? (room - 8 - GAP * tabs.size()) / (tabs.size() + 1) : 0;
+		for (int i = 0; each > 0 && i < tabs.size(); i++) {
+			Tab to = tabs.get(i);
+			Flat chip = put(Flat.builder(Component.literal(to.label), b -> {
+				tab = to;
+				find = "";
+				box.setValue("");
+				fill();
+			}).bounds(x + i * (each + GAP), y, each, 20).icon(to.icon).build());
+			chip.chosen = find.isBlank() && to == tab;
 		}
+		int from = each == 0 ? 0 : tabs.size() * (each + GAP);
+		box.setPosition(x + from, y);
+		box.setWidth(room - 8 - from);
+		y += 26;
 		int columns = Math.clamp((room - 8) / 132, 2, 4), column = (room - 8 - GAP * (columns - 1)) / columns, full = room - 8;
 		GridLayout content = new GridLayout().spacing(GAP);
 		GridLayout.RowHelper rows = content.createRowHelper(columns);

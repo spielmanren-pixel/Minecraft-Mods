@@ -11,9 +11,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - probe: "lobby"
+          - probe: "lobby game:TOWN"
             far: 12
-          - probe: "fly tp:3000:190:3000 tp:3000:190:9000"
+          - probe: "game:TOWN wait:5 stop wait:5 game:JUNGLE"
             far: 12
           - probe: "game:CASTLE:LAST_STANDING:LARGE"
             far: 12
@@ -51,7 +51,7 @@ jobs:
         run: |
           printf 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:${{ matrix.far }}\nsimulationDistance:8\npauseOnLostFocus:false\nnarrator:0\nenableVsync:false\nmaxFps:120\nskipMultiplayerWarning:true\nsoundCategory_master:0.0\n' > run/options.txt
           nproc; free -m | head -2
-          xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClient --args="--quickPlaySingleplayer look --width 640 --height 360" > /tmp/look.txt 2>&1 || true
+          xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClient --args="--quickPlaySingleplayer look --width 320 --height 180" > /tmp/look.txt 2>&1 || true
           grep -a "PROBE" /tmp/look.txt | sed 's/.*PROBE/PROBE/' || true
           echo "-----"; grep -a "error:\|ERROR\|Exception\|Caused by\|^\s*at knot" /tmp/look.txt | grep -v "OpenAL\|ALSA\|JWT\|Realms\|yggdrasil" | cut -c1-260 | head -60; tail -15 /tmp/look.txt | cut -c1-300
   names:
@@ -72,13 +72,14 @@ jobs:
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
           C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
           P="$J:$C"
-          unzip -l $J | awk '{print $4}' | grep -E "UberGpuBuffer|StagingBuffer|TlsfAllocator|SectionTask|CompileTask|GraphicsPreset|ChunkLoadingRenderState|SectionUpdate"
-          for n in UberGpuBuffer 'UberGpuBuffer$UberGpuBufferStagingAllocation' StagingBuffer 'StagingBuffer$StagingAllocation' TlsfAllocator SectionTaskDynamicQueue SectionUpdateTracker SectionUpdateRenderState ChunkLoadingRenderState; do
-            c=$(unzip -l $J | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .)
-            echo "CLASS $n $c"; [ -n "$c" ] && javap -p -constants -cp "$P" "$c" | cut -c1-240 | head -80
-          done
-          S='net.minecraft.client.renderer.chunk.SectionRenderDispatcher'
-          for c in com.mojang.blaze3d.vertex.UberGpuBuffer com.mojang.blaze3d.vertex.StagingBuffer "$S" "$S\$RenderSection\$CompileTask" net.minecraft.client.renderer.LevelRenderer net.minecraft.client.SectionUpdateTracker net.minecraft.client.multiplayer.ClientLevel; do
-            echo "CALLS $c"
-            javap -p -c -constants -cp "$P" "$c" 2>/dev/null | awk -v c="$c" '/^  [a-z].*\(/{m=$0} (c !~ /LevelRenderer|ClientLevel/) || m ~ /compileSections|isSectionCompiled|hasRenderedAll|clearVisible|repositionCamera|resetLevelRender| render\(|pollLight/' | grep -E "Method|Field|ldc|if|goto|push|cmp|^  [a-z]" | sed 's/^ *[0-9]*: //; s/net\/minecraft\///g; s/java\/util\///g; s/com\/mojang\/blaze3d\///g' | cut -c1-170 | head -330
-          done
+          show() { javap -p -c -constants -cp "$P" "$1" 2>/dev/null | awk -v w="$2" '/^  [a-z].*\(/{m=$0} m ~ w' | grep -E "Method|Field|ldc|if|goto|push|cmp|^  [a-z]" | sed 's/^ *[0-9]*: //; s/net\/minecraft\///g; s/java\/util\///g; s/com\/mojang\/blaze3d\///g' | cut -c1-190 | head -${3:-300}; }
+          for c in 'net.minecraft.client.renderer.SectionOcclusionGraph' 'net.minecraft.server.network.PlayerChunkSender'; do echo "CALLS $c"; show "$c" . 420; done
+          echo "CALLS RenderSection"; show 'net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection' 'getVisibility|compile|upload|reset|setSectionMesh|cancel'
+          for j in $J $C; do unzip -l $j | awk '{print $4}' | grep "\.class$" | sed 's/.class$//' > /tmp/l; done
+          mkdir -p /tmp/cl && cd /tmp/cl && unzip -q -o $J 'net/minecraft/client/*' && grep -rl "hasAllNeighbors" . ; grep -rl "chunkSectionFadeInTime\|sectionFade" . | head
+          for f in $(grep -rl "hasAllNeighbors" . | sed 's/^..//; s/.class$//' | tr / . | grep -v SectionUpdateTracker); do echo "CALLS $f"; show "$f" '[sS]ection|update' 330; done
+          echo "CALLS ClientPacketListener"; show net.minecraft.client.multiplayer.ClientPacketListener 'ight|handleLevelChunk|updateLevelChunk|handleChunksBiomes|setSectionDirty|handleChunkBatch' 330
+          echo "CALLS ClientChunkCache"; show net.minecraft.client.multiplayer.ClientChunkCache 'updateViewCenter|replaceBiomes|replaceWithPacketData|onLightUpdate' 120
+          echo "CALLS Options"; show net.minecraft.client.Options 'hunk.*ade|ade.*hunk' 60
+          echo "CALLS Util"; show net.minecraft.util.Util 'makeExecutor|maxAllowed|getMaxThreads|backgroundExecutor' 120
+          echo "CALLS LevelLoadTracker"; for f in $(cd /tmp/cl; ls net/minecraft/client/multiplayer/ | grep -i "LoadTracker\|LoadingScreen\|LevelLoad"); do echo $f; done

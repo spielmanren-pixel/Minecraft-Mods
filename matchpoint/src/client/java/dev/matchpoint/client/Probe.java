@@ -129,7 +129,8 @@ public final class Probe {
 				if (chunk.getSection(i).hasOnlyAir()) continue;
 				int y = chunk.getSectionYFromSectionIndex(i);
 				BlockPos in = new BlockPos((x << 4) + 8, (y << 4) + 8, (z << 4) + 8);
-				boolean seen = mc.levelRenderer.isSectionCompiledAndVisible(in, millis);
+				var sec = area == null ? null : area.getRenderSectionAt(in);
+				boolean seen = sec != null && sec.getSectionMesh() != net.minecraft.client.renderer.chunk.CompiledSectionMesh.UNCOMPILED;
 				boolean onMap = m != null && in.getY() > m[1] - 24 && Math.abs(in.getX() - m[0]) < m[3] + 24 && Math.abs(in.getZ() - m[2]) < m[3] + 24;
 				int[] of = onMap ? map : ground;
 				of[0]++;
@@ -157,8 +158,8 @@ public final class Probe {
 		int l = lights.getAndSet(0), c = chunks.getAndSet(0), b = blocks.getAndSet(0), bio = biomes.getAndSet(0), can = cancelled.getAndSet(0), did = made.getAndSet(0);
 		boolean still = queue == 0 && l == 0 && c == 0 && b < 20 && did < 3 && (map[0] == 0 || map[1] > map[0] * 0.6);
 		quiet = still ? quiet + 5 : 0;
-		ProbeServer.say(String.format(Locale.ROOT, "CLIENT %.2f %s eye %.0f %.0f %.0f near %d/%d (no mesh %d, task %d, listed %d, no time %d, young %d, unlisted %d) free %d map %d/%d other %d/%d visible %d missing %d queue %d compiles %d cancelled %d light %d chunks %d blocks %d biomes %d fps %.0f worst %d ms, server worst %d ms, %s",
-			(System.nanoTime() - since) / 1e9, phase(), eye.x, eye.y, eye.z, near[1], near[0], kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5], sections == null ? -1 : sections.getFreeBufferCount(), map[1], map[0], ground[1], ground[0], mc.levelRenderer.visibleSections().size(), missing, queue, did, can, l, c, b, bio, frames / (passed / 1e9), worstFrame / 1_000_000, ProbeServer.worst / 1_000_000, ProbeServer.pools()));
+		ProbeServer.say(String.format(Locale.ROOT, "CLIENT %.2f %s lightwait %d eye %.0f %.0f %.0f near %d/%d (no mesh %d, task %d, listed %d, no time %d, young %d, unlisted %d) free %d map %d/%d other %d/%d visible %d missing %d queue %d compiles %d cancelled %d light %d chunks %d blocks %d biomes %d fps %.0f worst %d ms, server worst %d ms, %s",
+			(System.nanoTime() - since) / 1e9, phase(), ((dev.matchpoint.client.mixin.ProbeLevelAccess) mc.level).matchpoint$lightQueue().size(), eye.x, eye.y, eye.z, near[1], near[0], kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5], sections == null ? -1 : sections.getFreeBufferCount(), map[1], map[0], ground[1], ground[0], mc.levelRenderer.visibleSections().size(), missing, queue, did, can, l, c, b, bio, frames / (passed / 1e9), worstFrame / 1_000_000, ProbeServer.worst / 1_000_000, ProbeServer.pools()));
 		frames = 0;
 		worstFrame = 0;
 		ProbeServer.worst = 0;
