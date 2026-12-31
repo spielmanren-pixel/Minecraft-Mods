@@ -30,7 +30,7 @@ final class OrreryMap extends Playground {
 		s.ring(r + 2, r + 3.4, (x, z, d) -> {
 			for (int y = -20; y < Sketch.CEILING; y++) s.shut(x, y, z);
 		});
-		clouds(5, ring * 0.4, r + 14, -21);
+		clouds(5, ring * 0.4, r + 14, -30);
 	}
 
 	/** Round, green at its rim, with a floor of pale stone that shows the hours. */

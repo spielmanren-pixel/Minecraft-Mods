@@ -34,6 +34,24 @@ final class Pockets {
 		for (int turn = 0; turn < 3; turn++) if (!p.look()) return;
 	}
 
+	/** Lips of rock below the edge of an island, where somebody who falls would stand with no way up and no way down. They go. */
+	static void lips(Sketch s) {
+		int n = s.radius + 5;
+		for (int x = -n; x <= n; x++) for (int z = -n; z <= n; z++) for (int y = -MapBuilder.DEATH_DEPTH; y < -2; y++) {
+			if (!ledge(s, x, y, z)) continue;
+			List<int[]> all = new ArrayList<>(List.of(new int[] {x, y, z}));
+			for (int i = 0; i < all.size() && all.size() < 9; i++) for (int[] side : Site.SIDES) for (int up = -1; up < 2; up++) {
+				int a = all.get(i)[0] + side[0], b = all.get(i)[1] + up, c = all.get(i)[2] + side[1];
+				if (ledge(s, a, b, c) && all.stream().noneMatch(o -> o[0] == a && o[1] == b && o[2] == c)) all.add(new int[] {a, b, c});
+			}
+			if (all.size() < 9) for (int[] o : all) for (int down = o[1]; s.solid(o[0], down, o[2]); down--) s.clear(o[0], down, o[2]);
+		}
+	}
+
+	private static boolean ledge(Sketch s, int x, int y, int z) {
+		return s.solid(x, y, z) && !s.solid(x, y + 1, z) && !s.solid(x, y + 2, z);
+	}
+
 	private int at(int x, int z, int h) {
 		return ((x + n) * w + z + n) * high + h;
 	}

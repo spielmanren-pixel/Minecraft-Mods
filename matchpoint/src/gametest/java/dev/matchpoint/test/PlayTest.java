@@ -203,7 +203,11 @@ public class PlayTest implements FabricClientGameTest {
 			check(!p.hurtServer(p.level(), p.damageSources().playerAttack(friend(s, "Friend2")), 5), "Only the fall counts");
 		});
 		context.waitTicks(20);
-		for (int i = 1; i <= 3; i++) drop(server, "Friend" + i);
+		// Under the last floor there's the foot of the tower, and nobody plays on down there.
+		server.runOnServer(s -> friend(s, "Friend1").teleportTo(Peek.center().getX() + 0.5, Peek.center().getY() - 13, Peek.center().getZ() + 0.5));
+		context.waitTicks(5);
+		server.runOnServer(s -> check(!friend(s, "Friend1").isAlive() || friend(s, "Friend1").isSpectator(), "Whoever is under the last floor is out"));
+		for (int i = 2; i <= 3; i++) drop(server, "Friend" + i);
 		over(context, server, "play-spleef-won");
 	}
 

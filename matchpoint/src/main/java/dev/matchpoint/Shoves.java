@@ -104,6 +104,12 @@ abstract class Shoves extends Play {
 			return middle(Math.max(1, reach - 3));
 		}
 
+		/** The rocks around it don't count as the ring. */
+		@Override
+		boolean fallen(Contestant c, ServerPlayer p) {
+			return p.onGround() && (p.getY() < game.center.getY() - 1.2 || Math.hypot(p.getX() - game.center.getX() - 0.5, p.getZ() - game.center.getZ() - 0.5) > reach() + 2);
+		}
+
 		/** Stays off the edge, and pushes whoever is closer to it. */
 		@Override
 		boolean bot(Brain b) {
@@ -160,7 +166,7 @@ abstract class Shoves extends Play {
 		private static final List<Power> POWERS = List.of(new Power("Cool down", Items.GOLDEN_APPLE, "Right-click: 60% less"), new Power("Home run", Items.BLAZE_ROD, "Hit someone once"),
 			new Power("Rocket", Items.FIREWORK_ROCKET, "Right-click to shoot up"), new Power("Big hug", Items.SLIME_BALL, "Right-click: everyone near you flies off"));
 
-		private final Map<UUID, Integer> percent = new HashMap<>();
+		private final Map<UUID, Integer> percent = new HashMap<>(), caught = new HashMap<>();
 		private final List<ItemEntity> powers = new ArrayList<>();
 
 		Smash(Game game) {
@@ -200,6 +206,23 @@ abstract class Shoves extends Play {
 		@Override
 		void joined(Contestant c, ServerPlayer p) {
 			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 50, 0, false, false));
+		}
+
+		/** Whoever lands on something below the edge has three seconds to get back up. */
+		@Override
+		boolean fallen(Contestant c, ServerPlayer p) {
+			if (p.getY() > game.center.getY() - 1.2 && Math.hypot(p.getX() - game.center.getX(), p.getZ() - game.center.getZ()) < reach() + 4) {
+				caught.remove(c.id);
+				return false;
+			}
+			if (!p.onGround() && !caught.containsKey(c.id)) return false;
+			int since = caught.computeIfAbsent(c.id, id -> {
+				game.flash(p, Component.literal("Get back up!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+				return game.clock;
+			});
+			if (game.clock - since < 60) return false;
+			caught.remove(c.id);
+			return true;
 		}
 
 		int percent(UUID id) {

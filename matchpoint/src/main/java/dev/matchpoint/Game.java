@@ -2286,7 +2286,7 @@ public class Game {
 			c.spot = its != null ? its : spots.get(i);
 			// Everyone looks at the middle. In the maze that's a wall, so there they look down the corridor.
 			Float looks = play == null ? null : play.looks(c.spot);
-			c.yaw = looks != null ? looks : yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0);
+			c.yaw = looks != null ? looks : openWay(c.spot, yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0));
 			ServerPlayer player = revive(player(c));
 			moveTo(player, c.spot, c.yaw);
 			prepareFighter(c, player);
@@ -2558,7 +2558,7 @@ public class Game {
 		});
 		if (starts != null) {
 			eachContestant((c, p) -> {
-				if (fighting(c, p) && p.getY() < center.getY() - deathDepth) {
+				if (fighting(c, p) && (p.getY() < center.getY() - deathDepth || play != null && play.fallen(c, p))) {
 					p.hurtServer(p.level(), p.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
 				}
 			});
@@ -5849,6 +5849,24 @@ public class Game {
 
 	void moveTo(ServerPlayer player, Vec3 pos, float yaw) {
 		player.teleportTo(arenaLevel(), pos.x, pos.y, pos.z, Set.of(), yaw, 0, true);
+	}
+
+	/** This way, or the nearest other one if there's a wall right in front of someone's nose. */
+	private float openWay(Vec3 spot, float yaw) {
+		Vec3 eye = spot.add(0, 1.6, 0);
+		float best = yaw;
+		double most = 0;
+		for (int turn = 0; turn <= 90; turn += 15) for (int side = turn == 0 ? 1 : -1; side < 2; side += 2) {
+			float to = yaw + turn * side;
+			net.minecraft.world.phys.BlockHitResult hit = arenaLevel().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(Vec3.directionFromRotation(0, to).scale(9)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+			double far = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? 9 : hit.getLocation().distanceTo(eye);
+			if (far > (turn == 0 ? 4 : 8)) return to;
+			if (far > most + 1) {
+				most = far;
+				best = to;
+			}
+		}
+		return best;
 	}
 
 	static float yawTowards(Vec3 from, Vec3 to) {

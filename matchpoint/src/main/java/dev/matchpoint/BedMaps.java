@@ -1054,6 +1054,6 @@ case NEON -> {
 				s.light((int) x + 2, y + 2, (int) z, 14);
 			}
 		}
-		if (is(Theme.COPPER)) clouds(4 + plan.teams / 2, r * 0.5, r + 8, -22);
+		if (is(Theme.COPPER)) clouds(4 + plan.teams / 2, r * 0.5, r + 8, -33);
 	}
 }

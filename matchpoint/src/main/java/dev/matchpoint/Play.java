@@ -124,6 +124,11 @@ abstract class Play {
 	void end() {
 	}
 
+	/** Whether someone fell off, even when a rock, a root or a cloud further down caught them. */
+	boolean fallen(Contestant c, ServerPlayer p) {
+		return false;
+	}
+
 	/** What a fighter gets, when it starts and every time they come back. */
 	void equip(Contestant c, ServerPlayer p) {
 	}

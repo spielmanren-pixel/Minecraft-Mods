@@ -63,6 +63,7 @@ final class SkyMap extends Site {
 		homes();
 		grounds(land);
 		outer();
+		Pockets.lips(s);
 		clouds(6, r * 0.45, r * 1.05, -21);
 	}
 

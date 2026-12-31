@@ -102,6 +102,12 @@ abstract class Floors extends Play {
 			put(p, 0, enchanted(p, tool(Items.DIAMOND_SHOVEL, "Snow shovel", ChatFormatting.AQUA), Enchantments.EFFICIENCY, 5));
 		}
 
+		/** Under the last floor is the foot of the tower. Whoever stands there is out. */
+		@Override
+		boolean fallen(Contestant c, ServerPlayer p) {
+			return p.getY() < game.center.getY() - (settings().floors - 1) * GAP - 3;
+		}
+
 		/** Gets close to someone on its floor and digs away what they stand on, or are about to. */
 		@Override
 		boolean bot(Brain b) {
