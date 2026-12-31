@@ -154,7 +154,12 @@ public class PartyTest implements FabricClientGameTest {
 	/** The spot closest to the middle with nothing but flat ground around it. */
 	private static BlockPos open(net.minecraft.server.MinecraftServer s) {
 		BlockPos middle = Peek.center();
-		return BlockPos.withinManhattanStream(middle, 14, 0, 14).map(BlockPos::immutable).filter(at -> BlockPos.betweenClosedStream(at.offset(-3, 0, -1), at.offset(3, 0, 7)).allMatch(on -> s.overworld().getBlockState(on.below()).isSolidRender() && s.overworld().getBlockState(on).isAir() && s.overworld().getBlockState(on.above()).isAir() && s.overworld().getBlockState(on.above(2)).isAir())).findFirst().orElse(middle);
+		for (int far = 0; far <= 14; far++) for (int x = -far; x <= far; x++) for (int z = -far; z <= far; z++) {
+			if (Math.max(Math.abs(x), Math.abs(z)) != far) continue;
+			BlockPos at = middle.offset(x, 0, z);
+			if (BlockPos.betweenClosedStream(at.offset(-3, 0, -1), at.offset(3, 0, 7)).allMatch(on -> s.overworld().getBlockState(on.below()).isSolidRender() && s.overworld().getBlockState(on).isAir() && s.overworld().getBlockState(on.above()).isAir() && s.overworld().getBlockState(on.above(2)).isAir())) return at;
+		}
+		return middle;
 	}
 
 	/** The key that swaps hands, the way a real game sends it. */
