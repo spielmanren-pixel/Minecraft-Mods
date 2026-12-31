@@ -83,12 +83,19 @@ public class MonkeyTest implements FabricClientGameTest {
 			c.gui.setScreen(null);
 			if (c.player != null && c.player.isDeadOrDying()) c.player.respawn();
 		});
+		// The last click may have been the one that starts a game. It has to get there first, or the game begins after all.
+		context.waitTicks(5);
 		respawn(server);
 		server.runOnServer(s -> {
 			if (Peek.replaying()) s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "replay stop");
 			Matchpoint.game().onAction(host(s), "reset", "");
 		});
-		waitFor(server, Phase.IDLE, 1600);
+		String then = server.computeOnServer(s -> Peek.where());
+		try {
+			waitFor(server, Phase.IDLE, 1600);
+		} catch (AssertionError e) {
+			throw new AssertionError("The world never came back after " + LAST + ". Right after asking for it: " + then + ". Now: " + server.computeOnServer(s -> Peek.where()), e);
+		}
 		context.waitTicks(5);
 	}
 
