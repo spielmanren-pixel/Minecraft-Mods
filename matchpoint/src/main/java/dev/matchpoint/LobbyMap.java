@@ -493,7 +493,7 @@ final class LobbyMap extends PartyMaps {
 			if (!wall) return;
 			double a = Math.atan2(z - cz, x - cx);
 			for (int y = -2; y >= -Well.END - 1; y--) {
-				int k = Math.floorMod(-y, 9);
+				int k = Math.floorMod(2 - y, 9);
 				// Windows on four sides, and a band of light over every floor.
 				boolean window = y < -14 && k > 2 && k < 7 && Math.abs(Math.sin(a * 2)) < 0.36;
 				s.set(x, y, z, window ? "light_blue_stained_glass" : k == 0 ? "chiseled_deepslate" : k == 1 ? "polished_deepslate" : mix(x, y, z, "deepslate_bricks", "deepslate_tiles", "deepslate_bricks", "cracked_deepslate_bricks"));
@@ -503,7 +503,7 @@ final class LobbyMap extends PartyMaps {
 			double a = Math.PI / 4 + Math.PI / 2 * i;
 			s.set(cx + (int) Math.round(Math.cos(a) * (Well.WIDE + 0.6)), -y, cz + (int) Math.round(Math.sin(a) * (Well.WIDE + 0.6)), "shroomlight");
 		}
-		Well.floors(Well.holes(s.random)).forEach((at, block) -> {
+		Well.floors(Well.holes(s.random), s.random).forEach((at, block) -> {
 			if (block.equals("air")) s.clear(cx + at[0], at[1], cz + at[2]);
 			else s.set(cx + at[0], at[1], cz + at[2], block);
 		});

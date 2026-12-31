@@ -238,6 +238,7 @@ final class Bridges extends Arcade {
 		// Someone about to score comes first for whoever is near.
 		ServerPlayer thief = game.fighters().stream().filter(o -> o.against(b.c)).map(game::player).filter(p -> (p.getX() - middle().x) * side(b.c) > 4).min(java.util.Comparator.comparingDouble(b::far)).orElse(null);
 		if (thief != null && x * side(b.c) > 2 && b.far(thief) < 22) {
+			b.rush();
 			b.fight(thief);
 			return true;
 		}

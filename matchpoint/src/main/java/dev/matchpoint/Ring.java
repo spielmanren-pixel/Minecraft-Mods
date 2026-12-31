@@ -29,7 +29,9 @@ final class Ring extends Lobby.Fun {
 
 	private final Map<UUID, Fighter> in = new HashMap<>();
 	private Entity board;
-	/** Since when someone's alone in there, and the bot who came to fight them. */
+	/** Whoever has the whole server to themselves gets someone to fight after this long, and anyone else when nobody came for half a minute. */
+	private static final int SOON = 40, LATER = 600;
+	/** For how long someone's alone in there, and the bot who came to fight them. */
 	private int alone;
 	private UUID guest;
 
@@ -56,6 +58,7 @@ final class Ring extends Lobby.Fun {
 	@Override
 	void open() {
 		in.clear();
+		alone = 0;
 		guest = null;
 		game.bots.guests = 0;
 		board = null;
@@ -152,10 +155,12 @@ final class Ring extends Lobby.Fun {
 		// Nobody has to wait for someone to fight.
 		long people = in.keySet().stream().filter(id -> !Bots.is(id)).count();
 		if (people == 1 && in.size() == 1) {
-			if (++alone == 50) invite();
+			int waits = game.bots.people().size() == 1 ? SOON : LATER;
+			// Again when that one never got here.
+			if (++alone >= waits && (guest == null || alone % 100 == 0)) invite();
 		} else {
 			alone = 0;
-			if (people == 0 && !in.isEmpty() || people > 1 && guest != null) sendAway();
+			if (people == 0 && !in.isEmpty() || people != 1 && guest != null) sendAway();
 		}
 	}
 

@@ -93,6 +93,14 @@ final class Brain {
 	private int foeAt, strikeAt, turnAt, throwAt, powerAt, sawAt = -1000, eatAt, drinkAt, runUntil, blockUntil;
 	private double circles = 1;
 	private boolean ready;
+	/** Whether it goes in right now or keeps its distance for a better moment, until when, and whom it has had a look at. */
+	private boolean holds;
+	private int moodAt, rushUntil, guardAt, backUntil, biteAt;
+	private UUID sized;
+	/** Until when it leaves someone alone that it only just saw. */
+	private final Map<UUID, Integer> leaves = new HashMap<>();
+	/** How often it had its shield up, ate in a fight and waited for a better moment, for the tests. */
+	int guards, bites, waited;
 	private float offYaw, offPitch;
 	private int offAt;
 	private float drift, sink, spin, tilt;
@@ -169,12 +177,17 @@ final class Brain {
 		mark = null;
 		until = step = stuck = tries = actAt = 0;
 		dodgeUntil = runUntil = blockUntil = foeAt = strikeAt = bows = awayAt = 0;
+		moodAt = rushUntil = guardAt = backUntil = biteAt = 0;
+		holds = false;
+		sized = null;
+		leaves.clear();
 		sawAt = -1000;
 		known.clear();
 		knewAt = now;
 	}
 
 	private void live() {
+		if (guarding() && now > blockUntil + 1) lower();
 		if (me.isSpectator()) {
 			hover();
 			return;
@@ -224,11 +237,21 @@ final class Brain {
 		if (flees(who)) return;
 		if ((who == null || me.distanceTo(who) > 12) && bows()) return;
 		if (takes(who)) return;
-		if (who == null) {
+		if (who == null || leaves(who)) {
 			if (!mend()) wander();
 			return;
 		}
 		fight(who);
+	}
+
+	/** Someone far away who did nothing to it isn't worth a fight right away. It has other things to do first. */
+	private boolean leaves(LivingEntity who) {
+		int until = leaves.computeIfAbsent(who.getUUID(), id -> now + Math.round((1.2f - brave) * (40 + random.nextInt(170))));
+		if (now >= until) return false;
+		boolean told = bots.hunted(who.getUUID()) || c.hurtBy.containsKey(who.getUUID()) && game.clock - c.hurtBy.get(who.getUUID()) < 100;
+		if (!told && me.distanceTo(who) > 13 && game.fighters().size() > 2) return true;
+		leaves.put(who.getUUID(), now);
+		return false;
 	}
 
 	/** Whoever it's after, picked again every now and then. Null when there's nobody. */
@@ -319,8 +342,9 @@ final class Brain {
 			if (c.hurtBy.containsKey(o.id) && game.clock - c.hurtBy.get(o.id) < 100) worth -= 9;
 			if (far < 40 && !me.hasLineOfSight(p)) worth += 9;
 			if (game.clock < o.safeUntil) worth += 12;
-			// The easy ones leave people alone a bit more than each other.
+			// The easy ones leave people alone a bit more than each other, and nobody has all of them on their heels.
 			if (level == 0 && !(p instanceof Bot)) worth += 8;
+			if (!(p instanceof Bot) && !bots.hunted(o.id) && bots.after(o.id, this) > 1) worth += 25;
 			if (worth < least) {
 				least = worth;
 				best = p;
@@ -350,12 +374,17 @@ final class Brain {
 			if (far < 16) move(away(who.position()), false);
 			return;
 		}
+		if (bites(who, far)) return;
 		if (powers(who, far, sees)) return;
-		if (shoots(who, far, sees)) return;
-		if (me.isUsingItem() && me.getUsedItemHand() == InteractionHand.MAIN_HAND && !eating()) me.stopUsingItem();
-		wield();
+		if (!guarding() && shoots(who, far, sees)) return;
+		if (me.isUsingItem() && me.getUsedItemHand() == InteractionHand.MAIN_HAND && !eating() && !guarding()) me.stopUsingItem();
+		// Nothing gets through a shield, except an axe.
+		if (level > 1 && arms == null && who.isBlocking() && far < 5) arms = s -> Recaps.itemId(s).endsWith("_axe");
+		if (!guarding()) wield();
+		if (waits(who, far, sees)) return;
 		if (far > reach() + 0.6 || !sees) {
 			chase(who, far);
+			if (sees) guard(who, far);
 			if (far < 5 && sees) looks = middle(who);
 			// A click too early. Everyone does that.
 			if (sees && far < reach() + 1.8 && now >= strikeAt && aims(14) && random.nextInt(game.combat.on() ? 3 : 30) == 0) {
@@ -367,6 +396,74 @@ final class Brain {
 			circle(who, far);
 		}
 		hit(who);
+	}
+
+	/** Goes straight in from now on, because this can't wait. */
+	void rush() {
+		rushUntil = now + 2;
+	}
+
+	/** Not always straight in: it has a look at them first, and keeps its distance between two goes. */
+	private boolean waits(LivingEntity who, double far, boolean sees) {
+		if (now < rushUntil || !(who instanceof ServerPlayer) || game.play instanceof Shoves) return false;
+		if (!who.getUUID().equals(sized)) {
+			sized = who.getUUID();
+			holds = me.hurtTime == 0 && random.nextFloat() < 0.85f - brave * 0.35f;
+			moodAt = now + 16 + random.nextInt(level(50, 42, 32, 22));
+		}
+		boolean open = opening(who, far);
+		if (now >= moodAt) {
+			holds = !holds && !open && random.nextFloat() < level(0.75f, 0.65f, 0.5f, 0.4f) - brave * 0.25f;
+			moodAt = now + (holds ? 18 + random.nextInt(level(48, 38, 28, 20)) : 44 + random.nextInt(70));
+		} else if (holds && (me.hurtTime > 0 || open && level > 0)) {
+			// Whoever hits it, or can't hit back right now, has it coming.
+			holds = false;
+			moodAt = now + 40 + random.nextInt(40);
+		}
+		if (!holds || !sees || far > 10 || far < reach() - 0.4) return false;
+		waited++;
+		looks = middle(who);
+		if (now >= turnAt) {
+			circles = random.nextBoolean() ? 1 : -1;
+			turnAt = now + 14 + random.nextInt(26);
+		}
+		Vec3 to = flat(who.position().subtract(me.position()));
+		move(to.scale(far < 4.4 ? -0.9 : far > 6.4 ? 0.7 : 0).add(new Vec3(-to.z, 0, to.x).scale(circles * 0.75)), false);
+		guard(who, far);
+		return true;
+	}
+
+	/** Someone who's busy, looks the other way or is nearly gone. */
+	private boolean opening(LivingEntity who, double far) {
+		if (who.getHealth() < who.getMaxHealth() * 0.3f) return true;
+		if (who.isUsingItem() && !who.isBlocking() && far < 8) return true;
+		return flat(me.position().subtract(who.position())).dot(flat(who.getLookAngle())) < -0.3;
+	}
+
+	/** It's going badly, so it takes a few steps back and has a bite, also with someone on its heels. True while that keeps it busy. */
+	private boolean bites(LivingEntity who, double far) {
+		if (eating()) {
+			looks = middle(who);
+			move(away(who.position()), false);
+			return true;
+		}
+		if (far > 12 || now < biteAt || health() > 0.5f - brave * 0.15f || cure() < 0) {
+			backUntil = 0;
+			return false;
+		}
+		if (backUntil == 0) backUntil = now + 16 + random.nextInt(level(34, 28, 22, 18));
+		if (now < backUntil && far < 6) {
+			run(who.position());
+			return true;
+		}
+		backUntil = 0;
+		// Not every time, or nobody would ever get it.
+		biteAt = now + level(220, 160, 110, 80) + random.nextInt(80);
+		if (guarding()) lower();
+		if (!mend()) return false;
+		bites++;
+		looks = middle(who);
+		return true;
 	}
 
 	double reach() {
@@ -425,16 +522,40 @@ final class Brain {
 		return me.level().getBlockState(BlockPos.containing(me.getX(), me.getY() + me.getBbHeight() + 0.6, me.getZ())).getCollisionShape(me.level(), me.blockPosition()).isEmpty();
 	}
 
-	/** The better ones hold up a shield while their arm rests. */
-	private void guard(LivingEntity who, double far) {
-		if (level < 2 || !me.getOffhandItem().is(Items.SHIELD) || me.getCooldowns().isOnCooldown(me.getOffhandItem())) return;
-		boolean aimed = who.isUsingItem() && who.getUseItem().is(Items.BOW), rests = me.getAttackStrengthScale(0) < 0.6f && far < 4;
-		if (me.isUsingItem()) {
-			if (now > blockUntil || !aimed && !rests) me.releaseUsingItem();
-		} else if ((aimed || rests && random.nextInt(level == 3 ? 2 : 5) == 0) && me.hurtTime == 0) {
-			blockUntil = now + 14;
-			me.gameMode.useItem(me, me.level(), me.getOffhandItem(), InteractionHand.OFF_HAND);
+	/** Whether it has its shield up, or its sword the way people did before there were shields. */
+	private boolean guarding() {
+		return me.isUsingItem() && me.getUseItem().has(DataComponents.BLOCKS_ATTACKS);
+	}
+
+	private void lower() {
+		me.releaseUsingItem();
+		guardAt = now + level(34, 20, 12, 7) + random.nextInt(level(50, 34, 22, 14));
+	}
+
+	/** What it can hold up against a hit, or null. */
+	private InteractionHand cover() {
+		for (InteractionHand hand : new InteractionHand[] {InteractionHand.OFF_HAND, InteractionHand.MAIN_HAND}) {
+			ItemStack held = me.getItemInHand(hand);
+			if (held.has(DataComponents.BLOCKS_ATTACKS) && !me.getCooldowns().isOnCooldown(held)) return hand;
 		}
+		return null;
+	}
+
+	/** Its shield goes up against arrows, while its arm rests and while it waits for a better moment. The better it is, the sooner it thinks of that. */
+	private void guard(LivingEntity who, double far) {
+		boolean aimed = who.isUsingItem() && (who.getUseItem().is(Items.BOW) || who.getUseItem().is(Items.CROSSBOW) || who.getUseItem().is(Items.TRIDENT)) && who.getTicksUsingItem() > 4;
+		boolean rests = !game.combat.on() && me.getAttackStrengthScale(0) < 0.7f && far < 4.5;
+		boolean wants = aimed || rests || far > reach() && far < 7 && (holds || game.combat.on() && who.swinging && far < 4.2);
+		if (guarding()) {
+			if (now > blockUntil || !wants) lower();
+			return;
+		}
+		if (!wants || now < guardAt || me.isUsingItem() || random.nextInt(level(10, 6, 3, 2)) > 0) return;
+		InteractionHand hand = cover();
+		if (hand == null) return;
+		blockUntil = now + 14 + random.nextInt(level(12, 18, 24, 28));
+		me.gameMode.useItem(me, me.level(), me.getItemInHand(hand), hand);
+		guards++;
 	}
 
 	/** Hits them if they're right in front of it, close enough, and it's time. */
@@ -662,12 +783,13 @@ final class Brain {
 	/** Runs when it's going badly and there's something to eat. Gives back whether that keeps it busy. */
 	private boolean flees(LivingEntity who) {
 		if (now < runUntil && who != null) return false;
-		if (level == 0 || who == null) return false;
+		if (who == null) return false;
 		double far = me.distanceTo(who);
 		// Two at once is one too many, for a while.
 		if (now >= awayAt && health() < 0.55f - brave * 0.2f && crowd() > 1) awayAt = now + 260;
 		boolean many = awayAt - now > 180;
-		if (!many && (health() > 0.42f - brave * 0.2f || cure() < 0)) return false;
+		// Only the one in front of it: the fight itself has room for a bite.
+		if (!many) return false;
 		if (far > 5 && mend()) {
 			looks = who.getEyePosition();
 			move(away(who.position()), false);

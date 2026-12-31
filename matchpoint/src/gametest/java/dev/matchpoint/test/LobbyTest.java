@@ -177,7 +177,7 @@ public class LobbyTest implements FabricClientGameTest {
 			check(host(s).getGravity() < 0.03, "They fall slowly there: " + host(s).getGravity());
 		});
 		List<Vec3> holes = server.computeOnServer(s -> Peek.wellHoles());
-		check(holes.size() == 4, "There's a hole in every floor: " + holes);
+		check(holes.size() == 6, "There's a hole in every floor: " + holes);
 		put(context, server, () -> Peek.well().add(0, 0.5, 0), 0);
 		// From one hole to the next, the way someone would who's good at it.
 		for (Vec3 hole : holes) {
@@ -205,11 +205,14 @@ public class LobbyTest implements FabricClientGameTest {
 
 	private static void fights(ClientGameTestContext context, TestServerContext server) {
 		put(context, server, Peek::ring, 6);
+		int since = server.computeOnServer(MinecraftServer::getTickCount);
 		server.runOnServer(s -> {
 			check(Peek.doing(host(s)).equals("Ring") && host(s).getInventory().getItem(0).is(Items.IRON_SWORD), "Jumping in gives them a sword");
 			check(host(s).getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "And armor");
 		});
-		until(server, s -> Peek.fighters().size() == 2, 200);
+		until(server, s -> Peek.fighters().size() == 2, 700);
+		int waited = server.computeOnServer(MinecraftServer::getTickCount) - since;
+		check(waited > 580, "With friends on the server, a bot only comes when nobody joined for half a minute: " + waited);
 		context.waitTicks(20);
 		context.takeScreenshot("lobby-ring");
 		server.runOnServer(s -> {
@@ -405,9 +408,79 @@ public class LobbyTest implements FabricClientGameTest {
 		play(context, server, s3, "their own world");
 		server.runOnServer(s -> check(!host(s).blockPosition().closerThan(Peek.island(), 150), "Far from the lobby"));
 		over(context, server);
+		ahead(context, server, s1);
 		// Everything they left behind is gone.
 		until(server, s -> !Peek.tidying(), 600);
 		close(server);
+	}
+
+	private static void choose(TestServerContext server, java.util.function.Consumer<Settings> how, ArenaMap map) {
+		server.runOnServer(s -> Peek.choose(how));
+		until(server, s -> Peek.early().startsWith(map + " "), 1200);
+	}
+
+	/** The next map goes up as soon as it's chosen, while everyone's still in the lobby. */
+	private static void ahead(ClientGameTestContext context, TestServerContext server, Settings with) {
+		java.util.function.Consumer<Settings> plain = c -> {
+			c.goal = Settings.Goal.LAST_STANDING;
+			c.teams = 0;
+			c.bots = 0;
+			c.map = ArenaMap.JUNGLE;
+			c.gatherMode = Settings.GatherMode.NOTHING;
+			c.countdown = 1;
+			c.graceSeconds = 0;
+		};
+		choose(server, plain, ArenaMap.JUNGLE);
+		// Somebody changes their mind.
+		choose(server, plain.andThen(c -> c.map = ArenaMap.CASTLE), ArenaMap.CASTLE);
+		String castle = server.computeOnServer(s -> Peek.early());
+		server.runOnServer(s -> check(s.getPlayerList().getPlayers().stream().allMatch(p -> p.blockPosition().closerThan(Peek.island(), 40)), "Everyone's still in the lobby"));
+		int began = server.computeOnServer(MinecraftServer::getTickCount);
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
+		until(server, s -> Matchpoint.game().phase() == Phase.COUNTDOWN, 200);
+		int took = server.computeOnServer(MinecraftServer::getTickCount) - began;
+		check(took < 12, "The map they chose is there right away: " + took);
+		server.runOnServer(s -> check(castle.equals("CASTLE " + Peek.middle().toShortString()), "On the one that was built: " + castle + " and " + Peek.middle().toShortString()));
+		waitFor(server, Phase.FIGHT, 1200);
+		over(context, server);
+		// A surprise, and Bed Wars with islands that are one.
+		server.runOnServer(s -> Peek.choose(plain.andThen(c -> c.map = ArenaMap.RANDOM)));
+		until(server, s -> !Peek.early().isEmpty() && !Peek.early().startsWith("CASTLE"), 1200);
+		String surprise = server.computeOnServer(s -> Peek.early());
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
+		waitFor(server, Phase.FIGHT, 1200);
+		server.runOnServer(s -> check(surprise.endsWith(" " + Peek.middle().toShortString()) && surprise.startsWith(Peek.map() + " "), "The surprise is the one that was built: " + surprise + " and " + Peek.map() + " " + Peek.middle().toShortString()));
+		over(context, server);
+		choose(server, plain.andThen(c -> c.goal = Settings.Goal.BEDWARS), ArenaMap.BEDWARS);
+		String beds = server.computeOnServer(s -> Peek.early());
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
+		waitFor(server, Phase.FIGHT, 1200);
+		server.runOnServer(s -> check(beds.endsWith(" " + Peek.middle().toShortString()), "Bed Wars too: " + beds + " and " + Peek.middle().toShortString()));
+		over(context, server);
+		// Someone joins in the very last moment, so there's one more to make room for.
+		choose(server, plain, ArenaMap.JUNGLE);
+		server.runOnServer(s -> {
+			join(s, "Friend4");
+			Matchpoint.game().onAction(host(s), "start", Peek.chosen());
+		});
+		waitFor(server, Phase.FIGHT, 1200);
+		server.runOnServer(s -> check(Peek.plays("Friend4"), "Whoever came last plays too"));
+		over(context, server);
+		server.runOnServer(s -> s.getPlayerList().remove(friend(s, "Friend4")));
+		// Everyone picks a loadout, and it's built meanwhile.
+		Settings loadouts = with.copy();
+		loadouts.map = ArenaMap.HARBOR;
+		loadouts.gatherMode = Settings.GatherMode.LOADOUT;
+		loadouts.loadout = Settings.PLAYERS_CHOOSE;
+		action(server, "start", loadouts);
+		waitFor(server, Phase.GATHER, 1200);
+		until(server, s -> Peek.early().startsWith("HARBOR "), 1200);
+		action(server, "skip", null);
+		until(server, s -> Matchpoint.game().phase() == Phase.COUNTDOWN, 100);
+		waitFor(server, Phase.FIGHT, 1200);
+		over(context, server);
+		// One that nobody ever plays on goes away with everything else.
+		choose(server, plain.andThen(c -> c.map = ArenaMap.CANYON), ArenaMap.CANYON);
 	}
 
 	private static void play(ClientGameTestContext context, TestServerContext server, Settings settings, String what) {
@@ -445,6 +518,15 @@ public class LobbyTest implements FabricClientGameTest {
 		check(true, "The lobby opens by itself when friends can join");
 		context.runOnClient(c -> c.getSingleplayerServer().unpublishServer());
 		server.runOnServer(s -> Peek.lobbyWaits(true));
+		close(server);
+		// All alone, so nobody else could ever join them in the ring.
+		server.runOnServer(s -> {
+			for (ServerPlayer p : List.copyOf(s.getPlayerList().getPlayers())) if (p != host(s)) s.getPlayerList().remove(p);
+		});
+		open(server);
+		put(context, server, Peek::ring, 6);
+		until(server, s -> Peek.fighters().size() == 2, 120);
+		check(true, "Whoever is alone on the server gets someone to fight right away");
 		close(server);
 	}
 }

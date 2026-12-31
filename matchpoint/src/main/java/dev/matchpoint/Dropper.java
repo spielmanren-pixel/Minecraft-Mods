@@ -11,7 +11,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
-/** A long way down with a hole in every floor and water at the end. The holes are somewhere else every time. */
+/** A long way down with a small hole in every floor, beams between them and water at the end. The holes are somewhere else every time. */
 final class Dropper extends Lobby.Fun {
 	private static final String KEY = "dropper";
 	private static final Identifier SLOW = Matchpoint.id("dropper");
@@ -97,7 +97,8 @@ final class Dropper extends Lobby.Fun {
 	void tick(int now) {
 		if (!used || game.server.getPlayerList().getPlayers().stream().anyMatch(this::falls)) return;
 		used = false;
-		Well.floors(Well.holes(java.util.random.RandomGenerator.getDefault())).forEach((at, block) -> lobby.set(lobby.middle.offset(Well.X + at[0], at[1], Well.Z + at[2]), block));
+		java.util.random.RandomGenerator random = java.util.random.RandomGenerator.getDefault();
+		Well.floors(Well.holes(random), random).forEach((at, block) -> lobby.set(lobby.middle.offset(Well.X + at[0], at[1], Well.Z + at[2]), block));
 	}
 
 	static void clear(ServerPlayer p) {

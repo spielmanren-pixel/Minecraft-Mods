@@ -35,7 +35,7 @@ final class MapBuilder {
 	private static final int LONGEST_DARK = 60;
 
 	private final ServerLevel level;
-	private final ArenaMap map;
+	final ArenaMap map;
 	final RandomSource random = RandomSource.create();
 	final int radius;
 	final int players;

@@ -55,7 +55,6 @@ public class MatchpointClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		Probe.start();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> Stage.safely(() -> receive(Settings.GSON.fromJson(message.json(), State.class))));
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> Stage.safely(() -> receiveStats(message.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> Stage.safely(() -> {
@@ -125,10 +124,9 @@ public class MatchpointClient implements ClientModInitializer {
 		tickDrawn(client);
 		Sure.tick();
 		SummaryScreen.tickWaiting();
-		if (++ticks % 20 == 0) {
-			sync();
-			friendSync();
-		}
+		// What they choose is known right away, so the map can go up while they're still looking at the menu.
+		if (++ticks % (client.gui.screen() == null ? 20 : 5) == 0) sync();
+		if (ticks % 20 == 0) friendSync();
 	}
 
 	private static int stillDrawn;

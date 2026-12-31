@@ -49,6 +49,7 @@ final class BedBrain {
 		if (mine.bed && b.me.position().distanceTo(bed) < 45) {
 			ServerPlayer thief = war.game.fighters().stream().map(war.game::player).filter(p -> b.fair(p) && p.position().distanceTo(bed) < 11).min(Comparator.comparingDouble(b::far)).orElse(null);
 			if (thief != null) {
+				b.rush();
 				b.fight(thief);
 				return;
 			}

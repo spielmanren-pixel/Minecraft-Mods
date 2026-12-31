@@ -1068,6 +1068,8 @@ public class Game {
 
 	/** Builds the map as soon as anyone chose it, where the next game will be. When they press Start it's there. */
 	private void buildEarly() {
+		// That was for a round that never came.
+		if (early != null && lobby.middle != null && phase != Phase.GATHER && !waitsThere()) early = null;
 		if (early != null) early.builder.quietly();
 		if (server.getTickCount() % 5 != 0 || lobby.middle == null || lobby.starting() || phase != Phase.LOBBY && phase != Phase.ENDED) return;
 		Settings next = nextRoundIn > 0 ? Settings.fromJson(chosenJson) : menus.startSettings();
@@ -1083,6 +1085,11 @@ public class Game {
 		early = new Early(now, new MapBuilder(arenaLevel(), lobby.spare(), now.key, now.beds, plans));
 	}
 
+	/** Whether that one stands on the clean place, where nobody clears it away. */
+	private boolean waitsThere() {
+		return early != null && lobby.onSpare(early.builder.center);
+	}
+
 	/** Somebody chose something else, so that one is cleared away again. */
 	private void dropEarly() {
 		if (early == null) return;
@@ -1090,9 +1097,9 @@ public class Game {
 		journal.startTidying(arenaLevel(), at -> !lobby.onSpare(at));
 	}
 
-	/** Whether the next map stands there already, for the tests. */
-	boolean builtEarly() {
-		return early != null && early.builder.progress() >= 1;
+	/** The next map if it stands there already, for the tests. */
+	MapBuilder builtEarly() {
+		return early != null && early.builder.progress() >= 1 ? early.builder : null;
 	}
 
 	/** Which map a surprise is going to be. */
@@ -1639,6 +1646,7 @@ public class Game {
 	}
 
 	private void tickGathering() {
+		buildMeanwhile();
 		if (clock == 5 && settings.pickTeams && settings.teams > 0 && !(matchRunning && match.byTeam() && !match.teams.isEmpty())) eachContestant((c, p) -> offerTeams(p));
 		eachContestant((c, p) -> {
 			if (voteOnly) return;
@@ -1868,7 +1876,7 @@ public class Game {
 			reset(() -> begin(id, Settings.fromJson(chosenJson), items));
 			return;
 		}
-		Need need = new Need(new Blueprints.Key(settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, own), play instanceof BedWars war ? war.plan : null);
+		Need need = needNow();
 		Early ready = early;
 		early = null;
 		if (ready != null && !ready.need.same(need)) {
@@ -1877,14 +1885,34 @@ public class Game {
 			builder = null;
 			flown = false;
 			setPhase(Phase.BUILDING);
-			lobby.onto(false, () -> {
+			Runnable then = () -> {
 				if (phase != Phase.BUILDING) return;
-				center = lobby.stage();
+				if (lobby != null) center = lobby.stage();
 				construct(new MapBuilder(arenaLevel(), center, need.key, need.beds, plans));
-			});
+			};
+			if (lobby != null) lobby.onto(false, then);
+			else {
+				journal.startTidying(arenaLevel(), at -> false);
+				cleaned = then;
+			}
 			return;
 		}
 		construct(ready != null ? ready.builder : new MapBuilder(arenaLevel(), center, need.key, need.beds, plans));
+	}
+
+	/** What to do once the place for the map is empty, when there's no lobby that looks after that. */
+	private Runnable cleaned;
+
+	/** What this round is built on, now that everyone who plays is known. */
+	private Need needNow() {
+		return new Need(new Blueprints.Key(settings.map, mapRadius(), Math.max(1, contestants.size()), settings.floors, own), play instanceof BedWars war ? war.plan : null);
+	}
+
+	/** While everyone chooses a loadout, the map goes up already. */
+	private void buildMeanwhile() {
+		if (early != null) early.builder.quietly();
+		else if (!voteOnly && !settings.gathering() && ballot().isEmpty() && !keeping && settings.map != ArenaMap.MY_WORLD && clock > 5 && !journal.tidying())
+			early = new Early(needNow(), new MapBuilder(arenaLevel(), center, needNow().key, needNow().beds, plans));
 	}
 
 	private void construct(MapBuilder by) {
@@ -1909,9 +1937,14 @@ public class Game {
 
 	private void tickBuilding() {
 		if (lobby != null && lobby.middle != null) lobby.catchFallers();
-		// There's no room for it yet.
-		if (builder == null) return;
-		if (lobby == null && workshop == null && flyover == null && builder.progress() > 0) fly(Vec3.atBottomCenterOf(builder.center), builder.sketch());
+		if (builder == null) {
+			// There's no room for it yet.
+			if (cleaned == null || journal.tidying()) return;
+			Runnable then = cleaned;
+			cleaned = null;
+			then.run();
+			return;
+		}
 		if (!builder.tick()) {
 			if (clock % 5 == 0) {
 				bar.setName(Mark.bar("Building " + settings.mapLabel(), Math.round(builder.progress() * 100) + "%"));
@@ -2153,7 +2186,7 @@ public class Game {
 		cleared = true;
 		standing = null;
 		journal.unmark();
-		journal.startTidying(arenaLevel(), at -> lobby.isIsland(at) || early != null && lobby.onSpare(at));
+		journal.startTidying(arenaLevel(), at -> lobby.isIsland(at) || waitsThere() && lobby.onSpare(at));
 	}
 
 	/** One player, brought to the lobby with full health and nothing but the menu in their hands. */
@@ -2360,8 +2393,8 @@ public class Game {
 		// Nobody sees the map before their game has it, so the countdown waits for that, instead of
 		// leaving people standing among blocks they can't see yet.
 		if (loadedAt < 0) {
-			// They come from the lobby, so their game gets the first pieces of the map before the camera goes up.
-			if (lobby != null && flyover == null && !flown && !Flyover.off && settings.flyover && settings.map != ArenaMap.MY_WORLD) {
+			// Their game gets the first pieces of the map before the camera goes up.
+			if (flyover == null && !flown && !Flyover.off && settings.flyover && settings.map != ArenaMap.MY_WORLD) {
 				if (clock < 40 && !contestants.values().stream().allMatch(c -> player(c) == null || hasChunksAround(player(c), center, 2))) return;
 				fly(Vec3.atBottomCenterOf(center), scenery);
 			}
@@ -5456,6 +5489,7 @@ public class Game {
 		saveWorkshop();
 		lobby = null;
 		early = null;
+		cleaned = null;
 		standing = null;
 		keeping = false;
 		if (phase.running()) endRound();
@@ -5528,6 +5562,7 @@ public class Game {
 		saveWorkshop();
 		lobby = null;
 		early = null;
+		cleaned = null;
 		standing = null;
 		keeping = false;
 		if (phase.running()) endRound();
