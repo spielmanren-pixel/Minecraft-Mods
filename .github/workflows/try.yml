@@ -13,7 +13,16 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "lobbygames"
+          - "monkey1"
+          - "monkey1 "
+          - "monkey3"
+          - "monkey5"
+          - "monkey7"
+          - "monkey9"
+          - "monkey11"
+          - "monkey13"
+          - "monkey4"
+          - "monkey6"
     defaults:
       run:
         working-directory: matchpoint

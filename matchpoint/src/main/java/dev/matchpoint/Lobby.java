@@ -33,7 +33,7 @@ final class Lobby {
 	/** The size of the island, and how far the things around it reach. */
 	static final int RADIUS = 34, AROUND = 40;
 	/** How far the island and the two places for maps are from each other, and how much room each of those takes. */
-	static final int AWAY = 256, ROOM = 110;
+	static final int AWAY = 256, ROOM = 127;
 	/** How many pieces of the world around the middle of each are kept ready. */
 	private static final int READY = 7;
 	/** This far below the island nobody finds their way back alone. */

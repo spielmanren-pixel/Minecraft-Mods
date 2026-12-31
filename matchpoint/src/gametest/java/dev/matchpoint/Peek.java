@@ -165,6 +165,13 @@ public final class Peek {
 		return Matchpoint.game().lobby.mend.within(Matchpoint.game().lobby::isIsland);
 	}
 
+	/** Everything about where the game is right now, for when a test waits for something that never comes. */
+	public static String where() {
+		Game g = Matchpoint.game();
+		return g.phase() + ", lobby " + (g.lobby == null ? "none" : g.lobby.middle == null ? "on its way" : g.lobby.starting() ? "starting something" : "there") + ", between rounds " + g.isBetweenRounds() + ", paused " + g.isPaused() + ", replay " + g.replays.playing()
+			+ ", remembers " + Matchpoint.JOURNAL.isActive() + ", putting back " + Matchpoint.JOURNAL.isRestoring() + " " + Matchpoint.JOURNAL.changedBlocks() + ", clearing " + Matchpoint.JOURNAL.tidying() + ", " + g.settings.goal + " on " + g.settings.map + ", tick " + g.clock;
+	}
+
 	/** How many blocks a map has at its very edge, further out than this from its middle. */
 	public static int edge(net.minecraft.core.BlockPos middle, int from) {
 		int n = 0;

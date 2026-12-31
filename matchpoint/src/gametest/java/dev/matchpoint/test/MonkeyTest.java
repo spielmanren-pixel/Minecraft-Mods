@@ -88,7 +88,12 @@ public class MonkeyTest implements FabricClientGameTest {
 			if (Peek.replaying()) s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "replay stop");
 			Matchpoint.game().onAction(host(s), "reset", "");
 		});
-		waitFor(server, Phase.IDLE, 1600);
+		String then = server.computeOnServer(s -> Peek.where());
+		try {
+			waitFor(server, Phase.IDLE, 1600);
+		} catch (AssertionError e) {
+			throw new AssertionError("The world never came back after " + LAST + ". Right after asking for it: " + then + ". Now: " + server.computeOnServer(s -> Peek.where()), e);
+		}
 		context.waitTicks(5);
 	}
 
