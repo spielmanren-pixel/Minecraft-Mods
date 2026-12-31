@@ -20,6 +20,20 @@ public final class ProbeServer {
 		Matchpoint.LOGGER.info("PROBE {}", text);
 	}
 
+	private static net.minecraft.server.MinecraftServer server;
+
+	/** One of the owner's powers for testing. */
+	public static void act(String what) {
+		server.execute(() -> Matchpoint.game().testing.act(server.getPlayerList().getPlayers().getFirst(), what, ""));
+	}
+
+	public static void die() {
+		server.execute(() -> {
+			var p = server.getPlayerList().getPlayers().getFirst();
+			p.hurtServer(p.level(), p.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+		});
+	}
+
 	public static boolean early() {
 		return Matchpoint.game() != null && Matchpoint.game().builtEarly() != null;
 	}
@@ -27,6 +41,7 @@ public final class ProbeServer {
 	public static void start() {
 		if (System.getenv("PROBE") == null) return;
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			ProbeServer.server = server;
 			long now = System.nanoTime();
 			if (before != 0) worst = Math.max(worst, now - before);
 			before = now;

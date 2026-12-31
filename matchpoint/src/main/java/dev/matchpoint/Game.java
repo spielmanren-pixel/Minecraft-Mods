@@ -2840,11 +2840,7 @@ public class Game {
 		}
 		if (!fighting(c, player(c))) return;
 		player(c).addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
-		ServerPlayer jug = player(c);
-		eachFighter((o, p) -> {
-			if (o == c) steady(p, Component.literal("You're the juggernaut: " + held.getOrDefault(side(c), 0) + " of " + settings.target() + "s").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-			else if (p.level() == jug.level()) steady(p, Component.literal("Juggernaut " + c.name + " is " + Math.round(p.distanceTo(jug)) + " blocks " + direction(p.position(), jug.position())).withStyle(ChatFormatting.RED));
-		});
+		steady(player(c), Component.literal("You're the juggernaut: " + held.getOrDefault(side(c), 0) + " of " + settings.target() + "s").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
 		if (clock < settings.graceSeconds * 20) return;
 		score(c, 1);
 	}

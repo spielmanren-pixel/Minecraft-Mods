@@ -41,6 +41,12 @@ public final class Probe {
 				case "wait" -> step("wait", () -> {
 				}, () -> ticks > Integer.parseInt(w[1]) * 20, 100);
 				case "game" -> step(what, () -> game(ArenaMap.valueOf(w[1]), w.length > 2 ? w[2] : "LAST_STANDING", w.length > 3 ? w[3] : "MEDIUM"), () -> phase() == Phase.FIGHT && quiet > 60, 70);
+				// Wins the round, and waits until everyone's back in the lobby and it's quiet there.
+				case "win" -> step("win", () -> ProbeServer.act("winnow"), () -> phase() == Phase.LOBBY && ticks > 200 && quiet > 60, 60);
+				case "die" -> step("die", ProbeServer::die, () -> ticks > (w.length > 1 ? Integer.parseInt(w[1]) : 5), 30);
+				case "home" -> step("home", () -> {
+				}, () -> phase() == Phase.LOBBY && quiet > 60, 60);
+				case "again" -> step("again", () -> MatchpointClient.send("start", MatchpointClient.complete(last)), () -> phase() == Phase.FIGHT && quiet > 60, 70);
 				case "choose" -> step(what, () -> choose(ArenaMap.valueOf(w[1])), () -> ProbeServer.early(), 40);
 				case "tp" -> step(what, () -> command("tp @s " + w[1] + " " + w[2] + " " + w[3]), () -> ticks > 800, 60);
 				case "fly" -> step(what, () -> command("gamemode spectator"), () -> ticks > 20, 60);
@@ -76,8 +82,11 @@ public final class Probe {
 		Settings s = settings(map, goal, size);
 		MatchpointClient.use(s);
 		MatchpointClient.saveSettings();
+		last = s;
 		MatchpointClient.send("start", MatchpointClient.complete(s));
 	}
+
+	private static Settings last;
 
 	private static Settings settings(ArenaMap map, String goal, String size) {
 		Settings s = new Settings();
@@ -86,7 +95,7 @@ public final class Probe {
 		s.map = map;
 		s.mapSize = Settings.MapSize.valueOf(size);
 		s.bots = 3;
-		s.lives = 5;
+		s.lives = 1;
 		s.countdown = 5;
 		s.fightMinutes = 10;
 		return s;

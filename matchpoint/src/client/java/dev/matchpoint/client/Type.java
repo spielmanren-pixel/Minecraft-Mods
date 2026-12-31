@@ -158,12 +158,17 @@ enum Type {
 	/** The same, with its middle at x. */
 	void mid(GuiGraphicsExtractor g, String text, float x, float middle, float room, int color) {
 		String shown = cut(text, room);
-		at(g, shown, x - width(shown) / 2, middle + caps() / 2, color);
+		at(g, shown, x - ink(width(shown)) / 2, middle + caps() / 2, color);
+	}
+
+	/** Every letter brings an empty dot after it. Nobody sees the last one, so it doesn't count for the middle. */
+	private float ink(float wide) {
+		return Math.max(0, wide - dot());
 	}
 
 	void mid(GuiGraphicsExtractor g, Component text, float x, float middle, float room, int color) {
 		Component shown = cut(text, room);
-		at(g, shown, x - width(shown) / 2, middle + caps() / 2, color);
+		at(g, shown, x - ink(width(shown)) / 2, middle + caps() / 2, color);
 	}
 
 	/** One of the signs in {@link Glyph}, or an item, with its middle there. */
