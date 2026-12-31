@@ -46,6 +46,7 @@ public class LobbyTest implements FabricClientGameTest {
 				climbs(context, server);
 				climbsHigh(context, server);
 				kicks(context, server);
+				drops(context, server);
 				fights(context, server);
 				practices(context, server);
 				fields(context, server);
@@ -160,6 +161,40 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "After a goal it's back in the middle"));
 		put(context, server, () -> Peek.pitch().add(-1, 0, -9), 4);
 		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty(), "Walking off is all it takes to stop"));
+	}
+
+	/** Down the shaft: through every hole, and then onto a floor. */
+	private static void drops(ClientGameTestContext context, TestServerContext server) {
+		put(context, server, () -> Peek.well().add(2.4, 0, -3.9), 5);
+		context.runOnClient(c -> {
+			c.player.setYRot(35);
+			c.player.setXRot(60);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("lobby-dropper");
+		server.runOnServer(s -> {
+			check(Peek.doing(host(s)).equals("Dropper"), "At the edge of the shaft: " + Peek.doing(host(s)));
+			check(host(s).getGravity() < 0.03, "They fall slowly there: " + host(s).getGravity());
+		});
+		List<Vec3> holes = server.computeOnServer(s -> Peek.wellHoles());
+		check(holes.size() == 4, "There's a hole in every floor: " + holes);
+		put(context, server, () -> Peek.well().add(0, 0.5, 0), 0);
+		// From one hole to the next, the way someone would who's good at it.
+		for (Vec3 hole : holes) {
+			server.runOnServer(s -> host(s).teleportTo(hole.x, hole.y + 2.2, hole.z));
+			context.waitTicks(8);
+			server.runOnServer(s -> check(Peek.doing(host(s)).equals("Dropper"), "Nobody brings them back on their way down"));
+		}
+		until(server, s -> Peek.best("dropper", host(s)) == 1, 100);
+		context.waitTicks(3);
+		server.runOnServer(s -> check(host(s).getY() > Peek.well().y - 1 && Peek.doing(host(s)).equals("Dropper"), "The water counts, and they're at the top again: " + host(s).position()));
+		check(!server.computeOnServer(s -> Peek.wellHoles()).equals(holes), "And the holes are somewhere else");
+		// The floor that's furthest from the hole.
+		Vec3 hole = server.computeOnServer(s -> Peek.wellHoles()).getFirst();
+		server.runOnServer(s -> host(s).teleportTo(Peek.well().x + (hole.x > Peek.well().x ? -2.4 : 2.4), hole.y + 2, Peek.well().z));
+		until(server, s -> host(s).getY() > Peek.well().y - 1, 60);
+		put(context, server, () -> Peek.well().add(8, 0, -6), 4);
+		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty() && host(s).getGravity() > 0.07, "Away from it, everything is as heavy as ever: " + host(s).getGravity()));
 	}
 
 	private static void fights(ClientGameTestContext context, TestServerContext server) {

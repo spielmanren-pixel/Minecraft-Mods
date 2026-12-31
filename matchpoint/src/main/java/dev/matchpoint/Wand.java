@@ -224,7 +224,7 @@ final class Wand {
 		if (was.isEmpty()) return 0;
 		h.before.push(was);
 		if (h.before.size() > STEPS_BACK) h.before.removeLast();
-		Game.soundFor(p, net.minecraft.world.level.block.SoundType.STONE.getPlaceSound(), 0.9f);
+		Game.soundFor(p, "block.stone.place", 0.9f);
 		return was.size();
 	}
 
@@ -299,7 +299,7 @@ final class Wand {
 			level.setBlock(w.at, w.state, FLAGS);
 			if (w.more != null) WorldJournal.restoreContainer(level, w.at, w.more);
 		}
-		Game.soundFor(p, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(), 1);
+		Game.soundFor(p, "block.stone.break", 1);
 	}
 
 	// Its page

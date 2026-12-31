@@ -39,6 +39,8 @@ final class LobbyMap extends PartyMaps {
 		near = Math.min(near, fromLine(x, z, 0, SQUARE_Z, RING_X, RING_Z) - 3);
 		near = Math.min(near, Math.max(19 - x, Math.abs(z) - 17));
 		near = Math.min(near, Math.max(Math.abs(x - PITCH_X) - PITCH_HALF - 4, Math.abs(z - PITCH_Z) - PITCH_WIDE - 2));
+		near = Math.min(near, Math.hypot(x - Well.X, z - Well.Z) - Well.WIDE - 2.5);
+		near = Math.min(near, fromLine(x, z, -5, 12, Well.X, Well.Z) - 2.5);
 		near = Math.min(near, Math.hypot(x - Course.SKY.start().midX(), z - Course.SKY.start().midZ()) - 4);
 		return Sketch.smooth(near, 0, 6);
 	}
@@ -55,6 +57,7 @@ final class LobbyMap extends PartyMaps {
 		parkour(Course.TREE);
 		parkour(Course.SKY);
 		pitch();
+		well();
 		garden();
 		around();
 	}
@@ -473,6 +476,51 @@ final class LobbyMap extends PartyMaps {
 		for (int x = -far; x <= far; x++) for (int z = -wide; z <= wide; z++) s.take(cx + x, cz + z, 0.6);
 	}
 
+	/** A round shaft through the island and far below it, with floors of glass and water at the end. */
+	private void well() {
+		int cx = Well.X, cz = Well.Z;
+		s.around(cx, cz, -1, Well.WIDE + 2.6, (x, z, d) -> {
+			boolean in = d <= Well.WIDE, wall = !in && d <= Well.WIDE + 1.1;
+			for (int y = in ? -Well.END : 0; y < 7; y++) s.clear(x, y, z);
+			if (in) {
+				for (int y = -Well.WATER; y > -Well.END; y--) s.set(x, y, z, "water");
+				s.set(x, -Well.END, z, d < 1.2 ? "sea_lantern" : "dark_prismarine");
+				s.set(x, -Well.END - 1, z, "dark_prismarine");
+				return;
+			}
+			s.set(x, -1, z, wall ? "polished_deepslate" : mix(x, -1, z, "deepslate_tiles", "stone_bricks", "deepslate_tiles", "cracked_deepslate_tiles"));
+			for (int y = -2; y > -4; y--) s.add(x, y, z, "deepslate");
+			s.floor(x, z, 0);
+			if (!wall) return;
+			double a = Math.atan2(z - cz, x - cx);
+			for (int y = -2; y >= -Well.END - 1; y--) {
+				int k = Math.floorMod(-y, 9);
+				// Windows on four sides, and a band of light over every floor.
+				boolean window = y < -14 && k > 2 && k < 7 && Math.abs(Math.sin(a * 2)) < 0.36;
+				s.set(x, y, z, window ? "light_blue_stained_glass" : k == 0 ? "chiseled_deepslate" : k == 1 ? "polished_deepslate" : mix(x, y, z, "deepslate_bricks", "deepslate_tiles", "deepslate_bricks", "cracked_deepslate_bricks"));
+			}
+		});
+		for (int y = 5; y < Well.END; y += 5) for (int i = 0; i < 4; i++) {
+			double a = Math.PI / 4 + Math.PI / 2 * i;
+			s.set(cx + (int) Math.round(Math.cos(a) * (Well.WIDE + 0.6)), -y, cz + (int) Math.round(Math.sin(a) * (Well.WIDE + 0.6)), "shroomlight");
+		}
+		Well.floors(Well.holes(s.random)).forEach((at, block) -> {
+			if (block.equals("air")) s.clear(cx + at[0], at[1], cz + at[2]);
+			else s.set(cx + at[0], at[1], cz + at[2], block);
+		});
+		// Four posts around it, and a way there from the square.
+		for (int i = 0; i < 4; i++) {
+			double a = Math.PI / 4 + Math.PI / 2 * i;
+			int x = cx + (int) Math.round(Math.cos(a) * (Well.WIDE + 2.2)), z = cz + (int) Math.round(Math.sin(a) * (Well.WIDE + 2.2));
+			for (int y = -3; y < 0; y++) s.add(x, y, z, "deepslate_bricks");
+			s.set(x, 0, z, "deepslate_brick_wall");
+			s.set(x, 1, z, "deepslate_brick_wall");
+			s.set(x, 2, z, "lantern");
+			s.light(x, 1, z, 14);
+		}
+		s.take(cx, cz, Well.WIDE + 3);
+	}
+
 	/** A piece of the wall around it, too high to jump over. */
 	private void board(int x, int z) {
 		s.set(x, 0, z, Math.floorMod(x + z, 6) < 3 ? "white_concrete" : "light_gray_concrete");
@@ -519,6 +567,7 @@ final class LobbyMap extends PartyMaps {
 		walk(new double[][] {{SQUARE - 1, SQUARE_Z - 1}, {15, 2}, {20, 1}});
 		walk(new double[][] {{-4, SQUARE_Z - SQUARE + 1}, {-6, -6}, {-7, -8}});
 		walk(new double[][] {{-9, -6}, {-17, -7}, {-24, -5.5}});
+		walk(new double[][] {{-6, SQUARE_Z + SQUARE - 2}, {-8, 16}, {-9.5, 18.5}});
 		int[][] trees = {{-22, -13, 0}, {13, 20, 1}, {-9, 24, 2}, {9, 27, 0}, {-26, -3, 2}, {-17, 23, 0}, {20, 21, 2}, {17, -22, 1}};
 		for (int[] t : trees) {
 			int y = s.floor(t[0], t[1]);

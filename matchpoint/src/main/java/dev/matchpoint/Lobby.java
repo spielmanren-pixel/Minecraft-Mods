@@ -101,6 +101,7 @@ final class Lobby {
 	final Ring ring;
 	final Docks docks;
 	final Kickabout soccer;
+	final Dropper dropper;
 	private final List<Fun> fun;
 	private final Fields fields;
 	/** Words and other things on the island that aren't blocks. */
@@ -116,7 +117,8 @@ final class Lobby {
 		ring = new Ring(this);
 		docks = new Docks(this);
 		soccer = new Kickabout(this);
-		fun = List.of(climb, high, ring, docks, soccer);
+		dropper = new Dropper(this);
+		fun = List.of(climb, high, ring, docks, soccer, dropper);
 		fields = new Fields(this);
 	}
 
@@ -334,7 +336,7 @@ final class Lobby {
 		List<ServerPlayer> all = game.server.getPlayerList().getPlayers();
 		for (int i = 0; i < all.size(); i++) {
 			ServerPlayer p = all.get(i);
-			if (p.isSpectator() || p.getY() > middle.getY() - DEEP || !isIsland(p.blockPosition())) continue;
+			if (p.isSpectator() || p.getY() > middle.getY() - DEEP || !isIsland(p.blockPosition()) || game.phase() == Phase.LOBBY && dropper.falls(p)) continue;
 			stop(p);
 			put(p, spot(i), Vec3.atBottomCenterOf(middle));
 			Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1.2f);

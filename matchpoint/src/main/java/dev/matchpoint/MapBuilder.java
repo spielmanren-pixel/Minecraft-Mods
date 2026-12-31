@@ -58,6 +58,7 @@ final class MapBuilder {
 	/** How far below the middle someone has left the map. Towers have floors under each other, so there it's further. */
 	static int depth(ArenaMap map, int floors) {
 		if (map == ArenaMap.BED_ISLANDS || map == ArenaMap.SKY_RING) return 24;
+		if (map == ArenaMap.LOBBY) return Well.END + 5;
 		return map == ArenaMap.SNOW_TOWER ? (floors - 1) * Floors.GAP + 10 : DEATH_DEPTH;
 	}
 

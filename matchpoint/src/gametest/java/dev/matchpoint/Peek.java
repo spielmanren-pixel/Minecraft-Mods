@@ -1392,6 +1392,28 @@ public final class Peek {
 		Matchpoint.game().wand.undo(p);
 	}
 
+	public static net.minecraft.world.phys.Vec3 well() {
+		return Matchpoint.game().lobby.at(Well.X, 0, Well.Z);
+	}
+
+	/** The middle of the hole in every floor of the shaft, on top of that floor. */
+	public static List<net.minecraft.world.phys.Vec3> wellHoles() {
+		Game game = Matchpoint.game();
+		List<net.minecraft.world.phys.Vec3> holes = new ArrayList<>();
+		for (int floor : Well.FLOORS) {
+			double x = 0, z = 0;
+			int n = 0;
+			for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+				if (Math.hypot(dx, dz) > Well.WIDE || !game.arenaLevel().getBlockState(game.lobby.middle.offset(Well.X + dx, -floor, Well.Z + dz)).isAir()) continue;
+				x += dx;
+				z += dz;
+				n++;
+			}
+			if (n > 0) holes.add(well().add(x / n, 1 - floor, z / n));
+		}
+		return holes;
+	}
+
 	/** Where the ring is on a map, and then the team and place of every flag. */
 	public static String ownMarks(String name) {
 		OwnMaps.Own map = Matchpoint.game().ownMaps.find(name);

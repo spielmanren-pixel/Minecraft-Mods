@@ -44,6 +44,7 @@ jobs:
           - "newmenus"
           - "ownmaps ownbeds"
           - "extras modes"
+          - "freshtwists tools"
     defaults:
       run:
         working-directory: matchpoint

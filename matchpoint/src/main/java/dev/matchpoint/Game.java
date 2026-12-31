@@ -5834,6 +5834,7 @@ public class Game {
 		Perks.clear(player);
 		Heroes.clear(player);
 		Goals.clearModifiers(player);
+		Dropper.clear(player);
 		if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
 	}
 
@@ -5868,6 +5869,11 @@ public class Game {
 	}
 
 	/** A sound only this player hears. */
+	/** The same for one of the many that have no name in the code. */
+	static void soundFor(ServerPlayer p, String sound, float pitch) {
+		BuiltInRegistries.SOUND_EVENT.get(Identifier.withDefaultNamespace(sound)).ifPresent(s -> soundFor(p, s.value(), pitch));
+	}
+
 	static void soundFor(ServerPlayer p, SoundEvent sound, float pitch) {
 		if (QUIET.contains(p.getUUID())) return;
 		p.connection.send(new ClientboundSoundPacket(Holder.direct(sound), SoundSource.MASTER, p.getX(), p.getY(), p.getZ(), 0.8f, pitch, p.getRandom().nextLong()));
