@@ -318,10 +318,14 @@ public class WorldJournal {
 
 	private Work tidying;
 	private java.util.function.Predicate<BlockPos> keeping;
+	/** How often it looks again for what flowed or fell meanwhile. The world never stands still, so there has to be an end to it. */
+	private static final int LOOKS = 5;
+	private int looks;
 
 	/** Puts back every changed block, except where this says to keep them. A little each tick, and nothing else stops for it. */
 	public void startTidying(ServerLevel level, java.util.function.Predicate<BlockPos> keep) {
 		keeping = keep;
+		looks = 0;
 		tidying = changed(level);
 	}
 
@@ -357,7 +361,7 @@ public class WorldJournal {
 			if (old != null) restoreBlock(tidying.level, dim, BlockPos.of(key), old);
 		}
 		// Something may have flowed or fallen meanwhile.
-		tidying = changed(tidying.level);
+		tidying = ++looks < LOOKS ? changed(tidying.level) : null;
 	}
 
 	/** How far putting things back has come, from 0 to 1. */

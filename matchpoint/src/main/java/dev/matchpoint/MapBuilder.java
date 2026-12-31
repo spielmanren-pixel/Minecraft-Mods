@@ -36,6 +36,8 @@ final class MapBuilder {
 
 	private final ServerLevel level;
 	final ArenaMap map;
+	/** Nothing of it is further down than this, and the land below begins even further down. */
+	final int lowest;
 	final RandomSource random = RandomSource.create();
 	final int radius;
 	final int players;
@@ -83,7 +85,9 @@ final class MapBuilder {
 		this.radius = radius;
 		this.players = players;
 		this.startRadius = startRadius(map, radius);
-		this.center = near.atY(chooseHeight(level, near, radius + (map.special() ? ARENA_SCENERY : SCENERY), Math.max(key.own() != null ? key.own().depth() : depth(map, floors), 22), key.own() != null ? key.own().high + 2 : Sketch.CEILING + 6));
+		int deep = Math.max(key.own() != null ? key.own().depth() : depth(map, floors), 22);
+		this.center = near.atY(chooseHeight(level, near, radius + (map.special() ? ARENA_SCENERY : SCENERY), deep, key.own() != null ? key.own().high + 2 : Sketch.CEILING + 6));
+		this.lowest = center.getY() - deep - 6;
 		if (beds != null) {
 			long seed = random.nextLong();
 			ownStarts = new ArrayList<>();

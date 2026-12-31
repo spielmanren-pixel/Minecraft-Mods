@@ -1083,6 +1083,7 @@ public class Game {
 		if (early != null && (there || !early.need.same(now))) dropEarly();
 		if (early != null || there || now == null || journal.tidying() || phase == Phase.LOBBY && !cleared && standing == null || !lobby.ready(lobby.spare())) return;
 		early = new Early(now, new MapBuilder(arenaLevel(), lobby.spare(), now.key, now.beds, plans));
+		lobby.stands(early.builder.center, early.builder.lowest);
 	}
 
 	/** Whether that one stands on the clean place, where nobody clears it away. */
@@ -1094,7 +1095,7 @@ public class Game {
 	private void dropEarly() {
 		if (early == null) return;
 		early = null;
-		journal.startTidying(arenaLevel(), at -> !lobby.onSpare(at));
+		lobby.tidy(at -> !lobby.onSpare(at));
 	}
 
 	/** The next map if it stands there already, for the tests. */
@@ -1911,13 +1912,16 @@ public class Game {
 	/** While everyone chooses a loadout, the map goes up already. */
 	private void buildMeanwhile() {
 		if (early != null) early.builder.quietly();
-		else if (!voteOnly && !settings.gathering() && ballot().isEmpty() && !keeping && settings.map != ArenaMap.MY_WORLD && clock > 5 && !journal.tidying())
+		else if (!voteOnly && !settings.gathering() && ballot().isEmpty() && !keeping && settings.map != ArenaMap.MY_WORLD && clock > 5 && !journal.tidying()) {
 			early = new Early(needNow(), new MapBuilder(arenaLevel(), center, needNow().key, needNow().beds, plans));
+			if (lobby != null) lobby.stands(early.builder.center, early.builder.lowest);
+		}
 	}
 
 	private void construct(MapBuilder by) {
 		bar.setName(Mark.bar("Building the map", ""));
 		builder = by;
+		if (lobby != null) lobby.stands(by.center, by.lowest);
 		flown = false;
 		air.begin(arenaLevel(), builder.center, mapRadius(), look(), play instanceof BedWars war ? war.biome() : null);
 		still(true);
@@ -2186,7 +2190,7 @@ public class Game {
 		cleared = true;
 		standing = null;
 		journal.unmark();
-		journal.startTidying(arenaLevel(), at -> lobby.isIsland(at) || waitsThere() && lobby.onSpare(at));
+		lobby.tidy(at -> waitsThere() && lobby.onSpare(at));
 	}
 
 	/** One player, brought to the lobby with full health and nothing but the menu in their hands. */

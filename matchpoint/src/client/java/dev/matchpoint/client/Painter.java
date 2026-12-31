@@ -39,9 +39,13 @@ public final class Painter {
 		return SIGHT;
 	}
 
-	/** Pieces of a map don't fade in one by one. */
-	public static boolean atOnce() {
-		return MatchpointClient.state.phase != dev.matchpoint.Phase.IDLE;
+	/** Pieces of a map don't fade in one by one. The land far below and all around it does. */
+	public static boolean atOnce(BlockPos piece) {
+		return MatchpointClient.state.phase != dev.matchpoint.Phase.IDLE && Minecraft.getInstance().getCameraEntity() != null && near(piece, Minecraft.getInstance().getCameraEntity().getEyePosition(), CLOSE);
+	}
+
+	private static boolean near(BlockPos piece, Vec3 eye, int close) {
+		return Math.abs(piece.getX() + 8 - eye.x) < close && Math.abs(piece.getZ() + 8 - eye.z) < close && Math.abs(piece.getY() + 8 - eye.y) < close;
 	}
 
 	/** Whether everything around the camera is there, came with its light and is drawn. */
@@ -59,7 +63,7 @@ public final class Painter {
 		boolean something = false;
 		for (RenderSection piece : world.visibleSections()) {
 			BlockPos at = piece.getRenderOrigin();
-			if (Math.abs(at.getX() + 8 - eye.x) > close || Math.abs(at.getZ() + 8 - eye.z) > close) continue;
+			if (!near(at, eye, close)) continue;
 			if (piece.getSectionMesh() == CompiledSectionMesh.UNCOMPILED) return false;
 			something |= piece.getSectionMesh().hasRenderableLayers();
 		}

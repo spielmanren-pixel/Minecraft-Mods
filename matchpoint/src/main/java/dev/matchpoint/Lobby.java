@@ -206,7 +206,34 @@ final class Lobby {
 		place = 1 - place;
 		outside = false;
 		BlockPos to = stage();
-		game.journal().startTidying(game.server.getLevel(where), at -> isIsland(at) || near(at, to, ROOM));
+		tidy(at -> near(at, to, ROOM));
+	}
+
+	/** How far down the maps on the two places ever went. */
+	private final int[] lowest = {Integer.MAX_VALUE, Integer.MAX_VALUE};
+	/** Whether a game was played in the world itself since everything was cleared away the last time, and whether that's being cleared away. */
+	private boolean wild, clearsAll;
+
+	/** A map is going up here, and that's the lowest it goes. */
+	void stands(BlockPos center, int low) {
+		for (int i = 0; i < 2; i++) if (near(center, anchor.offset(0, 0, i * AWAY), 8)) lowest[i] = Math.min(lowest[i], low);
+	}
+
+	/**
+	 * Clears away what the games left behind, except where this says to keep it. The land far below a map isn't a part of
+	 * that: water flows there, sand falls and leaves wither all by themselves, and putting that back would never end.
+	 */
+	void tidy(java.util.function.Predicate<BlockPos> keep) {
+		clearsAll = wild || clearsAll && game.journal().tidying();
+		wild = false;
+		boolean all = clearsAll;
+		int[] low = lowest.clone();
+		game.journal().startTidying(game.server.getLevel(where), at -> isIsland(at) || keep.test(at) || !all && isLand(at, low));
+	}
+
+	private boolean isLand(BlockPos at, int[] low) {
+		for (int i = 0; i < 2; i++) if (near(at, anchor.offset(0, 0, i * AWAY), ROOM)) return at.getY() < low[i];
+		return at.getY() < Math.min(low[0], low[1]);
 	}
 
 	boolean onSpare(BlockPos at) {
@@ -237,9 +264,10 @@ final class Lobby {
 			turned = true;
 			place = outside ? 0 : 1 - place;
 			BlockPos to = stage();
-			game.journal().startTidying(level, at -> isIsland(at) || !outside && near(at, to, ROOM));
+			tidy(at -> !outside && near(at, to, ROOM));
 		}
 		if (outside && game.journal().tidying()) return;
+		if (outside) wild = true;
 		Runnable go = next;
 		next = null;
 		go.run();

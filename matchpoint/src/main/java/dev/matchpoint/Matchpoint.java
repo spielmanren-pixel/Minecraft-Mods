@@ -58,6 +58,7 @@ public class Matchpoint implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ProbeServer.start();
 		PayloadTypeRegistry.serverboundPlay().registerLarge(Net.Action.TYPE, Net.Action.CODEC, Net.MAX_BYTES);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Net.StateMessage.TYPE, Net.StateMessage.CODEC, Net.MAX_BYTES);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Net.StatsMessage.TYPE, Net.StatsMessage.CODEC, Net.MAX_BYTES);

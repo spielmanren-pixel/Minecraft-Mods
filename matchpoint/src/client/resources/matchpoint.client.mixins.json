@@ -10,6 +10,10 @@
 		"HudAccess",
 		"LightMixin",
 		"MadeMixin",
+		"ProbeNetMixin",
+		"ProbeSectionMixin",
+		"ProbeSectionAccess",
+		"ProbeLevelAccess",
 		"SightMixin",
 		"SkinMixin",
 		"TabAccess"

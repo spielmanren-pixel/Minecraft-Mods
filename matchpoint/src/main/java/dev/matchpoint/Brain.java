@@ -545,7 +545,7 @@ final class Brain {
 	private void guard(LivingEntity who, double far) {
 		boolean aimed = who.isUsingItem() && (who.getUseItem().is(Items.BOW) || who.getUseItem().is(Items.CROSSBOW) || who.getUseItem().is(Items.TRIDENT)) && who.getTicksUsingItem() > 4;
 		boolean rests = !game.combat.on() && me.getAttackStrengthScale(0) < 0.7f && far < 4.5;
-		boolean wants = aimed || rests || far > reach() && far < 7 && (holds || game.combat.on() && who.swinging && far < 4.2);
+		boolean wants = aimed || rests || far > reach() && far < 7 && (holds || game.combat.on() && who instanceof ServerPlayer p && p.getAttackStrengthScale(0) < 1 && far < 4.2);
 		if (guarding()) {
 			if (now > blockUntil || !wants) lower();
 			return;
