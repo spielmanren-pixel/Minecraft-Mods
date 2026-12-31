@@ -53,13 +53,6 @@ final class Recording {
 	record Actor(UUID id, String name, Tag profile) {
 	}
 
-	/** Someone took someone else out. The points say how much of a show it was. */
-	record Mark(int tick, UUID by, String name, UUID star) {
-	}
-
-	record Moment(int tick, UUID by, UUID victim, int points, String how) {
-	}
-
 	/** What one player did in one round, from the moment they were first there. */
 	static final class Track {
 		int first;
@@ -129,21 +122,7 @@ final class Recording {
 		/** When someone was knocked out, so the replay can jump straight to it. */
 		final IntArrayList knockOuts = new IntArrayList();
 		/** Who took out whom, and how well, for the play of the game. */
-		final List<Moment> moments = new ArrayList<>();
 		/** What people wanted to see again. */
-		final List<Mark> marks = new ArrayList<>();
-
-		/** The last knock-out before tick t, or -1. */
-		int knockOutBefore(int t) {
-			for (int i = knockOuts.size() - 1; i >= 0; i--) if (knockOuts.getInt(i) < t) return knockOuts.getInt(i);
-			return -1;
-		}
-
-		/** The next knock-out after tick t, or -1. */
-		int knockOutAfter(int t) {
-			for (int i = 0; i < knockOuts.size(); i++) if (knockOuts.getInt(i) > t) return knockOuts.getInt(i);
-			return -1;
-		}
 
 		int knockOutsBetween(int from, int to) {
 			int n = 0;
@@ -216,52 +195,6 @@ final class Recording {
 		return low;
 	}
 
-	Recording named(String name) {
-		Recording r = part(-1);
-		r.name = name;
-		return r;
-	}
-
-	/** One round on its own, starting with the blocks as they were when it began. With -1, everything. */
-	Recording part(int index) {
-		Recording r = new Recording();
-		r.when = when;
-		r.dimension = dimension;
-		r.air = air;
-		r.airAt = airAt;
-		r.airSize = airSize;
-		r.grain = grain;
-		r.actors.putAll(actors);
-		r.extras.putAll(extras);
-		r.baseline.putAll(baseline);
-		int from = 0, to = changeTicks.size();
-		int hear = 0, heardTo = heardTicks.size();
-		if (index >= 0) {
-			Round round = rounds.get(index);
-			from = changesAt(round.start - 1);
-			to = changesAt(round.end);
-			for (int i = 0; i < from; i++) r.baseline.put(changePositions.getLong(i), changeStates.get(i));
-			hear = heardAt(round.start);
-			heardTo = heardAt(round.end + 1);
-			r.rounds.add(round);
-			r.length = round.end + 1;
-		} else {
-			r.rounds.addAll(rounds);
-			r.length = length;
-		}
-		for (int i = from; i < to; i++) {
-			r.changeTicks.add(changeTicks.getInt(i));
-			r.changePositions.add(changePositions.getLong(i));
-			r.changeStates.add(changeStates.get(i));
-			r.changeBefore.add(changeBefore.get(i));
-		}
-		for (int i = hear; i < heardTo; i++) {
-			r.heardTicks.add(heardTicks.getInt(i));
-			r.heard.add(heard.get(i));
-		}
-		return r;
-	}
-
 	// On disk
 
 	CompoundTag write(RegistryAccess registries) {
@@ -327,27 +260,6 @@ final class Recording {
 			t.putInt("fight", round.fight);
 			t.putInt("end", round.end);
 			t.put("knockOuts", new IntArrayTag(round.knockOuts.toIntArray()));
-			ListTag moments = new ListTag();
-			for (Moment m : round.moments) {
-				CompoundTag mt = new CompoundTag();
-				mt.putInt("t", m.tick());
-				mt.put("by", uuid(m.by()));
-				mt.put("victim", uuid(m.victim()));
-				mt.putInt("points", m.points());
-				mt.putString("how", m.how());
-				moments.add(mt);
-			}
-			t.put("moments", moments);
-			ListTag marks = new ListTag();
-			for (Mark m : round.marks) {
-				CompoundTag mt = new CompoundTag();
-				mt.putInt("t", m.tick());
-				mt.put("by", uuid(m.by()));
-				mt.putString("name", m.name());
-				mt.put("star", uuid(m.star()));
-				marks.add(mt);
-			}
-			t.put("marks", marks);
 			ListTag things = new ListTag();
 			for (Thing thing : round.things) {
 				CompoundTag tt = new CompoundTag();
@@ -497,8 +409,6 @@ final class Recording {
 			round.end = rt.getIntOr("end", 0);
 			for (int ko : rt.getIntArray("knockOuts").orElse(new int[0])) round.knockOuts.add(ko);
 			if (round.end <= round.start) continue;
-			for (Tag m : rt.getListOrEmpty("marks")) if (m instanceof CompoundTag c) round.marks.add(new Mark(c.getIntOr("t", 0), uuid(c, "by"), c.getStringOr("name", "Someone"), uuid(c, "star")));
-			for (Tag m : rt.getListOrEmpty("moments")) if (m instanceof CompoundTag c) round.moments.add(new Moment(c.getIntOr("t", 0), uuid(c, "by"), uuid(c, "victim"), c.getIntOr("points", 0), c.getStringOr("how", "")));
 			for (Tag tt : rt.getListOrEmpty("things")) {
 				if (!(tt instanceof CompoundTag c)) continue;
 				Thing thing = new Thing();

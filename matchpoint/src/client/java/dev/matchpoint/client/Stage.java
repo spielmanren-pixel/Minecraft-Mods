@@ -4,9 +4,11 @@ import com.mojang.blaze3d.platform.Window;
 import dev.matchpoint.Guard;
 import dev.matchpoint.Matchpoint;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -27,7 +29,7 @@ abstract class Stage extends Screen {
 	private boolean done;
 
 	Stage(Screen parent, Component title) {
-		super(Minecraft.getInstance(), Type.BODY.font, title);
+		super(Minecraft.getInstance(), Type.font(), title);
 		this.parent = parent;
 	}
 
@@ -105,6 +107,14 @@ abstract class Stage extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** What's drawn last lies on top, so that's what gets the click. The game would ask what was added first. */
+	@Override
+	public Optional<GuiEventListener> getChildAt(double x, double y) {
+		List<? extends GuiEventListener> all = children();
+		for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).isMouseOver(x, y)) return Optional.of(all.get(i));
+		return Optional.empty();
 	}
 
 	// Drawing
@@ -280,8 +290,8 @@ abstract class Stage extends Screen {
 		Draw.alpha = in;
 		y += (1 - in) * 3;
 		Draw.shadow(g, x, y + 2, w, h, 9, 0x90000000);
-		Draw.round(g, x, y, w, h, 5, 0xFF2B3446);
-		Draw.ring(g, x, y, w, h, 5, 0xFF45526B);
+		Draw.round(g, x, y, w, h, Look.ROUND, 0xFF323438);
+		Draw.ring(g, x, y, w, h, Look.ROUND, 0xFF4F5257);
 		for (int i = 0; i < tip.size(); i++) Type.SMALL.at(g, tip.get(i), x + 7, y + 12.5f + i * 11, Look.TEXT);
 		Draw.alpha = 1;
 	}

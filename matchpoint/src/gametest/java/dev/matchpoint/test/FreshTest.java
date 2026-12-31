@@ -20,7 +20,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -202,7 +201,7 @@ public class FreshTest implements FabricClientGameTest {
 	}
 
 	private static void typed(ClientGameTestContext context, TestServerContext server) {
-		for (String command : List.of("mp help", "mp help watch", "mp pasue", "mp round", "mp who", "mp stats", "mp stats fri", "mp how", "mp twists", "mp gg", "matchpoint join", "matchpoint putin nobody", "records", "watch", "again", "ready", "t hello", "bet x", "mp zzzzzz")) {
+		for (String command : List.of("mp help", "mp help watch", "mp pasue", "mp stats", "mp stats fri", "mp how", "mp twists", "mp gg", "matchpoint join", "matchpoint putin nobody", "watch", "again", "ready", "t hello", "bet x", "mp zzzzzz")) {
 			type(server, "Friend1", command);
 			type(server, null, command);
 		}
@@ -251,7 +250,7 @@ public class FreshTest implements FabricClientGameTest {
 		server.runOnServer(s -> friend(s, "Friend1").teleportTo(friend(s, "Friend1").getX() + 5, friend(s, "Friend1").getY() + 1, friend(s, "Friend1").getZ()));
 		owner(server, "start", "Friend1", null);
 		server.runOnServer(s -> check(friend(s, "Friend1").position().distanceTo(Peek.spot("Friend1")) < 1, "Back to the start"));
-		for (String what : List.of("twist", "reveal", "loot", "swaptwo", "show", "flip", "dice", "pick", "machine", "surprise", "fireworks")) owner(server, what, null, null);
+		for (String what : List.of("twist", "reveal", "loot", "swaptwo", "flip", "dice", "pick", "machine", "surprise")) owner(server, what, null, null);
 		owner(server, "minute", null, "more");
 		owner(server, "countdown", null, "2");
 		check(server.computeOnServer(s -> Peek.settings().fightMinutes) == 6 && server.computeOnServer(s -> Peek.twists().size()) == 1, "A minute more and a twist in the middle of the fight");
@@ -291,34 +290,21 @@ public class FreshTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.lives = 50;
 		settings.safeSeconds = 0;
-		settings.twists.addAll(List.of(Twist.DASH, Twist.DOUBLE_JUMP, Twist.SHAPESHIFT, Twist.UPPERCUT, Twist.BERSERK, Twist.GOLDEN, Twist.ENDLESS_ARROWS, Twist.SPOTLIGHT, Twist.PRESENTS, Twist.SHUFFLE, Twist.MAGNET, Twist.EXPLOSIVE, Twist.LONG_SHOTS));
-		for (Twist twist : List.of(Twist.SHAPESHIFT, Twist.PRESENTS, Twist.SHUFFLE, Twist.MAGNET, Twist.SPOTLIGHT)) settings.twistPower.put(twist, 5);
-		settings.twistPower.put(Twist.GOLDEN, 3);
+		settings.twists.addAll(List.of(Twist.DOUBLE_JUMP, Twist.EXPLOSIVE));
 		fight(context, server, settings);
 		server.runOnServer(s -> check(friend(s, "Friend1").getAbilities().mayfly, "Everyone can jump twice"));
-		until(server, s -> has(friend(s, "Friend1"), Items.BOW) && has(friend(s, "Friend1"), Items.ARROW), 100);
-		until(server, s -> friend(s, "Friend1").getAbsorptionAmount() == 4, 160);
-		check(true, "Golden hearts for staying out of trouble, and arrows that never run out");
-		until(server, s -> friend(s, "Friend1").getScale() != 1, 160);
-		until(server, s -> EVERYONE.stream().anyMatch(n -> s.getPlayerList().getPlayer(n).hasEffect(MobEffects.GLOWING)), 200);
-		check(true, "Shapeshifters change size and the spotlight finds someone");
 		slay(server, "Friend2", "Friend1");
-		context.waitTicks(3);
-		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.ATTACK_SPEED) > friend(s, "Friend3").getAttributeValue(Attributes.ATTACK_SPEED), "A kill makes you faster"));
 		context.waitTicks(30);
 		context.takeScreenshot("fresh-twists");
 		action(server, "stop", null);
 		reset(server);
 
 		settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.HOT_FEET, Twist.RED_LIGHT));
-		settings.twistPower.put(Twist.HOT_FEET, 2);
+		settings.twists.addAll(List.of(Twist.RED_LIGHT));
 		settings.twistPower.put(Twist.RED_LIGHT, 10);
 		settings.graceSeconds = 0;
 		settings.lives = 50;
 		fight(context, server, settings);
-		until(server, s -> friend(s, "Friend1").isOnFire(), 120);
-		check(true, "Standing still gets hot");
 		until(server, s -> Peek.redLight(), 260);
 		context.waitTicks(30);
 		float health = server.computeOnServer(s -> {

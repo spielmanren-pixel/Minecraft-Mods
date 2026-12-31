@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -36,7 +35,10 @@ final class SettingsPage {
 	}
 
 	void open(ServerPlayer p, int tab) {
-		if (tab != tabs.getOrDefault(p.getUUID(), -1)) down.remove(p.getUUID());
+		if (tab != tabs.getOrDefault(p.getUUID(), -1)) {
+			down.remove(p.getUUID());
+			menus.everything.remove(p.getUUID());
+		}
 		tabs.put(p.getUUID(), tab);
 		open(p);
 	}
@@ -60,16 +62,21 @@ final class SettingsPage {
 	private record Line(String title, List<Component> about, List<Option> options) {
 	}
 
-	private static List<Line> lines(Options.Page tab, Settings s) {
+	/** Everything on this tab, or only what matters most until someone clicks More. */
+	private static List<Line> lines(Options.Page tab, Settings s, boolean everything) {
 		List<Line> lines = new ArrayList<>();
-		for (Options.Section section : tab.sections()) {
-			List<Option> all = new ArrayList<>(Menus.options(section, s));
-			List<Component> about = new ArrayList<>();
-			for (Option option : all) if (option instanceof Options.Note note) about.addAll(Chest.wrap(note.label(s), ChatFormatting.GRAY));
-			all.removeIf(o -> o instanceof Options.Note);
-			for (int i = 0; i < all.size(); i += 8) lines.add(new Line(section.title(), i == 0 ? about : List.of(), all.subList(i, Math.min(all.size(), i + 8))));
-		}
+		List<Option> first = Menus.first(tab, s);
+		boolean all = first.size() == Menus.shown(tab, s).size();
+		if (!all) add(lines, tab.title(), first, s);
+		if (all || everything) for (Options.Section section : tab.sections()) add(lines, section.title(), Menus.options(section, s).stream().filter(o -> all || !first.contains(o)).toList(), s);
 		return lines;
+	}
+
+	private static void add(List<Line> lines, String title, List<Option> options, Settings s) {
+		List<Component> about = new ArrayList<>();
+		for (Option option : options) if (option instanceof Options.Note note) about.addAll(Chest.wrap(note.label(s), ChatFormatting.GRAY));
+		List<Option> all = options.stream().filter(o -> !(o instanceof Options.Note)).toList();
+		for (int i = 0; i < all.size(); i += 8) lines.add(new Line(title, i == 0 ? about : List.of(), all.subList(i, Math.min(all.size(), i + 8))));
 	}
 
 	private void draw(ServerPlayer p, Chest page) {
@@ -80,11 +87,12 @@ final class SettingsPage {
 		for (int i = 0; i < pages.size(); i++) {
 			int at = i;
 			Options.Page one = pages.get(i);
-			ItemStack picture = Chest.picture(one.icon(), Chest.text(one.title(), i == tab ? ChatFormatting.GREEN : i >= Options.SHARED.size() ? ChatFormatting.GOLD : ChatFormatting.AQUA), List.of(Chest.text(one.about(), ChatFormatting.GRAY)));
+			ItemStack picture = Chest.picture(one.icon(), Chest.text(one.title(), i == tab ? ChatFormatting.GREEN : i >= Options.SHARED.size() ? ChatFormatting.GOLD : ChatFormatting.AQUA), List.of());
 			page.put(i, i == tab ? Chest.shining(picture) : picture, () -> open(p, at));
 		}
 		page.put(8, Chest.picture("spyglass", Chest.text("Find...", ChatFormatting.AQUA), List.of()), () -> menus.askFind(p));
-		List<Line> lines = lines(pages.get(tab), s);
+		boolean everything = menus.everything.contains(id);
+		List<Line> lines = lines(pages.get(tab), s, everything);
 		int most = Math.max(0, lines.size() - LINES), from = Math.clamp(down.getOrDefault(id, 0), 0, most);
 		String before = from > 0 ? lines.get(from - 1).title : "";
 		for (int i = 0; i < Math.min(LINES, lines.size() - from); i++) {
@@ -99,9 +107,13 @@ final class SettingsPage {
 			}
 		}
 		page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> menus.hub.open(p));
-		page.put(46, Chest.picture("writable_book", Chest.text("Type exact numbers", ChatFormatting.AQUA), Chest.hint("This tab as a form")), () -> menus.click(p, "tab:" + tab));
+		page.put(46, Chest.picture("writable_book", Chest.text("Type exact numbers", ChatFormatting.AQUA), List.of()), () -> menus.click(p, "tab:" + tab));
 		page.put(47, Chest.picture("water_bucket", Chest.text("Reset this page", ChatFormatting.WHITE), List.of(Chest.text("Shift-click to do it", ChatFormatting.YELLOW))), (right, shift) -> {
 			if (shift) menus.resetTab(p, tab);
+		});
+		if (Menus.first(pages.get(tab), s).size() < Menus.shown(pages.get(tab), s).size()) page.put(52, Chest.picture(everything ? "spectral_arrow" : "chest", Chest.text(everything ? "Less" : "More", ChatFormatting.AQUA), List.of()), () -> {
+			if (!menus.everything.remove(id)) menus.everything.add(id);
+			down.remove(id);
 		});
 		if (from > 0) page.put(49, Chest.picture("arrow", Chest.text("Further up", ChatFormatting.WHITE), List.of()), () -> down.put(id, Math.max(0, from - LINES + 1)));
 		if (from < most) page.put(50, Chest.shining(Chest.picture("arrow", Chest.text("Further down", ChatFormatting.WHITE), List.of(Chest.text(most - from == 1 ? "1 more line" : most - from + " more lines", ChatFormatting.GRAY)))), () -> down.put(id, Math.min(most, from + LINES - 1)));

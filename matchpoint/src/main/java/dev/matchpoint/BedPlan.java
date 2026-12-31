@@ -12,7 +12,7 @@ import java.util.List;
 public final class BedPlan {
 	/** What the islands look like. */
 	public enum Theme implements Settings.Named {
-		RANDOM("Surprise me", "Random islands every round."),
+		RANDOM("Random", "Random islands every round."),
 		BLOSSOM("Cherry blossom", "Pink trees, red gates and paper lanterns."),
 		OASIS("Desert temple", "Sandstone, palms and a pyramid with gold on top."),
 		FROST("Frozen peaks", "Snowy pines and a spire of ice."),
@@ -21,7 +21,10 @@ public final class BedPlan {
 		ENDLESS("The end", "Pale stone, purple towers and crystals."),
 		CANDY("Candy land", "Lollipops, frosting and a giant cake."),
 		PUMPKIN("Pumpkin hollow", "Crooked houses, bare trees and a pumpkin as big as a house."),
-		NEON("Neon city", "Dark towers with glowing edges, high above the clouds.");
+		NEON("Neon city", "Dark towers with glowing edges, high above the clouds."),
+		COVE("Pirate cove", "Sandy islands, plank huts and a wreck full of holes."),
+		COPPER("Clockwork", "Brick, copper roofs, big gears and a clock tower."),
+		OWN("Your own map", "");
 
 		final String label, help;
 
@@ -38,6 +41,23 @@ public final class BedPlan {
 		@Override
 		public String help() {
 			return help;
+		}
+	}
+
+	/** The ones to pick from. */
+	public static final List<Theme> THEMES = java.util.Arrays.stream(Theme.values()).filter(t -> t != Theme.OWN).toList();
+	/** The ones that come with the mod. */
+	public static final List<Theme> BUILT = THEMES.stream().filter(t -> t != Theme.RANDOM).toList();
+
+	/** Everything a team has, and where that is on an island, sideways and towards the middle. */
+	enum Spot {
+		FORGE(0, -9), SPAWN(0, -3), SHOP(-6, -4), UPGRADES(6, -4), CHEST(-3, -6), ENDER(3, -6), FOOT(0, 4), HEAD(0, 5);
+
+		final int x, z;
+
+		Spot(int x, int z) {
+			this.x = x;
+			this.z = z;
 		}
 	}
 
@@ -61,13 +81,11 @@ public final class BedPlan {
 			};
 		}
 
-		int[] at(int[] spot) {
-			return new int[] {atX(spot[0], spot[1]), atZ(spot[0], spot[1])};
+		int[] at(int px, int pz) {
+			return new int[] {atX(px, pz), atZ(px, pz)};
 		}
 	}
 
-	/** Spots on an island, sideways and towards the middle. */
-	static final int[] FORGE = {0, -9}, SPAWN = {0, -3}, SHOP = {-6, -4}, UPGRADES = {6, -4}, CHEST = {-3, -6}, ENDER = {3, -6}, FOOT = {0, 4}, HEAD = {0, 5};
 	/** How far an island goes back and forth from its middle. */
 	static final int BACK = 14, FRONT = 11;
 
@@ -79,9 +97,62 @@ public final class BedPlan {
 	/** How wide the island in the middle is. */
 	final double middle;
 	final List<Base> bases = new ArrayList<>();
+	/** Where they come out of the ground, counted from the middle. */
 	final List<int[]> diamonds = new ArrayList<>(), emeralds = new ArrayList<>();
+	/** Read out of a map somebody built, or null. */
+	final BedOwn own;
+
+	/** On a map somebody built. */
+	BedPlan(BedOwn own) {
+		this.own = own;
+		teams = own.teams.size();
+		theme = Theme.OWN;
+		bridges = false;
+		ring = own.teams.stream().mapToDouble(t -> Math.hypot(t.home()[0], t.home()[2])).average().orElse(20);
+		middle = ring / 3;
+		diamonds.addAll(own.diamonds);
+		emeralds.addAll(own.emeralds);
+	}
+
+	/** Where something of a team's is, counted from the middle of the map. */
+	int[] at(int team, Spot spot) {
+		if (own != null) return own.teams.get(team).spots.get(spot);
+		Base base = bases.get(team);
+		return new int[] {base.atX(spot.x, spot.z), 0, base.atZ(spot.x, spot.z)};
+	}
+
+	/** Where someone of a team starts. */
+	int[] start(int team, int who) {
+		if (own != null) {
+			List<int[]> all = own.teams.get(team).starts;
+			return all.get(who % all.size());
+		}
+		Base base = bases.get(team);
+		int x = who % 5 == 0 ? 0 : who % 2 == 0 ? -(who % 5) / 2 - 1 : (who % 5 + 1) / 2 + 1, z = Spot.SPAWN.z + who / 5;
+		return new int[] {base.atX(x, z), 0, base.atZ(x, z)};
+	}
+
+	/** The middle of what belongs to a team. */
+	int[] home(int team) {
+		return own != null ? own.teams.get(team).home() : new int[] {bases.get(team).x, 0, bases.get(team).z};
+	}
+
+	/** Whether somebody may build this far from the middle. */
+	boolean inside(double dx, double dz) {
+		return own != null ? Math.abs(dx) <= own.map.size && Math.abs(dz) <= own.map.size : dx * dx + dz * dz <= (double) radius() * radius();
+	}
+
+	/** How much higher and lower than the middle the teams are. */
+	int highest() {
+		return own == null ? 0 : own.teams.stream().mapToInt(t -> t.home()[1]).max().orElse(0);
+	}
+
+	int lowest() {
+		return own == null ? 0 : Math.min(0, own.teams.stream().mapToInt(t -> t.home()[1]).min().orElse(0));
+	}
 
 	BedPlan(int teams, Theme theme, double size, boolean bridges) {
+		own = null;
 		this.teams = Math.clamp(teams, 2, 10);
 		this.theme = theme;
 		this.bridges = bridges;
@@ -111,12 +182,12 @@ public final class BedPlan {
 	}
 
 	private static int[] spot(double angle, double far) {
-		return new int[] {(int) Math.round(Math.cos(angle) * far), (int) Math.round(Math.sin(angle) * far)};
+		return new int[] {(int) Math.round(Math.cos(angle) * far), 0, (int) Math.round(Math.sin(angle) * far)};
 	}
 
 	/** From the middle to the edge of it all. */
 	int radius() {
-		return (int) Math.ceil(ring) + BACK + 5;
+		return own != null ? own.map.size : (int) Math.ceil(ring) + BACK + 5;
 	}
 
 	/** Half as wide as the island is, this far from its own middle. Outside of it, less than 0. */

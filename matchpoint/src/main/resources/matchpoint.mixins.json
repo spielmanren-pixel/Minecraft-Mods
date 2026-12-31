@@ -11,12 +11,15 @@
 		"CustomClickMixin",
 		"HandsMixin",
 		"HearMixin",
+		"HiddenMixin",
 		"LevelChunkMixin",
 		"OldCombatMixin",
 		"PageMixin",
 		"ProjectileMixin",
 		"ShoulderAccess",
+		"StatusMixin",
 		"SwingMixin",
+		"TabNameMixin",
 		"WatcherMixin"
 	],
 	"injectors": {

@@ -11,7 +11,10 @@ import java.util.concurrent.CompletableFuture;
  */
 final class Blueprints {
 	/** What a drawing depends on. When someone joins just before it starts, it doesn't fit any more and is made again. */
-	record Key(ArenaMap map, int radius, int players, int floors) {
+	record Key(ArenaMap map, int radius, int players, int floors, OwnMaps.Own own) {
+		Key(ArenaMap map, int radius, int players, int floors) {
+			this(map, radius, players, floors, null);
+		}
 	}
 
 	/** Each of them takes some memory, so only as many as there are maps in a vote. */
@@ -32,6 +35,11 @@ final class Blueprints {
 	CompletableFuture<MapBuilder.Drawing> take(Key key) {
 		CompletableFuture<MapBuilder.Drawing> drawing = ready.remove(key);
 		return drawing == null || drawing.isCompletedExceptionally() ? null : drawing;
+	}
+
+	/** Whether it's drawn already. */
+	boolean has(Key key) {
+		return ready.containsKey(key) && ready.get(key).isDone();
 	}
 
 	/** Once a round is on its way, the rest is only in the way. */

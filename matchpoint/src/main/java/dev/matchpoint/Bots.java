@@ -9,8 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Predicate;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
@@ -31,17 +29,17 @@ import net.minecraft.world.level.GameType;
  */
 public final class Bots {
 	/** Always in this order, so the same ones come back and people get to know them. */
-	static final List<String> NAMES = List.of("Nugget", "Waffles", "Pickle", "Gizmo", "Noodle", "Turbo", "Muffin", "Rusty", "Pixel", "Zappy", "Tofu", "Widget", "Biscuit", "Sprocket", "Mango", "Bonkers", "Dumpling", "Rocket", "Pancake", "Clanky");
+	static final List<String> NAMES = List.of("Jaxonn04", "lilyrose_", "notmarcus", "TylerBTW", "Kaiden_H", "emmaa22", "SirRowan", "zoeplays", "Drewskii", "NovaLynx", "ethan_k7", "itsMaya", "Colby2012", "frostyy", "Harper_x", "justafrog", "BrookeLP", "leo_the3rd", "RyderGG", "avaa_b");
 	public static final int MOST = NAMES.size();
-	private static final List<String> WINS = List.of("gg", "gg everyone", "that was close", "I'm on fire", "beep boop, I win", "again?"), LOSES = List.of("gg", "gg wp", "next one's mine", "I was so close", "good game", "my batteries were low"),
-		DIES = List.of("ouch", "nooo", "how?", "nice one", "I'll be back", "didn't see that coming", "worth it", "lag. definitely lag"), KILLS = List.of("got you!", "sorry not sorry", "too easy", "boop", "next!", "nothing personal");
 
+	/** How many more there are than the settings say, because someone has nobody to fight in the lobby. */
+	int guests;
 	/** Above 0 while one of them comes or goes, and nobody has to read about it. */
 	private static int hush;
 
 	private final Game game;
 	private final Map<UUID, Brain> brains = new LinkedHashMap<>();
-	private int searches, idle, saidAt;
+	private int searches, idle;
 	/** How long they thought, in how many ticks, for the tests. */
 	long thought;
 	int ticks;
@@ -64,8 +62,19 @@ public final class Bots {
 		return UUID.nameUUIDFromBytes(("matchpoint-bot:" + name).getBytes(StandardCharsets.UTF_8));
 	}
 
+	private static final Map<UUID, Integer> IDS = new HashMap<>();
+
+	static {
+		for (String name : NAMES) IDS.put(idOf(name), IDS.size());
+	}
+
 	static boolean is(UUID id) {
-		return NAMES.stream().anyMatch(n -> idOf(n).equals(id));
+		return IDS.containsKey(id);
+	}
+
+	/** Which of them this is, or -1 for anyone else. */
+	public static int which(UUID id) {
+		return IDS.getOrDefault(id, -1);
 	}
 
 	Collection<Brain> all() {
@@ -93,17 +102,15 @@ public final class Bots {
 
 	/** Makes sure there are as many as there should be, before a round counts who's playing. */
 	void fill(Settings s) {
-		int want = wanted(s);
-		List<String> came = new ArrayList<>();
+		int want = Math.min(MOST, wanted(s) + guests);
 		for (UUID id : List.copyOf(brains.keySet()).reversed()) if (brains.size() > want) leave(brains.get(id));
 		for (String name : NAMES) {
 			if (brains.size() >= want) break;
 			if (brains.containsKey(idOf(name)) || game.server.getPlayerList().getPlayers().stream().anyMatch(p -> p.getPlainTextName().equalsIgnoreCase(name))) continue;
-			if (join(name)) came.add(name);
+			join(name);
 		}
 		int i = 0;
 		for (Brain b : brains.values()) b.level = level(s, i++);
-		if (!came.isEmpty()) game.broadcast(Component.literal(came.size() > 4 ? came.size() + " bots join in" : (came.size() == 1 ? came.getFirst() : String.join(", ", came.subList(0, came.size() - 1)) + " and " + came.getLast()) + (came.size() == 1 ? " joins in" : " join in")).withStyle(ChatFormatting.GRAY));
 	}
 
 	private static int level(Settings s, int i) {
@@ -152,6 +159,11 @@ public final class Bots {
 	private ServerPlayer here(UUID id) {
 		ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 		return is(p) ? p : null;
+	}
+
+	/** One of them, or null when there are none. */
+	ServerPlayer someone() {
+		return brains.values().stream().map(b -> here(b.id)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
 	}
 
 	/** All of them go home. */
@@ -237,30 +249,6 @@ public final class Bots {
 	/** A new round: none of them has anything in mind yet. */
 	void newRound() {
 		brains.values().forEach(Brain::fresh);
-	}
-
-	// Things to say
-
-	void say(Brain b, String text) {
-		if (!game.settings.botChat || game.server.getTickCount() - saidAt < 60) return;
-		saidAt = game.server.getTickCount();
-		game.broadcast(Component.literal(b.name + ": ").withStyle(ChatFormatting.GRAY).append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
-	}
-
-	private void perhaps(UUID id, List<String> lines, int percent) {
-		Brain b = brains.get(id);
-		if (b != null && b.random.nextInt(100) < percent) say(b, lines.get(b.random.nextInt(lines.size())));
-	}
-
-	void died(UUID who, UUID by) {
-		if (is(who)) perhaps(who, DIES, 9);
-		else if (by != null) perhaps(by, KILLS, 14);
-	}
-
-	void over(Predicate<UUID> won) {
-		List<Brain> order = new ArrayList<>(brains.values());
-		java.util.Collections.shuffle(order);
-		order.stream().limit(1).forEach(b -> perhaps(b.id, won.test(b.id) ? WINS : LOSES, 60));
 	}
 
 	// What they fight with

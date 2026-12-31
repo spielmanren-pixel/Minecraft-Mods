@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -98,7 +97,6 @@ final class Rising extends Play {
 			level++;
 			risesAt = game.clock + next();
 			for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) if (dx * dx + dz * dz <= reach * reach) filling.add(new BlockPos(game.center.getX() + dx, level, game.center.getZ() + dz));
-			if (level >= first + 3) game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f);
 		}
 		if (every(20)) game.eachFighter((c, p) -> {
 			int above = p.getBlockY() - level - 1, wait = Math.max(0, risesAt - game.clock + 19) / 20;

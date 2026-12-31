@@ -37,11 +37,6 @@ final class SummaryEditor extends Sheet {
 		return 700;
 	}
 
-	@Override
-	String about() {
-		return "Click to turn a part on or off. Move it with the arrows.";
-	}
-
 	private static Settings s() {
 		return MatchpointClient.settings();
 	}
@@ -54,8 +49,8 @@ final class SummaryEditor extends Sheet {
 	void fill() {
 		boolean beside = room >= 380;
 		int list = beside ? Math.min(270, room / 2) : room, half = (list - 5) / 2;
-		Flat round = addRenderableWidget(Flat.builder(Component.literal("After a round"), b -> show(false)).bounds(left, top, half, 20).icon(Glyph.FLAG).build());
-		Flat match = addRenderableWidget(Flat.builder(Component.literal("After a match"), b -> show(true)).bounds(left + half + 5, top, half, 20).icon(Glyph.TROPHY).build());
+		Flat round = addRenderableWidget(Flat.builder(Component.literal("After a round"), b -> show(false)).bounds(left, top, half, 20).icon("white_banner").build());
+		Flat match = addRenderableWidget(Flat.builder(Component.literal("After a match"), b -> show(true)).bounds(left + half + 5, top, half, 20).icon("nether_star").build());
 		round.chosen = !whole;
 		match.chosen = whole;
 		int inner = list - Scroller.BAR - 4;
@@ -180,15 +175,15 @@ final class SummaryEditor extends Sheet {
 			float seen = shows.to(lit ? 1 : 0), middle = getY() + height / 2f, y = at.to(getY());
 			g.pose().pushMatrix();
 			g.pose().translate(0, y - getY());
-			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.mix(Look.DEEP, Look.CARD, seen), Look.CARD_OVER, over));
+			Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.mix(Look.mix(Look.DEEP, Look.CARD, seen), Look.CARD_OVER, over));
 			Cell.Switch.pill(g, getX() + 7, middle - 6.5f, seen, over, true);
 			Look.item(g, icon, getX() + 38, middle - 8, 1);
 			if (seen < 1) Draw.rect(g, getX() + 37, middle - 9, 18, 18, Look.fade(Look.mix(Look.DEEP, Look.CARD_OVER, over), 0.6f * (1 - seen)));
 			Type.STRONG.left(g, label, getX() + 60, middle, width - 104, Look.mix(Look.QUIET, Look.TEXT, seen));
 			if (lit) {
 				int under = isHovered() ? arrow(g.mouseX()) : 0;
-				Type.TITLE.icon(g, Glyph.CHEVRON_UP, getRight() - 30, middle, !canMove(-1) ? 0xFF2F3B52 : under < 0 ? Look.accent() : Look.QUIET);
-				Type.TITLE.icon(g, Glyph.CHEVRON_DOWN, getRight() - 12, middle, !canMove(1) ? 0xFF2F3B52 : under > 0 ? Look.accent() : Look.QUIET);
+				Type.icon(g, Glyph.CHEVRON_UP, getRight() - 30, middle, !canMove(-1) ? 0xFF383B40 : under < 0 ? Look.accent() : Look.QUIET);
+				Type.icon(g, Glyph.CHEVRON_DOWN, getRight() - 12, middle, !canMove(1) ? 0xFF383B40 : under > 0 ? Look.accent() : Look.QUIET);
 			}
 			g.pose().popMatrix();
 		}
@@ -206,7 +201,6 @@ final class SummaryEditor extends Sheet {
 			boolean mine = real != null && real.recap.whole == whole;
 			info.recap = mine ? real.recap : Recap.example(whole);
 			info.me = mine ? real.me : info.recap.people.getFirst().id;
-			info.awards = mine ? real.awards : Recap.awards(info.recap, s().summaryAwards, s().sillyAwards, s().awardForAll);
 			info.parts = parts();
 			info.columns = s().summaryColumns;
 			title = info.recap.title;
@@ -227,8 +221,8 @@ final class SummaryEditor extends Sheet {
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
-			Draw.round(g, getX(), getY(), width, height, 7, Look.DEEP);
-			Type.TITLE.at(g, Type.TITLE.cut(title, width - 16), getX() + 9, getY() + 17, Look.GOLD);
+			Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.DEEP);
+			Type.TITLE.at(g, Type.TITLE.cut(title, width - 16), getX() + 9, getY() + 17, Look.accent());
 			g.enableScissor(getX() + 1, getY() + 24, getRight() - 1, getBottom() - 1);
 			g.pose().pushMatrix();
 			g.pose().translate(getX() + 8, getY() + 25);

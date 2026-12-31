@@ -30,11 +30,9 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -62,18 +60,14 @@ public class HostTest implements FabricClientGameTest {
 			}
 			if (wanted("teamgoals")) {
 				flag(context, server);
-				kings(context, server);
 				siege(context, server);
 			}
 			if (wanted("sologoals")) {
-				gems(context, server);
-				assassins(context, server);
 				potato(context, server);
 			}
 			if (wanted("moretwists")) {
 				stacked(context, server);
 				falling(context, server);
-				clock(context, server);
 			}
 			if (wanted("rewards")) {
 				rewards(context, server);
@@ -148,6 +142,7 @@ public class HostTest implements FabricClientGameTest {
 	private static void everySetting(Friend one, ServerPlayer p) {
 		for (int tab = 0; tab < Peek.tabs(); tab++) {
 			one.visit("every:" + tab);
+			if (one.shows("More")) one.click("More");
 			StringBuilder all = new StringBuilder(one.says());
 			for (int i = 0; i < 40 && one.shows("Further down"); i++) {
 				one.click("Further down");
@@ -192,7 +187,7 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			one.look();
 			one.visit("main");
-			check(!one.hasMenu() || one.title().equals("Matchpoint: You") && !one.shows("Go!") && !one.shows("Rules"), "Friends have no menu until the owner turns it on, only their own page");
+			check(!one.hasMenu() || one.title().equals("Matchpoint") && !one.shows("Go!") && !one.shows("Rules"), "Friends have no menu until the owner turns it on, only their own page");
 			Matchpoint.game().onAction(friend(s, "Friend1"), "start", new Settings().toJson());
 			Matchpoint.game().onAction(friend(s, "Friend1"), "sync", Peek.allDifferent().toJson());
 			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", power(s, "kick", "Friend2", null));
@@ -204,28 +199,28 @@ public class HostTest implements FabricClientGameTest {
 			ServerPlayer p = friend(s, "Friend1");
 			one.visit("me");
 			var page = p.containerMenu;
-			check(one.title().equals("Matchpoint: You") && one.shows("My stats") && one.shows("Sit out"), "Everyone has a page of their own");
+			check(one.title().equals("Matchpoint") && one.shows("My stats") && one.shows("Playing: Yes"), "Everyone has a page of their own");
 			one.click("My settings");
 			boolean on = one.shows("Hit info: On");
-			check(one.title().equals("Matchpoint: My settings") && one.shows("Wardrobe..."), "With their own settings");
+			check(one.title().equals("My settings"), "With their own settings");
 			one.click("Hit info");
 			check(one.shows(on ? "Hit info: Off" : "Hit info: On"), "One click changes one");
 			one.click("Hit info");
 			one.click("Back");
 			one.click("More info");
-			check(one.title().equals("Matchpoint: More info") && one.says().contains("Friend2"), "The answers are right on the page");
+			check(one.title().equals("More info") && one.says().contains("How to play"), "The answers are right on the page");
 			check(p.containerMenu == page, "The mouse stays where it is from page to page");
-			one.click("Who's here");
-			check(one.chat.stream().anyMatch(m -> m.contains("players here")) && p.containerMenu == p.inventoryMenu, "A click puts one in chat");
+			one.click("Commands");
+			check(one.chat.stream().anyMatch(m -> m.contains("/ready")) && p.containerMenu == p.inventoryMenu, "A click puts one in chat");
 		});
 		// The same on a real screen, also coming from the other kind of menu.
 		server.runOnServer(s -> Peek.click(host(s), "me"));
 		context.waitTicks(5);
-		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint: You"), "It shows as a page of pictures"));
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint"), "It shows as a page of pictures"));
 		context.takeScreenshot("page-you");
 		server.runOnServer(s -> Peek.click(host(s), "me:prefs"));
 		context.waitTicks(5);
-		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("Matchpoint: My settings"), "And turns to the next one"));
+		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("My settings"), "And turns to the next one"));
 		context.takeScreenshot("page-settings");
 		server.runOnServer(s -> Peek.click(host(s), "powers"));
 		context.waitTicks(5);
@@ -245,7 +240,7 @@ public class HostTest implements FabricClientGameTest {
 			check(one.chat.stream().anyMatch(m -> m.contains("You can use the Matchpoint menu")), "Friends hear that they can use the menu");
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "matchpoint");
 			one.look();
-			check(one.title().equals("Matchpoint") && one.shows("Go!") && one.shows("Last one standing") && one.shows("Game Night"), "/matchpoint opens the games, like the owner's panel");
+			check(one.title().equals("Matchpoint") && one.shows("Go!") && one.shows("Last one standing") && one.shows("Take and hold"), "/matchpoint opens the games, like the owner's panel");
 			check(!one.shows("Owner"), "Friends don't get the owner's powers");
 			// Pick a game and change it, all with single clicks.
 			one.click("Fights");
@@ -257,7 +252,6 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Volcano Island");
 			check(one.title().equals("Last one standing") && one.shows("Map: Volcano Island"), "Long lists have a page of their own");
 			one.click("Twists");
-			one.click("Size");
 			one.click("Giants");
 			one.click("Back");
 			// Their own preset of it.
@@ -322,13 +316,13 @@ public class HostTest implements FabricClientGameTest {
 			one.click("Goal: Last one standing");
 			check(one.shows("Most kills") && !one.shows("Spleef"), "Goals come in groups");
 			one.click("Take and hold");
-			one.click("Emerald rush");
-			check(one.asks("gemTarget"), "Choosing from a list works for friends");
+			one.click("Capture the flag");
+			check(one.asks("flagTarget"), "Choosing from a list works for friends");
 			one.visit("tab:" + play);
 			one.click("Choose twists");
 			one.click("Size");
 			one.click("Fighting", Map.of("twist_GIANT", ByteTag.valueOf(true)));
-			one.click("Save", Map.of("twist_FIRE", ByteTag.valueOf(true)));
+			one.click("Save", Map.of("twist_VAMPIRE", ByteTag.valueOf(true)));
 			check(one.asks("power_GIANT"), "Friends can pick several twists and their strength");
 			// Anything can come from someone else's computer.
 			var bad = new net.minecraft.nbt.CompoundTag();
@@ -343,13 +337,13 @@ public class HostTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		Settings now = context.computeOnClient(c -> Saving.settings());
-		check(now.healing == Settings.Healing.FULL && now.killItem == Settings.KillItem.PICKED && now.killItems.size() == 2 && now.goal == Settings.Goal.GEMS && now.twists.equals(Set.of(Twist.GIANT, Twist.FIRE)), "What friends change shows up in the owner's panel");
+		check(now.healing == Settings.Healing.FULL && now.killItem == Settings.KillItem.PICKED && now.killItems.size() == 2 && now.goal == Settings.Goal.FLAG && now.twists.equals(Set.of(Twist.GIANT, Twist.VAMPIRE)), "What friends change shows up in the owner's panel");
 		check(now.friendsMenu && !now.askFirst && now.startersStop && now.loadout.equals("Knight"), "Nothing else changes, and friends can't give themselves more rights");
 
 		// The owner sees the same screens.
 		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
 		context.waitTicks(3);
-		click(context, "Owner");
+		page(context, "Owner");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-tab");
 		click(context, "See their menu");
@@ -444,7 +438,7 @@ public class HostTest implements FabricClientGameTest {
 			one.forget();
 			one.visit("start");
 			one.visit("main");
-			check((!one.hasMenu() || one.title().equals("Matchpoint: You") && !one.shows("Go!")) && Matchpoint.game().phase() == Phase.IDLE, "Turning it off takes the menu away again");
+			check((!one.hasMenu() || one.title().equals("Matchpoint") && !one.shows("Go!")) && Matchpoint.game().phase() == Phase.IDLE, "Turning it off takes the menu away again");
 		});
 	}
 
@@ -453,9 +447,9 @@ public class HostTest implements FabricClientGameTest {
 	private static void gear(ClientGameTestContext context, TestServerContext server) {
 		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
 		context.waitTicks(3);
-		click(context, "Owner");
+		page(context, "Owner");
 		context.waitTicks(3);
-		click(context, "Make my first gear...");
+		click(context, "Make gear...");
 		context.waitTicks(3);
 		context.takeScreenshot("gear-empty");
 		click(context, "Make OP gear");
@@ -550,13 +544,10 @@ public class HostTest implements FabricClientGameTest {
 		owner(server, "size", "Friend1", "giant");
 		server.runOnServer(s -> check(friend(s, "Friend1").getAttributeValue(Attributes.SCALE) > 1.5, "Giants are big"));
 		owner(server, "size", "Friend1", "normal");
-		owner(server, "launch", "Friend2", null);
 		server.runOnServer(s -> {
 			check(Math.abs(friend(s, "Friend1").getAttributeValue(Attributes.SCALE) - 1) < 0.01, "And back to normal");
-			check(friend(s, "Friend2").hasEffect(MobEffects.LEVITATION) && friend(s, "Friend2").hasEffect(MobEffects.SLOW_FALLING), "Launch sends them up and lets them float down");
-			friend(s, "Friend2").removeAllEffects();
 		});
-		// 2.2: boosts, swapping places, lightning, giving, the world, watching, and the same powers without the mod.
+		// 2.2: boosts, swapping places, giving, the world, watching, and the same powers without the mod.
 		owner(server, "boost", "Friend1", "speed");
 		server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.SPEED) && !friend(s, "Friend2").hasEffect(MobEffects.SPEED), "A boost goes to just that player"));
 		context.waitTicks(80);
@@ -569,10 +560,7 @@ public class HostTest implements FabricClientGameTest {
 		owner(server, "swapme", "Friend2", null);
 		context.waitTicks(3);
 		server.runOnServer(s -> check(host(s).position().distanceTo(theirs2) < 1 && friend(s, "Friend2").position().distanceTo(mine) < 1, "Swap with me trades places"));
-		owner(server, "lightning", "Friend1", null);
-		context.waitTicks(10);
 		server.runOnServer(s -> {
-			check(friend(s, "Friend1").getHealth() == 20 && !friend(s, "Friend1").isOnFire(), "Lightning doesn't hurt");
 			host(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(Items.DIAMOND, 5));
 		});
 		owner(server, "givehand", "Friend3", null);
@@ -620,7 +608,7 @@ public class HostTest implements FabricClientGameTest {
 			Peek.click(host(s), "close");
 		});
 		// 2.3: harmless pranks.
-		for (String troll : List.of("jumpscare", "creeper", "tnt", "hiss", "cave", "spin", "shuffle", "demo", "chickens", "moon")) owner(server, "troll", "Friend2", troll);
+		for (String troll : List.of("jumpscare", "creeper", "tnt", "thunder", "cave", "spin", "yeet", "shuffle", "demo", "chickens", "moon")) owner(server, "troll", "Friend2", troll);
 		owner(server, "troll", "Friend1", "pumpkin");
 		owner(server, "troll", "Friend3", "cage");
 		server.runOnServer(s -> {
@@ -679,12 +667,9 @@ public class HostTest implements FabricClientGameTest {
 			b.connection.handleCustomClickAction(new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(dev.matchpoint.Menus.CLICK, java.util.Optional.of(click)));
 			check(!dev.matchpoint.Game.QUIET.contains(b.getUUID()), "And on again");
 			check(Matchpoint.game().watchNext(b) != null, "Only someone who is watching can switch to the next player");
-			check(Matchpoint.game().shareSpot(b) != null, "Sharing where you are needs a team");
 			check(Matchpoint.game().watchList(b) != null, "There's nobody to watch outside a fight");
 			Matchpoint.game().help(b);
 			Matchpoint.game().tellHow(b);
-			Matchpoint.game().tellRound(b);
-			Matchpoint.game().tellRecords(b);
 			check(Matchpoint.game().chatToTeam(b, "hello") == false, "Chat goes to everyone outside a team game");
 		});
 		owner(server, "undoall", null, null);
@@ -714,10 +699,6 @@ public class HostTest implements FabricClientGameTest {
 		settings.lives = 2;
 		settings.safeSeconds = 0;
 		fight(context, server, settings);
-		server.runOnServer(s -> {
-			check(Matchpoint.game().bet(friend(s, "Friend2"), "Friend3") == null, "Anyone can bet on who wins early in the fight");
-			check(Matchpoint.game().bet(friend(s, "Friend2"), "Nobody") != null, "But only on someone who plays");
-		});
 		owner(server, "protect", "Friend1", null);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1");
@@ -732,7 +713,7 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(!Peek.plays("Friend1") && friend(s, "Friend1").gameMode() == GameType.SPECTATOR && Matchpoint.game().phase() == Phase.FIGHT, "Take out works"));
 		context.runOnClient(c -> c.gui.setScreen(new MatchpointScreen(null)));
 		context.waitTicks(3);
-		click(context, "Owner");
+		page(context, "Owner");
 		context.waitTicks(25);
 		check(shows(context, "Everyone at once..."), "The Owner page lists everyone, one line each");
 		context.takeScreenshot("owner-players");
@@ -753,17 +734,13 @@ public class HostTest implements FabricClientGameTest {
 		check(shows(context, "Bring all") && shows(context, "Heal all"), "Everyone at once has its own page");
 		check(context.computeOnClient(c -> Saving.forgottenPowers()).isEmpty(), "Every power for everyone has its place in the panel " + context.computeOnClient(c -> Saving.forgottenPowers()));
 		context.takeScreenshot("owner-everyone");
-		click(context, "The fight");
-		context.waitTicks(3);
-		check(shows(context, "Supply drop") && shows(context, "Meteor shower"), "What only works in a fight has a page of its own");
-		context.takeScreenshot("owner-fight");
+		check(shows(context, "Supply drop") && shows(context, "Meteor shower") && !shows(context, "Item swap: Off"), "Powers and pranks are two pages");
 		click(context, "Pranks");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-pranks");
 		check(shows(context, "Item swap: Off"), "All the pranks are together");
-		click(context, "Say and give");
+		click(context, "Powers");
 		context.waitTicks(3);
-		context.takeScreenshot("owner-say");
 		click(context, "Friend2");
 		context.waitTicks(10);
 		check(shows(context, "What I hold") && context.computeOnClient(c -> Saving.forgottenPowers()).isEmpty(), "One click goes from one player to the next, on the same page " + context.computeOnClient(c -> Saving.forgottenPowers()));
@@ -782,7 +759,7 @@ public class HostTest implements FabricClientGameTest {
 		context.runOnClient(c -> c.gui.setScreen(null));
 		owner(server, "wave", null, null);
 		owner(server, "supplies", null, null);
-		owner(server, "swap", null, null);
+		owner(server, "event", null, "swap");
 		context.waitTicks(5);
 		check(server.computeOnServer(s -> monsters(s).size()) >= 4, "Monsters on request");
 		owner(server, "sudden", null, null);
@@ -794,11 +771,10 @@ public class HostTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			check(Matchpoint.game().rematch(friend(s, "Friend1")) == null && Matchpoint.game().phase() == Phase.ENDED, "One vote isn't enough for a rematch");
 			check(Matchpoint.game().rematch(friend(s, "Friend1")) != null, "Voting twice doesn't count twice");
-			Matchpoint.game().rematch(host(s));
 			Matchpoint.game().rematch(friend(s, "Friend2"));
-			check(Matchpoint.game().phase() == Phase.ENDED, "Still waiting for the last one");
-			Matchpoint.game().rematch(friend(s, "Friend3"));
-			check(Matchpoint.game().phase() != Phase.ENDED, "Once everyone wants it, the rematch starts");
+			check(Matchpoint.game().phase() == Phase.ENDED, "Two aren't either");
+			Matchpoint.game().rematch(host(s));
+			check(Matchpoint.game().phase() != Phase.ENDED, "Whoever may start games doesn't have to wait for anyone");
 		});
 		until(server, s -> Matchpoint.game().phase().running(), 1200);
 		action(server, "stop", null);
@@ -864,30 +840,6 @@ public class HostTest implements FabricClientGameTest {
 		reset(server);
 	}
 
-	private static void kings(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.goal = Settings.Goal.KINGS;
-		settings.kingHearts = 15;
-		settings.safeSeconds = 0;
-		fight(context, server, settings);
-		int team = 1 - Peek.team("Player0");
-		String king = EVERYONE.stream().filter(n -> Peek.team(n) == team && Peek.king(n)).findFirst().orElseThrow();
-		String mate = EVERYONE.stream().filter(n -> Peek.team(n) == team && !Peek.king(n)).findFirst().orElseThrow();
-		server.runOnServer(s -> check(friend(s, king).getMaxHealth() == 50, "The king has more health"));
-		context.takeScreenshot("kings");
-		slay(server, mate, "Player0");
-		respawn(server, context, mate);
-		server.runOnServer(s -> check(friend(s, mate).gameMode() == GameType.SURVIVAL, "You come back while your king lives"));
-		slay(server, king, "Player0");
-		context.waitTicks(3);
-		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT && !Peek.plays(king), "The rest of the team fights on without a king"));
-		slay(server, mate, "Player0");
-		waitFor(server, Phase.ENDED, 20);
-		context.waitTicks(5);
-		context.takeScreenshot("kings-won");
-		reset(server);
-	}
-
 	private static void siege(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = withLoadouts(server);
 		settings.goal = Settings.Goal.SIEGE;
@@ -924,67 +876,6 @@ public class HostTest implements FabricClientGameTest {
 		waitFor(server, Phase.ENDED, 60);
 		context.waitTicks(5);
 		context.takeScreenshot("siege-won");
-		reset(server);
-	}
-
-	private static void gems(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.goal = Settings.Goal.GEMS;
-		settings.gemTarget = 5;
-		settings.gemSeconds = 1;
-		settings.safeSeconds = 0;
-		fight(context, server, settings);
-		server.runOnServer(s -> friend(s, "Friend1").getInventory().add(new ItemStack(Items.EMERALD, 30)));
-		collect(server, 3);
-		context.takeScreenshot("gems");
-		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.FIGHT, "Emeralds from somewhere else don't count"));
-		slay(server, "Friend1", "Friend2");
-		// The score is counted every 5 ticks.
-		context.waitTicks(8);
-		server.runOnServer(s -> check(lying(s).stream().mapToInt(e -> e.getItem().getCount()).sum() >= 3 && Peek.held("Friend1") == 0, "Whoever dies drops them"));
-		respawn(server, context, "Friend1");
-		collect(server, 5);
-		waitFor(server, Phase.ENDED, 20);
-		context.waitTicks(5);
-		context.takeScreenshot("gems-won");
-		reset(server);
-	}
-
-	private static List<ItemEntity> lying(MinecraftServer s) {
-		return new ArrayList<>(s.overworld().getEntities(EntityTypes.ITEM, e -> e.isAlive() && e.getItem().is(Items.EMERALD) && !e.getItem().getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, CustomData.EMPTY).isEmpty()));
-	}
-
-	/** Simulated friends don't walk over items by themselves. */
-	private static void collect(TestServerContext server, int count) {
-		until(server, s -> {
-			if (Matchpoint.game().phase() == Phase.ENDED) return true;
-			if (Peek.held("Friend1") < count) lying(s).stream().findFirst().ifPresent(e -> e.playerTouch(friend(s, "Friend1")));
-			return Peek.held("Friend1") >= count;
-		}, 600);
-	}
-
-	private static void assassins(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.goal = Settings.Goal.ASSASSINS;
-		settings.assassinTarget = 2;
-		settings.safeSeconds = 0;
-		fight(context, server, settings);
-		context.waitTicks(25);
-		context.takeScreenshot("assassins");
-		String target = server.computeOnServer(s -> Peek.target("Friend1"));
-		String wrong = List.of("Friend2", "Friend3").stream().filter(n -> !n.equals(target)).findFirst().orElseThrow();
-		slay(server, wrong, "Friend1");
-		respawn(server, context, wrong);
-		check(Peek.held("Friend1") == 0, "Killing the wrong one doesn't count");
-		for (int i = 1; i <= 2; i++) {
-			String next = server.computeOnServer(s -> Peek.target("Friend1"));
-			slay(server, next, "Friend1");
-			if (i == 2) break;
-			check(Peek.held("Friend1") == 1 && !Peek.target("Friend1").equals(next), "The right one does, and then you get another");
-			respawn(server, context, next);
-			context.waitTicks(5);
-		}
-		waitFor(server, Phase.ENDED, 20);
 		reset(server);
 	}
 
@@ -1030,76 +921,43 @@ public class HostTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.safeSeconds = 0;
 		settings.lives = 5;
-		settings.twists.addAll(List.of(Twist.GIANT, Twist.SPEED, Twist.FIRE, Twist.FROST, Twist.MIRROR, Twist.SLIPPERY, Twist.BOUNCY));
+		settings.twists.addAll(List.of(Twist.GIANT, Twist.SPEED, Twist.VAMPIRE, Twist.SLIPPERY, Twist.BOUNCY));
 		settings.twistPower.put(Twist.GIANT, 300);
-		settings.twistPower.put(Twist.MIRROR, 100);
+		settings.twistPower.put(Twist.VAMPIRE, 100);
 		fight(context, server, settings);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2");
 			check(a.getScale() == 3 && a.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0.15 && a.getAttributeValue(Attributes.FRICTION_MODIFIER) < 0.5 && a.getAttributeValue(Attributes.BOUNCINESS) > 0.5, "Several twists work at the same time, as strong as you like");
+			a.setHealth(10);
 			hit(s, "Friend2", "Friend1", 4);
-			check(b.isOnFire() && b.hasEffect(MobEffects.SLOWNESS), "Fire fists and frostbite work together");
-			check(a.getHealth() == 16, "Mirror hurts you as much: " + a.getHealth());
+			check(b.getHealth() < 20 && a.getHealth() == 14, "Vampires get back what they take: " + a.getHealth());
 		});
 		context.takeScreenshot("many-twists");
 		reset(server);
 
 		settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.LEAD, Twist.RAGE, Twist.GROUNDED));
+		settings.twists.addAll(List.of(Twist.TINY, Twist.GHOSTS, Twist.CLIMB));
 		settings.randomTwists = 3;
 		fight(context, server, settings);
 		List<Twist> on = server.computeOnServer(s -> Peek.twists());
-		check(on.size() == 6 && on.containsAll(settings.twists) && !on.contains(Twist.MOON), "Surprise twists come on top " + on);
+		check(on.size() == 6 && on.containsAll(settings.twists) && !on.contains(Twist.GIANT), "Surprise twists come on top " + on);
 		server.runOnServer(s -> {
-			check(friend(s, "Friend1").getAttributeValue(Attributes.JUMP_STRENGTH) == 0 && friend(s, "Friend1").getAttributeValue(Attributes.GRAVITY) > 0.1, "No jumping and lead boots work");
+			check(friend(s, "Friend1").getScale() < 1, "Tiny");
 		});
-		reset(server);
-
-		settings = withLoadouts(server);
-		settings.twists.add(Twist.SNOWBALL);
-		fight(context, server, settings);
-		float size = server.computeOnServer(s -> friend(s, "Friend1").getScale());
-		slay(server, "Friend2", "Friend1");
-		context.waitTicks(3);
-		server.runOnServer(s -> check(friend(s, "Friend1").getScale() > size * 1.1f, "A kill makes you grow: " + friend(s, "Friend1").getScale()));
 		reset(server);
 	}
 
 	private static void falling(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.ARROW_RAIN, Twist.ANVILS, Twist.STORM));
+		settings.twists.addAll(List.of(Twist.TNT_RAIN));
 		for (Twist twist : settings.twists) settings.twistPower.put(twist, 1);
 		settings.lives = 50;
 		fight(context, server, settings);
-		until(server, s -> !s.overworld().getEntities(EntityTypes.ARROW, e -> true).isEmpty(), 60);
-		until(server, s -> !s.overworld().getEntities(EntityTypes.FALLING_BLOCK, e -> true).isEmpty(), 60);
-		until(server, s -> !s.overworld().getEntities(EntityTypes.LIGHTNING_BOLT, e -> true).isEmpty(), 60);
+		until(server, s -> !s.overworld().getEntities(EntityTypes.TNT, e -> true).isEmpty(), 60);
 		context.waitTicks(20);
 		context.takeScreenshot("falling-things");
-		check(true, "Arrows, anvils and lightning come down");
+		check(true, "TNT comes down");
 		context.waitTicks(60);
-		reset(server);
-	}
-
-	private static void clock(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.twists.addAll(List.of(Twist.REGEN, Twist.FLOATY));
-		settings.twistPower.put(Twist.REGEN, 1);
-		settings.twistPower.put(Twist.FLOATY, 5);
-		settings.naturalRegen = false;
-		fight(context, server, settings);
-		server.runOnServer(s -> friend(s, "Friend1").setHealth(5));
-		until(server, s -> friend(s, "Friend1").getHealth() >= 9, 60);
-		check(true, "Fast healing works");
-		until(server, s -> friend(s, "Friend1").hasEffect(MobEffects.LEVITATION), 120);
-		check(true, "Everyone floats up");
-		reset(server);
-		settings = withLoadouts(server);
-		settings.twists.add(Twist.ROULETTE);
-		settings.twistPower.put(Twist.ROULETTE, 5);
-		fight(context, server, settings);
-		until(server, s -> EVERYONE.stream().anyMatch(n -> !friend(s, n).getActiveEffects().isEmpty()), 130);
-		check(true, "Potion roulette works");
 		reset(server);
 	}
 

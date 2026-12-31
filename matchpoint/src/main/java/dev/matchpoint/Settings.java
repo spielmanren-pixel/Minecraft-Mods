@@ -32,7 +32,7 @@ public class Settings {
 	}
 
 	public enum Summary implements Named {
-		OPEN("Opens by itself", "Shows up after the round's best moment."),
+		OPEN("Opens by itself", "Shows up after the round."),
 		CHAT("A button in chat", "One click in chat."),
 		OFF("Off", null);
 
@@ -94,41 +94,29 @@ public class Settings {
 		ONE_SHOT(Kind.FIGHTS, "One in the chamber", "Your one arrow kills with a single hit. Every kill gives you a new one.", Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
 		ARMS_RACE(Kind.FIGHTS, "Arms race", "Every kill gives you the next, worse weapon. Get a kill with the last one to win.", Rule.ENDLESS, Rule.NO_ITEMS),
 		JUGGERNAUT(Kind.FIGHTS, "Juggernaut", "One player is huge and strong. Kill them to become the juggernaut, and stay it long enough to win.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
-		ASSASSINS(Kind.FIGHTS, "Assassins", "You have a secret target. Only that kill counts. Then you get a new one.", Rule.ENDLESS, Rule.COUNTED),
 		HILL(Kind.TAKE, "King of the hill", "Stand in the ring longer than anyone else. You always respawn.", Rule.ENDLESS, Rule.COUNTED, Rule.SECONDS),
-		ZONES(Kind.TAKE, "Three zones", "Stand in a zone to take it. Every zone you own keeps earning points.", Rule.ENDLESS, Rule.COUNTED),
 		FLAG(Kind.TAKE, "Capture the flag", "Grab the other team's flag and run it back to your base.", Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS),
-		KINGS(Kind.TAKE, "Protect the king", "You respawn as long as your king is alive. Kill the other king, then finish the team.", Rule.TEAMS),
 		BEDWARS(Kind.TAKE, "Bed Wars", "You respawn as long as your bed stands. Buy gear, cross the void and break every other bed.", ArenaMap.BED_ISLANDS, 0, Rule.TEAMS, Rule.NO_ITEMS),
 		BRIDGE(Kind.TAKE, "Bridge battle", "Cross the bridge and jump into their hole to score.", ArenaMap.BRIDGE_ISLES, 10, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
-		GEMS(Kind.TAKE, "Emerald rush", "Collect enough emeralds to win. If you die, you drop them all.", Rule.ENDLESS, Rule.COUNTED),
 		HOT_POTATO(Kind.PARTY, "Hot potato", "Hit someone to pass on the potato before it explodes. Last one left wins.", Rule.NO_ITEMS),
 		SMASH(Kind.PARTY, "Knock-off", "Knock everyone off the edge. The more hits you take, the further you fly.", ArenaMap.STAGE, 0, Rule.LIVES, Rule.NO_ITEMS),
 		SUMO(Kind.PARTY, "Sumo", "Push everyone off the ring. It keeps shrinking.", ArenaMap.RING, 0, Rule.LIVES, Rule.NO_ITEMS),
 		SPLEEF(Kind.PARTY, "Spleef", "Dig the snow away under the others. Fall through the last floor and you're out.", ArenaMap.SNOW_TOWER, 0, Rule.NO_ITEMS),
-		CRUMBLE(Kind.PARTY, "Crumbling floor", "The floor falls away under your feet, so keep running.", ArenaMap.SAND_TOWER, 0, Rule.NO_ITEMS),
-		COLORS(Kind.PARTY, "Color call", "Get to the right color before the rest of the floor vanishes. It gets faster.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
-		PAINT(Kind.PARTY, "Paint war", "Every block you walk on turns your color. Paint the most to win.", ArenaMap.WHITE_HALL, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
 		RISING(Kind.PARTY, "Rising lava", "The lava keeps rising. Climb, build and knock the others in."),
-		BUILD(Kind.PARTY, "Build battle", "Everyone builds the same thing. Then you visit every plot and give stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
-		SOCCER(Kind.SPORT, "Slime soccer", "Walk into the ball to dribble, and swing at it to shoot.", ArenaMap.STADIUM, 5, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
-		DODGEBALL(Kind.SPORT, "Dodgeball", "One hit and you're out. Catch the ball, and whoever threw it is out.", ArenaMap.COURT, 0, Rule.LIVES, Rule.TEAMS, Rule.NO_ITEMS),
-		BOATS(Kind.SPORT, "Boat race", "Race over the ice. The boxes help you, or hurt someone else.", ArenaMap.ICE_TRACK, 6, Rule.ENDLESS, Rule.NO_ITEMS),
-		LASER(Kind.SPORT, "Laser tag", "Lasers hit at once and bounce off mirrors. Three hits is a tag.", ArenaMap.LASER_HALL, 4, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		BUILD(Kind.PARTY, "Build battle", "Suggest something, build it, then give every plot stars.", ArenaMap.PLOTS, 3, Rule.ENDLESS, Rule.COUNTED, Rule.NO_ITEMS),
+		SOCCER(Kind.PARTY, "Slime soccer", "Walk into the ball to dribble, and swing at it to shoot.", ArenaMap.STADIUM, 5, Rule.ENDLESS, Rule.COUNTED, Rule.TEAMS, Rule.NO_ITEMS),
 		ANVILS(Kind.PARTY, "Anvil rain", "Anvils fall wherever the floor turns red. The third hit is the last. You can shove.", ArenaMap.ANVIL_YARD, 0, Rule.LIVES, Rule.NO_ITEMS),
-		SIMON(Kind.PARTY, "Simon says", "Do what Simon says, and nothing else. Three mistakes and you're out.", ArenaMap.COLOR_FLOOR, 0, Rule.NO_ITEMS),
 		GLASS(Kind.PARTY, "Glass bridge", "Only one pane in each row holds. Be the first one across.", ArenaMap.GLASS_BRIDGE, 4, Rule.ENDLESS, Rule.NO_ITEMS),
 		INFECTION(Kind.SECRETS, "Infection", "One player starts infected. Whoever dies joins them. Survive until time runs out.", null, 5, Rule.ENDLESS, Rule.SIDES),
-		FREEZE(Kind.SECRETS, "Freeze tag", "Taggers freeze whoever they hit. Stand next to a frozen friend to free them.", null, 4, Rule.ENDLESS, Rule.SIDES, Rule.NO_ITEMS),
 		DISGUISE(Kind.SECRETS, "Prop hunt", "Hiders turn into blocks. Seekers have to find them all.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
 		MYSTERY(Kind.SECRETS, "Murder mystery", "One of you is secretly the murderer. Collect gold for a bow and work out who it is.", null, 5, Rule.SIDES, Rule.NO_ITEMS),
 		SIEGE(Kind.TOGETHER, "Monster siege", "All of you against waves of monsters. Survive them all.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
 		BOSS(Kind.TOGETHER, "Boss battle", "All of you against one giant boss. It gets angrier as it loses health.", Rule.LIVES, Rule.SIDES, Rule.TOGETHER),
-		RANDOM(Kind.ANY, "Surprise me", "A different game every round.", null, 5, Rule.LIVES);
+		RANDOM(Kind.ANY, "Random game", "A different game every round.", null, 5, Rule.LIVES);
 
 		/** What the list of goals is grouped by. */
 		public enum Kind {
-			FIGHTS("Fights"), TAKE("Take and hold"), PARTY("Party games"), SPORT("Sports"), SECRETS("Hide and bluff"), TOGETHER("All together"), ANY("Anything");
+			FIGHTS("Fights"), TAKE("Take and hold"), PARTY("Party games"), SECRETS("Hide and bluff"), TOGETHER("All together"), ANY("Anything");
 
 			public final String label;
 
@@ -576,7 +564,7 @@ public class Settings {
 
 	/** Who you fight in a boss battle. */
 	public enum BossKind implements Named {
-		RANDOM("Surprise me", null),
+		RANDOM("Random", null),
 		COLOSSUS("The Colossus", "A giant of iron. Slow, but its slams shake the ground."),
 		BROODMOTHER("The Broodmother", "A giant spider that leaps far and calls her young."),
 		WARLORD("The Warlord", "A huge brute that charges at you and brings guards."),
@@ -627,8 +615,8 @@ public class Settings {
 
 	/** Whose settings friends change. */
 	public enum MenuKind implements Named {
-		SHARED("Shared with everyone", "Friends change the same settings as you."),
-		OWN("Everyone has their own", "Friends start from a copy of yours. Yours never change.");
+		SHARED("Shared", "Friends change the same settings as you."),
+		OWN("One for each", "Friends start from a copy of yours. Yours never change.");
 
 		public final String label;
 		public final String help;
@@ -654,7 +642,7 @@ public class Settings {
 		EASY("Easy", "They miss a lot and turn slowly."),
 		NORMAL("Normal", "About as good as most people."),
 		HARD("Hard", "They block, combo and hardly miss."),
-		INSANE("Insane", "As good as they get. Good luck!"),
+		INSANE("Insane", "As good as they get."),
 		MIXED("A bit of everything", "Every bot is as good as it is.");
 
 		public final String label, help;
@@ -792,6 +780,28 @@ public class Settings {
 		}
 	}
 
+	/** What the last page of the Bed Wars shop sells. */
+	public enum Rotating implements Named {
+		WEEKLY("This week's", "Two items a week, sometimes an upgrade."), ALL("All of them", null), NONE("None", null);
+
+		public final String label, help;
+
+		Rotating(String label, String help) {
+			this.label = label;
+			this.help = help;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+	}
+
 	public enum BedDistance implements Named {
 		CLOSE("Close", 0.86), NORMAL("Normal", 1), FAR("Far", 1.3);
 
@@ -887,8 +897,6 @@ public class Settings {
 	/** When players are outlined through walls. */
 	public enum Reveal implements Named {
 		NEVER("Never", null),
-		FLASHING("Flashing", "Everyone shows through walls for a moment, now and then."),
-		LAST_TWO("Last two", "The last two players show through walls."),
 		LEADER("The leader", "Whoever is winning shows through walls."),
 		ALWAYS("Always", "Everyone shows through walls.");
 
@@ -917,8 +925,7 @@ public class Settings {
 	public MatchMode matchMode = MatchMode.SINGLE;
 	public enum Chaos implements Named {
 		OFF("Off", null),
-		CROWD("Spectators vote", "Spectators vote on what happens next, like meteors or moon gravity."),
-		RANDOM("Random", "Something random happens now and then.");
+		RANDOM("On", "Something random happens now and then.");
 
 		public final String label;
 		public final String help;
@@ -941,7 +948,7 @@ public class Settings {
 
 	public enum Cards implements Named {
 		OFF("Off", null),
-		LOSERS("Everyone but the winner", "Everyone except the winner picks 1 of 3 cards after a round. Cards make you stronger for the match."),
+		LOSERS("All but the winner", "Everyone except the winner picks 1 of 3 cards after a round. Cards make you stronger for the match."),
 		EVERYONE("Everyone", "Everyone picks 1 of 3 cards after a round. Cards make you stronger for the match.");
 
 		public final String label;
@@ -965,7 +972,7 @@ public class Settings {
 
 	public enum Heroes implements Named {
 		OFF("Off", null),
-		CHOOSE("Everyone picks", "Pick one of 21 heroes. F uses your power. Fighting charges a bigger one."),
+		CHOOSE("Everyone picks", "F uses your power. Fighting charges a bigger one."),
 		RANDOM("Random heroes", "A random hero every round. F uses your power. Fighting charges a bigger one.");
 
 		public final String label;
@@ -989,7 +996,7 @@ public class Settings {
 
 	public Heroes heroes = Heroes.OFF;
 	/** Sudden things in the middle of a fight, and who decides about them. */
-	public Chaos chaos = Chaos.CROWD;
+	public Chaos chaos = Chaos.OFF;
 	public int chaosSeconds = 45;
 	/** Who picks a card between the rounds of a match. */
 	public Cards cards = Cards.LOSERS;
@@ -1004,6 +1011,8 @@ public class Settings {
 	public boolean bracketSeeded = true;
 	public WinBy winBy = WinBy.WINS;
 	public int breakSeconds = 10;
+	/** The winner shows for two seconds, and then the next round starts. */
+	public boolean fastRounds = false;
 	/** Extra hearts for whoever has won fewer rounds. */
 	public boolean underdog = false;
 	public Underdog underdogHelp = Underdog.HEARTS;
@@ -1057,7 +1066,6 @@ public class Settings {
 	public int hillMoveSeconds = 0;
 	/** Kills that end a round early. 0 means only time does. */
 	public int killTarget = 0;
-	public int assassinTarget = 5;
 	public int flagTarget = 3;
 	public int flagSlow = 10;
 	public boolean flagOutline = true;
@@ -1065,11 +1073,6 @@ public class Settings {
 	public int flagGround = 15;
 	/** A team can only score while its own flag is home. */
 	public boolean flagHome = false;
-	public int kingHearts = 10;
-	public boolean kingOutline = true;
-	public int gemTarget = 10;
-	/** Seconds between new emeralds. */
-	public int gemSeconds = 5;
 	public int fuseSeconds = 30;
 	public int potatoSpeed = 20;
 	public int juggernautHearts = 10;
@@ -1078,22 +1081,18 @@ public class Settings {
 	/** 0 means one for every five players. */
 	public int firstInfected = 0;
 	public int infectedSpeed = 15;
-	public int zoneTarget = 100;
 	public int goalTarget = 3;
-	public int laserTarget = 15;
 	public int bridgeTarget = 5;
-	public int raceLaps = 3;
-	public int zoneRadius = 3;
 	/** Kills to win one in the chamber. */
 	public int shotTarget = 10;
 	/** Floors above each other in spleef and crumbling floor. */
 	public int floors = 3;
-	/** How long there is to reach the first color. It gets shorter every time. */
-	public int colorSeconds = 6;
 	/** Taggers, seekers or murderers. 0 means it fits the number of players. */
 	public int hunters = 0;
 	/** How long hiders have before the seekers come. */
 	public int hideSeconds = 30;
+	/** Build battle: how long everyone has to suggest something. */
+	public int ideaSeconds = 30;
 	/** Gold for a bow in a murder mystery. */
 	public int goldForBow = 10;
 	/** Seconds between two layers of lava. */
@@ -1134,22 +1133,20 @@ public class Settings {
 	/** Whether players who are out for good leave their items behind. */
 	/** Watchers float around as their own head, for everyone. */
 	public boolean showWatchers = true;
-	/** A small stone with last words where someone went down. */
-	public boolean gravestones = true;
-	/** Whoever watches can cheer, or throw tomatoes that do nothing. */
-	public boolean cheers = true;
 	/** Every swing throws a harmless snowball in the break between two rounds. */
 	public boolean breakSnow = true;
 	/** What someone picks while gathering goes to someone else. */
 	public boolean passItOn;
-	/** Whoever is out fights one more time, above the map, to get back in. */
-	public boolean secondChance;
 	public boolean dropLoot = true;
 	public StarterGear starterGear = StarterGear.FOOD;
 	public List<JsonElement> starterItems = new ArrayList<>();
 	/** Mix the teams again every round of a match. */
 	public boolean newTeams = false;
 	public ArenaMap map = ArenaMap.MY_WORLD;
+	/** The ones people built themselves that can't come up by themselves, by name. */
+	public Set<String> ownOut = new LinkedHashSet<>();
+	/** Which of the maps people built themselves, by its name, or nothing. */
+	public String ownMap = "";
 	public MapSize mapSize = MapSize.AUTO;
 	/** For {@link MapSize#CUSTOM}, from the middle to the wall. */
 	public int mapRadius = 40;
@@ -1168,7 +1165,6 @@ public class Settings {
 	public boolean botsMakeRoom = true;
 	/** All of the people on one team, all of the bots on the other. */
 	public boolean botsTogether = false;
-	public boolean botChat = true;
 	public int graceSeconds = 0;
 	public int hearts = 10;
 	public int borderMinutes = 0;
@@ -1177,10 +1173,6 @@ public class Settings {
 	/** Minutes before it starts to move. */
 	public int borderDelay = 0;
 	public Reveal reveal = Reveal.NEVER;
-	public int flashSeconds = 60;
-	public int flashCount = 3;
-	/** Everyone gets a compass that points at the nearest enemy. */
-	public boolean tracker = false;
 	/** Rewards come with every kill, or every second, third and so on. */
 	public int killEvery = 1;
 	public Healing healing = Healing.NONE;
@@ -1208,9 +1200,6 @@ public class Settings {
 	/** Pays the items again for every kill beyond the streak. */
 	public boolean bountyGrows = false;
 	public boolean bountyOutline = false;
-	/** Killed players drop their head. */
-	public boolean trophies = false;
-	public boolean fireworks = true;
 	public boolean useHandicaps = false;
 	/** Player id to extra hearts, or fewer when negative. */
 	public Map<String, Integer> handicaps = new LinkedHashMap<>();
@@ -1225,32 +1214,19 @@ public class Settings {
 	/** Hits are always at full strength, like in old versions of the game. */
 	public boolean noCooldown = false;
 	public boolean showHealth = false;
-	public boolean lightning = false;
-	public boolean heartbeat = true;
 	public boolean glowDrops = true;
 	public boolean hitInfo = true;
-	public boolean hitSound = true;
 	public boolean watcherNightVision = true;
-	public boolean explainGoal = true;
 	public boolean bigMoments = true;
-	/** The last blow of a round in slow motion. */
-	public boolean slowFinish = true;
-	/** Everything in the wardrobe is there for everyone, whatever their level. */
-	public boolean allLooks;
-	/** Fire at the feet of whoever is on a streak. */
-	public boolean streakFlames = true;
 	public boolean safeTimer = true;
 	public boolean killFeed = true;
-	public boolean warnings = true;
 	public boolean followKiller = true;
 	public boolean teamChatDefault;
 	/** While a fight is on, what players who are out say only reaches others who are out or watching. */
 	public boolean quietWatchers;
-	public boolean tabInfo = true;
-	public boolean headsUp = true;
+	public boolean tabInfo;
 	public boolean pointTheWay = true;
 	public boolean autoArmor = true;
-	public boolean tips = true;
 	public boolean naturalRegen = true;
 	public boolean hunger = true;
 	public boolean fallDamage = true;
@@ -1268,16 +1244,12 @@ public class Settings {
 	public boolean hostileMobs = true;
 	public boolean passiveMobs = true;
 	public boolean mobGriefing = true;
-	/** Minutes between waves of monsters. 0 means none. */
-	public int waveMinutes = 0;
 	/** Monsters in the first wave, and how many more come every time. */
 	public int waveSize = 6;
 	public int waveGrowth = 2;
 	public Monsters waveMonsters = Monsters.MIXED;
 
 	// Fun with friends
-	/** Everyone can guess who wins with /bet. */
-	public boolean bets = true;
 	/** Players see whoever watches as a floating head. */
 	/** What the list at the side shows. */
 	public boolean boardTeams = true;
@@ -1286,12 +1258,8 @@ public class Settings {
 	/** What happens next and when, at the bottom of the scoreboard. */
 	public boolean boardNext = true;
 	public boolean boardDeaths = false;
-	/** First blood, revenge kills and the round's best moments in chat. */
-	public boolean shoutOuts = true;
 	/** After a round, everyone can vote to play again. It starts once all of them want it. */
 	public boolean rematch = true;
-	/** After a round, everyone sees its best moment again, in slow motion. */
-	public boolean highlights = true;
 	/** Before a round, a camera flies around the map. */
 	public boolean flyover = true;
 	/** What happens with the summary after a round, and after a match. */
@@ -1304,12 +1272,6 @@ public class Settings {
 	public List<Recap.Part> matchParts = new ArrayList<>(Recap.MATCH);
 	/** The numbers in everyone's line, in this order. */
 	public List<Recap.Column> summaryColumns = new ArrayList<>(Recap.COLUMNS);
-	/** The most awards there are, whether some of them are jokes, and whether everyone gets one. */
-	public int summaryAwards = 6;
-	public boolean sillyAwards = true;
-	public boolean awardForAll = true;
-	/** How everyone did, in chat too. */
-	public boolean resultsInChat = true;
 	/** Which of someone's own presets these settings came from, or nothing. */
 	public String preset = "";
 	public Knockback knockback = Knockback.NORMAL;
@@ -1317,8 +1279,6 @@ public class Settings {
 	public int meleePercent = 100;
 	/** How hard arrows hit, in percent. */
 	public int arrowPercent = 100;
-	/** An arrow to the head does half more. */
-	public boolean headshots = false;
 	/** How far away someone can be hit, in tenths of a block more than normal. */
 	public int reachMore = 0;
 	public boolean shields = true;
@@ -1333,11 +1293,17 @@ public class Settings {
 	public Pvp combat = Pvp.FITS;
 	public BedLineup bedLineup = BedLineup.FITS;
 	public BedPlan.Theme bedTheme = BedPlan.Theme.RANDOM;
+	/** The map somebody built that Bed Wars is on, when that's what was chosen. */
+	public String bedMap = "";
+	public SkyTheme skyTheme = SkyTheme.ISLANDS;
+	/** The same for Sky wars. */
+	public String skyMap = "";
 	public BedSpeed bedSpeed = BedSpeed.NORMAL;
 	public BedPace bedPace = BedPace.NORMAL;
 	public BedDistance bedDistance = BedDistance.NORMAL;
 	public BedCover bedCover = BedCover.NONE;
 	public BedStart bedStart = BedStart.NOTHING;
+	public Rotating bedExtras = Rotating.WEEKLY;
 	public int bedRespawn = 5;
 	/** How high above the islands anyone can build. */
 	public int bedHeight = 24;
@@ -1349,14 +1315,26 @@ public class Settings {
 	public boolean bedKeepTools = false;
 	/** Everything in the shops costs half. */
 	public boolean bedSale = false;
+	/** How often someone comes back after their bed is gone. */
+	public int bedLives = 0;
+	/** Once a game, a team can buy its broken bed back. */
+	public boolean bedRebuy = false;
+	/** Whoever falls lands on their own island again. */
+	public boolean bedSafeVoid = false;
+	/** Seconds until a placed block vanishes, or 0 for never. */
+	public int bedFade = 0;
+	/** Minutes between trading islands, or 0 for never. */
+	public int bedSwap = 0;
+	/** The upgrades shop is there. */
+	public boolean bedUpgrades = true;
 	/** All beds break at some point, so no game goes on forever. */
 	public boolean bedGone = true;
 	public boolean bedDragons = true;
 	/** Teams are made so that whoever wins most, by the records in this world, is spread out. */
 	public boolean fairTeams = false;
-	/** Teams have names, such as the Red Rascals, and can choose their own. */
-	public boolean teamTitles = true;
 	/** Everyone can say which team they want to be on. */
+	/** The lobby opens as soon as friends can join. */
+	public boolean lobbyOpens = true;
 	public boolean pickTeams = true;
 
 	/** Player ids that watch instead of playing. */
@@ -1459,6 +1437,28 @@ public class Settings {
 		return java.util.Arrays.stream(Settings.class.getFields()).filter(f -> !Modifier.isStatic(f.getModifiers())).toList();
 	}
 
+	/** Where a round with these settings is. */
+	public Place place() {
+		return new Place(map, map == ArenaMap.OWN ? ownMap : "");
+	}
+
+	public void place(Place place) {
+		map = place.map();
+		ownMap = place.own();
+	}
+
+	/** What the map is called. */
+	public String mapLabel() {
+		return map == ArenaMap.OWN ? ownMap : map == ArenaMap.BED_ISLANDS && !bedMap.isEmpty() ? bedMap : map.label;
+	}
+
+	/** The same, but for a game that brings its own map it's that one. */
+	public String whereLabel() {
+		if (goal == Goal.BEDWARS && !bedMap.isEmpty()) return bedMap;
+		if (goal == Goal.SKYWARS && !skyMap.isEmpty()) return skyMap;
+		return goal.arena != null ? goal.arena.label : mapLabel();
+	}
+
 	/** The maps that can come up by themselves. When every single one was left out, they're all back. */
 	public List<ArenaMap> mapsIn() {
 		List<ArenaMap> in = ArenaMap.BUILT.stream().filter(m -> !mapsOut.contains(m)).toList();
@@ -1474,7 +1474,14 @@ public class Settings {
 			throw new AssertionError(e);
 		}
 		twists.removeIf(Objects::isNull);
-		mapsOut.removeIf(m -> !ArenaMap.BUILT.contains(m));
+		mapsOut.removeIf(m -> m == null || !ArenaMap.BUILT.contains(m));
+		ownOut.removeIf(Objects::isNull);
+		ownMap = map == ArenaMap.OWN ? OwnMaps.clean(ownMap) : "";
+		if (map == ArenaMap.OWN && ownMap.isEmpty()) map = ArenaMap.MY_WORLD;
+		bedMap = bedTheme == BedPlan.Theme.OWN ? OwnMaps.clean(bedMap) : "";
+		if (bedTheme == BedPlan.Theme.OWN && bedMap.isEmpty()) bedTheme = BedPlan.Theme.RANDOM;
+		skyMap = skyTheme == SkyTheme.OWN ? OwnMaps.clean(skyMap) : "";
+		if (skyTheme == SkyTheme.OWN && skyMap.isEmpty()) skyTheme = SkyTheme.ISLANDS;
 		twistPower.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getKey().power == null);
 		twistPower.replaceAll((twist, power) -> Math.clamp(power, twist.power.min(), twist.power.max()));
 		items.removeIf(Objects::isNull);
@@ -1524,8 +1531,7 @@ public class Settings {
 
 	/** Whether the summaries come and look the same with these. */
 	public boolean sameSummaries(Settings s) {
-		return roundSummary == s.roundSummary && matchSummary == s.matchSummary && summarySeconds == s.summarySeconds && roundParts.equals(s.roundParts) && matchParts.equals(s.matchParts) && summaryColumns.equals(s.summaryColumns)
-			&& summaryAwards == s.summaryAwards && sillyAwards == s.sillyAwards && awardForAll == s.awardForAll;
+		return roundSummary == s.roundSummary && matchSummary == s.matchSummary && summarySeconds == s.summarySeconds && roundParts.equals(s.roundParts) && matchParts.equals(s.matchParts) && summaryColumns.equals(s.summaryColumns);
 	}
 
 	/** Takes over how the summaries look. */
@@ -1536,10 +1542,6 @@ public class Settings {
 		roundParts = s.roundParts;
 		matchParts = s.matchParts;
 		summaryColumns = s.summaryColumns;
-		summaryAwards = s.summaryAwards;
-		sillyAwards = s.sillyAwards;
-		awardForAll = s.awardForAll;
-		resultsInChat = s.resultsInChat;
 	}
 
 	/** Takes over how fights feel, and everything that's only about what people see and hear. */
@@ -1548,40 +1550,26 @@ public class Settings {
 		bots = s.bots;
 		botSkill = s.botSkill;
 		botsMakeRoom = s.botsMakeRoom;
-		botChat = s.botChat;
 		combat = s.combat;
 		knockback = s.knockback;
 		meleePercent = s.meleePercent;
 		arrowPercent = s.arrowPercent;
-		headshots = s.headshots;
 		reachMore = s.reachMore;
 		mapsOut.addAll(s.mapsOut);
+		ownOut.addAll(s.ownOut);
 		showWatchers = s.showWatchers;
-		gravestones = s.gravestones;
-		cheers = s.cheers;
 		breakSnow = s.breakSnow;
-		fireworks = s.fireworks;
-		lightning = s.lightning;
-		heartbeat = s.heartbeat;
 		glowDrops = s.glowDrops;
 		hitInfo = s.hitInfo;
-		hitSound = s.hitSound;
 		showHealth = s.showHealth;
 		watcherNightVision = s.watcherNightVision;
-		explainGoal = s.explainGoal;
 		bigMoments = s.bigMoments;
-		slowFinish = s.slowFinish;
-		allLooks = s.allLooks;
-		streakFlames = s.streakFlames;
 		killFeed = s.killFeed;
-		warnings = s.warnings;
 		followKiller = s.followKiller;
 		quietWatchers = s.quietWatchers;
 		tabInfo = s.tabInfo;
-		headsUp = s.headsUp;
 		pointTheWay = s.pointTheWay;
 		autoArmor = s.autoArmor;
-		tips = s.tips;
 		locatorBar = s.locatorBar;
 		scoreboard = s.scoreboard;
 		boardTeams = s.boardTeams;
@@ -1589,8 +1577,6 @@ public class Settings {
 		boardStreaks = s.boardStreaks;
 		boardNext = s.boardNext;
 		boardDeaths = s.boardDeaths;
-		shoutOuts = s.shoutOuts;
-		highlights = s.highlights;
 		flyover = s.flyover;
 	}
 
@@ -1613,14 +1599,9 @@ public class Settings {
 		return goal.is(Goal.Rule.LIVES);
 	}
 
-	/** Whether being out can be undone with a fight above the map. */
-	public boolean hasSecondChance() {
-		return goal == Goal.LAST_STANDING && matchMode != MatchMode.KNOCKOUT;
-	}
-
 	/** Whether anyone ever comes back after dying. */
 	public boolean comingBack() {
-		return endless() || goal == Goal.KINGS || goal == Goal.DISGUISE || livesEach() > 1;
+		return endless() || goal == Goal.DISGUISE || livesEach() > 1;
 	}
 
 	/** Players bring items of their own. In some goals the goal hands out everything. */
@@ -1655,12 +1636,8 @@ public class Settings {
 		return switch (goal) {
 			case HILL, JUGGERNAUT -> hillSeconds;
 			case FLAG -> flagTarget;
-			case GEMS -> gemTarget;
-			case ASSASSINS -> assassinTarget;
 			case MOST_KILLS -> killTarget;
-			case ZONES -> zoneTarget;
 			case SOCCER -> goalTarget;
-			case LASER -> laserTarget;
 			case BRIDGE -> bridgeTarget;
 			case ONE_SHOT -> shotTarget;
 			default -> 0;
@@ -1681,7 +1658,7 @@ public class Settings {
 			case RANDOM -> "random loot";
 			case NOTHING -> "starter gear";
 		};
-		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "surprise goal" : goal.label.toLowerCase(java.util.Locale.ROOT);
+		String win = goal == Goal.LAST_STANDING && lives > 1 ? lives + " lives" : goal == Goal.RANDOM ? "random games" : goal.label.toLowerCase(java.util.Locale.ROOT);
 		String match = goal.together() ? "" : switch (matchMode) {
 			case SINGLE -> "";
 			case ROUNDS -> ", " + matchTarget + " rounds";
@@ -1689,7 +1666,7 @@ public class Settings {
 			case FIRST_TO -> ", first to " + (winBy == WinBy.SURVIVAL ? duration(matchTarget * 10) : matchTarget);
 		};
 		int odd = twists.size() + randomTwists;
-		return gather + ", " + (goal.arena != null ? goal.arena.label : map.label) + ", " + win + match + (odd == 0 ? "" : odd == 1 ? ", 1 twist" : ", " + odd + " twists");
+		return gather + ", " + whereLabel() + ", " + win + match + (odd == 0 ? "" : odd == 1 ? ", 1 twist" : ", " + odd + " twists");
 	}
 
 	/** Splits seconds the way people say them: 45s, 3 min, 2:30. */

@@ -58,12 +58,14 @@ public final class Online {
 
 	/** What the leaderboard answered, for one way of sorting it. */
 	public static final class Board {
-		public String by = "xp", goal = "";
+		public String by = "wins", goal = "";
 		/** Everyone on it, also those further down. */
 		public int total;
 		public List<Stats.Line> players = new ArrayList<>();
 		/** What went wrong, in words, or null. */
 		public String problem;
+		/** It answered, so when nobody is on it, that's how it is. */
+		public boolean here;
 		transient long at;
 		transient boolean asking;
 	}
@@ -264,13 +266,12 @@ public final class Online {
 		if (!on()) return;
 		if (!saved.brought.equals(saved.address)) {
 			saved.queue.clear();
-			List<Stats.Line> all = game.stats.board(Stats.Sort.LEVEL);
+			List<Stats.Line> all = game.stats.board(Stats.Sort.WINS);
 			for (int from = 0; from < all.size(); from += 100) {
 				JsonArray players = new JsonArray();
 				for (Stats.Line l : all.subList(from, Math.min(all.size(), from + 100))) {
 					if (hides(l.id)) continue;
 					JsonObject one = player(l.id, l.name, l.xp, l.rounds, l.wins, l.kills, l.deaths, l.assists, l.finals, l.beds, l.seconds, l.damage, l.streak, l.shot);
-					one.addProperty("nights", l.nights);
 					JsonObject goals = new JsonObject();
 					l.goals.forEach((goal, g) -> {
 						JsonObject o = new JsonObject();
@@ -322,11 +323,10 @@ public final class Online {
 		send(goal, players);
 	}
 
-	/** Something won outside a round: a match or a whole game night. */
-	void extra(String id, String name, int xp, boolean night) {
+	/** Something won outside a round: a match. */
+	void extra(String id, String name, int xp) {
 		if (!on() || hides(id)) return;
 		JsonObject p = player(id, name, xp, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-		if (night) p.addProperty("nights", 1);
 		JsonArray players = new JsonArray();
 		players.add(p);
 		send(null, players);
@@ -416,6 +416,7 @@ public final class Online {
 				now.problem = problem != null ? "The leaderboard is offline. Your games are saved and sent later." : answer.statusCode() == 429 ? "The leaderboard is full for today. Your games are saved and sent tomorrow."
 					: answer.statusCode() != 200 ? "The leaderboard has a problem. Your games are saved and sent later." : null;
 				if (now.problem == null) {
+					now.here = true;
 					try {
 						Board got = Settings.GSON.fromJson(answer.body(), Board.class);
 						now.total = got.total;

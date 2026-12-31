@@ -29,7 +29,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: matchpoint
-          path: matchpoint/build/libs/*.jar
+          # Only the one to play with, not the one with the code in it.
+          path: matchpoint/build/libs/*[0-9].jar
 
   leaderboard:
     runs-on: ubuntu-24.04
@@ -49,24 +50,24 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "speed cup"
-          - "soak3 wardrobe bedteams"
+          - "speed cup icons killcam"
+          - "soak3 again bedteams bedextras"
           - "soak2 quick match bots"
-          - "surprises round stats moretwists"
-          - "panel rooftops,moon,giants_room botrain hunt"
-          - "soak4 haunted_manor,candy_island teamgoals bedwars"
+          - "surprises round stats moretwists ownmaps ownbeds workshop"
+          - "panel rooftops,giants_room botrain hunt isles"
+          - "soak4 haunted_manor teamgoals bedwars"
           - "monkey1 goals rejoin guard"
           - "summary partygames friends feel"
-          - "fly jungle,maze,canyon,cherry_grove tools,freshtwists highlight"
+          - "fly jungle,maze,canyon,cherry_grove tools,freshtwists combat"
           - "soak1 display fun races sports"
-          - "botfights heads swamp,crystal_cavern,sunken_city twists rewards"
-          - "botballs carnival,winter_village modes replays"
+          - "botfights heads twists rewards"
+          - "botballs winter_village modes replays"
           - "monkey2 botsecrets botbuild floorgames jokes"
-          - "botparty desert,harbor,castle botbeds cards isles"
-          - "colosseum,frozen_lake,sky_islands,lava_bridges paintbuild,hidebluff extras bedlooks sologoals"
-          - "bottogether heroes newgoals botraces owner"
-          - "botteams botplaces newmenus night bossfight"
-          - "town,mushrooms,volcano botislands tour pairs combat"
+          - "botparty desert,harbor,castle botbeds cards"
+          - "colosseum,frozen_lake,sky_islands paintbuild,hidebluff extras bedlooks sologoals"
+          - "bottogether heroes newgoals botraces owner bedrules"
+          - "botteams botplaces newmenus lobby bossfight"
+          - "town,volcano botislands tour pairs lobbygames"
     defaults:
       run:
         working-directory: matchpoint
@@ -93,6 +94,8 @@ jobs:
         timeout-minutes: 20
         env:
           TESTS: ${{ matrix.tests }}
+          # With the jar itself, the way everyone else has it.
+          PACKED: 1
           # The virtual screen has no sRGB support.
           SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
         run: |

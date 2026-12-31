@@ -11,7 +11,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -39,7 +38,6 @@ final class SkyWars extends Play {
 		s.pvp = true;
 		s.hunger = false;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.graceSeconds = 0;
 		s.dropLoot = true;
 		s.afterDying = Settings.AfterDying.DROP;
@@ -85,6 +83,7 @@ final class SkyWars extends Play {
 			if (chunk == null) continue;
 			for (var e : chunk.getBlockEntities().entrySet()) if (e.getValue() instanceof ChestBlockEntity && Math.abs(e.getKey().getY() - game.center.getY()) < 24) chests.add(e.getKey().immutable());
 		}
+		if (game.ownMap() != null) for (BlockPos at : chests) if (level.getBlockEntity(at) instanceof ChestBlockEntity chest && !chest.isEmpty()) theirs.add(at);
 		fill();
 	}
 
@@ -99,7 +98,11 @@ final class SkyWars extends Play {
 		return all;
 	}
 
+	/** On a map somebody built: what they put in a chest themselves stays in it. */
+	private final Set<BlockPos> theirs = new HashSet<>();
+
 	private boolean mid(BlockPos at) {
+		if (game.ownMap() != null) return game.starts.stream().noneMatch(s -> Math.hypot(at.getX() + 0.5 - s.x, at.getZ() + 0.5 - s.z) < 13);
 		return Math.hypot(at.getX() - game.center.getX(), at.getZ() - game.center.getZ()) < ring(game.starts == null ? game.contestants.size() : game.starts.size()) - 8;
 	}
 
@@ -109,7 +112,6 @@ final class SkyWars extends Play {
 			fill();
 			looked.clear();
 			game.broadcast(Component.literal("The chests are full again!").withStyle(ChatFormatting.GOLD));
-			game.sound(SoundEvents.CHEST_OPEN, 1);
 		} else if (game.clock % REFILL == REFILL - 200) game.headsUp("The chests refill in 10 seconds");
 		if (every(30)) for (BlockPos at : chests) if (game.arenaLevel().getBlockEntity(at) instanceof ChestBlockEntity chest && !chest.isEmpty())
 			game.arenaLevel().sendParticles(ParticleTypes.WAX_ON, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 2, 0.3, 0.2, 0.3, 0);
@@ -132,7 +134,7 @@ final class SkyWars extends Play {
 		ServerLevel level = game.arenaLevel();
 		java.util.Random random = new java.util.Random(level.getRandom().nextLong());
 		List<ChestBlockEntity> all = new ArrayList<>();
-		for (BlockPos at : into) if (level.getBlockEntity(at) instanceof ChestBlockEntity chest) {
+		for (BlockPos at : into) if (!theirs.contains(at) && level.getBlockEntity(at) instanceof ChestBlockEntity chest) {
 			chest.clearContent();
 			all.add(chest);
 		}

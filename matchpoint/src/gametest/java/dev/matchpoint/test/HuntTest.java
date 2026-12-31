@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.Blocks;
 
-/** Loot chests, asking for a team, bets, and a camera that picks whom to watch. */
+/** Loot chests, asking for a team, and a camera that picks whom to watch. */
 public class HuntTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -80,17 +80,6 @@ public class HuntTest implements FabricClientGameTest {
 		settings.matchMode = Settings.MatchMode.values()[0];
 		action(server, "start", settings);
 		waitFor(server, Phase.COUNTDOWN, 2400);
-		type(server, "Friend3", "bet");
-		context.waitTicks(3);
-		server.runOnServer(s -> {
-			List<String> page = List.copyOf(Peek.pictures(friend(s, "Friend3")).values());
-			check(page.stream().filter(p -> p.contains("% likely to win") && p.contains("points if you're right")).count() == 4, "A page shows everyone's chances: " + page);
-			int all = Peek.chances();
-			check(all >= 95 && all <= 105, "Together they add up to about 100, and it was " + all);
-			friend(s, "Friend3").closeContainer();
-		});
-		type(server, "Friend3", "bet Friend1");
-		type(server, "Friend2", "bet Friend2");
 		waitFor(server, Phase.FIGHT, 600);
 		context.waitTicks(5);
 		context.takeScreenshot("hunt");
@@ -120,17 +109,16 @@ public class HuntTest implements FabricClientGameTest {
 			if (c.player.isDeadOrDying()) c.player.respawn();
 		});
 		context.waitTicks(20);
-		type(server, null, "watch auto");
+		String[] first = {""};
+		type(server, null, "watch next");
 		context.waitTicks(15);
 		server.runOnServer(s -> {
 			check(host(s).getCamera() != host(s), "The game picks someone to watch");
-			ServerPlayer hit = friend(s, "Friend2");
-			hit.setInvulnerableTime(0);
-			hit.damageCooldownTime = 0;
-			hit.hurtServer(hit.level(), hit.damageSources().playerAttack(friend(s, "Friend3")), 6);
+			first[0] = host(s).getCamera().getPlainTextName();
 		});
-		context.waitTicks(140);
-		server.runOnServer(s -> check(host(s).getCamera() == friend(s, "Friend2") || host(s).getCamera() == friend(s, "Friend3"), "And goes to where the fight is: " + host(s).getCamera().getPlainTextName()));
+		type(server, null, "watch next");
+		context.waitTicks(15);
+		server.runOnServer(s -> check(host(s).getCamera() != host(s) && !host(s).getCamera().getPlainTextName().equals(first[0]), "And the next one after that: " + host(s).getCamera().getPlainTextName()));
 		context.takeScreenshot("hunt-watching");
 		type(server, null, "watch free");
 		context.waitTicks(15);
@@ -138,8 +126,6 @@ public class HuntTest implements FabricClientGameTest {
 		slay(server, "Friend2", "Friend1");
 		slay(server, "Friend3", "Friend1");
 		waitFor(server, Phase.ENDED, 60);
-		context.waitTicks(3);
-		server.runOnServer(s -> check(Peek.stats("Friend3").called == 1 && Peek.stats("Friend2").called == 0 && Peek.stats("Friend2").bets == 1, "Whoever bet on the winner gets it counted"));
 		reset(server);
 		server.runOnServer(s -> check(Peek.treasure().isEmpty() || Peek.treasure().stream().noneMatch(at -> s.overworld().getBlockState(at).is(Blocks.CHEST)), "The chests are gone again"));
 	}
@@ -170,7 +156,7 @@ public class HuntTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			long blue = List.of("Player0", "Friend1", "Friend2").stream().filter(n -> Peek.team(n) == 1).count();
 			check(blue == 2 && Peek.team("Friend3") == 0, "Everyone gets the team they asked for, as long as there's room");
-			check(Peek.teamName(1).startsWith("Blue ") && !Peek.teamName(1).equals("Blue team"), "Teams have names: " + Peek.teamName(0) + " against " + Peek.teamName(1));
+			check(Peek.teamName(1).equals("Blue team"), "Teams are called by their color: " + Peek.teamName(0) + " against " + Peek.teamName(1));
 		});
 		type(server, "Friend3", "mp teamname red Soggy Waffles");
 		server.runOnServer(s -> check(Peek.teamName(0).equals("Red Soggy Waffles"), "And can choose their own: " + Peek.teamName(0)));

@@ -2,7 +2,6 @@ package dev.matchpoint.client;
 
 import dev.matchpoint.Recap;
 import dev.matchpoint.RecapInfo;
-import dev.matchpoint.Stats;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -12,14 +11,13 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * Everything a summary is made of, drawn. The page after a round uses these, and so does the small picture of it where
  * you choose what's on it. They come up one after another the first time, and stand still from then on.
  */
 final class SummaryParts {
-	private static final int[] TONES = {0xFFFF7B7B, 0xFF6FA8FF, 0xFF7BE58A, 0xFFFFD75E, 0xFF62E6E6, 0xFFF29BE8, 0xFFFFA95E, 0xFFD5DEEE, 0xFFB58CFF, 0xFF3FBFA5, 0xFFC7E36B, 0xFFD9A07B};
+	private static final int[] TONES = {0xFFFF7B7B, 0xFF6FA8FF, 0xFF7BE58A, 0xFFFFD75E, 0xFF62E6E6, 0xFFF29BE8, 0xFFFFA95E, 0xFFDCDEE1, 0xFFB58CFF, 0xFF3FBFA5, 0xFFC7E36B, 0xFFD9A07B};
 
 	private final RecapInfo info;
 	private final Recap recap;
@@ -41,6 +39,17 @@ final class SummaryParts {
 		this.live = live;
 	}
 
+	/** Only what everyone wants to know: the scores, or who beat whom in a tournament. */
+	List<Piece> brief(boolean tree, int width) {
+		if (tree) return List.of(new Tree(width));
+		List<Piece> all = new ArrayList<>();
+		if (recap.people.isEmpty()) return all;
+		Table table = new Table(width, List.of(Recap.Column.SCORE, Recap.Column.KILLS, Recap.Column.DEATHS));
+		all.add(new Head(table));
+		for (int i = 0; i < recap.people.size(); i++) all.add(new Line(table, i));
+		return all;
+	}
+
 	/** One part, this wide. Empty when there's nothing to say about it. */
 	List<Piece> build(Recap.Part part, int width) {
 		List<Piece> all = new ArrayList<>();
@@ -56,7 +65,7 @@ final class SummaryParts {
 			case TABLE -> {
 				if (recap.people.isEmpty()) return all;
 				all.add(new Title(width, "Everyone"));
-				Table table = new Table(width);
+				Table table = new Table(width, info.columns);
 				all.add(new Head(table));
 				for (int i = 0; i < recap.people.size(); i++) all.add(new Line(table, i));
 			}
@@ -82,16 +91,6 @@ final class SummaryParts {
 				all.add(new Title(width, recap.whole ? "You" : "Your round"));
 				all.add(new You(width, me));
 			}
-			case AWARDS -> {
-				if (info.awards.isEmpty()) return all;
-				all.add(new Title(width, "Awards"));
-				for (int i = 0; i < info.awards.size(); i++) all.add(new Prize(width, info.awards.get(i), i));
-			}
-			case MOMENT -> {
-				if (recap.moment == null || recap.moment.isEmpty()) return all;
-				all.add(new Title(width, "Best moment"));
-				all.add(new Moment(width));
-			}
 			case DUELS -> {
 				List<Recap.Duel> duels = recap.duels();
 				if (duels.isEmpty()) return all;
@@ -108,7 +107,7 @@ final class SummaryParts {
 			}
 			case NEWS -> {
 				if (recap.news.isEmpty()) return all;
-				all.add(new Title(width, "New records and badges"));
+				all.add(new Title(width, "New records"));
 				for (String text : recap.news.subList(0, Math.min(10, recap.news.size()))) all.add(new News(width, text));
 			}
 		}
@@ -122,7 +121,7 @@ final class SummaryParts {
 	}
 
 	static int medal(int place) {
-		return place == 1 ? Look.GOLD : place == 2 ? 0xFFC9D3E3 : place == 3 ? 0xFFE0A070 : Look.QUIET;
+		return place == 1 ? Look.GOLD : place == 2 ? 0xFFD0D3D6 : place == 3 ? 0xFFE0A070 : Look.QUIET;
 	}
 
 	/** From 0 to 1, quickly at first. Both in thousandths of a second. */
@@ -135,7 +134,7 @@ final class SummaryParts {
 	}
 
 	private static void bar(GuiGraphicsExtractor g, float x, float y, float width, double done, int color) {
-		Draw.round(g, x, y, width, 4, 2, 0xFF2B364C);
+		Draw.round(g, x, y, width, 4, 2, 0xFF34363B);
 		float full = width * (float) Math.clamp(done, 0, 1);
 		if (full > 0.5f) Draw.round(g, x, y, Math.max(4, full), 4, 2, color);
 	}
@@ -174,7 +173,7 @@ final class SummaryParts {
 		}
 
 		void card(GuiGraphicsExtractor g, float over, int tone, float strength) {
-			Draw.round(g, getX(), getY(), width, height, 7, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over * 0.6f), tone, strength));
+			Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over * 0.6f), tone, strength));
 		}
 
 		void hover(List<Component> lines) {
@@ -235,9 +234,8 @@ final class SummaryParts {
 				Stand s = stands.get(i);
 				int color = medal(i + 1);
 				float full = i == 0 ? 42 : i == 1 ? 29 : 19, step = full * up, x = at[i], floor = getBottom(), top = floor - step, mid = x + each / 2;
-				if (i == 0) Draw.glow(g, mid, top - 24, each * 0.8f, 52, Look.fade(Look.GOLD, 0.22f * up));
-				Draw.round(g, x, top, each, step, 7, Look.mix(Look.WINDOW, color, 0.17f), Draw.TOP);
-				Draw.round(g, x, top, each, Math.min(step, 9), 7, Look.mix(Look.WINDOW, color, 0.30f), Draw.TOP);
+				Draw.round(g, x, top, each, step, Look.ROUND, Look.mix(Look.WINDOW, color, 0.17f), Draw.TOP);
+				Draw.round(g, x, top, each, Math.min(step, 9), Look.ROUND, Look.mix(Look.WINDOW, color, 0.30f), Draw.TOP);
 				if (step > 12) (i == 0 ? Type.HEAD : Type.TITLE).mid(g, String.valueOf(i + 1), mid, top + step / 2, each, color);
 				// Heads land on it from above, a little too far first.
 				float fall = Motion.back(Motion.since(began + 0.12, 0.38)), size = s.heads.size() == 1 ? 2.1f : Math.min(1.2f, (each - 4) / 17f / s.heads.size());
@@ -292,7 +290,7 @@ final class SummaryParts {
 				if (t.stage + 1 < stages && !t.third) {
 					// To where whoever wins goes next.
 					float to = getY() + 3 + (t.number / 2 + 0.5f) * (height - 6) / Math.max(1, most >> t.stage + 1), from = middle(t), half = x + each + gap / 2;
-					int line = t.winner != 0 ? Look.mix(Look.WINDOW, Look.GOLD, 0.6f) : 0xFF344056;
+					int line = t.winner != 0 ? Look.mix(Look.WINDOW, Look.GOLD, 0.6f) : 0xFF3D4045;
 					Draw.rect(g, x + each, from - 0.5f, gap / 2, 1, line);
 					Draw.rect(g, half - 0.5f, Math.min(from, to) - 0.5f, 1, Math.abs(to - from) + 1, line);
 					Draw.rect(g, half, to - 0.5f, gap / 2, 1, line);
@@ -300,14 +298,14 @@ final class SummaryParts {
 				// Whoever starts a stage later has no fight here.
 				if (t.free && (t.a.isEmpty() || t.b.isEmpty())) {
 					Type.BODY.left(g, t.a.isEmpty() ? t.b : t.a, x + 17, y + BOX / 2f, each - 22, Look.QUIET);
-					Draw.rect(g, x + 2, y + BOX / 2f - 0.5f, 10, 1, 0xFF344056);
+					Draw.rect(g, x + 2, y + BOX / 2f - 0.5f, 10, 1, 0xFF3D4045);
 					Draw.alpha = whole;
 					continue;
 				}
 				boolean mine = info.me.equals(t.idA) || info.me.equals(t.idB);
 				if (t.next) Draw.shadow(g, x + 2, y + 2, each - 4, BOX - 4, 8, Look.fade(Look.accent(), 0.2f + 0.2f * Motion.wave(1.6)));
-				Draw.round(g, x, y, each, BOX, 6, t.next ? Look.mix(Look.CARD, Look.accent(), 0.2f) : Look.CARD);
-				if (t.next || mine) Draw.ring(g, x, y, each, BOX, 6, t.next ? Look.accent() : Look.fade(Look.GOOD, 0.6f));
+				Draw.round(g, x, y, each, BOX, Look.ROUND, t.next ? Look.mix(Look.CARD, Look.accent(), 0.2f) : Look.CARD);
+				if (t.next || mine) Draw.ring(g, x, y, each, BOX, Look.ROUND, t.next ? Look.accent() : Look.fade(Look.GOOD, 0.6f));
 				name(g, t.idA, t.a, t.winsA, t.winner == 1, t.winner == 2, x, y + 8.5f, each);
 				name(g, t.idB, t.b, t.winsB, t.winner == 2, t.winner == 1, x, y + 19.5f, each);
 				if (t.third || t.stage == stages - 1) Type.STRONG.mid(g, t.label, x + each / 2, y - 8, each, t.third ? medal(3) : Look.GOLD);
@@ -335,10 +333,10 @@ final class SummaryParts {
 		double sorted = -10;
 		List<Recap.Person> before = recap.people;
 
-		Table(int width) {
+		Table(int width, List<Recap.Column> shown) {
 			this.width = width;
 			int room = width - Math.min(130, Math.max(90, width / 4));
-			for (Recap.Column column : info.columns) {
+			for (Recap.Column column : shown) {
 				if (column == null || column == Recap.Column.SCORE && recap.people.stream().allMatch(p -> p.score == null || p.score.isEmpty())) continue;
 				float needs = Type.SMALL.width(head(column));
 				for (Recap.Person p : recap.people) needs = Math.max(needs, Type.STRONG.width(text(column, p)));
@@ -448,17 +446,17 @@ final class SummaryParts {
 			float x = getX() + (1 - here) * 14, y = getY() + slide, middle = y + HIGH / 2f;
 			int end = getRight() - 6, tone = color(p);
 			Draw.alpha = whole * here;
-			Draw.round(g, x, y, width, HIGH, 5, Look.mix(own ? Look.mix(Look.CARD, Look.GOOD, 0.2f) : Look.CARD, Look.CARD_OVER, live && onPlayer != null ? over : 0));
+			Draw.round(g, x, y, width, HIGH, Look.ROUND, Look.mix(own ? Look.mix(Look.CARD, Look.GOOD, 0.2f) : Look.CARD, Look.CARD_OVER, live && onPlayer != null ? over : 0));
 			Draw.round(g, x, y + 5, 2, HIGH - 10, 1, tone);
 			if (p.place > 0) Type.TITLE.mid(g, String.valueOf(p.place), x + 14, middle, 20, medal(p.place));
-			else if (p.won) Type.TITLE.icon(g, Glyph.TROPHY, x + 14, middle, Look.GOLD);
+			else if (p.won) Type.icon(g, "nether_star", x + 14, middle, Look.GOLD);
 			head(g, p.id, x + 25, middle - 8, 1);
 			for (int i = table.columns.size() - 1; i >= 0; i--) {
 				Recap.Column column = table.columns.get(i);
-				Type.STRONG.right(g, table.text(column, p), end, middle, table.wide.get(i) - 6, table.best.get(i).equals(p.id) ? Look.GOLD : column == by || column == Recap.Column.SCORE ? Look.TEXT : 0xFFB3BFD2);
+				Type.STRONG.right(g, table.text(column, p), end, middle, table.wide.get(i) - 6, table.best.get(i).equals(p.id) ? Look.GOLD : column == by || column == Recap.Column.SCORE ? Look.TEXT : 0xFFBCBEC3);
 				end -= table.wide.get(i);
 			}
-			Type.STRONG.left(g, p.name, x + 46, middle, Math.max(20, end - x - 50), own ? Look.GOOD : p.won ? Look.TEXT : 0xFFD0D9E8);
+			Type.STRONG.left(g, p.name, x + 46, middle, Math.max(20, end - x - 50), own ? Look.GOOD : p.won ? Look.TEXT : 0xFFD7D9DC);
 			Draw.alpha = whole;
 			if (under() && g.mouseX() < end) {
 				List<Component> lines = about(p);
@@ -472,7 +470,6 @@ final class SummaryParts {
 		List<Component> lines = new ArrayList<>();
 		lines.add(words(p.name + (p.side.isEmpty() ? "" : "  (" + p.side + ")")).withStyle(st -> st.withColor(color(p) & 0xFFFFFF)));
 		if (p.weapon != null && !p.weapon.isEmpty()) lines.add(words("Used most: ").withStyle(ChatFormatting.GRAY).append(words(item(p.weapon)).withStyle(ChatFormatting.WHITE)));
-		for (Recap.Award a : info.awards) if (a.id.equals(p.id)) lines.add(words("\u2605 " + a.title).withStyle(ChatFormatting.LIGHT_PURPLE));
 		return lines;
 	}
 
@@ -500,7 +497,7 @@ final class SummaryParts {
 			int every = total <= 60 ? 15 : total <= 150 ? 30 : total <= 420 ? 60 : total <= 1200 ? 180 : 300;
 			for (int t = 0; t <= total; t += every) {
 				float x = from + (to - from) * t / total;
-				Draw.rect(g, x, top, 0.5f, floor - top, 0xFF2A3345);
+				Draw.rect(g, x, top, 0.5f, floor - top, 0xFF313337);
 				if (t == 0 || x < to - 22) Type.SMALL.mid(g, Recap.time(t), x, floor + 7, 40, Look.FAINT);
 			}
 			Type.SMALL.mid(g, Recap.time((int) total), to, floor + 7, 40, Look.QUIET);
@@ -511,10 +508,10 @@ final class SummaryParts {
 				float y = top + i * EACH + EACH / 2f;
 				int tone = color(p);
 				Type.BODY.left(g, p.name, getX() + 9, y, names - 16, p.id.equals(info.me) ? Look.GOOD : p.won ? Look.TEXT : Look.QUIET);
-				Draw.round(g, from, y - 1.5f, to - from, 3, 1.5f, 0xFF232C3D);
+				Draw.round(g, from, y - 1.5f, to - from, 3, 1.5f, 0xFF2A2C30);
 				float end = Math.min(now, from + (to - from) * Math.min(total, p.alive) / total);
 				if (end > from + 3) Draw.round(g, from, y - 1.5f, end - from, 3, 1.5f, Look.mix(Look.CARD, tone, 0.8f));
-				if (p.won && done > 0.97f) Type.SMALL.icon(g, Glyph.TROPHY, to + 9, y, Look.GOLD);
+				if (p.won && done > 0.97f) Type.icon(g, "nether_star", to + 9, y, Look.GOLD);
 				for (Recap.Down d : recap.downs) {
 					float x = from + (to - from) * Math.min(total, d.at) / total;
 					if (x > now) continue;
@@ -525,7 +522,7 @@ final class SummaryParts {
 					if (got && !lost) Draw.circle(g, x, y, r * 0.85f, color);
 					else {
 						Draw.circle(g, x, y, r + 1.2f, Look.CARD);
-						Type.SMALL.icon(g, Glyph.X, x, y, color);
+						Type.icon(g, Glyph.X, x, y, color);
 					}
 					if (under() && Math.abs(g.mouseY() - y) <= EACH / 2f && Math.abs(g.mouseX() - x) < nearest) {
 						nearest = Math.abs(g.mouseX() - x);
@@ -572,7 +569,7 @@ final class SummaryParts {
 			int rounds = recap.rounds.size(), every = Math.max(1, (int) Math.ceil(most / 5.0));
 			for (int n = 0; n <= most; n += every) {
 				float y = floor - (floor - top) * n / most;
-				Draw.rect(g, from, y, to - from, 0.5f, n == 0 ? 0xFF3A4863 : 0xFF263045);
+				Draw.rect(g, from, y, to - from, 0.5f, n == 0 ? 0xFF45484E : 0xFF2E3035);
 				Type.SMALL.right(g, String.valueOf(n), from - 6, y, 16, Look.FAINT);
 			}
 			int skip = Math.max(1, (int) Math.ceil(rounds * 16.0 / Math.max(1, to - from)));
@@ -629,7 +626,7 @@ final class SummaryParts {
 		Played(int width, Recap.Played round) {
 			super(width, 24, "Round " + round.number + ": " + round.goal + ", " + (round.winner.isEmpty() ? "a draw" : round.winner));
 			this.round = round;
-			if (live && onRound != null && info.ids.contains(round.id)) tip("Click to see that round");
+			if (live && onRound != null && info.ids.contains(round.id)) tip("Open this round");
 		}
 
 		@Override
@@ -647,12 +644,12 @@ final class SummaryParts {
 			float here = come(200 + round.number * 45, 260), whole = Draw.alpha, middle = getY() + height / 2f, x = getX() + (1 - here) * 12;
 			if (here == 0) return;
 			Draw.alpha = whole * here;
-			Draw.round(g, x, getY(), width, height, 5, Look.mix(Look.CARD, Look.CARD_OVER, takes(LEFT) ? over : 0));
+			Draw.round(g, x, getY(), width, height, Look.ROUND, Look.mix(Look.CARD, Look.CARD_OVER, takes(LEFT) ? over : 0));
 			Object place = Scenery.place(round.map, round.goal);
 			if (place != null) {
 				Scenery.still(g, place, x, getY(), 44, height);
 				Draw.side(g, x, getY(), 45, height, Look.mix(Look.CARD, Look.CARD_OVER, takes(LEFT) ? over : 0), false);
-				Draw.cut(g, x, getY(), 44, height, 5, Look.WINDOW, Draw.LEFT);
+				Draw.cut(g, x, getY(), 44, height, Look.ROUND, Look.WINDOW, Draw.LEFT);
 			}
 			Type.STRONG.mid(g, String.valueOf(round.number), x + 12, middle, 20, Look.TEXT);
 			Look.item(g, Look.picture(round.icon == null || round.icon.isEmpty() ? "compass" : round.icon), x + 44, middle - 8, 1);
@@ -672,22 +669,21 @@ final class SummaryParts {
 		private final Recap.Person me;
 
 		You(int width, Recap.Person me) {
-			super(width, me.points > 0 ? 106 : 74, "");
+			super(width, 74, "");
 			this.me = me;
 			setMessage(words(title() + ". " + me.kills + " kills, " + me.deaths + " deaths, " + Recap.Column.DAMAGE.text(me) + " hearts of damage"));
 		}
 
 		private String title() {
-			return me.won ? recap.whole ? "You won the match!" : "You won!" : me.place > 0 ? "You came " + ordinal(me.place) + " of " + recap.people.size() : "Next time!";
+			return me.won ? recap.whole ? "You won the match!" : "You won!" : me.place > 0 ? "You came " + ordinal(me.place) + " of " + recap.people.size() : "You lost";
 		}
 
 		/** A number that counts up to what it is. */
-		private void number(GuiGraphicsExtractor g, float x, float room, double value, String text, String label, double now, double usual) {
+		private void number(GuiGraphicsExtractor g, float x, float room, double value, String text, String label) {
 			float t = come(250, 700);
 			String shown = t >= 1 ? text : String.valueOf((int) Math.floor(value * t));
 			float base = getY() + 48;
 			Type.HEAD.at(g, shown, x, base, Look.TEXT);
-			if (t >= 1 && usual >= 0 && !recap.whole && Math.abs(now - usual) >= 0.5) Type.BODY.icon(g, now > usual ? Glyph.TRENDING_UP : Glyph.TRENDING_DOWN, x + Type.HEAD.width(shown) + 9, base - 6, now > usual ? Look.GOOD : Look.FAINT);
 			Type.SMALL.at(g, Type.SMALL.cut(label, room - 4), x, base + 12, Look.QUIET);
 		}
 
@@ -695,27 +691,15 @@ final class SummaryParts {
 		void paint(GuiGraphicsExtractor g, float over) {
 			int tone = me.won ? Look.GOLD : Look.accent();
 			card(g, over, tone, 0.10f);
-			Draw.only(g, getX(), getY(), width, height);
-			Draw.glow(g, getX() + 16, getY(), width * 0.6f, 60, Look.fade(tone, 0.16f));
-			g.disableScissor();
-			Draw.cut(g, getX(), getY(), width, height, 7, Look.WINDOW, Draw.TOP_LEFT);
 			head(g, me.id, getX() + 9, getY() + 8, 1);
 			Type.TITLE.left(g, title(), getX() + 31, getY() + 16, width - 40, me.won ? Look.GOLD : Look.TEXT);
 			float third = (width - 18) / 3f, x = getX() + 10;
-			number(g, x, third, me.kills, String.valueOf(me.kills), me.kills == 1 ? "kill" : "kills", me.kills, me.usualKills);
-			number(g, x + third, third, me.deaths, String.valueOf(me.deaths), me.deaths == 1 ? "death" : "deaths", 0, -1);
-			number(g, x + third * 2, third, me.dealt / 2, Recap.Column.DAMAGE.text(me), "damage", me.dealt / 2, me.usualDamage);
-			if (me.points > 0) {
-				int now = me.before + Math.round(me.points * Motion.smooth(Motion.since(since + 0.7, 1.4))), level = Stats.levelAt(now), from = Stats.needed(level), to = Stats.needed(level + 1);
-				boolean up = level > Stats.levelAt(me.before);
-				Type.STRONG.at(g, "Level " + level + (up ? ", level up!" : ""), x, getY() + 83, up ? Look.GOLD : Look.TEXT);
-				Type.STRONG.right(g, "+" + (now - me.before), getRight() - 10, getY() + 80, 60, Look.GOOD);
-				bar(g, x, getY() + 91, width - 20, (now - from) / (double) Math.max(1, to - from), up ? Look.GOLD : Look.accent());
-			}
+			number(g, x, third, me.kills, String.valueOf(me.kills), me.kills == 1 ? "kill" : "kills");
+			number(g, x + third, third, me.deaths, String.valueOf(me.deaths), me.deaths == 1 ? "death" : "deaths");
+			number(g, x + third * 2, third, me.dealt / 2, Recap.Column.DAMAGE.text(me), "damage");
 			if (under()) {
 				List<Component> lines = new ArrayList<>(about(me));
 				lines.removeFirst();
-				if (me.usualKills >= 0) lines.add(words(String.format(Locale.ROOT, "Usually %.1f kills and %.0f damage", me.usualKills, me.usualDamage)).withStyle(ChatFormatting.GRAY));
 				if (!lines.isEmpty()) hover(lines);
 			}
 		}
@@ -723,68 +707,6 @@ final class SummaryParts {
 
 	static String ordinal(int n) {
 		return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
-	}
-
-	private final class Prize extends Shown {
-		private final Recap.Award award;
-		private final ItemStack icon;
-		private final int number;
-
-		Prize(int width, Recap.Award award, int number) {
-			super(width, 34, award.title + ": " + award.who + ", " + award.why);
-			this.award = award;
-			this.number = number;
-			icon = Look.picture(award.icon);
-			if (live && Type.SMALL.width(award.why) > width - 44) tip(award.why);
-		}
-
-		@Override
-		void paint(GuiGraphicsExtractor g, float over) {
-			double began = since + 0.5 + number * 0.16;
-			float here = Motion.out(Motion.since(began, 0.32)), whole = Draw.alpha;
-			if (here == 0) return;
-			boolean own = award.id.equals(info.me);
-			int tone = own ? Look.GOOD : award.silly ? Look.PINK : Look.GOLD;
-			float x = getX() + (1 - here) * 18;
-			Draw.alpha = whole * here;
-			Draw.round(g, x, getY(), width, height, 7, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over * 0.6f), tone, own ? 0.16f : 0.06f));
-			Draw.round(g, x + 6, getY() + 6, 22, 22, 6, Look.mix(Look.DEEP, tone, 0.22f));
-			float pop = Motion.back(Motion.since(began + 0.1, 0.35));
-			Look.item(g, icon, x + 17 - 8 * pop, getY() + 17 - 8 * pop, pop);
-			// Light runs over it when it lands.
-			float shine = Motion.since(began + 0.15, 0.6);
-			if (shine > 0 && shine < 1) {
-				Draw.only(g, x, getY() + 1, width, height - 2);
-				Draw.shine(g, x - 50 + (width + 100) * shine - 25, getY(), 50, height, 0x38FFFFFF);
-				g.disableScissor();
-			}
-			float room = width - 44, name = Math.min(Type.STRONG.width(award.who), room / 2);
-			Type.STRONG.left(g, award.title, x + 35, getY() + 12.5f, room - name - 6, tone);
-			Type.STRONG.right(g, award.who, x + width - 9, getY() + 12.5f, name + 1, Look.TEXT);
-			Type.SMALL.at(g, Type.SMALL.cut(award.why, room), x + 35, getY() + 27, Look.QUIET);
-			Draw.alpha = whole;
-		}
-	}
-
-	private final class Moment extends Shown {
-		private final List<FormattedCharSequence> lines;
-
-		Moment(int width) {
-			super(width, 24 + 11 * Math.min(3, Type.BODY.lines(recap.moment, width - 46).size()), "Best moment: " + recap.star + ", " + recap.moment);
-			lines = Type.BODY.lines(recap.moment, width - 46);
-		}
-
-		@Override
-		void paint(GuiGraphicsExtractor g, float over) {
-			float here = come(650, 300), whole = Draw.alpha;
-			Draw.alpha = whole * here;
-			card(g, over, Look.PINK, 0.12f);
-			Draw.round(g, getX() + 6, getY() + (height - 22) / 2f, 22, 22, 11, Look.fade(Look.PINK, 0.22f));
-			Type.TITLE.icon(g, Glyph.PLAY, getX() + 17.5f, getY() + height / 2f, Look.PINK);
-			Type.STRONG.left(g, recap.star, getX() + 36, getY() + 11.5f, width - 42, Look.PINK);
-			for (int i = 0; i < Math.min(3, lines.size()); i++) Type.BODY.at(g, lines.get(i), getX() + 36, getY() + 26 + i * 11, Look.TEXT);
-			Draw.alpha = whole;
-		}
 	}
 
 	private final class Versus extends Shown {
@@ -827,7 +749,7 @@ final class SummaryParts {
 			card(g, over, tone, 0.06f);
 			String text = side.kills + (side.kills == 1 ? " kill, " : " kills, ") + Math.round(side.dealt / 2) + " damage";
 			float x = getX() + 9, room = width - 26 - Type.SMALL.width(text);
-			if (side.won) Type.BODY.icon(g, Glyph.TROPHY, x + 5, getY() + 11.5f, Look.GOLD);
+			if (side.won) Type.icon(g, "nether_star", x + 5, getY() + 11.5f, Look.GOLD);
 			Type.STRONG.left(g, side.name, x + (side.won ? 14 : 0), getY() + 11.5f, room, tone);
 			Type.SMALL.right(g, text, getRight() - 9, getY() + 11.5f, width, Look.QUIET);
 			bar(g, x, getY() + 20, width - 18, most == 0 ? 0 : side.dealt / most * come(300, 700), tone);
@@ -844,8 +766,8 @@ final class SummaryParts {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Type.BODY.icon(g, Glyph.SPARKLES, getX() + 9, getY() + 8, Look.GOLD);
-			for (int i = 0; i < lines.size(); i++) Type.BODY.at(g, lines.get(i), getX() + 20, getY() + 11 + i * 11, 0xFFC7D2E6);
+			Type.icon(g, "nether_star", getX() + 9, getY() + 8, Look.GOLD);
+			for (int i = 0; i < lines.size(); i++) Type.BODY.at(g, lines.get(i), getX() + 20, getY() + 11 + i * 11, 0xFFCFD2D6);
 		}
 	}
 }

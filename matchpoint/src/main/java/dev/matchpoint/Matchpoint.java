@@ -36,6 +36,18 @@ public class Matchpoint implements ModInitializer {
 	/** The running world's game, or null when no world is open. */
 	private static volatile Game game;
 
+	private static java.util.Optional<net.minecraft.network.protocol.status.ServerStatus.Favicon> favicon;
+
+	/** The picture next to a world in the list of servers. */
+	public static java.util.Optional<net.minecraft.network.protocol.status.ServerStatus.Favicon> favicon() {
+		if (favicon == null) try (var in = Matchpoint.class.getResourceAsStream("/assets/matchpoint/server.png")) {
+			favicon = in == null ? java.util.Optional.empty() : java.util.Optional.of(new net.minecraft.network.protocol.status.ServerStatus.Favicon(in.readAllBytes()));
+		} catch (java.io.IOException e) {
+			favicon = java.util.Optional.empty();
+		}
+		return favicon;
+	}
+
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath("matchpoint", path);
 	}
@@ -60,7 +72,7 @@ public class Matchpoint implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (game != null) Guard.run("closing the world", () -> {
 				game.replays.stop();
-				game.wardrobe.clear();
+				game.closing();
 			});
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -156,7 +168,7 @@ public class Matchpoint implements ModInitializer {
 			return refuse(player, Limit.FIGHT);
 		});
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> refuse(player, Limit.BUILD) == InteractionResult.PASS && (game == null || !(player instanceof ServerPlayer p) || Guard.ask("breaking a block", true, () -> game.onBreak(p, pos, state))));
-		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || Guard.ask("a chat message", true, () -> !game.refuses(sender, Limit.CHAT) && !game.events.typed(sender, message.signedContent()) && !game.typed(sender, message.signedContent()) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent())));
+		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> game == null || Guard.ask("a chat message", true, () -> !game.refuses(sender, Limit.CHAT) && !game.typed(sender, message.signedContent()) && !game.chatToTeam(sender, message.signedContent()) && !game.watcherChat(sender, message.signedContent())));
 		// Someone who's named in chat hears a soft ding, so a call for them isn't lost in a busy fight.
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
 			if (game != null) Guard.run("a name in chat", () -> game.mentions(sender, message.signedContent()));
@@ -170,6 +182,11 @@ public class Matchpoint implements ModInitializer {
 	/** Whether someone has one of the menu's own pages open, rather than a real chest. */
 	public static boolean onPage(ServerPlayer player) {
 		return player.containerMenu instanceof Chest;
+	}
+
+	/** Someone who's looking at how they went down doesn't see who's there now. */
+	public static boolean hidden(net.minecraft.world.entity.Entity what, ServerPlayer from) {
+		return game != null && game.killCam.hides(what, from);
 	}
 
 	/** Whether someone is watching a game, and so hidden from everyone. */

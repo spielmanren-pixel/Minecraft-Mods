@@ -4,9 +4,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"BossAccess",
-		"FontAccess",
 		"GhostMixin",
 		"HudAccess",
+		"MadeMixin",
+		"SkinMixin",
 		"TabAccess"
 	],
 	"injectors": {

@@ -97,7 +97,7 @@ public class RoundTest implements FabricClientGameTest {
 		context.setScreen(() -> new MatchpointScreen(null));
 		context.waitTicks(25);
 		context.takeScreenshot("panel-during-round");
-		click(context, "Reset");
+		click(context, "Reset world");
 		context.waitTicks(3);
 		context.takeScreenshot("reset-question");
 		click(context, "Reset world");

@@ -57,7 +57,7 @@ final class LoadoutPage {
 				});
 			}
 			page.line(4, "light_blue");
-			if (all.size() > 1) page.put(49, Chest.picture("ender_eye", Chest.text("Surprise me", ChatFormatting.LIGHT_PURPLE), List.of()), () -> game.chooseLoadout(p, 1 + game.random().nextInt(all.size())));
+			if (all.size() > 1) page.put(49, Chest.picture("ender_eye", Chest.text("Random", ChatFormatting.AQUA), List.of()), () -> game.chooseLoadout(p, 1 + game.random().nextInt(all.size())));
 		});
 	}
 
@@ -87,7 +87,7 @@ final class LoadoutPage {
 			List<Loadout> all = s.loadouts;
 			boolean used = s.gatherMode == Settings.GatherMode.LOADOUT;
 			page.put(4, Chest.picture("armor_stand", Chest.text(all.isEmpty() ? "No loadouts yet" : all.size() == 1 ? "1 loadout" : all.size() + " loadouts", ChatFormatting.WHITE),
-				Chest.hint(all.isEmpty() ? "Hold what you want in it, then click the book" : used ? "Right-click one to look inside" : "Click one for everyone to use")), (Runnable) null);
+				Chest.hint(all.isEmpty() ? "Click the book to make one" : used ? "Right-click one to look inside" : "Click one for everyone to use")), (Runnable) null);
 			for (int i = 0; i < Math.min(all.size(), 36); i++) {
 				Loadout l = all.get(i);
 				boolean on = used && l.id.equals(s.loadout);
@@ -109,12 +109,12 @@ final class LoadoutPage {
 			if (all.size() > 1) {
 				String now = used ? s.loadout : "";
 				ItemStack own = Chest.picture("player_head", Chest.text("Everyone picks", now.equals(Settings.PLAYERS_CHOOSE) ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
-				ItemStack any = Chest.picture("ender_eye", Chest.text("Surprise", now.equals(Settings.RANDOM_LOADOUT) ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE), Chest.hint("A different one every round"));
+				ItemStack any = Chest.picture("ender_eye", Chest.text("Random", now.equals(Settings.RANDOM_LOADOUT) ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE), Chest.hint("A different one every round"));
 				page.put(47, now.equals(Settings.PLAYERS_CHOOSE) ? Chest.shining(own) : own, () -> use(menus, p, Settings.PLAYERS_CHOOSE));
 				page.put(48, now.equals(Settings.RANDOM_LOADOUT) ? Chest.shining(any) : any, () -> use(menus, p, Settings.RANDOM_LOADOUT));
 			}
 			if (!menus.mayChange(p)) return;
-			page.put(51, Chest.picture("nether_star", Chest.text("Random loadout", ChatFormatting.LIGHT_PURPLE), Chest.hint("Random items that fit together")), () -> say(p, menus.addLoadout(p, "", true)));
+			page.put(51, Chest.picture("nether_star", Chest.text("New random one", ChatFormatting.GREEN), List.of()), () -> say(p, menus.addLoadout(p, "", true)));
 			page.put(53, Chest.picture("writable_book", Chest.text("New one from my items", ChatFormatting.GREEN), List.of()), () -> say(p, menus.addLoadout(p, "", false)));
 		});
 	}

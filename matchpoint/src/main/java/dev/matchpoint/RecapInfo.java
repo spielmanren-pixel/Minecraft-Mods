@@ -6,7 +6,6 @@ import java.util.List;
 /** A summary on its way to someone's panel, with how it should look and what they can do next. */
 public final class RecapInfo {
 	public Recap recap;
-	public List<Recap.Award> awards = new ArrayList<>();
 	/** Who's looking. */
 	public String me = "";
 	public List<Recap.Part> parts = new ArrayList<>();
@@ -24,8 +23,8 @@ public final class RecapInfo {
 	/** There's a match to look at, and an evening. */
 	public boolean match, all;
 	/** What they can do next: say they're ready, vote to play again, say good game. */
-	public boolean ready, again, gg;
-	/** Only for the owner: start the next round now, or watch the best moment once more. */
+	public boolean ready, again;
+	/** Only for the owner: start the next round now, or watch the match again. */
 	public boolean now, watch;
 	/** Ticks until the next round, or 0. */
 	public int next;

@@ -168,7 +168,6 @@ final class Glass extends Arcade {
 
 	private void wins(Contestant c, ServerPlayer p) {
 		across = c.id;
-		game.fireworks(p.level(), p.position(), 3);
 		game.sound(SoundEvents.PLAYER_LEVELUP, 1);
 		game.champion(c.side());
 	}

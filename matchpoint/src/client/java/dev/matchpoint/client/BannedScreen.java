@@ -31,16 +31,11 @@ final class BannedScreen extends Sheet {
 	}
 
 	@Override
-	String about() {
-		return s().listMode == Settings.ListMode.BAN ? "Players can take anything except the marked items." : "Players can only take the marked items.";
-	}
-
-	@Override
 	void fill() {
 		boolean ban = s().listMode == Settings.ListMode.BAN;
 		addRenderableWidget(Flat.builder(Component.literal(ban ? "Ban these" : "Only allow these"), b -> switchList(ban ? Settings.ListMode.ONLY_ALLOW : Settings.ListMode.BAN)).bounds(left, top, 112, 20)
-			.icon(ban ? Glyph.BAN : Glyph.CHECK).tone(ban ? Look.BAD : Look.GOOD).tip("Click to switch").build());
-		Field search = addRenderableWidget(new Field(left + 117, top, room - 117 - 89, 20, "Search", "Search items", Glyph.SEARCH));
+			.icon(ban ? "barrier" : Glyph.CHECK).tone(ban ? Look.BAD : Look.GOOD).tip("Click to switch").build());
+		Field search = addRenderableWidget(new Field(left + 117, top, room - 117 - 89, 20, "Search", "Search items", "spyglass"));
 		search.setValue(typed);
 		search.setResponder(text -> {
 			typed = text;
@@ -91,7 +86,7 @@ final class BannedScreen extends Sheet {
 			if (s().listMode == Settings.ListMode.BAN) s().items.addAll(ItemGroups.OPERATOR_ITEMS);
 			filter();
 			panel.changedElsewhere();
-		}).icon(Glyph.TRASH_2).place(x0 + 12, y0 + high - BAR + 7));
+		}).icon("lava_bucket").place(x0 + 12, y0 + high - BAR + 7));
 	}
 
 	private void filter() {

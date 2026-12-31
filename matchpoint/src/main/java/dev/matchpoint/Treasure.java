@@ -9,7 +9,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -90,8 +89,7 @@ final class Treasure {
 		if (every > 0 && clock > 0 && clock % every == 0) {
 			fill();
 			game.broadcast(Component.literal("The chests are full again!").withStyle(ChatFormatting.GOLD));
-			game.sound(SoundEvents.CHEST_OPEN, 1);
-		} else if (every > 0 && game.settings.headsUp && clock % every == every - 200) game.headsUp("The chests refill in 10 seconds");
+		} else if (every > 0 && clock % every == every - 200) game.headsUp("The chests refill in 10 seconds");
 		// A glint now and then, so they catch the eye.
 		if (clock % 30 == 0) for (BlockPos at : chests) {
 			ServerLevel level = game.arenaLevel();

@@ -56,18 +56,13 @@ final class Mystery extends Play {
 		s.pvp = true;
 		s.hunger = false;
 		s.pointTheWay = false;
-		s.tracker = false;
 		s.hitInfo = false;
-		s.heartbeat = false;
 		s.killFeed = true;
-		s.trophies = false;
 		s.dropLoot = false;
 		s.glowDrops = false;
-		s.lightning = false;
 		s.bounty = false;
 		s.graceSeconds = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.borderMinutes = 0;
 		s.reveal = Settings.Reveal.NEVER;
 		s.quietWatchers = true;
@@ -201,7 +196,7 @@ final class Mystery extends Play {
 	@Override
 	void onKill(Contestant killer, Contestant victim) {
 		ServerPlayer p = game.player(killer);
-		if (p != null) game.flash(p, Component.literal(murderers.contains(killer.id) ? "Hope nobody saw that" : murderers.contains(victim.id) ? "You got the murderer!" : "They were innocent").withStyle(ChatFormatting.GOLD));
+		if (p != null && !murderers.contains(killer.id)) game.flash(p, Component.literal(murderers.contains(victim.id) ? "You got the murderer!" : "They were innocent").withStyle(ChatFormatting.GOLD));
 	}
 
 	@Override
@@ -323,7 +318,6 @@ final class Mystery extends Play {
 			ServerPlayer p = m == null ? null : game.player(m);
 			if (p == null || !Game.fighting(m, p) || id.equals(b.mark) || !p.getMainHandItem().is(Items.IRON_SWORD) || !sees(b, p) || b.random.nextInt(4) > b.level) continue;
 			b.mark = id;
-			if (b.random.nextInt(3) == 0) b.bots.say(b, List.of("It's " + m.name + "!", m.name + " has a knife!", "I saw " + m.name + " do it!").get(b.random.nextInt(3)));
 		}
 		Contestant known = b.mark == null ? null : game.contestants.get(b.mark);
 		ServerPlayer who = known == null ? null : game.player(known);

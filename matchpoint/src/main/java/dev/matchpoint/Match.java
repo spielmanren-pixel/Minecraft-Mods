@@ -1,12 +1,10 @@
 package dev.matchpoint;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.ToDoubleFunction;
 
 /** The score over several rounds. */
 class Match {
@@ -127,20 +125,4 @@ class Match {
 		return extra > 0;
 	}
 
-	/** Small honours for the end of a match, for things that didn't decide it. */
-	List<String> awards() {
-		List<String> awards = new ArrayList<>();
-		if (rules.winBy != Settings.WinBy.KILLS) award(awards, "Most kills", s -> s.kills, "%.0f");
-		if (rules.winBy != Settings.WinBy.DAMAGE) award(awards, "Most damage", s -> Math.round(s.damage / 2), "%.0f hearts");
-		if (rules.winBy != Settings.WinBy.WINS) award(awards, "Most rounds won", s -> s.wins, "%.0f");
-		return awards;
-	}
-
-	private void award(List<String> awards, String title, ToDoubleFunction<Stats> value, String format) {
-		List<Stats> players = stats.entrySet().stream().filter(e -> e.getKey() instanceof UUID).map(Map.Entry::getValue).toList();
-		double best = players.stream().mapToDouble(value).max().orElse(0);
-		if (best <= 0) return;
-		List<String> names = players.stream().filter(s -> value.applyAsDouble(s) == best).map(s -> s.name).sorted().toList();
-		if (names.size() <= 2) awards.add(title + ": " + String.join(" and ", names) + " (" + String.format(format, best) + ")");
-	}
 }

@@ -54,11 +54,10 @@ public class SpeedTest implements FabricClientGameTest {
 			settings.botsMakeRoom = false;
 			fight(context, server, "A fight with eight bots in a big house", settings, false);
 			fight(context, server, "Bed Wars with ten islands", beds(), false);
-			fight(context, server, "Paint war", settings(Settings.Goal.PAINT, ArenaMap.RANDOM), false);
 			fight(context, server, "Rising lava", settings(Settings.Goal.RISING, ArenaMap.RANDOM), false);
 			fight(context, server, "Prop hunt", settings(Settings.Goal.DISGUISE, ArenaMap.TOWN), false);
 			fight(context, server, "Monster siege", settings(Settings.Goal.SIEGE, ArenaMap.CASTLE), false);
-			fight(context, server, "Three zones in the largest map", settings(Settings.Goal.ZONES, ArenaMap.CHERRY_GROVE), true);
+			fight(context, server, "King of the hill in the largest map", settings(Settings.Goal.HILL, ArenaMap.CHERRY_GROVE), true);
 			replay(context, server);
 			say("Asked for it: " + server.computeOnServer(s -> Peek.paceWords().getString()).replace('\n', ' '));
 		}

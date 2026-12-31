@@ -26,26 +26,19 @@ final class PowersScreen extends Stage {
 	static final String ALL = "all", WORLD = "world";
 	private static final int BAR = 36, GAP = 5;
 
-	/** Groups that belong together, on one page. */
+	/** Powers on one side, pranks on the other. */
 	private enum Tab {
-		POWERS("Powers", Glyph.ZAP, "Move", "Help and boosts", "Just for fun", "This round", "Everyone but you", "Everyone, you too", "The world"),
-		FIGHT("The fight", Glyph.SWORDS, "During the fight", "Make something happen"),
-		PRANKS("Pranks", Glyph.GHOST, "Surprise pranks", "Slow burn", "Scares", "Mess with them", "Silly"),
-		STOP("Stop", Glyph.BAN, "Stop them from", "Stop all friends from", "Their menu"),
-		SAY("Say and give", Glyph.MESSAGE_CIRCLE, "On the big screen", "Message", "Give them");
+		POWERS("Powers", "command_block"), PRANKS("Pranks", "carved_pumpkin");
 
 		final String label, icon;
-		final List<String> groups;
 
-		Tab(String label, String icon, String... groups) {
+		Tab(String label, String icon) {
 			this.label = label;
 			this.icon = icon;
-			this.groups = List.of(groups);
 		}
 
-		static Tab of(String group) {
-			for (Tab tab : values()) if (tab.groups.contains(group)) return tab;
-			return POWERS;
+		static Tab of(State.PowerGroup group) {
+			return group.powers.stream().anyMatch(p -> p.what.equals("troll") || p.what.equals("sneaky")) ? PRANKS : POWERS;
 		}
 	}
 
@@ -100,7 +93,7 @@ final class PowersScreen extends Stage {
 		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(right - 20, y0 + 10, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
 		name = addRenderableWidget(new Still.Words(x, y0 + 10, right - x - search - 30, 18, Component.empty(), Look.TEXT).type(Type.HEAD));
 		about = addRenderableWidget(new Still.Words(x, y0 + 28, right - x - search - 30, 10, Component.empty(), Look.QUIET).type(Type.SMALL));
-		box = addRenderableWidget(new Field(right - search - 26, y0 + 10, search, 20, "Find a power", "Find a power", Glyph.SEARCH));
+		box = addRenderableWidget(new Field(right - search - 26, y0 + 10, search, 20, "Find a power", "Find a power", "spyglass"));
 		box.setMaxLength(30);
 		box.setValue(find);
 		box.setResponder(text -> {
@@ -114,11 +107,8 @@ final class PowersScreen extends Stage {
 	@Override
 	void ground(GuiGraphicsExtractor g) {
 		Look.window(g, x0, y0, wide, high);
-		Draw.round(g, x0 + 1, y0 + 1, side, high - 2, 8, Look.SIDE, Draw.LEFT);
-		Draw.only(g, x0 + side + 1, y0 + 1, wide - side - 2, high - 2);
-		Draw.glow(g, x0 + side + (wide - side) * 0.4f, y0 - 8, wide * 0.4f, 80, Look.fade(Look.GOLD, 0.09f));
-		g.disableScissor();
-		if (side > 40) Type.TITLE.at(g, "Who?", x0 + 13, y0 + 24, Look.GOLD);
+		Draw.round(g, x0 + 1, y0 + 1, side, high - 2, Look.WINDOW_ROUND, Look.SIDE, Draw.LEFT);
+		if (side > 40) Type.TITLE.at(g, "Who?", x0 + 13, y0 + 24, Look.accent());
 	}
 
 	private <T extends AbstractWidget> T put(T widget) {
@@ -135,36 +125,26 @@ final class PowersScreen extends Stage {
 		people();
 		State.PlayerInfo p = info();
 		name.setMessage(Component.literal(target.equals(ALL) ? "Everyone" : target.equals(WORLD) ? "The world" : p == null ? "Not here any more" : p.name() + (p.owner ? " (you)" : "")).copy());
-		about.setMessage(Component.literal(target.equals(ALL) ? "Everyone at once." : target.equals(WORLD) ? "Time, weather and game speed." : p == null ? "" : about(p)));
+		about.setMessage(Component.literal(p == null ? "" : about(p)));
 		again();
 		List<State.PowerGroup> groups = known() ? new ArrayList<>(MatchpointClient.state.powers) : List.of();
 		if (p != null && !p.owner && s().friendsMenu && known()) {
 			State.PowerGroup menu = new State.PowerGroup();
 			menu.name = "Their menu";
-			menu.help = "What they can do in the friends' menu.";
 			groups.add(menu);
 		}
 		int x = x0 + side + 13, room = wide - side - 25, y = y0 + 46;
-		List<Tab> tabs = List.of(Tab.values()).stream().filter(t -> groups.stream().anyMatch(g -> Tab.of(g.name) == t)).toList();
+		List<Tab> tabs = List.of(Tab.values()).stream().filter(t -> groups.stream().anyMatch(g -> Tab.of(g) == t)).toList();
 		if (!tabs.isEmpty() && !tabs.contains(tab)) tab = tabs.getFirst();
 		if (tabs.size() > 1) {
-			// Each as wide as its name needs, and what's left is shared. Without the pictures when it's tight.
-			float words = 0;
-			for (Tab one : tabs) words += Type.STRONG.width(one.label);
-			float free = room - GAP * (tabs.size() - 1) - words;
-			boolean pictures = free >= 27 * tabs.size();
-			float from = x;
-			for (int i = 0; i < tabs.size(); i++) {
-				Tab to = tabs.get(i);
-				float until = from + Type.STRONG.width(to.label) + free / tabs.size();
-				int left = Math.round(from), each = Math.round(until) - left;
-				from = until + GAP;
+			int each = (room - GAP) / 2;
+			for (Tab to : tabs) {
 				Flat chip = put(Flat.builder(Component.literal(to.label), b -> {
 					tab = to;
 					find = "";
 					box.setValue("");
 					fill();
-				}).bounds(left, y, each, 20).icon(pictures ? to.icon : null).build());
+				}).bounds(x + to.ordinal() * (each + GAP), y, each, 20).icon(to.icon).build());
 				chip.chosen = find.isBlank() && to == tab;
 			}
 			y += 26;
@@ -175,8 +155,8 @@ final class PowersScreen extends Stage {
 		boolean any = false;
 		for (State.PowerGroup group : groups) {
 			String words = find.strip().toLowerCase(Locale.ROOT);
-			if (words.isEmpty() && Tab.of(group.name) != tab) continue;
-			List<State.Power> powers = words.isEmpty() ? group.powers : group.powers.stream().filter(o -> (o.label + " " + o.help + " " + group.name).toLowerCase(Locale.ROOT).contains(words)).toList();
+			if (words.isEmpty() && Tab.of(group) != tab) continue;
+			List<State.Power> powers = words.isEmpty() ? group.powers : group.powers.stream().filter(o -> (o.label + " " + (o.help == null ? "" : o.help) + " " + group.name).toLowerCase(Locale.ROOT).contains(words)).toList();
 			boolean menu = group.name.equals("Their menu");
 			if (powers.isEmpty() && !(menu && words.isEmpty())) continue;
 			any = true;
@@ -205,7 +185,7 @@ final class PowersScreen extends Stage {
 			// The next group starts on a line of its own.
 			while (used++ % columns != 0) rows.addChild(new Still.Gap(column, 30));
 		}
-		if (!any) put(new Still.Words(x + 2, y + 6, room, 20, Component.literal(!known() ? "" : groups.isEmpty() ? "They left. Pick someone else." : "Nothing found for \"" + find.strip() + "\"."), Look.QUIET));
+		if (!any) put(new Still.Words(x + 2, y + 6, room, 20, Component.literal(!known() ? "" : groups.isEmpty() ? "They left." : "Nothing found for \"" + find.strip() + "\"."), Look.QUIET));
 		int bottom = y0 + high - (recent().isEmpty() ? 2 : BAR);
 		scroll = put(new Scroller(content, x, y, room, Math.max(40, bottom - y)));
 		Double before = scrolled.get(target + tab + find);
@@ -218,7 +198,7 @@ final class PowersScreen extends Stage {
 	private String came = "";
 
 	private AbstractWidget message(int width) {
-		Field message = new Field(0, 0, width, 30, "Message", target.equals(ALL) ? "Pizza is here!" : "Nice shot!", Glyph.MESSAGE_CIRCLE);
+		Field message = new Field(0, 0, width, 30, "Message", "Message", "oak_sign");
 		message.setMaxLength(100);
 		message.setValue(typed);
 		message.setResponder(text -> typed = text);
@@ -236,8 +216,8 @@ final class PowersScreen extends Stage {
 	private void people() {
 		List<State.PlayerInfo> players = MatchpointClient.state.players;
 		int n = players.size() + 2, each = Math.clamp((high - 48) / n, 14, 24), x = x0 + 6, y = y0 + 34, w = side - 11;
-		put(new Who(w, each - 1, "Everyone", null, Glyph.USERS, target.equals(ALL), () -> to(ALL))).setPosition(x, y);
-		put(new Who(w, each - 1, "The world", null, Glyph.GLOBE, target.equals(WORLD), () -> to(WORLD))).setPosition(x, y += each);
+		put(new Who(w, each - 1, "Everyone", null, "player_head", target.equals(ALL), () -> to(ALL))).setPosition(x, y);
+		put(new Who(w, each - 1, "The world", null, "grass_block", target.equals(WORLD), () -> to(WORLD))).setPosition(x, y += each);
 		y += 5;
 		for (State.PlayerInfo p : players) {
 			y += each;
@@ -267,7 +247,7 @@ final class PowersScreen extends Stage {
 			int each = Math.min(190, (int) Type.STRONG.width(label) + (i == 0 ? 36 : 22));
 			if (x + each > end) break;
 			String index = String.valueOf(i);
-			put(Flat.builder(label, b -> MatchpointScreen.power("again", null, index)).bounds(x, y, each, 20).icon(i == 0 ? Glyph.REFRESH_CW : null).build()).tone(i == 0 ? Look.GOOD : 0);
+			put(Flat.builder(label, b -> MatchpointScreen.power("again", null, index)).bounds(x, y, each, 20).build()).tone(i == 0 ? Look.GOOD : 0);
 			x += each + GAP;
 		}
 	}
@@ -284,13 +264,10 @@ final class PowersScreen extends Stage {
 		if (power.what.equals("watch")) leave();
 	}
 
-	/** Whatever has no page or no picture of its own yet. */
+	/** Whatever has no picture of its own yet. */
 	static List<String> forgotten(List<State.PowerGroup> groups) {
 		List<String> all = new ArrayList<>();
-		for (State.PowerGroup group : groups) {
-			if (List.of(Tab.values()).stream().noneMatch(t -> t.groups.contains(group.name))) all.add(group.name);
-			for (State.Power power : group.powers) if (Icons.power(power.what, power.text).equals("command_block")) all.add(power.label);
-		}
+		for (State.PowerGroup group : groups) for (State.Power power : group.powers) if (Icons.power(power.what, power.text).equals("command_block")) all.add(power.label);
 		return all;
 	}
 
@@ -365,14 +342,14 @@ final class PowersScreen extends Stage {
 			float middle = getY() + height / 2f;
 			if (chosen) {
 				float y = AT.to(getY());
-				Draw.round(g, getX(), y, width, height, 5, Look.mix(Look.SIDE, Look.GOLD, 0.18f));
-				Draw.round(g, getX(), y + height / 2f - 5, 2, 10, 1, Look.GOLD);
-			} else if (over > 0) Draw.round(g, getX(), getY(), width, height, 5, Look.fade(0xFFFFFF, 0.06f * over));
+				Draw.round(g, getX(), y, width, height, Look.ROUND, Look.mix(Look.SIDE, Look.accent(), 0.18f));
+				Draw.round(g, getX(), y + height / 2f - 5, 2, 10, 1, Look.accent());
+			} else if (over > 0) Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.fade(0xFFFFFF, 0.06f * over));
 			int shade = chosen ? Look.TEXT : Look.mix(Look.QUIET, Look.TEXT, over);
 			boolean words = width > 40;
 			float at = words ? getX() + 14 : getX() + width / 2f;
 			if (face != null) Look.face(g, face, at - 8, middle - 8, 16);
-			else Type.TITLE.icon(g, icon, at, middle, chosen ? Look.GOLD : shade);
+			else Type.icon(g, icon, at, middle, chosen ? Look.accent() : shade);
 			if (words) Type.STRONG.left(g, getMessage(), getX() + 28, middle, width - 32, shade);
 		}
 	}
@@ -420,9 +397,9 @@ final class PowersScreen extends Stage {
 		void paint(GuiGraphicsExtractor g, float over) {
 			boolean sure = asks == this && asking();
 			int own = sure ? Look.BAD : tone;
-			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), own == 0 ? Look.CARD : own, own == 0 ? 0 : 0.18f + 0.08f * over));
-			if (own != 0 || over > 0) Draw.ring(g, getX(), getY(), width, height, 5, own == 0 ? Look.fade(Look.EDGE_OVER, over * 0.8f) : Look.fade(own, 0.45f + 0.4f * over));
-			Draw.round(g, getX() + 5, getY() + 5, 20, 20, 5, own == 0 ? Look.DEEP : Look.mix(Look.DEEP, own, 0.2f));
+			Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), own == 0 ? Look.CARD : own, own == 0 ? 0 : 0.18f + 0.08f * over));
+			if (own != 0 || over > 0) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, own == 0 ? Look.fade(Look.EDGE_OVER, over * 0.8f) : Look.fade(own, 0.45f + 0.4f * over));
+			Draw.round(g, getX() + 5, getY() + 5, 20, 20, Look.ROUND, own == 0 ? Look.DEEP : Look.mix(Look.DEEP, own, 0.2f));
 			Look.item(g, icon, getX() + 7, getY() + 7, 1);
 			float x = getX() + 31, room = width - 36, middle = getY() + height / 2f;
 			if (sure) {
@@ -432,7 +409,7 @@ final class PowersScreen extends Stage {
 				Type.STRONG.at(g, Type.STRONG.cut(value, room), x, getY() + 23, own == 0 ? value.equals("Off") || value.equals("Allowed") ? Look.FAINT : Look.TEXT : own);
 			} else {
 				List<net.minecraft.util.FormattedCharSequence> lines = Type.STRONG.lines(label, room);
-				int shade = own == 0 ? Look.mix(0xFFD8DFEA, Look.TEXT, over) : own;
+				int shade = own == 0 ? Look.mix(0xFFDDDFE1, Look.TEXT, over) : own;
 				if (lines.size() == 1) Type.STRONG.at(g, lines.getFirst(), x, middle + Type.STRONG.caps() / 2, shade);
 				else for (int i = 0; i < 2; i++) Type.STRONG.at(g, lines.get(i), x, getY() + 13 + i * 10, shade);
 			}

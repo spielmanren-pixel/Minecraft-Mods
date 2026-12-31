@@ -1,6 +1,5 @@
 package dev.matchpoint.client;
 
-import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import net.minecraft.client.gui.screens.Screen;
@@ -9,20 +8,15 @@ import net.minecraft.client.input.KeyEvent;
 /** Types an exact number for a slider. */
 final class NumberScreen extends Sheet {
 	private final int min, max, normal;
-	private final String range;
 	private final IntConsumer onDone;
 	private String typed;
 	private Flat ok;
 
 	NumberScreen(Screen parent, String title, int min, int max, int now, int normal, IntFunction<String> text, IntConsumer onDone) {
-		super(parent, title);
+		super(parent, title + " (" + min + " to " + max + ")");
 		this.min = min;
 		this.max = max;
 		this.normal = normal;
-		// When only the ends have a name of their own, that name goes with its number.
-		String low = text.apply(min), high = text.apply(max);
-		boolean bare = text.apply((min + max) / 2).equals("" + (min + max) / 2);
-		this.range = min + " to " + max + (bare ? (low.equals("" + min) ? "" : ", " + min + " is " + low.toLowerCase(Locale.ROOT)) + (high.equals("" + max) ? "" : ", " + max + " is " + high.toLowerCase(Locale.ROOT)) : " (" + low + " to " + high + ")");
 		this.onDone = onDone;
 		typed = "" + now;
 	}
@@ -34,12 +28,7 @@ final class NumberScreen extends Sheet {
 
 	@Override
 	int highest() {
-		return 120;
-	}
-
-	@Override
-	String about() {
-		return range;
+		return 112;
 	}
 
 	@Override

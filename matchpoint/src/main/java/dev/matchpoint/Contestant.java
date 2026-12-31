@@ -32,8 +32,6 @@ final class Contestant {
 	int team = -1;
 	int lives;
 	int kills;
-	/** Hearts taken with the heart steal twist this life. */
-	int stolenHearts;
 	int streak;
 	/** Tick they were knocked out, or -1 while still in. */
 	int outAt = -1;
@@ -53,18 +51,9 @@ final class Contestant {
 	int level;
 	/** Kills with the current weapon in an arms race. */
 	int levelKills;
-	/** Kills since coming back, for the twist that makes you grow. */
-	int grown;
-	/** Hits taken since coming back, for the twist that makes you shrink. */
-	int shrunk;
-	/** When they last got golden hearts from the twist. */
-	int lastGold;
 	/** How many lucky blocks they've had this round. */
 	int lucky;
-	boolean king;
-	/** Who this assassin is after. */
-	UUID target;
-	/** Who took them out last, for a revenge shout-out. */
+	/** Who killed them last. */
 	UUID nemesis;
 	/** Watching until this tick before coming back, or 0. */
 	int backAt;
@@ -83,12 +72,12 @@ final class Contestant {
 	float taken;
 	/** Beds they broke, and players they took out for good, in Bed Wars. */
 	int beds, finals;
+	/** Their own bed was broken by someone. */
+	boolean bedless;
 	/** Goals in soccer, points on the bridge. */
 	int goals;
 	/** The furthest kill, in blocks, when it was from far. */
 	int longest;
-	/** When they last hit someone, or were hit. */
-	int busyAt = -1000;
 	int firsts, doubles, triples, close, hits;
 	/** Blocks they ran, and where they were when that was last added up. */
 	double walked;

@@ -2,7 +2,7 @@ package dev.matchpoint.client;
 
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.BedPlan;
-import dev.matchpoint.Mode;
+import dev.matchpoint.Place;
 import dev.matchpoint.Settings;
 import java.util.List;
 import java.util.Locale;
@@ -12,41 +12,56 @@ import net.minecraft.resources.Identifier;
 
 /** Pictures of the places, slowly passing by. When another one is chosen, it fades over. */
 final class Scenery {
-	/** How big the pictures are in their files. */
-	private static final int WIDE = 512, TALL = 320;
-	private static String now, before;
+	private static final int WIDE = dev.matchpoint.Pictures.WIDE, TALL = dev.matchpoint.Pictures.HIGH;
+	private static final Identifier MY_WORLD = Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/my_world.png");
+	private static Identifier now, before;
 	private static double changed = -10;
 
 	private Scenery() {
 	}
 
-	/** The picture for a map or a kind of Bed Wars islands, or null. */
-	static String file(Object what) {
+	/** Where the picture of a map or a kind of Bed Wars islands is, or null. It may not be painted yet. */
+	private static Identifier file(Object what) {
+		if (what instanceof Place place && place.map() == ArenaMap.OWN) return Made.own(place.own());
+		if (what == ArenaMap.MY_WORLD || what instanceof Place place && place.map() == ArenaMap.MY_WORLD) return MY_WORLD;
+		String name = name(what);
+		return name == null ? null : Made.map(name);
+	}
+
+	private static String name(Object what) {
+		if (what instanceof Place place) return name(place.map());
 		if (what == ArenaMap.BED_ISLANDS) return "bed_blossom";
-		if (what instanceof ArenaMap map) return ArenaMap.BUILT.contains(map) || map == ArenaMap.MY_WORLD || map.special() && map != ArenaMap.LOBBY ? map.name().toLowerCase(Locale.ROOT) : null;
-		return what instanceof BedPlan.Theme theme && theme != BedPlan.Theme.RANDOM ? "bed_" + theme.name().toLowerCase(Locale.ROOT) : null;
+		if (what instanceof ArenaMap map) return ArenaMap.BUILT.contains(map) || map.special() && map != ArenaMap.LOBBY ? map.name().toLowerCase(Locale.ROOT) : null;
+		return what instanceof BedPlan.Theme theme && BedPlan.BUILT.contains(theme) ? "bed_" + theme.name().toLowerCase(Locale.ROOT) : null;
+	}
+
+	/** Whether this isn't one place, but any of them. */
+	static boolean any(ArenaMap map) {
+		return map == ArenaMap.RANDOM || map == ArenaMap.VOTE || map == ArenaMap.MY_WORLD;
 	}
 
 	/** Whether there's a picture of it: of a map, or a kind of Bed Wars islands. */
 	static boolean has(Object what) {
-		return file(what) != null;
+		return what == ArenaMap.MY_WORLD || name(what) != null || file(what) != null;
 	}
 
 	/** The place with this name, or the one where this game is always played. Null when there's no picture of it. */
 	static Object place(String map, String goal) {
 		for (ArenaMap m : ArenaMap.values()) if (m.label.equals(map) && has(m)) return m;
+		if (MatchpointClient.maps.stream().anyMatch(m -> m.name.equals(map))) return new Place(ArenaMap.OWN, map);
 		for (Settings.Goal g : Settings.Goal.values()) if (g.label.equals(goal) && g.arena != null && has(g.arena)) return g.arena;
 		return null;
 	}
 
 	/** Which one belongs to these settings. When it's a surprise, a different one every few seconds. */
 	static Object next(Settings s) {
-		if (s.goal == Settings.Goal.BEDWARS) return has(s.bedTheme) ? s.bedTheme : some(java.util.Arrays.stream(BedPlan.Theme.values()).filter(t -> t != BedPlan.Theme.RANDOM).toList());
-		Object own = s.goal.arena != null ? s.goal.arena : s.map;
+		if (s.goal == Settings.Goal.BEDWARS) return s.bedTheme == BedPlan.Theme.OWN && has(new Place(ArenaMap.OWN, s.bedMap)) ? new Place(ArenaMap.OWN, s.bedMap) : BedPlan.BUILT.contains(s.bedTheme) ? s.bedTheme : some(BedPlan.BUILT);
+		if (s.goal == Settings.Goal.SKYWARS && s.skyTheme == dev.matchpoint.SkyTheme.OWN && has(new Place(ArenaMap.OWN, s.skyMap))) return new Place(ArenaMap.OWN, s.skyMap);
+		Object own = s.goal.arena != null ? s.goal.arena : s.place();
 		return has(own) ? own : some(ArenaMap.BUILT);
 	}
 
-	private static String of(Settings s) {
+	private static Identifier of(Settings s) {
 		return file(next(s));
 	}
 
@@ -55,48 +70,46 @@ final class Scenery {
 	}
 
 	static void show(GuiGraphicsExtractor g, Settings s, float x, float y, float w, float h) {
-		String wanted = of(s);
-		if (!wanted.equals(now)) {
+		Identifier wanted = of(s);
+		if (!java.util.Objects.equals(wanted, now)) {
 			before = now;
 			now = wanted;
 			changed = Motion.now();
 		}
-		int tint = Mode.tint(s.goal);
 		Draw.only(g, x, y, w, h);
-		Draw.down(g, x, y, w, h, Look.mix(0xFF1B2740, tint, 0.32f), Look.mix(0xFF10151F, tint, 0.10f));
+		Draw.down(g, x, y, w, h, 0xFF42474E, 0xFF1B1C1F);
 		float t = Motion.smooth(Motion.since(changed, 0.7)), whole = Draw.alpha;
 		if (t < 1 && before != null) {
 			Draw.alpha = whole * (1 - t);
 			drift(g, before, x, y, w, h, 0);
 		}
 		Draw.alpha = whole * t;
-		Draw.glow(g, x + w * 0.5f, y + h * 0.55f, w * 0.6f, h * 0.6f, Look.fade(tint, 0.35f));
-		drift(g, now, x, y, w, h, 0);
+		if (now != null) drift(g, now, x, y, w, h, 0);
 		Draw.alpha = whole;
 		g.disableScissor();
 	}
 
 	/** A little bigger than the room there is, and wandering about in it. */
-	private static void drift(GuiGraphicsExtractor g, String file, float x, float y, float w, float h, double offset) {
+	private static void drift(GuiGraphicsExtractor g, Identifier file, float x, float y, float w, float h, double offset) {
 		double time = Motion.calm ? offset : Motion.now() + offset;
 		float size = Math.max(w / WIDE, h / TALL) * (1.16f + 0.05f * (float) Math.sin(time / 11)), wide = WIDE * size, high = TALL * size;
 		float px = (wide - w) * (0.5f + 0.42f * (float) Math.sin(time / 9)), py = (high - h) * (0.45f + 0.35f * (float) Math.cos(time / 13));
 		g.pose().pushMatrix();
 		g.pose().translate(x - px, y - py);
 		g.pose().scale(size, size);
-		g.blit(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/" + file + ".png"), 0, 0, 0, 0, WIDE, TALL, WIDE, TALL, Draw.faded(0xFFFFFFFF));
+		g.blit(GuiPipeline.TEXTURED, file, 0, 0, 0, 0, WIDE, TALL, WIDE, TALL, Draw.faded(0xFFFFFFFF));
 		g.pose().popMatrix();
 	}
 
 	/** One picture that passes by, for a card that's all about it. Every one of them is somewhere else on its way. */
 	static void moving(GuiGraphicsExtractor g, Object what, float x, float y, float w, float h, double offset) {
-		String file = file(what);
+		Identifier file = file(what);
 		if (file == null) {
 			still(g, what, x, y, w, h);
 			return;
 		}
 		Draw.only(g, x, y, w, h);
-		Draw.down(g, x, y, w, h, 0xFF31486B, 0xFF151C2B);
+		Draw.down(g, x, y, w, h, 0xFF42474E, 0xFF1B1C1F);
 		drift(g, file, x, y, w, h, offset);
 		g.disableScissor();
 	}
@@ -108,14 +121,17 @@ final class Scenery {
 	 * @param which corners are round, as in {@link Draw}
 	 */
 	static void round(GuiGraphicsExtractor g, Object what, float x, float y, float w, float h, float r, int which, float zoom, double offset) {
-		String file = file(what);
-		if (file == null) file = "town";
+		Identifier file = file(what);
+		if (file == null) {
+			Draw.round(g, x, y, w, h, r, 0xFF2B2E33, which);
+			return;
+		}
 		int s = Type.scale, x0 = Math.round(x * s), y0 = Math.round(y * s), wide = Math.round((x + w) * s) - x0, tall = Math.round((y + h) * s) - y0, round = Math.min(Math.round(r * s), Math.min(wide, tall) / 2);
 		double time = Motion.calm || offset < 0 ? Math.max(0, offset) : Motion.now() + offset;
 		double size = Math.max(wide / (double) WIDE, tall / (double) TALL) * zoom * (offset < 0 ? 1 : 1.13 + 0.05 * Math.sin(time / 11));
 		int whole = (int) Math.round(WIDE * size), high = (int) Math.round(TALL * size);
 		double px = (whole - wide) * (offset < 0 ? 0.5 : 0.5 + 0.42 * Math.sin(time / 9)), py = (high - tall) * (offset < 0 ? 0.5 : 0.45 + 0.35 * Math.cos(time / 13));
-		Identifier id = Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/" + file + ".png");
+		Identifier id = file;
 		int color = Draw.faded(0xFFFFFFFF), top = (which & Draw.TOP) != 0 ? round : 0, bottom = (which & Draw.BOTTOM) != 0 ? round : 0;
 		if (color >>> 24 == 0) return;
 		g.pose().pushMatrix();
@@ -149,10 +165,10 @@ final class Scenery {
 
 	/** @param zoom how much bigger than it has to be */
 	static void still(GuiGraphicsExtractor g, Object what, float x, float y, float w, float h, float zoom) {
-		String file = file(what);
-		Draw.down(g, x, y, w, h, 0xFF31486B, 0xFF151C2B);
+		Identifier file = file(what);
+		Draw.down(g, x, y, w, h, 0xFF42474E, 0xFF1B1C1F);
 		if (file == null) {
-			Look.item(g, Look.picture(dev.matchpoint.Icons.value(what)), x + w / 2 - 12, y + h / 2 - 12, 1.5f);
+			Look.item(g, Look.picture(dev.matchpoint.Icons.value(what instanceof Place place ? place.map() : what)), x + w / 2 - 12, y + h / 2 - 12, 1.5f);
 			return;
 		}
 		Draw.only(g, x, y, w, h);
@@ -160,7 +176,7 @@ final class Scenery {
 		g.pose().pushMatrix();
 		g.pose().translate(x + (w - WIDE * size) / 2, y + (h - TALL * size) / 2);
 		g.pose().scale(size, size);
-		g.blit(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/" + file + ".png"), 0, 0, 0, 0, WIDE, TALL, WIDE, TALL, Draw.faded(0xFFFFFFFF));
+		g.blit(GuiPipeline.TEXTURED, file, 0, 0, 0, 0, WIDE, TALL, WIDE, TALL, Draw.faded(0xFFFFFFFF));
 		g.pose().popMatrix();
 		g.disableScissor();
 	}

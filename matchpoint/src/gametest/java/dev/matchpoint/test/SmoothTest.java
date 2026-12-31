@@ -45,6 +45,7 @@ public class SmoothTest implements FabricClientGameTest {
 			if (wanted("display")) {
 				moving(server);
 				display(context, server);
+				watching(context, server);
 			}
 		}
 	}
@@ -53,7 +54,7 @@ public class SmoothTest implements FabricClientGameTest {
 	private static void letIn(ClientGameTestContext context, TestServerContext server) {
 		context.runOnClient(c -> c.gui.setScreen(new dev.matchpoint.client.MatchpointScreen(null)));
 		context.waitTicks(30);
-		click(context, "Players");
+		page(context, "Players");
 		context.waitTicks(10);
 		check(!server.computeOnServer(MinecraftServer::isPublished), "The world is closed at first");
 		click(context, "Let friends in");
@@ -207,7 +208,6 @@ public class SmoothTest implements FabricClientGameTest {
 		Settings settings = fight(ArenaMap.COLOSSEUM);
 		settings.countdown = 5;
 		settings.flyover = true;
-		settings.explainGoal = false;
 		settings.lives = 3;
 		dev.matchpoint.Flyover.off = false;
 		action(server, "start", settings);
@@ -269,6 +269,39 @@ public class SmoothTest implements FabricClientGameTest {
 		reset(server);
 		context.waitTicks(30);
 		check(seen(context).contains("score false") && seen(context).contains("bars []"), "After it nothing is left on the screen: " + seen(context));
+	}
+
+	/** Whoever is out has everyone who's still in at the bottom of their screen. */
+	private static void watching(ClientGameTestContext context, TestServerContext server) {
+		reset(server);
+		Settings settings = fight(ArenaMap.COLOSSEUM);
+		settings.countdown = 1;
+		server.runOnServer(s -> settings.spectators.add(host(s).getStringUUID()));
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 1200);
+		context.waitTicks(20);
+		List<String> names = context.computeOnClient(c -> Seen.watching());
+		check(names.equals(List.of("Friend1", "Friend2", "Friend3")), "Everyone who's in: " + names);
+		Shots.take(context, "watching");
+		context.getInput().pressKey(o -> o.keyHotbarSlots[1]);
+		context.waitTicks(10);
+		check(context.computeOnClient(c -> c.getCameraEntity().getPlainTextName()).equals("Friend2"), "2 looks through the second one's eyes");
+		Shots.take(context, "watching-someone");
+		context.getInput().pressKey(o -> o.keyHotbarSlots[1]);
+		context.waitTicks(10);
+		check(context.computeOnClient(c -> c.getCameraEntity() == c.player), "And again lets go");
+		float before = context.computeOnClient(c -> c.player.getAbilities().getFlyingSpeed());
+		context.getInput().pressKey(o -> o.keyHotbarSlots[7]);
+		context.waitTicks(3);
+		check(context.computeOnClient(c -> c.player.getAbilities().getFlyingSpeed()) > before * 1.5f, "8 is for flying faster");
+		context.getInput().pressKey(o -> o.keyHotbarSlots[8]);
+		context.waitTicks(8);
+		check(context.computeOnClient(c -> c.gui.screen() instanceof dev.matchpoint.client.MatchpointScreen), "9 is the menu");
+		context.setScreen(() -> null);
+		action(server, "stop", null);
+		reset(server);
+		context.waitTicks(20);
+		check(context.computeOnClient(c -> Seen.watching()).isEmpty() && !context.computeOnClient(c -> Seen.broken()), "After it it's gone");
 	}
 
 	/** How much of the middle of the top edge is dark. */

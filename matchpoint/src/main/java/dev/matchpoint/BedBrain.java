@@ -24,6 +24,8 @@ final class BedBrain {
 	private final BedWars war;
 	private final Brain b;
 	private boolean away, covered;
+	/** The island its bed is on. Teams can trade them. */
+	private int island = -1;
 	/** When it came home, or left. */
 	private int since, deaths, buyAt, tries;
 	private Team target;
@@ -43,7 +45,7 @@ final class BedBrain {
 			deaths = b.c.deaths;
 			goHome();
 		}
-		Vec3 bed = war.spot(mine, BedPlan.HEAD);
+		Vec3 bed = war.spot(mine, BedPlan.Spot.HEAD);
 		if (mine.bed && b.me.position().distanceTo(bed) < 45) {
 			ServerPlayer thief = war.game.fighters().stream().map(war.game::player).filter(p -> b.fair(p) && p.position().distanceTo(bed) < 11).min(Comparator.comparingDouble(b::far)).orElse(null);
 			if (thief != null) {
@@ -95,7 +97,7 @@ final class BedBrain {
 
 	/** Stays by the bed, makes its cover whole, and keeps an eye on the edge. */
 	private void guard(Team mine) {
-		Vec3 bed = war.spot(mine, BedPlan.HEAD);
+		Vec3 bed = war.spot(mine, BedPlan.Spot.HEAD);
 		if (b.me.position().distanceTo(bed) > 9) {
 			b.eager = true;
 			b.go(bed, 4);
@@ -115,12 +117,17 @@ final class BedBrain {
 	// At home
 
 	private void stayHome(Team mine) {
-		Vec3 shop = war.spot(mine, BedPlan.SHOP), upgrades = war.spot(mine, BedPlan.UPGRADES);
+		if (mine.island != island) {
+			island = mine.island;
+			covered = false;
+			tries = 0;
+		}
+		Vec3 shop = war.spot(mine, BedPlan.Spot.SHOP), upgrades = war.spot(mine, BedPlan.Spot.UPGRADES);
 		int waited = war.game.clock - since;
-		boolean there = b.me.position().distanceTo(war.spot(mine, BedPlan.SPAWN)) < 20;
+		boolean there = b.me.position().distanceTo(war.spot(mine, BedPlan.Spot.SPAWN)) < 20;
 		if (!there) {
 			b.eager = true;
-			b.go(war.spot(mine, BedPlan.FORGE), 1);
+			b.go(war.spot(mine, BedPlan.Spot.FORGE), 1);
 			// No way back: it fights where it is.
 			if (waited > 500) away = true;
 			return;
@@ -157,7 +164,7 @@ final class BedBrain {
 			trip = b.level > 0 && b.random.nextInt(3) == 0 ? treasure() : null;
 			return;
 		}
-		b.go(war.spot(mine, BedPlan.FORGE), 0.7);
+		b.go(war.spot(mine, BedPlan.Spot.FORGE), 0.7);
 	}
 
 	private boolean armed() {
@@ -188,6 +195,7 @@ final class BedBrain {
 	}
 
 	private String upgrade(Team mine) {
+		if (BedShop.improves(war, b.me, "bed")) return "bed";
 		if (Play.count(b.me, s -> s.is(Coin.DIAMOND.item())) == 0) return null;
 		for (String key : List.of("sharp", "armor", "forge", "haste", "trap:BLIND", "pool", "trap:FATIGUE")) if (BedShop.improves(war, b.me, key)) return key;
 		return null;
@@ -195,7 +203,7 @@ final class BedBrain {
 
 	/** Puts wool around the bed, from the ground up. True once there's nothing left to do. */
 	private boolean covers(Team mine) {
-		BlockPos foot = war.block(mine, BedPlan.FOOT), head = war.block(mine, BedPlan.HEAD);
+		BlockPos foot = war.block(mine, BedPlan.Spot.FOOT), head = war.block(mine, BedPlan.Spot.HEAD);
 		for (BlockPos half : List.of(foot, head)) for (BlockPos pos : List.of(half.north(), half.south(), half.east(), half.west(), half.above())) {
 			if (!b.me.level().getBlockState(pos).canBeReplaced()) continue;
 			if (++tries > 900) return true;
@@ -229,13 +237,13 @@ final class BedBrain {
 		if (target == null || target.gone || !target.bed && war.standing(target) == 0) {
 			// Beds first, and then whoever is left.
 			Vec3 at = b.me.position();
-			target = war.teams.stream().filter(t -> t != mine && !t.gone && (t.bed || war.standing(t) > 0)).min(Comparator.comparingDouble(t -> war.spot(t, BedPlan.HEAD).distanceTo(at) + (t.bed ? 0 : 40) + b.random.nextDouble() * 12)).orElse(null);
+			target = war.teams.stream().filter(t -> t != mine && !t.gone && (t.bed || war.standing(t) > 0)).min(Comparator.comparingDouble(t -> war.spot(t, BedPlan.Spot.HEAD).distanceTo(at) + (t.bed ? 0 : 40) + b.random.nextDouble() * 12)).orElse(null);
 			if (target == null) {
 				b.brawl();
 				return;
 			}
 		}
-		Vec3 bed = war.spot(target, BedPlan.HEAD);
+		Vec3 bed = war.spot(target, BedPlan.Spot.HEAD);
 		double far = Math.hypot(b.me.getX() - bed.x, b.me.getZ() - bed.z);
 		if (b.blocks() < 4 && far > 16 && !b.gets()) {
 			goHome();
@@ -262,7 +270,7 @@ final class BedBrain {
 	/** Whatever is between it and the bed goes, and then the bed. */
 	private void breaksIn(Team t) {
 		Vec3 eye = b.me.getEyePosition();
-		for (int[] half : List.of(BedPlan.HEAD, BedPlan.FOOT)) {
+		for (BedPlan.Spot half : List.of(BedPlan.Spot.HEAD, BedPlan.Spot.FOOT)) {
 			BlockPos bed = war.block(t, half);
 			for (double high : new double[] {0.3, 0.5}) {
 				BlockHitResult hit = b.me.level().clip(new ClipContext(eye, Vec3.atBottomCenterOf(bed).add(0, high, 0), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, b.me));
@@ -273,6 +281,6 @@ final class BedBrain {
 				return;
 			}
 		}
-		b.roam(war.spot(t, BedPlan.FOOT), 3);
+		b.roam(war.spot(t, BedPlan.Spot.FOOT), 3);
 	}
 }

@@ -58,8 +58,8 @@ public final class Mark {
 	 * @param killer who did it, or empty, with their color, @param weapon the item, or empty, @param note what
 	 * happened when nobody did it
 	 */
-	static String kill(String killer, String killerId, int killerColor, String victim, String victimId, int victimColor, String weapon, int far, boolean out, String shout, String note) {
-		return String.join("|", KILL, killer, killerId, Integer.toHexString(killerColor), victim, victimId, Integer.toHexString(victimColor), weapon, String.valueOf(far), out ? "1" : "", shout.replace('|', '/'), note.replace('|', '/'));
+	static String kill(String killer, String killerId, int killerColor, String victim, String victimId, int victimColor, String weapon, int far, boolean out, String note) {
+		return String.join("|", KILL, killer, killerId, Integer.toHexString(killerColor), victim, victimId, Integer.toHexString(victimColor), weapon, String.valueOf(far), out ? "1" : "", note.replace('|', '/'));
 	}
 
 	/** Something that just happened, above the hotbar. */

@@ -62,14 +62,9 @@ final class GearScreen extends KitScreen {
 	}
 
 	@Override
-	String about() {
-		return "Only for you. Click items to add them.";
-	}
-
-	@Override
 	void empty(int y) {
 		int half = (LoadoutView.wide() - 4) / 2;
-		put("Make OP gear", "Netherite, totems and wild enchantments", left, y, half, () -> fill(best(), null)).tone(Look.PINK);
+		put("Make OP gear", "Netherite, totems and wild enchantments", left, y, half, () -> fill(best(), null)).tone(Look.accent());
 		put("Copy what I carry", null, left + half + 4, y, LoadoutView.wide() - half - 4, () -> fill(mine(), null));
 	}
 
@@ -87,7 +82,7 @@ final class GearScreen extends KitScreen {
 
 	@Override
 	void extra(int at, int width) {
-		bar("Give it to me", at, width, null, b -> MatchpointScreen.give(current)).tone(Look.PINK).active = current != null;
+		bar("Give it to me", at, width, null, b -> MatchpointScreen.give(current)).tone(Look.accent()).active = current != null;
 	}
 
 	/** Every enchantment that fits and helps. */

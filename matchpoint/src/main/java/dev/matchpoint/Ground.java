@@ -3,7 +3,6 @@ package dev.matchpoint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
@@ -17,10 +16,8 @@ final class Ground {
 	private final BlockPos center;
 	private final Sketch map;
 	/** Everything is under water here, so water is as good as air. */
-	private final boolean sea;
 
-	Ground(BlockPos center, Sketch map, boolean sea) {
-		this.sea = sea;
+	Ground(BlockPos center, Sketch map) {
 		this.center = center;
 		this.map = map;
 	}
@@ -36,7 +33,7 @@ final class Ground {
 	}
 
 	private boolean stands(ServerLevel level, BlockPos at) {
-		return level.getBlockState(at.below()).isSolidRender() && (level.getBlockState(at).isAir() || sea && level.getBlockState(at).is(Blocks.WATER)) && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty();
+		return level.getBlockState(at.below()).isSolidRender() && level.getBlockState(at).isAir() && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty();
 	}
 
 	/** The place everyone fights over. */
@@ -82,7 +79,7 @@ final class Ground {
 			if (Math.abs(at(at.offset(dx, 0, dz)).getY() - at.getY()) > 1) return false;
 			for (int y = 1; y < high; y++) {
 				BlockPos here = at.offset(dx, y, dz);
-				if (!level.getBlockState(here).getCollisionShape(level, here).isEmpty() || !sea && !level.getFluidState(here).isEmpty()) return false;
+				if (!level.getBlockState(here).getCollisionShape(level, here).isEmpty() || !level.getFluidState(here).isEmpty()) return false;
 			}
 		}
 		return true;

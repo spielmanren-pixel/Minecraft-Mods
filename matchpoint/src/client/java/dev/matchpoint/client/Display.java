@@ -37,7 +37,9 @@ import net.minecraft.world.scores.Scoreboard;
  * all of the same, and everything that isn't the mod's still looks like the game.
  */
 final class Display {
-	private static final String BOARD = "matchpoint";
+	private static final String BOARD = "matchpoint", PLAIN = "bedwars";
+	/** Someone is moving things around, on a screen of its own. */
+	static boolean moving;
 	/** The words are read this often, in seconds. In between, things only move. */
 	private static final double READS = 0.09;
 
@@ -66,6 +68,7 @@ final class Display {
 		replace(VanillaHudElements.SCOREBOARD, Display::score);
 		HudElementRegistry.attachElementAfter(VanillaHudElements.SCOREBOARD, id("feed"), g -> only(g, Display::feed));
 		replace(VanillaHudElements.OVERLAY_MESSAGE, Display::line);
+		HudElementRegistry.attachElementBefore(VanillaHudElements.OVERLAY_MESSAGE, id("watching"), g -> only(g, WatchBar::draw));
 		replace(VanillaHudElements.TITLE_AND_SUBTITLE, Display::title);
 		replace(VanillaHudElements.PLAYER_LIST, Display::tab);
 		HudElementRegistry.addLast(id("leaving"), Stage::overGame);
@@ -136,7 +139,8 @@ final class Display {
 		if (client().level == null) return false;
 		Scoreboard all = client().level.getScoreboard();
 		Objective shown = all.getDisplayObjective(DisplaySlot.SIDEBAR);
-		if (shown != null && !shown.getName().equals(BOARD)) {
+		if (moving) return true;
+		if (shown != null && !shown.getName().equals(BOARD) && !shown.getName().equals(PLAIN)) {
 			SCORE.forget();
 			return false;
 		}
@@ -144,7 +148,7 @@ final class Display {
 			scoreRead = Motion.now();
 			SCORE.show(shown == null ? null : shown.getDisplayName(), shown == null ? List.of() : lines(all, shown));
 		}
-		if (SCORE.visible()) Overlay.scaled(g, (wide, high) -> SCORE.draw(g, wide, high));
+		if (SCORE.visible()) Overlay.own(g, (wide, high) -> SCORE.draw(g, wide, high));
 		return true;
 	}
 
@@ -160,6 +164,7 @@ final class Display {
 
 	private static boolean bars(GuiGraphicsExtractor g) {
 		var bars = ((BossAccess) client().gui.hud.getBossOverlay()).matchpoint$bars().values();
+		if (moving) return true;
 		boolean ours = false;
 		for (LerpingBossEvent bar : bars) ours |= Mark.of(bar.getName()) != null;
 		if (!ours && !(bars.isEmpty() && BARS.visible())) {
@@ -179,14 +184,14 @@ final class Display {
 
 	private static int tone(BossEvent.BossBarColor color) {
 		return switch (color) {
-			case PINK -> Look.PINK;
-			case BLUE -> Look.SKY;
+			case PINK -> 0xFFD07FD6;
+			case BLUE -> 0xFF55A5DF;
 			// A fight is always red for the game. Here it has the color of what's being played.
 			case RED -> MatchpointClient.state.phase == Phase.FIGHT ? Look.accent() : Look.BAD;
 			case GREEN -> Look.GOOD;
 			case YELLOW -> Look.GOLD;
 			case PURPLE -> 0xFFB48CFF;
-			default -> 0xFFDCE4F0;
+			default -> 0xFFE2E4E6;
 		};
 	}
 
@@ -255,7 +260,7 @@ final class Display {
 		if (!FEED.visible()) return true;
 		// The game shows effects up there as well.
 		boolean effects = client().player != null && client().player.getActiveEffects().stream().anyMatch(e -> e.showIcon());
-		Overlay.scaled(g, (wide, high) -> FEED.draw(g, wide, high, effects ? 8 + 27 * client().getWindow().getGuiScale() / (float) Type.scale : 8, SCORE.visible() ? SCORE.top(high) - 6 : high * 0.6f, BARS));
+		Overlay.scaled(g, (wide, high) -> FEED.draw(g, wide, high, effects ? 8 + 27 * client().getWindow().getGuiScale() / (float) Type.scale : 8, SCORE.visible() && SCORE.aside() ? SCORE.top() - 6 : high * 0.6f, BARS));
 		return true;
 	}
 

@@ -48,20 +48,15 @@ public class PlayTest implements FabricClientGameTest {
 				smash(context, server);
 				sumo(context, server);
 				oneShot(context, server);
-				zones(context, server);
 			}
 			if (wanted("floorgames")) {
 				spleef(context, server);
-				crumble(context, server);
-				colors(context, server);
 				rising(context, server);
 			}
 			if (wanted("paintbuild")) {
-				paint(context, server);
 				build(context, server);
 			}
 			if (wanted("hidebluff")) {
-				freeze(context, server);
 				disguise(context, server);
 				mystery(context, server);
 			}
@@ -191,31 +186,6 @@ public class PlayTest implements FabricClientGameTest {
 		over(context, server, "play-one-shot-won");
 	}
 
-	private static void zones(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = goal(Settings.Goal.ZONES);
-		settings.gatherMode = Settings.GatherMode.KIT;
-		settings.zoneTarget = 20;
-		settings.map = ArenaMap.COLOSSEUM;
-		settings.mapSize = Settings.MapSize.SMALL;
-		start(context, server, settings, "play-zones");
-		List<BlockPos> places = server.computeOnServer(s -> Peek.zones());
-		check(places.size() == 3 && !places.get(0).equals(places.get(1)), "There are three zones in different places");
-		server.runOnServer(s -> {
-			BlockPos at = places.get(1);
-			friend(s, "Friend1").teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-			// High enough to be over the seats and columns.
-			BlockPos eye = places.get(1).offset(8, 5, 8);
-			while (!host(s).level().getBlockState(eye).isAir() || !host(s).level().getBlockState(eye.above()).isAir()) eye = eye.above();
-			host(s).teleportTo(eye.getX() + 0.5, eye.getY(), eye.getZ() + 0.5);
-		});
-		context.waitTicks(150);
-		context.takeScreenshot("play-zones-taken");
-		until(server, s -> Peek.held("Friend1") >= 1, 200);
-		server.runOnServer(s -> friend(s, "Friend1").teleportTo(places.get(1).getX() + 9, places.get(1).getY(), places.get(1).getZ()));
-		waitFor(server, Phase.ENDED, 600);
-		reset(server);
-	}
-
 	private static void spleef(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = goal(Settings.Goal.SPLEEF);
 		settings.floors = 2;
@@ -237,30 +207,6 @@ public class PlayTest implements FabricClientGameTest {
 		over(context, server, "play-spleef-won");
 	}
 
-	private static void crumble(ClientGameTestContext context, TestServerContext server) {
-		start(context, server, goal(Settings.Goal.CRUMBLE), "play-crumble");
-		BlockPos under = server.computeOnServer(s -> friend(s, "Friend1").blockPosition().below());
-		context.waitTicks(60);
-		server.runOnServer(s -> friend(s, "Friend1").setOnGround(true));
-		context.waitTicks(20);
-		context.takeScreenshot("play-crumble-running");
-		server.runOnServer(s -> check(s.overworld().getBlockState(under).isAir(), "The floor falls away where someone stood"));
-		reset(server);
-	}
-
-	private static void colors(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = goal(Settings.Goal.COLORS);
-		settings.colorSeconds = 3;
-		start(context, server, settings, "play-colors");
-		check(server.computeOnServer(s -> solid(s, 1, 15)) >= 900, "The dance floor is whole");
-		context.waitTicks(60);
-		context.takeScreenshot("play-colors-called");
-		until(server, s -> solid(s, 1, 15) < 500, 120);
-		context.takeScreenshot("play-colors-gone");
-		server.runOnServer(s -> check(solid(s, 1, 15) >= 16, "Only the color that was called stays"));
-		reset(server);
-	}
-
 	private static void rising(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = goal(Settings.Goal.RISING);
 		settings.gatherMode = Settings.GatherMode.KIT;
@@ -276,32 +222,39 @@ public class PlayTest implements FabricClientGameTest {
 		reset(server);
 	}
 
-	private static void paint(ClientGameTestContext context, TestServerContext server) {
-		start(context, server, goal(Settings.Goal.PAINT), "play-paint");
-		for (int i = 0; i < 12; i++) {
-			int step = i;
-			server.runOnServer(s -> {
-				ServerPlayer p = friend(s, "Friend1");
-				p.teleportTo(Peek.center().getX() + 8.5 - step, Peek.center().getY(), Peek.center().getZ() + 9.5);
-				p.setOnGround(true);
-			});
-			context.waitTicks(2);
-		}
-		server.runOnServer(s -> {
-			check(Peek.held("Friend1") >= 20, "Walking paints the floor: " + Peek.held("Friend1"));
-			host(s).setXRot(40);
-		});
-		context.waitTicks(10);
-		context.takeScreenshot("play-paint-walked");
-		server.runOnServer(s -> Peek.finishNow());
-		over(context, server, "play-paint-won");
-	}
-
 	private static void build(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = goal(Settings.Goal.BUILD);
 		settings.fightMinutes = 1;
+		settings.ideaSeconds = 120;
 		start(context, server, settings, "play-build");
+		List<Friend> all = server.computeOnServer(s -> java.util.stream.Stream.of("Friend1", "Friend2", "Friend3").map(n -> new Friend(s, n).look()).toList());
 		server.runOnServer(s -> {
+			Friend one = all.getFirst();
+			check(one.title().equals("What should everyone build?") && one.asks("idea") && Peek.theme().isEmpty(), "Everyone is asked for an idea: " + one.title());
+			ServerPlayer p = friend(s, "Friend1");
+			BlockPos under = p.blockPosition();
+			while (p.level().getBlockState(under).isAir() && under.getY() > p.getBlockY() - 5) under = under.below();
+			check(!p.level().getBlockState(under).isAir(), "Everyone stands on a plot");
+			p.gameMode.destroyBlock(under);
+			check(!p.level().getBlockState(under).isAir(), "Nobody builds yet");
+			one.click("Suggest it", java.util.Map.of("idea", net.minecraft.nbt.StringTag.valueOf("  a   tiny castle ")));
+			all.get(1).click("Suggest it", java.util.Map.of("idea", net.minecraft.nbt.StringTag.valueOf("a TINY castle")));
+			// Typed into chat it does the same.
+			s.getCommands().performPrefixedCommand(friend(s, "Friend3").createCommandSourceStack(), "idea a boat");
+			check(Peek.idea(host(s), "skip", "") == null, "Or skipped");
+		});
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			all.forEach(Friend::look);
+			check(all.getFirst().title().startsWith("Vote") && all.getFirst().shows("A tiny castle") && all.getFirst().shows("A boat"), "The same idea is only there once: " + all.getFirst().title());
+			all.get(0).click("A tiny castle");
+			all.get(1).click("A tiny castle");
+			all.get(2).click("A boat");
+			check(Peek.idea(host(s), "vote", "7") != null, "A vote for nothing doesn't count");
+		});
+		until(server, s -> !Peek.theme().isEmpty(), 400);
+		server.runOnServer(s -> {
+			check(Peek.theme().equals("A tiny castle"), "Most votes win: " + Peek.theme());
 			ServerPlayer p = friend(s, "Friend1");
 			check(p.gameMode() == GameType.CREATIVE && !Peek.theme().isEmpty(), "Everyone builds in creative: " + Peek.theme());
 			BlockPos at = p.blockPosition();
@@ -325,32 +278,6 @@ public class PlayTest implements FabricClientGameTest {
 		}
 		server.runOnServer(s -> check(Peek.held("Friend1") > Peek.held("Friend2") && Peek.held("Friend2") > 0, "The stars decide who built best"));
 		over(context, server, "play-build-won");
-	}
-
-	private static void freeze(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = goal(Settings.Goal.FREEZE);
-		settings.map = ArenaMap.TOWN;
-		settings.mapSize = Settings.MapSize.SMALL;
-		start(context, server, settings, "play-freeze");
-		List<String> runners = server.computeOnServer(s -> EVERYONE.stream().filter(n -> Peek.camp(n).equals("RUNNERS")).toList());
-		List<String> taggers = server.computeOnServer(s -> EVERYONE.stream().filter(n -> Peek.camp(n).equals("TAGGERS")).toList());
-		check(runners.size() == 3 && taggers.size() == 1, "One tagger, three runners");
-		context.waitTicks(205);
-		String tagger = taggers.getFirst();
-		server.runOnServer(s -> {
-			hit(s, runners.get(0), tagger, 1);
-			check(Peek.frozen(runners.get(0)) && friend(s, runners.get(0)).isAlive(), "A hit freezes a runner");
-			ServerPlayer at = friend(s, runners.get(0));
-			friend(s, runners.get(1)).teleportTo(at.getX() + 1, at.getY(), at.getZ());
-		});
-		context.waitTicks(20);
-		context.takeScreenshot("play-freeze-thawing");
-		until(server, s -> !Peek.frozen(runners.get(0)), 60);
-		context.waitTicks(45);
-		server.runOnServer(s -> {
-			for (String name : runners) hit(s, name, tagger, 1);
-		});
-		over(context, server, "play-freeze-won");
 	}
 
 	private static void disguise(ClientGameTestContext context, TestServerContext server) {

@@ -42,6 +42,8 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
+	// Without the names of what's only used inside a method. Where a mistake happened still shows.
+	it.options.debugOptions.debugLevel = System.getenv('G') ?: 'source,lines'
 }
 
 java {
@@ -54,11 +56,56 @@ java {
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
-jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
-
-	from("LICENSE") {
-		rename { "${it}_$projectName"}
+// The mod is hundreds of little files, and packed one by one they take up a lot of room. So the jar that people download
+// has one file in it with all of them, and that one is packed as a whole. Fabric opens it like any other mod in a mod.
+def info = tasks.register('info') {
+	def whole = files(tasks.named('processResources')).asFileTree.matching { include 'fabric.mod.json' }
+	def folder = layout.buildDirectory.dir('info')
+	inputs.files(whole)
+	outputs.dir(folder)
+	doLast {
+		Map core = new LinkedHashMap(new groovy.json.JsonSlurper().parse(whole.singleFile))
+		Map outside = new LinkedHashMap(core)
+		core['id'] = 'matchpoint-core'
+		core['name'] = 'Matchpoint core'
+		core['custom'] = [modmenu: [parent: 'matchpoint', badges: ['library']]]
+		['entrypoints', 'mixins'].each { outside.remove(it) }
+		outside['jars'] = [[file: 'META-INF/jars/matchpoint-core.jar']]
+		['core': core, 'outside': outside].each { name, json ->
+			def to = folder.get().dir(name).asFile
+			to.mkdirs()
+			new File(to, 'fabric.mod.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+		}
 	}
+}
+
+jar {
+	archiveFileName = 'matchpoint-core.jar'
+	destinationDirectory = layout.buildDirectory.dir('core')
+	entryCompression = ZipEntryCompression.STORED
+	exclude { it.path == 'fabric.mod.json' && !it.file.path.contains('info') || it.path == 'assets/matchpoint/icon.png' }
+	from(info.map { new File(it.outputs.files.singleFile, 'core') })
+}
+
+def packed = tasks.register('packed', Jar) {
+	def projectName = project.name
+	inputs.property 'projectName', projectName
+	from(info.map { new File(it.outputs.files.singleFile, 'outside') })
+	from('src/main/resources') { include 'assets/matchpoint/icon.png' }
+	from('LICENSE') {
+		rename { "${it}_$projectName" }
+	}
+	into('META-INF/jars') { from tasks.named('jar') }
+}
+
+assemble.dependsOn packed
+
+tasks.withType(AbstractArchiveTask).configureEach {
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+}
+
+// With PACKED=1 the tests play with the jar itself, the way everyone else has it.
+if (System.getenv('PACKED')) {
+	sourceSets.gametest.runtimeClasspath = (sourceSets.gametest.runtimeClasspath - sourceSets.main.output - sourceSets.client.output) + files(packed)
 }

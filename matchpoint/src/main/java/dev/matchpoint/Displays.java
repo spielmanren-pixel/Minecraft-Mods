@@ -60,6 +60,14 @@ final class Displays {
 		return add(level, tag);
 	}
 
+	/** A flat square on the ground, a little above it so the two don't flicker. */
+	static Entity carpet(ServerLevel level, Vec3 at, BlockState state, float size) {
+		CompoundTag tag = tag("block_display", at);
+		tag.store("block_state", BlockState.CODEC, state);
+		tag.put("transformation", shape(-size / 2, 0.005f, -size / 2, size, 0.03f, size));
+		return add(level, tag);
+	}
+
 	/** A block that rolls. It turns around its own middle, the way it goes. */
 	static final class Ball {
 		final Entity shown;
@@ -76,7 +84,7 @@ final class Displays {
 			shown.setPos(at.x, at.y, at.z);
 			double flat = Math.hypot(goes.x, goes.z);
 			if (flat < 0.004) return;
-			turned.premul(new Quaternionf().rotationAxis((float) (flat / Soccer.BALL), (float) (goes.z / flat), 0, (float) (-goes.x / flat)));
+			turned.premul(new Quaternionf().rotationAxis((float) (flat / Slimeball.BALL), (float) (goes.z / flat), 0, (float) (-goes.x / flat)));
 			var values = shown.getEntityData().getNonDefaultValues();
 			if (values == null) return;
 			// Turning is around a corner, so that corner moves along to keep the middle where it is.

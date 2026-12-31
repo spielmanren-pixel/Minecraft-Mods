@@ -24,18 +24,24 @@ public class State {
 	public boolean paused;
 	/** Everyone's own presets, only when something about them changed since the last message. */
 	public List<Presets.Shown> presets;
-	/** The last few games, together with the presets. */
-	public List<Presets.Shown> lately;
+	/** The maps people built themselves, only when something about them changed since the last message. */
+	public List<OwnMaps.Shown> maps;
+	/** The last map that was deleted, to bring back. */
+	public String mapGone = "";
+	/** The picture of a map that this player's panel asked for, and which map that is. */
+	public String picture, pictureOf;
 	/** Something about the game was changed since the preset was picked. */
 	public boolean presetChanged;
 	/** The last preset that was thrown away, to bring back. */
 	public String presetGone = "";
-	/** All settings of a preset, when they asked for it to copy as text. */
-	public String copied;
 	/** Loadouts a preset brought along, for the owner's own collection. */
 	public String loadouts;
-	/** Who would like to play what, by the name of the goal. */
-	public java.util.Map<String, List<String>> wishes = new java.util.LinkedHashMap<>();
+	/** What this player can do right now. */
+	public List<Deed> deeds = new ArrayList<>();
+	/** What they set just for themselves, by the name of it. */
+	public java.util.Map<String, String> prefs = new java.util.LinkedHashMap<>();
+	/** They typed the command for a page, so the panel opens on it. */
+	public String open;
 	/** Whether they can set up a game from beginning to end, so it makes sense to show them how. */
 	public boolean mayTour() {
 		return allowed || menu && mayChange && mayStart;
@@ -100,7 +106,6 @@ public class State {
 	}
 
 	/** All-time results in this world, one line per player. */
-	public List<String> records = new ArrayList<>();
 
 	/**
 	 * For friends with the mod: the settings their panel shows, only when they changed since the last message.

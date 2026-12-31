@@ -94,7 +94,7 @@ abstract class KitScreen extends Sheet {
 		else under(y);
 
 		int x = left + LoadoutView.wide() + 10, w = room - LoadoutView.wide() - 10;
-		find = addRenderableWidget(new Field(x, top, w, 20, "Search", "Search items", Glyph.SEARCH));
+		find = addRenderableWidget(new Field(x, top, w, 20, "Search", "Search items", "spyglass"));
 		grid = new ItemGrid(w, tall - 47, panel.creativeItems()) {
 			@Override
 			int color(ItemStack stack) {
@@ -215,19 +215,6 @@ abstract class KitScreen extends Sheet {
 			undo();
 			return true;
 		}
-		if (control && key == InputConstants.KEY_C && current != null) {
-			minecraft.keyboardHandler.setClipboard(Setups.text(current));
-			return true;
-		}
-		if (control && key == InputConstants.KEY_V) {
-			Loadout pasted = Setups.loadout(minecraft.keyboardHandler.getClipboard());
-			if (pasted == null) return true;
-			pasted.name = from.freeName(pasted.name);
-			from.all().add(pasted);
-			from.save();
-			open(pasted);
-			return true;
-		}
 		// Like in an inventory: a number puts what's under the mouse there.
 		if (!control && key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9 && view.toHotbar(key - InputConstants.KEY_1)) return true;
 		return super.keyPressed(event);
@@ -267,8 +254,8 @@ abstract class KitScreen extends Sheet {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			float on = lit.to(of == current ? 1 : 0);
-			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, Look.accent(), 0.35f), on));
-			if (on + over > 0) Draw.ring(g, getX(), getY(), width, height, 5, Look.fade(on > 0 ? Look.accent() : Look.EDGE_OVER, Math.max(on, over * 0.7f)));
+			Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, Look.accent(), 0.35f), on));
+			if (on + over > 0) Draw.ring(g, getX(), getY(), width, height, Look.ROUND, Look.fade(on > 0 ? Look.accent() : Look.EDGE_OVER, Math.max(on, over * 0.7f)));
 			Look.item(g, face, getX() + 2.5f, getY() + 2.5f, 1);
 		}
 	}
@@ -295,8 +282,8 @@ abstract class KitScreen extends Sheet {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			Draw.round(g, getX(), getY(), width, height, 5, Look.mix(Look.fade(Look.CARD, 0x90), Look.mix(Look.CARD, Look.GOOD, 0.25f), over));
-			Type.TITLE.icon(g, Glyph.PLUS, getX() + width / 2f, getY() + height / 2f, Look.mix(Look.QUIET, Look.GOOD, over));
+			Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.mix(Look.fade(Look.CARD, 0x90), Look.mix(Look.CARD, Look.GOOD, 0.25f), over));
+			Type.icon(g, Glyph.PLUS, getX() + width / 2f, getY() + height / 2f, Look.mix(Look.QUIET, Look.GOOD, over));
 		}
 	}
 
@@ -324,7 +311,7 @@ abstract class KitScreen extends Sheet {
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
 			boolean on = group == index;
-			if (on || over > 0) Draw.round(g, getX(), getY(), width, height, 5, on ? Look.mix(Look.CARD, Look.accent(), 0.35f) : Look.fade(Look.EDGE_OVER, over * 0.4f));
+			if (on || over > 0) Draw.round(g, getX(), getY(), width, height, Look.ROUND, on ? Look.mix(Look.CARD, Look.accent(), 0.35f) : Look.fade(Look.EDGE_OVER, over * 0.4f));
 			Look.item(g, icon, getX() + 2.5f, getY() + 2, 1);
 		}
 	}

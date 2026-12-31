@@ -140,12 +140,12 @@ public class ModesTest implements FabricClientGameTest {
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
 		for (Twist twist : Twist.values()) {
 			// The newer ones are in ExtrasTest.
-			if (!List.of(Twist.MOON, Twist.SPEED, Twist.TINY, Twist.GIANT, Twist.HEAVY, Twist.REACH, Twist.KNOCKBACK, Twist.VAMPIRE, Twist.SWAP).contains(twist)) continue;
+			if (!List.of(Twist.MOON, Twist.SPEED, Twist.TINY, Twist.GIANT, Twist.VAMPIRE, Twist.SWAP).contains(twist)) continue;
 			Settings settings = withLoadouts(server);
 			settings.twists.add(twist);
 			settings.noCooldown = twist == Twist.SPEED;
 			settings.showHealth = twist == Twist.GIANT;
-			settings.reveal = Settings.Reveal.FLASHING;
+			settings.reveal = Settings.Reveal.ALWAYS;
 			action(server, "start", settings);
 			waitFor(server, Phase.FIGHT, 400);
 			context.waitTicks(5);
@@ -173,17 +173,6 @@ public class ModesTest implements FabricClientGameTest {
 				});
 				until(server, s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.position().distanceTo(at.get(p.getPlainTextName())) > 5), 950);
 				check(true, "Everyone swaps places");
-				// From here to the first minute, then watch for three flashes.
-				until(server, s -> host(s).hasEffect(MobEffects.GLOWING), 400);
-				int flashes = 1;
-				boolean lit = true;
-				for (int i = 0; i < 100; i++) {
-					context.waitTick();
-					boolean now = server.computeOnServer(s -> host(s).hasEffect(MobEffects.GLOWING));
-					if (now && !lit) flashes++;
-					lit = now;
-				}
-				check(flashes == 3 && !lit, "Players flash three times and go dark again: " + flashes);
 			}
 			action(server, "stop", null);
 			reset(server);
@@ -225,15 +214,13 @@ public class ModesTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.goal = Settings.Goal.HILL;
 		settings.hillSeconds = 10;
-		settings.map = ArenaMap.LAVA_BRIDGES;
+		settings.map = ArenaMap.CASTLE;
 		settings.mapSize = Settings.MapSize.SMALL;
 		action(server, "start", settings);
 		waitFor(server, Phase.FIGHT, 1200);
 		server.runOnServer(s -> {
-			Vec3 middle = Vec3.ZERO;
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) middle = middle.add(p.position().scale(0.25));
-			BlockPos top = s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, BlockPos.containing(middle));
-			friend(s, "Friend1").teleportTo(middle.x, top.getY(), middle.z);
+			BlockPos ring = Peek.hill();
+			friend(s, "Friend1").teleportTo(ring.getX() + 0.5, ring.getY(), ring.getZ() + 0.5);
 			host(s).setXRot(20);
 		});
 		context.waitTicks(120);
@@ -260,7 +247,6 @@ public class ModesTest implements FabricClientGameTest {
 		settings.goal = Settings.Goal.MOST_KILLS;
 		settings.fightMinutes = 1;
 		settings.killItem = Settings.KillItem.PICKED;
-		settings.lightning = true;
 		settings.starterGear = Settings.StarterGear.IRON;
 		settings.building = false;
 		action(server, "start", settings);

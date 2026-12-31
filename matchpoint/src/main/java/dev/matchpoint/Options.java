@@ -13,6 +13,7 @@ import dev.matchpoint.Settings.WinBy;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
@@ -30,7 +31,7 @@ public final class Options {
 	enum Unit {
 		PLAIN("", v -> "" + v), SECONDS("seconds", Settings::duration), MINUTES("minutes", v -> v + " min"), HEARTS("hearts", v -> v + (v == 1 ? " heart" : " hearts")),
 		PERCENT("%", v -> v + "%"), BLOCKS("blocks", v -> v + (v == 1 ? " block" : " blocks")),
-		MORE_HEARTS("hearts", v -> (v > 0 ? "+" : "") + v + (Math.abs(v) == 1 ? " heart" : " hearts")), MORE_PERCENT("%", v -> (v > 0 ? "+" : "") + v + "%");
+		MORE_HEARTS("hearts", v -> (v > 0 ? "+" : "") + v), HANDICAP_HEARTS("hearts", v -> (v > 0 ? "+" : "") + v + (Math.abs(v) == 1 ? " heart" : " hearts")), MORE_PERCENT("%", v -> (v > 0 ? "+" : "") + v + "%");
 
 		final String name;
 		final IntFunction<String> text;
@@ -303,7 +304,8 @@ public final class Options {
 
 		@Override
 		public String value(Settings s) {
-			return name(get(s));
+			T now = get(s);
+			return now == ArenaMap.OWN ? s.ownMap : now == BedPlan.Theme.OWN ? s.bedMap : now == SkyTheme.OWN ? s.skyMap : name(now);
 		}
 	}
 
@@ -330,6 +332,9 @@ public final class Options {
 
 	/** A line of explanation. */
 	public static final class Note extends Option {
+		/** Whether nothing works before someone does something about it. */
+		private boolean must;
+
 		Note(Function<Settings, String> text) {
 			super("", text);
 			wide();
@@ -366,7 +371,7 @@ public final class Options {
 	}
 
 	/** @param icon the item next to its name */
-	public record Page(String title, String icon, String about, List<Section> sections) {
+	public record Page(String title, String icon, List<Section> sections) {
 	}
 
 	// Building blocks
@@ -393,8 +398,39 @@ public final class Options {
 		return new Note(s -> text);
 	}
 
+	private static Note must(String text) {
+		Note note = note(text);
+		note.must = true;
+		return note;
+	}
+
 	private static Section section(String title, Option... options) {
 		return new Section(title, List.of(options), false);
+	}
+
+	/** How many settings a page shows before its More button. */
+	public static final int FIRST = 10;
+	/** The ones that matter most. A page shows these first, and fills up with others. */
+	private static final Set<String> MATTER = Set.of(
+		"goal", "lives", "map", "matchMode", "bedLineup", "bedTheme", "skyTheme", "fightMinutes", "mapSize", "afterDying", "respawnSeconds", "matchTarget", "winBy",
+		"twists", "heroes", "cards", "chaos", "lootChests", "supplyMinutes", "healing", "killItem", "killItems", "bounty",
+		"players", "bots", "botSkill", "botsTogether", "teams", "pickTeams", "lateJoin", "hearts", "useHandicaps", "handicaps",
+		"pvp", "combat", "knockback", "building", "naturalRegen", "hunger", "fallDamage", "graceSeconds", "borderMinutes",
+		"time", "weather", "hostileMobs", "passiveMobs", "difficulty", "tntExplodes", "autoReset", "tidySeconds", "returnItems",
+		"scoreboard", "showHealth", "killFeed", "followKiller", "roundSummary");
+
+	/** What a page shows right away. Everything, when there isn't much. */
+	static List<Option> first(List<Option> shown, int most) {
+		if (shown.stream().filter(o -> !(o instanceof Note)).count() <= most) return shown;
+		Set<Option> first = new java.util.HashSet<>();
+		for (Option option : shown) if (option instanceof Note note ? note.must : MATTER.contains(option.key)) first.add(option);
+		for (Option option : shown) if (first.size() < most && !(option instanceof Note)) first.add(option);
+		return shown.stream().filter(first::contains).toList();
+	}
+
+	/** The same for a page of the panel. */
+	public static List<Option> first(Page page, Settings s, int most) {
+		return first(page.sections().stream().flatMap(section -> section.shown(s).stream()).toList(), most);
 	}
 
 	private static Section house(String title, Option... options) {
@@ -402,10 +438,10 @@ public final class Options {
 	}
 
 	/** For the sliders with one line per player. */
-	public static final Number HANDICAP = number("handicaps", "", Unit.MORE_HEARTS, "None", -50, -20, 5).then(20, 1).then(100, 5);
+	public static final Number HANDICAP = number("handicaps", "", Unit.HANDICAP_HEARTS, "None", -50, -20, 5).then(20, 1).then(100, 5);
 	public static final Number DAMAGE_HANDICAP = number("damageHandicaps", "", Unit.MORE_PERCENT, "None", -90, 100, 5).then(500, 25);
 
-	public static final Number SAME_ITEM = number("maxSameItem", "Slots per item", Unit.PLAIN, "No limit", 0, 36, 1);
+	public static final Number SAME_ITEM = number("maxSameItem", "Slots per item", Unit.PLAIN, "Any", 0, 36, 1);
 
 	static {
 		SAME_ITEM.help("Stops anyone from bringing 10 totems.");
@@ -436,40 +472,33 @@ public final class Options {
 	}
 
 	private static boolean waves(Settings s) {
-		return s.goal == Goal.SIEGE || s.waveMinutes > 0 && canHaveWaves(s);
-	}
-
-	private static boolean canHaveWaves(Settings s) {
-		return s.goal != Goal.SIEGE && s.hostileMobs && s.maxMobs > 0 && s.difficulty != Settings.Difficulty.PEACEFUL;
+		return s.goal == Goal.SIEGE;
 	}
 
 	private static Option[] twists() {
 		List<Option> options = new ArrayList<>(List.of(new Special("twists", "Twists"),
 			number("randomTwists", "Random twists", Unit.PLAIN, "Off", 0, 6, 1).help("Extra twists, picked at random every round."),
-			number("twistMinutes", "Add a twist every", Unit.MINUTES, "Off", 0, 15, 1).help("Adds a random twist again and again during the fight.")));
+			number("twistMinutes", "Add one every", Unit.MINUTES, "Off", 0, 15, 1).help("Adds a random twist again and again during the fight.")));
 		for (Twist twist : Twist.values()) if (twist.power != null) options.add(new TwistPower(twist));
 		return options.toArray(Option[]::new);
 	}
 
 	/** What you play, how a round and a match are won, and where. */
-	private static final Page GOAL = new Page("Goal", "compass", "What you play, how you win, and where", List.of(
+	private static final Page GOAL = new Page("Goal", "compass", List.of(
 		section("What you play",
 			choice("goal", "Goal", Goal.values()).grouped(g -> g.kind.label).wide(),
-			new Note(s -> s.goal.help),
 			number("lives", "Lives", Unit.PLAIN, null, 1, 20, 1).then(100, 5).help("After this many deaths, you're out.").when(Settings::usesLives),
 			choice("bedLineup", "Line-up", Settings.BedLineup.values()).wide().when(Options::beds),
-			choice("bedTheme", "Islands", BedPlan.Theme.values()).list().when(Options::beds),
+			choice("bedTheme", "Map", BedPlan.THEMES.toArray(BedPlan.Theme[]::new)).list().when(Options::beds),
+			choice("skyTheme", "Map", SkyTheme.BUILT.toArray(SkyTheme[]::new)).list().when(s -> s.goal == Goal.SKYWARS),
 			choice("bedSpeed", "Resource speed", Settings.BedSpeed.values()).when(Options::beds),
 			choice("bedPace", "Game speed", Settings.BedPace.values()).when(Options::beds),
 			choice("bedDistance", "Island distance", Settings.BedDistance.values()).when(Options::beds),
 			choice("bedCover", "Bed cover", Settings.BedCover.values()).when(Options::beds),
 			choice("bedStart", "Starting gear", Settings.BedStart.values()).when(Options::beds),
+			choice("bedExtras", "Rotating items", Settings.Rotating.values()).when(Options::beds),
 			number("bedRespawn", "Respawn time", Unit.SECONDS, "No wait", 0, 30, 1).when(Options::beds),
 			number("bedHeight", "Build limit", Unit.BLOCKS, null, 6, 26, 2).help("Counted from the islands up.").when(Options::beds),
-			toggle("bedBridges", "Ready-made bridges", "Every island is already connected to the middle.").when(Options::beds),
-			toggle("bedShare", "Share the forge", "Teammates at the forge each get all of it.").when(Options::beds),
-			toggle("bedKeepTools", "Keep tools", "When you die, you keep your pickaxe and axe as they are.").when(Options::beds),
-			toggle("bedSale", "Half price", null).when(Options::beds),
 			toggle("bedGone", "Beds break late", "After a while every bed breaks, so games always end.").when(Options::beds),
 			toggle("bedDragons", "Dragons in sudden death", "Ten minutes after that, every team gets a dragon.").when(Options::beds),
 			number("killTarget", "First to", Unit.PLAIN, "Off", 0, 50, 1).then(200, 5).help("The first player or team with this many kills wins.").when(s -> s.goal == Goal.MOST_KILLS),
@@ -478,18 +507,13 @@ public final class Options {
 			number("hillMoveSeconds", "Ring moves", Unit.SECONDS, "Never", 0, 120, 10).then(600, 30).help("The ring jumps to a random place this often.").when(s -> s.goal == Goal.HILL),
 			number("flagTarget", "Flags to win", Unit.PLAIN, null, 1, 20, 1).then(50, 5).when(s -> s.goal == Goal.FLAG),
 			number("flagSlow", "Slow carriers", Unit.PERCENT, "No", 0, 80, 5).help("Gives the other team a chance to catch them.").when(s -> s.goal == Goal.FLAG),
-			number("flagGround", "Dropped flags stay", Unit.SECONDS, "No", 0, 60, 5).help("After the carrier dies. Touch your own flag to send it home.").when(s -> s.goal == Goal.FLAG),
+			number("flagGround", "Dropped flags", Unit.SECONDS, "No", 0, 60, 5).help("After the carrier dies. Touch your own flag to send it home.").when(s -> s.goal == Goal.FLAG),
 			toggle("flagHome", "Own flag must be home", "You can't score while someone has your flag.").when(s -> s.goal == Goal.FLAG),
 			toggle("flagOutline", "Outline carriers", "Everyone sees them through walls.").when(s -> s.goal == Goal.FLAG),
-			number("kingHearts", "Extra hearts for kings", Unit.MORE_HEARTS, "Nothing extra", 0, 40, 1).then(100, 5).when(s -> s.goal == Goal.KINGS),
-			toggle("kingOutline", "Outline kings", "Everyone sees them through walls.").when(s -> s.goal == Goal.KINGS),
-			number("gemTarget", "Emeralds to win", Unit.PLAIN, null, 3, 50, 1).then(300, 10).help("Teammates' emeralds count together.").when(s -> s.goal == Goal.GEMS),
-			number("gemSeconds", "New emerald every", Unit.SECONDS, null, 1, 30, 1).then(120, 5).when(s -> s.goal == Goal.GEMS),
-			number("assassinTarget", "Targets to win", Unit.PLAIN, null, 1, 30, 1).then(100, 5).help("Your compass points at your target.").when(s -> s.goal == Goal.ASSASSINS),
 			number("hillSeconds", "Time to win", Unit.SECONDS, null, 10, 120, 5).then(600, 15).then(1800, 60).help("Your time adds up over the round.").when(s -> s.goal == Goal.JUGGERNAUT),
-			number("juggernautHearts", "Juggernaut health", Unit.MORE_HEARTS, "Normal", 0, 50, 1).then(200, 10).when(s -> s.goal == Goal.JUGGERNAUT),
-			number("juggernautDamage", "Juggernaut damage", Unit.MORE_PERCENT, "Normal", 0, 200, 10).then(1000, 50).when(s -> s.goal == Goal.JUGGERNAUT),
-			number("juggernautSize", "Juggernaut size", Unit.MORE_PERCENT, "Normal", 0, 100, 5).then(400, 20).when(s -> s.goal == Goal.JUGGERNAUT),
+			number("juggernautHearts", "Extra hearts", Unit.MORE_HEARTS, "Normal", 0, 50, 1).then(200, 10).when(s -> s.goal == Goal.JUGGERNAUT),
+			number("juggernautDamage", "Extra damage", Unit.MORE_PERCENT, "Normal", 0, 200, 10).then(1000, 50).when(s -> s.goal == Goal.JUGGERNAUT),
+			number("juggernautSize", "Extra size", Unit.MORE_PERCENT, "Normal", 0, 100, 5).then(400, 20).when(s -> s.goal == Goal.JUGGERNAUT),
 			number("fuseSeconds", "Explodes after", Unit.SECONDS, null, 5, 60, 1).then(300, 10).when(s -> s.goal == Goal.HOT_POTATO),
 			number("potatoSpeed", "Faster holder", Unit.PERCENT, "No", 0, 100, 5).then(300, 20).help("Helps them catch someone.").when(s -> s.goal == Goal.HOT_POTATO),
 			number("weapons", "Weapons", Unit.PLAIN, null, 3, 20, 1).help("How many you go through, from best to worst.").when(s -> s.goal == Goal.ARMS_RACE),
@@ -497,67 +521,74 @@ public final class Options {
 			choice("armsArmor", "Armor", Settings.ArmsArmor.values()).when(s -> s.goal == Goal.ARMS_RACE),
 			number("firstInfected", "First infected", Unit.PLAIN, "Auto", 0, 20, 1).help("Auto means one for every five players.").when(s -> s.goal == Goal.INFECTION),
 			number("infectedSpeed", "Faster infected", Unit.PERCENT, "No", 0, 100, 5).then(300, 20).when(s -> s.goal == Goal.INFECTION),
-			number("zoneTarget", "Points to win", Unit.PLAIN, null, 20, 300, 10).then(1000, 50).help("Each zone you own gives a point a second.").when(s -> s.goal == Goal.ZONES),
-			number("zoneRadius", "Zone size", Unit.BLOCKS, null, 1, 12, 1).when(s -> s.goal == Goal.ZONES),
 			number("goalTarget", "Goals to win", Unit.PLAIN, null, 1, 20, 1).when(s -> s.goal == Goal.SOCCER),
-			number("laserTarget", "Tags to win", Unit.PLAIN, null, 3, 50, 1).then(200, 10).when(s -> s.goal == Goal.LASER),
 			number("bridgeTarget", "Points to win", Unit.PLAIN, null, 1, 20, 1).when(s -> s.goal == Goal.BRIDGE),
-			number("raceLaps", "Laps", Unit.PLAIN, null, 1, 15, 1).when(s -> s.goal == Goal.BOATS),
 			number("shotTarget", "Kills to win", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> s.goal == Goal.ONE_SHOT),
-			number("floors", "Floors", Unit.PLAIN, null, 1, 6, 1).when(s -> s.goal == Goal.SPLEEF || s.goal == Goal.CRUMBLE),
-			number("colorSeconds", "Time for the first color", Unit.SECONDS, null, 2, 15, 1).help("You get less time for every next one.").when(s -> s.goal == Goal.COLORS),
-			new Number("hunters", s -> s.goal == Goal.FREEZE ? "Taggers" : s.goal == Goal.MYSTERY ? "Murderers" : "Seekers at the start", Unit.PLAIN, "Auto", 0, 10, 1).help("Auto picks a fair number for the group.").when(s -> s.goal == Goal.FREEZE || s.goal == Goal.MYSTERY || s.goal == Goal.DISGUISE),
+			number("floors", "Floors", Unit.PLAIN, null, 1, 6, 1).when(s -> s.goal == Goal.SPLEEF),
+			new Number("hunters", s -> s.goal == Goal.MYSTERY ? "Murderers" : "Seekers", Unit.PLAIN, "Auto", 0, 10, 1).help("Auto picks a fair number for the group.").when(s -> s.goal == Goal.MYSTERY || s.goal == Goal.DISGUISE),
+			number("ideaSeconds", "Time for ideas", Unit.SECONDS, null, 10, 60, 5).then(120, 10).when(s -> s.goal == Goal.BUILD),
 			number("hideSeconds", "Time to hide", Unit.SECONDS, null, 5, 60, 5).then(180, 10).when(s -> s.goal == Goal.DISGUISE),
 			number("goldForBow", "Gold for a bow", Unit.PLAIN, null, 1, 30, 1).help("Pick up this much gold to get a bow with one arrow.").when(s -> s.goal == Goal.MYSTERY),
-			number("lavaSeconds", "Lava rises every", Unit.SECONDS, null, 2, 30, 1).then(120, 5).when(s -> s.goal == Goal.RISING),
+			number("lavaSeconds", "Rises every", Unit.SECONDS, null, 2, 30, 1).then(120, 5).when(s -> s.goal == Goal.RISING),
 			choice("boss", "Boss", Settings.BossKind.values()).when(s -> s.goal == Goal.BOSS),
 			number("bossHealth", "Boss health", Unit.PERCENT, null, 25, 200, 25).then(1000, 100).help("More players already make it stronger.").when(s -> s.goal == Goal.BOSS),
-			number("siegeWaves", "Waves to survive", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> s.goal == Goal.SIEGE),
-			number("siegeBreak", "Rest between waves", Unit.SECONDS, null, 3, 60, 1).then(300, 10).when(s -> s.goal == Goal.SIEGE),
+			number("siegeWaves", "Waves", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> s.goal == Goal.SIEGE),
+			number("siegeBreak", "Rest", Unit.SECONDS, null, 3, 60, 1).then(300, 10).when(s -> s.goal == Goal.SIEGE),
 			number("waveSize", "First wave", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> s.goal == Goal.SIEGE),
 			number("waveGrowth", "Extra each wave", Unit.PLAIN, "No", 0, 20, 1).then(50, 5).when(s -> s.goal == Goal.SIEGE),
 			choice("waveMonsters", "Monsters", Settings.Monsters.values()).when(s -> s.goal == Goal.SIEGE),
 			number("fightMinutes", "Time limit", Unit.MINUTES, "None", 0, 30, 1).then(180, 5).least(s -> s.needsTimeLimit() ? 1 : 0).when(s -> !s.goal.together() && s.goal != Goal.BEDWARS),
 			toggle("suddenDeath", "Sudden death", "When time is up, nobody heals, everyone is outlined, and the border closes in.").when(s -> (s.goal == Goal.LAST_STANDING || s.goal == Goal.RANDOM) && s.fightMinutes > 0),
-			number("suddenSeconds", "Sudden death lasts", Unit.SECONDS, null, 20, 120, 10).then(600, 30).help("After that, whoever has the most lives left wins, then the most health.").when(s -> s.goal == Goal.LAST_STANDING && s.fightMinutes > 0 && s.suddenDeath)),
+			number("suddenSeconds", "Lasts", Unit.SECONDS, null, 20, 120, 10).then(600, 30).help("After that, whoever has the most lives left wins, then the most health.").when(s -> s.goal == Goal.LAST_STANDING && s.fightMinutes > 0 && s.suddenDeath)),
+		section("Bed Wars extras",
+			number("bedLives", "Lives without a bed", Unit.PLAIN, "None", 0, 5, 1).then(20, 1).help("You still come back this often.").when(Options::beds),
+			toggle("bedRebuy", "Buy your bed back", "Once per team, for 8 emeralds at the upgrades.").when(Options::beds),
+			toggle("bedSafeVoid", "Safe void", "Falling puts you back on your island.").when(Options::beds),
+			number("bedFade", "Blocks vanish after", Unit.SECONDS, "Never", 0, 120, 10).then(600, 30).help("Not the ones around a bed.").when(Options::beds),
+			number("bedSwap", "Swap islands every", Unit.MINUTES, "Never", 0, 10, 1).then(30, 5).help("Your bed and upgrades move along.").when(Options::beds),
+			toggle("bedUpgrades", "Upgrades and traps", "Off: only gear and fighting.").when(Options::beds),
+			toggle("bedBridges", "Ready-made bridges", "Every island is already connected to the middle.").when(Options::beds),
+			toggle("bedShare", "Share the forge", "Teammates at the forge each get all of it.").when(Options::beds),
+			toggle("bedKeepTools", "Keep tools", "When you die, you keep your pickaxe and axe as they are.").when(Options::beds),
+			toggle("bedSale", "Half price", null).when(Options::beds)),
 		section("Where",
-			note("This game has its own arena.").when(s -> s.goal.arena != null),
+			note("This game has its own arena.").when(s -> s.goal.arena != null && s.goal != Goal.BEDWARS && s.goal != Goal.SKYWARS),
 			choice("map", "Map", ArenaMap.choices()).list().when(s -> s.goal.arena == null),
-			choice("mapSize", "Map size", MapSize.values()).when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD),
-			new Number("mapRadius", s -> "Map radius", Unit.BLOCKS, null, 16, 100, 1).help("Bigger maps take longer to build.").when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.mapSize == MapSize.CUSTOM),
+			choice("mapSize", "Map size", MapSize.values()).when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.map != ArenaMap.OWN),
+			new Number("mapRadius", s -> "Radius", Unit.BLOCKS, null, 16, 100, 1).help("Bigger maps take longer to build.").when(s -> s.goal.arena == null && s.map != ArenaMap.MY_WORLD && s.map != ArenaMap.OWN && s.mapSize == MapSize.CUSTOM),
 			number("spacing", "Spacing", Unit.BLOCKS, null, 4, 60, 2).then(200, 10).then(500, 25).help("How far apart everyone starts.").when(s -> s.goal.arena == null && s.map == ArenaMap.MY_WORLD),
 			number("voteMaps", "Maps to vote on", Unit.PLAIN, null, 2, 10, 1).when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE),
 			number("voteSeconds", "Time to vote", Unit.SECONDS, null, 5, 60, 5).then(300, 15).when(s -> s.goal.arena == null && s.map == ArenaMap.VOTE && !s.gathering())),
 		section("When you die",
 			choice("afterDying", "Your items", AfterDying.values()).when(s -> s.comingBack() && !s.goal.ownGear()),
 			number("respawnSeconds", "Respawn time", Unit.SECONDS, "No wait", 0, 30, 1).then(120, 5).when(Settings::comingBack),
-			number("safeSeconds", "Safe after respawn", Unit.SECONDS, "No time", 0, 30, 1).help("Nobody can hurt you after you come back, unless you attack first.").when(Settings::comingBack),
-			toggle("secondChance", "Second chance", "Your first time out, you duel the next player who's out. The winner gets back in. Needs 4 players.").when(s -> s.usesLives() && s.hasSecondChance()),
+			number("safeSeconds", "Safe time", Unit.SECONDS, "None", 0, 30, 1).help("Nobody can hurt you after you come back, unless you attack first.").when(Settings::comingBack),
 			toggle("dropLoot", "Drop loot when out", "Players who are out drop their items.").when(s -> !s.endless() && s.usesItems())),
 		section("How to win the match",
 			choice("matchMode", "Play", MatchMode.values()).wide().when(s -> !s.goal.together()),
-			note("You're all on one side, so there's just one long round.").when(s -> s.goal.together()),
-			note("This goal can't be a tournament. Pick another goal, or play rounds.").when(s -> knockout(s) && !s.goal.duels()),
+			note("This game is always one long round.").when(s -> s.goal.together()),
+			must("This game can't be a tournament.").when(s -> knockout(s) && !s.goal.duels()),
 			number("duelSize", "Players per side", Unit.PLAIN, "One player", 1, 5, 1).help("With two or more, everyone gets partners.").when(s -> knockout(s) && !s.goal.noTeams()),
 			number("duelWins", "Rounds per duel", Unit.PLAIN, "One round", 1, 5, 1).when(Options::knockout),
 			toggle("bracketThird", "Play for third place", "The semifinal losers fight each other before the final.").when(Options::knockout),
 			toggle("bracketSeeded", "Best players meet late", "Keeps the best players apart until the end. Off is pure luck.").when(Options::knockout),
 			choice("winBy", "Decided by", WinBy.values()).when(Options::rounds),
 			new Number("matchTarget", s -> s.matchMode == MatchMode.ROUNDS ? "Rounds" : s.winBy == WinBy.SURVIVAL ? "First to (x10 seconds)" : "First to", Unit.PLAIN, null, 2, 50, 1).then(500, 10).most(s -> s.matchMode == MatchMode.ROUNDS ? 100 : 500).help("The next round starts by itself.").when(Options::rounds),
-			number("breakSeconds", "Break between rounds", Unit.SECONDS, null, 3, 60, 1).then(600, 15).when(Options::match),
+			toggle("fastRounds", "Faster rounds", "The winner shows for 2 seconds, then it goes on.").when(Options::match),
+			number("breakSeconds", "Break", Unit.SECONDS, null, 3, 60, 1).then(600, 15).when(s -> match(s) && !s.fastRounds),
 			number("pointsFirst", "Points for 1st", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
 			number("pointsSecond", "Points for 2nd", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
 			number("pointsThird", "Points for 3rd", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
 			number("pointsKill", "Points per kill", Unit.PLAIN, null, 0, 20, 1).when(s -> rounds(s) && s.winBy == WinBy.POINTS),
 			toggle("underdog", "Help who's behind", "Players who are behind in the match get some help.").when(Options::rounds),
 			choice("underdogHelp", "What helps", Settings.Underdog.values()).when(s -> rounds(s) && s.underdog),
-			number("underdogHearts", "Per round behind", Unit.MORE_HEARTS, null, 1, 20, 1).when(s -> rounds(s) && s.underdog && s.underdogHelp == Settings.Underdog.HEARTS),
+			number("underdogHearts", "Per round", Unit.MORE_HEARTS, null, 1, 20, 1).when(s -> rounds(s) && s.underdog && s.underdogHelp == Settings.Underdog.HEARTS),
 			number("underdogMaxHearts", "At most", Unit.MORE_HEARTS, null, 1, 50, 1).then(100, 5).when(s -> rounds(s) && s.underdog && s.underdogHelp == Settings.Underdog.HEARTS),
-			number("underdogPercent", "Per round behind", Unit.MORE_PERCENT, null, 5, 100, 5).when(s -> rounds(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS),
+			number("underdogPercent", "Per round", Unit.MORE_PERCENT, null, 5, 100, 5).when(s -> rounds(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS),
 			number("underdogMaxPercent", "At most", Unit.MORE_PERCENT, null, 5, 100, 5).then(500, 25).when(s -> rounds(s) && s.underdog && s.underdogHelp != Settings.Underdog.HEARTS))));
 
 	/** The panel has a page of its own for every single item. */
-	private static final Page ITEMS = new Page("Items", "chest", "What everyone fights with, and what's banned", List.of(
+	private static final Page ITEMS = new Page("Items", "chest", List.of(
 		section("Where items come from",
 			note("This game gives you everything you need.").when(s -> !s.usesItems()),
 			choice("gatherMode", "Items from", Settings.GatherMode.values()).when(Settings::usesItems),
@@ -577,36 +608,35 @@ public final class Options {
 			toggle("noEnchantments", "No enchantments", "Takes the enchantments off everything."),
 			SAME_ITEM)));
 
-	private static final Page EXTRAS = new Page("Extras", "firework_rocket", "Twists, heroes, surprises and rewards", List.of(
+	private static final Page EXTRAS = new Page("Extras", "firework_rocket", List.of(
 		section("Twists", twists()),
 		section("Heroes",
-			note("Heroes don't work with this goal.").when(s -> !Heroes.fits(s.goal)),
+			note("Heroes don't work with this game.").when(s -> !Heroes.fits(s.goal)),
 			choice("heroes", "Heroes", Settings.Heroes.values()).wide().when(s -> Heroes.fits(s.goal))),
 		section("Cards between rounds",
-			note("Cards need a match with more than one round. Choose that on the Goal page.").when(s -> !rounds(s)),
-			choice("cards", "Cards between rounds", Settings.Cards.values()).when(Options::rounds)),
-		section("Surprises in the fight",
-			note("Surprises don't work with this goal.").when(s -> !Events.fits(s.goal)),
-			choice("chaos", "Who decides", Settings.Chaos.values()).when(s -> Events.fits(s.goal)),
+			note("Cards need a match of more than one round.").when(s -> !rounds(s)),
+			choice("cards", "Cards", Settings.Cards.values()).when(Options::rounds)),
+		section("Events",
+			note("Events don't work with this game.").when(s -> !Events.fits(s.goal)),
+			choice("chaos", "Random events", Settings.Chaos.values()).when(s -> Events.fits(s.goal)),
 			number("chaosSeconds", "One every", Unit.SECONDS, null, 20, 180, 5).then(600, 30).when(s -> Events.fits(s.goal) && s.chaos != Settings.Chaos.OFF)),
 		section("Supply drops",
 			number("lootChests", "Loot chests", Unit.PLAIN, "None", 0, 30, 1).then(60, 5).help("Weapons, armor and food. The best chests are near the middle."),
 			number("lootRefill", "Refill after", Unit.MINUTES, "Never", 0, 10, 1).help("All chests get new loot at once.").when(s -> s.lootChests > 0),
-			number("supplyMinutes", "Supply drops every", Unit.MINUTES, "Off", 0, 30, 1).help("A chest full of loot lands on the map."),
+			number("supplyMinutes", "Supply drops", Unit.MINUTES, "Off", 0, 30, 1).help("A chest full of loot lands on the map."),
 			new Choice<>("supplyAnywhere", s -> "Drops land", List.of(false, true), v -> v ? "Anywhere" : "In the middle", v -> "Chat says where.").when(s -> s.supplyMinutes > 0),
 			choice("supplyLoot", "Drop loot", Settings.SupplyLoot.values()).when(s -> s.supplyMinutes > 0),
 			number("supplyCount", "Items in a drop", Unit.PLAIN, null, 1, 27, 1).when(s -> s.supplyMinutes > 0 && s.supplyLoot != Settings.SupplyLoot.PICKED),
 			items("supplyItems", "In every drop").when(s -> s.supplyMinutes > 0 && s.supplyLoot == Settings.SupplyLoot.PICKED)),
 		section("Reward for a kill",
 			choice("healing", "Healing", Healing.values()),
-			number("healOnKill", "Hearts back", Unit.HEARTS, null, 1, 40, 1).then(200, 10).when(s -> s.healing == Healing.SOME),
+			number("healOnKill", "Heals", Unit.HEARTS, null, 1, 40, 1).then(200, 10).when(s -> s.healing == Healing.SOME),
 			choice("killItem", "Item", KillItem.values()),
 			items("killItems", "Reward").when(s -> s.killItem.picked()),
 			choice("killEffect", "Boost", KillEffect.values()).help("A short effect after every kill."),
 			number("killEffectSeconds", "Boost lasts", Unit.SECONDS, null, 1, 60, 1).then(600, 30).when(s -> s.killEffect != KillEffect.NONE),
 			number("killEffectLevel", "Boost level", Unit.PLAIN, null, 1, 10, 1).when(s -> s.killEffect != KillEffect.NONE && s.killEffect != KillEffect.INVISIBILITY),
-			number("killEvery", "Kills per reward", Unit.PLAIN, null, 1, 20, 1).help("1 is every kill, 3 is every third kill.").when(Options::rewards),
-			toggle("trophies", "Drop heads", "Whoever dies drops their head.")),
+			number("killEvery", "Kills per reward", Unit.PLAIN, null, 1, 20, 1).help("1 is every kill, 3 is every third kill.").when(Options::rewards)),
 		section("Bounties",
 			toggle("bounty", "Bounties", "Kill someone on a streak to get paid."),
 			number("bountyStreak", "Streak needed", Unit.PLAIN, null, 1, 20, 1).then(50, 5).help("Kills without dying.").when(s -> s.bounty),
@@ -614,38 +644,36 @@ public final class Options {
 			toggle("bountyGrows", "Growing reward", "The longer the streak, the more it pays.").when(s -> s.bounty),
 			toggle("bountyOutline", "Outline bounties", "Everyone sees them through walls.").when(s -> s.bounty))));
 
-	private static final Page PLAYERS = new Page("Players", "player_head", "Who plays, teams and hearts", List.of(
+	private static final Page PLAYERS = new Page("Players", "player_head", List.of(
 		house("Who's playing",
 			new Special("players", "Who's playing"),
 			toggle("lateJoin", "Join mid-round", "Whoever joins during a round can play right away.").when(Settings::endless),
-			number("rejoinSeconds", "Reconnect time", Unit.SECONDS, "No", 0, 60, 5).then(600, 30).help("Whoever loses connection can come back within this time and play on."),
+			toggle("lobbyOpens", "Lobby opens by itself", "As soon as friends can join your world."),
+			number("rejoinSeconds", "Reconnect", Unit.SECONDS, "No", 0, 60, 5).then(600, 30).help("Whoever loses connection can come back within this time and play on."),
 			toggle("showWatchers", "Spectator heads", "Whoever is out or watching floats around as their own head. Everyone sees them.")),
 		section("Bots",
 			number("bots", "Bots", Unit.PLAIN, "None", 0, Bots.MOST, 1).help("Players that the computer plays. They know every game."),
 			choice("botSkill", "Bot skill", Settings.BotSkill.values()).when(s -> s.bots > 0),
-			toggle("botsTogether", "Everyone against the bots", "All people on one team, all bots on the other.").when(s -> s.bots > 0 && !s.goal.noTeams()),
-			toggle("botsMakeRoom", "Friends replace bots", "Every friend who plays takes the place of one bot.").when(s -> s.bots > 0),
-			toggle("botChat", "Bots talk", "They say something now and then.").when(s -> s.bots > 0)),
+			toggle("botsTogether", "Players against bots", "All people on one team, all bots on the other.").when(s -> s.bots > 0 && !s.goal.noTeams()),
+			toggle("botsMakeRoom", "Friends replace bots", "Every friend who plays takes the place of one bot.").when(s -> s.bots > 0)),
 		section("Teams",
-			note("This goal makes its own teams.").when(s -> s.goal.noTeams()),
+			note("This game makes its own teams.").when(s -> s.goal.noTeams()),
 			new Choice<>("teams", s -> "Teams", TEAMS, n -> n == 0 ? "Off" : n + " teams", n -> TEAMS_HELP).when(s -> !s.goal.noTeams() && s.goal != Goal.BEDWARS),
-			note("This goal needs teams, so you'll play with two.").when(s -> s.goal.needsTeams() && s.teams == 0 && s.goal != Goal.BEDWARS),
+			must("This game needs at least two teams.").when(s -> s.goal.needsTeams() && s.teams == 0 && s.goal != Goal.BEDWARS),
 			toggle("friendlyFire", "Friendly fire", "Teammates can hurt each other.").when(s -> s.teamCount() > 0),
 			toggle("teamChatDefault", "Team chat by default", "Chat goes to your team. Start with ! to talk to everyone.").when(s -> s.teamCount() > 0),
-			toggle("teamTitles", "Teams have names", "Like Red Rascals or Blue Biscuits. Change yours with /mp teamname.").when(s -> s.teamCount() > 0 && s.goal != Goal.BEDWARS),
-			toggle("pickTeams", "Players pick teams", "With /mp team or on their You page. Teams stay even.").when(s -> s.teamCount() > 0),
+			toggle("pickTeams", "Players pick teams", "In the menu or with /mp team. Teams stay even.").when(s -> s.teamCount() > 0),
 			toggle("fairTeams", "Fair teams", "Spreads the best players over the teams.").when(s -> s.teamCount() > 0),
 			toggle("newTeams", "New teams each round", "Mixes the teams every round. Everyone scores for themselves.").when(s -> s.teamCount() > 0 && s.matchMode != MatchMode.SINGLE)),
-		section("Juggernaut health",
+		section("Health",
 			number("hearts", "Hearts", Unit.PLAIN, null, 1, 40, 1).then(200, 10).help("Normal is 10."),
-			number("goldenHearts", "Golden hearts", Unit.HEARTS, "None", 0, 20, 2).help("Extra health at the start of every life. It doesn't heal.")),
+			new Number("goldenHearts", s -> "Golden hearts", Unit.PLAIN, "None", 0, 20, 2).texts(v -> v == 0 ? "None" : "" + v / 2).help("Extra health at the start of every life. It doesn't heal.")),
 		house("Help for weaker players",
 			toggle("useHandicaps", "Handicaps", "Give some players more or fewer hearts."),
 			toggle("useDamageHandicaps", "Damage handicaps", "Make some players hit harder or softer."),
-			new Special("handicaps", "Handicaps for each player").when(s -> s.useHandicaps || s.useDamageHandicaps)),
-		new Section("Records in this world", List.of(new Special("records", "Records in this world")), true)));
+			new Special("handicaps", "Handicaps for each player").when(s -> s.useHandicaps || s.useDamageHandicaps))));
 
-	private static final Page RULES = new Page("Rules", "iron_sword", "How fighting works", List.of(
+	private static final Page RULES = new Page("Rules", "iron_sword", List.of(
 		section("Fighting",
 			toggle("pvp", "PvP", "Players can hurt each other."),
 			choice("combat", "PvP style", Settings.Pvp.values()).wide(),
@@ -654,11 +682,10 @@ public final class Options {
 			number("arrowPercent", "Arrow damage", Unit.PERCENT, null, 10, 200, 10).then(500, 50).help("Bows and crossbows."),
 			choice("knockback", "Knockback", Settings.Knockback.values()),
 			new Number("reachMore", s -> "Reach", Unit.PLAIN, "Normal", -10, 30, 5).then(60, 10).texts(v -> v == 0 ? "Normal" : (v > 0 ? "+" : "") + v / 10.0 + " blocks").help("Normal is 3 blocks."),
-			toggle("headshots", "Headshots", "Arrows to the head do 50% more damage."),
 			toggle("shields", "Shields", "Shields block hits.").when(s -> !s.oldCombat()),
 			toggle("totems", "Totems", "Totems of undying save you."),
-			number("pearlSeconds", "Ender pearl cooldown", Unit.SECONDS, "Normal", 0, 30, 1).then(120, 10),
-			number("appleSeconds", "Golden apple cooldown", Unit.SECONDS, "Normal", 0, 30, 1).then(120, 10)),
+			number("pearlSeconds", "Ender pearls", Unit.SECONDS, "Normal", 0, 30, 1).then(120, 10),
+			number("appleSeconds", "Golden apples", Unit.SECONDS, "None", 0, 30, 1).then(120, 10)),
 		section("Building",
 			toggle("building", "Build and break", "Place and break blocks during the fight.")),
 		section("Staying alive",
@@ -671,14 +698,11 @@ public final class Options {
 			number("graceSeconds", "Grace period", Unit.SECONDS, "Off", 0, 60, 5).then(600, 15).then(1800, 60).help("Nobody can get hurt for this long after GO.")),
 		section("Keep it moving",
 			choice("reveal", "Outline players", Settings.Reveal.values()),
-			toggle("tracker", "Tracker compass", "A compass that points at the nearest enemy."),
-			number("flashSeconds", "Flash every", Unit.SECONDS, null, 10, 120, 5).then(600, 30).when(s -> s.reveal == Settings.Reveal.FLASHING),
-			number("flashCount", "Flashes each time", Unit.PLAIN, null, 1, 10, 1).when(s -> s.reveal == Settings.Reveal.FLASHING),
-			number("borderMinutes", "Shrinking border", Unit.MINUTES, "Off", 0, 30, 1).then(180, 5).help("The border closes in over this long."),
-			number("borderSize", "Shrinks to", Unit.BLOCKS, null, 2, 60, 2).then(500, 20).when(s -> s.borderMinutes > 0),
-			number("borderDelay", "Starts after", Unit.MINUTES, "Right away", 0, 30, 1).then(120, 5).when(s -> s.borderMinutes > 0))));
+			number("borderMinutes", "Border", Unit.MINUTES, "Off", 0, 30, 1).then(180, 5).help("The border closes in over this long."),
+			number("borderSize", "Down to", Unit.BLOCKS, null, 2, 60, 2).then(500, 20).when(s -> s.borderMinutes > 0),
+			number("borderDelay", "Starts in", Unit.MINUTES, "Now", 0, 30, 1).then(120, 5).when(s -> s.borderMinutes > 0))));
 
-	private static final Page WORLD = new Page("World", "clock", "Time, weather, mobs, and putting your world back", List.of(
+	private static final Page WORLD = new Page("World", "clock", List.of(
 		section("Time and weather",
 			choice("time", "Time", Settings.Time.values()),
 			choice("weather", "Weather", Settings.Weather.values())),
@@ -688,43 +712,27 @@ public final class Options {
 			toggle("passiveMobs", "Peaceful mobs", "Cows, villagers, fish and so on."),
 			choice("difficulty", "Difficulty", Settings.Difficulty.values()),
 			toggle("mobGriefing", "Mobs break blocks", "Creepers leave holes, endermen take blocks.")),
-		section("Monster waves",
-			number("waveMinutes", "A wave every", Unit.MINUTES, "Off", 0, 30, 1).help("Groups of monsters attack. Every wave is bigger.").when(Options::canHaveWaves),
-			number("waveSize", "First wave", Unit.PLAIN, null, 1, 30, 1).then(100, 5).when(s -> waves(s) && s.goal != Goal.SIEGE),
-			number("waveGrowth", "Extra each wave", Unit.PLAIN, "No", 0, 20, 1).then(50, 5).when(s -> waves(s) && s.goal != Goal.SIEGE),
-			choice("waveMonsters", "Monsters", Settings.Monsters.values()).when(s -> waves(s) && s.goal != Goal.SIEGE)),
 		section("Blocks",
 			toggle("fireSpread", "Fire spreads", null),
 			toggle("tntExplodes", "TNT explodes", null)),
 		house("Putting things back",
 			toggle("cleanBeforeFight", "Clean up before the fight", "What you built or broke while gathering is put back before the fight.").when(Settings::gathering),
 			toggle("autoReset", "Reset between rounds", "Puts the world back when you press Go again."),
-			number("tidySeconds", "Reset after a game", Unit.SECONDS, "Off", 0, 60, 5).then(600, 30).help("After the game, the world goes back by itself. A button in chat keeps it."),
+			number("tidySeconds", "Reset after", Unit.SECONDS, "Off", 0, 60, 5).then(600, 30).help("After the game, the world goes back by itself. A button in chat keeps it."),
 			toggle("returnItems", "Give items back", "Everyone gets back the items and XP they had before the game."))));
 
 	/** The same whatever you play. */
-	public static final Page DISPLAY = new Page("Display", "painting", "What everyone sees and hears", List.of(
-		house("Fun with friends",
-			toggle("bets", "Bets", "Guess who wins before the fight, in chat or with /bet."),
-			toggle("shoutOuts", "Shout-outs", "First blood, revenge, double kills and streaks in chat."),
-			toggle("slowFinish", "Slow motion finish", "The last blow of a round plays in slow motion."),
-			toggle("highlights", "Play of the game", "The round's best moment again, in slow motion. Sneak skips it."),
-			toggle("allLooks", "Unlock the whole wardrobe", "Effects, trails and dances for everyone, at any level."),
+	public static final Page DISPLAY = new Page("Display", "painting", List.of(
+		house("During a game",
 			toggle("flyover", "Flight around the map", "See the map from above before the round starts."),
 			toggle("rematch", "Rematch vote", "A Play again button after a round. Starts when everyone clicked it."),
-			toggle("cheers", "Cheers and tomatoes", "Spectators can use /cheer and /tomato. It never hurts."),
 			toggle("breakSnow", "Snowballs between rounds", "Swing to throw snowballs between rounds. They don't hurt."),
-			toggle("gravestones", "Gravestones", "A stone with a few last words where someone died."),
 			toggle("quietWatchers", "Private spectator chat", "During a fight, only spectators see what spectators type.")),
 		house("After a round or a match",
 			choice("roundSummary", "Round summary", Settings.Summary.values()),
 			choice("matchSummary", "Match summary", Settings.Summary.values()),
 			new Special("summary", "What summaries show").when(s -> s.roundSummary != Settings.Summary.OFF || s.matchSummary != Settings.Summary.OFF),
-			number("summarySeconds", "Closes after", Unit.SECONDS, "Never", 0, 60, 5).then(180, 15).help("It stays open if you click something.").when(s -> s.roundSummary == Settings.Summary.OPEN || s.matchSummary == Settings.Summary.OPEN),
-			number("summaryAwards", "Awards", Unit.PLAIN, "None", 0, 16, 1).help("Such as most kills or longest shot.").when(s -> s.roundParts.contains(Recap.Part.AWARDS) || s.matchParts.contains(Recap.Part.AWARDS)),
-			toggle("awardForAll", "Everyone gets an award", null).when(s -> s.summaryAwards > 0),
-			toggle("sillyAwards", "Silly awards", "Such as Peace lover or Magnet.").when(s -> s.summaryAwards > 0),
-			toggle("resultsInChat", "Results in chat", "Kills, damage and highlights in chat.")),
+			number("summarySeconds", "Closes after", Unit.SECONDS, "Never", 0, 60, 5).then(180, 15).help("It stays open if you click something.").when(s -> s.roundSummary == Settings.Summary.OPEN || s.matchSummary == Settings.Summary.OPEN)),
 		house("On screen",
 			toggle("scoreboard", "Scoreboard", "Score, lives and kills at the side of the screen."),
 			toggle("boardTeams", "Team lines", "A line per team, with its players below.").when(s -> s.scoreboard),
@@ -734,30 +742,21 @@ public final class Options {
 			toggle("boardDeaths", "Show deaths", null).when(s -> s.scoreboard),
 			toggle("showHealth", "Show health", "Under everyone's name, and in the Tab list."),
 			toggle("tabInfo", "Round info in Tab", "Hold Tab to see the goal, map, time and who's left."),
-			toggle("locatorBar", "Locator bar", "Shows where players are, above the hotbar."),
-			toggle("lightning", "Lightning on death", "It's harmless."),
-			toggle("streakFlames", "Flames on a streak", "From 3 kills in a row, until they die."),
-			toggle("fireworks", "Fireworks for winners", "They're harmless.")),
+			toggle("locatorBar", "Locator bar", "Shows where players are, above the hotbar.")),
 		house("Hints and help",
-			toggle("headsUp", "Heads-up", "Says when the border, monsters or supply drops are coming."),
 			toggle("pointTheWay", "Point the way", "When the last players can't find each other, shows the way."),
-			toggle("heartbeat", "Low health warning", "A heartbeat and red edges at 3 hearts. Only for you."),
 			toggle("glowDrops", "Glowing drops", "Items dropped by the dead glow for 30 seconds."),
 			toggle("autoArmor", "Auto armor", "Armor you pick up goes on right away."),
 			toggle("hitInfo", "Hit info", "Shows your damage and their hearts after a hit."),
-			toggle("hitSound", "Hit sound", "A soft tick when you hit someone. Only you hear it."),
 			toggle("watcherNightVision", "Spectator night vision", "Spectators see in the dark."),
-			toggle("followKiller", "Kill cam", "See through your killer's eyes for a moment. Sneak to fly."),
-			toggle("explainGoal", "Explain the goal", "One line on how it works, the first time you play a goal."),
-			toggle("tips", "Tips", "One short tip in chat before each round."),
-			toggle("bigMoments", "Big moments", "Big words for the final two and the last one on a team."),
+			toggle("followKiller", "Kill cam", "Your last seconds, through the killer's eyes."),
+			toggle("bigMoments", "Say when two are left", "Also when you're the last one on your team."),
 			toggle("safeTimer", "Safe timer", "Shows how long you're safe after coming back."),
-			toggle("killFeed", "Kill feed", "Who killed whom, in chat."),
-			toggle("warnings", "Warnings", "Says when gear is about to break, or arrows or food run low.")),
+			toggle("killFeed", "Kill feed", "Who killed whom, in chat.")),
 		new Section("Keys", List.of(new Special("key", "Keys")), true)));
 
 	/** Only for the owner. Nobody else sees it, even with the mod, and the server refuses all of it from anyone else. */
-	private static final Page OWNER = new Page("Owner", "nether_star", "Only you can see this page", List.of(
+	private static final Page OWNER = new Page("Owner", "nether_star", List.of(
 		new Section("Players", List.of(new Special("powers", "Players and powers")), true),
 		house("Friends",
 			toggle("friendsMenu", "Friends' menu", "Friends get this menu too, even without the mod. They open it with /matchpoint, or with K if they have the mod.").wide(),
@@ -787,12 +786,12 @@ public final class Options {
 		throw new IllegalArgumentException(title);
 	}
 
-	private static java.util.Set<String> gameKeys;
+	private static Set<String> gameKeys;
 
 	/** The fields that belong to a game. The rest, such as who plays and what's on screen, stays whatever you play. */
-	static java.util.Set<String> gameKeys() {
+	static Set<String> gameKeys() {
 		if (gameKeys != null) return gameKeys;
-		java.util.Set<String> keys = new java.util.LinkedHashSet<>();
+		Set<String> keys = new java.util.LinkedHashSet<>();
 		for (Page page : PAGES) for (Section section : page.sections()) if (!section.house()) for (Option option : section.options()) {
 			switch (option) {
 				case Note note -> {

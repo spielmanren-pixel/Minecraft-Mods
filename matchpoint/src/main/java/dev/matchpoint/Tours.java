@@ -13,15 +13,12 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 
 /**
- * Shows someone around the very first time, by doing instead of reading. Whoever sets up the games clicks their first
- * one together, in {@link Hub} or in the panel. Everyone else picks how their wins and kills look and says what they'd
- * like to play. Once, ever, for everyone, unless they ask for it again.
+ * Shows someone around the very first time, by doing instead of reading: whoever sets up the games clicks their first
+ * one together, in {@link Hub} or in the panel. Once, ever, unless they ask for it again.
  */
 public final class Tours {
 	/** For the tests, which would run into it everywhere. */
@@ -51,8 +48,7 @@ public final class Tours {
 
 	void done(ServerPlayer p) {
 		soon.remove(p.getUUID());
-		// To someone new all of it is new.
-		if (seen.add(p.getStringUUID()) | seen.add(p.getStringUUID() + "@" + News.VERSION)) save();
+		if (seen.add(p.getStringUUID())) save();
 	}
 
 	/** They want to see it once more. */
@@ -72,10 +68,6 @@ public final class Tours {
 
 	void onJoin(ServerPlayer p) {
 		if (needs(p)) soon.put(p.getUUID(), game.server.getTickCount() + 60);
-		else if (!off && seen.add(p.getStringUUID() + "@" + News.VERSION)) {
-			save();
-			News.tell(p);
-		}
 	}
 
 	void forget(ServerPlayer p) {
@@ -93,94 +85,15 @@ public final class Tours {
 			// Never over a game, or over something they opened themselves.
 			if (game.server.getTickCount() < soon.get(id) || game.phase() != Phase.IDLE || game.replaying() || p.containerMenu != p.inventoryMenu) continue;
 			soon.remove(id);
-			if (!needs(p)) continue;
-			if (!game.menus.mayChange(p) || !game.menus.mayStart(p)) {
-				begin(p);
-				continue;
-			}
-			// Whoever sets up the games is shown around in the menu itself, so all they need is the way there.
+			// They're shown around in the menu itself, so all they need is the way there.
+			if (!needs(p) || !game.menus.mayChange(p) || !game.menus.mayStart(p)) continue;
 			boolean panel = ServerPlayNetworking.canSend(p, Net.StateMessage.TYPE);
 			game.titleFor(p, (panel ? Component.literal("Press ").append(Component.keybind("key.matchpoint.open")) : Component.literal("Type /mp")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-				Component.literal("Your first game is 4 clicks away").withStyle(ChatFormatting.WHITE), 120);
+				Component.empty(), 120);
 		}
 	}
 
 	private void begin(ServerPlayer p) {
 		if (game.menus.mayChange(p) && game.menus.mayStart(p)) game.menus.hub.around(p);
-		else looks(p, Prefs.Pref.WIN);
-	}
-
-	// For whoever comes to play
-
-	private static Component step(int n, String text) {
-		return Component.literal(n + "/3  " + text);
-	}
-
-	/** One and two: what everyone sees when they win, and when they take someone out. A click shows it for real. */
-	private void looks(ServerPlayer p, Prefs.Pref pref) {
-		boolean win = pref == Prefs.Pref.WIN;
-		boolean[] tried = new boolean[1];
-		Chest.open(p, step(win ? 1 : 2, win ? "Pick your win effect" : "Pick your kill effect").getString(), page -> {
-			String now = game.prefs.shown(p.getUUID(), pref);
-			List<String> all = pref.choices.stream().filter(c -> !c.equals("Off") && pref.level(c) == 1).toList();
-			int at = all.size() > 7 ? 19 : 28 - all.size() / 2 - 6;
-			for (int i = 0; i < all.size(); i++) {
-				String choice = all.get(i);
-				boolean on = tried[0] && choice.equals(now);
-				var picture = Chest.picture(Wardrobe.icon(choice), Chest.text(choice, on ? ChatFormatting.GREEN : ChatFormatting.AQUA), List.of());
-				page.put(all.size() > 7 && i >= 7 ? 29 + i - 7 : at + i, on ? Chest.shining(picture) : picture, () -> {
-					tried[0] = true;
-					game.prefs.set(p.getUUID(), pref, choice);
-					game.showEffect(p, pref);
-				});
-			}
-			if (tried[0]) page.put(49, Chest.shining(Chest.picture("lime_concrete", Chest.text("Done", ChatFormatting.GREEN), List.of())), () -> {
-				Game.soundFor(p, SoundEvents.EXPERIENCE_ORB_PICKUP, win ? 1 : 1.2f);
-				if (win) looks(p, Prefs.Pref.KILL);
-				else wish(p, true);
-			});
-			page.put(53, Chest.picture("feather", Chest.text("Skip", ChatFormatting.DARK_GRAY), List.of()), () -> end(p));
-			page.line(4, "light_blue");
-		});
-		// Opening it counts: whoever closes it doesn't get it again every time they join.
-		done(p);
-	}
-
-	/** Three: what they'd like to play. Whoever sets up the games sees it on that game. Also on everyone's own page. */
-	void wish(ServerPlayer p, boolean first) {
-		Chest.open(p, first ? step(3, "What should we play?").getString() : "What do you want to play?", page -> {
-			Settings.Goal mine = game.wishes.get(p.getUUID());
-			int at = 0;
-			for (Mode mode : Mode.ALL) {
-				if (at >= 36) break;
-				boolean on = mode.goal() == mine;
-				List<Component> about = new ArrayList<>(Chest.hint(mode.line()));
-				String who = game.whoWants(mode.goal());
-				if (!who.isEmpty()) about.add(Chest.text(who, ChatFormatting.LIGHT_PURPLE));
-				var picture = Chest.picture(mode.icon(), Chest.text(mode.label(), on ? ChatFormatting.GREEN : ChatFormatting.AQUA), about);
-				page.put(at++, on ? Chest.shining(picture) : picture, () -> {
-					game.wish(p, on ? null : mode.goal());
-					if (first && !on) end(p);
-				});
-			}
-			page.line(4, "light_blue");
-			page.put(53, Chest.picture("feather", Chest.text(first ? "Skip" : "Back", ChatFormatting.DARK_GRAY), List.of()), () -> {
-				if (first) end(p);
-				else game.menus.me(p, new String[] {"me"});
-			});
-		});
-	}
-
-	/** The three things worth knowing, one short line each. */
-	private void end(ServerPlayer p) {
-		p.closeContainer();
-		Game.soundFor(p, SoundEvents.PLAYER_LEVELUP, 1.3f);
-		game.showEffect(p, Prefs.Pref.WIN);
-		p.sendSystemMessage(Component.literal("You're all set! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD).append(Component.literal("You'll see a countdown when a game starts.").withStyle(s -> s.withBold(false).withColor(ChatFormatting.WHITE))));
-		p.sendSystemMessage(button("/mp me", "Your own page. ").append(button("/ready", "Say you're ready. ")).append(button("/t", "Talk to your team.")));
-	}
-
-	private static net.minecraft.network.chat.MutableComponent button(String command, String about) {
-		return Component.literal(command + " ").withStyle(s -> s.withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent.SuggestCommand(command + (command.equals("/t") ? " " : "")))).append(Component.literal(about).withStyle(s -> s.withColor(ChatFormatting.GRAY).withClickEvent(null)));
 	}
 }

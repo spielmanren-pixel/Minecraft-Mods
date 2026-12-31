@@ -1,50 +1,23 @@
 package dev.matchpoint;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import net.minecraft.util.RandomSource;
 
-/** What teams are called, such as the Red Rascals. The color always comes first, so nobody has to guess who's meant. */
+/** What teams call themselves. The color always comes first, so nobody has to guess who's meant. */
 final class TeamNames {
 	static final int LONGEST = 16;
-	private static final List<List<String>> IDEAS = List.of(
-		List.of("Rascals", "Rockets", "Radishes", "Raccoons", "Hot Heads", "Ravioli"),
-		List.of("Bandits", "Biscuits", "Bananas", "Blobfish", "Bagpipes", "Barnacles"),
-		List.of("Goblins", "Gherkins", "Geckos", "Grandmas", "Garden Gnomes", "Gremlins"),
-		List.of("Yaks", "Submarines", "Yodelers", "Noodles", "Rubber Ducks", "Yo-yos"),
-		List.of("Otters", "Aliens", "Acrobats", "Axolotls", "Alpacas", "Umbrellas"),
-		List.of("Pandas", "Pirates", "Pancakes", "Piglets", "Popsicles", "Panthers"),
-		List.of("Oddballs", "Octopuses", "Omelets", "Ostriches", "Outlaws", "Ogres"),
-		List.of("Walruses", "Wizards", "Waffles", "Wombats", "Wigs", "Weasels"),
-		List.of("Geese", "Gargoyles", "Gorillas", "Pigeons", "Ghosts", "Socks"),
-		List.of("Pickles", "Penguins", "Pretzels", "Puffins", "Potatoes", "Parrots"));
-
 	private final Map<Integer, String> now = new HashMap<>();
 	/** What the players on a team came up with themselves. Stays as long as the world is open. */
 	private final Map<Integer, String> own = new HashMap<>();
 
-	/** New names for new teams. */
-	void roll(int teams, RandomSource random) {
+	/** Back to what the players named them themselves. */
+	void roll(int teams) {
 		now.clear();
-		for (int team = 0; team < teams; team++) now.put(team, own.containsKey(team) ? own.get(team) : idea(team, random));
+		for (int team = 0; team < teams; team++) if (own.containsKey(team)) now.put(team, own.get(team));
 	}
 
 	void clear() {
 		now.clear();
-	}
-
-	private static String idea(int team, RandomSource random) {
-		List<String> ideas = IDEAS.get(team % IDEAS.size());
-		return ideas.get(random.nextInt(ideas.size()));
-	}
-
-	/** Another one from the list, never the same again. */
-	String another(int team, RandomSource random) {
-		List<String> ideas = new ArrayList<>(IDEAS.get(team % IDEAS.size()));
-		ideas.remove(now.get(team));
-		return ideas.get(random.nextInt(ideas.size()));
 	}
 
 	void choose(int team, String name) {
@@ -56,7 +29,7 @@ final class TeamNames {
 		return now.containsKey(team);
 	}
 
-	/** Such as "Red Rascals", or "Red team" without a name. */
+	/** Its color and its name, or "Red team" without one. */
 	String of(int team) {
 		return Game.TEAM_NAMES.get(team) + " " + now.getOrDefault(team, "team");
 	}

@@ -47,7 +47,7 @@ final class BedCompass {
 	static ItemStack make(ServerPlayer p, Team home, BedWars war) {
 		ItemStack stack = new ItemStack(Items.COMPASS);
 		stack.set(DataComponents.ITEM_NAME, Component.literal("Compass").withStyle(ChatFormatting.GREEN).append(Component.literal(" (right-click)").withStyle(ChatFormatting.GRAY)));
-		stack.set(DataComponents.LODESTONE_TRACKER, to(p, war.block(home, BedPlan.HEAD)));
+		stack.set(DataComponents.LODESTONE_TRACKER, to(p, war.block(home, BedPlan.Spot.HEAD)));
 		stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
 		return Goals.mark(stack, "bedkit");
 	}
@@ -68,7 +68,7 @@ final class BedCompass {
 	static void open(BedWars war, ServerPlayer p) {
 		Team mine = war.team(p);
 		boolean together = war.game.contestants.values().stream().filter(c -> c.team == mine.index).count() > 1;
-		Chest.open(p, "Compass", page -> {
+		Chest.open(p, "Quick Communications", page -> {
 			if (together) {
 				page.put(9, Chest.picture("oak_sign", Chest.text("Tell your team", ChatFormatting.GOLD), List.of()), (Runnable) null);
 				int at = 10;
@@ -81,16 +81,27 @@ final class BedCompass {
 				at = 15;
 				for (String word : WORDS) if (at < 18) page.put(at++, Chest.picture("paper", Chest.text(word, ChatFormatting.WHITE), List.of()), () -> say(war, p, word));
 			}
-			boolean may = mayTrack(war, mine);
-			page.put(36, Chest.picture("compass", Chest.text("Find a team", ChatFormatting.GOLD), may ? List.of() : Chest.hint("Once every other bed is gone")), (Runnable) null);
-			int at = 37;
-			for (Team t : war.teams) {
-				if (t == mine || t.gone || at > 44) continue;
-				boolean on = war.kit(p).tracks == t.index;
-				page.put(at++, Chest.picture(may ? BedMaps.COLORS[t.index] + "_wool" : "gray_dye", Component.literal(t.name()).withStyle(may ? t.color() : ChatFormatting.GRAY),
-					on ? List.of(Chest.text("Your compass shows them", ChatFormatting.GREEN)) : List.of(Chest.text(Coin.EMERALD.many(PRICE), Coin.EMERALD.color))), () -> track(war, p, t));
-			}
+			page.put(40, Chest.picture("compass", Chest.text("Tracker Shop", ChatFormatting.GREEN), List.of()), () -> trackers(war, p));
 			page.put(45, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
+		});
+	}
+
+	/** Which team the compass points at. It costs something, and nobody can be found while there are beds. */
+	static void trackers(BedWars war, ServerPlayer p) {
+		Team mine = war.team(p);
+		p.closeContainer();
+		Chest.open(p, "Purchase Enemy Tracker", page -> {
+			boolean may = mayTrack(war, mine);
+			int at = 10;
+			for (Team t : war.teams) {
+				if (t == mine || t.gone) continue;
+				boolean on = war.kit(p).tracks == t.index;
+				List<Component> lines = on ? List.of(Chest.text("PURCHASED", ChatFormatting.GREEN)) : List.of(Chest.text("Cost: ", ChatFormatting.GRAY).copy().append(Component.literal(Coin.EMERALD.many(PRICE)).withStyle(Coin.EMERALD.color)), Component.empty(),
+					may ? Chest.text("Click to purchase!", ChatFormatting.YELLOW) : Chest.text("Unlocks when all enemy beds are destroyed!", ChatFormatting.RED));
+				page.put(at++, Chest.picture(BedMaps.COLORS[t.index] + "_wool", Component.literal("Track Team " + t.name()).withStyle(may ? ChatFormatting.GREEN : ChatFormatting.RED), lines), () -> track(war, p, t));
+				if (at == 17) at = 19;
+			}
+			page.put(49, Chest.picture("arrow", Chest.text("Close", ChatFormatting.WHITE), List.of()), p::closeContainer);
 		});
 	}
 
@@ -121,7 +132,7 @@ final class BedCompass {
 	static void track(BedWars war, ServerPlayer p, Team t) {
 		BedWars.Kit kit = war.kit(p);
 		if (kit.tracks == t.index) return;
-		String no = !mayTrack(war, war.team(p)) ? "First every other bed has to go!" : war.pay(p, Coin.EMERALD, PRICE);
+		String no = !mayTrack(war, war.team(p)) ? "All enemy beds must be destroyed first!" : war.pay(p, Coin.EMERALD, PRICE);
 		if (no != null) {
 			war.game.flash(p, Component.literal(no).withStyle(ChatFormatting.RED));
 			Game.soundFor(p, SoundEvents.VILLAGER_NO, 1);
@@ -151,12 +162,12 @@ final class BedCompass {
 			if (near == null) {
 				if (war.teams.get(tracks).gone) {
 					war.kit(p).tracks = -1;
-					point(p, war.block(war.team(p), BedPlan.HEAD));
+					point(p, war.block(war.team(p), BedPlan.Spot.HEAD));
 				}
 				return;
 			}
 			point(p, near.blockPosition());
-			if (is(p.getMainHandItem())) war.game.steady(p, Hud.Line.TRACKER, Component.literal(near.getPlainTextName() + ": " + Math.round(near.distanceTo(p)) + " blocks away").withStyle(war.teams.get(tracks).color()));
+			if (is(p.getMainHandItem())) war.game.steady(p, Hud.Line.TRACKER, Component.literal("Tracking: " + near.getPlainTextName() + " - Distance: " + Math.round(near.distanceTo(p)) + "m").withStyle(war.teams.get(tracks).color()));
 		});
 	}
 

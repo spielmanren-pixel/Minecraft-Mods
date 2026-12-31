@@ -45,7 +45,6 @@ public class StatsTest implements FabricClientGameTest {
 				for (int i = 1; i <= 2; i++) join(s, "Friend" + i);
 			});
 			context.waitTicks(20);
-			levels();
 			play(context, server);
 			chest(context, server);
 			panel(context, server);
@@ -63,12 +62,6 @@ public class StatsTest implements FabricClientGameTest {
 			ServerPlayer p = who == null ? host(s) : friend(s, who);
 			s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), command);
 		});
-	}
-
-	private static void levels() {
-		check(Stats.levelAt(0) == 1 && Stats.levelAt(99) == 1 && Stats.levelAt(100) == 2 && Stats.levelAt(299) == 2 && Stats.levelAt(300) == 3, "The first levels are where they should be");
-		for (int level = 1; level < 200; level++) if (Stats.levelAt(Stats.needed(level)) != level || Stats.levelAt(Stats.needed(level + 1) - 1) != level) throw new AssertionError("Level " + level + " doesn't start where it should");
-		check(true, "Every level starts exactly where it should");
 	}
 
 	/** Friend1 takes out Friend2, and then the host takes out Friend1. */
@@ -98,8 +91,7 @@ public class StatsTest implements FabricClientGameTest {
 			Stats.Line me = Peek.stats("Player0"), one = Peek.stats("Friend1"), two = Peek.stats("Friend2");
 			check(me.rounds == 1 && me.wins == 1 && me.kills == 1 && me.deaths == 0 && me.perfect == 1 && me.form.equals("W"), "A win counts for the winner");
 			check(one.wins == 0 && one.kills == 1 && one.deaths == 1 && one.firsts == 1 && one.took.get(two.id) == 1, "A kill counts for whoever got it, and who it was");
-			check(two.rounds == 1 && two.deaths == 1 && two.xp > 0 && me.xp > one.xp && one.xp > two.xp, "Everyone gets points, and the winner the most");
-			check(me.thisWeek() == me.xp && Stats.sorted(List.of(one, me, two), Stats.Sort.WEEK).getFirst() == me, "The points count for this week too");
+			check(two.rounds == 1 && two.deaths == 1 && Stats.sorted(List.of(one, me, two), Stats.Sort.WINS).getFirst() == me, "Whoever won is first");
 			check(me.goals.get("LAST_STANDING").wins == 1 && me.maps.get("COLOSSEUM").rounds == 1, "What was played, and where, counts too");
 			check(Peek.statsOnDisk("Player0").wins == 1, "It's saved right after the round");
 		});
@@ -110,6 +102,11 @@ public class StatsTest implements FabricClientGameTest {
 			check(Peek.statsBackup("Player0").wins == 1, "The copy is one round behind, in case the file breaks");
 		});
 		reset(server);
+		context.waitTicks(25);
+		server.runOnServer(s -> {
+			check("Player0  2 wins in a row".equals(Peek.tab(host(s))) && Peek.tab(friend(s, "Friend1")) == null, "Tab has how many games in a row someone won: " + Peek.tab(host(s)));
+			check(s.getStatus().description().getString().contains("Nobody is playing right now"), "The list of servers says what's going on: " + s.getStatus().description().getString());
+		});
 	}
 
 	private static void chest(ClientGameTestContext context, TestServerContext server) {
@@ -118,9 +115,9 @@ public class StatsTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerPlayer p = friend(s, "Friend1");
 			Map<Integer, String> page = Peek.pictures(p);
-			check(page.get(4).startsWith("Friend1") && page.get(11).startsWith("2 kills"), "Without the mod, a page shows your stats");
-			long badges = page.keySet().stream().filter(i -> i >= 18 && i < 18 + Stats.BADGES.size()).count();
-			check(badges == Stats.BADGES.size(), "Every badge is on it");
+			check(page.get(4).startsWith("Friend1") && page.get(21).startsWith("2 kills") && !page.containsKey(32), "Without the mod, a page shows your stats");
+			Peek.press(p, 40);
+			check(Peek.pictures(p).get(11).contains("Assists"), "And more of them after a click");
 			Peek.press(p, 1);
 			page = Peek.pictures(p);
 			check(page.get(9).startsWith("1.  Player0") && page.containsKey(11), "The leaderboard has everyone, best first");
@@ -147,16 +144,17 @@ public class StatsTest implements FabricClientGameTest {
 		type(server, null, "mp stats");
 		context.waitTicks(10);
 		context.takeScreenshot("stats-mine");
-		check(shows(context, "2 wins") && shows(context, "Friend1: 2 to 0"), "/mp stats opens the page in the panel, with your own numbers");
-		for (Stats.Badge badge : Stats.BADGES) if (!context.computeOnClient(c -> find(c.gui.screen(), badge.name() + ": " + Stats.tierName(badge.tier(Peek.stats("Player0")))) != null)) throw new AssertionError("The badge " + badge.name() + " is missing");
-		check(true, "Every badge is on the page");
+		check(shows(context, "2 wins") && shows(context, "2 kills") && !shows(context, "Friend1: 2 to 0"), "/mp stats opens the page in the panel, with the few numbers that matter most");
+		click(context, "More");
+		context.waitTicks(10);
+		check(shows(context, "Friend1: 2 to 0"), "And everything else is one click away");
 		context.getInput().setCursorPos(420, 300);
 		context.getInput().scroll(-20);
 		context.waitTicks(3);
 		context.takeScreenshot("stats-mine-2");
 		tab(context, "Leaderboard", "here");
 		check(shows(context, "Number 1: Player0"), "The leaderboard shows who's first");
-		click(context, "Best by: Level...");
+		click(context, "Best by: Wins...");
 		context.waitTicks(3);
 		click(context, "Kills");
 		context.waitTicks(10);
@@ -171,14 +169,22 @@ public class StatsTest implements FabricClientGameTest {
 		check(shows(context, "Worldwide"), "The page is in the strip on the left");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTicks(3);
+		type(server, null, "mp me");
+		context.waitTicks(10);
+		check(context.computeOnClient(c -> c.gui.screen() instanceof dev.matchpoint.client.MatchpointScreen), "Your own page is in the panel too, and not the one for people without the mod");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitTicks(3);
 	}
+
+	/** Whether nobody is on the leaderboard yet. */
+	private static volatile boolean empty = true;
 
 	private static HttpServer board() throws IOException {
 		HttpServer board = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		board.createContext("/", exchange -> {
 			String path = exchange.getRequestURI().toString(), body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 			SENT.add(new Sent(path, body));
-			String says = path.startsWith("/top") ? "{\"by\":\"xp\",\"goal\":null,\"total\":7,\"players\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Someone\",\"seen\":5,\"xp\":5000,\"rounds\":80,\"wins\":40,\"kills\":200,\"deaths\":90,\"streak\":9,\"shot\":44,\"seconds\":9000,\"damage\":1500},"
+			String says = path.startsWith("/top") && empty ? "{\"by\":\"wins\",\"goal\":null,\"total\":0,\"players\":[]}" : path.startsWith("/top") ? "{\"by\":\"xp\",\"goal\":null,\"total\":7,\"players\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Someone\",\"seen\":5,\"xp\":5000,\"rounds\":80,\"wins\":40,\"kills\":200,\"deaths\":90,\"streak\":9,\"shot\":44,\"seconds\":9000,\"damage\":1500},"
 				+ "{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Another\",\"xp\":300,\"rounds\":9,\"wins\":2}]}" : "{\"ok\":true}";
 			byte[] bytes = says.getBytes(StandardCharsets.UTF_8);
 			exchange.sendResponseHeaders(answer, bytes.length);
@@ -204,6 +210,14 @@ public class StatsTest implements FabricClientGameTest {
 		until(server, s -> last("/bring") != null && Peek.waiting() == 0, 200);
 		JsonObject before = last("/bring").json();
 		check(before.getAsJsonArray("players").size() == 3 && before.get("host").getAsString().length() == 36 && before.get("secret").getAsString().length() >= 16, "Everything played before is brought along");
+		type(server, null, "mp leaderboard");
+		until(server, s -> SENT.stream().anyMatch(x -> x.path.startsWith("/top")), 200);
+		for (int i = 0; i < 60 && !shows(context, "Nobody is on it yet. Games with bots don't count here."); i++) context.waitTicks(5);
+		check(shows(context, "Nobody is on it yet. Games with bots don't count here."), "When nobody is on it, the page says so, and doesn't go on loading");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitTicks(3);
+		empty = false;
+		SENT.removeIf(x -> x.path.startsWith("/top"));
 		round(context, server);
 		until(server, s -> last("/round") != null && Peek.waiting() == 0, 200);
 		JsonObject sent = last("/round").json(), first = sent.getAsJsonArray("players").get(0).getAsJsonObject();

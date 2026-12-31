@@ -16,7 +16,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -40,6 +39,7 @@ public class MatchTest implements FabricClientGameTest {
 			replay(server);
 			randomLoot(server);
 			match(context, server);
+			fast(server);
 			teams(server);
 			action(server, "reset", null);
 			waitFor(server, Phase.IDLE, 400);
@@ -95,6 +95,25 @@ public class MatchTest implements FabricClientGameTest {
 		check(seen.size() > 300, "Random loot really is random: " + seen.size() + " different items");
 	}
 
+	/** With faster rounds, the winner shows for two seconds, and the next round starts. */
+	private static void fast(TestServerContext server) {
+		Settings settings = kit();
+		settings.matchMode = Settings.MatchMode.ROUNDS;
+		settings.matchTarget = 2;
+		settings.breakSeconds = 60;
+		settings.fastRounds = true;
+		action(server, "reset", null);
+		waitFor(server, Phase.IDLE, 400);
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 1200);
+		for (String name : List.of("Friend1", "Friend2", "Friend3")) slay(server, name, "Player0");
+		waitFor(server, Phase.ENDED, 40);
+		server.runOnServer(s -> check(Peek.untilNext() <= 40, "The next round comes after 2 seconds: " + Peek.untilNext()));
+		waitFor(server, Phase.FIGHT, 1200);
+		for (String name : List.of("Friend1", "Friend2", "Friend3")) slay(server, name, "Player0");
+		waitFor(server, Phase.ENDED, 40);
+	}
+
 	private static void match(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = kit();
 		settings.matchMode = Settings.MatchMode.FIRST_TO;
@@ -103,7 +122,6 @@ public class MatchTest implements FabricClientGameTest {
 		settings.healOnKill = 4;
 		settings.map = ArenaMap.RANDOM;
 		settings.supplyMinutes = 1;
-		settings.reveal = Settings.Reveal.LAST_TWO;
 		action(server, "reset", null);
 		waitFor(server, Phase.IDLE, 400);
 		action(server, "start", settings);
@@ -119,7 +137,6 @@ public class MatchTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(friend(s, "Friend2").getHealth() == 13, "A kill gives health back"));
 		slay(server, "Friend3", "Friend2");
 		context.waitTicks(25);
-		server.runOnServer(s -> check(friend(s, "Friend2").hasEffect(MobEffects.GLOWING), "The last two are outlined"));
 		context.takeScreenshot("scoreboard");
 		server.runOnServer(s -> {
 			var board = s.getScoreboard();

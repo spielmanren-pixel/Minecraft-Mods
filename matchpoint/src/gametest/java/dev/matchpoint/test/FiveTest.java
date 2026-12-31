@@ -23,26 +23,22 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
-/** What came with 5.0: the last blow, the wardrobe, cards that go together, and the newer twists. */
+/** What came with 5.0: the last blow, cards that go together, and the newer twists. */
 public class FiveTest implements FabricClientGameTest {
 	private static final List<String> FRIENDS = List.of("Friend1", "Friend2", "Friend3");
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("feel", "wardrobe", "pairs", "jokes", "newmenus").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("feel", "pairs", "jokes", "newmenus").stream().noneMatch(TestWorld::wanted)) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
 			server.runOnServer(s -> FRIENDS.forEach(name -> join(s, name)));
 			context.waitTicks(20);
 			if (wanted("feel")) feel(context, server);
-			if (wanted("wardrobe")) wardrobe(context, server);
 			if (wanted("jokes")) jokes(context, server);
 			if (wanted("newmenus")) menus(context, server);
 			if (wanted("pairs")) {
@@ -92,75 +88,7 @@ public class FiveTest implements FabricClientGameTest {
 			hit(b, a, 2);
 			check(Peek.combo("Friend1") == 0 && Peek.combo("Friend2") == 1, "Being hit ends it");
 			Peek.streak("Friend1", 5);
-			// Me: nearly dead, so the edges of the screen turn red.
-			host(s).setHealth(3);
 		});
-		context.waitTicks(25);
-		double[] seen = context.computeOnClient(c -> new double[] {c.level.getWorldBorder().getWarningBlocks(), c.level.getWorldBorder().getDistanceToBorder(c.player)});
-		check(seen[0] > seen[1], "At three hearts the edges turn red: " + seen[0] + " of " + seen[1]);
-		context.takeScreenshot("red-edges");
-		server.runOnServer(s -> host(s).setHealth(20));
-		context.waitTicks(25);
-		double[] after = context.computeOnClient(c -> new double[] {c.level.getWorldBorder().getWarningBlocks(), c.level.getWorldBorder().getDistanceToBorder(c.player)});
-		check(after[0] < after[1], "And with full health they don't: " + after[0] + " of " + after[1]);
-		slay(server, "Friend2", "Friend1");
-		slay(server, "Friend3", "Friend1");
-		server.runOnServer(s -> check(!Peek.slowed() && s.tickRateManager().tickrate() == 20, "Nothing slows down while the round goes on"));
-		String me = server.computeOnServer(s -> host(s).getPlainTextName());
-		slay(server, me, "Friend1");
-		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 40);
-		server.runOnServer(s -> check(Peek.slowed() && s.tickRateManager().tickrate() < 10, "The last blow is in slow motion: " + s.tickRateManager().tickrate()));
-		context.takeScreenshot("slow-motion");
-		until(server, s -> !Peek.slowed(), 60);
-		server.runOnServer(s -> check(s.tickRateManager().tickrate() == 20, "And then everything goes on as before"));
-		reset(server);
-	}
-
-	private static void wardrobe(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> {
-			check(Peek.wardrobePictures().isEmpty(), "Everything in the wardrobe has a picture: " + Peek.wardrobePictures());
-			check(Peek.mayLook(host(s), "KILL", "Hearts") && !Peek.mayLook(host(s), "TRAIL", "Stars"), "Some looks come with a level");
-			Friend friend = new Friend(s, "Friend1").look();
-			Peek.wardrobe(friend(s, "Friend1"));
-			check(friend.look().title().equals("Matchpoint: Wardrobe"), "The wardrobe opens without the mod too: " + friend.title());
-			friend(s, "Friend1").closeContainer();
-			Peek.wardrobe(host(s));
-		});
-		context.waitTicks(10);
-		context.takeScreenshot("wardrobe");
-		server.runOnServer(s -> host(s).closeContainer());
-		context.waitTicks(5);
-		// Everyone wins and dies in every way there is, one after another.
-		for (String kill : server.computeOnServer(s -> Peek.looks("KILL"))) {
-			server.runOnServer(s -> {
-				Peek.look(host(s), "KILL", kill);
-				Peek.show(host(s), "KILL", kill);
-			});
-			context.waitTicks(kill.equals("Rainbow") || kill.equals("Ghost") ? 12 : 5);
-			if (List.of("Rainbow", "Ghost", "Gold", "Falling anvil").contains(kill)) context.takeScreenshot("kill-" + kill.toLowerCase().replace(' ', '-'));
-		}
-		for (String page : List.of("WIN", "DANCE")) for (String look : server.computeOnServer(s -> Peek.looks(page))) {
-			server.runOnServer(s -> Peek.show(host(s), page, look));
-			context.waitTicks(look.equals("Off") ? 1 : 30);
-			if (!look.equals("Off")) context.takeScreenshot(page.toLowerCase() + "-" + look.toLowerCase().replace(' ', '-'));
-		}
-		context.waitTicks(190);
-		server.runOnServer(s -> {
-			int left = 0;
-			for (var e : s.overworld().getAllEntities()) if (List.of("minecraft:mannequin", "minecraft:item_display", "minecraft:block_display", "minecraft:chicken").contains(e.typeHolder().getRegisteredName()) && e.distanceTo(host(s)) < 24 && !e.typeHolder().getRegisteredName().equals("minecraft:chicken")) left++;
-			check(left == 0, "Nothing of a show stays behind: " + left);
-			Peek.look(host(s), "TITLE", "the Brave");
-			Peek.look(friend(s, "Friend1"), "TITLE", "the Brave");
-			Peek.look(friend(s, "Friend1"), "DANCE", "Dancers");
-		});
-		Friend friend = server.computeOnServer(s -> new Friend(s, "Friend2").look());
-		start(context, server, fight());
-		String me = server.computeOnServer(s -> host(s).getPlainTextName());
-		for (String name : List.of("Friend2", "Friend3", me)) slay(server, name, "Friend1");
-		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 60);
-		context.waitTicks(20);
-		context.takeScreenshot("winner-dances");
-		server.runOnServer(s -> check(friend.look().chat.stream().anyMatch(l -> l.contains("Friend1 the Brave wins")), "Everyone reads the winner's title: " + friend.chat));
 		reset(server);
 	}
 
@@ -184,61 +112,24 @@ public class FiveTest implements FabricClientGameTest {
 		server.runOnServer(s -> s.getCommands().performPrefixedCommand(friend(s, who).createCommandSourceStack(), command));
 	}
 
-	/** The last games to play again, the spin that picks one, and the page with what's new. */
+	/** The pages with twists, for whoever doesn't have the mod. */
 	private static void menus(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = new Settings();
 		settings.friendsMenu = true;
 		context.runOnClient(c -> dev.matchpoint.client.Saving.use(settings));
 		context.waitTicks(30);
-		Settings first = fight(), second = fight();
-		first.friendsMenu = second.friendsMenu = true;
-		first.lives = 4;
-		second.goal = Settings.Goal.MOST_KILLS;
-		for (Settings one : List.of(first, second, first)) {
-			start(context, server, one);
-			reset(server);
-		}
-		check(server.computeOnServer(s -> Peek.lately()).equals(List.of("Last one standing on Colosseum", "Most kills on Colosseum")), "The last games, the newest first and none of them twice: " + server.computeOnServer(s -> Peek.lately()));
 		server.runOnServer(s -> {
 			Friend one = new Friend(s, "Friend1").look();
 			s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp");
-			one.look().click("My presets");
-			one.click("Again: Last one standing");
-			check(one.title().equals("Last one standing") && one.shows("Lives: 4") && Peek.menuSettings(friend(s, "Friend1")).lives == 4, "One click brings back everything about it: " + one.says());
-			one.click("Back to all games");
-			one.click("Again: Most kills");
-			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.MOST_KILLS, "Also the one before");
+			one.look().click("Most kills");
+			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.MOST_KILLS, "One click picks a game: " + one.says());
 			one.click("Twists");
-			one.click("From the sky");
-			check(one.shows("Meteors") && one.shows("On now: 0"), "The twists have pages: " + one.says());
-			one.click("Meteors");
-			one.click("On now: 1");
-			check(one.shows("Meteors"), "And one for those that are on");
-			one.click("Meteors");
+			for (Twist twist : Twist.values()) check(one.shows(twist.label), "Every twist is on one page: " + twist.label + " in " + one.says());
+			one.click(Twist.TNT_RAIN.label);
+			check(Peek.menuSettings(friend(s, "Friend1")).twists.contains(Twist.TNT_RAIN), "A click turns one on");
+			one.click(Twist.TNT_RAIN.label);
 			one.click("Back");
-			// What's new, and everywhere it brings you.
-			for (String item : Peek.news()) {
-				s.getCommands().performPrefixedCommand(friend(s, "Friend1").createCommandSourceStack(), "mp news");
-				check(one.look().title().equals("What's new"), "What's new has a page: " + one.title());
-				one.click(item);
-				check(!one.title().equals("What's new"), item + " goes somewhere");
-			}
 		});
-		context.runOnClient(c -> c.gui.setScreen(new dev.matchpoint.client.MatchpointScreen(null)));
-		context.waitTicks(20);
-		context.takeScreenshot("panel-lately");
-		context.runOnClient(c -> c.gui.setScreen(null));
-		type(server, "Friend1", "mp spin");
-		context.waitTicks(30);
-		context.takeScreenshot("spin");
-		context.runOnClient(c -> check(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen x && x.getTitle().getString().equals("What's next?"), "Everyone sees it spin: " + c.gui.screen()));
-		until(server, s -> Peek.spinStopped(), 300);
-		context.waitTicks(4);
-		context.takeScreenshot("spin-stopped");
-		String luck = server.computeOnServer(s -> Peek.spinned());
-		until(server, s -> Matchpoint.game().phase() != Phase.IDLE && Matchpoint.game().phase() != Phase.ENDED, 200);
-		check(server.computeOnServer(s -> Peek.settings().goal.label).equals(luck), "And what it stops at starts by itself: " + luck);
-		reset(server);
 	}
 
 	/** The newer pranks do what they say, and the bots go after whoever the owner picks. */
@@ -265,9 +156,7 @@ public class FiveTest implements FabricClientGameTest {
 		});
 		until(server, s -> statues(s).isEmpty(), 160);
 		Friend other = server.computeOnServer(s -> new Friend(s, "Friend2").look());
-		prank(server, "troll", "Friend1", "conga");
 		prank(server, "troll", "Friend1", "boss");
-		prank(server, "troll", "Friend1", "paparazzi");
 		prank(server, "sneaky", "Friend1", "stink");
 		for (int i = 0; i < 30; i++) {
 			server.runOnServer(s -> {
@@ -276,13 +165,14 @@ public class FiveTest implements FabricClientGameTest {
 			});
 			context.waitTicks(1);
 		}
-		context.takeScreenshot("conga");
-		check(server.computeOnServer(s -> statues(s).size()) == 4, "Four of them in a line");
+		context.takeScreenshot("prank-boss");
 		server.runOnServer(s -> check(other.look().bars.containsValue("Friend1, the final boss"), "And a boss bar for everyone: " + other.bars));
 		prank(server, "sneaky", "Friend1", "echo");
 		server.runOnServer(s -> Matchpoint.game().mentions(friend(s, "Friend1"), "well hello there everyone"));
 		context.waitTicks(70);
 		server.runOnServer(s -> check(other.look().chat.contains("...hello there everyone") && other.chat.contains("...everyone"), "What they said comes back: " + other.chat));
+		prank(server, "troll", "Friend1", "twin");
+		until(server, s -> statues(s).size() == 1, 40);
 		prank(server, "undoall", null, null);
 		context.waitTicks(3);
 		check(server.computeOnServer(s -> statues(s).isEmpty()), "Undo takes all of it away");
@@ -368,7 +258,7 @@ public class FiveTest implements FabricClientGameTest {
 		Settings settings = fight();
 		settings.lives = 30;
 		settings.starterGear = Settings.StarterGear.NONE;
-		settings.twists.addAll(List.of(Twist.SHRINK, Twist.CHAIN, Twist.SWITCHEROO));
+		settings.twists.addAll(List.of(Twist.SWITCHEROO));
 		start(context, server, settings);
 		server.runOnServer(s -> {
 			ServerPlayer a = friend(s, "Friend1"), b = friend(s, "Friend2"), c = friend(s, "Friend3");
@@ -378,42 +268,10 @@ public class FiveTest implements FabricClientGameTest {
 			b.teleportTo(middle.x + 2, middle.y, middle.z);
 			c.teleportTo(middle.x + 4, middle.y, middle.z);
 			for (ServerPlayer p : List.of(a, b, c)) p.setHealth(20);
-			hit(a, b, 6);
-			check(b.getScale() < 1, "A hit makes them smaller: " + b.getScale());
-			check(c.getHealth() < 20 && c.getHealth() >= 16.5, "And jumps to whoever is next to them: " + c.getHealth());
 			b.teleportTo(middle.x + 12, middle.y, middle.z + 2);
 			hit(a, b, 2);
 			check(a.getX() > middle.x + 10 && b.getX() < middle.x + 2, "From far away they swap places: " + a.getX() + ", " + b.getX());
 		});
-		action(server, "stop", null);
-		reset(server);
-
-		settings = fight();
-		settings.lives = 30;
-		settings.starterGear = Settings.StarterGear.NONE;
-		settings.twists.addAll(List.of(Twist.POTATO, Twist.HEARTS, Twist.DISARM));
-		settings.twistPower.put(Twist.POTATO, 8);
-		settings.twistPower.put(Twist.HEARTS, 10);
-		settings.twistPower.put(Twist.DISARM, 2);
-		start(context, server, settings);
-		until(server, s -> s.getPlayerList().getPlayers().stream().anyMatch(p -> p.hasEffect(MobEffects.GLOWING)), 200);
-		// Nobody can give it right back.
-		context.waitTicks(14);
-		server.runOnServer(s -> {
-			ServerPlayer has = s.getPlayerList().getPlayers().stream().filter(p -> p.hasEffect(MobEffects.GLOWING)).findFirst().orElseThrow();
-			ServerPlayer next = s.getPlayerList().getPlayers().stream().filter(p -> p != has).findFirst().orElseThrow();
-			has.removeAllEffects();
-			next.getInventory().setSelectedSlot(0);
-			next.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SWORD));
-			for (int i = 0; i < 12 && next.getMainHandItem().is(Items.DIAMOND_SWORD); i++) {
-				next.setHealth(20);
-				hit(has, next, 1);
-			}
-			check(!next.getMainHandItem().is(Items.DIAMOND_SWORD) && next.getInventory().countItem(Items.DIAMOND_SWORD) == 1, "Disarmed, but the sword is still theirs");
-			check(Peek.potato().equals(next.getPlainTextName()), "A hit passes the bomb on: " + Peek.potato());
-		});
-		until(server, s -> Peek.potato().isEmpty(), 200);
-		check(true, "And it goes off");
 		action(server, "stop", null);
 		reset(server);
 
@@ -467,25 +325,6 @@ public class FiveTest implements FabricClientGameTest {
 			context.waitTicks(3);
 		}
 		context.takeScreenshot("lucky");
-		action(server, "stop", null);
-		reset(server);
-
-		// What plays when it gets close, and when it's over.
-		settings = fight();
-		settings.lives = 1;
-		start(context, server, settings);
-		context.waitTicks(20);
-		slay(server, "Friend1", "Player0");
-		context.waitTicks(10);
-		server.runOnServer(s -> check(Peek.tune(host(s)).isEmpty(), "Nothing plays with three left"));
-		slay(server, "Friend2", "Player0");
-		context.waitTicks(10);
-		server.runOnServer(s -> check(Peek.tune(host(s)).equals("SHOWDOWN") && Peek.tune(friend(s, "Friend1")).equals("SHOWDOWN"), "Everyone hears that it's between two: " + Peek.tune(host(s))));
-		slay(server, "Friend3", "Player0");
-		waitFor(server, dev.matchpoint.Phase.ENDED, 100);
-		server.runOnServer(s -> check(Peek.tune(host(s)).equals("VICTORY") && Peek.tune(friend(s, "Friend3")).equals("DEFEAT"), "The winner hears another tune than the rest: " + Peek.tune(host(s)) + ", " + Peek.tune(friend(s, "Friend3"))));
-		context.waitTicks(160);
-		server.runOnServer(s -> check(Peek.tune(host(s)).isEmpty(), "And then it's quiet again"));
 		action(server, "stop", null);
 		reset(server);
 	}

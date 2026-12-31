@@ -6,7 +6,7 @@ import dev.matchpoint.Peek;
 import dev.matchpoint.Settings;
 import java.util.ArrayList;
 
-/** Whether setups and copied text really hold everything. */
+/** Whether presets really hold everything. */
 public final class Saving {
 	private Saving() {
 	}
@@ -47,9 +47,9 @@ public final class Saving {
 		}
 	}
 
-	/** Everything in a copied setup. */
+	/** Everything that's chosen. */
 	public static String text() {
-		return Setups.read(Setups.text(settings())).toJson();
+		return settings().toJson();
 	}
 
 	/** Which step of the tour the panel is at, or -1. */
@@ -84,22 +84,27 @@ public final class Saving {
 		check(Peek.unchanged(all).isEmpty(), "Every setting can be changed " + Peek.unchanged(all));
 		check(Peek.unreachable().isEmpty(), "Every setting has a place in the panel " + Peek.unreachable());
 		Loadouts.GAME.all().addAll(all.loadouts);
-		String text = Setups.text(all);
-		Settings copy = Setups.read(text.substring(0, 60) + "\n" + text.substring(60) + "  ");
-		check(copy != null && Peek.lost(all, copy).isEmpty(), "Copied text holds every single setting, in " + text.length() + " letters " + (copy == null ? "" : Peek.lost(all, copy)));
+		String text = all.toJson(), kits = Settings.GSON.toJson(all.loadouts);
+		check(Peek.lost(all, Settings.fromJson(text)).isEmpty(), "Every single setting is kept " + Peek.lost(all, Settings.fromJson(text)));
 		// The same loadout isn't added twice, a changed one doesn't replace yours, and a deleted one comes back.
 		int before = Loadouts.GAME.all().size();
-		Setups.use(Setups.read(text));
-		check(Loadouts.GAME.all().size() == before, "Pasting your own setup doesn't double your loadouts");
+		Setups.use(with(all, kits));
+		check(Loadouts.GAME.all().size() == before, "Your own preset doesn't double your loadouts");
 		Loadouts.GAME.find("kit").slots = new ArrayList<>();
-		Settings used = Setups.use(Setups.read(text));
+		Settings used = Setups.use(with(all, kits));
 		check(Loadouts.GAME.all().size() == before + 1 && Loadouts.GAME.find("kit").slots.isEmpty() && !used.loadout.equals("kit") && Loadouts.GAME.find(used.loadout).name.equals("Kit (2)") && used.loadoutPicks.containsValue(used.loadout), "A loadout you changed since stays, and the setup brings its own along");
 		Loadouts.GAME.all().clear();
-		used = Setups.use(Setups.read(text));
+		used = Setups.use(with(all, kits));
 		check(used.loadout.equals("kit") && Loadouts.GAME.find("kit").slots.size() == 1, "A setup brings back loadouts that are gone");
 		Loadouts.GAME.all().clear();
 		Loadouts.GAME.save();
-		check(Setups.read("hello") == null && Setups.read("MATCHPOINT:nonsense!") == null && Setups.read("{\"gatherMode\":") == null, "Other text is no setup");
-		check(Setups.read("{\"version\":2,\"gatherMode\":\"KIT\",\"twist\":\"SWAP\"}").twists.size() == 1, "Text copied from an older version still works");
+		check(Settings.fromJson("{\"version\":2,\"gatherMode\":\"KIT\",\"twist\":\"SWAP\"}").twists.size() == 1, "What an older version saved still works");
+	}
+
+	/** A copy with loadouts of its own, the way a preset has them. */
+	private static Settings with(Settings all, String kits) {
+		Settings copy = all.copy();
+		copy.loadouts = new ArrayList<>(java.util.List.of(Settings.GSON.fromJson(kits, dev.matchpoint.Loadout[].class)));
+		return copy;
 	}
 }

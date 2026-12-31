@@ -19,14 +19,19 @@ class Records {
 		int kills;
 		int deaths;
 		int bestStreak;
-		/** Game nights they won. */
-		int nights;
 		/** How often they took out each other player, by that player's id. */
 		Map<String, Integer> took;
 	}
 
+	/** What someone did best at something in the lobby: a time in ticks, or how many in a row. */
+	static class Best {
+		String name = "";
+		int value;
+	}
+
 	private static class Data {
 		Map<String, Entry> players = new LinkedHashMap<>();
+		Map<String, Map<String, Best>> bests = new LinkedHashMap<>();
 	}
 
 	private final Path file;
@@ -39,6 +44,9 @@ class Records {
 			Data saved = Settings.GSON.fromJson(Files.readString(file), Data.class);
 			if (saved != null && saved.players != null) data = saved;
 			data.players.values().removeIf(e -> e == null || e.name == null);
+			if (data.bests == null) data.bests = new LinkedHashMap<>();
+			data.bests.values().removeIf(java.util.Objects::isNull);
+			data.bests.values().forEach(all -> all.values().removeIf(b -> b == null || b.name == null));
 		} catch (IOException | JsonParseException e) {
 			Matchpoint.LOGGER.warn("Could not read {}", file, e);
 		}
@@ -61,11 +69,29 @@ class Records {
 		return null;
 	}
 
-	/** This player's own line, or null if they never finished a round here. */
-	String lineOf(String id) {
-		Entry e = data.players.get(id);
-		if (e == null || e.rounds == 0) return null;
-		return "You: " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak;
+	/** Remembers it when they never did better. @param low whether less is better, like a time. Says whether it was their best */
+	boolean best(String what, String id, String name, int value, boolean low) {
+		Map<String, Best> all = data.bests.computeIfAbsent(what, w -> new LinkedHashMap<>());
+		Best best = all.get(id);
+		if (best != null && (low ? best.value <= value : best.value >= value)) return false;
+		best = new Best();
+		best.name = name;
+		best.value = value;
+		all.put(id, best);
+		save();
+		return true;
+	}
+
+	/** What someone did best at this, or -1. */
+	int best(String what, String id) {
+		Best best = data.bests.getOrDefault(what, Map.of()).get(id);
+		return best == null ? -1 : best.value;
+	}
+
+	/** The best at this in this world. */
+	List<Best> top(String what, boolean low, int most) {
+		Comparator<Best> order = Comparator.comparingInt(b -> b.value);
+		return data.bests.getOrDefault(what, Map.of()).values().stream().sorted(low ? order : order.reversed()).limit(most).toList();
 	}
 
 	/** Everyone there is, for counting them into the lifetime stats. */
@@ -88,27 +114,8 @@ class Records {
 		return new int[] {ab, ba};
 	}
 
-	/** Best first, in words. */
-	List<String> lines() {
-		return data.players.values().stream()
-			.sorted(Comparator.comparingInt((Entry e) -> -e.wins).thenComparingInt(e -> -e.kills).thenComparing(e -> e.name)).limit(8)
-			.map(e -> e.name + ": " + count(e.wins, "win") + " in " + count(e.rounds, "round") + ", " + count(e.kills, "kill") + ", " + count(e.deaths, "death") + ", best streak " + e.bestStreak + (e.nights > 0 ? ", " + count(e.nights, "crown") : "")).toList();
-	}
-
 	private static String count(int n, String what) {
 		return n + " " + what + (n == 1 ? "" : "s");
-	}
-
-	void wonNight(String id, String name) {
-		Entry e = data.players.computeIfAbsent(id, i -> new Entry());
-		e.name = name;
-		e.nights++;
-		save();
-	}
-
-	void clear() {
-		data = new Data();
-		save();
 	}
 
 	void save() {

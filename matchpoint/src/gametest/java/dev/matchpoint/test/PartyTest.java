@@ -19,11 +19,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
 
-/** What a group of friends does to each other: the crowd's surprises, and the cards between rounds. */
+/** What a group of friends does to each other: surprises, and the cards between rounds. */
 public class PartyTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (List.of("surprises", "cards", "heroes", "night", "highlight").stream().noneMatch(TestWorld::wanted)) return;
+		if (List.of("surprises", "cards", "heroes").stream().noneMatch(TestWorld::wanted)) return;
 		surprises = true;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
@@ -35,17 +35,12 @@ public class PartyTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 40));
 			if (wanted("surprises")) {
-				crowd(context, server);
+				chance(context, server);
 				everything(context, server);
-				for (ArenaMap map : Peek.maps()) onMap(context, server, map);
+				for (ArenaMap map : Peek.maps()) if (dev.matchpoint.Events.ALL.stream().anyMatch(e -> e.map() == map)) onMap(context, server, map);
 			}
 			if (wanted("cards")) cards(context, server);
 			if (wanted("heroes")) heroes(context, server);
-			if (wanted("night")) {
-				server.runOnServer(s -> check(Peek.partyMapProblems().isEmpty(), "Every block in the arenas exists: " + Peek.partyMapProblems()));
-				night(context, server);
-			}
-			if (wanted("highlight")) highlight(context, server);
 			reset(server);
 			server.runOnServer(s -> {
 				same(before, snapshot(s.overworld(), middle, 40), "Everything is put back after all of that");
@@ -69,7 +64,6 @@ public class PartyTest implements FabricClientGameTest {
 		settings.graceSeconds = 0;
 		settings.lives = 20;
 		settings.chaos = Settings.Chaos.OFF;
-		settings.highlights = false;
 		return settings;
 	}
 
@@ -79,38 +73,17 @@ public class PartyTest implements FabricClientGameTest {
 		context.waitTicks(4);
 	}
 
-	/** Whoever is out votes, and what they chose happens. */
-	private static void crowd(ClientGameTestContext context, TestServerContext server) {
+	/** Something happens now and then, but only for whoever turned it on. */
+	private static void chance(ClientGameTestContext context, TestServerContext server) {
+		check(new Settings().chaos == Settings.Chaos.OFF, "Random events are off until someone wants them");
 		Settings settings = fight();
-		settings.lives = 1;
-		settings.chaos = Settings.Chaos.CROWD;
-		settings.chaosSeconds = 20;
-		start(context, server, settings);
-		context.waitTicks(420);
-		server.runOnServer(s -> check(Peek.ballot().isEmpty() && Peek.happened() == 0, "With nobody watching, nothing happens"));
-		slay(server, "Friend3", "Friend1");
-		until(server, s -> !Peek.ballot().isEmpty(), 200);
-		server.runOnServer(s -> {
-			check(Peek.ballot().size() == 3, "Three things to choose from: " + Peek.ballot());
-			check(!Peek.typed(friend(s, "Friend1"), "2"), "Someone who fights has no say in it");
-			check(!Peek.typed(friend(s, "Friend3"), "hello"), "Chat is still chat");
-			check(!Peek.typed(friend(s, "Friend3"), "7"), "And there is no seventh choice");
-			check(Peek.typed(friend(s, "Friend3"), "2"), "Whoever is out votes by typing a number");
-		});
-		context.takeScreenshot("crowd-decides");
-		until(server, s -> Peek.happened() == 1, 300);
-		context.waitTicks(10);
-		context.takeScreenshot("crowd-decided");
-		context.waitTicks(60);
-		action(server, "stop", null);
-		reset(server);
-
-		settings = fight();
 		settings.chaos = Settings.Chaos.RANDOM;
 		settings.chaosSeconds = 20;
 		start(context, server, settings);
-		until(server, s -> Peek.happened() == 1, 500);
-		check(true, "By chance, something happens by itself");
+		until(server, s -> Peek.happened() == 1, 700);
+		context.waitTicks(10);
+		context.takeScreenshot("event-random");
+		context.waitTicks(60);
 		action(server, "stop", null);
 		reset(server);
 	}
@@ -141,14 +114,14 @@ public class PartyTest implements FabricClientGameTest {
 	private static void everything(ClientGameTestContext context, TestServerContext server) {
 		start(context, server, fight());
 		List<String> all = server.computeOnServer(s -> Peek.events());
-		check(all.size() > 30, "There are a lot of them: " + all.size());
+		check(all.size() >= 9, "There are enough of them: " + all);
 		for (String key : all) {
 			run(context, server, key, 80);
 			if (List.of("meteors", "chickens", "wanted", "moon").contains(key)) context.takeScreenshot("surprise-" + key);
 		}
 		server.runOnServer(s -> check(Peek.event("nothing like this") != null, "Something that doesn't exist is refused"));
-		// The longest lasts 45 seconds. After that, everyone is who they were.
-		for (int i = 0; i < 50; i++) {
+		// The longest lasts 30 seconds. After that, everyone is who they were.
+		for (int i = 0; i < 34; i++) {
 			allFine(server);
 			context.waitTicks(20);
 		}
@@ -173,67 +146,6 @@ public class PartyTest implements FabricClientGameTest {
 		reset(server);
 	}
 
-	/** The best moment of a round, for everyone, and then back to where they were. */
-	private static void highlight(ClientGameTestContext context, TestServerContext server) {
-		for (int turn = 0; turn < 2; turn++) {
-			boolean skip = turn == 1;
-			Settings settings = fight();
-			settings.highlights = true;
-			settings.lives = 1;
-			settings.map = ArenaMap.COLOSSEUM;
-			settings.mapSize = Settings.MapSize.SMALL;
-			start(context, server, settings);
-			context.waitTicks(110);
-			if (skip) server.runOnServer(s -> {
-				ServerPlayer p = friend(s, "Friend3");
-				check(Peek.clip(p) == null && Peek.clip(p) != null, "Anyone can clip what just happened, but not twice at once");
-			});
-			slay(server, "Friend2", "Friend1");
-			context.waitTicks(30);
-			slay(server, "Friend3", "Friend1");
-			context.waitTicks(20);
-			server.runOnServer(s -> {
-				ServerPlayer p = host(s);
-				p.setInvulnerableTime(0);
-				p.damageCooldownTime = 0;
-				p.hurtServer(p.level(), p.damageSources().playerAttack(friend(s, "Friend1")), 500);
-			});
-			waitFor(server, Phase.ENDED, 60);
-			Map<String, BlockPos> was = server.computeOnServer(s -> s.getPlayerList().getPlayers().stream().collect(java.util.stream.Collectors.toMap(ServerPlayer::getPlainTextName, ServerPlayer::blockPosition)));
-			until(server, s -> Peek.highlighting(), 100);
-			int kept = server.computeOnServer(s -> Peek.recorded()[0]);
-			context.waitTicks(60);
-			context.takeScreenshot("highlight-" + turn);
-			server.runOnServer(s -> {
-				check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isSpectator), "Everyone watches the play of the game");
-				check(Peek.recorded()[0] == kept, "Nothing is recorded meanwhile");
-			});
-			if (skip) server.runOnServer(s -> s.getPlayerList().getPlayers().stream().limit(2).forEach(p -> p.setShiftKeyDown(true)));
-			else {
-				context.waitTicks(70);
-				context.takeScreenshot("highlight-hit");
-			}
-			until(server, s -> !Peek.highlighting(), skip ? 30 : 500);
-			context.waitTicks(3);
-			server.runOnServer(s -> {
-				ServerPlayer winner = friend(s, "Friend1");
-				check(!winner.isSpectator() && winner.blockPosition().closerThan(was.get("Friend1"), 3), "The winner is back where they stood");
-				for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setShiftKeyDown(false);
-				if (skip) check(Peek.saveLast(host(s)).startsWith("Saved"), "The round can be kept");
-			});
-			action(server, "reset", null);
-			waitFor(server, Phase.IDLE, 1200);
-		}
-		List<String> reel = server.computeOnServer(s -> Peek.reel());
-		check(reel.size() == 2 && reel.getFirst().equals("Clip by Friend3: Friend3"), "The best moments begin with what people clipped: " + reel);
-		server.runOnServer(s -> s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "replay best"));
-		until(server, s -> Peek.replaying(), 200);
-		context.waitTicks(80);
-		context.takeScreenshot("clip");
-		until(server, s -> !Peek.replaying(), 1200);
-		context.waitTicks(20);
-	}
-
 	private static long iceNear(net.minecraft.server.MinecraftServer s) {
 		return BlockPos.betweenClosedStream(Peek.center().offset(-8, -4, -8), Peek.center().offset(8, 8, 8)).filter(at -> s.overworld().getBlockState(at).is(net.minecraft.world.level.block.Blocks.PACKED_ICE)).count();
 	}
@@ -249,7 +161,6 @@ public class PartyTest implements FabricClientGameTest {
 		Settings settings = fight();
 		settings.heroes = Settings.Heroes.CHOOSE;
 		// Only what the heroes make is counted at the end.
-		settings.gravestones = false;
 		settings.map = ArenaMap.COLOSSEUM;
 		settings.mapSize = Settings.MapSize.SMALL;
 		settings.starterGear = Settings.StarterGear.NONE;
@@ -260,7 +171,7 @@ public class PartyTest implements FabricClientGameTest {
 		Friend friend = server.computeOnServer(s -> new Friend(s, "Friend1").look());
 		server.runOnServer(s -> {
 			check(friend.hasMenu(), "Someone without the mod gets the list too");
-			for (String name : List.of("Player0", "Friend1", "Friend2", "Friend3")) Peek.click(name.equals("Player0") ? host(s) : friend(s, name), "hero:" + (name.equals("Friend1") ? "TITAN" : "ANGEL"));
+			for (String name : List.of("Player0", "Friend1", "Friend2", "Friend3")) Peek.click(name.equals("Player0") ? host(s) : friend(s, name), "hero:" + (name.equals("Friend1") ? "TITAN" : "KNIGHT"));
 		});
 		waitFor(server, Phase.FIGHT, 200);
 		check(true, "Once everyone has chosen, nobody waits any longer");
@@ -303,8 +214,6 @@ public class PartyTest implements FabricClientGameTest {
 						case "SHADOW big" -> check(p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "Nobody sees a shadow");
 						case "TITAN big" -> check(p.getMaxHealth() == 48, "A colossus has 24 hearts: " + p.getMaxHealth());
 						case "MEDIC small" -> check(p.getHealth() == 16, "A bandage is three hearts: " + p.getHealth());
-						case "TRICKSTER small" -> check(p.position().distanceTo(was) > 4, "They trade places");
-						case "ANGEL big" -> check(p.getAbilities().flying, "Wings are for flying");
 						case "FROST small" -> check(iceNear(s) >= 9, "There's a wall of ice: " + iceNear(s));
 						default -> {
 						}
@@ -333,84 +242,6 @@ public class PartyTest implements FabricClientGameTest {
 		});
 		action(server, "stop", null);
 		reset(server);
-	}
-
-	/** A short night, from the first arrival to the crown. */
-	private static void night(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "night", "2"));
-		waitFor(server, Phase.LOBBY, 1200);
-		context.waitTicks(60);
-		context.takeScreenshot("night-island");
-		server.runOnServer(s -> {
-			check(Peek.offered().size() == 3, "Three games to choose from: " + Peek.offered());
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) {
-				check(p.gameMode() == GameType.ADVENTURE && p.blockPosition().closerThan(Peek.island(), 20), p.getPlainTextName() + " is on the island");
-				check(!p.hurtServer(p.level(), p.damageSources().generic(), 5), "Nothing hurts here");
-			}
-			ServerPlayer climber = friend(s, "Friend2");
-			BlockPos bell = Peek.bell();
-			climber.teleportTo(bell.getX() + 0.5, bell.getY(), bell.getZ() + 0.5);
-			friend(s, "Friend3").teleportTo(Peek.island().getX(), Peek.island().getY() - 12, Peek.island().getZ());
-		});
-		context.waitTicks(3);
-		server.runOnServer(s -> {
-			check(Peek.stars("Friend2") == 1, "The first one at the bell gets a star");
-			check(friend(s, "Friend3").getY() > Peek.island().getY() - 2, "Whoever falls off is put back");
-		});
-		context.takeScreenshot("night-bell");
-		// Everyone wants the same one, so it starts early.
-		String wanted = server.computeOnServer(s -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) p.teleportTo(Peek.pad(1).getX() + 0.5, Peek.pad(1).getY(), Peek.pad(1).getZ() + 0.5);
-			return Peek.offered().get(1);
-		});
-		context.waitTicks(20);
-		context.takeScreenshot("night-choice");
-		waitFor(server, Phase.FIGHT, 2400);
-		server.runOnServer(s -> check(Peek.settings().summary() != null, wanted + " is being played"));
-		context.waitTicks(20);
-		server.runOnServer(s -> Peek.finishNow());
-		waitFor(server, Phase.LOBBY, 400);
-		context.waitTicks(20);
-		context.takeScreenshot("night-second");
-		server.runOnServer(s -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && !p.isSpectator() && p.blockPosition().closerThan(Peek.island(), 20), p.getPlainTextName() + " is back on the island");
-			check(!Peek.offered().contains(wanted), "The same game doesn't come up again");
-			Peek.playIdea("Sumo");
-		});
-		waitFor(server, Phase.FIGHT, 2400);
-		drop(server, "Friend2");
-		context.waitTicks(80);
-		drop(server, "Friend2");
-		drop(server, "Friend3");
-		context.waitTicks(80);
-		drop(server, "Friend3");
-		server.runOnServer(s -> Peek.finishNow());
-		waitFor(server, Phase.LOBBY, 400);
-		context.waitTicks(30);
-		context.takeScreenshot("night-crown");
-		server.runOnServer(s -> {
-			check(Peek.offered().isEmpty() || Matchpoint.game().phase() == Phase.LOBBY, "The last visit is for the crown");
-			check(s.getPlayerList().getPlayers().stream().anyMatch(p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.GOLDEN_HELMET)), "Someone wears it");
-		});
-		waitFor(server, Phase.IDLE, 2400);
-		check(true, "The night ends by itself, with everything put back");
-
-		// The owner can end it any time.
-		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "night", "5"));
-		waitFor(server, Phase.LOBBY, 1200);
-		context.waitTicks(10);
-		action(server, "stop", null);
-		waitFor(server, Phase.IDLE, 1200);
-	}
-
-	/** Far below, where nobody comes back from by themselves. */
-	private static void drop(TestServerContext server, String name) {
-		server.runOnServer(s -> {
-			ServerPlayer p = friend(s, name);
-			if (p.isSpectator() || Matchpoint.game().phase() != Phase.FIGHT) return;
-			p.teleportTo(p.getX(), p.getY() - 60, p.getZ());
-		});
-		until(server, s -> Matchpoint.game().phase() != Phase.FIGHT || friend(s, name).isSpectator() || friend(s, name).isDeadOrDying(), 60);
 	}
 
 	/** Everyone but the winner picks a card, keeps it, and loses it with the match. */

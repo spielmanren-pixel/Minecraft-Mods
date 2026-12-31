@@ -47,8 +47,7 @@ public final class Speed {
 	public static Map<String, Double> pages() {
 		Map<String, Double> all = new LinkedHashMap<>();
 		for (int turn = 0; turn < 2; turn++) {
-			int pages = MatchpointScreen.pages();
-			for (int i = 0; i < pages; i++) {
+			for (int i : MatchpointScreen.pages()) {
 				MatchpointScreen.go(i);
 				all.put("Page " + (i + 1), open(new MatchpointScreen(null)));
 			}
@@ -62,7 +61,6 @@ public final class Speed {
 			all.put("Summary editor", open(new SummaryEditor(panel, true, null, null)));
 			RecapInfo info = new RecapInfo();
 			info.recap = Recap.example(true);
-			info.awards = Recap.awards(info.recap, 8, true, true);
 			info.parts = List.of(Recap.Part.values());
 			info.columns = List.of(Recap.Column.values());
 			info.me = info.recap.people.getFirst().id;

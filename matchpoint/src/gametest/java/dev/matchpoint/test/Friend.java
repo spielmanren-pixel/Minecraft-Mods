@@ -115,6 +115,7 @@ final class Friend {
 	void visit(String to) {
 		Peek.click(player(), to);
 		look();
+		if (to.startsWith("tab:") && dialog != null && shows("More")) click("More");
 	}
 
 	/** Clicks a button, sending what's filled in like the real screen does. */

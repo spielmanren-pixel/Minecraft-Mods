@@ -73,7 +73,6 @@ class OwnerMenus {
 	void list(ServerPlayer me, String message) {
 		List<DialogBody> body = new ArrayList<>();
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
-		body.add(Menus.text("Pick a player, or everyone at once.", ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
 		List<String> recent = owner.recentLabels();
 		for (int i = 0; i < recent.size(); i++) actions.add(Menus.action(Component.literal("Again: " + recent.get(i)).withStyle(i == 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GREEN), null, Menus.WIDE_BUTTON, "powers:again:" + i));
@@ -106,7 +105,6 @@ class OwnerMenus {
 	private void group(ServerPlayer me, String where, String title, Group group, String message, String back) {
 		List<DialogBody> body = new ArrayList<>();
 		if (message != null) body.add(Menus.text(message, ChatFormatting.GREEN));
-		body.add(Menus.text(group.help(), ChatFormatting.GRAY));
 		List<ActionButton> actions = new ArrayList<>();
 		for (Power power : group.powers()) {
 			String to = where + ":" + (power.sure() ? "sure:" : "do:") + group.name() + ":" + power.what() + ":" + power.text();
@@ -160,18 +158,24 @@ class OwnerMenus {
 			boolean on = owner.boosts(player).contains(boost);
 			help.add(new Power(Owner.BOOST_NAMES.get(boost) + (on ? ": On" : ": Off"), "Stays on until you turn it off.", "boost", boost, false));
 		}
-		groups.add(new Group("Help and boosts", "Healing, protection and boosts.", help));
 
 		int size = owner.size(player);
-		groups.add(new Group("Just for fun", "Launch, lightning, glow and size.", List.of(
-			Power.of("Launch", "Up into the air, with a soft landing.", "launch"),
-			Power.of("Lightning", "It's harmless.", "lightning"),
-			Power.of("Fireworks", "3 rockets above them.", "fireworks"),
+		help.addAll(List.of(
 			Power.of(owner.isGlowing(player) ? "Stop glowing" : "Glow", "Everyone sees them through walls.", "glow"),
-			new Power("Size: " + (size < 0 ? "Tiny" : size > 0 ? "Giant" : "Normal"), "Tiny, normal or giant.", "size", size == 0 ? "giant" : size > 0 ? "tiny" : "normal", false))));
+			new Power("Size: " + (size < 0 ? "Tiny" : size > 0 ? "Giant" : "Normal"), "Tiny, normal or giant.", "size", size == 0 ? "giant" : size > 0 ? "tiny" : "normal", false)));
+		groups.add(new Group("Help and boosts", "Healing, protection and boosts.", help));
 
-		if (!self) groups.addAll(trolls("Harmless pranks", List.of(player)));
-		if (game.phase() == Phase.FIGHT && c != null && c.in() && !Bots.is(player) && !game.bots.all().isEmpty()) groups.add(new Group("Bots", "Bots go after them for 20 seconds.", List.of(Power.of("Bots, get them!", "Every bot goes after them for 20 seconds.", "sic"))));
+
+
+		if (!self) groups.add(new Group("Give them", "A copy of your item.", List.of(Power.of("What I hold", "A copy of the item in your hand.", "givehand"), Power.of("A surprise", "One random item.", "surprise"))));
+
+		List<Power> round = new ArrayList<>();
+		if (game.phase() == Phase.FIGHT && c != null && c.in()) round.add(Power.of("Remove from round", "They're out of this round.", "out"));
+		if (game.canPutIn(player)) round.add(Power.of("Add to round", "They join this round.", "in"));
+		if (game.phase() == Phase.FIGHT && c != null && c.in() && !Bots.is(player) && !game.bots.all().isEmpty()) round.add(Power.of("Bots, get them!", "Every bot goes after them for 20 seconds.", "sic"));
+		round.add(new Power("Empty items", "Takes all their items.", "empty", "", true));
+		if (!self) round.add(new Power("Kick", "Kicks them from your world. They can come back.", "kick", "", true));
+		groups.add(new Group("This round", "Add or remove players, empty items or kick.", round));
 
 		if (!self) {
 			List<Power> stop = new ArrayList<>();
@@ -180,18 +184,9 @@ class OwnerMenus {
 				stop.add(new Power(limit.label + (stopped ? ": Stopped" : ": Allowed"), stopped ? "Click to allow it again." : "Click to stop them from " + limit.what + ".", "limit", limit.name(), false));
 			}
 			groups.add(new Group("Stop them from", "Building, chests, items, fighting or chat.", stop));
-			groups.add(new Group("Give them", "A copy of your item.", List.of(Power.of("What I hold", "A copy of the item in your hand.", "givehand"),
-				Power.of("A surprise", "One random item.", "surprise"))));
+			groups.add(new Group("Message", "A message only they see.", List.of(Power.of("Send", "Only they see it.", "tell"))));
+			groups.addAll(trolls("Harmless pranks", List.of(player)));
 		}
-
-		if (!self) groups.add(new Group("Message", "A message only they see.", List.of(Power.of("Send", "Only they see it.", "tell"))));
-
-		List<Power> round = new ArrayList<>();
-		if (game.phase() == Phase.FIGHT && c != null && c.in()) round.add(Power.of("Remove from round", "They're out of this round.", "out"));
-		if (game.canPutIn(player)) round.add(Power.of("Add to round", "They join this round.", "in"));
-		round.add(new Power("Empty items", "Takes all their items.", "empty", "", true));
-		if (!self) round.add(new Power("Kick", "Kicks them from your world. They can come back.", "kick", "", true));
-		groups.add(new Group("This round", "Add or remove players, empty items or kick.", round));
 		return groups;
 	}
 
@@ -200,17 +195,12 @@ class OwnerMenus {
 		List<ServerPlayer> all = game.server.getPlayerList().getPlayers();
 		List<Group> groups = new ArrayList<>();
 		if (!others.isEmpty()) {
-			groups.add(new Group("Everyone but you", "Move, freeze, launch, glow, lightning and items.", List.of(
+			groups.add(new Group("Everyone but you", "Move, freeze, glow and items.", List.of(
 				Power.of("Bring all", "Moves everyone to you.", "bring"),
 				Power.of(allOf(others, owner::isFrozen) ? "Unfreeze all" : "Freeze all", "Nobody can move. Ends after the round.", "freeze"),
-				Power.of("Launch all", "Up into the air, with a soft landing.", "launch"),
 				Power.of(allOf(others, owner::isGlowing) ? "Stop all glowing" : "Glow all", "Everyone sees them through walls.", "glow"),
-				Power.of("Lightning", "It's harmless.", "lightning"),
-				Power.of("Give what I hold", "Everyone gets a copy of your item.", "givehand"),
-				Power.of("A surprise for all", "Everyone gets a random item.", "surprise"),
-				Power.of("Fireworks", "3 rockets above everyone.", "fireworks"))));
+				Power.of("Give what I hold", "Everyone gets a copy of your item.", "givehand"))));
 		}
-		if (!others.isEmpty()) groups.addAll(trolls("Harmless pranks on everyone but you", others));
 		List<Power> you = new ArrayList<>();
 		you.add(Power.of("Heal all", "Full health and food for everyone.", "heal"));
 		you.add(Power.of("Repair all", "Everyone's items are like new.", "repair"));
@@ -221,20 +211,10 @@ class OwnerMenus {
 		}
 		you.add(new Power("Undo all my powers", "Turns off every power and prank on everyone.", "undoall", "", true));
 		groups.add(new Group("Everyone, you too", "Heal, fly, boost, or undo everything.", you));
-		if (!others.isEmpty()) {
-			List<Power> stop = new ArrayList<>();
-			for (Limit limit : Limit.values()) {
-				boolean stopped = allOf(others, p -> owner.blocks(p, limit));
-				stop.add(new Power(limit.label + (stopped ? ": Stopped" : ": Allowed"), stopped ? "Click to allow it again." : "Click to stop everyone from " + limit.what + ".", "limit", limit.name(), false));
-			}
-			stop.add(new Power("Allow everything", "Everyone can do everything again.", "unlimit", "", true));
-			groups.add(new Group("Stop all friends from", "Building, chests, items, fighting or chat.", stop));
-		}
 		if (game.phase() == Phase.FIGHT) {
 			groups.add(new Group("During the fight", "Supply drops, monsters, swaps, sudden death and more.", List.of(
 				Power.of("Supply drop", "A chest full of loot.", "supplies"),
 				Power.of("Monsters", "A group of monsters attacks.", "wave"),
-				Power.of("Swap places", "Everyone swaps places.", "swap"),
 				Power.of("Swap two", "2 random players swap places.", "swaptwo"),
 				Power.of("Back to the start", "Everyone goes back to their start.", "start"),
 				Power.of("Add a twist", "Adds a random twist.", "twist"),
@@ -245,18 +225,27 @@ class OwnerMenus {
 				new Power("Sudden death", "No healing, everyone glows, and the border closes in.", "sudden", "", true),
 				new Power("End round", "Whoever is ahead wins.", "finish", "", true))));
 			List<Power> sudden = new ArrayList<>();
-			sudden.add(new Power("Surprise me", "Picks one for you.", "event", "random", false));
+			sudden.add(new Power("Random one", "", "event", "random", false));
 			for (Events.Event e : Events.ALL) if (game.events.can(e)) sudden.add(new Power(e.label(), e.about(), "event", e.key(), false));
-			if (sudden.size() > 1) groups.add(new Group("Make something happen", "Meteors, swaps and other surprises.", sudden));
+			if (sudden.size() > 1) groups.add(new Group("Events", "", sudden));
 		}
 		groups.add(new Group("On the big screen", "A countdown, a coin flip, a random name and more.", List.of(
 			new Power("Count down from 3", "Big numbers for everyone, then GO!", "countdown", "3", false),
 			new Power("Count down from 10", "Big numbers for everyone, then GO!", "countdown", "10", false),
 			Power.of("Flip a coin", "Everyone sees the result.", "flip"),
 			Power.of("Roll a die", "Everyone sees the number.", "dice"),
-			Power.of("Pick someone", "Picks a random name.", "pick"),
-			Power.of("Fireworks show", "10 seconds of fireworks.", "show"))));
+			Power.of("Pick someone", "Picks a random name.", "pick"))));
+		if (!others.isEmpty()) {
+			List<Power> stop = new ArrayList<>();
+			for (Limit limit : Limit.values()) {
+				boolean stopped = allOf(others, p -> owner.blocks(p, limit));
+				stop.add(new Power(limit.label + (stopped ? ": Stopped" : ": Allowed"), stopped ? "Click to allow it again." : "Click to stop everyone from " + limit.what + ".", "limit", limit.name(), false));
+			}
+			stop.add(new Power("Allow everything", "Everyone can do everything again.", "unlimit", "", true));
+			groups.add(new Group("Stop all friends from", "Building, chests, items, fighting or chat.", stop));
+		}
 		groups.add(new Group("Message", "A message on everyone's screen.", List.of(Power.of("Show", "Everyone sees it.", "say"))));
+		if (!others.isEmpty()) groups.addAll(trolls("Harmless pranks on everyone but you", others));
 		return groups;
 	}
 
@@ -270,7 +259,7 @@ class OwnerMenus {
 		}
 		List<Power> quick = new ArrayList<>(List.of(new Power("Random prank", "Picks a small one for you.", "troll", "random", false)));
 		if (who.size() > 1) quick.add(Power.of("Prank machine: " + (owner.machine() ? "On" : "Off"), "A small prank on a random friend every few minutes. You hear who got it.", "machine"));
-		groups.add(new Group("Surprise pranks", "One now, or one every few minutes.", quick));
+		groups.add(new Group("Random pranks", "", quick));
 		groups.add(new Group("Slow burn", "Small pranks that keep going until you turn them off.", slow));
 		for (String name : Trolls.GROUPS) {
 			List<Power> powers = Trolls.ALL.stream().filter(t -> t.group().equals(name)).map(t -> new Power(t.name(), t.help(), "troll", t.key(), false)).toList();

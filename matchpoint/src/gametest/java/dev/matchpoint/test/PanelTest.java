@@ -5,17 +5,23 @@ import static dev.matchpoint.test.TestWorld.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.ItemGroups;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Options;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
+import dev.matchpoint.Pictures;
 import dev.matchpoint.Settings;
 import dev.matchpoint.ArenaMap;
+import dev.matchpoint.BedPlan;
 import dev.matchpoint.Twist;
+import dev.matchpoint.client.Neat;
 import dev.matchpoint.client.MatchpointScreen;
 import dev.matchpoint.client.Saving;
+import dev.matchpoint.client.Seen;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -101,7 +107,7 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void looking(ClientGameTestContext context, String text) {
-		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Search for")).setValue(text));
+		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Find")).setValue(text));
 		context.waitTicks(2);
 	}
 
@@ -158,7 +164,7 @@ public class PanelTest implements FabricClientGameTest {
 		use(context, mine);
 		nav(context, "Home");
 		context.takeScreenshot("home");
-		check(shows(context, "Chosen: Last one standing") && shows(context, "Game Night...") && shows(context, "Assassins"), "The first page has every kind of game to pick from");
+		check(shows(context, "Chosen: Last one standing") && shows(context, "Juggernaut"), "The first page has every kind of game to pick from");
 		check(!shows(context, "Quick fight") && !shows(context, "Hero brawl"), "And no presets that nobody made");
 		click(context, "Take and hold");
 		context.waitTicks(3);
@@ -177,7 +183,6 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Spleef");
 		context.waitTicks(3);
 		check(Saving.settings().goal == Settings.Goal.SPLEEF && shows(context, "Floors: 3"), "Another game has its own settings");
-		nav(context, "Home");
 		click(context, "Start over");
 		click(context, "Sure?");
 		context.waitTicks(3);
@@ -187,8 +192,7 @@ public class PanelTest implements FabricClientGameTest {
 
 	/** Goes to a page in the strip on the left. */
 	private static void nav(ClientGameTestContext context, String page) {
-		click(context, page);
-		context.waitTicks(3);
+		page(context, page);
 	}
 
 	/** Clicks a spot inside something, counted from its corner. */
@@ -215,7 +219,7 @@ public class PanelTest implements FabricClientGameTest {
 		// Presets are only ever the ones people make.
 		nav(context, "Home");
 		check(shows(context, "From 3.5"), "What was saved before 4.0 is still there");
-		click(context, "Save as a preset...");
+		click(context, "Save this game...");
 		context.waitTicks(3);
 		context.takeScreenshot("preset-new");
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Friday night"));
@@ -244,20 +248,19 @@ public class PanelTest implements FabricClientGameTest {
 		rightClick(context, "Friday night");
 		context.waitTicks(3);
 		context.takeScreenshot("preset");
-		click(context, "Copy as text");
-		check(shows(context, "Copied!"), "Copying says so");
-		context.waitTicks(10);
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("Saturday"));
-		click(context, "Done");
+		click(context, "Back");
 		context.waitTicks(25);
 		check(shows(context, "Saturday") && !shows(context, "Friday night"), "It can have another name: " + labels(context));
-		use(context, new Settings());
-		click(context, "Paste one...");
+		Settings again = new Settings();
+		again.gatherSeconds = 137;
+		use(context, again);
+		click(context, "Save this game...");
 		context.waitTicks(3);
 		context.runOnClient(c -> ((EditBox) find(c.gui.screen(), "Name")).setValue("saturday"));
 		click(context, "Save");
 		context.waitTicks(25);
-		check(shows(context, "saturday 2") && Saving.settings().gatherSeconds == 137, "A copied one can be pasted, and no two have the same name");
+		check(shows(context, "saturday 2") && Saving.settings().gatherSeconds == 137, "No two have the same name");
 		rightClick(context, "saturday 2");
 		context.waitTicks(3);
 		click(context, "Delete");
@@ -272,6 +275,25 @@ public class PanelTest implements FabricClientGameTest {
 		use(context, new Settings());
 
 		nav(context, "Display");
+		// The score and the timer go where you drag them.
+		click(context, "Score and timer: Normal...");
+		context.waitTicks(5);
+		context.takeScreenshot("move-display");
+		check(Seen.spot(true).equals("-1.0 -1.0"), "Nothing has moved yet");
+		pull(context, true, -4000, -4000);
+		check(Seen.spot(true).equals("0.0 0.0"), "The score goes into the corner: " + Seen.spot(true));
+		pull(context, false, 4000, 4000);
+		check(Seen.spot(false).equals("1.0 1.0"), "The timer goes into the other one: " + Seen.spot(false));
+		context.takeScreenshot("moved-display");
+		click(context, "Done");
+		context.waitTicks(3);
+		check(shows(context, "Score and timer: Moved..."), "The page knows it");
+		click(context, "Score and timer: Moved...");
+		context.waitTicks(3);
+		click(context, "Reset");
+		click(context, "Done");
+		context.waitTicks(3);
+		check(shows(context, "Score and timer: Normal...") && Seen.spot(false).equals("-1.0 -1.0"), "And everything goes back");
 		click(context, "Open this menu: K");
 		context.waitTicks(2);
 		context.getInput().pressKey(InputConstants.KEY_J);
@@ -314,6 +336,21 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 	}
 
+	/** Drags the score or the timer somewhere else. */
+	private static void pull(ClientGameTestContext context, boolean score, int x, int y) {
+		double[] at = context.computeOnClient(c -> Seen.middle(score));
+		int wide = context.computeOnClient(c -> c.getWindow().getWidth()), high = context.computeOnClient(c -> c.getWindow().getHeight());
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTick();
+		for (int i = 1; i <= 4; i++) {
+			context.getInput().setCursorPos(Math.clamp(at[0] + x * i / 4.0, 1, wide - 2), Math.clamp(at[1] + y * i / 4.0, 1, high - 2));
+			context.waitTick();
+		}
+		context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+	}
+
 	private static void type(ClientGameTestContext context, String label, String number) {
 		double[] at = place(context, label, 0.5);
 		context.getInput().setCursorPos(at[0], at[1]);
@@ -343,7 +380,7 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void tab(ClientGameTestContext context, String label, String name) {
-		click(context, label);
+		page(context, label);
 		context.getInput().setCursorPos(5, 200);
 		context.waitTicks(3);
 		context.takeScreenshot("tab-" + name);
@@ -363,6 +400,19 @@ public class PanelTest implements FabricClientGameTest {
 	}
 
 	private static void tabs(ClientGameTestContext context) {
+		// Ten settings on a page, and the rest behind one button.
+		for (Options.Page page : Options.PAGES) {
+			open(context, page.title(), false);
+			int few = context.computeOnClient(c -> Neat.settings(c.gui.screen()));
+			// Everyone who's there has a line of their own on the Players page.
+			int people = page.title().equals("Players") ? context.computeOnClient(c -> dev.matchpoint.client.Knows.people()) : 0;
+			check(few <= Options.FIRST + 1 + people, page.title() + " starts with ten settings at most: " + few);
+			if (!shows(context, "More")) continue;
+			click(context, "More");
+			context.waitTicks(3);
+			int all = context.computeOnClient(c -> Neat.settings(c.gui.screen()));
+			check(all > few && !shows(context, "More"), "More shows the rest of " + page.title() + ": " + few + " became " + all);
+		}
 		pages(context, "normal");
 		// Everything on at once, to see that it all fits and nothing overlaps.
 		Settings all = Peek.allDifferent();
@@ -393,20 +443,22 @@ public class PanelTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(200, 150);
 		context.waitTicks(10);
 		context.takeScreenshot("maps");
-		String moon = dev.matchpoint.ArenaMap.MOON.label + ". " + dev.matchpoint.ArenaMap.MOON.description;
-		String most = dev.matchpoint.ArenaMap.BUILT.size() - 1 + " of " + dev.matchpoint.ArenaMap.BUILT.size() + " can come up. Allow all";
-		click(context, moon, InputConstants.MOUSE_BUTTON_RIGHT);
+		String volcano = dev.matchpoint.ArenaMap.VOLCANO.label;
+		String most = "1 left out. Add all";
+		click(context, volcano, InputConstants.MOUSE_BUTTON_RIGHT);
 		context.waitTicks(3);
-		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.MOON)) && Saving.settings().mapsIn().size() == dev.matchpoint.ArenaMap.BUILT.size() - 1 && shows(context, most), "A right-click keeps a map out of votes and surprises");
+		check(Saving.settings().mapsOut.equals(Set.of(dev.matchpoint.ArenaMap.VOLCANO)) && Saving.settings().mapsIn().size() == dev.matchpoint.ArenaMap.BUILT.size() - 1 && shows(context, most), "A right-click keeps a map out of votes and surprises");
 		context.waitTicks(10);
 		context.takeScreenshot("maps-out");
 		click(context, most);
 		context.waitTicks(3);
 		check(Saving.settings().mapsOut.isEmpty() && open(context, "MapScreen"), "And they can all come back at once");
-		click(context, moon);
+		click(context, volcano);
 		context.waitTicks(3);
-		check(Saving.settings().map == dev.matchpoint.ArenaMap.MOON && shows(context, "Map: The Moon..."), "A click picks the map");
-		for (dev.matchpoint.ArenaMap map : dev.matchpoint.ArenaMap.BUILT) check(PanelTest.class.getResource("/assets/matchpoint/textures/maps/" + map.name().toLowerCase(java.util.Locale.ROOT) + ".png") != null, map + " has a picture");
+		check(Saving.settings().map == dev.matchpoint.ArenaMap.VOLCANO && shows(context, "Map: " + volcano + "..."), "A click picks the map");
+		context.waitFor(c -> Seen.pictures() == Pictures.names().size(), 2400);
+		check(ArenaMap.BUILT.stream().allMatch(m -> Pictures.names().contains(m.name().toLowerCase(Locale.ROOT))) && BedPlan.BUILT.stream().allMatch(t -> Pictures.names().contains("bed_" + t.name().toLowerCase(Locale.ROOT))), "Every map has a picture, and they're all painted by now");
+		check(context.computeOnClient(c -> Seen.picture("volcano") && Seen.picture("bed_cove")), "And the game shows them like any other picture");
 	}
 
 	private static void lists(ClientGameTestContext context) {
@@ -455,7 +507,7 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, "Friends' menu: OFF");
 		context.waitTicks(3);
 		context.takeScreenshot("owner-on");
-		check(shows(context, "Settings: Shared with everyone") && shows(context, "New friends can: Start games and change settings") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
+		check(shows(context, "Settings: Shared") && shows(context, "New friends can: Start games and change settings") && shows(context, "Everyone at once..."), "The Owner page shows who may do what, and everyone in the world");
 		use(context, new Settings());
 	}
 
@@ -490,7 +542,7 @@ public class PanelTest implements FabricClientGameTest {
 		inside(context, "Items", 9, 9);
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-filled");
-		click(context, "Use loadouts in the next round");
+		click(context, "Use it in the next round");
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-in-use");
 		check(readLoadouts().contains("diamond_helmet") && readLoadouts().contains("healing"), "Loadouts are saved to disk right away");
@@ -521,7 +573,7 @@ public class PanelTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		click(context, "Delete");
 		context.waitTicks(3);
-		click(context, "Surprise me");
+		click(context, "Random items");
 		context.waitTicks(3);
 		context.takeScreenshot("loadout-surprise");
 		check(Saving.kits().size() == 1 && Saving.kits().getFirst() > 5, "One made up on the spot has everything it takes: " + Saving.kits());

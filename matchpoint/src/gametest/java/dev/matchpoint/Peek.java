@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -36,7 +37,7 @@ public final class Peek {
 	/** Blocks on the Bed Wars islands that don't exist, for every look and number of teams. */
 	public static java.util.Set<String> bedMapProblems() {
 		java.util.Set<String> wrong = new java.util.TreeSet<>();
-		for (BedPlan.Theme theme : BedPlan.Theme.values()) if (theme != BedPlan.Theme.RANDOM) for (int teams : new int[] {2, 3, 5, 10}) {
+		for (BedPlan.Theme theme : BedPlan.BUILT) for (int teams : new int[] {2, 3, 5, 10}) {
 			BedPlan plan = new BedPlan(teams, theme, 1, teams == 3);
 			Sketch sketch = new Sketch(plan.radius(), teams, plan.ring, 77L * teams + theme.ordinal());
 			BedMaps.draw(sketch, plan);
@@ -117,15 +118,47 @@ public final class Peek {
 	}
 
 	public static net.minecraft.core.BlockPos bedAt(int team) {
-		return beds().block(beds().teams.get(team), BedPlan.FOOT);
+		return beds().block(beds().teams.get(team), BedPlan.Spot.FOOT);
 	}
 
 	public static net.minecraft.core.BlockPos forgeAt(int team) {
-		return beds().block(beds().teams.get(team), BedPlan.FORGE);
+		return beds().block(beds().teams.get(team), BedPlan.Spot.FORGE);
 	}
 
 	public static net.minecraft.core.BlockPos shopAt(int team) {
-		return beds().block(beds().teams.get(team), BedPlan.SHOP);
+		return beds().block(beds().teams.get(team), BedPlan.Spot.SHOP);
+	}
+
+	/** Where everything of a team is, counted from the middle of the map. */
+	public static String bedSpots(int team) {
+		return java.util.stream.Stream.of(BedPlan.Spot.FORGE, BedPlan.Spot.SPAWN, BedPlan.Spot.SHOP, BedPlan.Spot.UPGRADES, BedPlan.Spot.CHEST).map(s -> {
+			int[] at = beds().plan.at(team, s);
+			return s + " " + at[0] + " " + at[1] + " " + at[2];
+		}).collect(java.util.stream.Collectors.joining(", "));
+	}
+
+	/** How far away from their own bed the bot that's furthest is. */
+	public static double farFromHome() {
+		BedWars war = beds();
+		return war.game.fighters().stream().filter(c -> war.game.player(c) != null && Bots.is(war.game.player(c))).mapToDouble(c -> war.game.player(c).position().distanceTo(war.spot(war.team(c), BedPlan.Spot.HEAD))).max().orElse(0);
+	}
+
+	public static int bedsOn(String map) {
+		return BedOwn.beds(Matchpoint.game().ownMaps.find(map));
+	}
+
+	public static String chosenBedMap(ServerPlayer p) {
+		return Matchpoint.game().menus.settingsOf(p).bedMap;
+	}
+
+	public static void chooseBeds(ServerPlayer p) {
+		Matchpoint.game().menus.change(p, s -> s.goal = Settings.Goal.BEDWARS);
+	}
+
+	public static String mapMarks(ServerPlayer p) {
+		String problem = Matchpoint.game().menus.map(p, "tools", "", "", 0);
+		if (problem == null) Wand.marks().forEach(item -> Game.hand(p, item));
+		return problem;
 	}
 
 	public static int generators(String coin) {
@@ -135,6 +168,25 @@ public final class Peek {
 	/** Buys something the way a click does. @return why not, or null when it worked */
 	public static String bedBuy(String name, String key) {
 		return BedShop.buy(beds(), player(name), key);
+	}
+
+	/** Puts a block somewhere in Bed Wars, the way a player would. */
+	public static boolean bedLay(net.minecraft.core.BlockPos pos) {
+		return beds().lay(pos, net.minecraft.world.level.block.Blocks.OAK_PLANKS, false);
+	}
+
+	public static void bedSwap() {
+		beds().rules.swap();
+	}
+
+	/** Which team an island's forge works for. */
+	public static int bedForge(net.minecraft.core.BlockPos at) {
+		return beds().gens.stream().filter(g -> g.team != null && g.at.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(at)) < 4).findFirst().orElseThrow().team.index;
+	}
+
+	/** Whether the upgrades have this for sale. */
+	public static boolean bedSells(String name, String key) {
+		return BedShop.sells(beds(), Matchpoint.game().server.getPlayerList().getPlayerByName(name), key);
 	}
 
 	public static String bedUpgrade(String name, String key) {
@@ -166,12 +218,61 @@ public final class Peek {
 		var level = Matchpoint.game().arenaLevel();
 		for (long at : beds().ours) {
 			var pos = net.minecraft.core.BlockPos.of(at);
-			if (level.getBlockState(pos).isAir() && beds().teams.stream().noneMatch(t -> pos.equals(beds().block(t, BedPlan.FOOT)) || pos.equals(beds().block(t, BedPlan.HEAD)))) gone.add(pos.toShortString());
+			if (level.getBlockState(pos).isAir() && beds().teams.stream().noneMatch(t -> pos.equals(beds().block(t, BedPlan.Spot.FOOT)) || pos.equals(beds().block(t, BedPlan.Spot.HEAD)))) gone.add(pos.toShortString());
 		}
 		return gone;
 	}
 
 	/** Jumps to just before something happens, counted in seconds from the start. */
+	/** The biggest one there is. */
+	public static void bedMega(net.minecraft.world.phys.Vec3 at) {
+		beds().blast(at, null, 7, 1, 0, 0, BedWars.Blast.MEGA);
+	}
+
+	/** Everything on the last page of the shop. */
+	public static List<String> bedExtras() {
+		return java.util.Arrays.stream(BedExtras.Extra.values()).map(BedExtras.Extra::key).toList();
+	}
+
+	public static net.minecraft.world.item.ItemStack bedExtra(String key) {
+		return java.util.Arrays.stream(BedExtras.Extra.values()).filter(e -> e.key().equals(key)).findFirst().orElseThrow().make().copyWithCount(1);
+	}
+
+	/** The next hit counts, however soon after the last one. */
+	public static void bedOpen(ServerPlayer p) {
+		Play.exposed(p);
+	}
+
+	/** They can throw the next thing right away. */
+	public static void bedReady(ServerPlayer p) {
+		beds().kit(p).lastThrow = -100;
+	}
+
+	public static net.minecraft.core.BlockPos enderAt(int team) {
+		return beds().block(beds().teams.get(team), BedPlan.Spot.ENDER);
+	}
+
+	public static String bedStats(String name) {
+		Stats.Bed b = Matchpoint.game().stats.named(name).bed;
+		return b.rounds + " played, " + b.broken + " broken, " + b.lost + " lost, " + b.finals + " final, " + b.finalDeaths + " final deaths";
+	}
+
+	/** How many ticks it takes until the next round. */
+	public static int untilNext() {
+		return Matchpoint.game().nextRoundIn;
+	}
+
+	/** What stands in the list of players for someone, or null for just their name. */
+	public static String tab(ServerPlayer p) {
+		net.minecraft.network.chat.Component name = Matchpoint.game().tabNames.of(p);
+		return name == null ? null : name.getString();
+	}
+
+	/** What goes where in someone's hotbar. */
+	public static void slots(ServerPlayer p, String... kinds) {
+		Matchpoint.game().prefs.bar(p.getUUID(), List.of(kinds));
+	}
+
 	public static void bedClock(int seconds) {
 		Matchpoint.game().clock = seconds * 20;
 	}
@@ -215,7 +316,7 @@ public final class Peek {
 
 	/** The surprise map that comes next. */
 	public static ArenaMap ahead() {
-		return Matchpoint.game().ahead;
+		return Matchpoint.game().ahead == null ? null : Matchpoint.game().ahead.map();
 	}
 
 	public static ArenaMap map() {
@@ -248,16 +349,17 @@ public final class Peek {
 		return play(Shoves.Smash.class).percent(of(name).id);
 	}
 
-	public static List<net.minecraft.core.BlockPos> zones() {
-		return play(Zones.class).places();
-	}
-
 	public static int lava() {
 		return play(Rising.class).height();
 	}
 
 	public static String theme() {
 		return play(Build.class).theme();
+	}
+
+	/** Someone suggests something, votes or skips. Gives back what's wrong with it, or null. */
+	public static String idea(ServerPlayer p, String what, String text) {
+		return Matchpoint.game().menus.idea(p, what, text);
 	}
 
 	/** Whether everyone is looking at what this player built. */
@@ -268,10 +370,6 @@ public final class Peek {
 	/** What the bar at the top says about the goal. */
 	public static String phaseText() {
 		return Matchpoint.game().play.barText();
-	}
-
-	public static boolean frozen(String name) {
-		return play(Freeze.class).isFrozen(of(name).id);
 	}
 
 	public static String disguise(String name) {
@@ -291,47 +389,110 @@ public final class Peek {
 		return ArenaMap.BUILT;
 	}
 
-	public static List<String> offered() {
-		return Matchpoint.game().night == null ? List.of() : Matchpoint.game().night.offered().stream().map(Night.Idea::name).toList();
-	}
-
-	public static net.minecraft.core.BlockPos pad(int i) {
-		return Matchpoint.game().night.pad(i);
-	}
-
-	/** Whether everyone is looking at the play of the game now. */
-	public static boolean highlighting() {
-		return Matchpoint.game().replays.highlighting();
-	}
-
-	public static String saveLast(ServerPlayer p) {
-		return Matchpoint.game().replays.saveShown(p);
-	}
-
 	/** A free spot in the middle of the map. */
 	public static net.minecraft.core.BlockPos middle() {
 		return Matchpoint.game().middle(Matchpoint.game().arenaLevel());
 	}
 
+	public static net.minecraft.world.level.block.Block block(String name) {
+		return Play.block(name);
+	}
+
+	/** The middle of the lobby. */
 	public static net.minecraft.core.BlockPos island() {
-		return Matchpoint.game().night.island;
+		return Matchpoint.game().lobby.middle;
 	}
 
-	public static net.minecraft.core.BlockPos bell() {
-		return island().offset(Night.BELL[0], Night.BELL[1], Night.BELL[2]);
+	public static boolean lobby() {
+		return Matchpoint.game().lobby != null;
 	}
 
-	public static int stars(String name) {
-		return Matchpoint.game().night.stars(Matchpoint.game().server.getPlayerList().getPlayer(name).getUUID());
+	/** Whether the lobby may open by itself, which it doesn't in the other tests. */
+	public static void lobbyWaits(boolean waits) {
+		Game.lobbyWaits = waits;
 	}
 
-	/** Every game a night can have. */
-	public static List<String> ideas() {
-		return Night.IDEAS.stream().map(Night.Idea::name).toList();
+	/** Where someone stands on this step of the parkour. */
+	public static net.minecraft.world.phys.Vec3 step(int i) {
+		Course.Step s = Course.TREE.steps.get(i);
+		return Matchpoint.game().lobby.at(s.midX(), s.y(), s.midZ());
 	}
 
-	public static void playIdea(String name) {
-		Matchpoint.game().night.play(Night.IDEAS.stream().filter(i -> i.name().equals(name)).findFirst().orElseThrow());
+	/** The checkpoints, the start and the end among them. */
+	public static List<Integer> rests() {
+		return java.util.stream.IntStream.range(0, Course.TREE.steps.size()).filter(i -> Course.TREE.steps.get(i).rest()).boxed().toList();
+	}
+
+	/** The same for the hard one, over the void. */
+	public static net.minecraft.world.phys.Vec3 sky(int i) {
+		Course.Step s = Course.SKY.steps.get(i);
+		return Matchpoint.game().lobby.at(s.midX(), s.y(), s.midZ());
+	}
+
+	public static List<Integer> skyRests() {
+		return java.util.stream.IntStream.range(0, Course.SKY.steps.size()).filter(i -> Course.SKY.steps.get(i).rest()).boxed().toList();
+	}
+
+	/** Where the slime ball in the lobby is, or null when it's about to come back. */
+	public static net.minecraft.world.phys.Vec3 lobbyBall() {
+		Slimeball ball = Matchpoint.game().lobby.soccer.ball;
+		return ball == null ? null : ball.at;
+	}
+
+	public static net.minecraft.world.phys.Vec3 pitch() {
+		return Matchpoint.game().lobby.at(LobbyMap.PITCH_X, 0, LobbyMap.PITCH_Z);
+	}
+
+	public static net.minecraft.world.phys.Vec3 ring() {
+		return Matchpoint.game().lobby.at(LobbyMap.RING_X, -LobbyMap.DOWN, LobbyMap.RING_Z);
+	}
+
+	/** What someone's doing in the lobby, such as "Climb", or nothing. */
+	public static String doing(net.minecraft.server.level.ServerPlayer p) {
+		Lobby.Fun f = Matchpoint.game().lobby.at(p);
+		return f == null ? "" : f.getClass().getSimpleName();
+	}
+
+	/** Everyone who fights in the ring now. */
+	public static List<String> fighters() {
+		return Matchpoint.game().server.getPlayerList().getPlayers().stream().filter(Matchpoint.game().lobby.ring::fights).map(p -> p.getPlainTextName()).toList();
+	}
+
+	public static net.minecraft.world.phys.Vec3 dock(String lane, boolean goal) {
+		int[] at = goal ? Lane.valueOf(lane).goal() : Lane.valueOf(lane).start();
+		return Matchpoint.game().lobby.at(at[0], at[1], at[2]);
+	}
+
+	public static List<net.minecraft.core.BlockPos> targets() {
+		return java.util.Arrays.stream(Lane.TARGETS).map(t -> Matchpoint.game().lobby.block(t[0], t[1], t[2])).toList();
+	}
+
+	public static String practice(net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().lobby.docks.state(p.getUUID());
+	}
+
+	/** The best at something in the lobby, or -1. */
+	public static int best(String what, net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().records.best(what, p.getStringUUID());
+	}
+
+	/** The field of a team on the square. */
+	public static net.minecraft.world.phys.Vec3 field(int team, int teams) {
+		double a = Math.PI + Math.PI * (team + 0.5) / teams;
+		return Matchpoint.game().lobby.at(Math.cos(a) * 7.2, 0, LobbyMap.SQUARE_Z + Math.sin(a) * 7.2);
+	}
+
+	public static int fieldTeams() {
+		return new Fields(Matchpoint.game().lobby).wanted();
+	}
+
+	public static int wish(net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().teamWish(p.getUUID());
+	}
+
+	/** What's drawn on the menu that a game would start with. */
+	public static void choose(java.util.function.Consumer<Settings> how) {
+		Matchpoint.game().menus.change(Matchpoint.game().bots.people().getFirst(), how);
 	}
 
 	public static boolean tidying() {
@@ -358,14 +519,6 @@ public final class Peek {
 		return Matchpoint.game().events.happened();
 	}
 
-	public static List<String> ballot() {
-		return Matchpoint.game().events.ballot().stream().map(Events.Event::label).toList();
-	}
-
-	public static boolean typed(ServerPlayer player, String text) {
-		return Matchpoint.game().events.typed(player, text);
-	}
-
 	/** Everything that can happen in this fight. */
 	public static List<String> events() {
 		return Events.ALL.stream().filter(Matchpoint.game().events::can).map(Events.Event::key).toList();
@@ -390,11 +543,6 @@ public final class Peek {
 	public static java.util.Set<String> sneaky(String name) {
 		var p = Matchpoint.game().server.getPlayerList().getPlayerByName(name);
 		return p == null ? java.util.Set.of() : Matchpoint.game().owner().sneaky.of(p.getUUID());
-	}
-
-	/** Who fights for a second chance right now. */
-	public static List<String> pit() {
-		return Matchpoint.game().pit.names();
 	}
 
 	/** How many floating heads everyone together can see now. */
@@ -426,7 +574,7 @@ public final class Peek {
 	/** Whether the replay is on everyone's screen, with everyone on it. */
 	public static boolean replayStarted() {
 		Playback now = Matchpoint.game().replays.now();
-		return now != null && now.started && (now instanceof Highlight || now.cast.count() > 0);
+		return now != null && now.started && now.cast.count() > 0;
 	}
 
 	public static boolean replayPaused() {
@@ -471,9 +619,19 @@ public final class Peek {
 		return Matchpoint.game().replays.look(p, how);
 	}
 
-	public static String camera(String name) {
-		return Matchpoint.game().replays.now().viewOf(Matchpoint.game().server.getPlayerList().getPlayer(name)).kind().name();
+	/** Whose eyes they look through in the replay, or nothing. */
+	public static String eyes(String name) {
+		Playback now = Matchpoint.game().replays.now();
+		UUID whom = now.eyesOf(Matchpoint.game().server.getPlayerList().getPlayer(name));
+		return whom == null ? "" : now.rec.nameOf(whom);
 	}
+
+	/** Goes to when the fight of this round began. */
+	public static void replayFight(ServerPlayer owner) {
+		Recording.Round r = Matchpoint.game().replays.now().round();
+		replay(owner, "to:" + (r.fightOrStart() - r.start));
+	}
+
 
 	public static void openReplay(ServerPlayer p) {
 		Matchpoint.game().replays.open(p, null);
@@ -486,15 +644,6 @@ public final class Peek {
 	/** A click on the replay controls, as the owner. */
 	public static void replay(net.minecraft.server.level.ServerPlayer owner, String what) {
 		Matchpoint.game().replays.click(owner, ("replay:" + what).split(":"));
-	}
-
-	public static String target(String name) {
-		Contestant target = Matchpoint.game().contestants.get(of(name).target);
-		return target == null ? "" : target.name;
-	}
-
-	public static boolean king(String name) {
-		return of(name).king;
 	}
 
 	public static int lives(String name) {
@@ -527,7 +676,7 @@ public final class Peek {
 	}
 
 	public static List<String> mapBallot() {
-		return Matchpoint.game().ballot().stream().map(m -> m.label).toList();
+		return Matchpoint.game().ballot().stream().map(Place::label).toList();
 	}
 
 	/** Who voted for the first, second or later map of a vote. */
@@ -571,21 +720,13 @@ public final class Peek {
 		for (Presets.Preset p : List.copyOf(Matchpoint.game().presets.all())) Matchpoint.game().presets.remove(p);
 	}
 
-	/** Who said they'd like to play this. */
-	public static String wanted(Settings.Goal goal) {
-		return Matchpoint.game().whoWants(goal);
-	}
-
-	public static int graves() {
-		return Matchpoint.game().graves.count();
+	/** Whether typing /mp opens the page for people without the mod, also here. */
+	public static void plain(boolean on) {
+		Game.plain = on;
 	}
 
 	public static int numbers() {
 		return Matchpoint.game().numbers.count();
-	}
-
-	public static String cheer(ServerPlayer from, String to, boolean tomato) {
-		return Matchpoint.game().cheer(from, to, tomato);
 	}
 
 	/** Whether someone still has to be shown around. */
@@ -593,29 +734,14 @@ public final class Peek {
 		return Matchpoint.game().tours.needs(p);
 	}
 
-	/** Makes it a day with a challenge that starts like this. */
-	public static void dayWith(String start) {
-		for (long day = 1; ; day++) {
-			Daily.pretend = day;
-			if (Daily.shown().stream().anyMatch(c -> c.text.startsWith(start))) return;
-		}
-	}
-
 	/** Still in the round. */
 	public static boolean playing(String name) {
 		return of(name).lives > 0;
 	}
 
-	/** What everyone can vote for. */
 	/** How many snowballs someone hit with in this break. */
 	public static int snow(ServerPlayer p) {
 		return Matchpoint.game().snow.hits(p.getUUID());
-	}
-
-	/** Everyone's chance to win together, in percent. */
-	public static int chances() {
-		Game game = Matchpoint.game();
-		return game.contestants.values().stream().mapToInt(game::chance).sum();
 	}
 
 	/** The marks of their team that someone sees. */
@@ -629,26 +755,8 @@ public final class Peek {
 		return next == null ? "" : next.what();
 	}
 
-	public static List<String> poll() {
-		return Matchpoint.game().poll.labels();
-	}
-
-	public static void vote(ServerPlayer p, int number) {
-		Matchpoint.game().poll.vote(p, number);
-	}
-
 	public static String teamName(int team) {
 		return Matchpoint.game().teamNames.of(team);
-	}
-
-	/** How far someone is with each of today's challenges. */
-	public static List<String> daily(String name) {
-		Stats.Line line = Matchpoint.game().stats.named(name);
-		int[] now = Daily.progress(line);
-		List<Daily.Shown> all = Daily.shown();
-		List<String> said = new ArrayList<>();
-		for (int i = 0; i < all.size(); i++) said.add(all.get(i).text + ": " + now[i] + "/" + all.get(i).amount);
-		return said;
 	}
 
 	public static List<net.minecraft.core.BlockPos> treasure() {
@@ -955,10 +1063,6 @@ public final class Peek {
 		return of(name).streak = is;
 	}
 
-	public static void giveBall(ServerPlayer p) {
-		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Dodge.ball());
-	}
-
 	public static net.minecraft.world.phys.Vec3 ball() {
 		return play(Soccer.class).ball();
 	}
@@ -969,44 +1073,6 @@ public final class Peek {
 
 	public static void swing(ServerPlayer p) {
 		Matchpoint.game().play.swings(of(p.getPlainTextName()), p);
-	}
-
-	/** Every corner of the last laser. */
-	public static List<net.minecraft.world.phys.Vec3> laser() {
-		return play(Lasers.class).path;
-	}
-
-	/** What a mirror is made of. */
-	public static net.minecraft.world.level.block.state.BlockState mirror() {
-		return Play.block(Lasers.MIRROR).defaultBlockState();
-	}
-
-	public static void simon(String words, boolean bySimon) {
-		play(Simon.class).order(words, bySimon);
-	}
-
-	public static int simonHearts(String name) {
-		return play(Simon.class).hearts(of(name).id);
-	}
-
-	public static double turns(String name) {
-		return play(Boats.class).turns(of(name).id);
-	}
-
-	public static net.minecraft.world.entity.Entity boat(String name) {
-		return play(Boats.class).boat(of(name).id);
-	}
-
-	public static String boatHas(String name) {
-		return play(Boats.class).has(of(name).id);
-	}
-
-	public static void boatBack(String name) {
-		play(Boats.class).back(of(name).id);
-	}
-
-	public static void boatItem(String name, String power) {
-		play(Boats.class).give(of(name).id, power);
 	}
 
 	/** The middle of a pane, and whether it holds. */
@@ -1028,8 +1094,6 @@ public final class Peek {
 		return play(Bridges.class).middle().add(side(ofWhom) * Bridges.HOLE, -2, 0);
 	}
 
-	// The wardrobe
-
 	public static List<String> looks(String page) {
 		return Prefs.Pref.valueOf(page).choices;
 	}
@@ -1038,40 +1102,9 @@ public final class Peek {
 		Matchpoint.game().prefs.set(p.getUUID(), Prefs.Pref.valueOf(page), choice);
 	}
 
-	public static boolean mayLook(ServerPlayer p, String page, String choice) {
-		return Matchpoint.game().wardrobe.may(p.getUUID(), Prefs.Pref.valueOf(page), choice);
-	}
-
-	/** Shows a look, whether they have it or not. */
-	public static void show(ServerPlayer p, String page, String choice) {
-		Matchpoint.game().wardrobe.preview(p, Prefs.Pref.valueOf(page), choice);
-	}
-
 	/** Every card, however they got it. */
 	public static int allHeld(String name) {
 		return Matchpoint.game().perks.total(of(name).id);
-	}
-
-	/** Who has the bomb, or nothing. */
-	public static String potato() {
-		return Matchpoint.game().twists.potato();
-	}
-
-	public static void wardrobe(ServerPlayer p) {
-		Matchpoint.game().wardrobe.open(p, Prefs.Pref.KILL);
-	}
-
-	public static List<String> wardrobePictures() {
-		List<String> wrong = new ArrayList<>();
-		for (Prefs.Pref pref : Wardrobe.ALL) for (String choice : pref.choices) {
-			String icon = Wardrobe.icon(choice);
-			if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(icon)).isEmpty()) wrong.add(choice + ": " + icon);
-		}
-		return wrong;
-	}
-
-	public static boolean slowed() {
-		return Matchpoint.game().feel.slowed();
 	}
 
 	/** Two cards that go together. */
@@ -1102,8 +1135,8 @@ public final class Peek {
 		Set<String> missing = new HashSet<>(fields().stream().map(Field::getName).toList());
 		Options.all().forEach(o -> missing.remove(o.key));
 		missing.removeAll(Set.of("version", "loadoutPicks", "loadouts", "listMode", "items", "twistPower", "damageHandicaps", "teamPicks", "spectators", "allMayChange", "allMayStart", "mayChange", "mayStart", "preset",
-			// These three have a page of their own.
-			"roundParts", "matchParts", "summaryColumns", "mapsOut"));
+			// These have a page of their own.
+			"roundParts", "matchParts", "summaryColumns", "mapsOut", "ownMap", "ownOut", "bedMap", "skyMap"));
 		return missing;
 	}
 
@@ -1181,8 +1214,8 @@ public final class Peek {
 				} else if (name.endsWith("Parts") || name.equals("summaryColumns")) {
 					((List<?>) value).removeFirst();
 					java.util.Collections.reverse((List<?>) value);
-				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.FIRE));
-				else if (name.equals("mapsOut")) s.mapsOut.add(ArenaMap.MOON);
+				} else if (name.equals("twists")) s.twists.addAll(List.of(Twist.GIANT, Twist.VAMPIRE));
+				else if (name.equals("mapsOut")) s.mapsOut.add(ArenaMap.VOLCANO);
 				else if (value instanceof Set set) set.add("minecraft:mace");
 				else if (name.equals("loadouts")) {
 					Loadout loadout = new Loadout();
@@ -1197,6 +1230,8 @@ public final class Peek {
 		} catch (IllegalAccessException e) {
 			throw new AssertionError(e);
 		}
+		s.map = ArenaMap.OWN;
+		s.bedTheme = BedPlan.Theme.OWN;
 		return s.clamp();
 	}
 
@@ -1230,31 +1265,6 @@ public final class Peek {
 		return Matchpoint.game().bots.after(Matchpoint.game().server.getPlayerList().getPlayerByName(name).getUUID(), null);
 	}
 
-	public static List<String> lately() {
-		return Matchpoint.game().presets.lately().stream().map(p -> p.name).toList();
-	}
-
-	public static List<String> news() {
-		return News.names();
-	}
-
-	public static boolean spinStopped() {
-		return Matchpoint.game().wheel.stopped();
-	}
-
-	public static String spinned() {
-		return Matchpoint.game().wheel.won().label();
-	}
-
-	/** Clips for this player, and what's wrong with it. */
-	public static String clip(ServerPlayer p) {
-		return Matchpoint.game().clip(p);
-	}
-
-	public static List<String> reel() {
-		return Matchpoint.game().replays.reel();
-	}
-
 	public static int luckyBlocks(ServerPlayer p) {
 		return Lucky.count(p);
 	}
@@ -1282,16 +1292,10 @@ public final class Peek {
 		return Matchpoint.game().goals.lost();
 	}
 
-	/** The tune someone hears right now, or nothing. */
-	public static String tune(ServerPlayer p) {
-		for (Tunes.Tune t : Tunes.Tune.values()) if (Matchpoint.game().tunes.hears(p, t)) return t.name();
-		return "";
-	}
-
 	/** What the bots on someone's team do: how far each of them is from their own bed. */
 	public static List<Double> botsFromBed(ServerPlayer p) {
 		BedWars war = beds();
-		return war.game.fighters().stream().filter(c -> c.team == war.team(p).index).map(war.game::player).filter(b -> b != null && Bots.is(b)).mapToDouble(b -> b.position().distanceTo(war.spot(war.team(p), BedPlan.HEAD))).boxed().toList();
+		return war.game.fighters().stream().filter(c -> c.team == war.team(p).index).map(war.game::player).filter(b -> b != null && Bots.is(b)).mapToDouble(b -> b.position().distanceTo(war.spot(war.team(p), BedPlan.Spot.HEAD))).boxed().toList();
 	}
 
 	/** Which team their compass looks for, or -1. */
@@ -1317,5 +1321,132 @@ public final class Peek {
 
 	public static String marks(String name) {
 		return Matchpoint.game().play.mark(of(name));
+	}
+
+	/** What there is of a map somebody built: its size, how many starts it has, how many blocks and how big its picture is. Empty when there's no such map. */
+	public static int[] own(String name) {
+		OwnMaps.Own map = Matchpoint.game().ownMaps.find(name);
+		return map == null ? new int[0] : new int[] {map.size, map.starts.length, map.keys.length, map.picture.length};
+	}
+
+	public static List<String> owns() {
+		return Matchpoint.game().ownMaps.all().stream().map(m -> m.name).toList();
+	}
+
+	/** The same as after the game was closed: read from the disk again. */
+	public static int[] fromDisk(String name) {
+		Matchpoint.game().ownMaps.settle();
+		OwnMaps again = new OwnMaps(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		OwnMaps.Own map = again.find(name);
+		return map == null ? new int[0] : new int[] {map.size, map.starts.length, map.keys.length, map.picture.length};
+	}
+
+	public static List<net.minecraft.world.phys.Vec3> starts() {
+		return Matchpoint.game().starts;
+	}
+
+	public static String place() {
+		return Matchpoint.game().settings.place().label();
+	}
+
+	public static BlockPos hill() {
+		return Matchpoint.game().hill();
+	}
+
+	public static List<String> offeredMaps() {
+		return Matchpoint.game().ballot().stream().map(Place::label).toList();
+	}
+
+	public static void voteMap(ServerPlayer p, int number) {
+		Matchpoint.game().vote(p, number);
+	}
+
+	/** Saves what's around someone. Null when it worked. */
+	public static String saveMap(ServerPlayer p, String name, int size) {
+		return Matchpoint.game().menus.map(p, "save", name, "", size);
+	}
+
+	public static void deleteMap(ServerPlayer p, String name) {
+		Matchpoint.game().menus.map(p, "delete", name, "", 0);
+	}
+
+	// Changing a map, and the building tools
+
+	public static String changeMap(ServerPlayer p, String name) {
+		return Matchpoint.game().menus.map(p, "change", name, "", 0);
+	}
+
+	public static void closeWorkshop(ServerPlayer p, boolean keep) {
+		Matchpoint.game().workshop.close(p, keep);
+	}
+
+	/** As if the game had stopped in the middle of it. */
+	public static void crashWorkshop() {
+		Game game = Matchpoint.game();
+		net.minecraft.nbt.CompoundTag tag = game.workshop.write();
+		game.workshop.thrown = true;
+		Workshop.rescue(game, tag);
+	}
+
+	public static net.minecraft.world.item.ItemStack wand() {
+		return Wand.item();
+	}
+
+	public static List<net.minecraft.world.item.ItemStack> marks() {
+		return Wand.marks();
+	}
+
+	public static void wandFill(ServerPlayer p, net.minecraft.world.level.block.state.BlockState with) {
+		Matchpoint.game().wand.fill(p, with);
+	}
+
+	public static boolean wandCopy(ServerPlayer p) {
+		return Matchpoint.game().wand.copy(p);
+	}
+
+	public static void wandTurn(ServerPlayer p, boolean mirror) {
+		Matchpoint.game().wand.turn(p, mirror);
+	}
+
+	public static void wandUndo(ServerPlayer p) {
+		Matchpoint.game().wand.undo(p);
+	}
+
+	public static net.minecraft.world.phys.Vec3 well() {
+		return Matchpoint.game().lobby.at(Well.X, 0, Well.Z);
+	}
+
+	/** The middle of the hole in every floor of the shaft, on top of that floor. */
+	public static List<net.minecraft.world.phys.Vec3> wellHoles() {
+		Game game = Matchpoint.game();
+		List<net.minecraft.world.phys.Vec3> holes = new ArrayList<>();
+		for (int floor : Well.FLOORS) {
+			double x = 0, z = 0;
+			int n = 0;
+			for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+				if (Math.hypot(dx, dz) > Well.WIDE || !game.arenaLevel().getBlockState(game.lobby.middle.offset(Well.X + dx, -floor, Well.Z + dz)).isAir()) continue;
+				x += dx;
+				z += dz;
+				n++;
+			}
+			if (n > 0) holes.add(well().add(x / n, 1 - floor, z / n));
+		}
+		return holes;
+	}
+
+	/** Where the ring is on a map, and then the team and place of every flag. */
+	public static String ownMarks(String name) {
+		OwnMaps.Own map = Matchpoint.game().ownMaps.find(name);
+		StringBuilder all = new StringBuilder(java.util.Arrays.toString(map.ring));
+		map.flags.forEach((team, at) -> all.append(' ').append(team).append(java.util.Arrays.toString(at)));
+		return all.toString();
+	}
+
+	public static List<net.minecraft.world.phys.Vec3> teamSpots(int team) {
+		return Matchpoint.game().contestants.values().stream().filter(c -> c.team == team).map(c -> c.spot).toList();
+	}
+
+	public static net.minecraft.world.level.block.Block flagBlock(int team) {
+		return Goals.flag(team);
 	}
 }

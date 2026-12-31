@@ -141,7 +141,7 @@ class LoadoutView extends AbstractWidget {
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 		if (loadout == null) {
-			Draw.round(graphics, getX(), getY(), width, height, 6, Look.DEEP);
+			Draw.round(graphics, getX(), getY(), width, height, Look.ROUND, Look.DEEP);
 			Type.BODY.mid(graphics, "Click the plus, or an item", getX() + width / 2f, getY() + height / 2f, width, Look.QUIET);
 			return;
 		}
@@ -151,10 +151,10 @@ class LoadoutView extends AbstractWidget {
 		for (int i = 0; i < items.size(); i++) {
 			int x = slotX(i), y = slotY(i);
 			ItemStack stack = items.get(i);
-			Draw.round(graphics, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, 4, Look.CARD);
-			if (stack.isEmpty() && i >= Loadout.FIRST_ARMOR) Type.TITLE.icon(graphics, i == Loadout.OFF_HAND ? Glyph.SHIELD : i == 39 ? Glyph.HARD_HAT : i == 38 ? Glyph.SHIRT : Glyph.FOOTPRINTS, x + CELL / 2f, y + CELL / 2f, Look.fade(Look.FAINT, 0.45f));
-			Look.slot(graphics, stack, x, y, CELL, i == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, i == selected ? Look.GOLD : 0);
-			if (!stack.isEmpty()) graphics.itemDecorations(Type.LABEL.font, stack, x + CELL / 2 - 8, y + CELL / 2 - 8);
+			Draw.round(graphics, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, Look.ROUND, Look.CARD);
+			if (stack.isEmpty() && i >= Loadout.FIRST_ARMOR) Look.empty(graphics, i == Loadout.OFF_HAND ? "shield" : List.of("boots", "leggings", "chestplate", "helmet").get(i - 36), x + CELL / 2 - 8, y + CELL / 2 - 8);
+			Look.slot(graphics, stack, x, y, CELL, i == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, i == selected ? Look.accent() : 0);
+			if (!stack.isEmpty()) graphics.itemDecorations(Type.font(), stack, x + CELL / 2 - 8, y + CELL / 2 - 8);
 		}
 		if (hovered < 0) return;
 		List<Component> help = new ArrayList<>();

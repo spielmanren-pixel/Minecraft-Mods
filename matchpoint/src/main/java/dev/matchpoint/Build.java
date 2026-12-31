@@ -1,9 +1,7 @@
 package dev.matchpoint;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +12,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.server.dialog.ActionButton;
+import net.minecraft.server.dialog.Input;
+import net.minecraft.server.dialog.input.TextInput;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,13 +31,8 @@ final class Build extends Play {
 	static final int HALF = 8, SPACING = 26;
 	/** How long everyone looks at one plot, and at how it did. */
 	private static final int LOOK = 240, SHOW = 60;
-	private static final List<String> THEMES = List.of("A castle", "A dragon", "A pirate ship", "A treehouse", "A rocket", "A giant burger", "A haunted house", "A race car", "A snowman's home", "A lighthouse", "An underwater city", "A robot", "A dinosaur",
-		"A theme park", "A volcano island", "Your dream bedroom", "A medieval village", "A spaceship", "A birthday party", "A giant animal", "A wizard's tower", "A bakery", "A football stadium", "A jungle temple", "A train station", "A time machine",
-		"A farm", "A skyscraper", "A dungeon", "A beach day", "A monster", "A waterfall", "A camping trip", "A music instrument", "An ice palace", "A superhero base", "A fruit", "A windmill", "A bridge", "A zoo", "A café", "A giant shoe", "A garden maze",
-		"A desert town", "A submarine", "A hot air balloon", "A police chase", "A toy box", "A famous building", "A mushroom house", "A space station", "A sandwich", "A school", "A knight", "Something tiny made huge", "Something from the sea",
-		"The view from your window", "The best day ever", "A place nobody should go", "The future", "A pet", "A holiday");
-	/** The last themes, so none comes back too soon. */
-	private static final Deque<String> RECENT = new ArrayDeque<>();
+	/** How long an idea can be, and how long everyone has to vote on them. */
+	private static final int LONGEST = 40, VOTE = 300;
 	private static final Item[] STARS = {item("red_dye"), item("orange_dye"), item("yellow_dye"), item("lime_dye"), Items.NETHER_STAR};
 	private static final String[] WORDS = {"Bad", "Okay", "Good", "Great", "Amazing"};
 
@@ -44,8 +40,18 @@ final class Build extends Play {
 	private final Map<Object, Map<UUID, Integer>> stars = new LinkedHashMap<>();
 	/** What everyone is holding up for the plot they're looking at. */
 	private final Map<UUID, Integer> choosing = new HashMap<>();
+	/** What everyone suggested, and what they vote on. Nobody hears whose idea it was. */
+	private final Map<UUID, String> ideas = new LinkedHashMap<>();
+	private List<String> ballot = List.of();
+	private final Map<UUID, Integer> votes = new HashMap<>();
+	private enum Step {IDEAS, VOTE, BUILD}
+	private Step step = Step.IDEAS;
+	/** When the time for ideas or for the vote is over. */
+	private int until;
+	/** What everyone builds, or nothing when everyone builds what they like. */
 	private String theme = "";
-	private int ends;
+	/** How long they have to build, and when that's over. */
+	private int length, ends;
 	/** The plot everyone is looking at, or -1 while they build. */
 	private int visiting = -1;
 	private boolean shown;
@@ -59,7 +65,7 @@ final class Build extends Play {
 	@Override
 	void settle(Settings s) {
 		// The time limit is the time to build. After that it takes as long as there are plots.
-		ends = Math.max(1, s.fightMinutes) * 1200;
+		length = Math.max(1, s.fightMinutes) * 1200;
 		s.fightMinutes = 0;
 		s.pvp = false;
 		s.hunger = false;
@@ -71,12 +77,10 @@ final class Build extends Play {
 		s.mobGriefing = false;
 		s.borderMinutes = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.graceSeconds = 0;
 		s.twistMinutes = 0;
 		s.randomTwists = 0;
 		s.twists.clear();
-		s.tracker = false;
 		s.pointTheWay = false;
 		s.time = Settings.Time.DAY;
 		s.weather = Settings.Weather.CLEAR;
@@ -114,18 +118,91 @@ final class Build extends Play {
 
 	@Override
 	void start() {
-		List<String> choices = new ArrayList<>(THEMES);
-		choices.removeAll(RECENT);
-		theme = choices.get(game.random().nextInt(choices.size()));
-		RECENT.add(theme);
-		while (RECENT.size() > 20) RECENT.removeFirst();
 		for (Contestant c : game.contestants.values()) if (!sides.contains(c.side())) sides.add(c.side());
 		game.eachFighter((c, p) -> {
 			if (game.contestants.values().stream().filter(o -> o.side().equals(c.side())).count() > 1) game.moveTo(p, backAt(c), 0);
 		});
-		game.title(Component.literal(theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal("You have " + Settings.duration(ends / 20)).withStyle(ChatFormatting.GRAY), 80);
-		game.broadcast(Component.literal("Build this: ").withStyle(ChatFormatting.AQUA).append(Component.literal(theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-			.append(Component.literal(". You can fly and use any block.").withStyle(ChatFormatting.GRAY)));
+		until = game.clock + settings().ideaSeconds * 20;
+		if (people().isEmpty()) build("");
+		else for (ServerPlayer p : people()) Menus.show(p, "What should everyone build?", List.of(), List.of(new Input("idea", new TextInput(Menus.WIDTH, Component.literal("Your idea"), true, "", LONGEST, Optional.empty()))),
+			List.of(Menus.action("Suggest it", null, "idea:say")), Menus.action("No idea", null, "idea:skip"), false);
+	}
+
+	/** Everyone playing who can type. */
+	private List<ServerPlayer> people() {
+		List<ServerPlayer> all = new ArrayList<>();
+		game.eachFighter((c, p) -> {
+			if (!Bots.is(p)) all.add(p);
+		});
+		return all;
+	}
+
+	/** What someone typed or voted for. Gives back what's wrong with it, or null. */
+	String heard(ServerPlayer p, String what, String text) {
+		if (!game.contestants.containsKey(p.getUUID())) return "You aren't playing.";
+		if (step == Step.BUILD) return "Everyone is building already.";
+		if (what.equals("vote")) {
+			int i = text.matches("[0-9]{1,3}") ? Integer.parseInt(text) : -1;
+			if (step != Step.VOTE || i >= ballot.size()) return "That vote is over.";
+			votes.put(p.getUUID(), i);
+		} else if (step == Step.VOTE) return "Everyone is voting already.";
+		else ideas.put(p.getUUID(), what.equals("skip") ? "" : clean(text));
+		Menus.close(p);
+		return null;
+	}
+
+	/** In one line, without colors, and with a capital letter like all the others. */
+	private static String clean(String text) {
+		String line = text.replaceAll("\\u00a7.", "").replaceAll("[\\p{Cntrl}\\s]+", " ").strip();
+		if (line.length() > LONGEST) line = line.substring(0, LONGEST).strip();
+		return line.isEmpty() ? "" : line.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + line.substring(1);
+	}
+
+	private void choose() {
+		List<ServerPlayer> people = people();
+		boolean ideas = step == Step.IDEAS;
+		long left = people.stream().filter(p -> !(ideas ? this.ideas : votes).containsKey(p.getUUID())).count();
+		if (every(20)) for (ServerPlayer p : people) {
+			boolean done = (ideas ? this.ideas : votes).containsKey(p.getUUID());
+			game.steady(p, Component.literal(done ? "Waiting for " + left + " more" : ideas ? "Suggest something to build" : "Vote for what everyone builds").withStyle(done ? ChatFormatting.GRAY : ChatFormatting.YELLOW)
+				.append(Component.literal(", " + Math.max(0, (until - game.clock) / 20) + "s").withStyle(ChatFormatting.GRAY)));
+		}
+		if (left > 0 && game.clock < until) return;
+		for (ServerPlayer p : people) Menus.close(p);
+		if (!ideas) {
+			int[] count = new int[ballot.size()];
+			votes.values().forEach(i -> count[i]++);
+			int most = java.util.Arrays.stream(count).max().orElse(0);
+			List<String> best = java.util.stream.IntStream.range(0, count.length).filter(i -> count[i] == most).mapToObj(ballot::get).toList();
+			build(best.get(game.random().nextInt(best.size())));
+			return;
+		}
+		Map<String, String> all = new LinkedHashMap<>();
+		for (String idea : this.ideas.values()) if (!idea.isEmpty()) all.putIfAbsent(idea.toLowerCase(java.util.Locale.ROOT), idea);
+		ballot = new ArrayList<>(all.values());
+		Collections.shuffle(ballot);
+		if (ballot.size() < 2) {
+			build(ballot.isEmpty() ? "" : ballot.getFirst());
+			return;
+		}
+		step = Step.VOTE;
+		until = game.clock + VOTE;
+		List<ActionButton> choices = new ArrayList<>();
+		for (int i = 0; i < ballot.size(); i++) choices.add(Menus.action(ballot.get(i), null, "idea:vote:" + i));
+		for (ServerPlayer p : people) Menus.show(p, "Vote for what everyone builds", List.of(), List.of(), choices, null, false, ballot.size() > 6 ? 2 : 1);
+	}
+
+	private void build(String theme) {
+		this.theme = theme;
+		step = Step.BUILD;
+		ends = game.clock + length;
+		game.note(Component.literal(theme.isEmpty() ? "Build whatever you like" : theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal("You have " + Settings.duration(length / 20)).withStyle(ChatFormatting.GRAY));
+		game.broadcast(theme.isEmpty() ? Component.literal("Build whatever you like.").withStyle(ChatFormatting.AQUA) : Component.literal("Build this: ").withStyle(ChatFormatting.AQUA).append(Component.literal(theme).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+		game.showBoard();
+	}
+
+	private String named() {
+		return theme.isEmpty() ? "Build whatever you like" : theme;
 	}
 
 	@Override
@@ -157,22 +234,27 @@ final class Build extends Play {
 
 	@Override
 	boolean breaks(Contestant c, ServerPlayer p, BlockPos pos, BlockState state) {
-		return visiting < 0 && own(c, pos);
+		return step == Step.BUILD && visiting < 0 && own(c, pos);
 	}
 
 	@Override
 	boolean clicks(Contestant c, ServerPlayer p, BlockPos pos, BlockState state) {
-		return visiting >= 0 || !own(c, pos);
+		return step != Step.BUILD || visiting >= 0 || !own(c, pos);
 	}
 
 	@Override
 	boolean uses(Contestant c, ServerPlayer p, ItemStack held) {
-		return visiting >= 0;
+		return step != Step.BUILD || visiting >= 0;
 	}
 
 	/** More time to build, or less. */
 	@Override
 	boolean addTime(int minutes) {
+		if (step != Step.BUILD) {
+			if (length + minutes * 1200 < 200) return false;
+			length += minutes * 1200;
+			return true;
+		}
 		if (visiting >= 0 || ends + minutes * 1200 - game.clock < 200) return false;
 		ends += minutes * 1200;
 		return true;
@@ -184,7 +266,6 @@ final class Build extends Play {
 			tour();
 			return;
 		}
-		int left = ends - game.clock;
 		if (every(5)) game.eachFighter((c, p) -> {
 			BlockPos middle = plot(sides.indexOf(c.side()));
 			double dx = p.getX() - middle.getX(), dz = p.getZ() - middle.getZ();
@@ -192,7 +273,12 @@ final class Build extends Play {
 			game.moveTo(p, Vec3.atBottomCenterOf(middle).add(0, 1, 0), p.getYRot());
 			game.flash(p, Component.literal("Stay on your own plot. No peeking!").withStyle(ChatFormatting.YELLOW));
 		});
-		if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal(theme).withStyle(ChatFormatting.GOLD).append(Component.literal(", " + Game.clockText(left) + " left").withStyle(left <= 600 ? ChatFormatting.RED : ChatFormatting.GRAY))));
+		if (step != Step.BUILD) {
+			choose();
+			return;
+		}
+		int left = ends - game.clock;
+		if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal(named()).withStyle(ChatFormatting.GOLD).append(Component.literal(", " + Game.clockText(left) + " left").withStyle(left <= 600 ? ChatFormatting.RED : ChatFormatting.GRAY))));
 		if (left == 1200 || left == 600) game.headsUp(left == 1200 ? "1 minute left to build" : "30 seconds left to build");
 		if (left > 0 && left <= 200 && left % 20 == 0) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.6f - left / 400f);
 		if (left <= 0) finishBuilding();
@@ -217,8 +303,7 @@ final class Build extends Play {
 		shown = false;
 		next = game.clock + LOOK;
 		game.eachFighter((c, p) -> look(p));
-		game.title(Component.literal("Plot " + (visiting + 1) + " of " + sides.size()).withStyle(ChatFormatting.AQUA), Component.literal("Hold the stars you want to give").withStyle(ChatFormatting.GRAY), 40);
-		game.sound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f);
+		game.note(Component.literal("Plot " + (visiting + 1) + " of " + sides.size()).withStyle(ChatFormatting.AQUA), Component.literal("Hold the stars you want to give").withStyle(ChatFormatting.GRAY));
 	}
 
 	/** In front of the plot everyone is looking at, flying, with the stars in hand. */
@@ -278,9 +363,7 @@ final class Build extends Play {
 			double average = choosing.values().stream().mapToInt(i -> i).average().orElse(0);
 			game.held.put(builder, (int) Math.round(average * 10));
 			if (best == null || game.held.get(builder) > game.held.getOrDefault(best, 0)) best = builder;
-			game.title(Component.literal(game.sideName(builder)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(text(average) + " from " + choosing.size() + (choosing.size() == 1 ? " vote" : " votes")).withStyle(ChatFormatting.YELLOW), 50);
-			game.sound(average >= 4 ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_CHIME.value(), 1);
-			if (average >= 4) game.fireworks(game.arenaLevel(), middle.add(0, 8, 0), 2);
+			game.note(Component.literal(game.sideName(builder)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Component.literal(text(average) + " from " + choosing.size() + (choosing.size() == 1 ? " vote" : " votes")).withStyle(ChatFormatting.YELLOW));
 			game.showBoard();
 			return;
 		}
@@ -383,6 +466,10 @@ final class Build extends Play {
 			return true;
 		}
 		BlockPos middle = plot(sides.indexOf(b.c.side()));
+		if (step != Step.BUILD) {
+			b.roam(Vec3.atBottomCenterOf(middle), 4);
+			return true;
+		}
 		List<Piece> plan = plans.computeIfAbsent(b.id, id -> design(b.random));
 		if (b.step >= plan.size()) {
 			b.roam(Vec3.atBottomCenterOf(middle).add(0, 0, HALF - 3), 3);
@@ -419,7 +506,8 @@ final class Build extends Play {
 
 	@Override
 	String barText() {
-		return visiting < 0 ? theme + ", " + Game.clockText(Math.max(0, ends - game.clock)) + " left" : visiting < order.size() ? theme + ", plot " + (visiting + 1) + " of " + sides.size() : theme;
+		if (step != Step.BUILD) return step == Step.IDEAS ? "Suggest something to build" : "Vote for what everyone builds";
+		return visiting < 0 ? named() + ", " + Game.clockText(Math.max(0, ends - game.clock)) + " left" : visiting < order.size() ? named() + ", plot " + (visiting + 1) + " of " + sides.size() : named();
 	}
 
 	@Override

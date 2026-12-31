@@ -10,7 +10,6 @@ import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Recap;
 import dev.matchpoint.Settings;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,23 +47,7 @@ public class SummaryTest implements FabricClientGameTest {
 	private static void words() {
 		for (boolean whole : new boolean[] {false, true}) {
 			Recap recap = Recap.example(whole);
-			for (int most = 1; most <= 16; most++) {
-				List<Recap.Award> awards = Recap.awards(recap, most, true, false);
-				if (awards.size() > most) throw new AssertionError("More awards than asked for");
-				Set<String> had = new HashSet<>();
-				boolean second = false;
-				for (Recap.Award a : awards) {
-					if (!had.add(a.id)) second = true;
-					else if (second) throw new AssertionError("Someone got a second award before " + a.who + " got one");
-				}
-			}
-			Set<String> all = new HashSet<>();
-			for (Recap.Award a : Recap.awards(recap, 4, false, true)) {
-				if (a.silly) throw new AssertionError("A silly award came along: " + a.title);
-				all.add(a.id);
-			}
-			check(all.size() == recap.people.size(), "Everyone gets an award when that's on");
-			String text = recap.copied(Recap.awards(recap, 6, true, true));
+			String text = recap.copied();
 			check(text.contains("Alex") && text.contains("Zuri") && text.lines().count() > 6, "It can be copied as text");
 		}
 		Settings old = Settings.fromJson("{\"lives\":3}");
@@ -145,7 +128,6 @@ public class SummaryTest implements FabricClientGameTest {
 		settings.matchTarget = 2;
 		settings.breakSeconds = 30;
 		settings.summarySeconds = 0;
-		settings.awardForAll = true;
 		action(server, "start", settings);
 		fight(context, server);
 		check(!open(context, "SummaryScreen"), "The winner is shown first, without anything over it");
@@ -154,21 +136,23 @@ public class SummaryTest implements FabricClientGameTest {
 		respawn(server);
 		context.waitTicks(15);
 		check(open(context, "SummaryScreen"), "Then the summary opens by itself");
-		check(shows(context, "Podium: Player0, Friend1, Friend2") && shows(context, "Everyone") && shows(context, "Awards") && shows(context, "Your round") && shows(context, "How it went"), "Everything that's turned on is on it");
+		check(!shows(context, "How it went"), "With only who won and the scores: " + labels(context));
+		look(context, "short");
+		click(context, "Details");
+		context.waitTicks(10);
+		check(shows(context, "Podium: Player0, Friend1, Friend2") && shows(context, "Everyone") && shows(context, "Your round") && shows(context, "How it went"), "Everything that's turned on is on it");
 		check(!shows(context, "Every round") && !shows(context, "Teams"), "And nothing that isn't about this round");
 		look(context, "round");
 		server.runOnServer(s -> {
 			Map<Integer, String> page = Peek.pictures(friend(s, "Friend1"));
 			check(page.getOrDefault(4, "").startsWith("Player0") && page.getOrDefault(9, "").startsWith("1.  Player0") && page.getOrDefault(10, "").startsWith("2.  Friend1") && page.getOrDefault(11, "").startsWith("3.  Friend2"), "Without the mod it opens too, with everyone in the right order");
 			check(page.get(10).contains("Kills: 1") && page.get(9).contains("Damage done: "), "With the numbers that are turned on");
-			check(page.getOrDefault(27, "").contains("\n") && page.getOrDefault(28, "").contains("\n") && page.getOrDefault(29, "").contains("\n"), "And an award for everyone");
+			check(!page.containsKey(27) && page.getOrDefault(46, "").startsWith("Details"), "And nothing else");
 			check(page.values().stream().noneMatch(p -> p.startsWith("What's on this page") || p.startsWith("Next round now")), "Friends don't get the owner's buttons");
 			check(page.getOrDefault(53, "").startsWith("I'm ready"), "They can say they're ready right there");
+			Peek.press(friend(s, "Friend1"), 46);
 			Peek.press(friend(s, "Friend1"), 53);
 		});
-		click(context, "Say gg");
-		context.waitTicks(10);
-		check(shows(context, "Good game!"), "Saying gg works from there");
 		click(context, "Copy");
 		context.waitTicks(3);
 		check(context.computeOnClient(c -> c.keyboardHandler.getClipboard()).startsWith("Matchpoint: Player0"), "It can be copied to paste to friends");
@@ -181,12 +165,16 @@ public class SummaryTest implements FabricClientGameTest {
 
 		fight(context, server);
 		context.waitTicks(80);
-		check(open(context, "SummaryScreen") && shows(context, "Every round") && shows(context, "Round by round") && shows(context, "Round 1: Last one standing, Player0"), "After the last round the whole match is summed up");
+		check(open(context, "SummaryScreen") && !shows(context, "Every round"), "The match ends with the scores as well");
+		click(context, "Details");
+		context.waitTicks(10);
+		check(shows(context, "Every round") && shows(context, "Round by round") && shows(context, "Round 1: Last one standing, Player0"), "After the last round the whole match is summed up");
 		look(context, "match");
 		context.getInput().setCursorPos(300, 300);
 		context.getInput().scroll(-20);
 		context.waitTicks(5);
 		context.takeScreenshot("summary-match-2");
+		server.runOnServer(s -> Peek.press(friend(s, "Friend2"), 46));
 		server.runOnServer(s -> check(Peek.pictures(friend(s, "Friend2")).values().stream().anyMatch(p -> p.startsWith("Round by round")), "Without the mod as well"));
 		click(context, "Round");
 		context.waitTicks(10);
@@ -194,9 +182,9 @@ public class SummaryTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.KEY_LEFT);
 		context.waitTicks(10);
 		check(!context.computeOnClient(c -> find(c.gui.screen(), "<").active), "The arrow keys go to the rounds before");
-		click(context, "This evening");
+		click(context, "All games");
 		context.waitTicks(10);
-		check(shows(context, "Every round"), "And everything of this evening adds up");
+		check(shows(context, "Every round"), "And all games of this evening add up");
 		look(context, "evening");
 	}
 
@@ -205,21 +193,21 @@ public class SummaryTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		click(context, "What's on it");
 		context.waitTicks(5);
-		check(open(context, "SummaryEditor") && shows(context, "Awards: on"), "The owner can choose what's on it");
+		check(open(context, "SummaryEditor") && shows(context, "Podium: on"), "The owner can choose what's on it");
 		look(context, "editor");
 		click(context, "After a round");
 		context.waitTicks(3);
 		check(!shows(context, "Round by round: on"), "Each of the two has its own parts");
 		click(context, "After a match");
 		context.waitTicks(3);
-		click(context, "Awards: on");
+		click(context, "Podium: on");
 		context.waitTicks(3);
 		click(context, "Hits: off");
 		context.waitTicks(3);
-		check(shows(context, "Awards: off") && shows(context, "Hits: on"), "A click turns something on or off");
+		check(shows(context, "Podium: off") && shows(context, "Hits: on"), "A click turns something on or off");
 		click(context, "Done");
 		context.waitTicks(15);
-		check(open(context, "SummaryScreen") && !shows(context, "Awards") && shows(context, "Every round"), "And the summary shows it right away");
+		check(open(context, "SummaryScreen") && !shows(context, "Podium") && shows(context, "Every round"), "And the summary shows it right away");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTicks(5);
 		check(!open(context, "SummaryScreen"), "Escape closes it");
@@ -282,6 +270,8 @@ public class SummaryTest implements FabricClientGameTest {
 		for (String name : List.of("Player0", "Friend1", "Friend2")) if (!name.equals(alone)) slay(server, name, alone);
 		waitFor(server, Phase.ENDED, 60);
 		context.waitTicks(80);
+		click(context, "Details");
+		context.waitTicks(3);
 		check(open(context, "SummaryScreen") && shows(context, "Teams"), "With teams, each team has its own numbers");
 		look(context, "teams");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);

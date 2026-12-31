@@ -6,6 +6,7 @@ import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Settings;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -38,11 +39,13 @@ public final class TestWorld {
 		dev.matchpoint.Tours.off = true;
 		// And nobody flies around a map first.
 		dev.matchpoint.Flyover.off = true;
+		// The lobby only opens where a test asks for it.
+		dev.matchpoint.Peek.lobbyWaits(true);
 		// Every mistake counts.
 		dev.matchpoint.Guard.strict = true;
 		// These look at the picture, or measure how long it takes. The others only need one now and then.
 		boolean looks = false;
-		for (String group : List.of("quick", "display", "panel", "newmenus", "tour", "fly", "speed", "summary", "feel", "heads")) looks |= wanted(group);
+		for (String group : List.of("quick", "display", "panel", "newmenus", "tour", "fly", "speed", "summary", "feel", "heads", "icons")) looks |= wanted(group);
 		if (!looks) {
 			Frames.each = 4;
 			// The game does twenty steps a second, however quick the computer is. With a clock that runs faster it does more.
@@ -151,7 +154,7 @@ public final class TestWorld {
 	static void click(ClientGameTestContext context, String label, int button) {
 		double[] at = context.computeOnClient(c -> {
 			AbstractWidget widget = find(c.gui.screen(), label);
-			check(widget != null, "There is a button called " + label);
+			check(widget != null, "There is a button called " + label + (widget != null ? "" : ", but only " + labels(c.gui.screen())));
 			tidy(c.gui.screen());
 			scrollTo(c.gui.screen(), widget);
 			double scale = c.getWindow().getGuiScale();
@@ -159,6 +162,25 @@ public final class TestWorld {
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.getInput().pressMouse(button);
+	}
+
+	/** Goes to a page of the panel. The ones with settings are behind the last one on the left. */
+	/** Opens a page of the panel, with everything on it. */
+	static void page(ClientGameTestContext context, String name) {
+		open(context, name, true);
+	}
+
+	/** The same, as it is before someone clicks More. */
+	static void open(ClientGameTestContext context, String name, boolean everything) {
+		if (!List.of("Home", "This game", "Stats", "Settings").contains(name)) {
+			click(context, "Settings");
+			context.waitTicks(3);
+		}
+		click(context, name);
+		context.waitTicks(3);
+		if (!everything || !shows(context, "More")) return;
+		click(context, "More");
+		context.waitTicks(3);
 	}
 
 	/** Every screen a test comes by has to be laid out well: nothing sticks out, and nothing lies on something else. */
@@ -207,10 +229,18 @@ public final class TestWorld {
 		}
 	}
 
+	private static List<String> labels(ContainerEventHandler parent) {
+		List<String> all = new ArrayList<>();
+		if (parent != null) for (GuiEventListener child : parent.children()) {
+			if (child instanceof AbstractWidget widget && !widget.getMessage().getString().isBlank()) all.add(widget.getMessage().getString());
+			if (child instanceof ContainerEventHandler inner) all.addAll(labels(inner));
+		}
+		return all;
+	}
+
 	static AbstractWidget find(ContainerEventHandler parent, String label) {
 		for (GuiEventListener child : parent.children()) {
-			// A tab with changed settings carries a dot after its name.
-			if (child instanceof AbstractWidget widget && (widget.getMessage().getString().equals(label) || widget.getMessage().getString().equals(label + " \u2022"))) return widget;
+			if (child instanceof AbstractWidget widget && widget.getMessage().getString().equals(label)) return widget;
 			if (child instanceof ContainerEventHandler inner && find(inner, label) instanceof AbstractWidget found) return found;
 		}
 		return null;
@@ -223,7 +253,6 @@ public final class TestWorld {
 		if (settings != null && !surprises) {
 			settings.chaos = Settings.Chaos.OFF;
 			settings.cards = Settings.Cards.OFF;
-			settings.highlights = false;
 		}
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), action, settings == null ? "" : settings.toJson()));
 	}

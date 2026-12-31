@@ -36,10 +36,8 @@ abstract class Shoves extends Play {
 		s.fallDamage = false;
 		s.borderMinutes = 0;
 		s.supplyMinutes = 0;
-		s.waveMinutes = 0;
 		s.pointTheWay = false;
 		s.hitInfo = false;
-		s.heartbeat = false;
 	}
 
 	/** Players push, the edge kills, and nothing else does anything. */
@@ -144,7 +142,6 @@ abstract class Shoves extends Play {
 				ServerLevel level = game.arenaLevel();
 				for (BlockPos pos : edge()) for (int y = 0; y >= -14; y--) if (!level.getBlockState(pos.above(y)).isAir()) set(pos.above(y), Blocks.AIR);
 				reach--;
-				game.sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f);
 				return;
 			}
 			// The first edge goes after 20 seconds, then one every 8. A little island stays.
@@ -174,7 +171,6 @@ abstract class Shoves extends Play {
 		void settle(Settings s) {
 			super.settle(s);
 			// Getting back to the edge is half the fun.
-			s.twists.remove(Twist.GROUNDED);
 			s.twists.add(Twist.DOUBLE_JUMP);
 			if (s.lives == 1) s.lives = 3;
 		}
@@ -258,7 +254,6 @@ abstract class Shoves extends Play {
 				item.setDeltaMovement(Vec3.ZERO);
 				game.arenaLevel().addFreshEntity(item);
 				powers.add(item);
-				game.sound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.8f);
 			}
 		}
 

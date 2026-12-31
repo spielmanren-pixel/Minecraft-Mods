@@ -33,7 +33,7 @@ final class TabView {
 
 	private static List<FormattedCharSequence> lines(Component text) {
 		if (text == null || text.getString().isBlank()) return List.of();
-		return Type.BODY.font.split(text, 330).stream().map(line -> (FormattedCharSequence) new Words(line)).toList();
+		return Type.font().split(text, 330).stream().map(line -> (FormattedCharSequence) new Words(line)).toList();
 	}
 
 	void close() {
@@ -57,8 +57,8 @@ final class TabView {
 		float x = (wide - w) / 2, y = 36 - (1 - Motion.out(in)) * 12;
 		Draw.alpha = before * in;
 		Draw.shadow(g, x, y + 4, w, h, 18, 0xA0000000);
-		Draw.round(g, x, y, w, h, 10, 0xE00D111A);
-		Draw.ring(g, x, y, w, h, 10, 0x30FFFFFF);
+		Draw.round(g, x, y, w, h, Look.ROUND, 0xE0101113);
+		Draw.ring(g, x, y, w, h, Look.ROUND, 0x30FFFFFF);
 		for (int i = 0; i < above.size(); i++) Type.STRONG.at(g, above.get(i), wide / 2 - Type.STRONG.width(above.get(i)) / 2, y + 16 + i * 12, Look.TEXT);
 		float inner = (w - 18 - (columns - 1) * GAP) / columns;
 		for (int i = 0; i < people.size(); i++) {
@@ -66,17 +66,17 @@ final class TabView {
 			person(g, people.get(i), names.get(i), cx, cy, inner, before * in);
 		}
 		Draw.alpha = before * in;
-		for (int i = 0; i < below.size(); i++) Type.BODY.at(g, below.get(i), wide / 2 - Type.BODY.width(below.get(i)) / 2, y + h - foot + 15 + i * 11, 0xFFB4BFD0);
+		for (int i = 0; i < below.size(); i++) Type.BODY.at(g, below.get(i), wide / 2 - Type.BODY.width(below.get(i)) / 2, y + h - foot + 15 + i * 11, 0xFFBCBEC2);
 		Draw.alpha = before;
 	}
 
 	private static void person(GuiGraphicsExtractor g, Person p, Words name, float x, float y, float w, float alpha) {
 		float middle = y + ROW / 2;
 		Draw.alpha = alpha * (p.watching ? 0.55f : 1);
-		Draw.round(g, x, y, w, ROW, 4, p.mine ? Look.fade(Look.accent(), 0.24f) : 0x16FFFFFF);
+		Draw.round(g, x, y, w, ROW, Look.ROUND, p.mine ? Look.fade(Look.accent(), 0.24f) : 0x16FFFFFF);
 		Look.face(g, p.id, x + 3, middle - 5, 10);
 		Type.BODY.left(g, name, x + 17, middle, w - 76, Look.TEXT);
-		if (p.watching) Type.BODY.icon(g, Glyph.EYE, x + w - 30, middle, Look.QUIET);
+		if (p.watching) Type.icon(g, Glyph.EYE, x + w - 30, middle, Look.QUIET);
 		else if (p.health >= 0) {
 			String hearts = p.health % 2 == 0 ? String.valueOf(p.health / 2) : p.health / 2 + ".5";
 			Type.STRONG.right(g, hearts, x + w - 31, middle, 30, p.health <= 6 ? Look.BAD : Look.TEXT);
