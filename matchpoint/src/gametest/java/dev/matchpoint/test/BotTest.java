@@ -128,7 +128,7 @@ public class BotTest implements FabricClientGameTest {
 		waitFor(server, Phase.FIGHT, 2400);
 		server.runOnServer(x -> {
 			ServerPlayer p = friend(x, "Jaxonn04");
-			host(x).setInvulnerable(true);
+			host(x).addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 12000, 4));
 			p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
 			p.getInventory().setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 3));
 			p.setHealth(6);
@@ -140,7 +140,6 @@ public class BotTest implements FabricClientGameTest {
 		server.runOnServer(x -> {
 			Matchpoint.LOGGER.info("BOTS shield, bites, waits: {}", Peek.botManners(friend(x, "Jaxonn04")));
 			check(Peek.botTrouble().isEmpty(), "Its shield goes up, and it doesn't always go straight in: " + Peek.botTrouble());
-			host(x).setInvulnerable(false);
 		});
 		action(server, "stop", null);
 		reset(server);
