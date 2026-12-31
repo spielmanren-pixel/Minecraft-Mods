@@ -26,5 +26,6 @@ abstract class LightMixin {
 	private void matchpoint$more(CallbackInfo info) {
 		long until = System.nanoTime() + (Curtain.down() ? UNSEEN : ROOM);
 		for (Runnable next; System.nanoTime() < until && (next = lightUpdateQueue.poll()) != null; ) next.run();
+		WorldDrawing.dark = !lightUpdateQueue.isEmpty();
 	}
 }

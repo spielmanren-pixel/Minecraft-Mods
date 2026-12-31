@@ -30,6 +30,11 @@ public final class WorldDrawing {
 	static final boolean ELSEWHERE = Stream.of("sodium", "vulkanmod").anyMatch(FabricLoader.getInstance()::isModLoaded);
 	/** Since when that mod says that it's done. It has to say so for a moment, because it also does before it begins. */
 	private static double ready = -1;
+	/** Some of the land that came still has no light, so the game doesn't draw it yet. */
+	public static boolean dark;
+	/** How many pieces were in sight, since when it's no more than that, and since when everything seems to be there. */
+	private static int most = -1;
+	private static double same = -1, first = -1;
 
 	private static TracingExecutor threads(String name, int count) {
 		ThreadPoolExecutor pool = new ThreadPoolExecutor(count, count, 20, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadFactoryBuilder().setNameFormat(name + " %d").setDaemon(true).build());
@@ -54,6 +59,43 @@ public final class WorldDrawing {
 		return Math.abs(piece.getX() + 8 - eye.x) < close && Math.abs(piece.getZ() + 8 - eye.z) < close && Math.abs(piece.getY() + 8 - eye.y) < close;
 	}
 
+	/** Forgets what it knew about the last place. */
+	static void elsewhere() {
+		ready = same = first = -1;
+		most = -1;
+	}
+
+	/**
+	 * Everything is drawn, and nothing more has come into sight for a moment. Right after a jump the game only knows the
+	 * first few pieces, and has drawn all of those long before it finds the rest.
+	 */
+	static boolean settled(Minecraft client) {
+		double now = Motion.now();
+		if (!done(client)) {
+			same = first = -1;
+			most = -1;
+			return false;
+		}
+		if (first < 0) first = now;
+		int seen = client.levelRenderer.visibleSections().size();
+		if (seen > most + most / 50) {
+			most = seen;
+			same = now;
+		}
+		return now - same > 0.15 || now - first > 0.8;
+	}
+
+	/** How much of the land around the camera is there, from 0 to 1. */
+	static float came(Minecraft client) {
+		if (client.level == null || client.getCameraEntity() == null) return 0;
+		int cx = (int) Math.floor(client.getCameraEntity().getX()) >> 4, cz = (int) Math.floor(client.getCameraEntity().getZ()) >> 4, far = CLOSE >> 4, all = 0, has = 0;
+		for (int x = -far; x <= far; x++) for (int z = -far; z <= far; z++) {
+			all++;
+			if (client.level.getChunkSource().hasChunk(cx + x, cz + z)) has++;
+		}
+		return (float) has / all;
+	}
+
 	/** Whether everything around the camera is there, came with its light and is drawn. */
 	static boolean done(Minecraft client) {
 		LevelRenderer world = client.levelRenderer;
@@ -66,7 +108,7 @@ public final class WorldDrawing {
 			else if (ready < 0) ready = Motion.now();
 			return ready >= 0 && Motion.now() - ready > 0.15;
 		}
-		if (world.viewArea() == null) return false;
+		if (world.viewArea() == null || dark || !here(client, eye, close)) return false;
 		// What the game would show there if it only had it.
 		for (long at : world.sectionOcclusionGraph().expectedChunks()) {
 			if (Math.abs((ChunkPos.getX(at) << 4) + 8 - eye.x) < close && Math.abs((ChunkPos.getZ(at) << 4) + 8 - eye.z) < close) return false;

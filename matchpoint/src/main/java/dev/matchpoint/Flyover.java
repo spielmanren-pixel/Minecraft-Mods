@@ -209,6 +209,8 @@ public final class Flyover {
 			if (fresh) {
 				Cast.introduce(p, view.camera, 0);
 				if (view.rider != null) {
+					// A game only moves what's on land it knows. Far away from here it would stay where it is forever, and so would whoever looks through it.
+					view.rider.snapTo(view.camera.getX(), view.camera.getY(), view.camera.getZ(), view.yaw, view.pitch);
 					Cast.introduce(p, view.rider, 0);
 					p.connection.send(new ClientboundSetPassengersPacket(view.camera));
 				}

@@ -13,12 +13,12 @@ jobs:
         include:
           - probe: "lobby wait:3 game:TOWN wait:3 win game:JUNGLE wait:3 win again win"
             far: 12
-          - probe: "lobby wait:3 game:CASTLE:MOST_KILLS die:3 stop game:VOLCANO:LAST_STANDING:LARGE die:8 home game:TOWN:BEDWARS win"
-            far: 12
-          - probe: "lobby game:MY_WORLD wait:3 win game:TOWN win game:MY_WORLD die:8 home"
-            far: 12
           - probe: "lobby game:TOWN win game:HARBOR win game:DESERT win"
             far: 20
+          - probe: "lobby game:CASTLE win game:VOLCANO:LAST_STANDING:LARGE win game:TOWN:BEDWARS win"
+            far: 16
+          - probe: "lobby game:MY_WORLD wait:3 win game:TOWN win"
+            far: 12
     defaults:
       run:
         working-directory: matchpoint
@@ -75,8 +75,10 @@ jobs:
           J=$(realpath $(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1))
           C=$(realpath $(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1))
           names() { echo "NAMES $1"; javap -p -cp "$J:$C" "$1" | grep -E "$2" | sed 's/net\.minecraft\.//g; s/com\.mojang\.blaze3d\.//g' | cut -c1-260; }
-          names net.minecraft.client.renderer.ItemInHandRenderer .
-          names net.minecraft.client.renderer.GameRenderer 'and|bob|Bob'
-          names net.minecraft.client.player.LocalPlayer 'Bob|ontrolledCamera|aiStep|applyInput'
-          names net.minecraft.client.multiplayer.LevelLoadTracker .
-          names net.minecraft.client.Minecraft 'ameraEntity'
+          names net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer .
+          names net.minecraft.client.renderer.SectionOcclusionGraph .
+          names net.minecraft.client.gui.screens.LevelLoadingScreen .
+          names net.minecraft.server.level.TicketType .
+          names net.minecraft.server.network.PlayerChunkSender .
+          calls() { echo "CALLS $1"; javap -p -c -cp "$J:$C" "$1" | awk -v w="$2" '/^  [a-z].*\(/{m=$0} m ~ w' | grep -oE "Method [^ ]+" | sed 's/net\/minecraft\///g; s/com\/mojang\/blaze3d\///g' | uniq | head -80; }
+          calls net.minecraft.client.renderer.GameRenderer 'renderItemInHand'

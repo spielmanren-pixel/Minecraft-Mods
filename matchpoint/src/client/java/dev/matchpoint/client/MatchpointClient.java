@@ -126,6 +126,7 @@ public class MatchpointClient implements ClientModInitializer {
 		ReplayHud.tick(client);
 		tickPit(client);
 		tickDrawn(client);
+		calmHand(client);
 		Sure.tick();
 		SummaryScreen.tickWaiting();
 		// What they choose is known right away, so the map can go up while they're still looking at the menu.
@@ -147,6 +148,16 @@ public class MatchpointClient implements ClientModInitializer {
 			pit = new ChoiceScreen<>(null, "Bot difficulty", java.util.Arrays.stream(Settings.BotSkill.values()).filter(s -> s != Settings.BotSkill.MIXED).toList(), Settings.BotSkill.valueOf(state.pit), s -> s.label, s -> s.help, s -> send("pit", s.name())).skipped(() -> send("pit", ""));
 			client.gui.setScreen(pit);
 		}
+	}
+
+	/**
+	 * The hand follows the head a little late, and the game only looks after that while someone looks through their own
+	 * eyes. Whoever looked through a camera had a hand that hung between two places and shook.
+	 */
+	private static void calmHand(Minecraft client) {
+		if (client.player == null || client.getCameraEntity() == client.player) return;
+		client.player.xBobO = client.player.xBob = client.player.getXRot();
+		client.player.yBobO = client.player.yBob = client.player.getYRot();
 	}
 
 	private static int stillDrawn;
