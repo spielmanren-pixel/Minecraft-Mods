@@ -55,6 +55,7 @@ public class MatchpointClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		Probe.start();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> Stage.safely(() -> receive(Settings.GSON.fromJson(message.json(), State.class))));
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> Stage.safely(() -> receiveStats(message.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> Stage.safely(() -> {

@@ -7,6 +7,8 @@
 		"GhostMixin",
 		"HudAccess",
 		"MadeMixin",
+		"ProbeNetMixin",
+		"ProbeSectionMixin",
 		"SkinMixin",
 		"TabAccess"
 	],

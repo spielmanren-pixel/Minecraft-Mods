@@ -5,8 +5,18 @@ on:
 permissions:
   contents: read
 jobs:
-  names:
+  look:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - probe: "lobby game:TOWN wait:4 stop game:JUNGLE:LAST_STANDING:LARGE wait:4 stop"
+            far: 12
+          - probe: "game:CHERRY_GROVE wait:4 reset game:CASTLE:LAST_STANDING:LARGE wait:4"
+            far: 12
+          - probe: "lobby game:TOWN wait:4 stop game:BED_ISLANDS:BEDWARS wait:4 stop"
+            far: 20
     defaults:
       run:
         working-directory: matchpoint
@@ -17,21 +27,30 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
-      - run: ./gradlew help > /dev/null 2>&1 || true
-      - name: Names
+      - name: Download Minecraft
         run: |
-          J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
-          C=$(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1)
-          P="$J:$C"
-          R=net.minecraft.client.renderer
-          calls() { javap -p -c -cp "$P" "$1" | grep -E "Method|Field|ldc|if|^  [a-z]" | sed 's/^ *[0-9]*: //; s/net\/minecraft\///g; s/java\/util\///g' | cut -c1-190; }
-          unzip -l $J | awk '{print $4}' | grep -E "renderer/(chunk|section|level)|Section|SectionOcclusion" | grep -v '\$[0-9]'
-          for n in LevelRenderer SectionOcclusionGraph ViewArea SectionRenderDispatcher 'SectionRenderDispatcher$RenderSection' CompileTaskDynamicQueue ClientLevel ClientChunkCache 'ClientChunkCache$Storage' ClientPacketListener ChunkBatchSizeCalculator LevelExtractor WorldOpenFlows; do
-            c=$(unzip -l $J | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .)
-            echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -v 'lambda' | cut -c1-260 | head -170
-          done
-          for n in PlayerChunkSender ThreadedLevelLightEngine ChunkHolder ChunkMap ServerChunkCache LevelLightEngine LightEngine Util TracingExecutor LevelChunk ChunkAccess LevelChunkSection ClientboundLightUpdatePacketData ClientboundLightUpdatePacket ClientboundLevelChunkWithLightPacket BlockAndLightGetter; do
-            c=$(unzip -l $C | awk '{print $4}' | grep "/$n.class" | head -1 | sed 's/.class$//' | tr / .)
-            echo "CLASS $n $c"; [ -n "$c" ] && javap -p -cp "$P" "$c" | grep -v 'lambda' | cut -c1-260 | head -140
-          done
-          c=$(unzip -l $J | awk '{print $4}' | grep '/SectionRenderDispatcher$RenderSection.class' | head -1 | sed 's/.class$//' | tr / .); echo "CALLS $c"; [ -n "$c" ] && calls "$c" | head -260
+          ./gradlew help || ./gradlew help
+          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
+          exit 1
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - name: A normal world
+        run: |
+          mkdir -p /tmp/srv && cd /tmp/srv
+          I=$(curl -s https://meta.fabricmc.net/v2/versions/installer | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['version'])")
+          curl -s -o srv.jar https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/$I/server/jar
+          echo eula=true > eula.txt; printf 'online-mode=false\nlevel-seed=matchpoint\n' > server.properties
+          (sleep 40; echo stop) | timeout 120 java -Xmx2G -jar srv.jar nogui > out.txt 2>&1 || true
+          grep -n "Done\|ERROR" out.txt | head -5; ls world
+          mkdir -p $GITHUB_WORKSPACE/matchpoint/run/saves && cp -a world $GITHUB_WORKSPACE/matchpoint/run/saves/look
+      - name: Look
+        timeout-minutes: 12
+        env:
+          PROBE: ${{ matrix.probe }}
+          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
+          LP_NUM_THREADS: 2
+        run: |
+          printf 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:${{ matrix.far }}\nsimulationDistance:8\npauseOnLostFocus:false\nnarrator:0\nenableVsync:false\nmaxFps:120\nskipMultiplayerWarning:true\nsoundCategory_master:0.0\n' > run/options.txt
+          nproc; free -m | head -2
+          xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClient --args="--quickPlaySingleplayer look --width 640 --height 360" > /tmp/look.txt 2>&1 || true
+          grep -a "PROBE" /tmp/look.txt | sed 's/.*PROBE/PROBE/' || true
+          echo "-----"; grep -a "error:\|ERROR\|Exception\|Caused by\|^\s*at knot" /tmp/look.txt | grep -v "OpenAL\|ALSA\|JWT\|Realms\|yggdrasil" | cut -c1-260 | head -60; tail -15 /tmp/look.txt | cut -c1-300

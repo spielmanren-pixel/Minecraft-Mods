@@ -1,0 +1,152 @@
+package dev.matchpoint.client;
+
+import dev.matchpoint.ArenaMap;
+import dev.matchpoint.Phase;
+import dev.matchpoint.ProbeServer;
+import dev.matchpoint.Settings;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.Vec3;
+
+/** Only on the try-out branch: plays a few games by itself, and says all the time how much of the map can be seen. */
+public final class Probe {
+	public static final AtomicInteger cancelled = new AtomicInteger(), made = new AtomicInteger(), lights = new AtomicInteger(), chunks = new AtomicInteger(), blocks = new AtomicInteger(), biomes = new AtomicInteger();
+	private record Step(String name, Runnable begins, BooleanSupplier over, int most) {
+	}
+
+	private static final List<Step> STEPS = new ArrayList<>();
+	private static int at = -1, ticks, quiet, frames;
+	private static long since, lastFrame, worstFrame, said;
+
+	public static void start() {
+		if (System.getenv("PROBE") == null) return;
+		step("world", () -> {
+		}, () -> quiet > 60, 90);
+		for (String what : System.getenv("PROBE").split(" ")) {
+			String[] w = what.split(":");
+			switch (w[0]) {
+				case "lobby" -> step("lobby", () -> command("mp lobby"), () -> phase() == Phase.LOBBY && quiet > 60, 60);
+				case "wait" -> step("wait", () -> {
+				}, () -> ticks > Integer.parseInt(w[1]) * 20, 100);
+				case "game" -> step(what, () -> game(ArenaMap.valueOf(w[1]), w.length > 2 ? w[2] : "LAST_STANDING", w.length > 3 ? w[3] : "MEDIUM"), () -> phase() == Phase.FIGHT && quiet > 60, 70);
+				case "stop" -> step("stop", () -> MatchpointClient.send("stop", ""), () -> (phase() == Phase.LOBBY || phase() == Phase.IDLE) && quiet > 60, 60);
+				case "reset" -> step("reset", () -> MatchpointClient.send("reset", ""), () -> phase() == Phase.IDLE && quiet > 60, 60);
+				default -> throw new IllegalArgumentException(what);
+			}
+		}
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("matchpoint", "probe"), g -> frame());
+		ClientTickEvents.END_CLIENT_TICK.register(Probe::tick);
+	}
+
+	private static void step(String name, Runnable begins, BooleanSupplier over, int most) {
+		STEPS.add(new Step(name, begins, over, most));
+	}
+
+	private static Phase phase() {
+		return MatchpointClient.state.phase;
+	}
+
+	private static void command(String text) {
+		Minecraft.getInstance().player.connection.sendCommand(text);
+	}
+
+	private static void game(ArenaMap map, String goal, String size) {
+		Settings s = new Settings();
+		s.goal = Settings.Goal.valueOf(goal);
+		s.gatherMode = Settings.GatherMode.NOTHING;
+		s.map = map;
+		s.mapSize = Settings.MapSize.valueOf(size);
+		s.bots = 3;
+		s.lives = 5;
+		s.countdown = 5;
+		s.fightMinutes = 10;
+		MatchpointClient.use(s);
+		MatchpointClient.saveSettings();
+		MatchpointClient.send("start", MatchpointClient.complete(s));
+	}
+
+	private static void frame() {
+		long now = System.nanoTime();
+		if (lastFrame != 0) worstFrame = Math.max(worstFrame, now - lastFrame);
+		lastFrame = now;
+		frames++;
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.level == null || mc.player == null) return;
+		if (mc.gui.screen() != null && at <= 0 && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen)) mc.gui.setScreen(null);
+		if (at < 0 || STEPS.get(at).over.getAsBoolean() || ticks > STEPS.get(at).most * 20) {
+			if (at >= 0) ProbeServer.say("CLIENT step " + STEPS.get(at).name + " over after " + (System.nanoTime() - since) / 1_000_000 + " ms");
+			if (++at >= STEPS.size()) {
+				ProbeServer.say("CLIENT all done");
+				at = STEPS.size() - 1;
+				Runtime.getRuntime().halt(0);
+			}
+			ticks = quiet = 0;
+			since = System.nanoTime();
+			ProbeServer.say("CLIENT step " + STEPS.get(at).name + " begins, render distance " + mc.options.getEffectiveRenderDistance());
+			STEPS.get(at).begins.run();
+		}
+		ticks++;
+		long now = System.nanoTime();
+		if (now - said < 240_000_000L) return;
+		long passed = now - said;
+		said = now;
+		say(mc, passed);
+	}
+
+	private static void say(Minecraft mc, long passed) {
+		Vec3 eye = mc.getCameraEntity().getEyePosition();
+		int cx = SectionPos.blockToSectionCoord(eye.x), cz = SectionPos.blockToSectionCoord(eye.z);
+		int[] near = new int[3], map = new int[3], ground = new int[3];
+		int[] m = ProbeServer.middle;
+		int missing = 0, layers = mc.level.getSectionsCount();
+		long millis = Util.getMillis();
+		for (int x = cx - 8; x <= cx + 8; x++) for (int z = cz - 8; z <= cz + 8; z++) {
+			LevelChunk chunk = mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+			if (chunk == null) {
+				missing++;
+				continue;
+			}
+			for (int i = 0; i < layers; i++) {
+				if (chunk.getSection(i).hasOnlyAir()) continue;
+				int y = chunk.getSectionYFromSectionIndex(i);
+				BlockPos in = new BlockPos((x << 4) + 8, (y << 4) + 8, (z << 4) + 8);
+				boolean seen = mc.levelRenderer.isSectionCompiledAndVisible(in, millis);
+				boolean onMap = m != null && in.getY() > m[1] - 24 && Math.abs(in.getX() - m[0]) < m[3] + 24 && Math.abs(in.getZ() - m[2]) < m[3] + 24;
+				int[] of = onMap ? map : ground;
+				of[0]++;
+				if (seen) of[1]++;
+				if (Math.abs(x - cx) <= 2 && Math.abs(z - cz) <= 2 && Math.abs(in.getY() - eye.y) < 40) {
+					near[0]++;
+					if (seen) near[1]++;
+				}
+			}
+		}
+		var sections = mc.levelRenderer.sectionRenderDispatcher();
+		int queue = sections == null ? 0 : sections.getCompileQueueSize();
+		int l = lights.getAndSet(0), c = chunks.getAndSet(0), b = blocks.getAndSet(0), bio = biomes.getAndSet(0), can = cancelled.getAndSet(0), did = made.getAndSet(0);
+		boolean still = queue == 0 && l == 0 && c == 0 && b < 20 && did < 3 && (map[0] == 0 || map[1] > map[0] * 0.6);
+		quiet = still ? quiet + 5 : 0;
+		ProbeServer.say(String.format(Locale.ROOT, "CLIENT %.2f %s eye %.0f %.0f %.0f near %d/%d map %d/%d other %d/%d visible %d missing %d queue %d compiles %d cancelled %d light %d chunks %d blocks %d biomes %d fps %.0f worst %d ms, server worst %d ms, %s",
+			(System.nanoTime() - since) / 1e9, phase(), eye.x, eye.y, eye.z, near[1], near[0], map[1], map[0], ground[1], ground[0], mc.levelRenderer.visibleSections().size(), missing, queue, did, can, l, c, b, bio, frames / (passed / 1e9), worstFrame / 1_000_000, ProbeServer.worst / 1_000_000, ProbeServer.pools()));
+		frames = 0;
+		worstFrame = 0;
+		ProbeServer.worst = 0;
+	}
+
+	private Probe() {
+	}
+}

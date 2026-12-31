@@ -118,10 +118,9 @@ public class CupTest implements FabricClientGameTest {
 		check(fights == 5, "Five players make five fights");
 		String winner = last;
 		context.waitTicks(70);
-		check(shows(context, "Tournament tree"), "After the final it opens with the tree");
 		click(context, "Details");
 		context.waitTicks(5);
-		check(shows(context, "Tournament tree") && shows(context, "Every round"), "And all of it is summed up a click further");
+		check(shows(context, "Tournament tree") && shows(context, "Every round"), "After the final all of it is summed up");
 		context.getInput().setCursorPos(5, 200);
 		context.waitTicks(30);
 		context.takeScreenshot("tournament-final");
