@@ -315,7 +315,8 @@ public class LobbyTest implements FabricClientGameTest {
 				arrow.setDeltaMovement(1.5, 0, 0);
 				s.overworld().addFreshEntity(arrow);
 			});
-			context.waitTicks(5);
+			// The world can be a few ticks behind the game that shows it. The last one brings them all back.
+			until(server, s -> target < 4 ? s.overworld().getBlockState(Peek.targets().get(target)).isAir() : Peek.best("practice_bow", host(s)) > 0, 100);
 		}
 		server.runOnServer(s -> {
 			check(Peek.best("practice_bow", host(s)) > 0, "Hitting every target counts: " + Peek.practice(host(s)) + " " + Peek.doing(host(s)) + " " + s.overworld().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(Peek.targets().getFirst()).inflate(60)).stream().map(a -> a.position().toString()).toList());
