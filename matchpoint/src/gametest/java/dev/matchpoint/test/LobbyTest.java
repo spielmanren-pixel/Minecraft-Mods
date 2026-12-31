@@ -181,7 +181,7 @@ public class LobbyTest implements FabricClientGameTest {
 		put(context, server, () -> Peek.well().add(0, 0.5, 0), 0);
 		// From one hole to the next, the way someone would who's good at it.
 		for (Vec3 hole : holes) {
-			server.runOnServer(s -> host(s).teleportTo(hole.x, hole.y + 2.2, hole.z));
+			server.runOnServer(s -> air(s, hole.x, hole.y + 2.2, hole.z));
 			context.waitTicks(8);
 			server.runOnServer(s -> check(Peek.doing(host(s)).equals("Dropper"), "Nobody brings them back on their way down"));
 		}
@@ -191,10 +191,16 @@ public class LobbyTest implements FabricClientGameTest {
 		check(!server.computeOnServer(s -> Peek.wellHoles()).equals(holes), "And the holes are somewhere else");
 		// The floor that's furthest from the hole.
 		Vec3 hole = server.computeOnServer(s -> Peek.wellHoles()).getFirst();
-		server.runOnServer(s -> host(s).teleportTo(Peek.well().x + (hole.x > Peek.well().x ? -2.4 : 2.4), hole.y + 2, Peek.well().z));
+		server.runOnServer(s -> air(s, Peek.well().x + (hole.x > Peek.well().x ? -2.4 : 2.4), hole.y + 2, Peek.well().z));
 		until(server, s -> host(s).getY() > Peek.well().y - 1, 60);
 		put(context, server, () -> Peek.well().add(8, 0, -6), 4);
 		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty() && host(s).getGravity() > 0.07, "Away from it, everything is as heavy as ever: " + host(s).getGravity()));
+	}
+
+	/** Somewhere they don't stand on anything. */
+	private static void air(MinecraftServer s, double x, double y, double z) {
+		host(s).teleportTo(x, y, z);
+		host(s).setOnGround(false);
 	}
 
 	private static void fights(ClientGameTestContext context, TestServerContext server) {

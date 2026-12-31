@@ -433,6 +433,8 @@ final class BedWars extends Play {
 			case CANDY -> ArenaMap.SKY_ISLANDS;
 			case PUMPKIN -> ArenaMap.HAUNTED_MANOR;
 			case NEON -> ArenaMap.ROOFTOPS;
+			case COVE -> ArenaMap.HARBOR;
+			case COPPER -> ArenaMap.TOWN;
 			case OWN -> ArenaMap.OWN;
 			default -> ArenaMap.CHERRY_GROVE;
 		};
@@ -577,6 +579,7 @@ final class BedWars extends Play {
 			case RUINS -> "minecraft:jungle";
 			case EMBER -> "minecraft:savanna";
 			case ENDLESS -> "minecraft:swamp";
+			case COVE -> "minecraft:desert";
 			default -> "minecraft:plains";
 		});
 		looks.putString("profession", shop ? "minecraft:weaponsmith" : "minecraft:librarian");

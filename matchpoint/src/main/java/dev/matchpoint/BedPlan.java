@@ -22,6 +22,8 @@ public final class BedPlan {
 		CANDY("Candy land", "Lollipops, frosting and a giant cake."),
 		PUMPKIN("Pumpkin hollow", "Crooked houses, bare trees and a pumpkin as big as a house."),
 		NEON("Neon city", "Dark towers with glowing edges, high above the clouds."),
+		COVE("Pirate cove", "Sandy islands, plank huts and a wreck full of holes."),
+		COPPER("Clockwork", "Brick, copper roofs, big gears and a clock tower."),
 		OWN("Your own map", "");
 
 		final String label, help;

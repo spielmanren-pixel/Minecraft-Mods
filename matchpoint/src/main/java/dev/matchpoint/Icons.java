@@ -147,6 +147,8 @@ public final class Icons {
 				case CANDY -> "cake";
 				case PUMPKIN -> "jack_o_lantern";
 				case NEON -> "sea_lantern";
+				case COVE -> "oak_boat";
+				case COPPER -> "copper_block";
 				default -> "ender_eye";
 			};
 			default -> "paper";

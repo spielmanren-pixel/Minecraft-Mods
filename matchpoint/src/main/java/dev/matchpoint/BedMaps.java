@@ -2,7 +2,7 @@ package dev.matchpoint;
 
 import dev.matchpoint.BedPlan.Base;
 
-/** The islands for Bed Wars, in nine looks. Every team gets the same one, in its own color. */
+/** The islands for Bed Wars, in eleven looks. Every team gets the same one, in its own color. */
 final class BedMaps extends Craft {
 	/** The colors of the teams, in the order of their names, as the game calls them on wool and beds. */
 	static final String[] COLORS = {"red", "blue", "lime", "yellow", "light_blue", "white", "pink", "gray", "orange", "purple"};
@@ -67,6 +67,10 @@ final class BedMaps extends Craft {
 				new String[] {"cobblestone", "mossy_cobblestone", "stone_bricks", "cobblestone"}, "stripped_dark_oak_log", "polished_deepslate", "lantern", new String[] {"short_grass", "fern", "short_grass", "dead_bush", "closed_eyeblossom", "brown_mushroom"});
 			case NEON -> new Kit("gray_concrete", new String[] {"gray_concrete", "polished_andesite"}, "black_concrete", "gray_concrete", new String[] {},
 				new String[] {"polished_andesite", "smooth_stone", "polished_andesite"}, "black_concrete", "sea_lantern", "lantern", new String[] {});
+			case COVE -> new Kit("sand", new String[] {"smooth_sandstone", "grass_block", "sandstone"}, "sandstone", "sandstone", new String[] {"sandstone", "stone", "andesite", "stone", "tuff", "deepslate"},
+				new String[] {"spruce_planks", "oak_planks", "spruce_planks", "stripped_spruce_wood"}, "spruce_log", "stripped_dark_oak_wood", "lantern", new String[] {"short_dry_grass", "dead_bush", "tall_dry_grass", "short_dry_grass"});
+			case COPPER -> new Kit("grass_block", new String[] {"coarse_dirt", "grass_block"}, "grass_block", "dirt", new String[] {"stone", "bricks", "stone", "tuff", "polished_tuff", "deepslate"},
+				new String[] {"bricks", "stone_bricks", "polished_andesite", "stone_bricks"}, "tuff_bricks", "waxed_copper_block", "lantern", new String[] {"short_grass", "oxeye_daisy", "short_grass", "poppy", "fern"});
 			default -> new Kit("grass_block", new String[] {"moss_block", "grass_block"}, "grass_block", "dirt", new String[] {"stone", "andesite", "stone", "tuff", "deepslate"},
 				new String[] {"smooth_stone", "polished_andesite", "stone_bricks"}, "stripped_dark_oak_log", "polished_blackstone", "lantern", new String[] {"pink_petals[flower_amount=4]", "pink_petals[flower_amount=3]", "short_grass", "pink_petals[flower_amount=2]", "pink_tulip"});
 		};
@@ -252,6 +256,8 @@ final class BedMaps extends Craft {
 			case CANDY -> gingerbread(p, color);
 			case PUMPKIN -> cottage(p, color);
 			case NEON -> station(p, color);
+			case COVE -> shack(p, color);
+			case COPPER -> works(p, color);
 			default -> dojo(p, color);
 		}
 		// A big flag, to find the way home.
@@ -489,6 +495,8 @@ final class BedMaps extends Craft {
 			case ENDLESS -> new String[] {"magenta_shulker_box", "purple_shulker_box", "barrel[facing=up]", "amethyst_block", "crying_obsidian"};
 			case CANDY -> new String[] {"cake", "red_concrete", "lime_concrete", "honey_block", "light_blue_concrete", "cake"};
 			case PUMPKIN -> new String[] {"pumpkin", "carved_pumpkin[facing=south]", "hay_block", "barrel[facing=up]", "jack_o_lantern[facing=south]"};
+			case COVE -> new String[] {"barrel[facing=up]", "barrel[facing=south]", "melon", "hay_block", "gold_block"};
+			case COPPER -> new String[] {"waxed_copper_block", "barrel[facing=up]", "piston[facing=up]", "redstone_block", "blast_furnace[facing=south]"};
 			case NEON -> new String[] {"iron_block", "redstone_lamp[lit=true]", "barrel[facing=up]", "light_blue_concrete", "jukebox"};
 			default -> new String[] {"barrel[facing=up]", "melon", "hay_block", "decorated_pot", "pumpkin"};
 		};
@@ -629,6 +637,32 @@ final class BedMaps extends Craft {
 				}
 				for (int x = -2; x <= 2; x++) p.set(x, 6, z, x == 0 ? "sea_lantern" : color + "_stained_glass");
 			}
+			case COVE -> {
+				// Two masts with a rope between them, and a flag nobody wants to see at sea.
+				for (int side : new int[] {-3, 3}) {
+					p.column(side, 0, 6, z, "stripped_spruce_log");
+					p.set(side, 0, z, "stripped_dark_oak_wood");
+					p.set(side, 7, z, "spruce_fence");
+					p.set(side, 8, z, "lantern");
+					for (int[] c : SIDES) p.add(side + c[0], 5, z + c[1], "spruce_trapdoor[facing=" + facing(c[0], c[1]) + ",open=true]");
+				}
+				for (int x = -2; x <= 2; x++) {
+					p.set(x, 6, z, "stripped_spruce_log[axis=x]");
+					if (Math.abs(x) < 2) for (int y = 4; y < 6; y++) p.set(x, y, z, x == 0 && y == 5 ? "white_wool" : "black_wool");
+				}
+			}
+			case COPPER -> {
+				for (int side : new int[] {-3, 3}) {
+					p.column(side, 0, 4, z, "waxed_cut_copper");
+					p.set(side, 0, z, "bricks");
+					p.set(side, 5, z, "waxed_copper_bulb[lit=true]");
+					p.set(side, 6, z, "waxed_cut_copper_slab");
+					for (int[] c : SIDES) p.add(side + c[0], 0, z + c[1], stairs("brick", facing(-c[0], -c[1])));
+				}
+				// Half a gear over the way.
+				gear(p, 0, 5, z, 3.4, true, true);
+				p.set(0, 5, z, color + "_concrete");
+			}
 			case CANDY -> {
 				for (int side : new int[] {-1, 1}) cane(p.atX(side * 3, z), p.atZ(side * 3, z), 5, side < 0 ? "red" : "lime", p.atX(0, z) - p.atX(side, z), p.atZ(0, z) - p.atZ(side, z));
 			}
@@ -706,6 +740,38 @@ final class BedMaps extends Craft {
 					}
 				}
 				if (standing(bx, bz)) bareTree(bx, 0, bz, "dark_oak", 6);
+			}
+			case COVE -> {
+				palmTree(x, 0, z, side < 0 ? 10 : 8);
+				if (side < 0) {
+					// What came ashore: a boat with a hole in it.
+					for (int a = -2; a <= 2; a++) for (int c = -1; c <= 1; c++) {
+						boolean rim = Math.abs(a) == 2 || c != 0;
+						if (standing(p.atX(-6 + c, 6 + a), p.atZ(-6 + c, 6 + a)) && !(Math.abs(a) == 2 && c != 0)) p.set(-6 + c, 0, 6 + a, !rim ? "spruce_slab" : a == 1 && c == 1 ? "spruce_slab" : "stripped_dark_oak_wood");
+					}
+				} else {
+					// And where somebody dug.
+					stand(p.atX(6, 6), p.atZ(6, 6), "chest[facing=" + facing(-x, -z) + "]");
+					stand(p.atX(5, 7), p.atZ(5, 7), "gold_block");
+					stand(p.atX(7, 6), p.atZ(7, 6), "barrel[facing=up]");
+				}
+				if (standing(bx, bz)) palmTree(bx, 0, bz, 7);
+			}
+			case COPPER -> {
+				if (side < 0) {
+					tree(x, 0, z, "oak", 7.5, 3.8, 0.55, 5, 0, "oak", "azalea");
+					for (int i = 0; i < 4; i++) stand(p.atX(-5 - i % 2, 6 + i / 2), p.atZ(-5 - i % 2, 6 + i / 2), s.pick("barrel[facing=up]", "waxed_copper_block", "piston[facing=up]"));
+				} else {
+					// A steam engine that puffs along.
+					for (int a = 0; a < 3; a++) if (standing(p.atX(7, 3 + a), p.atZ(7, 3 + a))) {
+						p.set(7, 0, 3 + a, "waxed_cut_copper");
+						p.set(7, 1, 3 + a, a == 2 ? "waxed_copper_grate" : "waxed_copper_block");
+						p.add(8, 0, 3 + a, "waxed_exposed_copper_trapdoor[facing=east,open=true]");
+					}
+					p.add(7, 2, 3, "lightning_rod[facing=up]");
+					p.add(7, 2, 5, "campfire");
+				}
+				if (standing(bx, bz)) chimney(bx, bz, 7);
 			}
 			case NEON -> {
 				neonPalm(x, z, side < 0 ? 9 : 7, side < 0 ? "magenta" : "cyan");
@@ -965,6 +1031,24 @@ final class BedMaps extends Craft {
 				for (int a = -2; a <= 2; a++) for (int side : new int[] {-3, 3}) p.set(a, Math.abs(a) == 2 ? 5 : 4, side, "iron_chain[axis=x]");
 				bareTree(p.atX(-4, -1), 0, p.atZ(-4, -1), "dark_oak", 7);
 			}
+			case COVE -> {
+				// A crow's nest on what's left of a mast, and planks that lead there.
+				p.column(-3, 0, 9, -3, "stripped_spruce_log");
+				for (int a = -2; a <= 2; a++) p.set(-3 + a, 7, -3, Math.abs(a) == 2 ? "spruce_fence" : "stripped_spruce_log[axis=x]");
+				for (int a = -2; a <= 1; a++) for (int y = 4; y < 7; y++) if (chance(0.85)) p.set(-3 + a, y, -3 + 1, (a & 1) == 0 ? "white_wool" : "red_wool");
+				for (int[] c : SIDES) p.add(-3 + c[0], 9, -3 + c[1], "spruce_slab");
+				p.set(-3, 10, -3, "lantern");
+				palmTree(p.atX(3, -3), 0, p.atZ(3, -3), 7);
+				for (int[] c : new int[][] {{3, 3}, {4, 3}, {3, 4}}) stand(p.atX(c[0], c[1]), p.atZ(c[0], c[1]), s.pick("barrel[facing=up]", "barrel[facing=south]"));
+			}
+			case COPPER -> {
+				for (int sx : new int[] {-3, 3}) for (int sz : new int[] {-3, 3}) {
+					if (!s.solid(p.atX(sx, sz), -1, p.atZ(sx, sz))) p.set(sx, -1, sz, "bricks");
+					p.column(sx, 0, 4, sz, "waxed_cut_copper");
+					p.set(sx, 5, sz, "waxed_copper_bulb[lit=true]");
+				}
+				gear(p, 0, 6, -3, 4.2, true, false);
+			}
 			case NEON -> {
 				// A ring of light, standing up.
 				for (int k = 0; k < 40; k++) {
@@ -1011,6 +1095,8 @@ final class BedMaps extends Craft {
 			case CANDY -> cake();
 			case PUMPKIN -> pumpkin();
 			case NEON -> skyscraper();
+			case COVE -> wreck();
+			case COPPER -> clock();
 			default -> {
 			}
 		}
@@ -1418,6 +1504,163 @@ final class BedMaps extends Craft {
 		}
 	}
 
+	/** A wheel with teeth, standing up or lying down. Half of one only shows its upper part. */
+	private void gear(Place p, int cx, int y, int z, double wide, boolean up, boolean half) {
+		int reach = (int) Math.ceil(wide) + 1, teeth = wide > 4 ? 10 : 8;
+		for (int a = -reach; a <= reach; a++) for (int b = half ? 0 : -reach; b <= reach; b++) {
+			double d = Math.hypot(a, b), turn = Math.atan2(b, a) / Math.TAU * teeth;
+			boolean tooth = Math.abs(turn - Math.round(turn)) < 0.27;
+			if (d > wide + (tooth ? 0.9 : 0) || d < wide - 1.2 && !(Math.abs(a) < 0.5 || Math.abs(b) < 0.5) && d > 0.5) continue;
+			String block = d < 0.5 ? "gold_block" : d > wide - 0.1 ? "waxed_weathered_cut_copper" : d < wide - 1.2 ? "waxed_cut_copper" : "waxed_copper_block";
+			if (up) p.set(cx + a, y + b, z, block);
+			else p.set(cx + a, y, z + b, block);
+		}
+	}
+
+	private void chimney(int x, int z, int tall) {
+		if (!s.solid(x, -1, z)) return;
+		for (int y = 0; y < tall; y++) s.set(x, y, z, "bricks");
+		s.set(x, tall, z, "brick_wall");
+		s.set(x, tall + 1, z, "campfire");
+	}
+
+	/** A hut out of old planks, with a crooked roof and half a boat over the door. */
+	private void shack(Place p, String color) {
+		Block old = (x, y, z) -> mix(x, y, z, "spruce_planks", "stripped_spruce_wood", "oak_planks", "spruce_planks");
+		hall(p, color, 5, (x, y, z) -> y == 0 ? "stripped_dark_oak_wood" : y == 4 ? "stripped_spruce_wood" : old.at(x, y, z), "spruce_log", "dark_oak");
+		windows(p, color, 1);
+		roof(p, -4, -13, 4, -7, 5, 1, "dark_oak", "spruce", (x, y, z) -> x == 0 && y == 7 ? "yellow_stained_glass" : y == 5 ? color + "_terracotta" : old.at(p.atX(x, z), y, p.atZ(x, z)));
+		// A few boards came off, and somebody nailed others over it.
+		for (int i = 0; i < 9; i++) p.set(s.random.nextInt(9) - 4, 6 + s.random.nextInt(3), -13 + s.random.nextInt(7), "oak_planks");
+		// A lookout at the back.
+		p.column(5, 0, 13, -12, "stripped_spruce_log");
+		for (int[] c : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) {
+			p.set(5 + c[0], 11, -12 + c[1], "spruce_slab[type=top]");
+			p.set(5 + c[0], 12, -12 + c[1], "spruce_fence");
+		}
+		for (int a = 1; a <= 4; a++) for (int y = 14; y <= 15; y++) p.set(5 + a, y, -12, a == 2 && y == 15 ? "white_wool" : "black_wool");
+		p.column(5, 14, 15, -12, "spruce_fence");
+		for (int side : new int[] {-1, 1}) {
+			p.set(side * 5, 0, -6, "barrel[facing=up]");
+			p.set(side * 5, 1, -6, side < 0 ? "lantern" : "barrel[facing=south]");
+		}
+		banners(p, color, 3);
+	}
+
+	/** A workshop of brick, with a green roof, a wheel on the wall and pipes that lead nowhere. */
+	private void works(Place p, String color) {
+		Block brick = (x, y, z) -> "bricks";
+		hall(p, color, 5, (x, y, z) -> y == 0 ? "polished_andesite" : y == 4 ? "waxed_cut_copper" : brick.at(x, y, z), "tuff_bricks", "brick");
+		windows(p, color, 1);
+		roof(p, -4, -13, 4, -7, 5, 1, "waxed_oxidized_cut_copper", "dark_oak", (x, y, z) -> x == 0 && y == 7 ? "waxed_copper_bulb[lit=true]" : y == 5 ? color + "_terracotta" : brick.at(p.atX(x, z), y, p.atZ(x, z)));
+		for (int side : new int[] {-1, 1}) {
+			// Boilers, with a pipe to the roof.
+			p.box(side * 5, 0, -12, side * 5, 3, -10, (x, y, z) -> y == 3 ? "waxed_cut_copper_slab" : z == -11 && y == 1 ? "waxed_copper_grate" : "waxed_exposed_copper");
+			p.column(side * 5, 3, 7, -11, "waxed_copper_block");
+			p.set(side * 4, 7, -11, "waxed_copper_block");
+			p.set(side * 3, 4, -6, "lantern[hanging=true]");
+		}
+		p.column(3, 8, 12, -12, "bricks");
+		p.set(3, 13, -12, "campfire");
+		p.column(-3, 8, 10, -12, "bricks");
+		p.set(-3, 11, -12, "campfire");
+		gear(p, 0, 7, -5, 3.2, true, false);
+		p.set(0, 7, -5, color + "_concrete");
+		banners(p, color, 2);
+	}
+
+	/** A ship that ran onto the rocks a long time ago, with its cargo all over the beach. */
+	private void wreck() {
+		int length = (int) Math.clamp(Math.round(core) + 2, 7, 12);
+		new Ship(this, new Place(0, 0, 0, s.random.nextInt(2)), new Ship.Look("spruce", "dark_oak", "dark_oak", "spruce", "dark_oak", "white", "light_gray", "black"), length, Math.max(2, length / 3), 4, true).draw();
+		for (int i = 0; i < 26; i++) {
+			int[] at = s.polar(Math.TAU * i / 26 + 0.1, plan.middle - 2.2 - i % 2);
+			if (!clear(at[0], at[1])) continue;
+			switch (i % 5) {
+				case 0 -> palmTree(at[0], 0, at[1], between(6, 9));
+				case 1 -> {
+					s.set(at[0], 0, at[1], "barrel[facing=up]");
+					stand(at[0] + 1, at[1], s.pick("barrel[facing=south]", "gold_block"));
+				}
+				case 2 -> boulder(at[0], 0, at[1], 1.5, 1.3, (x, y, z) -> mix(x, y, z, "stone", "andesite", "mossy_cobblestone"));
+				case 3 -> {
+					// A rib of the ship that came off.
+					s.column(at[0], 0, 2, at[1], "stripped_dark_oak_log");
+					s.set(at[0], 3, at[1], "dark_oak_fence");
+				}
+				default -> stand(at[0], at[1], "spruce_slab");
+			}
+			s.take(at[0], at[1], 1.6);
+		}
+	}
+
+	/** A tower with a clock on every side, and wheels as tall as a house around it. */
+	private void clock() {
+		int half = core > 6 ? 3 : 2, tall = 15;
+		s.box(-half, 0, -half, half, tall, half, (x, y, z) -> {
+			int ax = Math.abs(x), az = Math.abs(z), along = ax == half ? az : ax;
+			if (ax != half && az != half) return y == 0 || y == 7 ? "polished_andesite" : null;
+			if (ax == half && az == half) return y % 5 == 4 ? "waxed_copper_block" : "tuff_bricks";
+			if (y > 0 && y < 4 && along <= 1) return y == 3 ? "waxed_copper_grate" : null;
+			return y == 0 ? "polished_andesite" : y == 7 || y == tall ? "waxed_cut_copper" : "bricks";
+		});
+		s.floor(0, 0, 1);
+		// A way up inside, to the floor behind the clocks, and one more to the roof.
+		for (int y = 1; y <= tall; y++) {
+			s.set(-half + 1, y, 0, "ladder[facing=east]");
+			s.set(-half, y, 0, y < 4 ? "bricks" : s.get(-half, y, 0));
+		}
+		for (int turn = 0; turn < 4; turn++) {
+			Place p = new Place(0, 0, 0, turn);
+			int out = half + 1;
+			for (int a = -3; a <= 3; a++) for (int b = -3; b <= 3; b++) {
+				double d = Math.hypot(a, b);
+				if (d > 3.3 || Math.abs(a) > half) continue;
+				p.set(a, 11 + b, out, d > 2.6 ? "waxed_copper_block" : a == 0 && b >= 0 || b == 0 && a > 0 && a < 2 ? "black_concrete" : d > 2.1 && (a == 0 || b == 0) ? "gold_block" : "smooth_quartz");
+			}
+			// Steps up to every door.
+			for (int a = -1; a <= 1; a++) p.set(a, 0, out, stairs("brick", "north"));
+		}
+		// A roof that comes to a point.
+		for (int up = 0; up <= half + 1; up++) {
+			int w = half + 1 - up;
+			for (int x = -w; x <= w; x++) for (int z = -w; z <= w; z++) {
+				int ax = Math.abs(x), az = Math.abs(z);
+				if (Math.max(ax, az) != w) continue;
+				for (int k = 0; k < 2; k++) s.set(x, tall + 1 + up * 2 + k, z, k == 1 && w > 0 && ax != az ? "waxed_oxidized_cut_copper_stairs[facing=" + (az == w ? z > 0 ? "north" : "south" : x > 0 ? "west" : "east") + "]" : "waxed_oxidized_cut_copper");
+			}
+		}
+		int top = tall + 1 + (half + 2) * 2;
+		s.set(0, top, 0, "gold_block");
+		s.set(0, top + 1, 0, "lightning_rod[facing=up]");
+		for (int i = 0; i < 4; i++) {
+			Place p = new Place(0, 0, 0, i);
+			int far = (int) Math.round(plan.middle - 4);
+			if (far - half < 4 || !clear(p.atX(far - 2, far - 2), p.atZ(far - 2, far - 2))) continue;
+			if (i % 2 == 0) gear(p, far - 2, 1, far - 3, 3.4, true, false);
+			else chimney(p.atX(far - 2, far - 2), p.atZ(far - 2, far - 2), 9);
+		}
+		for (int i = 0; i < 24; i++) {
+			int[] at = s.polar(Math.TAU * i / 24 + 0.1, plan.middle - 2.2);
+			if (!clear(at[0], at[1])) continue;
+			switch (i % 4) {
+				case 0 -> tree(at[0], 0, at[1], "oak", between(5.5, 7.5), 3.2, 0.6, 4, 0, "oak", "azalea");
+				case 1 -> {
+					s.column(at[0], 0, 2, at[1], "waxed_cut_copper");
+					s.set(at[0], 3, at[1], "waxed_copper_bulb[lit=true]");
+				}
+				case 2 -> {
+					s.set(at[0], 0, at[1], "piston[facing=up]");
+					stand(at[0] + 1, at[1], "barrel[facing=up]");
+				}
+				default -> shrub(at[0], 0, at[1], 1.4, "azalea", "flowering_azalea");
+			}
+			s.take(at[0], at[1], 1.6);
+		}
+		s.light(0, 9, 0, 14);
+		s.light(0, 3, 0, 14);
+	}
+
 	/** A tower that gets thinner twice, with signs, terraces to stand on, and pads that throw you up. */
 	private void skyscraper() {
 		int half = Math.max(3, Math.min(6, (int) core - 1)), y = 0;
@@ -1485,6 +1728,8 @@ final class BedMaps extends Craft {
 			case ENDLESS -> "birch";
 			case PUMPKIN -> "dark_oak";
 			case NEON -> "warped";
+			case COVE -> "spruce";
+			case COPPER -> "oak";
 			default -> "oak";
 		};
 		for (Base b : plan.bases) {
@@ -1506,7 +1751,7 @@ final class BedMaps extends Craft {
 				if (chance(0.12)) s.set(x, 0, z, s.pick("white_carpet", "red_candle[candles=1]", "yellow_candle[candles=2]", "lime_candle[candles=1]", "light_blue_candle[candles=3]", "magenta_carpet"));
 				return;
 			}
-			if (kit.plants.length == 0 || !chance(thick)) return;
+			if (kit.plants.length == 0 || !chance(is(BedPlan.Theme.COVE) ? thick * 0.45 : thick) || is(BedPlan.Theme.COVE) && !ground.equals("sand")) return;
 			String plant = s.pick(kit.plants);
 			if (plant.equals("cactus_flower") || is(BedPlan.Theme.EMBER) && !ground.equals("crimson_nylium")) return;
 			if (plant.equals("tall_grass") || plant.equals("large_fern")) s.tall(x, 0, z, plant);
@@ -1530,6 +1775,8 @@ final class BedMaps extends Craft {
 						case EMBER -> "weeping_vines_plant";
 						case ENDLESS -> i == 1 ? "end_rod[facing=down]" : null;
 						case CANDY -> i < 3 ? "white_concrete" : null;
+						case COVE -> i < 3 ? "sandstone_wall" : null;
+						case COPPER -> i < 4 ? "iron_chain" : i == 4 ? "lantern[hanging=true]" : null;
 						case NEON -> i < 4 ? "iron_chain" : i == 4 ? "lantern[hanging=true]" : null;
 						case RUINS -> "cave_vines_plant[berries=" + chance(0.4) + "]";
 						default -> i == 1 ? "hanging_roots" : null;
@@ -1637,6 +1884,15 @@ final class BedMaps extends Craft {
 			case PUMPKIN -> {
 				if (chance(0.5)) bareTree(cx, y, cz, "dark_oak", 6);
 				else s.set(cx, y, cz, "jack_o_lantern[facing=" + facing(-cx, -cz) + "]");
+			}
+			case COVE -> palmTree(cx, y, cz, 5);
+			case COPPER -> {
+				// A balloon that's tied to its little island.
+				if (chance(0.4)) tree(cx, y, cz, "oak", 5, 2.6, 0.6, 4, 0, "oak", "azalea");
+				else {
+					s.column(cx, y, y + 5, cz, "waxed_cut_copper");
+					gear(new Place(cx, y, cz, s.random.nextInt(2)), 0, 5, 0, 2.6, true, false);
+				}
 			}
 			case NEON -> {
 				for (int b = 0; b < 7; b++) s.set(cx, y + b, cz, b == 6 ? "sea_lantern" : b % 2 == 0 ? "black_concrete" : "cyan_concrete");

@@ -131,7 +131,7 @@ A match can be one round, several rounds, first to a score, or a **tournament**,
 
 ### Bed Wars
 
-Every line-up from 1v1 to ten players on their own, and from 2v2 to 5v5. Each island has a bed, a forge, a shop and team upgrades. Diamonds and emeralds are further out, beds break near the end, and dragons finish the rest. Pick one of nine looks for the islands, and set the speed, prices, starting gear, bed cover, building height and more. Everyone can put their own favorites on the first page of the shop. Right-click the compass to say something to your team. Bots on it do what you say. Once every other bed is gone, it finds the last players for 2 emeralds.
+Every line-up from 1v1 to ten players on their own, and from 2v2 to 5v5. Each island has a bed, a forge, a shop and team upgrades. Diamonds and emeralds are further out, beds break near the end, and dragons finish the rest. Pick one of eleven looks for the islands, and set the speed, prices, starting gear, bed cover, building height and more. Everyone can put their own favorites on the first page of the shop. Right-click the compass to say something to your team. Bots on it do what you say. Once every other bed is gone, it finds the last players for 2 emeralds.
 
 ### Game Night
 

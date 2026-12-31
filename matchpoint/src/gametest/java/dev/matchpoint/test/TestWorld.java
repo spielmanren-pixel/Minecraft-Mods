@@ -6,6 +6,7 @@ import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Settings;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -153,7 +154,7 @@ public final class TestWorld {
 	static void click(ClientGameTestContext context, String label, int button) {
 		double[] at = context.computeOnClient(c -> {
 			AbstractWidget widget = find(c.gui.screen(), label);
-			check(widget != null, "There is a button called " + label);
+			check(widget != null, "There is a button called " + label + (widget != null ? "" : ", but only " + labels(c.gui.screen())));
 			tidy(c.gui.screen());
 			scrollTo(c.gui.screen(), widget);
 			double scale = c.getWindow().getGuiScale();
@@ -226,6 +227,15 @@ public final class TestWorld {
 			if (child instanceof AbstractWidget widget && !widget.getMessage().getString().isBlank()) all.add(widget.getMessage().getString());
 			if (child instanceof ContainerEventHandler inner) gather(inner, all);
 		}
+	}
+
+	private static List<String> labels(ContainerEventHandler parent) {
+		List<String> all = new ArrayList<>();
+		if (parent != null) for (GuiEventListener child : parent.children()) {
+			if (child instanceof AbstractWidget widget && !widget.getMessage().getString().isBlank()) all.add(widget.getMessage().getString());
+			if (child instanceof ContainerEventHandler inner) all.addAll(labels(inner));
+		}
+		return all;
 	}
 
 	static AbstractWidget find(ContainerEventHandler parent, String label) {

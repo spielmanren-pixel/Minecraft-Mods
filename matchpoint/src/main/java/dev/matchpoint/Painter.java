@@ -38,7 +38,7 @@ final class Painter {
 			+ "E5952B honeycomb_block D8C742 horn_coral horn_coral_block horn_coral_fan 91B7FD ice 888B87 iron_bars DCDCDC iron_block 4A4F60 iron_chain CACACA "
 			+ "iron_trapdoor E09A2A jack_o_lantern 3F8F16 jungle_leaves 554419 jungle_log jungle_wood A07350 jungle_planks 3A7A2A kelp kelp_plant seagrass 7C6036 "
 			+ "ladder E8B35A lantern 1E438C lapis_block E8741C lava C86A2A lava_cauldron AE8A52 lectern FF00FF barrier light 716C89 light_blue_terracotta 876A61 "
-			+ "light_gray_terracotta C06B4F lightning_rod waxed_cut_copper E8F0E8 lily_of_the_valley 208030 lily_pad 677534 lime_terracotta 929297 lodestone AE36A4 "
+			+ "light_gray_terracotta C06B4F lightning_rod copper_block copper_grate cut_copper D7966A copper_bulb 997F55 piston E8F0E8 lily_of_the_valley 208030 lily_pad 677534 lime_terracotta 929297 lodestone AE36A4 "
 			+ "magenta_shulker_box 95586C magenta_terracotta 8E3F1F magma_block 5E9A2E mangrove_leaves 534329 mangrove_log mangrove_wood 753630 mangrove_planks "
 			+ "4B3C2A mangrove_roots 71922A melon 596D2D moss_block moss_carpet 6E775C mossy_cobblestone mossy_cobblestone_wall 737963 mossy_stone_bricks 3C393D mud "
 			+ "89674F mud_brick mud_bricks 463B2D muddy_mangrove_roots CBC4B9 mushroom_stem 6F6265 mycelium 2C151A nether_brick nether_bricks 720202 "
@@ -60,8 +60,8 @@ final class Painter {
 			+ "B19056 stripped_oak_log stripped_oak_wood F5EEEC stripped_pale_oak_wood 735934 stripped_spruce_log stripped_spruce_wood 95C065 sugar_cane D9CC9F "
 			+ "suspicious_sand 3A8A3A tall_seagrass E2AA9E target 985E43 terracotta 3157CF tube_coral tube_coral_block tube_coral_fan 6C6D66 tuff 62675F "
 			+ "chiseled_tuff polished_tuff tuff_bricks E4E0C0 turtle_egg E5F4E4 verdant_froglight 4F7F2A vine FFD866 wall_torch 149085 nether_sprouts warped_fungus "
-			+ "warped_roots 2B7265 warped_nylium 2B6863 warped_planks 3A3A4E warped_stem 167779 warped_wart_block 3A66D8 water A17D67 waxed_exposed_cut_copper 52A284 "
-			+ "waxed_oxidized_copper waxed_oxidized_cut_copper 6C996E waxed_weathered_copper waxed_weathered_cut_copper 8A0A0A weeping_vines weeping_vines_plant "
+			+ "warped_roots 2B7265 warped_nylium 2B6863 warped_planks 3A3A4E warped_stem 167779 warped_wart_block 3A66D8 water A17D67 exposed_copper exposed_copper_trapdoor exposed_cut_copper 52A284 "
+			+ "oxidized_copper oxidized_cut_copper 6C996E weathered_copper weathered_cut_copper 8A0A0A weeping_vines weeping_vines_plant "
 			+ "B8A040 beetroots carrots wheat D1B1A1 white_terracotta E8F0E0 white_tulip 2A2A20 wither_rose BA8523 yellow_terracotta ";
 	private static final Map<String, double[]> colors = new java.util.concurrent.ConcurrentHashMap<>();
 	/** Plants and the like are two flat pictures that cross. */
@@ -566,7 +566,7 @@ final class Painter {
 		m.spec = spec;
 		int i = spec.indexOf('[');
 		m.name = i < 0 ? spec : spec.substring(0, i);
-		String n = m.name;
+		String n = m.name.startsWith("waxed_") ? m.name.substring(6) : m.name;
 		m.emit = emit(n, spec);
 		if (n.equals("light") || n.equals("barrier") || n.equals("structure_void")) {
 			m.skip = true;

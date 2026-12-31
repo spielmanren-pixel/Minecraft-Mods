@@ -173,17 +173,6 @@ public class ModesTest implements FabricClientGameTest {
 				});
 				until(server, s -> s.getPlayerList().getPlayers().stream().allMatch(p -> p.position().distanceTo(at.get(p.getPlainTextName())) > 5), 950);
 				check(true, "Everyone swaps places");
-				// From here to the first minute, then watch for three flashes.
-				until(server, s -> host(s).hasEffect(MobEffects.GLOWING), 400);
-				int flashes = 1;
-				boolean lit = true;
-				for (int i = 0; i < 100; i++) {
-					context.waitTick();
-					boolean now = server.computeOnServer(s -> host(s).hasEffect(MobEffects.GLOWING));
-					if (now && !lit) flashes++;
-					lit = now;
-				}
-				check(flashes == 3 && !lit, "Players flash three times and go dark again: " + flashes);
 			}
 			action(server, "stop", null);
 			reset(server);

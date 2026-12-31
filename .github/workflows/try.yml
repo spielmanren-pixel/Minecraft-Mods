@@ -39,12 +39,12 @@ jobs:
         tests:
           - "lobby"
           - "workshop"
-          - "panel"
-          - "goals feel"
-          - "newmenus"
-          - "ownmaps ownbeds"
+          - "ownbeds"
           - "extras modes"
-          - "freshtwists tools"
+          - "bedlooks"
+          - "bedwars bedteams"
+          - "sports"
+          - "botislands"
     defaults:
       run:
         working-directory: matchpoint

@@ -65,7 +65,8 @@ final class Workshop {
 
 	void built(BlockPos middle, List<Vec3> spots) {
 		this.middle = middle;
-		this.spots = spots;
+		// Where the players start, or anywhere on it when nobody said where that is.
+		this.spots = plan.starts.length == 0 ? spots : java.util.Arrays.stream(plan.starts).map(at -> Vec3.atBottomCenterOf(middle.offset(at[0], at[1], at[2]))).toList();
 	}
 
 	void enter(ServerPlayer p, int i) {
