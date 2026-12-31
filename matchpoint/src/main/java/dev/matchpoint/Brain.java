@@ -81,6 +81,10 @@ final class Brain {
 	private boolean wayWhole;
 	private Vec3 wasAt = Vec3.ZERO;
 	private int stuck, dodgeUntil;
+	/** When it last got on with breaking a block, and how often the way it found led nowhere. */
+	private int minedAt = -100, blind;
+	/** Nobody breaks through a wall just to have a look around. */
+	private boolean strolls;
 	/** For how long it has wanted to go somewhere without getting away from here. */
 	private int tries;
 	private Vec3 here;
@@ -1247,6 +1251,7 @@ final class Brain {
 			return !level.getBlockState(at).isAir();
 		}
 		dug += state.getDestroyProgress(me, level, at);
+		minedAt = now;
 		if (now % 5 == 0) swing();
 		if (dug < 1.05f) return true;
 		me.gameMode.handleBlockBreakAction(at, Action.STOP_DESTROY_BLOCK, Direction.UP, level.getMaxY(), -1);
@@ -1267,8 +1272,20 @@ final class Brain {
 
 	Walk walk() {
 		boolean builds = builds();
-		return new Walk(me.level()).lays(builds ? Math.min(blocks(), 64) : 0).digs(builds && (stuck > 1 || eager && stuck > 0)).tall(me.getBbHeight()).eager(eager && builds && blocks() > 0).keeps(at -> game.play != null && game.play.firm(at))
+		return new Walk(me.level()).lays(builds ? Math.min(blocks(), 64) : 0).digs(builds && !strolls && (stuck > 1 || eager && stuck > 0) ? this::work : null).tall(me.getBbHeight()).eager(eager && builds && blocks() > 0).keeps(at -> game.play != null && game.play.firm(at))
 			.drops((int) me.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) + (health() > 0.7f && stuck > 0 ? 3 : 0)).avoids(this::shuns);
+	}
+
+	/** How long it would take to get through a block with the best thing it carries, in ticks. */
+	private double work(BlockPos at) {
+		BlockState state = me.level().getBlockState(at);
+		float hard = state.getDestroySpeed(me.level(), at), best = state.requiresCorrectToolForDrops() ? 0.01f : 0.033f;
+		if (hard < 0) return Double.MAX_VALUE;
+		for (int i = 0; i < 36; i++) {
+			ItemStack s = bag().getItem(i);
+			if (!s.isEmpty()) best = Math.max(best, s.getDestroySpeed(state) * (state.requiresCorrectToolForDrops() && !s.isCorrectToolForDrops(state) ? 0.01f : 0.033f));
+		}
+		return hard / best * (me.isInWater() ? 5 : 1);
 	}
 
 	private double shuns(BlockPos at) {
@@ -1294,7 +1311,10 @@ final class Brain {
 			searchedAt = now;
 			finds++;
 			Walk walk = walk();
-			List<Walk.Step> found = walk.find(at, to, close, far > 40 ? 1500 : 900);
+			// When the last way led nowhere, it thinks about this one a bit longer.
+			List<Walk.Step> found = walk.find(at, to, close, (far > 40 ? 1500 : 900) * (blind > 0 ? 4 : 1));
+			Vec3 end = found.isEmpty() ? at : found.getLast().spot();
+			blind = walk.whole() || Math.hypot(to.x - end.x, to.z - end.z) < far - 5 ? 0 : blind > 3 ? -8 : blind + 1;
 			way = walk.smooth(at, found);
 			next = 0;
 			wayAt = now;
@@ -1417,7 +1437,7 @@ final class Brain {
 			tries = 0;
 		} else if (++tries >= 300 && tries % 50 == 0 && free()) return;
 		if (now % 25 != 0) return;
-		boolean wants = heads != null || !way.isEmpty();
+		boolean wants = (heads != null || !way.isEmpty()) && now - minedAt > 8;
 		if (wants && me.position().distanceToSqr(wasAt) < 0.35) {
 			stuck++;
 			stucks++;
@@ -1512,7 +1532,9 @@ final class Brain {
 				spot = at == null ? me.position() : Vec3.atBottomCenterOf(at);
 			} else knewAt = now - level(60, 60, 45, 40);
 		}
+		strolls = true;
 		if (go(spot, 2)) until = Math.min(until, now + random.nextInt(40));
+		strolls = false;
 	}
 
 	// When there's nothing to play
