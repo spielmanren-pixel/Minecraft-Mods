@@ -21,7 +21,7 @@ final class Field extends EditBox {
 	}
 
 	private int in() {
-		return icon == null ? 8 : 21;
+		return icon == null ? 8 : 23;
 	}
 
 	@Override

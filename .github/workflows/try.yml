@@ -20,6 +20,18 @@ jobs:
       - run: ./gradlew help > /dev/null 2>&1 || true
       - name: Compile
         run: ./gradlew -I ../more.gradle compileJava compileClientJava compileGametestJava --continue --console=plain 2>&1 | tail -n 4000; exit ${PIPESTATUS[0]}
+      - name: Size
+        run: |
+          for g in source,lines none; do
+            G=$g ./gradlew packed --console=plain --no-configuration-cache > /tmp/p.txt 2>&1 || { tail -60 /tmp/p.txt; exit 1; }
+            ls -l build/libs build/core | sed "s/^/SIZE $g /"
+          done
+          unzip -l build/libs/matchpoint-*[0-9].jar | sed 's/^/SIZE /'; unzip -p build/libs/matchpoint-*[0-9].jar fabric.mod.json | sed 's/^/SIZE /'
+          unzip -l build/core/matchpoint-core.jar | grep -v "class$" | sed 's/^/SIZE /'
+          python3 -c "
+          import zipfile,collections
+          z=zipfile.ZipFile('build/core/matchpoint-core.jar')
+          for i in sorted(z.infolist(),key=lambda i:-i.file_size)[:25]: print('SIZE',i.file_size,i.filename)"
       - name: Names
         run: |
           J=$(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1)
@@ -37,16 +49,13 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "display"
-          - "paintbuild"
-          - "lobby"
-          - "workshop"
-          - "ownbeds"
-          - "botbuild"
-          - "quick match"
-          - "bots"
-          - "newmenus"
-          - "bedwars"
+          - "panel"
+          - "paintbuild stats"
+          - "display quick"
+          - "newmenus icons"
+          - "speed summary"
+          - "floorgames partygames"
+          - "friends heads"
     defaults:
       run:
         working-directory: matchpoint
@@ -73,6 +82,7 @@ jobs:
         timeout-minutes: 20
         env:
           TESTS: ${{ matrix.tests }}
+          PACKED: 1
           # The virtual screen has no sRGB support.
           SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
         run: |

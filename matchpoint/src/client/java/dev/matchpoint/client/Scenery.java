@@ -12,24 +12,26 @@ import net.minecraft.resources.Identifier;
 
 /** Pictures of the places, slowly passing by. When another one is chosen, it fades over. */
 final class Scenery {
-	/** How big the pictures are in their files. */
-	private static final int WIDE = 512, TALL = 320;
+	private static final int WIDE = dev.matchpoint.Pictures.WIDE, TALL = dev.matchpoint.Pictures.HIGH;
+	private static final Identifier MY_WORLD = Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/my_world.png");
 	private static Identifier now, before;
 	private static double changed = -10;
 
 	private Scenery() {
 	}
 
-	/** Where the picture of a map or a kind of Bed Wars islands is, or null. */
+	/** Where the picture of a map or a kind of Bed Wars islands is, or null. It may not be painted yet. */
 	private static Identifier file(Object what) {
 		if (what instanceof Place place && place.map() == ArenaMap.OWN) return Made.own(place.own());
-		String name = name(what instanceof Place place ? place.map() : what);
-		return name == null ? null : Identifier.fromNamespaceAndPath("matchpoint", "textures/maps/" + name + ".png");
+		if (what == ArenaMap.MY_WORLD || what instanceof Place place && place.map() == ArenaMap.MY_WORLD) return MY_WORLD;
+		String name = name(what);
+		return name == null ? null : Made.map(name);
 	}
 
 	private static String name(Object what) {
+		if (what instanceof Place place) return name(place.map());
 		if (what == ArenaMap.BED_ISLANDS) return "bed_blossom";
-		if (what instanceof ArenaMap map) return ArenaMap.BUILT.contains(map) || map == ArenaMap.MY_WORLD || map.special() && map != ArenaMap.LOBBY ? map.name().toLowerCase(Locale.ROOT) : null;
+		if (what instanceof ArenaMap map) return ArenaMap.BUILT.contains(map) || map.special() && map != ArenaMap.LOBBY ? map.name().toLowerCase(Locale.ROOT) : null;
 		return what instanceof BedPlan.Theme theme && BedPlan.BUILT.contains(theme) ? "bed_" + theme.name().toLowerCase(Locale.ROOT) : null;
 	}
 
@@ -40,7 +42,7 @@ final class Scenery {
 
 	/** Whether there's a picture of it: of a map, or a kind of Bed Wars islands. */
 	static boolean has(Object what) {
-		return file(what) != null;
+		return what == ArenaMap.MY_WORLD || name(what) != null || file(what) != null;
 	}
 
 	/** The place with this name, or the one where this game is always played. Null when there's no picture of it. */
@@ -69,7 +71,7 @@ final class Scenery {
 
 	static void show(GuiGraphicsExtractor g, Settings s, float x, float y, float w, float h) {
 		Identifier wanted = of(s);
-		if (!wanted.equals(now)) {
+		if (!java.util.Objects.equals(wanted, now)) {
 			before = now;
 			now = wanted;
 			changed = Motion.now();
@@ -82,7 +84,7 @@ final class Scenery {
 			drift(g, before, x, y, w, h, 0);
 		}
 		Draw.alpha = whole * t;
-		drift(g, now, x, y, w, h, 0);
+		if (now != null) drift(g, now, x, y, w, h, 0);
 		Draw.alpha = whole;
 		g.disableScissor();
 	}
@@ -120,7 +122,10 @@ final class Scenery {
 	 */
 	static void round(GuiGraphicsExtractor g, Object what, float x, float y, float w, float h, float r, int which, float zoom, double offset) {
 		Identifier file = file(what);
-		if (file == null) file = file(ArenaMap.TOWN);
+		if (file == null) {
+			Draw.round(g, x, y, w, h, r, 0xFF2B2E33, which);
+			return;
+		}
 		int s = Type.scale, x0 = Math.round(x * s), y0 = Math.round(y * s), wide = Math.round((x + w) * s) - x0, tall = Math.round((y + h) * s) - y0, round = Math.min(Math.round(r * s), Math.min(wide, tall) / 2);
 		double time = Motion.calm || offset < 0 ? Math.max(0, offset) : Motion.now() + offset;
 		double size = Math.max(wide / (double) WIDE, tall / (double) TALL) * zoom * (offset < 0 ? 1 : 1.13 + 0.05 * Math.sin(time / 11));

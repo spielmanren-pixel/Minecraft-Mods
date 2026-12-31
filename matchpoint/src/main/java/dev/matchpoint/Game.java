@@ -3409,8 +3409,8 @@ public class Game {
 		String what = text.strip();
 		switch (what.toLowerCase(java.util.Locale.ROOT)) {
 			case "" -> {
-				if (online.canReturn()) return mayControl(player) ? "The worldwide leaderboard is off. Type /mp leaderboard on to turn it on." : "The worldwide leaderboard is off. Type /mp top for the best players here.";
-				if (online.address().isEmpty()) return mayControl(player) ? "There's no worldwide leaderboard yet. Type /mp leaderboard and its address to add one." : "There's no worldwide leaderboard yet. Type /mp top for the best players here.";
+				if (online.canReturn()) return mayControl(player) ? "The worldwide leaderboard is off. Type /mp leaderboard on to turn it on." : "The worldwide leaderboard is off. Type /mp stats for the best players here.";
+				if (online.address().isEmpty()) return mayControl(player) ? "There's no worldwide leaderboard yet. Type /mp leaderboard and its address to add one." : "There's no worldwide leaderboard yet. Type /mp stats for the best players here.";
 				openStats(player, "", "world");
 			}
 			case "hide", "show" -> {

@@ -90,7 +90,7 @@ final class BedWars extends Play {
 
 	/** What happens to everyone as the game goes on, and after how many seconds. */
 	enum Stage {
-		DIAMOND2("Diamond II", 360), EMERALD2("Emerald II", 720), DIAMOND3("Diamond III", 1080), EMERALD3("Emerald III", 1440), BEDS("Beds gone", 1800), DRAGONS("Sudden Death", 2400), OVER("Game End", 3000);
+		DIAMOND2("Diamond II", 360), EMERALD2("Emerald II", 720), DIAMOND3("Diamond III", 1080), EMERALD3("Emerald III", 1440), BEDS("Bed gone", 1800), DRAGONS("Sudden Death", 2400), OVER("Game End", 3000);
 
 		final String label;
 		final int seconds;

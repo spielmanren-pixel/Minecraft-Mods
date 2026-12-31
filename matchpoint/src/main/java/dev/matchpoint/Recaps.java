@@ -337,7 +337,7 @@ final class Recaps {
 			Recap whole = Recap.whole(all, "", all.size() + " rounds so far", "wins", false);
 			Person best = whole.people.getFirst();
 			long same = whole.people.stream().filter(p -> p.total == best.total).count();
-			whole.title = best.total == 0 ? "Nobody has won yet" : same > 1 ? "It's a tie!" : best.name + " leads the evening";
+			whole.title = best.total == 0 ? "Nobody has won yet" : same > 1 ? "It's a tie!" : best.name + " is ahead";
 			return whole;
 		}
 		for (Recap r : data.rounds) if (r.id == id) return r;

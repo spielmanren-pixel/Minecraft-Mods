@@ -225,6 +225,7 @@ public class PlayTest implements FabricClientGameTest {
 	private static void build(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = goal(Settings.Goal.BUILD);
 		settings.fightMinutes = 1;
+		settings.ideaSeconds = 120;
 		start(context, server, settings, "play-build");
 		List<Friend> all = server.computeOnServer(s -> java.util.stream.Stream.of("Friend1", "Friend2", "Friend3").map(n -> new Friend(s, n).look()).toList());
 		server.runOnServer(s -> {

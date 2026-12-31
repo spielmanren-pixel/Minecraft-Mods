@@ -62,6 +62,24 @@ public final class Seen {
 		return ((MoveScreen) net.minecraft.client.Minecraft.getInstance().gui.screen()).middle(score);
 	}
 
+	/** How many pictures of maps are painted. */
+	public static int pictures() {
+		return (int) dev.matchpoint.Pictures.names().stream().filter(Gallery::has).count();
+	}
+
+	/** Whether the game can load one of them. */
+	public static boolean picture(String name) {
+		try {
+			net.minecraft.server.packs.resources.Resource file = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(Made.map(name)).orElseThrow();
+			file.metadata();
+			try (java.io.InputStream in = file.open(); com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+				return image.getWidth() == dev.matchpoint.Pictures.WIDE;
+			}
+		} catch (java.io.IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** Something goes wrong on the page that's open. */
 	public static void mistake() {
 		Stage.safely(() -> {

@@ -642,7 +642,7 @@ public class Settings {
 		EASY("Easy", "They miss a lot and turn slowly."),
 		NORMAL("Normal", "About as good as most people."),
 		HARD("Hard", "They block, combo and hardly miss."),
-		INSANE("Insane", "As good as they get. Good luck!"),
+		INSANE("Insane", "As good as they get."),
 		MIXED("A bit of everything", "Every bot is as good as it is.");
 
 		public final String label, help;
@@ -972,7 +972,7 @@ public class Settings {
 
 	public enum Heroes implements Named {
 		OFF("Off", null),
-		CHOOSE("Everyone picks", "Pick one of 21 heroes. F uses your power. Fighting charges a bigger one."),
+		CHOOSE("Everyone picks", "F uses your power. Fighting charges a bigger one."),
 		RANDOM("Random heroes", "A random hero every round. F uses your power. Fighting charges a bigger one.");
 
 		public final String label;

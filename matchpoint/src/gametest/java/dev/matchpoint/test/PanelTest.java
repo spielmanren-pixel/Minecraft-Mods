@@ -8,8 +8,10 @@ import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Options;
 import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
+import dev.matchpoint.Pictures;
 import dev.matchpoint.Settings;
 import dev.matchpoint.ArenaMap;
+import dev.matchpoint.BedPlan;
 import dev.matchpoint.Twist;
 import dev.matchpoint.client.Neat;
 import dev.matchpoint.client.MatchpointScreen;
@@ -19,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -453,7 +456,9 @@ public class PanelTest implements FabricClientGameTest {
 		click(context, volcano);
 		context.waitTicks(3);
 		check(Saving.settings().map == dev.matchpoint.ArenaMap.VOLCANO && shows(context, "Map: " + volcano + "..."), "A click picks the map");
-		for (dev.matchpoint.ArenaMap map : dev.matchpoint.ArenaMap.BUILT) check(PanelTest.class.getResource("/assets/matchpoint/textures/maps/" + map.name().toLowerCase(java.util.Locale.ROOT) + ".png") != null, map + " has a picture");
+		context.waitFor(c -> Seen.pictures() == Pictures.names().size(), 2400);
+		check(ArenaMap.BUILT.stream().allMatch(m -> Pictures.names().contains(m.name().toLowerCase(Locale.ROOT))) && BedPlan.BUILT.stream().allMatch(t -> Pictures.names().contains("bed_" + t.name().toLowerCase(Locale.ROOT))), "Every map has a picture, and they're all painted by now");
+		check(context.computeOnClient(c -> Seen.picture("volcano") && Seen.picture("bed_cove")), "And the game shows them like any other picture");
 	}
 
 	private static void lists(ClientGameTestContext context) {

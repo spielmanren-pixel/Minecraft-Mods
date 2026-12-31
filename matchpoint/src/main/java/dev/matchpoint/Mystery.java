@@ -196,7 +196,7 @@ final class Mystery extends Play {
 	@Override
 	void onKill(Contestant killer, Contestant victim) {
 		ServerPlayer p = game.player(killer);
-		if (p != null) game.flash(p, Component.literal(murderers.contains(killer.id) ? "Hope nobody saw that" : murderers.contains(victim.id) ? "You got the murderer!" : "They were innocent").withStyle(ChatFormatting.GOLD));
+		if (p != null && !murderers.contains(killer.id)) game.flash(p, Component.literal(murderers.contains(victim.id) ? "You got the murderer!" : "They were innocent").withStyle(ChatFormatting.GOLD));
 	}
 
 	@Override
