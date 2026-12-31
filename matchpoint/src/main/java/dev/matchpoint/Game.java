@@ -347,6 +347,7 @@ public class Game {
 		}
 		if (action.equals("drawn")) {
 			if (flyover != null) flyover.drawn(player);
+			replays.drawn(player);
 			return;
 		}
 		if (action.equals("missing")) {
@@ -1723,11 +1724,8 @@ public class Game {
 				p.sendSystemMessage(Component.literal("That's all " + settings.itemSlots + " of your items. ").withStyle(ChatFormatting.GRAY).append(Component.literal("[I'm ready]")
 					.withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent.RunCommand("/ready")))));
 			}
-			if (settings.gatherMode == Settings.GatherMode.ITEM_LIMIT && clock % 40 == 20) {
-				int used = ItemRules.usedSlots(p);
-				steady(p, Component.literal(used + " / " + settings.itemSlots + " items" + (used == settings.itemSlots ? ", full" : used > settings.itemSlots ? ", too many! Put some back" : ""))
-					.withStyle(used > settings.itemSlots ? ChatFormatting.RED : used == settings.itemSlots ? ChatFormatting.GOLD : ChatFormatting.WHITE));
-			}
+			int used = settings.gatherMode == Settings.GatherMode.ITEM_LIMIT && clock % 40 == 20 ? ItemRules.usedSlots(p) : 0;
+			if (used > settings.itemSlots) steady(p, Hud.Line.HINT, Component.literal(used + " of " + settings.itemSlots + " items. Put some back").withStyle(ChatFormatting.RED));
 		});
 		if (clock <= 1) {
 			stillAt.clear();
@@ -1922,7 +1920,7 @@ public class Game {
 			return;
 		}
 		// It may have been voted for only just now.
-		if (settings.time == Settings.Time.FITS) setTime(look().time());
+		if (settings.time == Settings.Time.FITS) setTime(hour());
 		if (keeping) {
 			keeping = false;
 			if (standing.plan.equals(new Blueprints.Key(settings.map, mapRadius(), contestants.size(), settings.floors, own))) {
@@ -2335,6 +2333,8 @@ public class Game {
 		loadedAt = -1;
 		if (settings.map != ArenaMap.MY_WORLD && lobby == null) fly(Vec3.atBottomCenterOf(center), scenery);
 		assignTeams();
+		// Whoever only watches comes along.
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) if (p.isSpectator() && !contestants.containsKey(p.getUUID()) && lost(p)) overlook(p);
 		List<Contestant> order = new ArrayList<>(contestants.values());
 		Collections.shuffle(order);
 		// Teammates start next to each other.
@@ -2350,9 +2350,9 @@ public class Game {
 			c.help = matchRunning && settings.underdog ? help(c) : 0;
 			Vec3 its = play == null ? null : play.startAt(c);
 			c.spot = its != null ? its : spots.get(i);
-			// Everyone looks at the middle. In the maze that's a wall, so there they look down the corridor.
+			// Everyone looks at the middle.
 			Float looks = play == null ? null : play.looks(c.spot);
-			c.yaw = looks != null ? looks : openWay(c.spot, yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0));
+			c.yaw = looks != null ? looks : openWay(c.spot, yawTowards(c.spot, middle));
 			ServerPlayer player = revive(player(c));
 			moveTo(player, c.spot, c.yaw);
 			prepareFighter(c, player);
@@ -2648,7 +2648,7 @@ public class Game {
 		// After coming back, how long nothing can hurt them.
 		if (settings.safeTimer && clock % 10 == 0) eachFighter((c, p) -> {
 			int left = c.safeUntil - clock;
-			if (left > 0 && p.isAlive()) steady(p, Hud.Line.SAFE, Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
+			if (left > 0 && p.isAlive()) steady(p, Hud.Line.WAIT, Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
 		});
 		if (settings.autoArmor && clock % 20 == 10) eachFighter((c, p) -> {
 			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
@@ -2667,35 +2667,6 @@ public class Game {
 			note(Component.empty(), Component.literal("The border is closing in!").withStyle(ChatFormatting.RED));
 		}
 		if (settings.pointTheWay && clock % 100 == 0) pointTheWay();
-		// Most kills and arms race: where you stand next to whoever leads.
-		if ((settings.goal == Settings.Goal.MOST_KILLS || settings.goal == Settings.Goal.ARMS_RACE) && clock % 40 == 25 && settings.teams == 0) {
-			boolean race = settings.goal == Settings.Goal.ARMS_RACE;
-			Contestant lead = contestants.values().stream().max(Comparator.comparingInt((Contestant o) -> race ? o.level : o.kills)).orElse(null);
-			eachFighter((c, p) -> {
-				if (lead == null) return;
-				int mine = race ? c.level + 1 : c.kills, top = race ? lead.level + 1 : lead.kills;
-				String what = race ? "Weapon " + mine + " of " + ladder.size() : mine + (mine == 1 ? " kill" : " kills");
-				String rest = lead == c || mine >= top ? ", you lead" : ", " + lead.name + " leads with " + (race ? "weapon " + top : top + (top == 1 ? " kill" : " kills"));
-				steady(p, Component.literal(what).withStyle(ChatFormatting.GOLD).append(Component.literal(rest).withStyle(ChatFormatting.GRAY)));
-			});
-		}
-		// Siege: how many monsters are still around.
-		if (settings.goal == Settings.Goal.SIEGE && clock % 40 == 25) {
-			int left = goals.monstersLeft();
-			if (left > 0) eachFighter((c, p) -> steady(p, Component.literal("Wave " + goals.wave + ": " + left + (left == 1 ? " monster left" : " monsters left")).withStyle(ChatFormatting.RED)));
-		}
-		// Infection: the infected see the nearest survivor, and survivors the nearest infected.
-		if (settings.goal == Settings.Goal.INFECTION && clock % 20 == 15) eachFighter((c, p) -> {
-			ServerPlayer nearest = null;
-			for (Contestant o : fighters()) {
-				ServerPlayer op = player(o);
-				if (op == null || o.camp == c.camp || op.level() != p.level()) continue;
-				if (nearest == null || op.distanceToSqr(p) < nearest.distanceToSqr(p)) nearest = op;
-			}
-			if (nearest == null) return;
-			boolean hunting = c.camp == Camp.INFECTED;
-			steady(p, Component.literal((hunting ? "Nearest survivor: " : "Nearest infected: ") + Math.round(nearest.distanceTo(p)) + " blocks " + direction(p.position(), nearest.position())).withStyle(hunting ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
-		});
 		pace.part("goal");
 		if (settings.goal == Settings.Goal.HILL) tickHill();
 		if (settings.goal == Settings.Goal.JUGGERNAUT) tickJuggernaut();
@@ -2723,8 +2694,6 @@ public class Game {
 			note(Component.literal("Fight!").withStyle(ChatFormatting.RED), Component.literal("You can hurt each other now"));
 			sound(SoundEvents.NOTE_BLOCK_PLING.value(), 2);
 		}
-		// While nobody can be hurt yet, everyone sees how long that lasts.
-		if (grace > 0 && clock % 20 == 0) eachFighter((c, p) -> steady(p, Hud.Line.GRACE, Component.literal("Fighting starts in " + (grace + 19) / 20 + "s").withStyle(grace <= 100 ? ChatFormatting.YELLOW : ChatFormatting.GREEN)));
 		if (grace > 0 && grace <= 60 && grace % 20 == 0) sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.4f);
 		if (clock % 10 == 0) {
 			long alive = contestants.values().stream().filter(c -> c.lives > 0).count();
@@ -2793,7 +2762,7 @@ public class Game {
 		double reach = settings.hillRadius + 0.5;
 		if (settings.hillMoveSeconds > 0 && clock > 0 && clock % (settings.hillMoveSeconds * 20) == 0) {
 			hill = supplySpot(level);
-			note(Component.empty(), Component.literal("The ring moved!").withStyle(ChatFormatting.AQUA));
+			eachFighter((c, p) -> flash(p, Component.literal("The ring moved: " + Math.round(Math.sqrt(p.blockPosition().distSqr(hill))) + " blocks " + direction(p.position(), Vec3.atBottomCenterOf(hill))).withStyle(ChatFormatting.AQUA)));
 			broadcast(Component.literal("The ring is at " + hill.getX() + ", " + hill.getY() + ", " + hill.getZ()).withStyle(ChatFormatting.AQUA));
 		}
 		if (clock % 10 == 0) {
@@ -2811,16 +2780,6 @@ public class Game {
 		eachContestant((c, p) -> {
 			double dx = p.getX() - hill.getX() - 0.5, dz = p.getZ() - hill.getZ() - 0.5;
 			if (fighting(c, p) && dx * dx + dz * dz <= reach * reach && Math.abs(p.getY() - hill.getY()) < 10) there.add(side(c));
-		});
-		// Everyone knows where the ring is, and how their side is doing on it.
-		Vec3 ring = Vec3.atBottomCenterOf(hill);
-		eachFighter((c, p) -> {
-			double dx = p.getX() - ring.x, dz = p.getZ() - ring.z;
-			boolean on = dx * dx + dz * dz <= reach * reach && Math.abs(p.getY() - hill.getY()) < 10;
-			int mine = held.getOrDefault(side(c), 0);
-			Component text = on ? Component.literal(there.size() > 1 ? "Push them off the ring!" : "On the ring: " + Math.min(mine + 1, settings.target()) + " of " + settings.target() + "s").withStyle(there.size() > 1 ? ChatFormatting.RED : ChatFormatting.GREEN)
-				: Component.literal("The ring is " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " blocks " + direction(p.position(), ring) + ", you have " + mine + " of " + settings.target() + "s").withStyle(ChatFormatting.AQUA);
-			steady(p, text);
 		});
 		if (there.size() != 1) return;
 		if (score(there.iterator().next(), 1)) finish(pendingWinner);
@@ -2904,7 +2863,6 @@ public class Game {
 		}
 		if (!fighting(c, player(c))) return;
 		player(c).addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
-		steady(player(c), Component.literal("You're the juggernaut: " + held.getOrDefault(side(c), 0) + " of " + settings.target() + "s").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
 		if (clock < settings.graceSeconds * 20) return;
 		score(c, 1);
 	}
@@ -4431,10 +4389,6 @@ public class Game {
 	}
 
 	/** An ongoing line above the hotbar about the goal, like the ring or the item count. */
-	void steady(ServerPlayer p, Component text) {
-		hud.ongoing(p, Hud.Line.GOAL, text);
-	}
-
 	void steady(ServerPlayer p, Hud.Line line, Component text) {
 		hud.ongoing(p, line, text);
 	}
@@ -4534,20 +4488,24 @@ public class Game {
 				ServerPlayer next = fighting.stream().filter(f -> f != p).findFirst().orElse(null);
 				p.setCamera(next == null ? p : next);
 				if (next != null) flash(p, Component.literal("Now watching " + next.getPlainTextName() + ". /watch next to switch").withStyle(ChatFormatting.AQUA));
-			} else if (p.getCamera() instanceof ServerPlayer seen && seen != p && clock % 40 == 0) {
-				// How the one you watch is doing, now and then.
-				Contestant sc = contestants.get(seen.getUUID());
-				steady(p, Hud.Line.WATCHING, Component.literal("Watching " + seen.getPlainTextName() + "  ").withStyle(ChatFormatting.AQUA)
-					.append(Component.literal("\u2764 " + halves(seen.getHealth())).withStyle(ChatFormatting.RED))
-					.append(Component.literal(sc == null ? "" : "  " + sc.kills + (sc.kills == 1 ? " kill" : " kills") + (sc.streak >= 2 ? ", " + sc.streak + " in a row" : "")
-						+ (settings.usesLives() ? ", " + sc.lives + (sc.lives == 1 ? " life" : " lives") : "")).withStyle(ChatFormatting.GRAY)));
 			}
 			if (settings.watcherNightVision && clock % 100 == 0) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false));
-			if (!mayControl(p) && p.level() == level && p.getCamera() == p && p.distanceToSqr(Vec3.atCenterOf(center)) > 300 * 300) {
-				p.teleportTo(level, center.getX() + 0.5, center.getY() + 20, center.getZ() + 0.5, java.util.Set.of(), p.getYRot(), 30, true);
+			if (!mayControl(p) && p.getCamera() == p && lost(p)) {
+				overlook(p);
 				flash(p, Component.literal("Back to the fight").withStyle(ChatFormatting.GRAY));
 			}
 		}
+	}
+
+	/** Whether someone is so far from the map that they can't see anything of the game. The lobby is close enough to look like it's near. */
+	private boolean lost(ServerPlayer p) {
+		double far = settings.map == ArenaMap.MY_WORLD ? 300 : mapRadius() + 80;
+		return p.level() != arenaLevel() || p.distanceToSqr(Vec3.atCenterOf(center)) > far * far;
+	}
+
+	/** Above the middle, where whoever only watches sees all of it. */
+	private void overlook(ServerPlayer p) {
+		p.teleportTo(arenaLevel(), center.getX() + 0.5, center.getY() + 20, center.getZ() + 0.5, java.util.Set.of(), p.getYRot(), 30, true);
 	}
 
 	/** Whoever is out can click a name to watch through that player's eyes. */
@@ -5182,8 +5140,9 @@ public class Game {
 			resetPlayer(player);
 		} else if (phase == Phase.EDITING) {
 			enterWorkshop(player, server.getPlayerList().getPlayers().size());
-		} else if (phase == Phase.LOBBY) {
+		} else if (phase == Phase.LOBBY || phase == Phase.ENDED && lobby != null) {
 			enterIsland(player, server.getPlayerList().getPlayers().size());
+			if (isBetweenRounds()) player.sendSystemMessage(Component.literal(plays(player) && bracket() == null ? "The next round starts soon, and you're in!" : "The next round starts soon.").withStyle(ChatFormatting.GREEN));
 		} else if (phase.running() || phase == Phase.RESTORING) {
 			boolean returning = backups.containsKey(player.getUUID());
 			backUp(player);
@@ -5194,6 +5153,7 @@ public class Game {
 				// Someone who comes in while everyone is still picking items can still play this round.
 				joinGathering(player);
 			} else if (phase == Phase.GATHER && c != null) {
+				waitInLobby();
 				player.setGameMode(settings.gathering() && !voteOnly ? GameType.CREATIVE : GameType.ADVENTURE);
 				offerVoteTo(player);
 				if (!voteOnly && settings.gatherMode == Settings.GatherMode.LOADOUT) offerLoadouts(player);
@@ -5202,6 +5162,7 @@ public class Game {
 			} else {
 				if (!returning) resetPlayer(player);
 				player.setGameMode(GameType.SPECTATOR);
+				if ((phase == Phase.COUNTDOWN || phase == Phase.FIGHT) && lost(player)) overlook(player);
 				if (phase == Phase.COUNTDOWN && missed.contains(player.getUUID())) {
 					startWithUs.add(player.getUUID());
 					player.sendSystemMessage(Component.literal("Welcome back! You're in when the fight starts.").withStyle(ChatFormatting.GREEN));
@@ -5306,6 +5267,7 @@ public class Game {
 		resetPlayer(player);
 		Contestant c = new Contestant(player.getUUID(), player.getPlainTextName());
 		contestants.put(player.getUUID(), c);
+		waitInLobby();
 		if (voteOnly) outfit(c, player);
 		player.setGameMode(settings.gathering() && !voteOnly ? GameType.CREATIVE : GameType.ADVENTURE);
 		player.sendSystemMessage(Component.literal("You're in this round! Everyone is still " + (voteOnly ? "voting for a map" : settings.gatherMode == Settings.GatherMode.LOADOUT ? "choosing a loadout" : "picking items") + ". ").withStyle(ChatFormatting.GREEN)
@@ -5478,7 +5440,7 @@ public class Game {
 		play();
 		// They decide now what they do in the next tick.
 		pace.part("bots");
-		bots.tick();
+		if (!replays.playing()) bots.tick();
 		// Last, so everything that happened this tick is in it.
 		pace.part("hud");
 		hud.tick();
@@ -5539,6 +5501,11 @@ public class Game {
 		}
 		owner.tick();
 		testing.tick();
+		// While everyone looks at how it was, the lobby and the world wait. The lobby would bring them all back to it.
+		if (replays.playing()) {
+			if (lobby != null) lobby.stay();
+			return;
+		}
 		if (recheckRematch) {
 			recheckRematch = false;
 			checkRematch(null);
@@ -5759,13 +5726,18 @@ public class Game {
 		server.setDifficulty(Difficulty.byName(settings.difficulty.name().toLowerCase(java.util.Locale.ROOT)), true);
 		if (settings.time != Settings.Time.KEEP) {
 			rule(GameRules.ADVANCE_TIME, settings.time == Settings.Time.CYCLE);
-			setTime(settings.time == Settings.Time.NIGHT ? 18000 : settings.time == Settings.Time.FITS ? look().time() : 6000);
+			setTime(settings.time == Settings.Time.NIGHT ? 18000 : settings.time == Settings.Time.FITS ? hour() : 6000);
 		}
 		if (settings.weather != Settings.Weather.KEEP) {
 			rule(GameRules.ADVANCE_WEATHER, false);
 			boolean rain = settings.weather != Settings.Weather.CLEAR;
 			server.setWeatherParameters(rain ? 0 : 1_000_000, rain ? 1_000_000 : 0, rain, settings.weather == Settings.Weather.THUNDER);
 		}
+	}
+
+	/** The time of day this round is played at. */
+	private int hour() {
+		return play instanceof BedWars war && war.plan != null ? war.time() : settings.map.time();
 	}
 
 	/** Whose sky and colors this round has. In Bed Wars that depends on the islands. */

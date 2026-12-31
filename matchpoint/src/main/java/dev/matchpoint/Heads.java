@@ -51,11 +51,11 @@ final class Heads {
 		List<ServerPlayer> players = game.server.getPlayerList().getPlayers();
 		for (UUID id : Set.copyOf(heads.keySet())) {
 			ServerPlayer watcher = game.server.getPlayerList().getPlayer(id);
-			if (!on || watcher == null || !watching(watcher)) clear(id);
+			if (!on || watcher == null || !watching(watcher) || game.replays.through(watcher)) clear(id);
 		}
 		if (!on) return;
 		for (ServerPlayer watcher : players) {
-			if (!watching(watcher)) continue;
+			if (!watching(watcher) || game.replays.through(watcher)) continue;
 			Entity head = heads.computeIfAbsent(watcher.getUUID(), id -> make(watcher));
 			if (head == null) continue;
 			// Where they look from is where their eyes are.

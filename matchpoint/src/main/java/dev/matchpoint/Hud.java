@@ -1,9 +1,7 @@
 package dev.matchpoint;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
@@ -11,20 +9,24 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The line above each player's hotbar. Many things want to be there at once: a hit, the ring, the tracker, how long
- * you're safe. This puts them in one calm line instead of letting them flicker over each other: something that just
- * happened comes first for a moment, then the two most important ongoing lines, side by side.
+ * The line above each player's hotbar. Most of the time it's empty. It's there for what someone waits for, for a run
+ * they're timing, and for a moment when something just happened. What always counts, like the score or how many are
+ * left, belongs to the bar at the top and the list at the side.
  */
 final class Hud {
-	/** Ongoing lines, the most important first. The first few fill the line on their own. */
+	/** Ongoing lines, the most important first. Only one is there at a time. */
 	enum Line {
-		PAUSED(true), LOADING(true), BACK(true), SAFE(false), GRACE(false), GOAL(false), EVENT(false), TRACKER(false), WATCHING(false), HERO(false);
-
-		final boolean alone;
-
-		Line(boolean alone) {
-			this.alone = alone;
-		}
+		PAUSED, LOADING, BACK,
+		/** A countdown to something they can't do yet. */
+		WAIT,
+		/** Something they have to do right now. */
+		HINT,
+		/** How long they've been at the parkour or the docks. */
+		RUN,
+		/** The compass in their hand, and only while it's there. */
+		TRACKER,
+		/** Whose eyes they look through after a kill. */
+		KILL_CAM
 	}
 
 	/** How long something that just happened stays readable. */
@@ -112,15 +114,7 @@ final class Hud {
 	}
 
 	private static Component compose(Screen s) {
-		List<Component> parts = new ArrayList<>();
-		for (Map.Entry<Line, Shown> e : s.lines.entrySet()) {
-			if (e.getKey().alone) return e.getValue().text();
-			parts.add(e.getValue().text());
-			if (parts.size() == 2) break;
-		}
-		if (parts.isEmpty()) return null;
-		if (parts.size() == 1) return parts.getFirst();
-		return Mark.both(parts.get(0), parts.get(1));
+		return s.lines.isEmpty() ? null : s.lines.values().iterator().next().text();
 	}
 
 	/** What someone's line says now, for the tests. */

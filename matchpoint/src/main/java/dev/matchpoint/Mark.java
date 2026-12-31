@@ -23,8 +23,6 @@ public final class Mark {
 	public static final String COUNT = "count", GO = "go", PLACE = "place", WIN = "win", OVER = "over", ALARM = "alarm";
 	/** The time, or another number, that belongs to the words before it. */
 	public static final String SIDE = "side";
-	/** Two lines next to each other. */
-	public static final String NEXT = "next";
 	/** Who knocked whom out. After it come more pieces, see {@link #kill}. */
 	public static final String KILL = "kill";
 
@@ -38,11 +36,6 @@ public final class Mark {
 
 	private static Component hint(String what) {
 		return Component.literal("").withStyle(Style.EMPTY.withInsertion(OURS + what));
-	}
-
-	/** Two short lines next to each other. */
-	public static MutableComponent both(Component one, Component other) {
-		return Component.empty().append(one).append(Component.literal("   |   ").withStyle(hint(NEXT).getStyle().withColor(ChatFormatting.DARK_GRAY))).append(other);
 	}
 
 	/** A bar's words, with the time after them: "Three players left   4:32". */

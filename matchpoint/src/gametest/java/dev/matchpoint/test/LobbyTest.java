@@ -495,6 +495,8 @@ public class LobbyTest implements FabricClientGameTest {
 
 	/** From the lobby to a game and back, on the same map, on others, and in the world itself. */
 	private static void games(ClientGameTestContext context, TestServerContext server) {
+		// A world made for tests has none, so this is what it would be like in a real one.
+		server.runOnServer(s -> s.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, true, s));
 		open(server);
 		Settings s1 = new Settings();
 		s1.map = ArenaMap.TOWN;
@@ -638,17 +640,23 @@ public class LobbyTest implements FabricClientGameTest {
 		});
 		waitFor(server, Phase.FIGHT, 1200);
 		server.runOnServer(s -> check(Peek.plays("Friend4"), "Whoever came last plays too"));
+		server.runOnServer(s -> {
+			ServerPlayer late = join(s, "Friend5");
+			check(late.isSpectator() && late.blockPosition().closerThan(Peek.middle(), 130), "Whoever comes in the middle of it watches it from above: " + late.position() + " and " + Peek.middle());
+		});
 		over(context, server);
-		server.runOnServer(s -> s.getPlayerList().remove(friend(s, "Friend4")));
+		server.runOnServer(s -> {
+			for (String name : List.of("Friend4", "Friend5")) s.getPlayerList().remove(friend(s, name));
+		});
 		// Everyone picks a loadout, and it's built meanwhile.
 		Settings loadouts = ModesTest.withLoadouts(server);
 		loadouts.graceSeconds = 0;
-		loadouts.map = ArenaMap.HARBOR;
+		loadouts.map = ArenaMap.CANYON;
 		loadouts.gatherMode = Settings.GatherMode.LOADOUT;
 		loadouts.loadout = Settings.PLAYERS_CHOOSE;
 		action(server, "start", loadouts);
 		waitFor(server, Phase.GATHER, 1200);
-		until(server, s -> Peek.early().equals("HARBOR"), 1200);
+		until(server, s -> Peek.early().equals("CANYON"), 1200);
 		action(server, "skip", null);
 		until(server, s -> Matchpoint.game().phase() == Phase.COUNTDOWN, 100);
 		waitFor(server, Phase.FIGHT, 1200);

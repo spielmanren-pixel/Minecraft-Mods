@@ -1,8 +1,6 @@
 package dev.matchpoint;
 
 import dev.matchpoint.Recording.Round;
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,8 +17,6 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerBossEvent;
@@ -28,16 +24,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Shows a recording to everyone. The {@link Stage} is the world as it was, and the {@link Cast} is everyone in it. This
- * is the clock that moves them, and what the buttons do to it.
+ * is the clock that moves them, and what the buttons do to it. Every round has a stage of its own, which is made ready
+ * while the one before is still on. It starts to move once everyone's game has drawn it.
  */
 final class Playback {
 	static final double[] SPEEDS = {0.25, 0.5, 1, 2, 4};
@@ -50,7 +46,11 @@ final class Playback {
 	final Game game;
 	final Recording rec;
 	final ServerLevel level;
-	final Stage stage;
+	/** The round that's on, or null before the first one. */
+	Stage stage;
+	/** The one that comes next, while it's made ready: which round, where in it, and how long the last one still stays. */
+	private Stage coming;
+	private int comingRound, comingAt, stays;
 	final Cast cast;
 	int roundIndex;
 	/** The tick shown now, counted over the whole recording, with what's in between. */
@@ -60,29 +60,32 @@ final class Playback {
 	/** Everything is ready and everyone can see it. */
 	boolean started;
 	int ticks;
-	/** How many of the block changes are shown. */
-	private int applied;
 	/** Where to go once the blocks are there, or -1. A jump over a whole round takes more than one tick. */
 	private int going = -1;
 	/** Ticks for everyone's game to load the skins, before anyone comes on. */
 	private int warming;
+	/** How long the round waits for everyone's game to draw it, and whose has. */
+	private int waited;
+	private final Set<UUID> drawn = new HashSet<>();
+	/** Longer than this nobody waits for anyone, and this long for a game that can't tell. */
+	private static final int LONGEST = 170, BLIND = 40;
 	final Map<UUID, Before> viewers = new LinkedHashMap<>();
 	/** Whose eyes everyone looks through. Whoever flies around isn't in it. */
-	private final Map<UUID, UUID> eyes = new HashMap<>();
-	/** Things that are really in the world and don't belong in the replay. */
-	private final Set<Entity> hidden = new HashSet<>();
+	private final Map<UUID, Eyes> eyes = new HashMap<>();
+	/** Whose eyes they looked through when the last round ended. They go on with those. */
+	private final Map<UUID, UUID> before = new HashMap<>();
 	final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
-	/** Whether the colors of the map are only here for this. */
-	private boolean colored;
-	/** Ticks until the next round starts by itself, or 0. */
-	private int nextIn;
+	/** The colors and the time of day there were before, and are again after it. */
+	private final Air.Look colors;
+	private final long time;
 
 	Playback(Game game, Recording rec, ServerLevel level) {
 		this.game = game;
 		this.rec = rec;
 		this.level = level;
-		stage = new Stage(level, rec.extras, game.air);
 		cast = new Cast(rec, level, this::watchers);
+		colors = game.air.now();
+		time = game.server.overworld().getOverworldClockTime();
 	}
 
 	Round round() {
@@ -101,76 +104,64 @@ final class Playback {
 
 	/** Nobody goes anywhere until the first picture is ready. */
 	void begin() {
-		colored = game.air.again(level, rec);
-		cast.round(round());
-		cursor = round().watchFrom();
-		// The world has been put back since, so it starts from before the match.
-		Long2ObjectOpenHashMap<BlockState> then = new Long2ObjectOpenHashMap<>(rec.baseline);
-		applied = rec.changesAt((int) cursor);
-		for (int i = 0; i < applied; i++) then.put(rec.changePositions.getLong(i), rec.changeStates.get(i));
-		first = then.long2ObjectEntrySet().iterator();
-		it.unimi.dsi.fastutil.longs.LongOpenHashSet places = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-		for (it.unimi.dsi.fastutil.longs.LongIterator i = then.keySet().iterator(); i.hasNext();) places.add(net.minecraft.world.level.ChunkPos.pack(BlockPos.of(i.nextLong())));
-		chunks = places.iterator();
+		call(0, -1);
 	}
 
-	/** Parts of the world to copy first. They may have to come from the disk. */
-	private it.unimi.dsi.fastutil.longs.LongIterator chunks;
-
-	private java.util.Iterator<Long2ObjectMap.Entry<BlockState>> first;
-
-	/** Makes everything ready, a little every tick. True once it can be shown. */
-	final boolean ready() {
-		return prepare(System.nanoTime() + 25_000_000);
+	/** Makes a round ready to be shown, at some moment or where a round usually starts. */
+	private void call(int index, int at) {
+		Round r = rec.rounds.get(index);
+		comingRound = index;
+		comingAt = Math.clamp(at < 0 ? r.watchFrom() : at, r.start, Math.max(r.start, r.end - 1));
+		coming = new Stage(level, r, game.air, comingAt);
+		stays = 0;
 	}
 
-	private boolean prepare(long until) {
-		while (chunks != null && chunks.hasNext()) {
-			stage.load(chunks.nextLong());
-			if (System.nanoTime() > until) return false;
-		}
-		if (first != null) {
-			for (int n = 0; first.hasNext(); n++) {
-				if ((n & 255) == 255 && System.nanoTime() > until) return false;
-				Long2ObjectMap.Entry<BlockState> e = first.next();
-				stage.set(e.getLongKey(), e.getValue());
+	/** The next round is ready, so it's on from now. */
+	private void enter() {
+		Stage last = stage;
+		BlockPos was = started ? round().center : null;
+		stage = coming;
+		coming = null;
+		roundIndex = comingRound;
+		cursor = comingAt;
+		going = -1;
+		Round r = round();
+		if (last != null) {
+			for (ServerPlayer p : watchers()) {
+				last.restore(p, stage);
+				if (eyesOf(p) != null) before.put(p.getUUID(), eyesOf(p));
+				look(p, null);
 			}
-			first = null;
+			last.gone();
 		}
-		if (going >= 0) {
-			if (!blocks(going, until)) return false;
-			cursor = going;
-			going = -1;
-		}
-		return stage.work(until);
-	}
-
-	/** Changes the blocks to how they were at tick t, forward or back. False when that takes longer than there's time for. */
-	private boolean blocks(int t, long until) {
-		int n = 0;
-		while (applied < rec.changeTicks.size() && rec.changeTicks.getInt(applied) <= t) {
-			stage.set(rec.changePositions.getLong(applied), rec.changeStates.get(applied));
-			applied++;
-			if ((++n & 255) == 0 && System.nanoTime() > until) return false;
-		}
-		while (applied > 0 && rec.changeTicks.getInt(applied - 1) > t) {
-			applied--;
-			stage.set(rec.changePositions.getLong(applied), rec.changeBefore.get(applied));
-			if ((++n & 255) == 0 && System.nanoTime() > until) return false;
-		}
-		return true;
-	}
-
-	/** The curtain goes up. */
-	void raise() {
+		if (!r.air.isEmpty()) game.air.again(level, r);
+		if (r.time >= 0) game.setTime(r.time);
+		cast.round(r);
+		boolean first = !started;
 		started = true;
-		for (ServerPlayer player : List.copyOf(game.server.getPlayerList().getPlayers())) join(player);
+		warming = 12;
+		waited = 0;
+		drawn.clear();
+		if (first) for (ServerPlayer player : List.copyOf(game.server.getPlayerList().getPlayers())) join(player);
+		else for (ServerPlayer p : watchers()) {
+			tell(p);
+			if (!was.closerThan(r.center, 48)) toView(p);
+		}
 		stage.show(watchers());
 		heard = rec.heardAt((int) cursor + 1);
-		warming = 12;
 		announce();
-		game.broadcast(Component.literal("Replay of " + (rec.name.isEmpty() ? "the last match" : rec.name) + ". Fly around, or ").withStyle(ChatFormatting.AQUA)
+		if (first) game.broadcast(Component.literal("Replay of " + (rec.name.isEmpty() ? "the last match" : rec.name) + ". Fly around, or ").withStyle(ChatFormatting.AQUA)
 			.append(Component.literal("[look through someone's eyes]").withStyle(st -> st.withColor(ChatFormatting.YELLOW).withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/watch")))));
+	}
+
+	/** Someone's game says that it has drawn everything around them. */
+	void drawn(ServerPlayer p) {
+		drawn.add(p.getUUID());
+	}
+
+	/** Whether it stands still because somebody's game isn't there yet. */
+	boolean waits() {
+		return started && (warming > 0 || waited < LONGEST && !watchers().stream().allMatch(p -> drawn.contains(p.getUUID()) || bossBar(p) && waited > BLIND));
 	}
 
 	private void announce() {
@@ -179,21 +170,50 @@ final class Playback {
 	}
 
 	void join(ServerPlayer player) {
-		if (!started || viewers.containsKey(player.getUUID())) return;
+		if (!started || Bots.is(player) || viewers.containsKey(player.getUUID())) return;
 		player.closeContainer();
 		Menus.close(player);
 		viewers.put(player.getUUID(), new Before(player.gameMode(), player.level().dimension(), player.position(), player.getYRot(), player.getXRot()));
+		if (player.isSpectator() && player.getCamera() != player) player.setCamera(player);
 		player.setGameMode(GameType.SPECTATOR);
+		// First, so their game knows that they'll be somewhere else right away.
+		tell(player);
 		toView(player);
 		cast.greet(player);
 		stage.greet(player);
 		if (bossBar(player)) bar.addPlayer(player);
 	}
 
-	/** A place to see everything from. */
-	void toView(ServerPlayer player) {
-		BlockPos c = round().center;
-		player.teleportTo(level, c.getX() + 0.5, c.getY() + 14, c.getZ() + 26.5, Set.of(), 180, 28, true);
+	/** A place to see everything from, with nothing in the way. */
+	private void toView(ServerPlayer player) {
+		Vec3 middle = Vec3.atBottomCenterOf(round().center).add(0, 2, 0), eye = view(middle, List.copyOf(viewers.keySet()).indexOf(player.getUUID())), way = middle.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90, pitch = (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()));
+		player.teleportTo(level, eye.x, eye.y - Flyover.EYES, eye.z, Set.of(), yaw, pitch, true);
+		// Whatever is really there goes out of sight.
+		level.getChunkSource().move(player);
+	}
+
+	/** @param n who asks. Everyone gets a place of their own around the map */
+	private Vec3 view(Vec3 middle, int n) {
+		double far = Math.clamp((round().airSize > 0 ? round().airSize : 24) * 0.8 + 4, 16, 56);
+		for (double high : new double[] {far * 0.45, far * 0.65, far * 0.9, far * 1.3}) for (double out : new double[] {1, 0.75, 1.2}) for (int i = 0; i < 16; i++) {
+			double angle = Math.PI / 2 + Math.TAU * (i / 16.0 + n / 7.0);
+			Vec3 eye = middle.add(Math.cos(angle) * far * out, high, Math.sin(angle) * far * out);
+			if (open(eye, middle)) return eye;
+		}
+		return middle.add(0, far * 1.6, far * 0.8);
+	}
+
+	/** Room for a head, and nothing right in front of it. */
+	private boolean open(Vec3 eye, Vec3 middle) {
+		for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) if (solid(eye.add(x, y, z))) return false;
+		for (double t = 0.03; t < 0.7; t += 0.02) if (solid(eye.lerp(middle, t))) return false;
+		return true;
+	}
+
+	private boolean solid(Vec3 at) {
+		BlockState state = stage.at(BlockPos.containing(at));
+		return !state.isAir() && !state.is(Blocks.BARRIER) && !state.is(Blocks.LIGHT);
 	}
 
 	/** Whoever has the mod gets a better one, on their own screen. */
@@ -221,7 +241,7 @@ final class Playback {
 	/** Their game shows the world as it is again. */
 	private void letGo(ServerPlayer p) {
 		look(p, null);
-		stage.restore(p);
+		if (stage != null) stage.restore(p, null);
 		cast.dismiss(p);
 		bar.removePlayer(p);
 		if (ServerPlayNetworking.canSend(p, Net.ReplayMessage.TYPE)) ServerPlayNetworking.send(p, new Net.ReplayMessage(""));
@@ -236,39 +256,29 @@ final class Playback {
 	/** The world and everyone in it the way they are now. */
 	void close() {
 		for (ServerPlayer p : watchers()) letGo(p);
-		stage.gone();
-		if (colored) game.air.end();
-		// Whatever was hidden is shown again by the game itself.
-		for (Entity e : hidden) {
-			if (e.isRemoved() || e.level() != level) continue;
-			level.getChunkSource().removeEntity(e);
-			level.getChunkSource().addEntity(e);
+		if (stage != null) stage.gone();
+		if (started) {
+			game.air.again(colors);
+			game.setTime(time);
 		}
-		hidden.clear();
 		Map<UUID, Before> back = Map.copyOf(viewers);
 		viewers.clear();
 		for (Map.Entry<UUID, Before> e : back.entrySet()) {
 			ServerPlayer player = game.server.getPlayerList().getPlayer(e.getKey());
-			if (player != null) putBack(player, e.getValue());
+			if (player == null) continue;
+			putBack(player, e.getValue());
+			// Everything that's really there can be seen again.
+			player.level().getChunkSource().move(player);
 		}
 		bar.removeAllPlayers();
 	}
 
 	/**
-	 * Animals, dropped items and arrows that are in the world now aren't part of the replay. Next to the blocks of
-	 * back then they would float in the air, so watchers don't see them until it's over.
+	 * Animals, dropped items and arrows that are in the world now aren't part of the replay. Next to the blocks of back then
+	 * they would float in the air, so watchers don't see them until it's over. They do see each other.
 	 */
-	final void hide() {
-		BlockPos c = round().center;
-		var box = net.minecraft.world.phys.AABB.ofSize(Vec3.atCenterOf(c), 320, 512, 320);
-		List<Entity> all = level.getEntities((Entity) null, box, e -> !(e instanceof Player) && !e.isRemoved() && e.shouldBeSaved());
-		if (all.isEmpty()) return;
-		int[] ids = new int[all.size()];
-		for (int i = 0; i < ids.length; i++) {
-			ids[i] = all.get(i).getId();
-			hidden.add(all.get(i));
-		}
-		send(new ClientboundRemoveEntitiesPacket(ids));
+	boolean hides(Entity what, ServerPlayer from) {
+		return started && viewers.containsKey(from.getUUID()) && what.level() == level && !(what instanceof ServerPlayer p && !Bots.is(p));
 	}
 
 	// Going somewhere
@@ -277,13 +287,14 @@ final class Playback {
 	void seek(int t) {
 		Round r = round();
 		going = Math.clamp(t, r.start, Math.max(r.start, r.end - 1));
-		nextIn = 0;
+		// They want to see more of this one.
+		coming = null;
 		arrive();
 	}
 
 	/** Changes the blocks first. Usually that's done at once, and only a jump over a whole round takes a few ticks. */
 	private void arrive() {
-		if (going < 0 || !started || !blocks(going, System.nanoTime() + 25_000_000)) return;
+		if (going < 0 || !started || !stage.to(going, System.nanoTime() + 25_000_000)) return;
 		cursor = going;
 		going = -1;
 		cast.jump(cursor);
@@ -292,14 +303,14 @@ final class Playback {
 		stage.flush(watchers());
 	}
 
-	void goToRound(int index, boolean fromStart) {
-		BlockPos was = round().center;
-		roundIndex = Math.clamp(index, 0, rec.rounds.size() - 1);
-		cast.round(round());
-		seek(fromStart ? round().start : round().watchFrom());
+	void goToRound(int index) {
+		int wanted = Math.clamp(index, 0, rec.rounds.size() - 1);
 		paused = false;
-		if (!started) return;
-		for (ServerPlayer p : watchers()) if (!was.closerThan(round().center, 48)) toView(p);
+		if (!started || wanted != roundIndex) {
+			call(wanted, -1);
+			return;
+		}
+		seek(round().watchFrom());
 		announce();
 	}
 
@@ -309,36 +320,40 @@ final class Playback {
 
 	void tick() {
 		ticks++;
-		if (!started) {
-			boolean ready = ready();
-			if (ticks % 5 == 0) for (ServerPlayer p : game.server.getPlayerList().getPlayers()) Mark.tell(p, Component.literal("Getting the replay ready" + ".".repeat(ticks / 5 % 4)).withStyle(ChatFormatting.AQUA));
-			if (!ready) return;
-			raise();
-			return;
+		if (coming != null) {
+			if (stays > 0) stays--;
+			if (coming.ready(System.nanoTime() + 25_000_000) && stays == 0) enter();
+			else if (stays == 0 && ticks % 5 == 0) for (ServerPlayer p : started ? watchers() : game.server.getPlayerList().getPlayers()) Mark.tell(p, Component.literal("Getting the replay ready" + ".".repeat(ticks / 5 % 4)).withStyle(ChatFormatting.AQUA));
+			if (!started) return;
 		}
-		if (warming > 0) {
-			if (--warming == 0) {
+		if (waits()) {
+			waited++;
+			if (warming > 0 && --warming == 0) {
 				cast.jump(cursor);
-				follow();
+				for (ServerPlayer p : watchers()) if (before.get(p.getUUID()) instanceof UUID whom && cast.on(whom)) look(p, whom);
+				before.clear();
 			}
+			// What's still on its way can't be drawn yet.
+			if (stage.sends()) drawn.clear();
 			stage.flush(watchers());
+			if (warming == 0) follow();
+			if (ticks % 5 == 0) tell();
 			return;
 		}
 		cast.tick();
-		if (ticks % 10 == 1) hide();
 		if (going >= 0) arrive();
-		else if (!paused) play(SPEEDS[speed]);
+		else if (!paused && !(coming != null && stays == 0)) play(SPEEDS[speed]);
 		follow();
 		if (going < 0) stage.flush(watchers());
 		if (ticks % 5 == 0) tell();
 		Round r = round();
-		if (nextIn > 0 && !paused && --nextIn == 0) {
-			goToRound(roundIndex + 1, false);
-			return;
-		}
-		if (going >= 0 || paused || cursor < r.end - 1 || nextIn > 0) return;
+		// The world's own clock goes on. In here it's always the time of day it was.
+		if (ticks % 200 == 0 && r.time >= 0) game.setTime(r.time);
+		if (going >= 0 || paused || cursor < r.end - 1 || coming != null) return;
 		if (roundIndex + 1 < rec.rounds.size()) {
-			nextIn = 60;
+			// It gets ready while everyone still looks at how this one ended.
+			call(roundIndex + 1, -1);
+			stays = 50;
 			game.note(Component.empty(), Component.literal("Round " + rec.rounds.get(roundIndex + 1).number + " comes next").withStyle(ChatFormatting.AQUA));
 		} else {
 			paused = true;
@@ -360,7 +375,7 @@ final class Playback {
 		cursor = next;
 		for (int t = from + 1; t <= to; t++) cast.happened(t, by > 2);
 		if (to > from) {
-			blocks(to, Long.MAX_VALUE);
+			stage.to(to, Long.MAX_VALUE);
 			hear(to, by);
 		}
 		cast.move(cursor);
@@ -381,45 +396,36 @@ final class Playback {
 
 	/** Null when they fly around. */
 	UUID eyesOf(ServerPlayer p) {
-		return eyes.get(p.getUUID());
+		Eyes own = eyes.get(p.getUUID());
+		return own == null ? null : own.whom;
 	}
 
 	/** Shows them what someone else saw, or lets them fly around with null. */
 	void look(ServerPlayer p, UUID whom) {
 		if (Objects.equals(eyesOf(p), whom)) return;
-		LivingEntity doll = whom == null ? null : cast.doll(whom);
-		if (doll != null) {
-			eyes.put(p.getUUID(), whom);
-			p.connection.send(new ClientboundSetCameraPacket(doll));
+		Eyes was = eyes.remove(p.getUUID());
+		if (was != null) was.close(p);
+		cast.hide(p, whom);
+		if (whom != null) {
+			eyes.put(p.getUUID(), new Eyes(level, whom));
 			Mark.tell(p, Component.literal("Through the eyes of " + rec.nameOf(whom) + ". Sneak to fly again").withStyle(ChatFormatting.AQUA));
-		} else if (eyes.remove(p.getUUID()) != null) {
-			p.connection.send(new ClientboundSetCameraPacket(p));
 			// They go on from where they were looking.
-			p.connection.teleport(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
-		}
+		} else p.connection.teleport(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
 	}
 
 	/** Takes everyone along with whoever they look through. */
 	private void follow() {
-		for (Map.Entry<UUID, UUID> e : List.copyOf(eyes.entrySet())) {
+		for (Map.Entry<UUID, Eyes> e : List.copyOf(eyes.entrySet())) {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(e.getKey());
 			if (p == null) continue;
-			if (p.isShiftKeyDown() && ticks % 2 == 0) {
-				look(p, null);
+			UUID whom = e.getValue().whom;
+			Cast.View view = cast.on(whom) ? cast.view(whom, cursor) : null;
+			if (view != null && !p.isShiftKeyDown()) {
+				e.getValue().at(p, view);
 				continue;
 			}
-			UUID whom = e.getValue();
-			LivingEntity through = cast.on(whom) ? cast.doll(whom) : null;
-			if (through == null) {
-				look(p, null);
-				Mark.tell(p, Component.literal(rec.nameOf(whom) + " is out, so you fly around").withStyle(ChatFormatting.AQUA));
-				continue;
-			}
-			// Someone who comes back after they died is new to everyone's game.
-			if (ticks % 10 == 0) p.connection.send(new ClientboundSetCameraPacket(through));
-			// The part of the world around them has to come along.
-			p.absSnapTo(through.getX(), through.getY() + 1.62, through.getZ(), through.getYHeadRot(), through.getXRot());
-			level.getChunkSource().move(p);
+			look(p, null);
+			if (view == null) Mark.tell(p, Component.literal(rec.nameOf(whom) + " is out, so you fly around").withStyle(ChatFormatting.AQUA));
 		}
 	}
 
@@ -431,10 +437,11 @@ final class Playback {
 		bar.setName(status());
 		bar.setProgress((float) Math.clamp((cursor - r.start) / Math.max(1, r.end - 1 - r.start), 0, 1));
 		bar.setColor(paused ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.BLUE);
-		for (ServerPlayer p : watchers()) {
-			if (!ServerPlayNetworking.canSend(p, Net.ReplayMessage.TYPE)) continue;
-			ServerPlayNetworking.send(p, new Net.ReplayMessage(Settings.GSON.toJson(info(p))));
-		}
+		for (ServerPlayer p : watchers()) tell(p);
+	}
+
+	private void tell(ServerPlayer p) {
+		if (ServerPlayNetworking.canSend(p, Net.ReplayMessage.TYPE)) ServerPlayNetworking.send(p, new Net.ReplayMessage(Settings.GSON.toJson(info(p))));
 	}
 
 	private ReplayInfo info(ServerPlayer p) {
@@ -447,6 +454,7 @@ final class Playback {
 		info.at = cursor - r.start;
 		info.length = r.end - 1 - r.start;
 		info.fight = r.fightOrStart() - r.start;
+		info.waits = waits();
 		info.paused = paused;
 		info.speed = SPEEDS[speed];
 		for (int i = 0; i < r.knockOuts.size(); i++) info.marks.add(r.knockOuts.getInt(i) - r.start);

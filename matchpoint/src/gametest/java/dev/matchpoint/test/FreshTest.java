@@ -216,7 +216,7 @@ public class FreshTest implements FabricClientGameTest {
 			ServerPlayer p = friend(s, "Friend1");
 			for (String pref : Peek.prefs()) Peek.click(p, "me:pref:" + pref);
 			for (String to : List.of("me:prefs", "me:info", "me:pref:nothing", "me:pref")) Peek.click(p, to);
-			check(!Peek.pref(p, "HITS").equals("On") && Peek.pref(host(s), "HITS").equals("On"), "Everyone has settings of their own");
+			check(Peek.pref(p, "HITS").equals("On") && !Peek.pref(host(s), "HITS").equals("On"), "Everyone has settings of their own");
 			while (!Peek.pref(p, "SOUNDS").equals("On")) Peek.click(p, "me:pref:SOUNDS");
 		});
 	}

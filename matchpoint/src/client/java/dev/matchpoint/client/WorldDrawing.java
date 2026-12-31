@@ -52,7 +52,7 @@ public final class WorldDrawing {
 
 	/** Pieces of a map don't fade in one by one. The land far below and all around it does. */
 	public static boolean atOnce(BlockPos piece) {
-		return MatchpointClient.state.phase != dev.matchpoint.Phase.IDLE && Minecraft.getInstance().getCameraEntity() != null && near(piece, Minecraft.getInstance().getCameraEntity().getEyePosition(), CLOSE);
+		return MatchpointClient.on() && Minecraft.getInstance().getCameraEntity() != null && near(piece, Minecraft.getInstance().getCameraEntity().getEyePosition(), CLOSE);
 	}
 
 	private static boolean near(BlockPos piece, Vec3 eye, int close) {

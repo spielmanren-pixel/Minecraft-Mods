@@ -299,7 +299,12 @@ final class Heroes {
 		next.clear();
 		charges.clear();
 		// The bar shows how full the big one is. Everyone gets their own experience back.
-		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) p.connection.send(new ClientboundSetExperiencePacket(p.experienceProgress, p.totalExperience, p.experienceLevel));
+		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) ownLevel(p);
+	}
+
+	/** Their real experience again, after something else was in its place. */
+	static void ownLevel(ServerPlayer p) {
+		p.connection.send(new ClientboundSetExperiencePacket(p.experienceProgress, p.totalExperience, p.experienceLevel));
 	}
 
 	void onDeath(Contestant c) {
@@ -368,8 +373,6 @@ final class Heroes {
 			}
 			int wait = Math.max(0, charge.readyAt - game.clock + 19) / 20;
 			p.connection.send(new ClientboundSetExperiencePacket(Math.min(0.999f, charge.full / FULL), p.totalExperience, wait));
-			if (game.clock % 20 == 0) game.steady(p, Hud.Line.HERO, Component.literal(hero.power + (wait > 0 ? " in " + wait + "s" : " [F]")).withStyle(wait > 0 ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN)
-				.append(Component.literal("   " + hero.big + (charge.full >= FULL ? " [sneak + F]" : " " + (int) charge.full + "%")).withStyle(charge.full >= FULL ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY)));
 		});
 	}
 

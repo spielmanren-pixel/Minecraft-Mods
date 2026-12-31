@@ -162,9 +162,14 @@ public class MatchpointClient implements ClientModInitializer {
 
 	private static int stillDrawn;
 
-	/** While a camera flies around the map, the server hears once everything in view is drawn, so nobody lands in nothing. */
+	/** Whether a game is on, or how one was. Then the mod looks after what's drawn. */
+	static boolean on() {
+		return state.phase != dev.matchpoint.Phase.IDLE || ReplayHud.info != null;
+	}
+
+	/** While a camera flies around the map, or before a replay begins, the server hears once everything in view is drawn, so nobody lands in nothing. */
 	private static void tickDrawn(Minecraft client) {
-		boolean flying = state.phase == dev.matchpoint.Phase.COUNTDOWN && client.level != null && client.player != null && client.getCameraEntity() != client.player;
+		boolean flying = client.level != null && client.player != null && (state.phase == dev.matchpoint.Phase.COUNTDOWN && client.getCameraEntity() != client.player || ReplayHud.info != null && ReplayHud.info.waits);
 		stillDrawn = flying && WorldDrawing.done(client) ? stillDrawn + 1 : 0;
 		if (stillDrawn >= 4 && stillDrawn % 4 == 0 && ClientPlayNetworking.canSend(Net.Action.TYPE)) send("drawn", "");
 	}

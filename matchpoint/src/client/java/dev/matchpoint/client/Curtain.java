@@ -1,6 +1,5 @@
 package dev.matchpoint.client;
 
-import dev.matchpoint.Phase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
@@ -44,7 +43,7 @@ public final class Curtain {
 			return;
 		}
 		double now = Motion.now();
-		if (MatchpointClient.state.phase != Phase.IDLE) played = now;
+		if (MatchpointClient.on()) played = now;
 		Vec3 eye = client.getCameraEntity().getEyePosition();
 		boolean jumped = was != null && level == client.level && eye.distanceTo(was) > JUMP && now - played < 4;
 		was = eye;
@@ -68,7 +67,7 @@ public final class Curtain {
 
 	/** When the land never came, or it's there and nothing draws it. Both are rare, and neither goes away by itself. */
 	private static void insist(Minecraft client, double now) {
-		if (MatchpointClient.state.phase == Phase.IDLE) return;
+		if (!MatchpointClient.on()) return;
 		if (WorldDrawing.stands(client)) bare = -1;
 		else if (bare < 0) bare = now;
 		if (bare >= 0 && now - bare > ASKS && now - asked > ASKS) {

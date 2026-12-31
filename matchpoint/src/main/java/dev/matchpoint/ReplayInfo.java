@@ -15,6 +15,8 @@ public class ReplayInfo {
 	public double at;
 	public int length, fight;
 	public boolean paused;
+	/** It stands still until everyone's game has drawn everything. */
+	public boolean waits;
 	public double speed = 1;
 	/** When someone was knocked out. */
 	public List<Integer> marks = new ArrayList<>();

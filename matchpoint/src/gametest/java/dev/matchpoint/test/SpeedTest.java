@@ -57,7 +57,7 @@ public class SpeedTest implements FabricClientGameTest {
 			fight(context, server, "Rising lava", settings(Settings.Goal.RISING, ArenaMap.RANDOM), false);
 			fight(context, server, "Prop hunt", settings(Settings.Goal.DISGUISE, ArenaMap.TOWN), false);
 			fight(context, server, "Monster siege", settings(Settings.Goal.SIEGE, ArenaMap.CASTLE), false);
-			fight(context, server, "King of the hill in the largest map", settings(Settings.Goal.HILL, ArenaMap.CHERRY_GROVE), true);
+			fight(context, server, "King of the hill in the largest map", settings(Settings.Goal.HILL, ArenaMap.JUNGLE), true);
 			replay(context, server);
 			say("Asked for it: " + server.computeOnServer(s -> Peek.paceWords().getString()).replace('\n', ' '));
 		}

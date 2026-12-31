@@ -124,6 +124,11 @@ public final class Peek {
 		return Matchpoint.game().testing.walk.wants();
 	}
 
+	/** What someone reads above their hotbar all the time. */
+	public static String above(net.minecraft.server.level.ServerPlayer p) {
+		return Matchpoint.game().hud.reads(p.getUUID());
+	}
+
 	public static boolean stopReplay() {
 		boolean on = Matchpoint.game().replays.playing();
 		Matchpoint.game().replays.stop();
@@ -701,6 +706,16 @@ public final class Peek {
 		return now != null && now.started && now.cast.count() > 0;
 	}
 
+	/** Whether it stands still until everyone's game has drawn it, or the next round is made ready. */
+	public static boolean replayWaits() {
+		Playback now = Matchpoint.game().replays.now();
+		return now == null || !now.started || now.waits();
+	}
+
+	public static int replayRound() {
+		return Matchpoint.game().replays.now().roundIndex;
+	}
+
 	public static boolean replayPaused() {
 		return Matchpoint.game().replays.now().paused;
 	}
@@ -719,6 +734,12 @@ public final class Peek {
 		for (net.minecraft.core.BlockPos at : stage.some(count)) all.put(at, stage.at(at));
 		lastStage = List.copyOf(all.keySet());
 		return all;
+	}
+
+	/** Whether there's nothing at a place in the replay. */
+	public static boolean replayAir(BlockPos at) {
+		net.minecraft.world.level.block.state.BlockState state = Matchpoint.game().replays.now().stage.at(at);
+		return state.isAir() || state.is(net.minecraft.world.level.block.Blocks.LIGHT);
 	}
 
 	public static List<net.minecraft.core.BlockPos> lastStage() {

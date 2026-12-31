@@ -311,7 +311,7 @@ final class Disguise extends Play {
 		if (game.clock < head) {
 			if (every(10)) game.eachFighter((c, p) -> {
 				int left = (head - game.clock + 19) / 20;
-				game.steady(p, c.camp == Camp.SEEKERS ? Component.literal("They're hiding. You start in " + left).withStyle(ChatFormatting.YELLOW) : Component.literal("Right-click a block to turn into it. " + left + "s left to hide").withStyle(ChatFormatting.GREEN));
+				game.steady(p, Hud.Line.WAIT, c.camp == Camp.SEEKERS ? Component.literal("They're hiding. You start in " + left).withStyle(ChatFormatting.YELLOW) : Component.literal("Right-click a block to turn into it. " + left + "s left to hide").withStyle(ChatFormatting.GREEN));
 			});
 			return;
 		}
@@ -329,24 +329,18 @@ final class Disguise extends Play {
 		// Now and then everyone who's hidden can't help making a noise. More often near the end.
 		int gap = late ? 200 : 600;
 		if ((game.clock - head) % gap == gap - 1) for (Contestant c : hiders) if (game.player(c) != null) noise(game.player(c));
-		if (every(20)) game.eachFighter((c, p) -> {
-			boolean seeks = c.camp == Camp.SEEKERS;
-			ServerPlayer nearest = game.fighters().stream().filter(o -> o != c && (o.camp == Camp.HIDERS) == seeks).map(game::player).filter(o -> o.level() == p.level()).min(Comparator.comparingDouble(p::distanceToSqr)).orElse(null);
-			if (seeks) {
-				String warm = !late || nearest == null ? "" : ", " + warmth(nearest.distanceTo(p));
-				game.steady(p, Component.literal(hiders.size() + (hiders.size() == 1 ? " hider" : " hiders") + " left" + warm).withStyle(ChatFormatting.RED));
-			} else {
-				Prop prop = props.get(c.id);
-				game.steady(p, Component.literal("You're ").withStyle(ChatFormatting.GRAY).append(prop == null ? Component.empty() : prop.as.getBlock().getName().copy().withStyle(ChatFormatting.GREEN))
-					.append(Component.literal(nearest == null ? "" : ", seeker " + Math.round(nearest.distanceTo(p)) + " blocks away").withStyle(nearest != null && nearest.distanceTo(p) < 8 ? ChatFormatting.RED : ChatFormatting.GRAY)));
-			}
+		// In the last minute the seekers feel how close they are.
+		if (late && every(20)) game.eachFighter((c, p) -> {
+			if (c.camp != Camp.SEEKERS) return;
+			hiders.stream().map(game::player).filter(o -> o != null && o.level() == p.level()).mapToDouble(p::distanceTo).min()
+				.ifPresent(far -> game.steady(p, Hud.Line.HINT, Component.literal(warmth(far)).withStyle(far < 10 ? ChatFormatting.RED : far < 20 ? ChatFormatting.GOLD : ChatFormatting.AQUA)));
 		});
 		if (game.contestants.values().stream().noneMatch(c -> c.camp == Camp.SEEKERS)) return;
 		if (hiders.isEmpty()) game.finish(Optional.of(Camp.SEEKERS));
 	}
 
 	private static String warmth(double distance) {
-		return distance < 5 ? "burning hot" : distance < 10 ? "hot" : distance < 20 ? "warm" : distance < 35 ? "cold" : "ice cold";
+		return distance < 5 ? "Burning hot" : distance < 10 ? "Hot" : distance < 20 ? "Warm" : distance < 35 ? "Cold" : "Ice cold";
 	}
 
 	@Override

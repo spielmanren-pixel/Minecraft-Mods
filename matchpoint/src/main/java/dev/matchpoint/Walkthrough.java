@@ -260,6 +260,8 @@ final class Walkthrough {
 		else if (step.visit != null) game.lobby.visit.go(p, step.visit);
 		else if (step.spot != null) game.testing.go(p, step.spot);
 		else {
+			// The last match has to be over first, and that's written down in the next tick.
+			if (game.replays.closes()) return false;
 			String problem = game.replays.watchLast();
 			if (problem != null) game.flash(p, Component.literal(problem).withStyle(ChatFormatting.YELLOW));
 		}

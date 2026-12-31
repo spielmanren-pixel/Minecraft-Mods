@@ -48,6 +48,7 @@ public class ReplayTest implements FabricClientGameTest {
 			watch(context, server);
 			cameras(context, server);
 			keep(context, server);
+			fromTheLobby(context, server);
 			server.runOnServer(s -> same(before, snapshot(s.overworld(), middle, 40), "A replay changes nothing in the world"));
 		}
 	}
@@ -103,6 +104,122 @@ public class ReplayTest implements FabricClientGameTest {
 			check(kept[4] > 0, "And its sounds: " + kept[4]);
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) STOOD.put(p.getPlainTextName(), p.position());
 		});
+	}
+
+	/**
+	 * The way people play: the map goes up while everyone's in the lobby, long before the match, and it's on its way out
+	 * when they watch. Everything has to be there anyway, and the lobby has to leave them alone.
+	 */
+	private static void fromTheLobby(ClientGameTestContext context, TestServerContext server) {
+		action(server, "lobby", null);
+		waitFor(server, Phase.LOBBY, 1200);
+		server.runOnServer(s -> Peek.choose(c -> {
+			c.goal = Settings.Goal.LAST_STANDING;
+			c.map = ArenaMap.CASTLE;
+			c.mapSize = Settings.MapSize.SMALL;
+			c.gatherMode = Settings.GatherMode.NOTHING;
+			c.matchMode = Settings.MatchMode.ROUNDS;
+			c.matchTarget = 2;
+			c.breakSeconds = 2;
+			c.countdown = 1;
+			c.graceSeconds = 0;
+			c.lives = 1;
+			c.bots = 0;
+			c.teams = 0;
+			c.chaos = Settings.Chaos.OFF;
+		}));
+		until(server, s -> Peek.early().equals("CASTLE"), 1200);
+		context.waitTicks(40);
+		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "start", Peek.chosen()));
+		List<Map<BlockPos, BlockState>> stood = new ArrayList<>();
+		for (int round = 0; round < 2; round++) {
+			waitFor(server, Phase.FIGHT, 1200);
+			context.waitTicks(5);
+			stood.add(server.computeOnServer(s -> {
+				Map<BlockPos, BlockState> all = new HashMap<>();
+				BlockPos middle = Peek.middle();
+				for (int x = -22; x <= 22; x += 2) for (int z = -22; z <= 22; z += 2) for (int y = -2; y < 14; y += 3) all.put(middle.offset(x, y, z), s.overworld().getBlockState(middle.offset(x, y, z)));
+				return all;
+			}));
+			// Slower than the game turns heads.
+			for (int i = 0; i < 60; i++) {
+				server.runOnServer(s -> {
+					ServerPlayer p = friend(s, "Friend1");
+					p.setYRot(p.getYRot() + 0.5f);
+					p.setYHeadRot(p.getYRot());
+				});
+				context.waitTicks(1);
+			}
+			server.runOnServer(s -> {
+				for (ServerPlayer p : s.getPlayerList().getPlayers()) p.setHealth(p.getPlainTextName().equals("Friend1") ? p.getMaxHealth() : 6);
+				Peek.finishNow();
+			});
+			until(server, s -> Matchpoint.game().phase() != Phase.FIGHT, 100);
+		}
+		waitFor(server, Phase.LOBBY, 1200);
+		context.waitTicks(5);
+		BlockPos island = server.computeOnServer(s -> Peek.island());
+		server.runOnServer(s -> {
+			check(Peek.recorded()[2] == 2, "Both rounds were recorded: " + java.util.Arrays.toString(Peek.recorded()));
+			Peek.replay(host(s), "watch");
+		});
+		for (int round = 0; round < 2; round++) {
+			int now = round;
+			if (round > 0) server.runOnServer(s -> Peek.replay(host(s), "round:1"));
+			until(server, s -> Peek.replayStarted() && Peek.replayRound() == now && !Peek.replayWaits(), 600);
+			context.takeScreenshot("replay-lobby-" + round);
+			Map<BlockPos, BlockState> should = stood.get(round);
+			String wrong = context.computeOnClient(c -> {
+				List<String> bad = new ArrayList<>();
+				for (Map.Entry<BlockPos, BlockState> e : should.entrySet()) if (c.level.getBlockState(e.getKey()) != e.getValue()) bad.add(e.getKey().toShortString() + " is " + c.level.getBlockState(e.getKey()) + " and not " + e.getValue());
+				return bad.isEmpty() ? null : bad.size() + " of " + should.size() + ": " + bad.subList(0, Math.min(3, bad.size()));
+			});
+			check(wrong == null, "The whole map of round " + (round + 1) + " is there" + (wrong == null ? "" : ", but " + wrong));
+			check(should.values().stream().filter(b -> !b.isAir()).count() > 300, "And it was a map");
+			for (int i = 0; i < 6; i++) {
+				context.waitTicks(10);
+				server.runOnServer(s -> {
+					for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isSpectator() && !p.blockPosition().closerThan(island, 120), p.getPlainTextName() + " watches the replay and isn't brought back: " + p.position());
+				});
+			}
+			BlockPos eye = context.computeOnClient(c -> c.player.blockPosition().above());
+			check(server.computeOnServer(s -> Peek.replayAir(eye)), "Nobody starts with their head in a wall: " + eye.toShortString());
+			// Through someone's eyes it has to be as smooth as it was for them.
+			server.runOnServer(s -> {
+				Peek.replayFight(host(s));
+				String problem = Peek.look(host(s), "Friend1");
+				check(problem == null, "You can look through Friend1's eyes" + (problem == null ? "" : ", but: " + problem));
+			});
+			context.waitTicks(20);
+			List<Float> turns = new ArrayList<>();
+			for (int i = 0; i < 25; i++) {
+				turns.add(context.computeOnClient(c -> c.getCameraEntity().getYRot()));
+				context.waitTicks(1);
+			}
+			float most = 0, least = 9;
+			for (int i = 1; i < turns.size(); i++) {
+				float step = net.minecraft.util.Mth.wrapDegrees(turns.get(i) - turns.get(i - 1));
+				most = Math.max(most, step);
+				least = Math.min(least, step);
+			}
+			check(most < 0.9 && least > 0.1, "Turning is smooth: between " + least + " and " + most + " degrees a tick");
+			server.runOnServer(s -> check(Peek.look(host(s), "free") == null && Peek.eyes(host(s).getPlainTextName()).isEmpty(), "And flying again"));
+		}
+		server.runOnServer(s -> Peek.replay(host(s), "stop"));
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(!p.isSpectator() && p.blockPosition().closerThan(island, 40), p.getPlainTextName() + " is back in the lobby");
+		});
+		context.waitTicks(60);
+		Map<BlockPos, BlockState> real = server.computeOnServer(s -> {
+			Map<BlockPos, BlockState> all = new HashMap<>();
+			for (int x = -20; x <= 20; x += 2) for (int z = -20; z <= 20; z += 2) for (int y = -4; y < 8; y += 2) all.put(island.offset(x, y, z), s.overworld().getBlockState(island.offset(x, y, z)));
+			return all;
+		});
+		check(context.computeOnClient(c -> real.entrySet().stream().allMatch(e -> c.level.getBlockState(e.getKey()) == e.getValue())), "The whole lobby is there again");
+		until(server, s -> !Peek.tidying(), 600);
+		action(server, "lobby", null);
+		waitFor(server, Phase.IDLE, 1200);
 	}
 
 	/** What a real player sees has to be exactly what was recorded. */

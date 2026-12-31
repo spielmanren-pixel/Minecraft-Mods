@@ -98,10 +98,10 @@ final class Rising extends Play {
 			risesAt = game.clock + next();
 			for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) if (dx * dx + dz * dz <= reach * reach) filling.add(new BlockPos(game.center.getX() + dx, level, game.center.getZ() + dz));
 		}
-		if (every(20)) game.eachFighter((c, p) -> {
-			int above = p.getBlockY() - level - 1, wait = Math.max(0, risesAt - game.clock + 19) / 20;
-			String text = level < first ? "Lava in " + wait + "s" : above <= 0 ? "The lava is at your feet!" : "Lava " + above + (above == 1 ? " block" : " blocks") + " below you, up in " + wait + "s";
-			game.steady(p, Component.literal(text).withStyle(above <= 2 && level >= first ? ChatFormatting.RED : ChatFormatting.GOLD));
+		// Only when it's about to matter.
+		if (level >= first && every(20)) game.eachFighter((c, p) -> {
+			int above = p.getBlockY() - level - 1;
+			if (above <= 1) game.steady(p, Hud.Line.HINT, Component.literal(above <= 0 ? "The lava is at your feet!" : "The lava is right below you!").withStyle(ChatFormatting.RED));
 		});
 	}
 

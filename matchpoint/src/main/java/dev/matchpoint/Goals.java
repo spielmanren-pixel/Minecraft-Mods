@@ -226,15 +226,6 @@ class Goals {
 				player.getInventory().setItem(HELMET, banner(flag));
 			}
 			Flag own = flags.stream().filter(f -> f.team == c.team).findFirst().orElse(null);
-			// The carrier always knows the way home, and the team that lost the flag knows where it went.
-			if (game.clock % 20 == 0) {
-				if (own != null) game.steady(player, Component.literal("Take it home: " + Math.round(away(player, own)) + " blocks " + Game.direction(player.position(), Vec3.atBottomCenterOf(own.home))).withStyle(color));
-				for (Contestant o : game.fighters()) {
-					ServerPlayer op = game.player(o);
-					if (o.team != flag.team || op == null || op.level() != player.level()) continue;
-					game.steady(op, Component.literal(c.name + " has your flag: " + Math.round(op.distanceTo(player)) + " blocks " + Game.direction(op.position(), player.position())).withStyle(ChatFormatting.RED));
-				}
-			}
 			if (own == null || away(player, own) > 2) continue;
 			if (settings().flagHome && (own.carrier != null || own.fallen != null)) {
 				if (game.clock % 20 == 0) game.flash(player, Component.literal("Your own flag must be home first!").withStyle(ChatFormatting.RED));
@@ -273,11 +264,6 @@ class Goals {
 		if (game.clock % 20 != 0) return;
 		if (flag.says != null) Displays.say(flag.says, onGround(flag));
 		level.sendParticles(ParticleTypes.END_ROD, flag.fallen.x, flag.fallen.y + 3, flag.fallen.z, 6, 0.05, 1.5, 0.05, 0);
-		for (Contestant c : game.fighters()) {
-			ServerPlayer p = game.player(c);
-			if (c.team != flag.team || p.level() != level) continue;
-			game.steady(p, Component.literal("Your flag is on the ground: " + Math.round(p.position().distanceTo(flag.fallen)) + " blocks " + Game.direction(p.position(), flag.fallen)).withStyle(ChatFormatting.RED));
-		}
 	}
 
 	private Component onGround(Flag flag) {
@@ -482,14 +468,7 @@ class Goals {
 		}
 		ServerPlayer player = game.player(holder);
 		if (game.clock % 20 == 0) outline(player);
-		// Everyone else knows who has it and how close it is.
-		if (game.clock % 20 == 0) game.eachFighter((c, p) -> {
-			if (c == holder || p.level() != player.level()) return;
-			game.steady(p, Component.literal(holder.name + " has the potato: " + Math.round(p.distanceTo(player)) + " blocks " + Game.direction(p.position(), player.position())).withStyle(ChatFormatting.GOLD));
-		});
 		fuse--;
-		// The one holding it always knows how long they have.
-		if (fuse > 0 && fuse % 10 == 0) game.steady(player, Component.literal("You have the potato! Hit someone within " + (fuse + 19) / 20 + "s").withStyle(fuse <= 100 ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD));
 		if (fuse > 0) {
 			if (fuse % 20 == 0 && fuse <= 100) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1 + (100 - fuse) / 100f);
 			if (game.clock % 4 == 0) player.level().sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 2.5, player.getZ(), 3, 0.1, 0.1, 0.1, 0.01);

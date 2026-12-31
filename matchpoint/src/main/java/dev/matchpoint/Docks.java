@@ -153,7 +153,7 @@ final class Docks extends Lobby.Fun {
 			if (go.from < 0 && at.x > Lane.END + 0.9) go.from = now;
 			Vec3 goal = goal(lane);
 			if ((lane == Lane.BRIDGING || lane == Lane.FIREBALLS) && p.onGround() && Math.hypot(p.getX() - goal.x, p.getZ() - goal.z) < 3.4 && Math.abs(p.getY() - goal.y) < 0.6) finish(p, lane, go, now);
-			if (go.over == 0) game.steady(p, Hud.Line.GOAL, line(p, lane, Lobby.time(go.from < 0 ? 0 : now - go.from)));
+			if (go.over == 0) game.steady(p, Hud.Line.RUN, line(p, lane, Lobby.time(go.from < 0 ? 0 : now - go.from)));
 		}
 		if (lane == Lane.BRIDGING || lane == Lane.CLUTCHES) for (int i = 0; i < 2; i++) if (p.getInventory().getItem(i).getCount() < 32) Play.put(p, i, new ItemStack(Play.item(WOOL), 64));
 	}
@@ -227,7 +227,7 @@ final class Docks extends Lobby.Fun {
 
 	private void finish(ServerPlayer p, Lane lane, Go go, int now) {
 		if (go.from < 0 || go.over > 0) return;
-		game.hud.gone(p, Hud.Line.GOAL);
+		game.hud.gone(p, Hud.Line.RUN);
 		lobby.done(p, key(lane), lane.label.toLowerCase(java.util.Locale.ROOT), now - go.from, true);
 		go.over = now + REST;
 		show(lane);
@@ -239,7 +239,7 @@ final class Docks extends Lobby.Fun {
 		if (lane == null) return;
 		on.remove(lane);
 		clear(lane);
-		game.hud.gone(p, Hud.Line.GOAL);
+		game.hud.gone(p, Hud.Line.RUN);
 		p.setGameMode(GameType.ADVENTURE);
 		lobby.carry(p);
 		if (lobby.from(p).x > Lane.FROM + 1) lobby.put(p, lobby.at(Lane.FROM - 1, 0, lane.z), goal(lane));
@@ -271,7 +271,7 @@ final class Docks extends Lobby.Fun {
 				again(p, Lane.CLUTCHES, go, now);
 			}
 		}
-		game.steady(p, Hud.Line.GOAL, line(p, Lane.CLUTCHES, go.count + " in a row"));
+		game.steady(p, Hud.Line.RUN, line(p, Lane.CLUTCHES, go.count + " in a row"));
 	}
 
 	// What they do

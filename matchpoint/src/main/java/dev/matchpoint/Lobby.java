@@ -299,6 +299,14 @@ final class Lobby {
 		go.run();
 	}
 
+	/** Everyone is away for a while. All of it stays, so it's there at once when they come back. */
+	void stay() {
+		ServerLevel level = game.server.getLevel(where);
+		if (level == null || middle == null) return;
+		keep(level, beside());
+		for (int i = 0; i < 2; i++) keep(level, anchor.offset(0, 0, i * AWAY));
+	}
+
 	private static void keep(ServerLevel level, BlockPos at) {
 		level.getChunkSource().addTicketWithRadius(TicketType.UNKNOWN, new ChunkPos(at.getX() >> 4, at.getZ() >> 4), READY);
 	}

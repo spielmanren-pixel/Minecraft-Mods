@@ -154,7 +154,7 @@ final class Visit extends Lobby.Fun {
 			for (UUID id : List.copyOf(coming)) {
 				ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 				if (p == null) coming.remove(id);
-				else if (now % 5 == 0) game.steady(p, Component.literal("Building " + stop.label() + (builder == null ? "" : "  " + Math.round(builder.progress() * 100) + "%")).withStyle(ChatFormatting.WHITE));
+				else if (now % 5 == 0) game.steady(p, Hud.Line.LOADING, Component.literal("Building " + stop.label() + (builder == null ? "" : "  " + Math.round(builder.progress() * 100) + "%")).withStyle(ChatFormatting.WHITE));
 			}
 			if (builder == null) {
 				if (game.journal().tidying() || !lobby.ready(lobby.visiting())) return;
@@ -208,7 +208,7 @@ final class Visit extends Lobby.Fun {
 		List<Vec3> starts = builder.starts();
 		spot = Math.floorMod(at, starts.size());
 		lobby.put(p, starts.get(spot), Vec3.atBottomCenterOf(builder.center));
-		game.hud.gone(p, Hud.Line.GOAL);
+		game.hud.gone(p, Hud.Line.LOADING);
 		Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1.2f);
 	}
 
@@ -265,7 +265,7 @@ final class Visit extends Lobby.Fun {
 	void leave(ServerPlayer p) {
 		coming.remove(p.getUUID());
 		if (!in.remove(p.getUUID())) return;
-		game.hud.gone(p, Hud.Line.GOAL);
+		game.hud.gone(p, Hud.Line.LOADING);
 		if (!game.owner().isFlying(p)) {
 			p.getAbilities().mayfly = p.getAbilities().flying = false;
 			p.onUpdateAbilities();

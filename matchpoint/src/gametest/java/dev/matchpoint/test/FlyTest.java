@@ -33,7 +33,7 @@ public class FlyTest implements FabricClientGameTest {
 			context.waitTicks(100);
 			// How it is without: only to know, in the log.
 			fly(context, server, ArenaMap.CASTLE, false);
-			for (ArenaMap map : List.of(ArenaMap.CASTLE, ArenaMap.JUNGLE, ArenaMap.MAZE)) fly(context, server, map, true);
+			for (ArenaMap map : List.of(ArenaMap.CASTLE, ArenaMap.JUNGLE, ArenaMap.CANYON)) fly(context, server, map, true);
 			stopped(context, server);
 		} finally {
 			Flyover.off = true;

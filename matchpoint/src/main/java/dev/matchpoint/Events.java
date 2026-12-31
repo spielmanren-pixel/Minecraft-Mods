@@ -82,16 +82,12 @@ public final class Events {
 		twist(Twist.SPEED, 25, true);
 		twist(Twist.TNT_RAIN, 16, false);
 
-		// Every map has something of its own up its sleeve.
+		// Some maps have something of their own up their sleeve.
 		onMap(ArenaMap.VOLCANO, "eruption", "Eruption", "Lava bombs are falling everywhere!", e -> {
 			e.rumble();
 			e.game.arenaLevel().sendParticles(ParticleTypes.LAVA, e.game.center.getX() + 0.5, e.game.center.getY() + 10, e.game.center.getZ() + 0.5, 200, 2, 3, 2, 0);
 			for (int wave = 0; wave < 5; wave++) e.later(wave * 30, () -> e.meteors(1));
 		});
-		onMap(ArenaMap.FROZEN_LAKE, "blizzard", "Blizzard", "Keep moving or you'll freeze.", e -> e.weather(300, ParticleTypes.SNOWFLAKE, p -> {
-			p.setTicksFrozen(e.game.speed(p).horizontalDistance() < 0.05 ? Math.min(200, p.getTicksFrozen() + 12) : Math.max(0, p.getTicksFrozen() - 8));
-			if (e.game.clock % 60 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 35, 0, false, false));
-		}));
 		onMap(ArenaMap.SKY_ISLANDS, "gusts", "Gusts", "Strong wind! Don't get blown off.", e -> {
 			for (int gust = 0; gust < 4; gust++) e.later(gust * 60, () -> {
 				double angle = e.game.random().nextDouble() * Math.TAU;
@@ -99,7 +95,7 @@ public final class Events {
 				e.noise("entity.breeze.wind_burst", 1);
 			});
 		});
-		onMap(ArenaMap.MAZE, "walls", "The lights go out", "Something is in here with you.", e -> {
+		onMap(ArenaMap.HAUNTED_MANOR, "walls", "The lights go out", "Something is in here with you.", e -> {
 			e.game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 300, 0, false, false)));
 			if (e.game.settings.difficulty != Settings.Difficulty.PEACEFUL) e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CAVE_SPIDER, p, 8));
 		});
@@ -122,7 +118,7 @@ public final class Events {
 				e.later(130, horse::discard);
 			}
 		});
-		onMap(ArenaMap.DESERT, "sandstorm", "Sandstorm", "You can hardly see for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
+		onMap(ArenaMap.COLOSSEUM, "sandstorm", "Sandstorm", "You can hardly see for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
 			if (e.game.clock % 40 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false));
 			if (e.game.clock % 10 == 0) e.game.nudge(p, 0.12, 0, 0.05);
 		}));

@@ -73,9 +73,8 @@ public final class Icons {
 		options("paper", "cards");
 
 		// Each by its name, so taking one out never shifts the others.
-		Object[] maps = {ArenaMap.MY_WORLD, "grass_block", ArenaMap.COLOSSEUM, "chiseled_sandstone", ArenaMap.FROZEN_LAKE, "packed_ice", ArenaMap.SKY_ISLANDS, "feather", ArenaMap.JUNGLE, "jungle_sapling", ArenaMap.MAZE, "oak_leaves", ArenaMap.CANYON, "red_sandstone", ArenaMap.TOWN, "bell",
-			ArenaMap.VOLCANO, "magma_block", ArenaMap.CHERRY_GROVE, "cherry_sapling", ArenaMap.DESERT, "cactus", ArenaMap.HARBOR, "oak_boat", ArenaMap.CASTLE, "stone_bricks", ArenaMap.ROOFTOPS, "iron_bars", ArenaMap.GIANTS_ROOM, "brown_wool", ArenaMap.WINTER_VILLAGE, "snowball",
-			ArenaMap.HAUNTED_MANOR, "skeleton_skull", ArenaMap.VOTE, "paper", ArenaMap.RANDOM, "ender_eye"};
+		Object[] maps = {ArenaMap.MY_WORLD, "grass_block", ArenaMap.COLOSSEUM, "chiseled_sandstone", ArenaMap.SKY_ISLANDS, "feather", ArenaMap.JUNGLE, "jungle_sapling", ArenaMap.CANYON, "red_sandstone", ArenaMap.TOWN, "bell",
+			ArenaMap.VOLCANO, "magma_block", ArenaMap.CASTLE, "stone_bricks", ArenaMap.ROOFTOPS, "iron_bars", ArenaMap.GIANTS_ROOM, "brown_wool", ArenaMap.HAUNTED_MANOR, "skeleton_skull", ArenaMap.VOTE, "paper", ArenaMap.RANDOM, "ender_eye"};
 		for (int i = 0; i < maps.length; i += 2) MAPS.put((ArenaMap) maps[i], (String) maps[i + 1]);
 
 		Object[] twists = {Twist.MOON, "feather", Twist.SPEED, "sugar", Twist.BOUNCY, "slime_block", Twist.SLIPPERY, "ice", Twist.DOUBLE_JUMP, "rabbit_foot", Twist.CLIMB, "ladder", Twist.TINY, "poppy", Twist.GIANT, "sunflower", Twist.VAMPIRE, "redstone", Twist.EXPLOSIVE, "creeper_head",

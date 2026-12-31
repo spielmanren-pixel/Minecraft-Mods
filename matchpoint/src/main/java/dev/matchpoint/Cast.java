@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -102,6 +101,40 @@ final class Cast {
 		for (ServerPlayer p : watchers.get()) if (p.level() == level) p.connection.send(packet);
 	}
 
+	/** Whoever looks through someone's eyes doesn't have that one in their game, or the camera would be inside of a head. */
+	private final Map<UUID, UUID> unseen = new HashMap<>();
+
+	/** For everyone who can see this one. */
+	private void send(Doll doll, Packet<? super ClientGamePacketListener> packet) {
+		for (ServerPlayer p : watchers.get()) if (p.level() == level && !doll.id.equals(unseen.get(p.getUUID()))) p.connection.send(packet);
+	}
+
+	private void introduce(Doll doll) {
+		for (ServerPlayer p : watchers.get()) if (p.level() == level && !doll.id.equals(unseen.get(p.getUUID()))) introduce(p, doll.entity, 0);
+	}
+
+	/** Takes someone out of one watcher's sight, and brings back who was out of it before. Null for nobody. */
+	void hide(ServerPlayer p, UUID whom) {
+		UUID was = whom == null ? unseen.remove(p.getUUID()) : unseen.put(p.getUUID(), whom);
+		if (java.util.Objects.equals(was, whom)) return;
+		if (dolls.get(was) instanceof Doll back && p.level() == level) introduce(p, back.entity, 0);
+		if (dolls.get(whom) instanceof Doll gone) p.connection.send(new ClientboundRemoveEntitiesPacket(gone.entity.getId()));
+	}
+
+	/** What someone saw: where their eyes were, and which way they looked. */
+	record View(Vec3 feet, double eyes, float yaw, float pitch) {
+	}
+
+	/** Null when they weren't there. */
+	View view(UUID id, double cursor) {
+		Vec3 at = where(id, cursor);
+		if (at == null) return null;
+		Track track = round.tracks.get(id);
+		int t = (int) cursor, now = frame(track, t), next = frame(track, t + 1), to = next < 0 ? now : next, how = track.frames.getInt(now + 6);
+		double part = cursor - Math.floor(cursor), high = (how & Recording.SLEEP) != 0 ? 0.2 : (how & (Recording.SWIM | Recording.GLIDE | Recording.SPIN)) != 0 ? 0.4 : (how & Recording.CROUCH) != 0 ? 1.27 : 1.62;
+		return new View(at, high * track.size(t) / 1000, turn(track.frames.getInt(now + 5) / 100f, track.frames.getInt(to + 5) / 100f, part), turn(track.frames.getInt(now + 4) / 100f, track.frames.getInt(to + 4) / 100f, part));
+	}
+
 	private Vec3 wings() {
 		return Vec3.atCenterOf(round.center).add(0, 480 - round.center.getY(), 0);
 	}
@@ -120,7 +153,7 @@ final class Cast {
 			dolls.put(id, doll);
 			Vec3 up = wings();
 			doll.entity.snapTo(up.x, up.y, up.z, 0, 0);
-			for (ServerPlayer p : watchers.get()) if (p.level() == level) introduce(p, doll.entity, 0);
+			introduce(doll);
 		}
 		for (Doll doll : dolls.values()) away(doll);
 	}
@@ -155,7 +188,7 @@ final class Cast {
 
 	/** Everything there is, for someone who just came. */
 	void greet(ServerPlayer p) {
-		for (Doll doll : dolls.values()) introduce(p, doll.entity, 0);
+		for (Doll doll : dolls.values()) if (!doll.id.equals(unseen.get(p.getUUID()))) introduce(p, doll.entity, 0);
 		for (Prop prop : props.values()) introduce(p, prop.entity, prop.thing.data);
 	}
 
@@ -171,6 +204,7 @@ final class Cast {
 	}
 
 	void dismiss(ServerPlayer p) {
+		unseen.remove(p.getUUID());
 		IntArrayList ids = new IntArrayList();
 		for (Doll doll : dolls.values()) ids.add(doll.entity.getId());
 		for (Prop prop : props.values()) ids.add(prop.entity.getId());
@@ -199,13 +233,6 @@ final class Cast {
 		if (next < 0) return a;
 		Vec3 b = place(track.frames, next);
 		return a.distanceToSqr(b) > 64 ? a : a.lerp(b, cursor - Math.floor(cursor));
-	}
-
-	/** Which way someone looked, in degrees. */
-	float yaw(UUID id, int t) {
-		Track track = round.tracks.get(id);
-		int f = track == null ? -1 : frame(track, t);
-		return f < 0 ? 0 : track.frames.getInt(f + 5) / 100f;
 	}
 
 	LivingEntity doll(UUID id) {
@@ -286,8 +313,8 @@ final class Cast {
 			}
 			int flags = track.frames.getInt(frame + 6);
 			// At high speed there are too many swings to show.
-			if ((flags & Recording.SWING) != 0 && !busy) send(new ClientboundSwingAnimationPacket(doll.entity, InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT));
-			if ((flags & Recording.HURT) != 0) send(new ClientboundHurtAnimationPacket(doll.entity));
+			if ((flags & Recording.SWING) != 0 && !busy) send(doll, new ClientboundSwingAnimationPacket(doll.entity, InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT));
+			if ((flags & Recording.HURT) != 0) send(doll, new ClientboundHurtAnimationPacket(doll.entity));
 		}
 		while (nextThing < round.things.size() && round.things.get(nextThing).first <= t) {
 			Thing thing = round.things.get(nextThing++);
@@ -353,10 +380,10 @@ final class Cast {
 		entity.setPose((how & Recording.SLEEP) != 0 ? Pose.SLEEPING : (how & Recording.SPIN) != 0 ? Pose.SPIN_ATTACK : (how & Recording.GLIDE) != 0 ? Pose.FALL_FLYING : (how & Recording.SWIM) != 0 ? Pose.SWIMMING : (how & Recording.CROUCH) != 0 ? Pose.CROUCHING : Pose.STANDING);
 		use(entity, how);
 		name(doll, track, how >>> 16);
-		if (far) cut(entity);
-		else if (!still) send(ClientboundEntityPositionSyncPacket.of(entity));
-		if (!still) send(new ClientboundRotateHeadPacket(entity, (byte) Math.floor(head * 256f / 360f)));
-		data(entity);
+		if (far) cut(doll);
+		else if (!still) send(doll, ClientboundEntityPositionSyncPacket.of(entity));
+		if (!still) send(doll, new ClientboundRotateHeadPacket(entity, (byte) Math.floor(head * 256f / 360f)));
+		data(doll);
 		doll.on = true;
 	}
 
@@ -364,12 +391,18 @@ final class Cast {
 	 * Puts something somewhere else at once. Close by, everyone's game would let it slide there. So it goes far away
 	 * first, in the same moment, and nobody sees that.
 	 */
-	private void cut(Entity entity) {
+	private void cut(Doll doll) {
+		Entity entity = doll.entity;
 		Vec3 at = entity.position();
 		entity.setPos(at.x, at.y + 700, at.z);
-		send(ClientboundEntityPositionSyncPacket.of(entity));
+		send(doll, ClientboundEntityPositionSyncPacket.of(entity));
 		entity.setPos(at.x, at.y, at.z);
-		send(ClientboundEntityPositionSyncPacket.of(entity));
+		send(doll, ClientboundEntityPositionSyncPacket.of(entity));
+	}
+
+	private void data(Doll doll) {
+		List<SynchedEntityData.DataValue<?>> changed = doll.entity.getEntityData().packDirty();
+		if (changed != null) send(doll, new ClientboundSetEntityDataPacket(doll.entity.getId(), changed));
 	}
 
 	private void data(Entity entity) {
@@ -408,14 +441,14 @@ final class Cast {
 		AttributeInstance scale = doll.entity.getAttribute(Attributes.SCALE);
 		if (scale == null) return;
 		scale.setBaseValue(size / 1000.0);
-		send(new ClientboundUpdateAttributesPacket(doll.entity.getId(), List.of(scale)));
+		send(doll, new ClientboundUpdateAttributesPacket(doll.entity.getId(), List.of(scale)));
 	}
 
 	/** Puts on what they had at this moment. */
 	private void dress(Doll doll, Track track) {
 		for (int s = 0; s < Recording.SLOTS.length; s++) doll.entity.setItemSlot(Recording.SLOTS[s], doll.wears[s] < 0 ? ItemStack.EMPTY : track.gearItems.get(doll.wears[s]));
-		send(dressed(doll.entity));
-		data(doll.entity);
+		send(doll, dressed(doll.entity));
+		data(doll);
 	}
 
 	private static ClientboundSetEquipmentPacket dressed(LivingEntity entity) {
@@ -432,24 +465,24 @@ final class Cast {
 		Vec3 up = wings();
 		doll.at = up;
 		doll.entity.snapTo(up.x, up.y, up.z, 0, 0);
-		send(ClientboundEntityPositionSyncPacket.of(doll.entity));
+		send(doll, ClientboundEntityPositionSyncPacket.of(doll.entity));
 	}
 
 	/** Falls over the way anyone does who's knocked out, and is gone a second later. */
 	private void fall(Doll doll) {
 		doll.falling = 20;
-		send(new ClientboundEntityEventPacket(doll.entity, (byte) 3));
+		send(doll, new ClientboundEntityEventPacket(doll.entity, (byte) 3));
 	}
 
 	/** Someone who fell over can't get up again. So a new one takes their place, up in the sky. */
 	private void again(Doll doll) {
-		send(new ClientboundRemoveEntitiesPacket(doll.entity.getId()));
+		send(doll, new ClientboundRemoveEntitiesPacket(doll.entity.getId()));
 		doll.falling = 0;
 		doll.on = false;
 		Vec3 up = wings();
 		doll.at = up;
 		doll.entity.snapTo(up.x, up.y, up.z, 0, 0);
-		for (ServerPlayer p : watchers.get()) if (p.level() == level) introduce(p, doll.entity, 0);
+		introduce(doll);
 	}
 
 	/** Called every tick, also when it's paused. */
@@ -516,9 +549,5 @@ final class Cast {
 		for (Prop prop : props.values()) ids.add(prop.entity.getId());
 		props.clear();
 		send(new ClientboundRemoveEntitiesPacket(ids.toIntArray()));
-	}
-
-	BlockPos center() {
-		return round.center;
 	}
 }

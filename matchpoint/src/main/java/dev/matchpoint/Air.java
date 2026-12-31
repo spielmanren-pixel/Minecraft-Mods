@@ -41,16 +41,14 @@ public final class Air {
 	/** The place in the game that has the colors and the air this map should have. */
 	private static String biome(ArenaMap map) {
 		return switch (map) {
-			case FROZEN_LAKE, SNOW_TOWER -> "ice_spikes";
+			case SNOW_TOWER -> "ice_spikes";
 			case STADIUM -> "flower_forest";
-			case WINTER_VILLAGE -> "snowy_taiga";
 			case HAUNTED_MANOR -> "pale_garden";
-			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, CHERRY_GROVE, LOBBY, BED_ISLANDS, RING, STAGE -> "cherry_grove";
+			case SKY_ISLANDS, SKY_RING, BRIDGE_ISLES, LOBBY, BED_ISLANDS, RING, STAGE -> "cherry_grove";
 			case JUNGLE -> "dark_forest";
-			case COLOSSEUM, MAZE, TOWN, CASTLE, PLOTS -> "flower_forest";
+			case COLOSSEUM, TOWN, CASTLE, PLOTS -> "flower_forest";
 			case CANYON -> "plains";
-			case VOLCANO, HARBOR -> "warm_ocean";
-			case DESERT -> "lukewarm_ocean";
+			case VOLCANO -> "warm_ocean";
 			default -> null;
 		};
 	}
@@ -58,11 +56,11 @@ public final class Air {
 	/** What floats around in it. */
 	private static ParticleOptions dust(ArenaMap map) {
 		return switch (map) {
-			case FROZEN_LAKE, SNOW_TOWER, WINTER_VILLAGE -> ParticleTypes.SNOWFLAKE;
+			case SNOW_TOWER -> ParticleTypes.SNOWFLAKE;
 			case HAUNTED_MANOR -> ParticleTypes.ASH;
 			case ANVIL_YARD, VOLCANO -> ParticleTypes.WHITE_ASH;
 			case JUNGLE -> ParticleTypes.FIREFLY;
-			case CHERRY_GROVE, RING, SKY_RING -> ParticleTypes.CHERRY_LEAVES;
+			case RING, SKY_RING -> ParticleTypes.CHERRY_LEAVES;
 			default -> null;
 		};
 	}
@@ -98,19 +96,30 @@ public final class Air {
 	}
 
 	/** A match keeps what its map looked like, for its replay. */
-	void keep(Recording recording) {
+	void keep(Recording.Round round) {
 		if (map == null) return;
-		recording.air = map.name() + (other == null ? "" : ":" + other);
-		recording.airAt = middle;
-		recording.airSize = radius;
+		round.air = map.name() + (other == null ? "" : ":" + other);
+		round.airAt = middle;
+		round.airSize = radius;
 	}
 
-	/** The colors a match was played in. False when there are none, or when its map is still there. */
-	boolean again(ServerLevel level, Recording recording) {
-		if (map != null || recording.air.isEmpty()) return false;
-		String[] was = recording.air.split(":", 2);
-		for (ArenaMap m : ArenaMap.values()) if (m.name().equals(was[0])) begin(level, recording.airAt, recording.airSize, m, was.length > 1 ? was[1] : null);
-		return map != null;
+	/** What colors there are now, to have them again later. */
+	record Look(ServerLevel level, BlockPos middle, int radius, ArenaMap map, String other) {
+	}
+
+	Look now() {
+		return map == null ? null : new Look(level, middle, radius, map, other);
+	}
+
+	void again(Look look) {
+		if (look == null) end();
+		else begin(look.level, look.middle, look.radius, look.map, look.other);
+	}
+
+	/** The colors a round was played in. A map from an older version may be one that's gone, and then it has none. */
+	void again(ServerLevel level, Recording.Round round) {
+		String[] was = round.air.split(":", 2);
+		for (ArenaMap m : ArenaMap.values()) if (m.name().equals(was[0])) begin(level, round.airAt, round.airSize, m, was.length > 1 ? was[1] : null);
 	}
 
 	/** The real colors again. */

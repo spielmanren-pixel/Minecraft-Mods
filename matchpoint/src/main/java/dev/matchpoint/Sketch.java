@@ -46,6 +46,8 @@ final class Sketch {
 	int[][] ownStarts;
 	/** How high the place is that everyone fights over, when that isn't simply the ground in the middle. */
 	Integer heart;
+	/** What a planned map is made of, piece by piece. */
+	List<Plan.Piece> pieces = List.of();
 
 	Sketch(int radius, int players, double startRadius, long seed) {
 		this.radius = radius;

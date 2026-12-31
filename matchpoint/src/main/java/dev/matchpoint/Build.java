@@ -3,10 +3,12 @@ package dev.matchpoint;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -40,6 +42,8 @@ final class Build extends Play {
 	private final Map<Object, Map<UUID, Integer>> stars = new LinkedHashMap<>();
 	/** What everyone is holding up for the plot they're looking at. */
 	private final Map<UUID, Integer> choosing = new HashMap<>();
+	/** Who was told that this plot is theirs. */
+	private final Set<UUID> own = new HashSet<>();
 	/** What everyone suggested, and what they vote on. Nobody hears whose idea it was. */
 	private final Map<UUID, String> ideas = new LinkedHashMap<>();
 	private List<String> ballot = List.of();
@@ -164,8 +168,7 @@ final class Build extends Play {
 		long left = people.stream().filter(p -> !(ideas ? this.ideas : votes).containsKey(p.getUUID())).count();
 		if (every(20)) for (ServerPlayer p : people) {
 			boolean done = (ideas ? this.ideas : votes).containsKey(p.getUUID());
-			game.steady(p, Component.literal(done ? "Waiting for " + left + " more" : ideas ? "Suggest something to build" : "Vote for what everyone builds").withStyle(done ? ChatFormatting.GRAY : ChatFormatting.YELLOW)
-				.append(Component.literal(", " + Math.max(0, (until - game.clock) / 20) + "s").withStyle(ChatFormatting.GRAY)));
+			if (done) game.steady(p, Hud.Line.WAIT, Component.literal("Waiting for " + left + " more, " + Math.max(0, (until - game.clock) / 20) + "s").withStyle(ChatFormatting.GRAY));
 		}
 		if (left > 0 && game.clock < until) return;
 		for (ServerPlayer p : people) Menus.close(p);
@@ -278,7 +281,6 @@ final class Build extends Play {
 			return;
 		}
 		int left = ends - game.clock;
-		if (every(20)) game.eachFighter((c, p) -> game.steady(p, Component.literal(named()).withStyle(ChatFormatting.GOLD).append(Component.literal(", " + Game.clockText(left) + " left").withStyle(left <= 600 ? ChatFormatting.RED : ChatFormatting.GRAY))));
 		if (left == 1200 || left == 600) game.headsUp(left == 1200 ? "1 minute left to build" : "30 seconds left to build");
 		if (left > 0 && left <= 200 && left % 20 == 0) game.sound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.6f - left / 400f);
 		if (left <= 0) finishBuilding();
@@ -341,7 +343,7 @@ final class Build extends Play {
 			if (p.position().distanceTo(middle) > 30) look(p);
 			if (shown) return;
 			if (c.side().equals(builder)) {
-				game.steady(p, Component.literal("This one is yours. The others are rating it").withStyle(ChatFormatting.GRAY));
+				if (own.add(c.id)) game.flash(p, Component.literal("This one is yours. The others are rating it").withStyle(ChatFormatting.GRAY));
 				return;
 			}
 			int slot = p.getInventory().getSelectedSlot() - 1;
@@ -350,7 +352,7 @@ final class Build extends Play {
 				if (before == null || before != slot) Game.soundFor(p, SoundEvents.NOTE_BLOCK_PLING.value(), 0.8f + slot * 0.2f);
 			}
 			Integer mine = choosing.get(c.id);
-			game.steady(p, mine == null ? Component.literal("Hold 1 to 5 stars").withStyle(ChatFormatting.YELLOW) : Component.literal("\u2605".repeat(mine) + "\u2606".repeat(5 - mine)).withStyle(ChatFormatting.GOLD).append(Component.literal("  " + WORDS[mine - 1]).withStyle(ChatFormatting.GRAY)));
+			game.steady(p, Hud.Line.HINT, mine == null ? Component.literal("Hold 1 to 5 stars").withStyle(ChatFormatting.YELLOW) : Component.literal("\u2605".repeat(mine) + "\u2606".repeat(5 - mine)).withStyle(ChatFormatting.GOLD).append(Component.literal("  " + WORDS[mine - 1]).withStyle(ChatFormatting.GRAY)));
 		});
 		// Once everyone has chosen there's no need to wait, but nobody is rushed either.
 		long voters = game.fighters().stream().filter(c -> !c.side().equals(builder)).count();

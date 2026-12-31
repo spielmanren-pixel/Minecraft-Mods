@@ -128,6 +128,10 @@ public class NextTest implements FabricClientGameTest {
 		int from = server.computeOnServer(MinecraftServer::getTickCount);
 		until(server, s -> s.getTickCount() > from + 60 || Matchpoint.game().phase() != Phase.FIGHT, 400);
 		server.runOnServer(s -> {
+			String above = Peek.above(host(s));
+			check(above.isEmpty() || Matchpoint.game().phase() != Phase.FIGHT || above.matches("(Respawn in|They're hiding|Right-click a block|Waiting for|Your knife comes in) .*"), now + ": nothing is always there above the hotbar: " + above);
+		});
+		server.runOnServer(s -> {
 			ServerPlayer friend = friend(s, "Friend1");
 			if (Matchpoint.game().phase() == Phase.FIGHT && !friend.isSpectator() && !friend.isDeadOrDying()) friend.hurtServer(friend.level(), friend.damageSources().genericKill(), 10_000);
 		});

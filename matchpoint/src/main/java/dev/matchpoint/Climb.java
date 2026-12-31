@@ -112,7 +112,7 @@ final class Climb extends Lobby.Fun {
 			// Nobody jumped yet. They just walk on.
 			if (r.off > 1) leave(p);
 		} else if (r.off > 1 || here.y < Math.min(course.steps.get(r.last).y(), course.steps.get(Math.min(r.last + 1, course.steps.size() - 1)).y()) - 4) back(p, r, r.step);
-		if (runs.containsKey(p.getUUID())) game.steady(p, Hud.Line.GOAL, Component.literal(Lobby.time(now - r.from)).withStyle(ChatFormatting.WHITE));
+		if (runs.containsKey(p.getUUID())) game.steady(p, Hud.Line.RUN, Component.literal(Lobby.time(now - r.from)).withStyle(ChatFormatting.WHITE));
 	}
 
 	/** On this checkpoint, with a bit of room to run, looking at the next jump. */
@@ -156,7 +156,7 @@ final class Climb extends Lobby.Fun {
 	@Override
 	void leave(ServerPlayer p) {
 		if (runs.remove(p.getUUID()) == null) return;
-		game.hud.gone(p, Hud.Line.GOAL);
+		game.hud.gone(p, Hud.Line.RUN);
 		lobby.carry(p);
 	}
 }

@@ -83,12 +83,10 @@ Everything can be changed too: speed, prices, starting gear, bed cover, extra li
 
 ## Maps
 
-| | | | |
-| :---: | :---: | :---: | :---: |
-| <img src="art/maps/colosseum.png" alt="Colosseum" width="190"><br>Colosseum | <img src="art/maps/frozen_lake.png" alt="Frozen Lake" width="190"><br>Frozen Lake | <img src="art/maps/sky_islands.png" alt="Sky Islands" width="190"><br>Sky Islands | <img src="art/maps/jungle.png" alt="Jungle" width="190"><br>Jungle |
-| <img src="art/maps/maze.png" alt="Maze" width="190"><br>Maze | <img src="art/maps/canyon.png" alt="Canyon" width="190"><br>Canyon | <img src="art/maps/town.png" alt="Town" width="190"><br>Town | <img src="art/maps/volcano.png" alt="Volcano Island" width="190"><br>Volcano Island |
-| <img src="art/maps/cherry_grove.png" alt="Cherry Grove" width="190"><br>Cherry Grove | <img src="art/maps/desert.png" alt="Desert" width="190"><br>Desert | <img src="art/maps/harbor.png" alt="Pirate Harbor" width="190"><br>Pirate Harbor | <img src="art/maps/castle.png" alt="Castle Siege" width="190"><br>Castle Siege |
-| <img src="art/maps/rooftops.png" alt="Rooftops" width="190"><br>Rooftops | <img src="art/maps/giants_room.png" alt="Giant's Room" width="190"><br>Giant's Room | <img src="art/maps/winter_village.png" alt="Winter Village" width="190"><br>Winter Village | <img src="art/maps/haunted_manor.png" alt="Haunted Manor" width="190"><br>Haunted Manor |
+| | | | | |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="art/maps/colosseum.png" alt="Colosseum" width="150"><br>Colosseum | <img src="art/maps/jungle.png" alt="Jungle" width="150"><br>Jungle | <img src="art/maps/canyon.png" alt="Canyon" width="150"><br>Canyon | <img src="art/maps/town.png" alt="Town" width="150"><br>Town | <img src="art/maps/volcano.png" alt="Volcano Island" width="150"><br>Volcano Island |
+| <img src="art/maps/castle.png" alt="Castle Siege" width="150"><br>Castle Siege | <img src="art/maps/haunted_manor.png" alt="Haunted Manor" width="150"><br>Haunted Manor | <img src="art/maps/sky_islands.png" alt="Sky Islands" width="150"><br>Sky Islands | <img src="art/maps/rooftops.png" alt="Rooftops" width="150"><br>Rooftops | <img src="art/maps/giants_room.png" alt="Giant's Room" width="150"><br>Giant's Room |
 
 Every map comes in small, medium, large or any size you set. You can also play in your own world, right where you're standing, or let everyone vote.
 

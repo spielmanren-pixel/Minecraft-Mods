@@ -4,6 +4,7 @@ import dev.matchpoint.Recording.Actor;
 import dev.matchpoint.Recording.Round;
 import dev.matchpoint.Recording.Thing;
 import dev.matchpoint.Recording.Track;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -72,6 +73,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Replays {
 	/** Seconds to jump with Back and Forward. */
 	private static final int JUMP = 5 * 20;
+	/** Far enough for everyone in their own world, and not as far as the other places of a lobby. */
+	private static final int FAR = 200;
 	/** More block changes than this in one match are no longer kept, so the memory can't run out. */
 	private static final int MOST_CHANGES = 3_000_000;
 	/** And no more moves than this, about ten players for three hours. */
@@ -87,6 +90,10 @@ public final class Replays {
 	private boolean open;
 	private Round round;
 	private boolean tooMany;
+	/** How many blocks changed in this match. */
+	private int changes;
+	/** In someone's own world: what every block that changed in this match is now. The next round begins with those. */
+	private final Long2ObjectOpenHashMap<BlockState> changed = new Long2ObjectOpenHashMap<>();
 	private final Set<UUID> hurt = new HashSet<>();
 	private final Set<UUID> swung = new HashSet<>();
 	/** Everything that flies or lies around at the moment, by its id in the game. */
@@ -108,8 +115,9 @@ public final class Replays {
 			last = new Recording();
 			last.when = System.currentTimeMillis();
 			last.dimension = dimension;
-			game.air.keep(last);
 			tooMany = false;
+			changes = 0;
+			changed.clear();
 			frames = 0;
 			open = true;
 		}
@@ -119,6 +127,7 @@ public final class Replays {
 		round.goal = goal;
 		round.center = center;
 		round.start = last.length;
+		round.baseline.putAll(changed);
 		last.rounds.add(round);
 	}
 
@@ -127,9 +136,16 @@ public final class Replays {
 		if (open && round != null && round.end < 0 && round.fight >= 0) round.knockOuts.add(last.length);
 	}
 
-	/** The map was built somewhere else than where the round began, so the replay starts there. */
+	/**
+	 * The map stands there now, whoever built it and when: often long before the round, while everyone was still in the
+	 * lobby. So all of it is kept the way it is, and the replay begins here.
+	 */
 	void arenaAt(BlockPos center) {
-		if (open && round != null && round.end < 0) round.center = center;
+		ServerLevel level = open ? game.server.getLevel(last.dimension) : null;
+		if (level == null || round == null || round.end >= 0) return;
+		live.clear();
+		changed.clear();
+		round.begins(last.length, center, Recording.Scene.of(level, center));
 	}
 
 	/** Whether block changes matter now, for a recording or for whoever watches one. */
@@ -144,19 +160,19 @@ public final class Replays {
 
 	/** Every block change, from the world itself. */
 	public void onBlock(ServerLevel level, BlockPos pos, BlockState old, BlockState now) {
-		if (playing != null && playing.level == level) playing.stage.disturbed(pos);
+		if (playing != null && playing.level == level && playing.stage != null) playing.stage.disturbed(pos);
 		if (!open || tooMany || level.dimension() != last.dimension) return;
-		if (last.changeStates.size() >= MOST_CHANGES) {
+		// Only what belongs to it. The next map goes up while everyone fights on this one, and the last one comes down.
+		if (round.scene != null ? !round.scene.has(pos) : Math.abs(pos.getX() - round.center.getX()) > FAR || Math.abs(pos.getZ() - round.center.getZ()) > FAR) return;
+		long key = pos.asLong();
+		if (round.scene == null) changed.put(key, now);
+		if (round.end >= 0) return;
+		if (++changes >= MOST_CHANGES) {
 			tooMany = true;
 			Matchpoint.LOGGER.warn("Matchpoint replay: too many block changes, the rest of this match is kept without them");
 			return;
 		}
-		long key = pos.asLong();
-		last.baseline.putIfAbsent(key, old);
-		last.changeTicks.add(last.length);
-		last.changePositions.add(key);
-		last.changeStates.add(now);
-		last.changeBefore.add(old);
+		round.change(last.length, key, old, now);
 	}
 
 	private boolean listening(ResourceKey<Level> where) {
@@ -225,7 +241,9 @@ public final class Replays {
 			} else {
 				if (fighting && round.fight < 0) {
 					round.fight = last.length;
-					more();
+					round.time = game.server.overworld().getOverworldClockTime();
+					if (round.scene != null) game.air.keep(round);
+					else more();
 				}
 				for (UUID id : playing) {
 					ServerPlayer player = game.server.getPlayerList().getPlayer(id);
@@ -416,7 +434,7 @@ public final class Replays {
 			if (chunk == null) continue;
 			for (Map.Entry<BlockPos, BlockEntity> e : chunk.getBlockEntities().entrySet()) {
 				long key = e.getKey().asLong();
-				if (last.baseline.containsKey(key) && !last.extras.containsKey(key)) last.extras.put(key, e.getValue().saveWithFullMetadata(level.registryAccess()));
+				if (round.baseline.containsKey(key) && !round.extras.containsKey(key)) round.extras.put(key, e.getValue().saveWithFullMetadata(level.registryAccess()));
 			}
 		}
 	}
@@ -451,6 +469,25 @@ public final class Replays {
 	/** The game is about to give someone a part of the world. True when they got the one from the replay instead. */
 	public boolean instead(ServerPlayer player, LevelChunk chunk) {
 		return playing != null && chunk.getLevel() == playing.level && playing.viewers.containsKey(player.getUUID()) && playing.stage.instead(player, chunk);
+	}
+
+	/** Whether someone looks through someone else's eyes right now. */
+	boolean through(ServerPlayer p) {
+		return playing != null && playing.eyesOf(p) != null;
+	}
+
+	/** Whether what's really there would only be in the way of what someone watches. */
+	boolean hides(Entity what, ServerPlayer from) {
+		return playing != null && playing.hides(what, from);
+	}
+
+	/** The last match is over, but nobody wrote its end down yet. */
+	boolean closes() {
+		return open;
+	}
+
+	void drawn(ServerPlayer p) {
+		if (playing != null) playing.drawn(p);
 	}
 
 	// Watching
@@ -548,8 +585,8 @@ public final class Replays {
 			case "forward" -> p.seek(now + JUMP);
 			// To any moment, counted from the start of the round.
 			case "to" -> p.seek(r.start + Menus.number(with));
-			case "again" -> p.goToRound(0, false);
-			case "round" -> p.goToRound(Menus.number(with), false);
+			case "again" -> p.goToRound(0);
+			case "round" -> p.goToRound(Menus.number(with));
 			default -> {
 				return null;
 			}
@@ -809,7 +846,7 @@ public final class Replays {
 
 	/** How many ticks the last match has, how many block changes, rounds, things that moved and sounds. */
 	int[] size() {
-		return last == null ? new int[5] : new int[] {last.length, last.changeStates.size(), last.rounds.size(), last.rounds.stream().mapToInt(r -> r.things.size()).sum(), last.heard.size()};
+		return last == null ? new int[5] : new int[] {last.length, last.changes() + last.rounds.stream().mapToInt(r -> r.scene == null ? 0 : r.scene.blocks()).sum(), last.rounds.size(), last.rounds.stream().mapToInt(r -> r.things.size()).sum(), last.heard.size()};
 	}
 
 	int puppets() {
