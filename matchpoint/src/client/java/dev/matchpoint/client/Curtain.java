@@ -16,8 +16,8 @@ public final class Curtain {
 	private static final double MOST = 9, LIFTS = 0.3;
 	/** Most of the time it's gone before anyone could read a word on it. */
 	private static final double WORDS = 0.7;
-	/** After that long it asks for the land once more, and later it has everything drawn anew. */
-	private static final double ASKS = 2.5, ANEW = 5;
+	/** After that long it asks for the land once more. When nothing at all happens for a while, it has everything drawn anew. */
+	private static final double ASKS = 2.5, ANEW = 1.5;
 
 	private static Vec3 was;
 	private static Object level;
@@ -25,7 +25,7 @@ public final class Curtain {
 	private static double fell = -1, lifts = -1, played = -100;
 	private static float came;
 	/** When there was no land around them for the first time, and whether it did all it can. */
-	private static double bare = -1, asked = -100;
+	private static double bare = -1, asked = -100, busy;
 	private static boolean anew;
 
 	private Curtain() {
@@ -75,10 +75,11 @@ public final class Curtain {
 			asked = now;
 			MatchpointClient.send("missing", "");
 		}
+		if (fell < 0 || bare >= 0 || WorldDrawing.draws(client)) busy = now;
 		if (fell < 0) anew = false;
-		else if (!anew && bare < 0 && now - fell > ANEW) {
+		else if (!anew && now - busy > ANEW) {
 			anew = true;
-			client.levelRenderer.allChanged();
+			client.levelExtractor.allChanged();
 		}
 	}
 

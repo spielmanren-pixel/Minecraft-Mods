@@ -123,6 +123,12 @@ public final class WorldDrawing {
 		return something;
 	}
 
+	/** Whether anything is being drawn right now, or waits for its light. A slow computer needs its time, and that's no mistake. */
+	static boolean draws(Minecraft client) {
+		var pieces = client.levelRenderer.sectionRenderDispatcher();
+		return ELSEWHERE || dark || pieces == null || pieces.getCompileQueueSize() > 0;
+	}
+
 	/** Whether there's land right where the camera is. */
 	static boolean stands(Minecraft client) {
 		return here(client, client.getCameraEntity().getEyePosition(), Math.min(EDGE, close(client)));

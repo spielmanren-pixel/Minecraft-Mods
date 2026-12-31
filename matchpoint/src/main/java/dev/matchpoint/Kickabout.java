@@ -37,6 +37,9 @@ final class Kickabout extends Lobby.Fun {
 	void open() {
 		on.clear();
 		were.clear();
+		// The clock begins anew each time everyone comes back, so nothing from before may count.
+		kicked.clear();
+		serveAt = 0;
 		serve();
 	}
 
