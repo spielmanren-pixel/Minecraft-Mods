@@ -41,6 +41,8 @@ public final class Probe {
 				case "wait" -> step("wait", () -> {
 				}, () -> ticks > Integer.parseInt(w[1]) * 20, 100);
 				case "game" -> step(what, () -> game(ArenaMap.valueOf(w[1]), w.length > 2 ? w[2] : "LAST_STANDING", w.length > 3 ? w[3] : "MEDIUM"), () -> phase() == Phase.FIGHT && quiet > 60, 70);
+				case "tp" -> step(what, () -> command("tp @s " + w[1] + " " + w[2] + " " + w[3]), () -> ticks > 800, 60);
+				case "fly" -> step(what, () -> command("gamemode spectator"), () -> ticks > 20, 60);
 				case "stop" -> step("stop", () -> MatchpointClient.send("stop", ""), () -> (phase() == Phase.LOBBY || phase() == Phase.IDLE) && quiet > 60, 60);
 				case "reset" -> step("reset", () -> MatchpointClient.send("reset", ""), () -> phase() == Phase.IDLE && quiet > 60, 60);
 				default -> throw new IllegalArgumentException(what);
@@ -111,7 +113,10 @@ public final class Probe {
 		Vec3 eye = mc.getCameraEntity().getEyePosition();
 		int cx = SectionPos.blockToSectionCoord(eye.x), cz = SectionPos.blockToSectionCoord(eye.z);
 		int[] near = new int[3], map = new int[3], ground = new int[3];
-		int[] m = ProbeServer.middle;
+		int[] m = ProbeServer.middle, kinds = new int[6];
+		java.util.Set<Object> listed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		listed.addAll(mc.levelRenderer.visibleSections());
+		var area = mc.levelRenderer.viewArea();
 		int missing = 0, layers = mc.level.getSectionsCount();
 		long millis = Util.getMillis();
 		for (int x = cx - 8; x <= cx + 8; x++) for (int z = cz - 8; z <= cz + 8; z++) {
@@ -131,6 +136,18 @@ public final class Probe {
 				if (seen) of[1]++;
 				if (Math.abs(x - cx) <= 2 && Math.abs(z - cz) <= 2 && Math.abs(in.getY() - eye.y) < 40) {
 					near[0]++;
+					var section = area == null ? null : area.getRenderSectionAt(in);
+					if (section != null) {
+						var mesh = section.getSectionMesh();
+						boolean none = mesh == net.minecraft.client.renderer.chunk.CompiledSectionMesh.UNCOMPILED;
+						if (none) kinds[0]++;
+						if (none && section.hasCompileTaskScheduled()) kinds[1]++;
+						if (none && listed.contains(section)) kinds[2]++;
+						long up = ((dev.matchpoint.client.mixin.ProbeSectionAccess) section).matchpoint$uploaded();
+						if (!none && up <= 0) kinds[3]++;
+						if (!none && up > 0 && millis - up < 1000) kinds[4]++;
+						if (!none && up > 0 && !listed.contains(section)) kinds[5]++;
+					}
 					if (seen) near[1]++;
 				}
 			}
@@ -140,8 +157,8 @@ public final class Probe {
 		int l = lights.getAndSet(0), c = chunks.getAndSet(0), b = blocks.getAndSet(0), bio = biomes.getAndSet(0), can = cancelled.getAndSet(0), did = made.getAndSet(0);
 		boolean still = queue == 0 && l == 0 && c == 0 && b < 20 && did < 3 && (map[0] == 0 || map[1] > map[0] * 0.6);
 		quiet = still ? quiet + 5 : 0;
-		ProbeServer.say(String.format(Locale.ROOT, "CLIENT %.2f %s eye %.0f %.0f %.0f near %d/%d map %d/%d other %d/%d visible %d missing %d queue %d compiles %d cancelled %d light %d chunks %d blocks %d biomes %d fps %.0f worst %d ms, server worst %d ms, %s",
-			(System.nanoTime() - since) / 1e9, phase(), eye.x, eye.y, eye.z, near[1], near[0], map[1], map[0], ground[1], ground[0], mc.levelRenderer.visibleSections().size(), missing, queue, did, can, l, c, b, bio, frames / (passed / 1e9), worstFrame / 1_000_000, ProbeServer.worst / 1_000_000, ProbeServer.pools()));
+		ProbeServer.say(String.format(Locale.ROOT, "CLIENT %.2f %s eye %.0f %.0f %.0f near %d/%d (no mesh %d, task %d, listed %d, no time %d, young %d, unlisted %d) free %d map %d/%d other %d/%d visible %d missing %d queue %d compiles %d cancelled %d light %d chunks %d blocks %d biomes %d fps %.0f worst %d ms, server worst %d ms, %s",
+			(System.nanoTime() - since) / 1e9, phase(), eye.x, eye.y, eye.z, near[1], near[0], kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5], sections == null ? -1 : sections.getFreeBufferCount(), map[1], map[0], ground[1], ground[0], mc.levelRenderer.visibleSections().size(), missing, queue, did, can, l, c, b, bio, frames / (passed / 1e9), worstFrame / 1_000_000, ProbeServer.worst / 1_000_000, ProbeServer.pools()));
 		frames = 0;
 		worstFrame = 0;
 		ProbeServer.worst = 0;

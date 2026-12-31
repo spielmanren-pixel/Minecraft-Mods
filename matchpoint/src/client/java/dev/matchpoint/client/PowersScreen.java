@@ -48,10 +48,12 @@ final class PowersScreen extends Stage {
 	private static String typed = "", find = "";
 	private String shown = "";
 	private int ticks;
-	private int x0, y0, wide, high, side;
+	private int x0, y0, wide, high;
+	/** Where the row with everyone ends. */
+	private int people;
 	private Scroller scroll;
 	private Field box;
-	private Still.Words name, about;
+	private Still.Words about;
 	/** Everything that's made again when something changes. The rest stays, so nobody loses what they're typing. */
 	private final List<AbstractWidget> changing = new ArrayList<>();
 	private final Map<String, Double> scrolled = new LinkedHashMap<>();
@@ -88,12 +90,11 @@ final class PowersScreen extends Stage {
 		high = Math.min(height - 24, 430);
 		x0 = (width - wide) / 2;
 		y0 = (height - high) / 2;
-		side = wide >= 420 ? 106 : 30;
-		int x = x0 + side + 13, right = x0 + wide - 12, search = Math.min(140, (right - x) / 3);
-		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(right - 20, y0 + 10, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
-		name = addRenderableWidget(new Still.Words(x, y0 + 10, right - x - search - 30, 18, Component.empty(), Look.TEXT).type(Type.HEAD));
-		about = addRenderableWidget(new Still.Words(x, y0 + 28, right - x - search - 30, 10, Component.empty(), Look.QUIET).type(Type.SMALL));
-		box = addRenderableWidget(new Field(right - search - 26, y0 + 10, search, 20, "Find a power", "Find a power", "spyglass"));
+		int right = x0 + wide - 5, search = Math.min(130, wide / 4), middle = y0 + 1 + (TOP - 20) / 2;
+		addRenderableWidget(Flat.builder("Back", b -> onClose()).bounds(right - 20, middle, 20, 20).icon(Glyph.X).alone().quiet().tip("Back (Esc)").build());
+		people = right - 20 - 6 - search;
+		box = addRenderableWidget(new Field(people, middle, search, 20, "Find a power", "Find a power", "spyglass"));
+		about = addRenderableWidget(new Still.Words(x0 + 13, y0 + TOP + 5, wide - 26, 12, Component.empty(), Look.QUIET).type(Type.SMALL));
 		box.setMaxLength(30);
 		box.setValue(find);
 		box.setResponder(text -> {
@@ -107,8 +108,8 @@ final class PowersScreen extends Stage {
 	@Override
 	void ground(GuiGraphicsExtractor g) {
 		Look.window(g, x0, y0, wide, high);
-		Draw.round(g, x0 + 1, y0 + 1, side, high - 2, Look.WINDOW_ROUND, Look.SIDE, Draw.LEFT);
-		if (side > 40) Type.TITLE.at(g, "Who?", x0 + 13, y0 + 24, Look.accent());
+		Draw.round(g, x0 + 1, y0 + 1, wide - 2, TOP, Look.WINDOW_ROUND, Look.SIDE, Draw.TOP);
+		Draw.rect(g, x0 + 1, y0 + TOP + 0.5f, wide - 2, 0.5f, Look.EDGE);
 	}
 
 	private <T extends AbstractWidget> T put(T widget) {
@@ -124,8 +125,8 @@ final class PowersScreen extends Stage {
 		shown = showing();
 		people();
 		State.PlayerInfo p = info();
-		name.setMessage(Component.literal(target.equals(ALL) ? "Everyone" : target.equals(WORLD) ? "The world" : p == null ? "Not here any more" : p.name() + (p.owner ? " (you)" : "")).copy());
-		about.setMessage(Component.literal(p == null ? "" : about(p)));
+		String says = p != null ? about(p) : target.equals(ALL) || target.equals(WORLD) ? "" : "Not here any more";
+		about.setMessage(Component.literal(says));
 		again();
 		List<State.PowerGroup> groups = known() ? new ArrayList<>(MatchpointClient.state.powers) : List.of();
 		if (p != null && !p.owner && s().friendsMenu && known()) {
@@ -133,7 +134,7 @@ final class PowersScreen extends Stage {
 			menu.name = "Their menu";
 			groups.add(menu);
 		}
-		int x = x0 + side + 13, room = wide - side - 25, y = y0 + 46;
+		int x = x0 + 12, room = wide - 22, y = y0 + TOP + (says.isEmpty() ? 8 : 20);
 		List<Tab> tabs = List.of(Tab.values()).stream().filter(t -> groups.stream().anyMatch(g -> Tab.of(g) == t)).toList();
 		if (!tabs.isEmpty() && !tabs.contains(tab)) tab = tabs.getFirst();
 		if (tabs.size() > 1) {
@@ -212,17 +213,21 @@ final class PowersScreen extends Stage {
 		});
 	}
 
-	/** Who it's for. */
+	/** Who it's for, as tabs. With many people here, only the chosen one has a name next to the face. */
 	private void people() {
-		List<State.PlayerInfo> players = MatchpointClient.state.players;
-		int n = players.size() + 2, each = Math.clamp((high - 48) / n, 14, 24), x = x0 + 6, y = y0 + 34, w = side - 11;
-		put(new Who(w, each - 1, "Everyone", null, "player_head", target.equals(ALL), () -> to(ALL))).setPosition(x, y);
-		put(new Who(w, each - 1, "The world", null, "grass_block", target.equals(WORLD), () -> to(WORLD))).setPosition(x, y += each);
-		y += 5;
-		for (State.PlayerInfo p : players) {
-			y += each;
-			if (y + each > y0 + high - 6) break;
-			put(new Who(w, each - 1, p.name(), p.id(), null, p.id().equals(target), () -> to(p.id()))).setPosition(x, y);
+		List<Who> all = new ArrayList<>(List.of(new Who("Everyone", null, "player_head", target.equals(ALL), () -> to(ALL)), new Who("The world", null, "grass_block", target.equals(WORLD), () -> to(WORLD))));
+		for (State.PlayerInfo p : MatchpointClient.state.players) all.add(new Who(p.name(), p.id(), null, p.id().equals(target), () -> to(p.id())));
+		int x = x0 + 5, room = people - 6 - x;
+		boolean names = all.stream().mapToInt(w -> w.needs(true)).sum() <= room;
+		Who chosen = all.stream().filter(w -> w.chosen).findFirst().orElse(null);
+		int left = room - (names || chosen == null ? 0 : chosen.needs(true));
+		for (Who w : all) {
+			boolean words = names || w == chosen;
+			int each = w.needs(words);
+			// Whoever is chosen always has a place, also with more people than fit.
+			if (!names && w != chosen && (left -= each) < 0) continue;
+			put(w.place(x, y0 + 1, each, TOP, words));
+			x += each;
 		}
 	}
 
@@ -241,7 +246,7 @@ final class PowersScreen extends Stage {
 	/** The last powers, one click each. */
 	private void again() {
 		List<String> recent = recent();
-		int x = x0 + side + 13, y = y0 + high - BAR + 8, end = x0 + wide - 12;
+		int x = x0 + 12, y = y0 + high - BAR + 8, end = x0 + wide - 12;
 		for (int i = 0; i < recent.size(); i++) {
 			String label = (i == 0 ? "Again: " : "") + recent.get(i);
 			int each = Math.min(190, (int) Type.STRONG.width(label) + (i == 0 ? 36 : 22));
@@ -316,20 +321,33 @@ final class PowersScreen extends Stage {
 
 	/** Someone, or everyone, to use powers on. */
 	private static final class Who extends Piece {
-		/** The light behind the one that's chosen slides along. */
-		private static final Motion.Glide AT = new Motion.Glide(0.17);
+		/** The line under the one that's chosen slides along. */
+		private static final Motion.Glide AT = new Motion.Glide(0.17), WIDE = new Motion.Glide(0.17);
 		private final String face, icon;
 		private final boolean chosen;
 		private final Runnable onPress;
+		private boolean words;
 
-		Who(int width, int height, String name, String face, String icon, boolean chosen, Runnable onPress) {
-			super(width, height, Component.literal(name));
+		Who(String name, String face, String icon, boolean chosen, Runnable onPress) {
+			super(20, TOP, Component.literal(name));
 			this.face = face;
 			this.icon = icon;
 			this.chosen = chosen;
 			this.onPress = onPress;
-			// On a small window there's only room for the pictures.
-			if (width < 40) tip(name);
+		}
+
+		/** How much room it takes, with or without the name. */
+		int needs(boolean words) {
+			return words ? 34 + (int) Math.ceil(Type.STRONG.width(getMessage())) : 24;
+		}
+
+		Who place(int x, int y, int width, int height, boolean words) {
+			setPosition(x, y);
+			setWidth(width);
+			this.height = height;
+			this.words = words;
+			if (!words) tip(getMessage().getString());
+			return this;
 		}
 
 		@Override
@@ -339,18 +357,12 @@ final class PowersScreen extends Stage {
 
 		@Override
 		void paint(GuiGraphicsExtractor g, float over) {
-			float middle = getY() + height / 2f;
-			if (chosen) {
-				float y = AT.to(getY());
-				Draw.round(g, getX(), y, width, height, Look.ROUND, Look.mix(Look.SIDE, Look.accent(), 0.18f));
-				Draw.round(g, getX(), y + height / 2f - 5, 2, 10, 1, Look.accent());
-			} else if (over > 0) Draw.round(g, getX(), getY(), width, height, Look.ROUND, Look.fade(0xFFFFFF, 0.06f * over));
-			int shade = chosen ? Look.TEXT : Look.mix(Look.QUIET, Look.TEXT, over);
-			boolean words = width > 40;
-			float at = words ? getX() + 14 : getX() + width / 2f;
+			float middle = getY() + height / 2f, at = words ? getX() + 14 : getX() + width / 2f;
+			if (over > 0 && !chosen) Draw.round(g, getX() + 1, getY() + 4, width - 2, height - 8, Look.ROUND, Look.fade(0xFFFFFF, 0.06f * over));
 			if (face != null) Look.face(g, face, at - 8, middle - 8, 16);
-			else Type.icon(g, icon, at, middle, chosen ? Look.accent() : shade);
-			if (words) Type.STRONG.left(g, getMessage(), getX() + 28, middle, width - 32, shade);
+			else Type.icon(g, icon, at, middle, Look.TEXT);
+			if (words) Type.STRONG.left(g, getMessage(), getX() + 26, middle, width - 28, chosen ? Look.TEXT : Look.mix(Look.QUIET, Look.TEXT, over));
+			if (chosen) Draw.rect(g, AT.to(getX() + 4), getY() + height - 1.5f, WIDE.to(width - 8), 2, Look.accent());
 		}
 	}
 

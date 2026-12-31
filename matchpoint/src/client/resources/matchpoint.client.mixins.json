@@ -9,6 +9,7 @@
 		"MadeMixin",
 		"ProbeNetMixin",
 		"ProbeSectionMixin",
+		"ProbeSectionAccess",
 		"SkinMixin",
 		"TabAccess"
 	],
