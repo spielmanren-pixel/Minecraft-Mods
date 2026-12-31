@@ -87,6 +87,10 @@ public class BotTest implements FabricClientGameTest {
 			host(x).setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
 			// Someone else of the three falls down from high up.
 			ServerPlayer falls = friend(x, "lilyrose_");
+			// Some of these maps have vines up there, and nobody gets hurt who falls through those.
+			for (BlockPos at : BlockPos.betweenClosed(falls.blockPosition().offset(-4, 0, -4), falls.blockPosition().offset(4, 11, 4))) {
+				if (falls.level().getBlockState(at).is(net.minecraft.tags.BlockTags.CLIMBABLE)) falls.level().setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+			}
 			falls.getInventory().clearContent();
 			falls.setHealth(20);
 			falls.teleportTo(falls.getX(), falls.getY() + 9, falls.getZ());

@@ -5,14 +5,8 @@ on:
 permissions:
   contents: read
 jobs:
-  look:
+  compile:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - probe: "lobby choose:TOWN game:TOWN wait:3 stop choose:JUNGLE game:JUNGLE"
-            far: 16
     defaults:
       run:
         working-directory: matchpoint
@@ -23,33 +17,32 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
-      - name: Download Minecraft
+      - run: ./gradlew help > /dev/null 2>&1 || true
+      - name: Compile
+        run: ./gradlew -I ../more.gradle compileJava compileClientJava compileGametestJava --continue --console=plain 2>&1 | tail -n 4000; exit ${PIPESTATUS[0]}
+      - name: Size
         run: |
-          ./gradlew help || ./gradlew help
-          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
-          exit 1
-      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
-      - name: A normal world
+          for g in source,lines none; do
+            G=$g ./gradlew packed --console=plain --no-configuration-cache > /tmp/p.txt 2>&1 || { tail -60 /tmp/p.txt; exit 1; }
+            ls -l build/libs build/core | sed "s/^/SIZE $g /"
+          done
+          unzip -l build/libs/matchpoint-*[0-9].jar | sed 's/^/SIZE /'; unzip -p build/libs/matchpoint-*[0-9].jar fabric.mod.json | sed 's/^/SIZE /'
+          unzip -l build/core/matchpoint-core.jar | grep -v "class$" | sed 's/^/SIZE /'
+          python3 -c "
+          import zipfile,collections
+          z=zipfile.ZipFile('build/core/matchpoint-core.jar')
+          for i in sorted(z.infolist(),key=lambda i:-i.file_size)[:25]: print('SIZE',i.file_size,i.filename)"
+      - name: Server
+        # The jar the way everyone else has it: in the mods folder of a normal game.
         run: |
-          mkdir -p /tmp/srv && cd /tmp/srv
+          mkdir -p /tmp/srv/mods && cd /tmp/srv
           I=$(curl -s https://meta.fabricmc.net/v2/versions/installer | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['version'])")
-          curl -s -o srv.jar https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/$I/server/jar
-          echo eula=true > eula.txt; printf 'online-mode=false\nlevel-seed=matchpoint\n' > server.properties
-          (sleep 40; echo stop) | timeout 120 java -Xmx2G -jar srv.jar nogui > out.txt 2>&1 || true
-          grep -n "Done\|ERROR" out.txt | head -5; ls world
-          mkdir -p $GITHUB_WORKSPACE/matchpoint/run/saves && cp -a world $GITHUB_WORKSPACE/matchpoint/run/saves/look
-      - name: Look
-        timeout-minutes: 12
-        env:
-          PROBE: ${{ matrix.probe }}
-          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
-          LP_NUM_THREADS: 2
-        run: |
-          printf 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:${{ matrix.far }}\nsimulationDistance:8\npauseOnLostFocus:false\nnarrator:0\nenableVsync:false\nmaxFps:120\nskipMultiplayerWarning:true\nsoundCategory_master:0.0\n' > run/options.txt
-          nproc; free -m | head -2
-          xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClient --args="--quickPlaySingleplayer look --width 320 --height 180" > /tmp/look.txt 2>&1 || true
-          grep -a "PROBE" /tmp/look.txt | sed 's/.*PROBE/PROBE/' || true
-          echo "-----"; grep -a "error:\|ERROR\|Exception\|Caused by\|^\s*at knot" /tmp/look.txt | grep -v "OpenAL\|ALSA\|JWT\|Realms\|yggdrasil" | cut -c1-260 | head -60; tail -15 /tmp/look.txt | cut -c1-300
+          curl -s -o srv.jar https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/$I/server/jar; ls -l srv.jar
+          cp $GITHUB_WORKSPACE/matchpoint/build/libs/matchpoint-*[0-9].jar mods/
+          find ~/.gradle -name 'fabric-api-0.170.1+26.4.1.jar' | head -1 | xargs -I{} cp {} mods/; ls -l mods
+          echo eula=true > eula.txt; printf 'online-mode=false\nlevel-type=flat\n' > server.properties
+          (sleep 45; echo 'mp help'; sleep 2; echo stop) | timeout 100 java -Xmx2G -jar srv.jar nogui > out.txt 2>&1 || true
+          grep -n "matchpoint\|Done\|ERROR\|Exception\|Loading .* mods" out.txt | cut -c1-220 | head -40 | sed 's/^/SRV /'; tail -5 out.txt | cut -c1-200 | sed 's/^/SRV /'
   play-test:
     runs-on: ubuntu-24.04
     strategy:
@@ -58,10 +51,14 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "lobbygames"
-          - "fly"
-          - "stats display"
-          - "feel haunted_manor"
+          - "monkey3"
+          - "monkey5"
+          - "monkey7"
+          - "monkey9"
+          - "monkey11"
+          - "monkey13"
+          - "monkey4"
+          - "monkey6"
     defaults:
       run:
         working-directory: matchpoint

@@ -13,7 +13,7 @@ public final class Curtain {
 	/** That far away at once is another place. */
 	private static final double JUMP = 64;
 	/** It never stays down longer than this, in seconds. */
-	private static final double MOST = 5, LIFTS = 0.3;
+	private static final double MOST = WorldDrawing.ELSEWHERE ? 2 : 5, LIFTS = 0.3;
 
 	private static Vec3 was;
 	private static Object level;

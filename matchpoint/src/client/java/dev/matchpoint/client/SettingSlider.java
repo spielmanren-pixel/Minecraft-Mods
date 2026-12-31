@@ -69,8 +69,10 @@ final class SettingSlider extends Cell {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (!super.mouseClicked(event, doubleClick)) return false;
 		if (event.button() == MIDDLE) set(normal);
-		else if (event.button() == RIGHT) onType.run();
-		else {
+		else if (event.button() == RIGHT) {
+			// Not every one of them takes a typed number.
+			if (onType != null) onType.run();
+		} else {
 			dragging = true;
 			follow(event.x());
 		}
