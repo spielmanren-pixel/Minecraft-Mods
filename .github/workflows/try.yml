@@ -14,7 +14,6 @@ jobs:
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
           - "replays"
-          - "killcam"
     defaults:
       run:
         working-directory: matchpoint

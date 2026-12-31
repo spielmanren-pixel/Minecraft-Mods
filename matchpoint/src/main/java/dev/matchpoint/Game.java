@@ -1151,8 +1151,7 @@ public class Game {
 		lobby.tidy(at -> !lobby.onSpare(at));
 	}
 
-	/** The next map if it stands there already, for the tests. */
-	/** Why it isn't there yet, for the tests. */
+	/** Why the next map isn't there yet, for the tests. */
 	String earlyState() {
 		Settings next = upcoming();
 		Need need = next == null ? null : needOf(next);
@@ -1160,6 +1159,7 @@ public class Game {
 			+ (journal.tidying() ? ", tidying" : "") + (cleared ? ", cleared" : "") + (standing != null ? ", standing" : "") + (lobby != null && lobby.middle != null && lobby.ready(lobby.spare()) ? ", land there" : ", no land") + (lobby != null && lobby.starting() ? ", starting" : "");
 	}
 
+	/** The next map if it stands there already, for the tests. */
 	MapBuilder builtEarly() {
 		return early != null && early.builder.progress() >= 1 ? early.builder : null;
 	}

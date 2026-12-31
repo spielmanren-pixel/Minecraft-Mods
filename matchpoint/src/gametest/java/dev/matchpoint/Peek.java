@@ -616,7 +616,10 @@ public final class Peek {
 
 	/** What's drawn on the menu that a game would start with. */
 	public static void choose(java.util.function.Consumer<Settings> how) {
-		Matchpoint.game().menus.change(Matchpoint.game().bots.people().getFirst(), how);
+		ServerPlayer owner = Matchpoint.game().bots.people().getFirst();
+		// As if they had opened the menu before.
+		Matchpoint.game().menus.begin(owner);
+		Matchpoint.game().menus.change(owner, how);
 	}
 
 	/** The map that stands there before anyone started a game on it, or nothing. */
