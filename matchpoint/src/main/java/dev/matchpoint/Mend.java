@@ -42,6 +42,7 @@ final class Mend {
 			if (!level.isLoaded(pos.set(where[at])) || !level.getBlockState(pos).isAir()) continue;
 			level.setBlock(pos.immutable(), wants, FLAGS);
 			mended++;
+			if (mended < 40 || mended % 40 == 0) Matchpoint.LOGGER.info("MENDED {} {} {} tick {} phase {}", mended, wants, pos.toShortString(), level.getServer().getTickCount(), Matchpoint.game().phase());
 		}
 		if (at >= where.length) at = 0;
 	}
