@@ -140,7 +140,12 @@ public class BotTest implements FabricClientGameTest {
 		});
 		until(server, x -> Peek.botManners(friend(x, "Jaxonn04")).get(1) > 0, 1200);
 		server.runOnServer(x -> check(friend(x, "Jaxonn04").isAlive(), "It steps back and eats when it's hurt: " + Peek.botManners(friend(x, "Jaxonn04"))));
-		until(server, x -> Peek.botManners(friend(x, "Jaxonn04")).stream().allMatch(n -> n > 0), 2400);
+		for (int i = 0; i < 12 && !server.computeOnServer(x -> Peek.botManners(friend(x, "Jaxonn04")).stream().allMatch(n -> n > 0)); i++) {
+			server.runOnServer(x -> Matchpoint.LOGGER.info("BOTS manners {} at {} of {}, foe at {}: {}", Peek.botManners(friend(x, "Jaxonn04")), friend(x, "Jaxonn04").position(), Peek.center(), host(x).position(), Peek.bots()));
+			int next = server.computeOnServer(x -> x.getTickCount()) + 200;
+			until(server, x -> x.getTickCount() >= next || Peek.botManners(friend(x, "Jaxonn04")).stream().allMatch(n -> n > 0), 300);
+		}
+		server.runOnServer(x -> check(Peek.botManners(friend(x, "Jaxonn04")).stream().allMatch(n -> n > 0), "It uses its shield, eats and waits for its moment: " + Peek.botManners(friend(x, "Jaxonn04"))));
 		server.runOnServer(x -> {
 			Matchpoint.LOGGER.info("BOTS shield, bites, waits: {}", Peek.botManners(friend(x, "Jaxonn04")));
 			check(Peek.botTrouble().isEmpty(), "Its shield goes up, and it doesn't always go straight in: " + Peek.botTrouble());
