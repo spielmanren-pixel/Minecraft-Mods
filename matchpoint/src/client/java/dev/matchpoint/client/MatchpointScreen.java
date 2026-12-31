@@ -322,7 +322,7 @@ public class MatchpointScreen extends Stage {
 				return;
 			}
 			stopArmedUntil = 0;
-			act(idle() ? "lobby" : MatchpointClient.state.phase == Phase.GATHER ? "skip" : "stop");
+			act(MatchpointClient.state.phase == Phase.EDITING ? "stop" : idle() ? "lobby" : MatchpointClient.state.phase == Phase.GATHER ? "skip" : "stop");
 			close();
 		};
 		statusTip = "";
@@ -1263,6 +1263,16 @@ public class MatchpointScreen extends Stage {
 	}
 
 	private void askReset() {
+		if (MatchpointClient.state.phase == Phase.EDITING) {
+			Question question = new Question(this, "Throw away what you changed?", "The map stays the way you saved it last.");
+			question.answer("Cancel", null, 0, null);
+			question.answer("Throw away", null, Look.BAD, () -> {
+				act("reset");
+				close();
+			});
+			minecraft.gui.setScreen(question);
+			return;
+		}
 		Question question = new Question(this, "Reset the world?", "Everything goes back to how it was before the game.");
 		question.answer("Cancel", null, 0, null);
 		// Keeping the changes is the owner's call.
@@ -1340,9 +1350,10 @@ public class MatchpointScreen extends Stage {
 		boolean gathering = state.phase == Phase.GATHER;
 		middle.active = state.phase != Phase.RESTORING;
 		boolean asking = fighting && stopArmed();
-		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : state.nextRound ? "End match" : !idle() ? "Stop" : state.phase == Phase.LOBBY ? "Close lobby" : "Open lobby"));
+		middle.setMessage(asking ? Component.literal("Sure?").withStyle(ChatFormatting.RED) : Component.literal(gathering ? "Fight now" : state.nextRound ? "End match" : !idle() ? "Stop" : state.phase == Phase.EDITING ? "Save and close" : state.phase == Phase.LOBBY ? "Close lobby" : "Open lobby"));
 		middle.tip(idle() || gathering || state.nextRound ? null : "Nobody wins");
 		reset.active = state.canReset;
+		reset.setMessage(Component.literal(state.phase == Phase.EDITING ? "Don't save" : "Reset world"));
 		if (friend()) {
 			// Only what the owner lets them do.
 			if (!state.mayStart && !state.canExtend && state.phase != Phase.FIGHT) go.active = false;
@@ -1354,7 +1365,7 @@ public class MatchpointScreen extends Stage {
 		}
 		reset.tip(null);
 		String live = state.live == null ? "" : state.live;
-		String text = state.phase == Phase.IDLE || state.phase == Phase.LOBBY ? summary() : (state.match.isEmpty() ? "" : state.match + ", ") + (state.nextRound ? live.isEmpty() ? "The next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : ", " + live))
+		String text = state.phase == Phase.IDLE || state.phase == Phase.LOBBY || state.phase == Phase.EDITING ? summary() : (state.match.isEmpty() ? "" : state.match + ", ") + (state.nextRound ? live.isEmpty() ? "The next round starts in a moment" : live : state.phase.label + (live.isEmpty() ? "" : ", " + live))
 			+ (state.changedBlocks > 0 ? ", " + state.changedBlocks + " blocks changed" : "");
 		if (ticks - undoneAt < 40) text = "Change undone";
 		Component message = ticks - undoneAt < 40 ? Component.literal(text).withStyle(ChatFormatting.YELLOW) : Component.literal(text);

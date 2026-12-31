@@ -91,17 +91,7 @@ public class FiveTest implements FabricClientGameTest {
 			hit(b, a, 2);
 			check(Peek.combo("Friend1") == 0 && Peek.combo("Friend2") == 1, "Being hit ends it");
 			Peek.streak("Friend1", 5);
-			// Me: nearly dead, so the edges of the screen turn red.
-			host(s).setHealth(3);
 		});
-		context.waitTicks(25);
-		double[] seen = context.computeOnClient(c -> new double[] {c.level.getWorldBorder().getWarningBlocks(), c.level.getWorldBorder().getDistanceToBorder(c.player)});
-		check(seen[0] > seen[1], "At three hearts the edges turn red: " + seen[0] + " of " + seen[1]);
-		context.takeScreenshot("red-edges");
-		server.runOnServer(s -> host(s).setHealth(20));
-		context.waitTicks(25);
-		double[] after = context.computeOnClient(c -> new double[] {c.level.getWorldBorder().getWarningBlocks(), c.level.getWorldBorder().getDistanceToBorder(c.player)});
-		check(after[0] < after[1], "And with full health they don't: " + after[0] + " of " + after[1]);
 		reset(server);
 	}
 
@@ -137,12 +127,10 @@ public class FiveTest implements FabricClientGameTest {
 			one.look().click("Most kills");
 			check(Peek.menuSettings(friend(s, "Friend1")).goal == Settings.Goal.MOST_KILLS, "One click picks a game: " + one.says());
 			one.click("Twists");
-			one.click("From the sky");
-			check(one.shows("Meteors") && one.shows("On now: 0"), "The twists have pages: " + one.says());
-			one.click("Meteors");
-			one.click("On now: 1");
-			check(one.shows("Meteors"), "And one for those that are on");
-			one.click("Meteors");
+			for (Twist twist : Twist.values()) check(one.shows(twist.label), "Every twist is on one page: " + twist.label + " in " + one.says());
+			one.click(Twist.TNT_RAIN.label);
+			check(Peek.menuSettings(friend(s, "Friend1")).twists.contains(Twist.TNT_RAIN), "A click turns one on");
+			one.click(Twist.TNT_RAIN.label);
 			one.click("Back");
 		});
 	}

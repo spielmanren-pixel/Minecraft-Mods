@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 class Goals {
 	private static final Identifier CARRY = Matchpoint.id("carry");
 	private static final int HELMET = 39;
-	private static final List<DyeColor> BANNERS = List.of(DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.CYAN, DyeColor.PINK, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.GRAY, DyeColor.PURPLE);
+	private static final List<DyeColor> BANNERS = List.of(DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.CYAN, DyeColor.WHITE, DyeColor.PINK, DyeColor.GRAY, DyeColor.ORANGE, DyeColor.PURPLE);
 
 	private static final class Flag {
 		final int team;
@@ -98,7 +98,9 @@ class Goals {
 			case FLAG -> {
 				for (int team = 0; team < settings().teamCount(); team++) {
 					int t = team;
-					game.contestants.values().stream().filter(c -> c.team == t && c.spot != null).findFirst().ifPresent(c -> flags.add(new Flag(t, BlockPos.containing(c.spot))));
+					BlockPos own = game.ownFlag(t);
+					if (own != null) flags.add(new Flag(t, own));
+					else game.contestants.values().stream().filter(c -> c.team == t && c.spot != null).findFirst().ifPresent(c -> flags.add(new Flag(t, BlockPos.containing(c.spot))));
 				}
 				flags.forEach(this::plant);
 			}
@@ -156,9 +158,24 @@ class Goals {
 
 	// Capture the flag
 
+	/** The banner of a team, and what a banner says that marks the place of its flag on a map somebody builds. */
+	static Block flag(int team) {
+		return Blocks.BANNER.pick(BANNERS.get(team));
+	}
+
+	static String flagName(int team) {
+		return Game.TEAM_NAMES.get(team) + " flag";
+	}
+
+	/** The team whose color this banner has, or -1. */
+	static int team(Block banner) {
+		for (int i = 0; i < BANNERS.size(); i++) if (flag(i) == banner) return i;
+		return -1;
+	}
+
 	private void plant(Flag flag) {
 		ServerLevel level = game.arenaLevel();
-		Block banner = Blocks.BANNER.pick(BANNERS.get(flag.team));
+		Block banner = flag(flag.team);
 		if (!level.getBlockState(flag.home).is(banner)) level.setBlockAndUpdate(flag.home, banner.defaultBlockState());
 	}
 

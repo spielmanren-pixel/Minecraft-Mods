@@ -9,7 +9,9 @@ public enum Phase {
 	ENDED("Round over"),
 	RESTORING("Resetting the world"),
 	/** No game is on, and everyone's in the lobby. */
-	LOBBY("In the lobby");
+	LOBBY("In the lobby"),
+	/** Somebody goes on building a map they saved. */
+	EDITING("Changing a map");
 
 	public final String label;
 

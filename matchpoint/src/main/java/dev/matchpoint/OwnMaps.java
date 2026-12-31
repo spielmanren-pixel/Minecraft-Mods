@@ -56,7 +56,12 @@ public final class OwnMaps {
 		BlockState[] blocks = {};
 		final Map<Long, CompoundTag> more = new HashMap<>();
 		int[][] starts = {};
+		/** Where the ring of King of the hill is, or null, and where the flag of each team stands. */
+		int[] ring;
+		final Map<Integer, int[]> flags = new java.util.TreeMap<>();
 		byte[] picture = {};
+		/** To build on: with everything that marks something, and without the walls around it. */
+		transient boolean open;
 
 		/** Whoever falls this far below the middle has left it. */
 		int depth() {
@@ -199,6 +204,9 @@ public final class OwnMaps {
 		int[] starts = root.getIntArray("starts").orElse(new int[0]);
 		m.starts = new int[starts.length / 3][];
 		for (int i = 0; i < m.starts.length; i++) m.starts[i] = new int[] {starts[i * 3], starts[i * 3 + 1], starts[i * 3 + 2]};
+		int[] ring = root.getIntArray("ring").orElse(new int[0]), flags = root.getIntArray("flags").orElse(new int[0]);
+		if (ring.length == 3) m.ring = ring;
+		for (int i = 0; i + 3 < flags.length; i += 4) m.flags.put(flags[i], new int[] {flags[i + 1], flags[i + 2], flags[i + 3]});
 		m.picture = root.getByteArray("picture").orElse(new byte[0]);
 		return m;
 	}
@@ -232,6 +240,8 @@ public final class OwnMaps {
 		});
 		root.put("more", more);
 		root.putIntArray("starts", Arrays.stream(m.starts).flatMapToInt(Arrays::stream).toArray());
+		if (m.ring != null) root.putIntArray("ring", m.ring);
+		if (!m.flags.isEmpty()) root.putIntArray("flags", m.flags.entrySet().stream().flatMapToInt(e -> java.util.stream.IntStream.concat(java.util.stream.IntStream.of(e.getKey()), Arrays.stream(e.getValue()))).toArray());
 		root.putByteArray("picture", m.picture);
 		return root;
 	}
@@ -347,24 +357,63 @@ public final class OwnMaps {
 		p.level().sendParticles(p, net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, true, false, x, y, z, 1, 0, 0, 0, 0);
 	}
 
-	/** A plate like this on the ground says that someone starts there. It's not in the game itself. */
-	static final net.minecraft.world.level.block.Block START = Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE;
+	/** A plate like this on the ground says that someone starts there, and the other one where the ring is. They're not in the game itself. */
+	static final net.minecraft.world.level.block.Block START = Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE, RING = Blocks.LODESTONE;
+
+	/** The team whose flag this is, or -1 when it's a banner like any other. */
+	private static int flag(BlockState state, BlockEntity thing) {
+		if (!(thing instanceof net.minecraft.world.level.block.entity.BannerBlockEntity banner) || banner.getCustomName() == null || !banner.getCustomName().getString().toLowerCase(Locale.ROOT).contains("flag")) return -1;
+		return Goals.team(state.getBlock());
+	}
+
+	/** The same map, the way it was when somebody built it: with everything that marks something. */
+	static Own open(Own m) {
+		Own o = new Own();
+		o.name = m.name;
+		o.by = m.by;
+		o.byName = m.byName;
+		o.size = m.size;
+		o.low = m.low;
+		o.high = m.high;
+		o.starts = m.starts;
+		o.open = true;
+		o.more.putAll(m.more);
+		Map<Long, BlockState> all = new HashMap<>(m.keys.length * 2);
+		for (int i = 0; i < m.keys.length; i++) all.put(m.keys[i], m.blocks[i]);
+		for (int[] at : m.starts) all.putIfAbsent(Sketch.key(at[0], at[1], at[2]), START.defaultBlockState());
+		if (m.ring != null) all.putIfAbsent(Sketch.key(m.ring[0], m.ring[1], m.ring[2]), RING.defaultBlockState());
+		m.flags.forEach((team, at) -> {
+			long key = Sketch.key(at[0], at[1], at[2]);
+			if (all.putIfAbsent(key, Goals.flag(team).defaultBlockState()) != null) return;
+			CompoundTag tag = new CompoundTag();
+			tag.putString("id", "minecraft:banner");
+			tag.putString("CustomName", Goals.flagName(team));
+			o.more.put(key, tag);
+		});
+		o.keys = MapBuilder.inOrder(all.keySet());
+		o.blocks = Arrays.stream(o.keys).mapToObj(all::get).toArray(BlockState[]::new);
+		return o;
+	}
 
 	/** Copies what's around someone. Gives back what went wrong, or null. */
 	String save(ServerPlayer p, int size, String typed) {
-		ServerLevel level = p.level();
-		BlockPos middle = p.blockPosition();
+		Own before = find(clean(typed));
+		if (before != null && !before.by.equals(p.getUUID()) && !Matchpoint.game().mayControl(p)) return "There's a map called " + before.name + " already.";
+		return save(p.level(), p.blockPosition(), size, typed, p.getUUID(), p.getPlainTextName());
+	}
+
+	/** The same for a place that somebody chose before. */
+	String save(ServerLevel level, BlockPos middle, int size, String typed, UUID by, String byName) {
 		String name = clean(typed);
 		if (name.isEmpty()) name = suggest();
 		Own before = find(name);
 		if (before == null && all().size() >= MOST) return "You have too many maps. Delete one first.";
-		if (before != null && !before.by.equals(p.getUUID()) && !Matchpoint.game().mayControl(p)) return "There's a map called " + before.name + " already.";
 		size = Math.clamp(size, SMALLEST, LARGEST);
 		int from = Math.max(level.getMinY(), middle.getY() - DOWN), to = Math.min(level.getMaxY(), middle.getY() + UP);
 		Own m = new Own();
 		m.name = name;
-		m.by = p.getUUID();
-		m.byName = p.getPlainTextName();
+		m.by = by;
+		m.byName = byName;
 		m.version = before == null ? 1 : before.version + 1;
 		m.size = size;
 		Map<Long, BlockState> found = new HashMap<>();
@@ -379,14 +428,24 @@ public final class OwnMaps {
 				starts.add(new int[] {x, up, z});
 				continue;
 			}
+			if (state.is(RING)) {
+				m.ring = new int[] {x, up, z};
+				continue;
+			}
 			// What only an operator can place stays theirs.
 			if (BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().matches(".*command_block|structure_block|jigsaw|test_.*block")) continue;
 			long key = Sketch.key(x, up, z);
+			BlockEntity thing = state.hasBlockEntity() ? level.getBlockEntity(at) : null;
+			int team = flag(state, thing);
+			if (team >= 0) {
+				m.flags.put(team, new int[] {x, up, z});
+				continue;
+			}
 			found.put(key, state);
 			low = Math.min(low, up);
 			high = Math.max(high, up);
 			if (found.size() > MOST_BLOCKS) return "That's too big. Make it smaller.";
-			if (state.hasBlockEntity() && level.getBlockEntity(at) instanceof BlockEntity thing) m.more.put(key, thing.saveWithFullMetadata(level.registryAccess()));
+			if (thing != null) m.more.put(key, thing.saveWithFullMetadata(level.registryAccess()));
 		}
 		if (found.size() < 9) return "There's nothing here to save. Stand in the middle of what you built.";
 		m.low = low;
@@ -395,6 +454,9 @@ public final class OwnMaps {
 		m.blocks = Arrays.stream(m.keys).mapToObj(found::get).toArray(BlockState[]::new);
 		m.starts = starts.stream().limit(MOST_STARTS).toArray(int[][]::new);
 		load().put(key(name), m);
+		// On the disk right away, since the game may be closing. The picture comes after that.
+		if (before != null) m.picture = before.picture;
+		keep(m);
 		touch();
 		// What the blocks look like that the painter doesn't know, from the color the game gives them on its own maps.
 		for (BlockState s : new java.util.HashSet<>(found.values())) Painter.learn(Sketch.name(words(s)), s.getMapColor(level, middle).col);
@@ -438,11 +500,11 @@ public final class OwnMaps {
 		for (int i = 0; i < m.keys.length; i++) all.put(m.keys[i], m.blocks[i]);
 		BlockState wall = Blocks.BARRIER.defaultBlockState();
 		int edge = m.size + 1, top = Math.max(m.high + 8, 14);
-		for (int i = -edge; i <= edge; i++) for (int y = m.low - 1; y < top; y++) for (int side = -edge; side <= edge; side += edge * 2) {
+		if (!m.open) for (int i = -edge; i <= edge; i++) for (int y = m.low - 1; y < top; y++) for (int side = -edge; side <= edge; side += edge * 2) {
 			all.put(Sketch.key(i, y, side), wall);
 			all.put(Sketch.key(side, y, i), wall);
 		}
-		for (int x = -m.size; x <= m.size; x++) for (int z = -m.size; z <= m.size; z++) if (!sketch.empty(x, m.low, z)) all.put(Sketch.key(x, m.low - 1, z), wall);
+		if (!m.open) for (int x = -m.size; x <= m.size; x++) for (int z = -m.size; z <= m.size; z++) if (!sketch.empty(x, m.low, z)) all.put(Sketch.key(x, m.low - 1, z), wall);
 		long[] keys = MapBuilder.inOrder(all.keySet());
 		return new MapBuilder.Drawing(sketch, keys, Arrays.stream(keys).mapToObj(all::get).toArray(BlockState[]::new), m.more);
 	}

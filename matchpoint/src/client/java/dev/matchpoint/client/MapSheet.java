@@ -72,11 +72,11 @@ final class MapSheet extends Sheet {
 				size = v;
 				edge();
 			}, null)).setPosition(left, top);
-			addRenderableWidget(Flat.builder("Bed Wars blocks", b -> {
-				MatchpointClient.map("marks", "", "", 0);
+			addRenderableWidget(Flat.builder("Building tools", b -> {
+				MatchpointClient.map("tools", "", "", 0);
 				minecraft.gui.setScreen(null);
-			}).bounds(left, top + Cell.HEIGHT + 5, room, 22).icon("red_bed").tip("Beds, generators, shops and more").build());
-			bar("Save", 0, half, "Gold pressure plates are where people start", b -> save()).tone(Look.GOOD);
+			}).bounds(left, top + Cell.HEIGHT + 5, room, 22).icon("blaze_rod").tip("Fill, copy, and mark starts, flags and beds").build());
+			bar("Save", 0, half, null, b -> save()).tone(Look.GOOD);
 			bar("Cancel", 1, half, null, b -> onClose());
 			setInitialFocus(box);
 			box.moveCursorToEnd(false);
@@ -89,11 +89,16 @@ final class MapSheet extends Sheet {
 			changed.run();
 		})).setPosition(left, top);
 		top += Cell.HEIGHT + 5;
-		Flat delete = addRenderableWidget(Sure.button("Delete", null, room, () -> {
+		Flat change = addRenderableWidget(Flat.builder("Change it", b -> {
+			keep();
+			MatchpointClient.map("change", mine() && !name.isBlank() ? name.strip() : map.name, "", 0);
+			minecraft.gui.setScreen(null);
+		}).bounds(left, top, half, 22).icon("crafting_table").build());
+		Flat delete = addRenderableWidget(Sure.button("Delete", null, room - half - 5, () -> {
 			MatchpointClient.map("delete", map.name, "", 0);
 			back();
-		}).icon("lava_bucket").tone(Look.BAD).place(left, top));
-		delete.active = mine();
+		}).icon("lava_bucket").tone(Look.BAD).place(left + half + 5, top));
+		change.active = delete.active = mine();
 		bar("Use it", 0, half, null, b -> {
 			keep();
 			MatchpointClient.map("use", mine() && !name.isBlank() ? name.strip() : map.name, "", 0);

@@ -401,7 +401,9 @@ public class PanelTest implements FabricClientGameTest {
 		for (Options.Page page : Options.PAGES) {
 			open(context, page.title(), false);
 			int few = context.computeOnClient(c -> Neat.settings(c.gui.screen()));
-			check(few <= Options.FIRST + 1, page.title() + " starts with ten settings at most: " + few);
+			// Everyone who's there has a line of their own on the Players page.
+			int people = page.title().equals("Players") ? context.computeOnClient(c -> MatchpointClient.state.players.size()) : 0;
+			check(few <= Options.FIRST + 1 + people, page.title() + " starts with ten settings at most: " + few);
 			if (!shows(context, "More")) continue;
 			click(context, "More");
 			context.waitTicks(3);

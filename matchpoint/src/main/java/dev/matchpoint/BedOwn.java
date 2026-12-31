@@ -104,18 +104,11 @@ final class BedOwn {
 	static List<net.minecraft.world.item.ItemStack> marks() {
 		List<net.minecraft.world.item.ItemStack> all = new ArrayList<>();
 		for (int i = 0; i < 4; i++) all.add(new net.minecraft.world.item.ItemStack(Play.block(BedMaps.COLORS[i] + "_bed")));
-		Map<Block, String> names = new java.util.LinkedHashMap<>();
-		names.put(OwnMaps.START, "Start");
-		names.put(GENERATOR, "Generator");
-		names.put(SHOP, "Item shop");
-		names.put(UPGRADES, "Team upgrades");
-		names.put(DIAMONDS, "Diamonds");
-		names.put(EMERALDS, "Emeralds");
-		names.forEach((block, name) -> {
-			net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(block);
-			stack.set(net.minecraft.core.component.DataComponents.ITEM_NAME, net.minecraft.network.chat.Component.literal(name));
-			all.add(stack);
-		});
+		all.add(Wand.named(GENERATOR, "Generator"));
+		all.add(Wand.named(SHOP, "Item shop"));
+		all.add(Wand.named(UPGRADES, "Team upgrades"));
+		all.add(Wand.named(DIAMONDS, "Diamonds"));
+		all.add(Wand.named(EMERALDS, "Emeralds"));
 		return all;
 	}
 

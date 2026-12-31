@@ -557,7 +557,7 @@ public class Menus {
 				return null;
 			}
 			case "save" -> {
-				if (game.phase().running() || game.journal().isActive()) return "There's a game on. Save your map after it.";
+				if (game.phase().running() || game.journal().isActive()) return game.workshop != null ? "Save " + game.workshop.name + " first." : "There's a game on. Save your map after it.";
 				String called = OwnMaps.clean(name).isEmpty() ? maps.suggest() : OwnMaps.clean(name), problem = maps.save(player, size, called);
 				if (problem != null) return problem;
 				change(player, s -> use(s, maps.find(called)));
@@ -568,9 +568,9 @@ public class Menus {
 				if (owner) maps.bringBack();
 				return null;
 			}
-			case "marks" -> {
+			case "tools" -> {
 				if (!player.isCreative()) return "Go into creative mode first.";
-				BedOwn.marks().forEach(item -> Game.hand(player, item));
+				Game.hand(player, Wand.item());
 				return null;
 			}
 			default -> {
@@ -583,6 +583,7 @@ public class Menus {
 			return null;
 		}
 		if (!owner && !map.by.equals(player.getUUID())) return "Only the owner or whoever built it can change it.";
+		if (what.equals("change")) return mayStart(player) ? game.change(player, map) : "The owner has to open it.";
 		boolean chosen = settingsOf(player).ownMap.equals(map.name), beds = settingsOf(player).bedMap.equals(map.name);
 		if (what.equals("rename")) {
 			String problem = maps.rename(map, to);
@@ -1354,6 +1355,10 @@ public class Menus {
 	private void controls(ServerPlayer player, String save, List<ActionButton> actions) {
 		boolean busy = game.phase().running() || game.phase() == Phase.RESTORING || game.isBetweenRounds();
 		if (mayStart(player) && !busy && !game.replaying()) actions.add(action(Component.literal("Go!").withStyle(ChatFormatting.GREEN), shared.askFirst && !game.mayControl(player) ? "The owner has to say yes" : null, BUTTON, save + "start"));
+		if (game.workshop != null && !busy) {
+			if (mayStop(player)) actions.add(action(Component.literal("Save and close").withStyle(ChatFormatting.GREEN), null, BUTTON, save + "control:stop"));
+			return;
+		}
 		if (game.mayControl(player) && !busy && !game.replaying()) actions.add(action(game.phase() == Phase.LOBBY ? "Close the lobby" : "Open the lobby", null, save + "lobby"));
 		if (!mayStop(player)) return;
 		if (game.canExtend()) actions.add(action("+1 minute", null, save + "control:more"));

@@ -310,10 +310,14 @@ public class LobbyTest implements FabricClientGameTest {
 	}
 
 	private static void fields(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> Peek.choose(c -> {
-			c.goal = Settings.Goal.FLAG;
-			c.teams = 2;
-		}));
+		server.runOnServer(s -> {
+			check(Matchpoint.game() != null && s.getPlayerList().getPlayers().size() > 1, "There's a friend to play against");
+			Peek.choose(c -> {
+				c.goal = Settings.Goal.FLAG;
+				c.teams = 2;
+			});
+			check(Peek.fieldTeams() == 2, "The game has two teams to choose from: " + Peek.fieldTeams());
+		});
 		context.waitTicks(25);
 		put(context, server, () -> Peek.field(1, 2), 25);
 		context.takeScreenshot("lobby-fields");

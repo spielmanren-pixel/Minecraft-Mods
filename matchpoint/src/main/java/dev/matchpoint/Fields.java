@@ -23,7 +23,7 @@ final class Fields {
 	}
 
 	/** How many teams people can choose from in the game that would start now. */
-	private int wanted() {
+	int wanted() {
 		Settings s = game.menus.startSettings();
 		return s.pickTeams && !s.againstBots() && s.matchMode != Settings.MatchMode.KNOCKOUT && game.bots.people().size() > 1 ? s.teamCount() : 0;
 	}

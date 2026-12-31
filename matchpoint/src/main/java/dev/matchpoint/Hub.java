@@ -310,6 +310,10 @@ final class Hub {
 		if (menus.previews(p)) page.put(at++, Chest.picture("spectral_arrow", Chest.text("Back to my own", ChatFormatting.GOLD), Chest.hint("This is what your friends see")), () -> menus.click(p, "back"));
 		at = go(p, page) ? 52 : 53;
 		boolean stop = menus.mayStop(p);
+		if (game.workshop != null && !busy) {
+			game.workshop.buttons(p, page);
+			return;
+		}
 		if (game.mayControl(p) && !busy && !game.replaying()) page.put(at--, control("oak_door", game.phase() == Phase.LOBBY ? "Close the lobby" : "Open the lobby", null), () -> act(p, "lobby"));
 		if (stop) {
 			if (game.phase().running() || game.isBetweenRounds()) page.put(at--, control("red_concrete", "Stop", null), () -> act(p, "stop"));
@@ -459,6 +463,7 @@ final class Hub {
 					});
 				}
 				if (may(p)) page.put(49, Chest.picture("crafting_table", Chest.text("Save a new map", ChatFormatting.GREEN), List.of()), () -> menus.newMap(p, OwnMaps.USUAL));
+				tools(p, page);
 			}
 			if (choice.values.contains(BedPlan.Theme.RANDOM)) {
 				List<OwnMaps.Own> mine = game.ownMaps.withBeds();
@@ -471,13 +476,18 @@ final class Hub {
 					});
 				}
 				if (may(p)) page.put(49, Chest.picture("crafting_table", Chest.text("Save a new map", ChatFormatting.GREEN), List.of()), () -> menus.newMap(p, OwnMaps.USUAL));
-				if (may(p) && p.isCreative()) page.put(51, Chest.picture("red_bed", Chest.text("Bed Wars blocks", ChatFormatting.AQUA), List.of()), () -> {
-					p.closeContainer();
-					menus.map(p, "marks", "", "", 0);
-				});
+				tools(p, page);
 			}
 			if (choice.values.contains(ArenaMap.VOTE)) page.put(53, Chest.picture("spyglass", Chest.text("Right-click a map to keep it out of votes", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
 			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> back(p));
+		});
+	}
+
+	/** For whoever builds one. */
+	private void tools(ServerPlayer p, Chest page) {
+		if (may(p) && p.isCreative()) page.put(51, Chest.picture("blaze_rod", Chest.text("Building tools", ChatFormatting.AQUA), List.of()), () -> {
+			p.closeContainer();
+			menus.map(p, "tools", "", "", 0);
 		});
 	}
 
@@ -487,15 +497,20 @@ final class Hub {
 		Chest.open(p, map.name, page -> {
 			boolean out = settings(p).ownOut.contains(map.name);
 			page.put(4, Chest.shining(Chest.picture("filled_map", Chest.text(map.name, ChatFormatting.GOLD), List.of(Chest.text("By " + map.byName, ChatFormatting.GRAY)))), (Chest.Click) null);
-			page.put(20, Chest.picture(out ? "gray_dye" : "lime_dye", Chest.text(out ? "Won't come up in votes" : "Can come up in votes", ChatFormatting.AQUA), List.of()), () -> {
+			if (mine && menus.mayStart(p)) page.put(19, Chest.picture("crafting_table", Chest.text("Change it", ChatFormatting.GREEN), List.of()), () -> {
+				p.closeContainer();
+				String problem = menus.map(p, "change", map.name, "", 0);
+				if (problem != null) p.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
+			});
+			page.put(21, Chest.picture(out ? "gray_dye" : "lime_dye", Chest.text(out ? "Won't come up in votes" : "Can come up in votes", ChatFormatting.AQUA), List.of()), () -> {
 				menus.change(p, c -> {
 					if (!c.ownOut.remove(map.name)) c.ownOut.add(map.name);
 				});
 				own(p, map, false);
 			});
 			if (mine) {
-				page.put(22, Chest.picture("name_tag", Chest.text("Rename", ChatFormatting.AQUA), List.of()), () -> menus.renameMap(p, map.name));
-				page.put(24, Chest.picture("lava_bucket", Chest.text(sure ? "Really delete it?" : "Delete", ChatFormatting.RED), sure ? List.of(hint("Click once more")) : List.of()), () -> {
+				page.put(23, Chest.picture("name_tag", Chest.text("Rename", ChatFormatting.AQUA), List.of()), () -> menus.renameMap(p, map.name));
+				page.put(25, Chest.picture("lava_bucket", Chest.text(sure ? "Really delete it?" : "Delete", ChatFormatting.RED), sure ? List.of(hint("Click once more")) : List.of()), () -> {
 					if (sure) menus.map(p, "delete", map.name, "", 0);
 					if (sure) back(p);
 					else own(p, map, true);
@@ -552,28 +567,17 @@ final class Hub {
 		});
 	}
 
-	/** The twists, a page for each kind and one for what's on: a click turns one on or off. */
+	/** All twists on one page: a click turns one on or off. */
 	void twists(ServerPlayer p) {
-		Twist.Group[] groups = Twist.Group.values();
-		int[] tab = {settings(p).twists.isEmpty() ? 0 : -1};
 		Chest.open(p, "Twists", page -> {
 			Settings s = settings(p);
-			page.put(0, tabbed(Chest.picture("lime_dye", Chest.text("On now: " + s.twists.size(), ChatFormatting.GREEN), List.of()), tab[0] < 0), () -> tab[0] = -1);
-			for (int i = 0; i < groups.length; i++) {
-				int at = i;
-				Twist.Group group = groups[i];
-				long on = s.twists.stream().filter(t -> t.group == group).count();
-				page.put(i + 1, tabbed(Chest.picture(Icons.twist(java.util.Arrays.stream(Twist.values()).filter(t -> t.group == group).findFirst().orElseThrow()), Component.literal(group.label + (on > 0 ? " (" + on + " on)" : "")).withStyle(ChatFormatting.AQUA), List.of()), tab[0] == i), () -> tab[0] = at);
-			}
-			page.line(1, "light_blue");
-			List<Twist> all = tab[0] < 0 ? List.copyOf(s.twists) : java.util.Arrays.stream(Twist.values()).filter(t -> t.group == groups[tab[0]]).toList();
-			for (int i = 0; i < Math.min(all.size(), 27); i++) {
+			List<Twist> all = java.util.Arrays.stream(Twist.values()).sorted(java.util.Comparator.comparing(t -> t.group)).toList();
+			for (int i = 0; i < Math.min(all.size(), 28); i++) {
 				Twist twist = all.get(i);
 				boolean on = s.twists.contains(twist);
-				page.put(18 + i, tabbed(Chest.picture(Icons.twist(twist), Component.literal(twist.label).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA), Chest.hint(Hints.value(twist))), on),
+				page.put(10 + i / 7 * 9 + i % 7, tabbed(Chest.picture(Icons.twist(twist), Component.literal(twist.label).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.AQUA), Chest.hint(Hints.value(twist))), on),
 					() -> menus.change(p, c -> Twist.toggle(c.twists, twist)));
 			}
-			if (all.isEmpty()) page.put(22, Chest.picture("cobweb", Chest.text("None on", ChatFormatting.WHITE), List.of()), (Chest.Click) null);
 			page.put(52, Chest.picture("ender_eye", Chest.text("3 random ones", ChatFormatting.AQUA), List.of()), () -> menus.change(p, Menus::randomTwists));
 			page.put(53, Chest.picture("water_bucket", Chest.text("All off", ChatFormatting.WHITE), List.of()), () -> menus.change(p, c -> c.twists.clear()));
 			page.put(45, Chest.picture("arrow", Chest.text("Back", ChatFormatting.WHITE), List.of()), () -> back(p));

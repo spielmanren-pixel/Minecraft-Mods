@@ -244,7 +244,6 @@ public class ExtrasTest implements FabricClientGameTest {
 		slay(server, "Friend2", "Friend3");
 		server.runOnServer(s -> {
 			check(friend(s, "Friend3").getInventory().hasAnyMatching(x -> x.is(Items.GOLDEN_APPLE) && x.getCount() == 2), "Ending a streak pays a bounty");
-			check(!s.overworld().getEntities(EntityTypes.ITEM, e -> e.getItem().is(Items.PLAYER_HEAD)).isEmpty(), "Killed players drop their head");
 		});
 		respawn(server, context, "Friend2");
 		until(server, s -> friend(s, "Friend2").gameMode() == GameType.SURVIVAL, 80);

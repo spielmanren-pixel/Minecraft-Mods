@@ -212,6 +212,9 @@ public class Game {
 	/** Players the computer plays. */
 	final Bots bots = new Bots(this);
 	final Snow snow = new Snow(this);
+	final Wand wand = new Wand(this);
+	/** Where somebody goes on building a map, or null. */
+	Workshop workshop;
 	/** Who wants to play the same again, after the round. */
 	private final Set<UUID> rematchVotes = new HashSet<>();
 	final Numbers numbers = new Numbers();
@@ -578,7 +581,8 @@ public class Game {
 		}
 		switch (action) {
 			case "stop" -> {
-				if (phase == Phase.LOBBY || lobby != null && lobby.middle == null) closeLobby();
+				if (workshop != null) workshop.close(player, true);
+				else if (phase == Phase.LOBBY || lobby != null && lobby.middle == null) closeLobby();
 				else if (nextRoundIn > 0) endMatchEarly(player);
 				else {
 					cancelMatch();
@@ -594,6 +598,7 @@ public class Game {
 				else setPaused(true);
 			}
 			case "reset" -> {
+				if (workshop != null) workshop.thrown = true;
 				cancelMatch();
 				reset(null);
 			}
@@ -693,7 +698,7 @@ public class Game {
 		if (!replay) {
 			this.kit = new ArrayList<>();
 			// In the lobby they don't have their own things on them.
-			if (lobby != null && backups.containsKey(host.getUUID())) this.kit.addAll(PlayerBackup.items(host, backups.get(host.getUUID())));
+			if ((lobby != null || workshop != null) && backups.containsKey(host.getUUID())) this.kit.addAll(PlayerBackup.items(host, backups.get(host.getUUID())));
 			else for (int i = 0; i < host.getInventory().getContainerSize(); i++) this.kit.add(host.getInventory().getItem(i).copy());
 		}
 		List<ItemStack> kit = this.kit;
@@ -704,7 +709,7 @@ public class Game {
 			goOn(chosen, () -> begin(hostId, chosen, kit));
 		} else if (keeps(chosen)) {
 			again(() -> begin(hostId, chosen, kit));
-		} else if (journal.isActive() && chosen.autoReset) {
+		} else if (journal.isActive() && (chosen.autoReset || workshop != null)) {
 			reset(() -> begin(hostId, chosen, kit));
 		} else {
 			keeping = false;
@@ -1817,12 +1822,18 @@ public class Game {
 
 	private void tickBuilding() {
 		if (lobby != null && lobby.middle != null) lobby.catchFallers();
-		if (lobby == null && flyover == null && builder.progress() > 0) fly(Vec3.atBottomCenterOf(builder.center), builder.sketch());
+		if (lobby == null && workshop == null && flyover == null && builder.progress() > 0) fly(Vec3.atBottomCenterOf(builder.center), builder.sketch());
 		if (!builder.tick()) {
 			if (clock % 5 == 0) {
 				bar.setName(Mark.bar("Building " + settings.mapLabel(), Math.round(builder.progress() * 100) + "%"));
 				bar.setProgress(builder.progress());
 			}
+			return;
+		}
+		if (workshop != null) {
+			workshop.built(builder.center, builder.starts());
+			builder = null;
+			enterWorkshop();
 			return;
 		}
 		if (lobby != null && lobby.middle == null) {
@@ -1862,6 +1873,79 @@ public class Game {
 		return journal;
 	}
 
+	// Changing a map
+
+	/** Puts a map back up in the sky, to go on building it. Gives back what went wrong, or null. */
+	String change(ServerPlayer p, OwnMaps.Own map) {
+		if (phase == Phase.RESTORING || phase.running() || nextRoundIn > 0) return "A game is on. Wait until it's over.";
+		if (replays.playing()) return "A replay is on. Stop it first.";
+		if (workshop != null) return workshop.name + " is open already. Save it first.";
+		UUID id = p.getUUID();
+		cancelMatch();
+		opening = null;
+		if (journal.isActive()) reset(() -> openWorkshop(id, map.name));
+		else openWorkshop(id, map.name);
+		return null;
+	}
+
+	private void openWorkshop(UUID id, String name) {
+		ServerPlayer p = server.getPlayerList().getPlayer(id);
+		OwnMaps.Own map = ownMaps.find(name);
+		if (p == null || map == null) return;
+		workshop = new Workshop(this, map, p.level());
+		if (owner.watched() != null) owner.stopWatching();
+		settings = workshop.quiet();
+		returnItems = true;
+		play = null;
+		own = null;
+		contestants.clear();
+		owner.trolls.undo(null);
+		bots.leave();
+		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) backUp(revive(player));
+		journal.begin(server);
+		worldBackup = saveWorldState();
+		save();
+		arena = p.level().dimension();
+		center = p.blockPosition();
+		starts = null;
+		ground = null;
+		scenery = null;
+		standing = null;
+		wand.forget();
+		applyRules();
+		trimMobs();
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			resetPlayer(player);
+			player.setGameMode(GameType.ADVENTURE);
+			freeze(player, true);
+		}
+		builder = new MapBuilder(arenaLevel(), center, new Blueprints.Key(ArenaMap.OWN, map.size, 12, 1, workshop.plan), null, null);
+		still(true);
+		setPhase(Phase.BUILDING);
+	}
+
+	private void enterWorkshop() {
+		center = workshop.middle;
+		bar.setVisible(false);
+		setPhase(Phase.EDITING);
+		int i = 0;
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) enterWorkshop(p, i++);
+	}
+
+	private void enterWorkshop(ServerPlayer player, int i) {
+		ServerPlayer p = revive(player);
+		backUp(p);
+		if (p.isSpectator() && p.getCamera() != p) p.setCamera(p);
+		resetPlayer(p);
+		PlayerBackup.heal(p);
+		workshop.enter(p, i);
+	}
+
+	/** Everyone's back in their own world. */
+	void closeWorkshop() {
+		reset(null);
+	}
+
 	/** Opens it, or closes it and puts everything back. Gives back what went wrong, or null. */
 	String toggleLobby(ServerPlayer by) {
 		if (opening != null) return "The lobby is opening already.";
@@ -1890,6 +1974,8 @@ public class Game {
 	private int openingSince;
 	/** The world was closed with the lobby in it. */
 	private boolean leftOpen;
+	/** The map somebody was building when the game stopped without closing the world. */
+	private CompoundTag leftWorkshop;
 
 	private Blueprints.Key lobbyPlan() {
 		return new Blueprints.Key(ArenaMap.LOBBY, Lobby.RADIUS, 12, 1);
@@ -2047,6 +2133,7 @@ public class Game {
 		// Teammates start next to each other.
 		order.sort(Comparator.comparingInt(c -> c.team));
 		List<Vec3> spots = starts != null ? starts : Arena.spots(arenaLevel(), center, order.size(), settings.spacing);
+		if (settings.goal == Settings.Goal.FLAG && own != null && !own.flags.isEmpty()) spots = byFlag(order, spots);
 		Vec3 middle = Vec3.atBottomCenterOf(center);
 		for (int i = 0; i < order.size(); i++) {
 			Contestant c = order.get(i);
@@ -2054,8 +2141,8 @@ public class Game {
 			c.lives = settings.livesEach() + perks.extraLives(c.id);
 			if (settings.goal.together()) c.camp = Camp.DEFENDERS;
 			c.help = matchRunning && settings.underdog ? help(c) : 0;
-			Vec3 own = play == null ? null : play.startAt(c);
-			c.spot = own != null ? own : spots.get(i);
+			Vec3 its = play == null ? null : play.startAt(c);
+			c.spot = its != null ? its : spots.get(i);
 			// Everyone looks at the middle. In the maze that's a wall, so there they look down the corridor.
 			Float looks = play == null ? null : play.looks(c.spot);
 			c.yaw = looks != null ? looks : yawTowards(c.spot, middle) + (settings.map == ArenaMap.MAZE && starts != null ? 90 : 0);
@@ -2086,6 +2173,38 @@ public class Game {
 		bar.setName(Mark.bar((matchRunning ? match.label() : "Get ready") + ": " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.mapLabel()), ""));
 		bar.setColor(BossEvent.BossBarColor.YELLOW);
 		bar.setProgress(1);
+	}
+
+	/** Where the flag of a team stands on a map somebody built, or null when nobody said so. */
+	BlockPos ownFlag(int team) {
+		int[] at = own == null ? null : own.flags.get(team);
+		return at == null ? null : center.offset(at[0], at[1], at[2]);
+	}
+
+	/** Everyone starts as near to their own flag as they can, one player of each team after the other. */
+	private List<Vec3> byFlag(List<Contestant> order, List<Vec3> spots) {
+		List<Vec3> left = new ArrayList<>(spots);
+		// All the places that somebody marked, and not only as many as there are players.
+		if (own.starts.length > spots.size()) {
+			left.clear();
+			for (int[] at : own.starts) left.add(Vec3.atBottomCenterOf(center.offset(at[0], at[1], at[2])));
+		}
+		Vec3[] mine = new Vec3[order.size()];
+		List<Integer> turns = new ArrayList<>();
+		Map<Integer, Integer> seen = new HashMap<>();
+		int[] turn = new int[order.size()];
+		for (int i = 0; i < turn.length; i++) {
+			turn[i] = seen.merge(order.get(i).team, 1, Integer::sum);
+			turns.add(i);
+		}
+		turns.sort(Comparator.comparingInt(i -> turn[i]));
+		for (int i : turns) {
+			BlockPos flag = ownFlag(order.get(i).team);
+			Vec3 best = flag == null ? left.getFirst() : left.stream().min(Comparator.comparingDouble(at -> at.distanceToSqr(Vec3.atBottomCenterOf(flag)))).orElseThrow();
+			left.remove(best);
+			mine[i] = best;
+		}
+		return List.of(mine);
 	}
 
 	/** Something for each round the best player is ahead. */
@@ -2222,7 +2341,7 @@ public class Game {
 			if (settings.borderDelay == 0) shrinkBorder(borderReach() * 2, settings.borderMinutes * 1200L);
 			else holdBorder(borderReach() * 2);
 		}
-		hill = ground == null ? center : ground.heart();
+		hill = own != null && own.ring != null ? center.offset(own.ring[0], own.ring[1], own.ring[2]) : ground == null ? center : ground.heart();
 		lastHit = 0;
 		setPhase(Phase.FIGHT);
 		bots.newRound();
@@ -3507,6 +3626,7 @@ public class Game {
 		if (source.getEntity() instanceof ServerPlayer by && by != victim && (owner.isFrozen(by) || owner.blocks(by, Limit.FIGHT))) return false;
 		if (owner.isSafe(victim) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
 		if (phase == Phase.LOBBY) return lobby.hurts(victim, source);
+		if (phase == Phase.EDITING) return false;
 		// Bots don't get hurt while there's nothing to play.
 		if (phase != Phase.FIGHT && Bots.is(victim)) return source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
 		if (phase == Phase.COUNTDOWN || phase == Phase.BUILDING || phase == Phase.RESTORING || paused) return !contestants.containsKey(victim.getUUID());
@@ -3551,6 +3671,10 @@ public class Game {
 	public boolean allowDeath(ServerPlayer player) {
 		if (phase == Phase.LOBBY) {
 			lobby.ring.falls(player);
+			return false;
+		}
+		if (phase == Phase.EDITING) {
+			PlayerBackup.heal(player);
 			return false;
 		}
 		Contestant c = contestants.get(player.getUUID());
@@ -3855,6 +3979,7 @@ public class Game {
 	/** How the round stands right now, in a few words, for the panel's status line and the menu. Empty when nothing is going on. */
 	/** For the list of servers: what's going on here, in one line. */
 	public Component statusLine() {
+		if (phase == Phase.EDITING) return Component.literal("Building a map").withStyle(ChatFormatting.GRAY);
 		if (phase == Phase.LOBBY) return Component.literal("In the lobby").withStyle(ChatFormatting.GRAY);
 		if (!phase.running() && nextRoundIn == 0) return Component.literal("Nobody is playing right now").withStyle(ChatFormatting.GRAY);
 		long in = contestants.values().stream().filter(c -> c.lives > 0 && player(c) != null).count();
@@ -3953,6 +4078,10 @@ public class Game {
 
 	/** True when using this item was all there is to it. */
 	public boolean onUse(ServerPlayer p, ItemStack held) {
+		if (Wand.is(held)) {
+			wand.uses(p);
+			return true;
+		}
 		if (phase == Phase.LOBBY) return !held.isEmpty() && lobby.uses(p, held);
 		Contestant c = playing(p), me = contestants.get(p.getUUID());
 		// Lucky blocks also come in plain fights, which have no rules of their own.
@@ -3964,12 +4093,20 @@ public class Game {
 	}
 
 	public void onKnock(ServerPlayer p, BlockPos pos) {
+		if (Wand.is(p.getMainHandItem())) {
+			wand.corner(p, pos);
+			return;
+		}
 		Contestant c = playing(p);
 		if (c != null) play.knocks(c, p, pos);
 	}
 
 	/** What right-clicking a block with something in hand comes to: null for nothing special. */
 	public Boolean onUseOn(ServerPlayer p, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+		if (Wand.is(p.getItemInHand(hand))) {
+			wand.uses(p, hit);
+			return true;
+		}
 		if (phase == Phase.LOBBY) return lobby.usesOn(p, p.getItemInHand(hand), new net.minecraft.world.item.context.BlockPlaceContext(p, hand, p.getItemInHand(hand), hit).getClickedPos());
 		if (keepsLobby() && p.getItemInHand(hand).getItem() instanceof net.minecraft.world.item.BlockItem) return false;
 		Contestant c = playing(p);
@@ -4874,6 +5011,11 @@ public class Game {
 		} else if (lobby != null && lobby.middle == null) {
 			backUp(player);
 			resetPlayer(player);
+		} else if (workshop != null && workshop.middle == null) {
+			backUp(player);
+			resetPlayer(player);
+		} else if (phase == Phase.EDITING) {
+			enterWorkshop(player, server.getPlayerList().getPlayers().size());
 		} else if (phase == Phase.LOBBY) {
 			enterIsland(player, server.getPlayerList().getPlayers().size());
 		} else if (phase.running() || phase == Phase.RESTORING) {
@@ -5019,6 +5161,7 @@ public class Game {
 	}
 
 	public void onLeave(ServerPlayer player) {
+		wand.leave(player.getUUID());
 		tours.forget(player);
 		recaps.leave(player);
 		sentSettings.remove(player.getUUID());
@@ -5174,6 +5317,7 @@ public class Game {
 	private void play() {
 		tickUnseen();
 		ownMaps.tick(server);
+		wand.tick();
 		if (server.getTickCount() % 20 == 0) tabNames.tick();
 		if (flyover != null) {
 			if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN) flyover.tick();
@@ -5204,6 +5348,8 @@ public class Game {
 			removeTeams();
 			online.start();
 			// Nobody has to close a lobby that was open when the game was closed.
+			if (leftWorkshop != null) Guard.run("saving the map that was open", () -> Workshop.rescue(this, leftWorkshop));
+			leftWorkshop = null;
 			if (leftOpen) reset(null);
 		}
 		if (phase == Phase.RESTORING) {
@@ -5232,6 +5378,12 @@ public class Game {
 		}
 		if (phase == Phase.ENDED && lobby != null) {
 			tickAfterwards();
+			return;
+		}
+		if (phase == Phase.EDITING) {
+			clock++;
+			if (clock % 20 == 0) trimMobs();
+			workshop.tick();
 			return;
 		}
 		if (phase == Phase.LOBBY) {
@@ -5293,6 +5445,7 @@ public class Game {
 	private void reset(Runnable then) {
 		recaps.forget();
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
+		saveWorkshop();
 		lobby = null;
 		standing = null;
 		keeping = false;
@@ -5309,6 +5462,22 @@ public class Game {
 			afterReset = null;
 			if (next != null) next.run();
 		});
+	}
+
+	/** Whatever ends it, what they built isn't lost. */
+	private void saveWorkshop() {
+		if (workshop == null) return;
+		String problem = workshop.save();
+		if (problem != null) Matchpoint.LOGGER.warn("Could not save the map {}: {}", workshop.name, problem);
+		workshop = null;
+		wand.forget();
+	}
+
+	/** The world closes, or is saved in between. */
+	void closing() {
+		if (workshop == null || workshop.thrown) return;
+		workshop.save();
+		workshop.thrown = true;
 	}
 
 	/** Something in here went wrong. The game is over, and everything comes back. */
@@ -5347,6 +5516,7 @@ public class Game {
 	/** Keeps the world as it is now, but still gives players their things back. */
 	private void keepChanges() {
 		if (!journal.isActive() || phase == Phase.RESTORING) return;
+		saveWorkshop();
 		lobby = null;
 		standing = null;
 		keeping = false;
@@ -5744,7 +5914,8 @@ public class Game {
 			backups.forEach((id, backup) -> players.put(id.toString(), backup));
 			tag.put("players", players);
 			tag.putBoolean("return_items", returnItems);
-			tag.putBoolean("lobby", lobby != null);
+			tag.putBoolean("lobby", lobby != null || workshop != null);
+			if (workshop != null && workshop.middle != null && !workshop.thrown) tag.put("workshop", workshop.write());
 			if (worldBackup != null) tag.put("world", worldBackup);
 			// Write beside the real file first, so a crash can't leave half a backup.
 			Path temp = file.resolveSibling("matchpoint.dat.tmp");
@@ -5779,6 +5950,7 @@ public class Game {
 			// A round that was cut off by quitting can't continue, but it can be reset.
 			if (journal.isActive()) phase = Phase.ENDED;
 			leftOpen = tag.getBooleanOr("lobby", false);
+			leftWorkshop = tag.getCompound("workshop").orElse(null);
 		} catch (IOException e) {
 			Matchpoint.LOGGER.error("Could not read the Matchpoint undo data", e);
 		}

@@ -156,7 +156,9 @@ public final class Peek {
 	}
 
 	public static String mapMarks(ServerPlayer p) {
-		return Matchpoint.game().menus.map(p, "marks", "", "", 0);
+		String problem = Matchpoint.game().menus.map(p, "tools", "", "", 0);
+		if (problem == null) Wand.marks().forEach(item -> Game.hand(p, item));
+		return problem;
 	}
 
 	public static int generators(String coin) {
@@ -460,14 +462,17 @@ public final class Peek {
 		return Matchpoint.game().lobby.at(Math.cos(a) * 7.2, 0, LobbyMap.SQUARE_Z + Math.sin(a) * 7.2);
 	}
 
+	public static int fieldTeams() {
+		return new Fields(Matchpoint.game().lobby).wanted();
+	}
+
 	public static int wish(net.minecraft.server.level.ServerPlayer p) {
 		return Matchpoint.game().teamWish(p.getUUID());
 	}
 
 	/** What's drawn on the menu that a game would start with. */
 	public static void choose(java.util.function.Consumer<Settings> how) {
-		Settings s = Matchpoint.game().menus.startSettings();
-		how.accept(s);
+		Matchpoint.game().menus.change(Matchpoint.game().bots.people().getFirst(), how);
 	}
 
 	public static boolean tidying() {
@@ -1343,5 +1348,63 @@ public final class Peek {
 
 	public static void deleteMap(ServerPlayer p, String name) {
 		Matchpoint.game().menus.map(p, "delete", name, "", 0);
+	}
+
+	// Changing a map, and the building tools
+
+	public static String changeMap(ServerPlayer p, String name) {
+		return Matchpoint.game().menus.map(p, "change", name, "", 0);
+	}
+
+	public static void closeWorkshop(ServerPlayer p, boolean keep) {
+		Matchpoint.game().workshop.close(p, keep);
+	}
+
+	/** As if the game had stopped in the middle of it. */
+	public static void crashWorkshop() {
+		Game game = Matchpoint.game();
+		net.minecraft.nbt.CompoundTag tag = game.workshop.write();
+		game.workshop.thrown = true;
+		Workshop.rescue(game, tag);
+	}
+
+	public static net.minecraft.world.item.ItemStack wand() {
+		return Wand.item();
+	}
+
+	public static List<net.minecraft.world.item.ItemStack> marks() {
+		return Wand.marks();
+	}
+
+	public static void wandFill(ServerPlayer p, net.minecraft.world.level.block.state.BlockState with) {
+		Matchpoint.game().wand.fill(p, with);
+	}
+
+	public static boolean wandCopy(ServerPlayer p) {
+		return Matchpoint.game().wand.copy(p);
+	}
+
+	public static void wandTurn(ServerPlayer p, boolean mirror) {
+		Matchpoint.game().wand.turn(p, mirror);
+	}
+
+	public static void wandUndo(ServerPlayer p) {
+		Matchpoint.game().wand.undo(p);
+	}
+
+	/** Where the ring is on a map, and then the team and place of every flag. */
+	public static String ownMarks(String name) {
+		OwnMaps.Own map = Matchpoint.game().ownMaps.find(name);
+		StringBuilder all = new StringBuilder(java.util.Arrays.toString(map.ring));
+		map.flags.forEach((team, at) -> all.append(' ').append(team).append(java.util.Arrays.toString(at)));
+		return all.toString();
+	}
+
+	public static List<net.minecraft.world.phys.Vec3> teamSpots(int team) {
+		return Matchpoint.game().contestants.values().stream().filter(c -> c.team == team).map(c -> c.spot).toList();
+	}
+
+	public static net.minecraft.world.level.block.Block flagBlock(int team) {
+		return Goals.flag(team);
 	}
 }

@@ -27,6 +27,7 @@ public class OwnTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		if (wanted("ownbeds")) beds(context);
+		if (wanted("workshop")) workshop(context);
 		if (!wanted("ownmaps")) return;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
@@ -150,6 +151,173 @@ public class OwnTest implements FabricClientGameTest {
 				for (String name : List.copyOf(Peek.owns())) Peek.deleteMap(me, name);
 				check(Peek.owns().isEmpty(), "All gone");
 			});
+		}
+	}
+
+	private static void click(ServerPlayer p, BlockPos at, net.minecraft.core.Direction side) {
+		Boolean says = dev.matchpoint.Matchpoint.game().onUseOn(p, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), side, at, false));
+		check(Boolean.TRUE.equals(says), "The building tools do something with a block");
+	}
+
+	/** Building on a map that was saved, with the building tools, and everything that marks a place on it. */
+	private static void workshop(ClientGameTestContext context) {
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			world.getConnection().waitForChunksRender();
+			BlockPos middle = server.computeOnServer(s -> {
+				ServerPlayer me = host(s);
+				BlockPos at = me.blockPosition().above(30);
+				for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) me.level().setBlockAndUpdate(at.offset(x, -1, z), Blocks.STONE_BRICKS.defaultBlockState());
+				me.level().setBlockAndUpdate(at.offset(-9, 0, 0), Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE.defaultBlockState());
+				me.level().setBlockAndUpdate(at.offset(9, 0, 0), Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE.defaultBlockState());
+				me.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+				me.getInventory().setItem(2, new ItemStack(Items.EMERALD, 5));
+				me.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+				check(Peek.saveMap(me, "Yard", 14) == null, "The map is saved");
+				return at;
+			});
+			until(server, s -> Peek.own("Yard")[3] > 0, 1200);
+			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 20));
+			server.runOnServer(s -> {
+				String problem = Peek.changeMap(host(s), "Yard");
+				check(problem == null, "It opens: " + problem);
+			});
+			waitFor(server, Phase.EDITING, 1200);
+			context.waitTicks(10);
+			BlockPos up = server.computeOnServer(s -> Peek.center());
+			server.runOnServer(s -> {
+				ServerPlayer me = host(s);
+				ServerLevel level = s.overworld();
+				check(me.gameMode() == net.minecraft.world.level.GameType.CREATIVE && me.blockPosition().closerThan(up, 14), "They're on it, in creative: " + me.position() + " and " + up);
+				check(!me.getInventory().hasAnyMatching(x -> x.is(Items.EMERALD)) && me.getInventory().getItem(0).is(Items.BLAZE_ROD), "With the building tools, and without their own things");
+				check(level.getBlockState(up.offset(-9, 0, 0)).is(Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE), "The plates are there again");
+				check(level.getBlockState(up.offset(15, 2, 0)).isAir(), "Nothing keeps them in");
+
+				// Two corners, and what's between them.
+				dev.matchpoint.Matchpoint.game().onKnock(me, up.offset(2, 0, 2));
+				click(me, up.offset(4, 1, 2), net.minecraft.core.Direction.UP);
+				Peek.wandFill(me, Blocks.OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST));
+				for (int x = 2; x <= 4; x++) for (int y = 0; y < 2; y++) check(level.getBlockState(up.offset(x, y, 2)).is(Blocks.OAK_STAIRS), "It's full of stairs");
+				level.setBlockAndUpdate(up.offset(4, 0, 2), Blocks.GOLD_BLOCK.defaultBlockState());
+
+				// The same again somewhere else, turned and the other way round.
+				check(Peek.wandCopy(me), "It's copied");
+				click(me, up.offset(-5, -1, -5), net.minecraft.core.Direction.UP);
+				check(level.getBlockState(up.offset(-4, 0, -5)).is(Blocks.GOLD_BLOCK) && level.getBlockState(up.offset(-6, 1, -5)).is(Blocks.OAK_STAIRS), "The copy stands where they clicked");
+				Peek.wandTurn(me, false);
+				click(me, up.offset(5, -1, -5), net.minecraft.core.Direction.UP);
+				check(level.getBlockState(up.offset(5, 0, -4)).is(Blocks.GOLD_BLOCK), "A quarter turn");
+				check(level.getBlockState(up.offset(5, 0, -6)).getValue(net.minecraft.world.level.block.StairBlock.FACING) == net.minecraft.core.Direction.SOUTH, "The stairs turned with it");
+				Peek.wandUndo(me);
+				check(level.getBlockState(up.offset(5, 0, -4)).isAir() && level.getBlockState(up.offset(-4, 0, -5)).is(Blocks.GOLD_BLOCK), "Only the last one is gone again");
+				Peek.wandTurn(me, true);
+				click(me, up.offset(5, -1, -5), net.minecraft.core.Direction.UP);
+				check(level.getBlockState(up.offset(5, 0, -4)).is(Blocks.GOLD_BLOCK) ^ level.getBlockState(up.offset(5, 0, -6)).is(Blocks.GOLD_BLOCK), "It's there in the mirror too");
+
+				// The ring and two flags, placed by hand.
+				for (ItemStack mark : Peek.marks()) {
+					String name = mark.getHoverName().getString();
+					BlockPos on = name.equals("Ring") ? up.offset(0, -1, 6) : name.equals("Red flag") ? up.offset(-11, -1, 0) : name.equals("Blue flag") ? up.offset(11, -1, 0) : null;
+					if (on == null) continue;
+					me.teleportTo(on.getX() + 0.5, on.getY() + 1, on.getZ() + 2.5);
+					me.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mark.copy());
+					mark.copy().useOn(new net.minecraft.world.item.context.UseOnContext(me, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5, 0), net.minecraft.core.Direction.UP, on, false)));
+					check(!level.getBlockState(on.above()).isAir(), name + " stands there");
+				}
+				me.teleportTo(up.getX() + 0.5, up.getY(), up.getZ() + 12.5);
+				me.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Peek.wand());
+			});
+			context.waitTicks(12);
+			context.takeScreenshot("workshop");
+			server.runOnServer(s -> dev.matchpoint.Matchpoint.game().onUse(host(s), Peek.wand()));
+			context.waitTicks(25);
+			context.takeScreenshot("workshop-tools");
+			context.setScreen(() -> new dev.matchpoint.client.MatchpointScreen(null));
+			context.waitTicks(15);
+			context.takeScreenshot("workshop-panel");
+			check(shows(context, "Save and close") && shows(context, "Don't save"), "The panel closes it too");
+			context.setScreen(() -> null);
+			server.runOnServer(s -> {
+				// Far away is only their own world, so they come back.
+				host(s).teleportTo(up.getX() + 0.5, up.getY() - 70, up.getZ() + 0.5);
+			});
+			context.waitTicks(12);
+			server.runOnServer(s -> {
+				check(host(s).blockPosition().closerThan(up, 16), "Nobody gets down into their own world: " + host(s).position());
+				Peek.closeWorkshop(host(s), true);
+			});
+			waitFor(server, Phase.IDLE, 1200);
+			same(before, server.computeOnServer(s -> snapshot(s.overworld(), middle, 20)), "after building on a map");
+			server.runOnServer(s -> {
+				ServerPlayer me = host(s);
+				check(me.gameMode() == net.minecraft.world.level.GameType.SURVIVAL && me.getInventory().getItem(2).getCount() == 5 && me.blockPosition().closerThan(middle, 2), "They're back with their own things");
+				check(Peek.ownMarks("Yard").equals("[0, 0, 6] 0[-11, 0, 0] 1[11, 0, 0]"), "The map knows the ring and the flags: " + Peek.ownMarks("Yard"));
+			});
+
+			// Capture the flag and King of the hill go by them.
+			Settings settings = new Settings();
+			settings.map = ArenaMap.OWN;
+			settings.ownMap = "Yard";
+			settings.goal = Settings.Goal.FLAG;
+			settings.teams = 2;
+			settings.bots = 3;
+			settings.gatherMode = Settings.GatherMode.NOTHING;
+			settings.countdown = 1;
+			settings.graceSeconds = 60;
+			settings.summarySeconds = 0;
+			action(server, "start", settings);
+			waitFor(server, Phase.FIGHT, 2400);
+			context.waitTicks(25);
+			server.runOnServer(s -> {
+				BlockPos at = Peek.center();
+				for (int team = 0; team < 2; team++) {
+					int x = team == 0 ? -11 : 11;
+					check(s.overworld().getBlockState(at.offset(x, 0, 0)).is(Peek.flagBlock(team)), "The flag of team " + team + " is where it was put: " + s.overworld().getBlockState(at.offset(x, 0, 0)));
+				}
+				check(s.overworld().getBlockState(at.offset(0, 0, 6)).isAir(), "The ring's mark isn't there");
+				check(Peek.teamSpots(0).stream().allMatch(v -> v.x < at.getX()) && Peek.teamSpots(1).stream().allMatch(v -> v.x > at.getX()), "Everyone starts on their own side: " + Peek.teamSpots(0) + " and " + Peek.teamSpots(1));
+			});
+			context.takeScreenshot("workshop-flags");
+			action(server, "stop", null);
+			settings.goal = Settings.Goal.HILL;
+			settings.teams = 0;
+			action(server, "start", settings);
+			waitFor(server, Phase.FIGHT, 2400);
+			server.runOnServer(s -> check(Peek.hill().equals(Peek.center().offset(0, 0, 6)), "The ring is where it was put: " + Peek.hill() + " and " + Peek.center()));
+			action(server, "stop", null);
+
+			// Right after a game, then thrown away.
+			int[] saved = server.computeOnServer(s -> Peek.own("Yard"));
+			server.runOnServer(s -> check(Peek.changeMap(host(s), "Yard") == null, "It opens after a game too"));
+			waitFor(server, Phase.EDITING, 2400);
+			server.runOnServer(s -> {
+				s.overworld().setBlockAndUpdate(Peek.center().offset(1, 3, 1), Blocks.DIAMOND_BLOCK.defaultBlockState());
+				Peek.closeWorkshop(host(s), false);
+			});
+			waitFor(server, Phase.IDLE, 1200);
+			check(server.computeOnServer(s -> Peek.own("Yard"))[2] == saved[2], "Without saving, the map stays what it was");
+			same(before, server.computeOnServer(s -> snapshot(s.overworld(), middle, 20)), "after throwing it away");
+
+			// The game stops in the middle of it, and Go! saves it by itself.
+			server.runOnServer(s -> Peek.changeMap(host(s), "Yard"));
+			waitFor(server, Phase.EDITING, 2400);
+			server.runOnServer(s -> {
+				s.overworld().setBlockAndUpdate(Peek.center().offset(1, 3, 1), Blocks.DIAMOND_BLOCK.defaultBlockState());
+				Peek.crashWorkshop();
+				check(Peek.own("Yard")[2] == saved[2] + 1, "What was built isn't lost when the game stops: " + Peek.own("Yard")[2] + " and " + saved[2]);
+			});
+			action(server, "stop", null);
+			waitFor(server, Phase.IDLE, 1200);
+			server.runOnServer(s -> Peek.changeMap(host(s), "Yard"));
+			waitFor(server, Phase.EDITING, 2400);
+			server.runOnServer(s -> s.overworld().setBlockAndUpdate(Peek.center().offset(1, 4, 1), Blocks.DIAMOND_BLOCK.defaultBlockState()));
+			action(server, "start", settings);
+			waitFor(server, Phase.FIGHT, 2400);
+			server.runOnServer(s -> check(s.overworld().getBlockState(Peek.center().offset(1, 4, 1)).is(Blocks.DIAMOND_BLOCK), "Go! plays on it the way it is now"));
+			action(server, "stop", null);
+			action(server, "reset", null);
+			waitFor(server, Phase.IDLE, 2400);
+			same(before, server.computeOnServer(s -> snapshot(s.overworld(), middle, 20)), "after all of that");
 		}
 	}
 
