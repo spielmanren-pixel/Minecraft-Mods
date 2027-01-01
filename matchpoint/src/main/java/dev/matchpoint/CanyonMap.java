@@ -136,15 +136,6 @@ final class CanyonMap extends Plan {
 		return Math.floorMod(y + deep, 6) == (small ? 2 : 4) ? WHITE : ROCK;
 	}
 
-	/** How far a layer sticks out. The white ones are the hardest. */
-	private double hard(int y) {
-		return switch (Math.floorMod(y + deep - (small ? 2 : 4), 6)) {
-			case 0 -> 0.9;
-			case 1, 5 -> 0.3;
-			default -> 0;
-		};
-	}
-
 	/** Whether this is down in the canyon. Its edge isn't a perfect circle, but the same on all four sides. */
 	private boolean low(int x, int z) {
 		if (tiny) return false;
@@ -173,14 +164,6 @@ final class CanyonMap extends Plan {
 			for (int y = -deep - 4; y < top - 1; y++) s.set(x, y, z, rock(y));
 			s.set(x, top - 1, z, SAND);
 			s.floor(x, z, top);
-			if (!low || tiny) return;
-			// The hard layers of the wall hang over a little.
-			for (int y = -deep + 4; y < -1; y++) {
-				double out = hard(y) * 1.2;
-				boolean beside = false;
-				for (int[] side : SIDES) beside |= !low(x + side[0], z + side[1]);
-				if (beside && out > 0.8 && s.noise(x, z, 3, 82) > 0.35 && Math.abs(x) > 4 && Math.abs(z) > 4 && !yard(x, z)) s.set(x, y, z, rock(y));
-			}
 		});
 		// Paths up on the rim, from every gate to the way down.
 		s.disc(edge + 1, (x, z, d) -> {
@@ -235,7 +218,7 @@ final class CanyonMap extends Plan {
 		for (int z = from; z <= to; z++) {
 			double at = (z - from + 0.5) / (to - from + 1), under = deep - 2.4 - (deep - 2.5) * Math.pow(Math.abs(at * 2 - 1), 2.6);
 			for (int x = -1; x <= 1; x++) {
-				for (int y = (int) Math.ceil(under - 0.01); y < deep; y++) set(t, x, y - deep, -z, y == deep - 1 ? x == 0 ? SAND : WHITE : rock(y - deep));
+				for (int y = (int) Math.ceil(under - 0.01); y < deep; y++) set(t, x, y - deep, -z, y < deep - 1 ? ROCK : x == 0 ? SAND : WHITE);
 				s.floor(t.x(x, -z), t.z(x, -z), 0);
 			}
 		}
@@ -344,9 +327,8 @@ final class CanyonMap extends Plan {
 	private void boulder(int[] at, int y0) {
 		piece("Boulder", Job.COVER, at);
 		for (int x = 0; x < at[2]; x++) for (int z = 0; z < at[3]; z++) {
-			boolean end = at[2] > at[3] ? x == 0 || x == at[2] - 1 : z == 0 || z == at[3] - 1;
 			s.set(at[0] + x, y0, at[1] + z, ROCK);
-			s.set(at[0] + x, y0 + 1, at[1] + z, end && (x + z) % 2 == 0 && at[2] * at[3] > 6 ? "smooth_red_sandstone_slab" : ROCK);
+			s.set(at[0] + x, y0 + 1, at[1] + z, SAND);
 		}
 	}
 
@@ -391,10 +373,10 @@ final class CanyonMap extends Plan {
 		int high = small ? 4 : large ? 9 : 7;
 		piece("Rock", Job.COVER, (int) Math.floor(cx - size - 1), (int) Math.floor(cz - size - 1), (int) Math.ceil(cx + size + 1), (int) Math.ceil(cz + size + 1));
 		for (int y = 0; y < high; y++) {
-			double here = size + hard(y) * 0.6 - y * 0.12;
+			double here = y < high - 2 ? size : size - 0.9;
 			int at = y;
 			s.around((int) Math.round(cx), (int) Math.round(cz), -1, size + 2, (x, z, d) -> {
-				if (d <= here) s.set(x, at, z, rock(at));
+				if (d <= here) s.set(x, at, z, at == high - 1 ? SAND : rock(at));
 			});
 		}
 	}
@@ -409,7 +391,7 @@ final class CanyonMap extends Plan {
 			int high = 0;
 			for (int y = 0; y < top; y++) {
 				double back = y < first ? 0 : y < second ? 2.6 : 5.4;
-				if (in < back - hard(y) * 0.5) {
+				if (in < back) {
 					if (y >= first) break;
 					continue;
 				}

@@ -79,7 +79,11 @@ public class AgainTest implements FabricClientGameTest {
 	}
 
 	private static void plays(TestServerContext server, String what) {
-		until(server, s -> Matchpoint.game().phase() == Phase.FIGHT, 1200);
+		try {
+			until(server, s -> Matchpoint.game().phase() == Phase.FIGHT, 1200);
+		} catch (AssertionError e) {
+			throw new AssertionError(what + " doesn't start anything: " + server.computeOnServer(s -> Peek.earlyState()), e);
+		}
 		check(true, what + " starts the game once more");
 	}
 
