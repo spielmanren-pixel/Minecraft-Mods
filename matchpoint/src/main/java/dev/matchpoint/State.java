@@ -56,6 +56,10 @@ public class State {
 
 	/** They're alone in the pit and say how good the bot should be: what they said the last time, or null. */
 	public String pit;
+	/** How far the island and the places for maps are from each other. */
+	public static final int AWAY = Lobby.AWAY;
+	/** The place all others are counted from, or null when a game is played in the world itself. See {@link Lobby#AWAY}. */
+	public int[] spots;
 	/** The owner goes through everything there is, and that's where they are. */
 	public String walk;
 

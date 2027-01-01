@@ -55,6 +55,10 @@ final class Lobby {
 		/** Everyone's on the island now. */
 		abstract void open();
 
+		/** Its board changed. */
+		void show() {
+		}
+
 		abstract void tick(ServerPlayer p, int now);
 
 		void tick(int now) {
@@ -142,6 +146,11 @@ final class Lobby {
 		s.weather = Settings.Weather.CLEAR;
 		s.chaos = Settings.Chaos.OFF;
 		return s;
+	}
+
+	/** The place the island and the maps are counted from. */
+	int[] corner() {
+		return new int[] {anchor.getX(), anchor.getZ()};
 	}
 
 	// Where everything is
@@ -335,9 +344,8 @@ final class Lobby {
 	/** Whether that part of the island always stays the way it is. The dropper's floors, and what people hit or break at the docks, don't. */
 	boolean fixed(BlockPos at) {
 		int x = at.getX() - middle.getX(), y = at.getY() - middle.getY(), z = at.getZ() - middle.getZ();
-		int[] bed = Lane.BEDS.goal();
 		for (int[] target : Lane.TARGETS) if (target[0] == x && target[1] == y && target[2] == z) return false;
-		return !(y < 0 && Math.hypot(x - Well.X, z - Well.Z) <= Well.WIDE) && !(y >= bed[1] && y <= bed[1] + 2 && Math.abs(x - bed[0]) <= 3 && Math.abs(z - bed[2]) <= 2);
+		return !(y < 0 && Math.hypot(x - Well.X, z - Well.Z) <= Well.WIDE) && !(y >= 0 && y <= 2 && Math.abs(z - Lane.BEDS.z) <= 2 && java.util.Arrays.stream(Lane.ISLES).anyMatch(at -> Math.abs(x - at) <= 3));
 	}
 
 	// On the island
@@ -396,10 +404,11 @@ final class Lobby {
 	}
 
 	/** A name, and the best there are under it. */
-	Component board(String title, String what, boolean time, int most) {
+	Component board(String title, String what, int most) {
+		boolean time = Records.low(what);
 		MutableComponent text = Component.literal(title).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
 		int i = 0;
-		for (Records.Best best : game.records.top(what, time, most)) text.append(Component.literal("\n" + (most > 1 ? ++i + ". " : "") + best.name + "  ").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false)))
+		for (Records.Best best : game.online.best(what, most)) text.append(Component.literal("\n" + (most > 1 ? ++i + ". " : "") + best.name + "  ").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false)))
 			.append(Component.literal(time ? time(best.value) : "" + best.value).withStyle(s -> s.withColor(ChatFormatting.GOLD).withBold(false)));
 		return text;
 	}
@@ -412,12 +421,17 @@ final class Lobby {
 	/** Someone did well. Says so to them, and to everyone when nobody here did better. */
 	void done(ServerPlayer p, String what, String title, int value, boolean time) {
 		String id = p.getStringUUID(), says = time ? time(value) : "" + value;
-		List<Records.Best> before = Bots.is(p) ? List.of() : game.records.top(what, time, 1);
-		boolean mine = !Bots.is(p) && game.records.best(what, id, p.getPlainTextName(), value, time);
+		List<Records.Best> before = Bots.is(p) ? List.of() : game.records.top(what, 1);
+		boolean mine = !Bots.is(p) && game.records.best(what, id, p.getPlainTextName(), value);
 		boolean first = mine && !before.isEmpty() && (time ? value < before.getFirst().value : value > before.getFirst().value);
 		game.flash(p, Component.literal(says).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(mine && time ? "  Your best time" : "").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(false))));
 		Game.soundFor(p, mine ? SoundEvents.PLAYER_LEVELUP : SoundEvents.EXPERIENCE_ORB_PICKUP, 1);
 		if (first) game.broadcast(Component.literal(p.getPlainTextName() + " has the best " + (time ? "time" : "streak") + " in " + title + ": " + says).withStyle(ChatFormatting.GRAY));
+	}
+
+	/** The boards say what's true now. */
+	void boards() {
+		for (Fun f : fun) f.show();
 	}
 
 	/** What they're doing here, or null. */

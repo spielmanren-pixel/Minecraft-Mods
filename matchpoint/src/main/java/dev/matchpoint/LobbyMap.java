@@ -33,9 +33,9 @@ final class LobbyMap extends Site {
 		double a = Math.atan2(z, x), d = far(x, z) - 35.5 - 1.8 * Math.sin(a * 3 + 0.6) - 1.2 * Math.sin(a * 5 + 2) - s.noise(Math.cos(a) * 14, Math.sin(a) * 14, 5, 140) * 1.4;
 		// It carries the ring, the walk along the docks and the way to the pitch, too.
 		d = Math.min(d, far(x - RING_X, z - RING_Z) - RING - 6);
-		d = Math.min(d, Math.max(Math.abs(x - 24) - 5.5, Math.abs(z) - 19.5));
+		d = Math.min(d, Math.max(Math.abs(x - 24) - 5.5, Math.max(Lane.NORTH - 1.5 - z, z - Lane.SOUTH - 0.5)));
 		// Nothing under the docks but air.
-		return Math.abs(z) < 19 ? Math.max(d, x - Lane.FROM - 2.6) : d;
+		return z > Lane.NORTH - 1 && z < Lane.SOUTH ? Math.max(d, x - Lane.FROM - 2.6) : d;
 	}
 
 	/** 0 where it has to be flat, 1 where the ground may rise. */
@@ -44,7 +44,7 @@ final class LobbyMap extends Site {
 		near = Math.min(near, far(x - RING_X, z - RING_Z) - RING - 5);
 		near = Math.min(near, far(x - TX, z - TZ) - 13);
 		near = Math.min(near, Math.max(Math.abs(x) - 9, Math.abs(z - 22) - 12));
-		near = Math.min(near, Math.max(Lane.FROM - 5 - x, Math.abs(z) - 20));
+		near = Math.min(near, Math.max(Lane.FROM - 5 - x, Math.max(Lane.NORTH - 2 - z, z - Lane.SOUTH - 1)));
 		for (int[] h : HOMES) near = Math.min(near, far(x - h[0], z - h[1] - (h[2] == 0 ? -4 : 4)) - 8);
 		near = Math.min(near, Math.max(Math.abs(x - PITCH_X) - PITCH_HALF - 5, Math.abs(z - PITCH_Z) - PITCH_WIDE - 3));
 		near = Math.min(near, far(x - Well.X, z - Well.Z) - Well.WIDE - 4);
@@ -62,7 +62,7 @@ final class LobbyMap extends Site {
 	void draw() {
 		s.bottom = -30;
 		double sx = Course.SKY.start().midX(), sz = Course.SKY.start().midZ();
-		Forms.Flat[] w = {way(1.7, new double[] {-SQUARE + 1, SQUARE_Z + 1}, new double[] {RING_X + RING + 3, RING_Z}), way(1.7, new double[] {SQUARE - 1, SQUARE_Z - 1}, new double[] {17, 0}, new double[] {Lane.FROM, 0}),
+		Forms.Flat[] w = {way(1.7, new double[] {-SQUARE + 1, SQUARE_Z + 1}, new double[] {RING_X + RING + 3, RING_Z}), way(1.7, new double[] {SQUARE - 1, SQUARE_Z - 1}, new double[] {17, 0}, new double[] {Lane.FROM, 1}),
 			way(1.4, new double[] {-5, SQUARE_Z - SQUARE + 1.5}, new double[] {-7.5, -8}, new double[] {Course.TREE.start().midX(), Course.TREE.start().midZ()}), way(1.3, new double[] {-9, -8.5}, new double[] {-20, -8.5}, new double[] {sx, sz}), way(1.5, new double[] {-6.5, SQUARE_Z + SQUARE - 3}, new double[] {-11, 18}, new double[] {Well.X, Well.Z - 5}),
 			way(1.2, new double[] {18, 0}, new double[] {18, -11}), way(1.2, new double[] {20, 0}, new double[] {20, 3}), way(1.2, new double[] {-17, -8.5}, new double[] {-17, -11})};
 		ways = (x, z) -> {
@@ -309,13 +309,13 @@ final class LobbyMap extends Site {
 
 	// Practice
 
-	/** One long walk along the shore, and five docks off it. */
+	/** One long walk along the shore, and four docks off it, far from each other. */
 	private void docks() {
-		s.lane(Lane.FROM, -16, Lane.FROM, 16, 3.5);
+		s.lane(Lane.FROM, Lane.NORTH + 2, Lane.FROM, Lane.SOUTH - 2, 3.5);
 		for (Lane lane : Lane.values()) s.lane(Lane.FROM, lane.z, Lane.END, lane.z, 2.6);
-		for (int z = -17; z <= 17; z++) for (int x = Lane.FROM - 2; x <= Lane.FROM + 2; x++) {
+		for (int z = Lane.NORTH; z <= Lane.SOUTH - 1; z++) for (int x = Lane.FROM - 2; x <= Lane.FROM + 2; x++) {
 			s.open(x, z, 0);
-			s.set(x, -1, z, x == Lane.FROM - 2 || x == Lane.FROM + 2 || Math.abs(z) == 17 ? EDGE : PAVE);
+			s.set(x, -1, z, x == Lane.FROM - 2 || x == Lane.FROM + 2 || z == Lane.NORTH || z == Lane.SOUTH - 1 ? EDGE : PAVE);
 			for (int y = -2; y > -6; y--) s.add(x, y, z, y > -4 ? STONE : "stone");
 			s.floor(x, z, 0);
 		}
@@ -341,15 +341,27 @@ final class LobbyMap extends Site {
 						s.set(at[0], at[1] - 1, at[2], "hay_block[axis=y]");
 						s.set(at[0], at[1], at[2], "target");
 					}
+					// A beam between two rocks, and one more target that goes back and forth under it.
+					for (int side : new int[] {-1, 1}) {
+						int z = lane.z + side * (Lane.SWING + 3);
+						rock(Lane.RAIL, Lane.HIGH - 1, z, 2.2, 5);
+						s.column(Lane.RAIL, Lane.HIGH - 1, Lane.HIGH + 2, z, "stripped_spruce_log");
+						s.set(Lane.RAIL, Lane.HIGH + 3, z, "lantern");
+					}
+					for (int z = lane.z - Lane.SWING - 2; z <= lane.z + Lane.SWING + 2; z++) s.set(Lane.RAIL, Lane.HIGH + 2, z, "stripped_spruce_log[axis=z]");
 				}
-				case BRIDGING -> platform(goal[0], goal[1], goal[2], "light_blue");
-				case FIREBALLS -> platform(goal[0], goal[1], goal[2], "orange");
-				case CLUTCHES -> {
-					for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.set(goal[0] + x, -1, goal[2] + z, x == 0 && z == 0 ? "lime_wool" : "white_wool");
+				case BRIDGING -> platform(goal[0], goal[1], goal[2], 3.3, "light_blue", "smooth_quartz");
+				case FIREBALLS -> {
+					for (int[] at : Lane.PLATFORMS) platform(at[0], at[1], lane.z, at[2] / 10.0, "orange", at[0] == goal[0] ? "gold_block" : "smooth_quartz");
 				}
 				case BEDS -> {
-					isle(goal[0], goal[2], 6.5, blot(goal[0], goal[2], 5.4, 0.1, 146), 6, (x, z) -> 0, "grass_block", ROCK);
-					for (int x = Lane.END + 1; x < goal[0] - 3; x++) for (int side = -1; side <= 1; side++) if (s.empty(x, -1, goal[2] + side)) s.set(x, -1, goal[2] + side, "spruce_slab[type=top]");
+					int from = Lane.END;
+					for (int i = 0; i < Lane.ISLES.length; i++) {
+						int at = Lane.ISLES[i];
+						isle(at, lane.z, 6.5, blot(at, lane.z, 5.4, 0.1, 146 + i * 20), 6, (x, z) -> 0, "grass_block", ROCK);
+						for (int x = from + 1; x < at - 3; x++) for (int side = -1; side <= 1; side++) if (s.empty(x, -1, lane.z + side)) s.set(x, -1, lane.z + side, "spruce_slab[type=top]");
+						from = at + 3;
+					}
 				}
 			}
 		}
@@ -361,10 +373,10 @@ final class LobbyMap extends Site {
 	}
 
 	/** A small round place to reach. */
-	private void platform(int cx, int y, int cz, String color) {
-		sculpt.make(Forms.turned(cx, cz, y - 5, y - 1.5, h -> 0.4 + 2.9 * Math.pow(Sketch.clamp((h - y + 5) / 3.5, 0, 1), 0.8)), cx - 4, y - 5, cz - 4, cx + 4, y - 2, cz + 4, (x, h, z, up, in) -> ROCK.at(s, 0.6, x, h, z), true, false);
-		s.around(cx, cz, -1, 3.3, (x, z, d) -> {
-			s.set(x, y - 1, z, d > 2.4 ? color + "_concrete" : "smooth_quartz");
+	private void platform(int cx, int y, int cz, double size, String color, String middle) {
+		sculpt.make(Forms.turned(cx, cz, y - 5, y - 1.5, h -> 0.4 + (size - 0.4) * Math.pow(Sketch.clamp((h - y + 5) / 3.5, 0, 1), 0.8)), cx - 4, y - 5, cz - 4, cx + 4, y - 2, cz + 4, (x, h, z, up, in) -> ROCK.at(s, 0.6, x, h, z), true, false);
+		s.around(cx, cz, -1, size, (x, z, d) -> {
+			s.set(x, y - 1, z, d > size - 0.9 ? color + "_concrete" : d < 1.1 ? middle : "smooth_quartz");
 			s.floor(x, z, y);
 		});
 	}

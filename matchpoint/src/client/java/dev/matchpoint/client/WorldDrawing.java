@@ -71,7 +71,7 @@ public final class WorldDrawing {
 	 */
 	static boolean settled(Minecraft client) {
 		double now = Motion.now();
-		if (!done(client)) {
+		if (!nearly(client)) {
 			same = first = -1;
 			most = -1;
 			return false;
@@ -83,6 +83,23 @@ public final class WorldDrawing {
 			same = now;
 		}
 		return now - same > 0.15 || now - first > 0.8;
+	}
+
+	/** Whether all but the last few pieces are drawn. While a camera moves there's always one more that isn't, and nobody misses it. */
+	private static boolean nearly(Minecraft client) {
+		if (ELSEWHERE) return done(client);
+		if (client.level == null || client.getCameraEntity() == null || client.levelRenderer.viewArea() == null || dark) return false;
+		Vec3 eye = client.getCameraEntity().getEyePosition();
+		int close = close(client), all = 0, empty = 0;
+		if (!here(client, eye, close)) return false;
+		boolean something = false;
+		for (RenderSection piece : client.levelRenderer.visibleSections()) {
+			if (!near(piece.getRenderOrigin(), eye, close)) continue;
+			all++;
+			if (piece.getSectionMesh() == CompiledSectionMesh.UNCOMPILED) empty++;
+			else something |= piece.getSectionMesh().hasRenderableLayers();
+		}
+		return something && empty * 40 <= all;
 	}
 
 	/** How much of the land around the camera is there, from 0 to 1. */

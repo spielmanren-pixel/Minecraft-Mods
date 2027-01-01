@@ -41,8 +41,9 @@ final class Dropper extends Lobby.Fun {
 		show();
 	}
 
-	private void show() {
-		board = lobby.words(board, lobby.at(Well.X - 1, 2.7, Well.Z + Well.WIDE + 1), lobby.board("Dropper", KEY, false, 3), 1);
+	@Override
+	void show() {
+		board = lobby.words(board, lobby.at(Well.X - 1, 2.7, Well.Z + Well.WIDE + 1), lobby.board("Dropper", KEY, 3), 1);
 	}
 
 	/** Where they are, from the middle of the opening. */

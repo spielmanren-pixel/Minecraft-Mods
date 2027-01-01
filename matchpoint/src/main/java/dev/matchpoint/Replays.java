@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -565,7 +566,8 @@ public final class Replays {
 			case "open" -> {
 				if (busy()) return "One moment.";
 				loading = CompletableFuture.supplyAsync(() -> load(with), Util.ioPool()).thenAcceptAsync(saved -> {
-					String problem = saved == null ? "That replay is broken." : watch(saved);
+					String problem = saved == null ? "That replay is broken." : elsewhere(with, saved);
+					if (problem == null) problem = watch(saved);
 					if (problem != null) owner.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW));
 				}, game.server);
 				return null;
@@ -782,8 +784,54 @@ public final class Replays {
 
 	// Keeping
 
+	private Path here() {
+		return game.server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+	}
+
 	private Path folder() {
-		return game.server.getWorldPath(LevelResource.ROOT).resolve("matchpoint-replays");
+		return Vault.world(here()).resolve("matchpoint-replays");
+	}
+
+	/** Every world used to have its own. They go to the others, and know where they're from. */
+	void bring(Path old) {
+		if (!Files.isDirectory(old)) return;
+		Path folder = folder();
+		String from = from();
+		saving = CompletableFuture.runAsync(() -> {
+			try (Stream<Path> list = Files.list(old)) {
+				Files.createDirectories(folder);
+				// The replay itself goes last, so it never turns up without its name.
+				for (Path file : list.filter(f -> f.getFileName().toString().matches("[a-z0-9-]+\\.(dat|name)")).sorted(Comparator.reverseOrder()).toList()) {
+					Path there = folder.resolve(file.getFileName());
+					if (Files.exists(there)) continue;
+					if (there.toString().endsWith(".dat")) Files.writeString(folder.resolve(id(there) + ".world"), from);
+					Files.move(file, there);
+				}
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		}, Util.ioPool());
+		saving.whenComplete((done, e) -> {
+			if (e != null) Matchpoint.LOGGER.warn("Could not bring along all the replays in {}", old, e);
+		});
+	}
+
+	/** This world, for a replay: where it is, and what it's called. */
+	private String from() {
+		return here() + "\n" + game.server.getWorldData().getLevelName();
+	}
+
+	/** What's wrong with watching this one here, or null. What was played in a world of someone's own only makes sense there. */
+	private String elsewhere(String id, Recording recording) {
+		if (recording.rounds.stream().noneMatch(r -> r.scene == null)) return null;
+		try {
+			Path world = folder().resolve(id + ".world");
+			if (!Files.exists(world)) return null;
+			String[] from = Files.readString(world).split("\n", 2);
+			return from.length < 2 || from[0].equals(here().toString()) ? null : "That one was played in " + from[1] + ". Open that world to watch it.";
+		} catch (IOException e) {
+			return null;
+		}
 	}
 
 	private List<Path> files() {
@@ -816,8 +864,10 @@ public final class Replays {
 	private void delete(String id) {
 		if (!id.matches("[a-z0-9-]+")) return;
 		try {
-			Files.deleteIfExists(folder().resolve(id + ".dat"));
-			Files.deleteIfExists(folder().resolve(id + ".name"));
+			// Out of the list, but not gone: whoever wants it back finds it there.
+			Path away = folder().resolve("deleted");
+			Files.createDirectories(away);
+			for (String end : List.of(".dat", ".name", ".world")) if (Files.exists(folder().resolve(id + end))) Files.move(folder().resolve(id + end), away.resolve(id + end), StandardCopyOption.REPLACE_EXISTING);
 			names.remove(id);
 		} catch (IOException e) {
 			Matchpoint.LOGGER.warn("Could not delete replay {}", id, e);
@@ -843,7 +893,7 @@ public final class Replays {
 		String id = Long.toString(System.currentTimeMillis(), 36);
 		match.name = (match.rounds.size() == 1 ? match.rounds.getFirst().goal : match.rounds.size() + " rounds") + ", " + when(match);
 		Path folder = folder();
-		String name = match.name;
+		String name = match.name, from = from();
 		saving = CompletableFuture.runAsync(() -> {
 			try {
 				Files.createDirectories(folder);
@@ -851,6 +901,7 @@ public final class Replays {
 				NbtIo.writeCompressed(match.write(game.server.registryAccess()), part);
 				// The name on its own, so the list doesn't have to open every replay there is.
 				Files.writeString(folder.resolve(id + ".name"), name);
+				Files.writeString(folder.resolve(id + ".world"), from);
 				Files.move(part, folder.resolve(id + ".dat"));
 			} catch (IOException e) {
 				throw new UncheckedIOException(e);

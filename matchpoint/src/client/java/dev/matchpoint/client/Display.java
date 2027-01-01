@@ -72,6 +72,7 @@ final class Display {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.OVERLAY_MESSAGE, id("watching"), g -> only(g, WatchBar::draw));
 		replace(VanillaHudElements.TITLE_AND_SUBTITLE, Display::title);
 		replace(VanillaHudElements.PLAYER_LIST, Display::tab);
+		for (Identifier what : new Identifier[] {VanillaHudElements.HOTBAR, VanillaHudElements.ARMOR_BAR, VanillaHudElements.HEALTH_BAR, VanillaHudElements.FOOD_BAR, VanillaHudElements.INFO_BAR, VanillaHudElements.EXPERIENCE_LEVEL}) rises(what);
 		HudElementRegistry.addLast(id("leaving"), Stage::overGame);
 		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !told(message));
 	}
@@ -90,6 +91,29 @@ final class Display {
 			@Override
 			public void extractRenderState(GuiGraphicsExtractor g) {
 				if (!only(g, view)) theirs.extractRenderState(g);
+			}
+		});
+	}
+
+	/** What belongs to the bottom comes up from there once a flight is over. */
+	private static void rises(Identifier what) {
+		HudElementRegistry.replaceElement(what, theirs -> new HudElement() {
+			@Override
+			public void update(DeltaTracker delta) {
+				theirs.update(delta);
+			}
+
+			@Override
+			public void extractRenderState(GuiGraphicsExtractor g) {
+				float below = Opening.below() * 52;
+				if (below < 0.05f) {
+					theirs.extractRenderState(g);
+					return;
+				}
+				g.pose().pushMatrix();
+				g.pose().translate(0, below);
+				theirs.extractRenderState(g);
+				g.pose().popMatrix();
 			}
 		});
 	}
@@ -118,6 +142,7 @@ final class Display {
 
 	static void forget() {
 		Curtain.forget();
+		Opening.forget();
 		SCORE.forget();
 		BARS.forget();
 		TITLE.forget();
@@ -180,7 +205,7 @@ final class Display {
 			shown.add(new BarView.Bar(bar.getId(), Mark.part(name, Mark.SIDE, true), side.getString(), bar.getProgress(), tone(bar.getColor()), red && side.getString().matches("0:0[0-9]|0:10")));
 		}
 		BARS.show(shown);
-		Overlay.scaled(g, (wide, high) -> BARS.draw(g, wide, high));
+		Overlay.smaller(g, (wide, high) -> BARS.draw(g, wide, high));
 		return true;
 	}
 

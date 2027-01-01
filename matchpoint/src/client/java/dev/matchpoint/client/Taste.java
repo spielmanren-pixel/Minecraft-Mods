@@ -1,18 +1,11 @@
 package dev.matchpoint.client;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParseException;
-import dev.matchpoint.Matchpoint;
-import java.io.IOException;
-import java.nio.file.Files;
+import dev.matchpoint.Vault;
 import java.nio.file.Path;
-import net.fabricmc.loader.api.FabricLoader;
 
 /** How someone likes the mod to look. Only for them, kept on their computer. */
 final class Taste {
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("matchpoint").resolve("look.json");
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Path FILE = Vault.folder().resolve("matchpoint").resolve("look.json");
 	private static Taste now;
 
 	/** Smaller, normal or bigger: -1, 0 or 1. */
@@ -37,11 +30,7 @@ final class Taste {
 
 	static Taste get() {
 		if (now != null) return now;
-		try {
-			if (Files.exists(FILE)) now = GSON.fromJson(Files.readString(FILE), Taste.class);
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", FILE, e);
-		}
+		now = Vault.read(FILE, Taste.class);
 		if (now == null) now = new Taste();
 		now.use();
 		return now;
@@ -50,12 +39,7 @@ final class Taste {
 	/** It was changed. */
 	void keep() {
 		use();
-		try {
-			Files.createDirectories(FILE.getParent());
-			Files.writeString(FILE, GSON.toJson(this));
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", FILE, e);
-		}
+		Vault.keep(FILE, this);
 	}
 
 	private void use() {

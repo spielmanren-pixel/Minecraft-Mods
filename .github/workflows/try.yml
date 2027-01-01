@@ -5,6 +5,59 @@ on:
 permissions:
   contents: read
 jobs:
+  play-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
+        # with commas between them share a game. They're spread so that every computer takes about as long.
+        tests:
+          - "fly"
+          - "killcam display"
+          - "lobby"
+          - "lobbygames stats"
+          - "ladder heads"
+          - "summary feel rejoin"
+          - "nextrest bedwars"
+    defaults:
+      run:
+        working-directory: matchpoint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      # Loom 1.20.2 can crash while downloading several Minecraft jars at once
+      # ("operation has not been started"). Finished jars are kept, so a second
+      # pass has only one left to download and can't hit it.
+      - name: Download Minecraft
+        run: |
+          ./gradlew help || ./gradlew help
+          # The same crash can hit the sounds and textures, which are thousands of files.
+          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
+          exit 1
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - run: ./gradlew compileGametestJava
+      # When one group fails, the others still run, so that one look at the results shows everything.
+      - name: Play
+        timeout-minutes: 20
+        env:
+          TESTS: ${{ matrix.tests }}
+          PACKED: 1
+          # The virtual screen has no sRGB support.
+          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
+        run: |
+          bad=""
+          for group in $TESTS; do
+            from=$SECONDS
+            MATCHPOINT_TESTS=$group xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest && how=passed || { how=FAILED; bad="$bad $group"; }
+            echo "GROUP $group $how in $((SECONDS - from)) seconds"
+          done
+          [ -z "$bad" ] || { echo "GROUPS THAT FAILED:$bad"; exit 1; }
+
   names:
     runs-on: ubuntu-24.04
     defaults:
@@ -23,31 +76,17 @@ jobs:
           J=$(realpath $(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1))
           C=$(realpath $(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1))
           names() { echo "NAMES $1"; javap -p -cp "$J:$C" "$1" | grep -E "$2" | sed 's/net\.minecraft\.//g; s/com\.mojang\.blaze3d\.//g' | cut -c1-260; }
-          names net.minecraft.client.multiplayer.ClientPacketListener 'startWaiting|determineLevel|handleRespawn|levelLoad'
-          names net.minecraft.client.multiplayer.LevelLoadTracker .
-          names net.minecraft.client.gui.screens.LevelLoadingScreen .
-          names net.minecraft.client.Camera .
-          names net.minecraft.network.RateKickingConnection .
-          names net.minecraft.server.MinecraftServer 'RateLimit|Rate'
-          names net.minecraft.client.server.IntegratedServer 'RateLimit|Rate|publish'
-          names net.minecraft.server.network.ServerConnectionListener .
-          names net.minecraft.client.sounds.SoundEngine .
-          names net.minecraft.client.sounds.SoundManager .
-          names net.minecraft.client.sounds.WeighedSoundEvents .
-          names net.minecraft.client.resources.sounds.Sound .
-          names net.minecraft.client.resources.sounds.SoundInstance .
-          names net.minecraft.client.resources.sounds.AbstractSoundInstance .
-          names net.minecraft.client.sounds.SoundBufferLibrary .
-          names net.minecraft.client.sounds.AudioStream .
-          names com.mojang.blaze3d.audio.SoundBuffer .
-          names com.mojang.blaze3d.audio.Channel .
+          P=net.minecraft.client.particle
+          for c in $P.Particle $P.SingleQuadParticle '$P.SingleQuadParticle$Layer' $P.ParticleEngine $P.ParticleRenderType $P.WaterDropParticle net.minecraft.client.resources.model.sprite.AtlasManager net.minecraft.client.renderer.texture.atlas.AtlasManager net.minecraft.data.AtlasIds net.minecraft.client.renderer.texture.TextureAtlasSprite net.minecraft.client.renderer.SubmitNodeCollector net.minecraft.client.renderer.OrderedSubmitNodeCollector net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer com.mojang.blaze3d.vertex.VertexConsumer net.minecraft.client.renderer.LightTexture net.minecraft.util.LightCoordsUtil; do names $(eval echo $c) . 2>/dev/null || true; done
+          names net.minecraft.client.renderer.rendertype.RenderTypes 'public static'
+          names net.minecraft.client.Minecraft 'particle|Atlas|gameRenderer|public .*level|setScreen|soundManager|SoundManager'
+          names net.minecraft.client.renderer.GameRenderer 'amera|public'
+          F=$(find ~/.gradle . -name 'fabric-rendering-v1*.jar' | head -3); echo "JAR $F"; for f in $F; do unzip -l $f | grep -i "level\|world" | awk '{print $4}'; done
+          R=$(echo $F | tr ' ' '\n' | head -1)
+          for c in $(for f in $F; do unzip -l $f | awk '{print $4}'; done | grep -i "LevelRender\|WorldRender" | grep class | sed 's/.class//; s#/#.#g' | sort -u); do echo "NAMES $c"; javap -p -cp "$J:$C:$(echo $F | tr ' ' ':')" "$c" | sed 's/net\.minecraft\.//g' | cut -c1-240; done
+          find ~/.gradle ~/.m2 -name '*tinyfd*' -o -name '*lwjgl-stb*' 2>/dev/null | grep jar$ | head
           calls() { echo "CALLS $1"; javap -p -c -cp "$J:$C" "$1" | awk -v w="$2" '/^  [a-z].*\(/{m=$0} m ~ w' | grep -oE "Method [^ ]+" | sed 's/net\/minecraft\///g; s/com\/mojang\/blaze3d\///g' | uniq | head -80; }
-          calls net.minecraft.client.multiplayer.ClientPacketListener 'handleRespawn'
-          calls net.minecraft.client.multiplayer.LevelLoadTracker 'isLevelReady'
-          calls net.minecraft.client.gui.screens.LevelLoadingScreen 'tick'
-          calls net.minecraft.server.network.ServerConnectionListener 'initChannel|startTcp|startMemory'
-          calls net.minecraft.client.sounds.SoundEngine ' play'
-          calls net.minecraft.client.Camera 'update|setup|align'
-          (cd /tmp && mkdir -p cls && cd cls && for f in $J $C; do unzip -qo $f '*ServerConnectionListener$*' '*ServerProperties*' '*IntegratedServer.class' '*MinecraftServer.class' 2>/dev/null || true; done; grep -rl "getRateLimitPacketsPerSecond\|rateLimitPacketsPerSecond" . || true)
-          javap -p -c -cp "$J:$C" net.minecraft.server.MinecraftServer | grep -A4 "getRateLimitPacketsPerSecond()" | head -6
-          javap -p -c -cp "$J:$C" net.minecraft.client.server.IntegratedServer | grep -A4 "getRateLimitPacketsPerSecond()" | head -6
+          calls net.minecraft.client.multiplayer.ClientPacketListener 'startWaitingForNewLevel|void tick'
+          calls net.minecraft.client.particle.ParticleEngine 'add|createParticle|void tick'
+          calls net.minecraft.client.particle.SingleQuadParticle 'extract'
+          calls net.minecraft.client.particle.WaterDropParticle 'tick|WaterDrop'

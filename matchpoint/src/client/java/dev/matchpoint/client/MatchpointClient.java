@@ -5,9 +5,8 @@ import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Menus;
 import dev.matchpoint.Settings;
 import dev.matchpoint.State;
+import dev.matchpoint.Vault;
 import com.mojang.blaze3d.platform.InputConstants;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
@@ -29,9 +28,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 public class MatchpointClient implements ClientModInitializer {
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("matchpoint.json");
+	private static final Path FILE = Vault.folder().resolve("matchpoint.json");
 	private static final Component OPTIONS = Component.translatable("menu.options");
-	private static final Path OLD_FILE = FILE.resolveSibling("scramble.json");
+	private static final Path OLD_FILE = FabricLoader.getInstance().getConfigDir().resolve("scramble.json");
 	static final KeyMapping OPEN = new KeyMapping("key.matchpoint.open", InputConstants.KEY_K, KeyMapping.Category.MULTIPLAYER);
 	/** Once you're out: the next player to watch. */
 	static final KeyMapping NEXT = new KeyMapping("key.matchpoint.next", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MULTIPLAYER);
@@ -57,6 +56,7 @@ public class MatchpointClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		Probe.start();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> Stage.safely(() -> receive(Settings.GSON.fromJson(message.json(), State.class))));
+		Opening.register();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> Stage.safely(() -> receiveStats(message.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> Stage.safely(() -> {
 			// Nothing on it means that the next round begins.
@@ -124,6 +124,8 @@ public class MatchpointClient implements ClientModInitializer {
 			if (client.gui.screen() == null && client.player != null) client.player.connection.sendCommand("watch next");
 		}
 		ReplayHud.tick(client);
+		Opening.tick(client);
+		Curtain.tick();
 		tickPit(client);
 		tickDrawn(client);
 		calmHand(client);
@@ -253,7 +255,7 @@ public class MatchpointClient implements ClientModInitializer {
 		// Someone else's world has a worldwide leaderboard: from now on the rounds hosted here count on it as well.
 		if (!state.allowed && state.leaderboard != null && !state.leaderboard.isEmpty() && !state.leaderboard.equals(learned)) {
 			learned = state.leaderboard;
-			dev.matchpoint.Online.learn(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(), learned);
+			dev.matchpoint.Online.learn(Vault.folder(), learned);
 		}
 		// Once per game, a small note in the corner says which key opens what, so nobody has to look it up.
 		Minecraft mc = Minecraft.getInstance();
@@ -368,13 +370,9 @@ public class MatchpointClient implements ClientModInitializer {
 	static Settings settings() {
 		if (friendMode()) return friendView;
 		if (settings == null) {
-			try {
-				Path file = Files.exists(FILE) ? FILE : OLD_FILE;
-				settings = Files.exists(file) ? Settings.fromJson(Files.readString(file)) : new Settings();
-			} catch (IOException e) {
-				Matchpoint.LOGGER.warn("Could not read {}", FILE, e);
-				settings = new Settings();
-			}
+			com.google.gson.JsonObject saved = Vault.read(FILE, com.google.gson.JsonObject.class);
+			if (saved == null) saved = Vault.read(OLD_FILE, com.google.gson.JsonObject.class);
+			settings = saved == null ? new Settings() : Settings.fromJson(saved.toString());
 		}
 		return settings;
 	}
@@ -393,10 +391,6 @@ public class MatchpointClient implements ClientModInitializer {
 			friendSync();
 			return;
 		}
-		try {
-			Files.writeString(FILE, settings().toJson());
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", FILE, e);
-		}
+		Vault.keep(FILE, settings().toJson());
 	}
 }

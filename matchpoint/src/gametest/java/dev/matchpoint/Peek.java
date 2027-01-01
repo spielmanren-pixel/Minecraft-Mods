@@ -615,6 +615,44 @@ public final class Peek {
 		return java.util.Arrays.stream(Lane.TARGETS).map(t -> Matchpoint.game().lobby.block(t[0], t[1], t[2])).toList();
 	}
 
+	/** Somewhere on the big tree that isn't one of the steps, but that someone could stand on. */
+	public static net.minecraft.world.phys.Vec3 wood() {
+		Lobby lobby = Matchpoint.game().lobby;
+		for (int y = 6; y < 40; y++) for (int x = -16; x <= 16; x++) for (int z = -16; z <= 16; z++) {
+			net.minecraft.core.BlockPos at = lobby.block(Course.TREE_X + x, y, Course.TREE_Z + z);
+			var level = Matchpoint.game().arenaLevel();
+			if (!level.getBlockState(at.below()).is(net.minecraft.tags.BlockTags.LOGS) || !level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir()) continue;
+			int px = Course.TREE_X + x, pz = Course.TREE_Z + z, py = y;
+			if (Course.TREE.steps.stream().anyMatch(s -> Math.abs(s.y() - py) < 2 && Math.abs(s.midX() - px) < s.wide() / 2.0 + 3 && Math.abs(s.midZ() - pz) < s.wide() / 2.0 + 3)) continue;
+			if (Math.hypot(px - Course.TREE.end().midX(), pz - Course.TREE.end().midZ()) < Course.TREE.top + 2) continue;
+			return net.minecraft.world.phys.Vec3.atBottomCenterOf(at);
+		}
+		return null;
+	}
+
+	/** Where the target is that moves, or null once it's hit. */
+	public static net.minecraft.world.phys.Vec3 swinging() {
+		return Matchpoint.game().lobby.docks.swinging();
+	}
+
+	/** The bed on one of the three islands, and what's over all of them. */
+	public static net.minecraft.core.BlockPos bed(int island) {
+		return Matchpoint.game().lobby.block(Lane.ISLES[island], 0, Lane.BEDS.z);
+	}
+
+	public static String covers() {
+		return Matchpoint.game().lobby.docks.covers();
+	}
+
+	/** The middle of one of the fireball platforms, and how far it is from the edge of the one before to its own. */
+	public static net.minecraft.world.phys.Vec3 platform(int i) {
+		return Matchpoint.game().lobby.at(Lane.PLATFORMS[i][0], Lane.PLATFORMS[i][1], Lane.FIREBALLS.z);
+	}
+
+	public static double gap(int i) {
+		return Lane.PLATFORMS[i][0] - Lane.PLATFORMS[i][2] / 10.0 - (i == 0 ? Lane.END + 1 : Lane.PLATFORMS[i - 1][0] + Lane.PLATFORMS[i - 1][2] / 10.0);
+	}
+
 	public static String practice(net.minecraft.server.level.ServerPlayer p) {
 		return Matchpoint.game().lobby.docks.state(p.getUUID());
 	}

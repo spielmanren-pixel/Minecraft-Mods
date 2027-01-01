@@ -23,6 +23,9 @@ final class Ring extends Lobby.Fun {
 	/** How long someone is gone, how long nothing hurts them after that, and how long a hit counts for a kill. */
 	private static final int GONE = 20, SAFE = 25, BLAMED = 160;
 
+	/** What the best streaks are kept under. What's under "ring" has bots in it. */
+	static final String BEST = "pit";
+
 	private static final class Fighter {
 		int streak, safeUntil, backAt, hitAt;
 		UUID by;
@@ -77,8 +80,9 @@ final class Ring extends Lobby.Fun {
 		show();
 	}
 
-	private void show() {
-		board = lobby.words(board, lobby.at(LobbyMap.RING_X + LobbyMap.RING + 1.5, 2.6, LobbyMap.RING_Z - 1.5), lobby.board("Quick PvP", "ring", false, 3), 1);
+	@Override
+	void show() {
+		board = lobby.words(board, lobby.at(LobbyMap.RING_X + LobbyMap.RING + 1.5, 2.6, LobbyMap.RING_Z - 1.5), lobby.board("Quick PvP", BEST, 3), 1);
 	}
 
 	private boolean inside(ServerPlayer p) {
@@ -287,15 +291,17 @@ final class Ring extends Lobby.Fun {
 		p.setGameMode(GameType.SPECTATOR);
 		Fighter b = by == null ? null : in.get(by.getUUID());
 		if (b == null || by == p) return;
-		b.streak++;
+		// Bots are there to practice on. Only people count.
+		boolean counts = !Bots.is(p) && !Bots.is(by);
+		if (counts) b.streak++;
 		PlayerBackup.heal(by);
 		by.getInventory().add(new ItemStack(Items.GOLDEN_APPLE));
 		int arrows = 8 - Play.count(by, s -> s.is(Items.ARROW));
 		if (arrows > 0) by.getInventory().add(new ItemStack(Items.ARROW, arrows));
-		game.flash(by, Component.literal("You killed " + p.getPlainTextName() + (b.streak >= 2 ? ", " + b.streak + " in a row" : "")).withStyle(ChatFormatting.GREEN));
+		game.flash(by, Component.literal("You killed " + p.getPlainTextName() + (counts && b.streak >= 2 ? ", " + b.streak + " in a row" : "")).withStyle(ChatFormatting.GREEN));
 		game.flash(p, Component.literal(by.getPlainTextName() + " killed you").withStyle(ChatFormatting.RED));
 		Game.soundFor(by, SoundEvents.EXPERIENCE_ORB_PICKUP, 1);
-		if (b.streak >= 3 && !Bots.is(by) && game.records.best("ring", by.getStringUUID(), by.getPlainTextName(), b.streak, false)) show();
+		if (counts && b.streak >= 2 && game.records.best(BEST, by.getStringUUID(), by.getPlainTextName(), b.streak)) show();
 	}
 
 	@Override

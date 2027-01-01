@@ -231,17 +231,23 @@ public class Game {
 		hud = new Hud(server);
 		board = new Board(server);
 		bar.setVisible(false);
-		prefs = new Prefs(file().resolveSibling("matchpoint-prefs.json"));
-		records = new Records(file().resolveSibling("matchpoint-records.json"));
-		stats = Stats.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		// Everything that isn't about this one world is in the same place for all of them.
+		Path everything = Vault.folder(), world = file().toAbsolutePath().normalize().getParent(), kept = Vault.world(world);
+		boolean bring = Vault.fresh(world);
+		prefs = new Prefs(kept.resolve("matchpoint-prefs.json"), bring ? world.resolve("matchpoint-prefs.json") : null);
+		records = new Records(world.resolve("matchpoint-records.json"), kept.resolve("matchpoint-bests.json"), bring || !Files.exists(kept.resolve("matchpoint-bests.json")));
+		stats = Stats.load(everything);
 		stats.bring(file().toAbsolutePath().normalize().toString(), records);
-		presets = new Presets(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
-		ownMaps = new OwnMaps(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		presets = new Presets(everything);
+		ownMaps = new OwnMaps(everything);
 		ownMaps.changed = () -> server.getPlayerList().getPlayers().forEach(this::sendState);
-		tours = new Tours(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
-		online = new Online(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		tours = new Tours(this, everything);
+		online = new Online(this, everything);
+		records.told = online::best;
 		menus = new Menus(this, file().resolveSibling("matchpoint-menus.json"));
-		recaps = new Recaps(this, file().resolveSibling("matchpoint-summaries.json"));
+		recaps = new Recaps(this, kept.resolve("matchpoint-summaries.json"), bring ? world.resolve("matchpoint-summaries.json") : null);
+		if (bring) replays.bring(world.resolve("matchpoint-replays"));
+		Vault.done(world);
 		owner.load(file().resolveSibling("matchpoint-owner.json"));
 		load();
 		loadQuiet();
@@ -488,6 +494,7 @@ public class Game {
 		state.leaderboard = online.address();
 		state.vote = mapVote(player);
 		Settings.BotSkill skill = phase == Phase.LOBBY && lobby != null ? lobby.ring.asks(player.getUUID()) : null;
+		state.spots = lobby == null ? null : lobby.corner();
 		state.pit = skill == null ? null : skill.name();
 		state.walk = testing.walk.leads(player.getUUID()) ? testing.walk.now() : null;
 		state.deeds = menus.you.deeds(player);
@@ -2001,16 +2008,13 @@ public class Game {
 		tellVote();
 	}
 
-	/** How many ticks it took until this map stood there. */
-	private int builtIn;
 	/** Everyone has seen this map from above already, and it's on their screen. */
 	private boolean flown;
 
 	/** Looks at the map from above until it's there and drawn. In the lobby everyone keeps running around until it's built. */
 	private void fly(Vec3 middle, Sketch map) {
 		if (flyover != null || flown || Flyover.off || !settings.flyover) return;
-		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, random().nextDouble() * Math.TAU);
-		flyover.waited = builtIn;
+		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, settings.countdown);
 		note(Mark.on(Component.literal(settings.mapLabel()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.PLACE), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE));
 	}
 
@@ -2044,7 +2048,6 @@ public class Game {
 			return;
 		}
 		center = builder.center;
-		builtIn = clock;
 		replays.arenaAt(center);
 		starts = builder.starts();
 		ground = builder.ground();
@@ -2499,17 +2502,15 @@ public class Game {
 				return p == null || c.spot == null || hasChunksAround(p, BlockPos.containing(c.spot), 2);
 			});
 			if (flyover != null) {
-				if (!flyover.over(ready)) return;
-				flyover = null;
-				loadedAt = clock - READY_TICKS + 6;
-				return;
-			}
-			if (!ready) {
+				if (!flyover.ready(ready)) return;
+				// The first number comes the moment the camera sets off.
+				loadedAt = clock - READY_TICKS;
+			} else if (!ready) {
 				if (clock % 10 == 0) eachContestant((c, p) -> steady(p, Hud.Line.LOADING, Component.literal("Loading the map...").withStyle(ChatFormatting.AQUA)));
 				return;
 			}
 			// A moment more, so their game can draw what just arrived.
-			loadedAt = clock + 10;
+			if (flyover == null) loadedAt = clock + 10;
 		}
 		int counting = clock - loadedAt - READY_TICKS;
 		if (counting < 0 || counting % 20 != 0) return;
@@ -2522,6 +2523,8 @@ public class Game {
 				number = 4;
 			} else eachContestant((c, p) -> Menus.close(p));
 		}
+		// It lands exactly when the numbers are over, also when that's sooner than it was.
+		if (flyover != null && number > 0) flyover.go(number * 20);
 		if (number > 0) {
 			// Which side you're on, right under the numbers.
 			if (settings.teams > 0) eachContestant((c, p) -> {
@@ -2545,6 +2548,8 @@ public class Game {
 	// Fighting
 
 	private void startFight() {
+		if (flyover != null) flyover.stop();
+		flyover = null;
 		ladder = new ArrayList<>();
 		for (int i = 0; i < settings.weapons; i++) ladder.add(LADDER.get(Math.round(i * (LADDER.size() - 1f) / (settings.weapons - 1))));
 		eachContestant((c, p) -> {
@@ -2656,6 +2661,7 @@ public class Game {
 		if (settings.safeTimer && clock % 10 == 0) eachFighter((c, p) -> {
 			int left = c.safeUntil - clock;
 			if (left > 0 && p.isAlive()) steady(p, Hud.Line.WAIT, Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
+			else if (left > -20) hud.gone(p, Hud.Line.WAIT);
 		});
 		if (settings.autoArmor && clock % 20 == 10) eachFighter((c, p) -> {
 			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
@@ -4752,6 +4758,9 @@ public class Game {
 
 	private void comeBack(Contestant c, ServerPlayer player) {
 		c.backAt = 0;
+		// They're back, so nothing says any more that they aren't.
+		hud.gone(player, Hud.Line.BACK);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(false));
 		Contestant at = safestSpot(c);
 		Vec3 back = play == null ? null : play.backAt(c);
 		moveTo(player, back != null ? back : at.spot, back != null ? yawTowards(back, Vec3.atBottomCenterOf(center)) : at.yaw);

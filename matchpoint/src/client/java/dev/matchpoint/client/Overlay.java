@@ -19,6 +19,13 @@ final class Overlay {
 		at(g, Stage.fitting(window.getWidth(), window.getHeight()), drawing);
 	}
 
+	/** A step smaller than that, where there's room for a step. */
+	static void smaller(GuiGraphicsExtractor g, Drawing drawing) {
+		Window window = Minecraft.getInstance().getWindow();
+		int size = Stage.fitting(window.getWidth(), window.getHeight());
+		at(g, size > 3 ? size - 1 : size, drawing);
+	}
+
 	/** Draws at the size of the game's own interface. The panel changes that size while it's open. */
 	static void own(GuiGraphicsExtractor g, Drawing drawing) {
 		Minecraft game = Minecraft.getInstance();

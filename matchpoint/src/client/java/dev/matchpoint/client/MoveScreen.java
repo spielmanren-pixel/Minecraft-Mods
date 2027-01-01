@@ -58,7 +58,7 @@ final class MoveScreen extends Stage {
 
 	@Override
 	void ground(GuiGraphicsExtractor g) {
-		Overlay.scaled(g, (wide, high) -> bars.draw(g, wide, high));
+		Overlay.smaller(g, (wide, high) -> bars.draw(g, wide, high));
 		Overlay.own(g, (wide, high) -> score.draw(g, wide, high));
 		double x = g.mouseX() * (double) Type.scale, y = g.mouseY() * (double) Type.scale;
 		edge(g, bars.left(), bars.top(), bars.wide(), bars.high(), barHeld || !scoreHeld && bars.under(x, y));

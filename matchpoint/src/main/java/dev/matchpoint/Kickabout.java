@@ -9,15 +9,18 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-/** A ball and two goals next to the docks. No teams and no score: walk on and play. */
+/** A ball and two goals next to the docks. No teams and no score: walk on and play. Only who ever scored the most is counted. */
 final class Kickabout extends Lobby.Fun {
+	static final String GOALS = "goals";
 	private final Set<UUID> on = new HashSet<>();
 	private final Map<UUID, Vec3> were = new HashMap<>();
 	private final Map<UUID, Integer> kicked = new HashMap<>();
 	Slimeball ball;
 	private UUID last;
+	private Entity board;
 	private int serveAt, restless;
 
 	Kickabout(Lobby lobby) {
@@ -40,7 +43,15 @@ final class Kickabout extends Lobby.Fun {
 		// The clock begins anew each time everyone comes back, so nothing from before may count.
 		kicked.clear();
 		serveAt = 0;
+		board = null;
+		show();
 		serve();
+	}
+
+	/** Over the seats, where nobody has to look past it. */
+	@Override
+	void show() {
+		board = lobby.words(board, lobby.at(LobbyMap.PITCH_X, 3.6, LobbyMap.PITCH_Z + LobbyMap.PITCH_WIDE + 4.5), lobby.board("Most goals", GOALS, 3), 1.2f);
 	}
 
 	@Override
@@ -94,6 +105,10 @@ final class Kickabout extends Lobby.Fun {
 		if (in == 0) return;
 		ball.burst();
 		ServerPlayer by = last == null ? null : game.server.getPlayerList().getPlayer(last);
+		if (by != null && !Bots.is(by)) {
+			game.records.best(GOALS, by.getStringUUID(), by.getPlainTextName(), Math.max(0, game.records.best(GOALS, by.getStringUUID())) + 1);
+			show();
+		}
 		for (UUID id : on) {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 			if (p == null) continue;

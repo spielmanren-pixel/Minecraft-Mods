@@ -1,17 +1,13 @@
 package dev.matchpoint.client;
 
-import com.google.gson.JsonParseException;
 import dev.matchpoint.Loadout;
-import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Settings;
-import java.io.IOException;
-import java.nio.file.Files;
+import dev.matchpoint.Vault;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import net.fabricmc.loader.api.FabricLoader;
 
 /** A collection of loadouts. Every change is written straight to disk, so they stay until deleted. */
 final class Loadouts {
@@ -29,7 +25,7 @@ final class Loadouts {
 	private long changedAt;
 
 	private Loadouts(String file, String word) {
-		this.file = FabricLoader.getInstance().getConfigDir().resolve("matchpoint").resolve(file + ".json");
+		this.file = Vault.folder().resolve("matchpoint").resolve(file + ".json");
 		this.word = word;
 	}
 
@@ -38,27 +34,20 @@ final class Loadouts {
 		if (this == GAME && MatchpointClient.friendMode()) return MatchpointClient.settings().loadouts == null ? new ArrayList<>() : MatchpointClient.settings().loadouts;
 		if (all != null) return all;
 		all = new ArrayList<>();
-		try {
-			if (Files.exists(file)) {
-				all.addAll(read(Files.readString(file)));
-			}
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", file, e);
-			// Never write over loadouts that might still be rescued.
-			try {
-				Files.copy(file, file.resolveSibling(file.getFileName().toString().replace(".json", "-unreadable.json")), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException ignored) {
-				Matchpoint.LOGGER.warn("Could not keep a copy of {}", file);
-			}
-		}
+		Loadout[] saved = Vault.read(file, Loadout[].class);
+		if (saved != null) all.addAll(whole(saved));
 		last = Settings.GSON.toJson(all);
 		return all;
 	}
 
 	private static List<Loadout> read(String json) {
-		List<Loadout> found = new ArrayList<>();
 		Loadout[] saved = Settings.GSON.fromJson(json, Loadout[].class);
-		if (saved != null) for (Loadout l : saved) if (l != null && l.id != null && l.name != null && l.slots != null) found.add(l);
+		return saved == null ? new ArrayList<>() : whole(saved);
+	}
+
+	private static List<Loadout> whole(Loadout[] saved) {
+		List<Loadout> found = new ArrayList<>();
+		for (Loadout l : saved) if (l != null && l.id != null && l.name != null && l.slots != null) found.add(l);
 		return found;
 	}
 
@@ -73,7 +62,7 @@ final class Loadouts {
 		all().clear();
 		all().addAll(read(last));
 		changedAt = 0;
-		write(last);
+		Vault.keep(file, last);
 		return true;
 	}
 
@@ -128,17 +117,6 @@ final class Loadouts {
 		while (past.size() > 50) past.removeLast();
 		changedAt = time;
 		last = now;
-		write(now);
-	}
-
-	private void write(String json) {
-		try {
-			Files.createDirectories(file.getParent());
-			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-			Files.writeString(temp, json);
-			Files.move(temp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, now);
 	}
 }

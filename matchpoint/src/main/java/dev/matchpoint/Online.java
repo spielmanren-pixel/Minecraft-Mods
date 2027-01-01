@@ -10,15 +10,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.loader.api.FabricLoader;
@@ -88,14 +88,8 @@ public final class Online {
 	Online(Game game, Path folder) {
 		this.game = game;
 		file = folder.resolve("matchpoint-online.json");
-		try {
-			if (Files.exists(file)) {
-				Saved read = Settings.GSON.fromJson(Files.readString(file), Saved.class);
-				if (read != null) saved = read;
-			}
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", file, e);
-		}
+		Saved read = Vault.read(file, Saved.class);
+		if (read != null) saved = read;
 		if (saved.address == null) saved.address = "";
 		if (saved.brought == null) saved.brought = "";
 		if (saved.queue == null) saved.queue = new ArrayList<>();
@@ -125,14 +119,7 @@ public final class Online {
 	}
 
 	private void save() {
-		try {
-			Files.createDirectories(file.getParent());
-			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-			Files.writeString(temp, Settings.GSON.toJson(saved));
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, saved);
 	}
 
 	/** An address as it's used, or null when it isn't one. */
@@ -198,15 +185,11 @@ public final class Online {
 		String clean = clean(address);
 		if (clean == null || !clean.startsWith("https://") || !URI.create(clean).getHost().endsWith(".workers.dev") || !included.isEmpty()) return;
 		Path file = folder.resolve("matchpoint-online.json");
-		try {
-			JsonObject there = Files.exists(file) ? Settings.GSON.fromJson(Files.readString(file), JsonObject.class) : new JsonObject();
-			if (there == null || there.has("address") && !there.get("address").getAsString().isEmpty()) return;
-			there.addProperty("address", clean);
-			Files.createDirectories(folder);
-			Files.writeString(file, Settings.GSON.toJson(there));
-		} catch (IOException | RuntimeException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		JsonObject there = Vault.read(file, JsonObject.class);
+		if (there == null) there = new JsonObject();
+		if (there.has("address") && !there.get("address").getAsString().isEmpty()) return;
+		there.addProperty("address", clean);
+		Vault.keep(file, there);
 	}
 
 	/** Turning it on brings back the one that comes with the mod when there was none. */
@@ -288,8 +271,9 @@ public final class Online {
 				if (!players.isEmpty()) queue("/bring", body);
 			}
 			saved.brought = saved.address;
-			save();
 		}
+		sendBests(null, null);
+		save();
 		flush();
 	}
 
@@ -354,6 +338,7 @@ public final class Online {
 
 	/** Every so often, for whatever couldn't be sent before. */
 	void tick() {
+		if (game.lobby != null && game.server.getTickCount() % 20 == 0) look();
 		if (!saved.queue.isEmpty() && game.server.getTickCount() % 100 == 0) flush();
 	}
 
@@ -392,6 +377,78 @@ public final class Online {
 				if (p != null) game.sendStats(p, null);
 			}
 		} else flush();
+	}
+
+	// The lobby
+
+	/** One person's best at something in the lobby, the way the leaderboard tells it. */
+	private static final class Score extends Records.Best {
+		String id = "";
+	}
+
+	private static final class Bests {
+		Map<String, List<Score>> bests = new HashMap<>();
+	}
+
+	/** The best in the world at everything in the lobby, as far as it's known. */
+	private Bests world = new Bests();
+	private long asked;
+
+	/** Everyone's best from this computer, or only one of them. Sending the same again changes nothing, so it's sent whenever a world opens. */
+	private void sendBests(String only, String who) {
+		JsonArray all = new JsonArray();
+		game.records.bests().forEach((what, bests) -> bests.forEach((id, best) -> {
+			if (only != null && (!only.equals(what) || !who.equals(id)) || hides(id) || all.size() >= 400) return;
+			JsonObject one = new JsonObject();
+			one.addProperty("what", what);
+			one.addProperty("id", id);
+			one.addProperty("name", best.name);
+			one.addProperty("value", best.value);
+			all.add(one);
+		}));
+		if (all.isEmpty()) return;
+		JsonObject body = from();
+		body.add("bests", all);
+		if (only == null) saved.queue.removeIf(w -> w.path.equals("/best"));
+		queue("/best", body);
+	}
+
+	/** Someone here just did better than ever. */
+	void best(String what, String id) {
+		if (!on()) return;
+		sendBests(what, id);
+		save();
+		flush();
+	}
+
+	/** The best there are: everyone in the world when there's a leaderboard, and always everyone here. */
+	List<Records.Best> best(String what, int most) {
+		if (saved.address.isEmpty() || !world.bests.containsKey(what)) return game.records.top(what, most);
+		boolean low = Records.low(what);
+		Map<String, Records.Best> all = new HashMap<>();
+		world.bests.get(what).forEach(s -> all.put(s.id, s));
+		game.records.bests().getOrDefault(what, Map.of()).forEach((id, mine) -> all.merge(id, mine, (a, b) -> (low ? b.value < a.value : b.value > a.value) ? b : a));
+		Comparator<Records.Best> order = Comparator.comparingInt(b -> b.value);
+		return all.values().stream().sorted((low ? order : order.reversed()).thenComparing(b -> b.name)).limit(most).toList();
+	}
+
+	/** While there's a lobby, its boards are never older than a minute. */
+	void look() {
+		if (saved.address.isEmpty() || System.currentTimeMillis() - asked < 60_000) return;
+		asked = System.currentTimeMillis();
+		client().sendAsync(request("/bests").GET().build(), HttpResponse.BodyHandlers.ofString()).whenComplete((answer, problem) -> game.server.execute(() -> {
+			if (problem != null || answer.statusCode() != 200) return;
+			try {
+				Bests got = Settings.GSON.fromJson(answer.body(), Bests.class);
+				if (got == null || got.bests == null) return;
+				got.bests.values().removeIf(Objects::isNull);
+				got.bests.values().forEach(all -> all.removeIf(s -> s == null || s.id == null || s.name == null));
+				world = got;
+				if (game.lobby != null) game.lobby.boards();
+			} catch (JsonParseException e) {
+				Matchpoint.LOGGER.warn("Could not read the lobby's bests", e);
+			}
+		}));
 	}
 
 	// Looking

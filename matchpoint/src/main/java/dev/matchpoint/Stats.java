@@ -1,10 +1,6 @@
 package dev.matchpoint;
 
-import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -18,8 +14,8 @@ import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 
 /**
- * How everyone has done in every game ever played here, whatever the world. It's kept next to the game's settings, not
- * in a world, and saved after every round, with a second copy in case something goes wrong while saving.
+ * How everyone has done in every game ever played here, whatever the world or the modpack. It's saved after every round,
+ * with a second copy in case something goes wrong while saving.
  */
 public final class Stats {
 	/** Everything about one player. */
@@ -164,37 +160,17 @@ public final class Stats {
 	static Stats load(Path folder) {
 		Stats stats = new Stats(folder.resolve("matchpoint-stats.json"));
 		// The copy is from the round before, so at most one round is ever lost.
-		for (Path from : List.of(stats.file, stats.copy())) {
-			try {
-				if (!Files.exists(from)) continue;
-				Data saved = Settings.GSON.fromJson(Files.readString(from), Data.class);
-				if (saved == null || saved.players == null) continue;
-				saved.players.values().removeIf(java.util.Objects::isNull);
-				saved.players.forEach((id, line) -> line.whole(id));
-				if (saved.brought == null) saved.brought = new HashSet<>();
-				stats.data = saved;
-				break;
-			} catch (IOException | JsonParseException e) {
-				Matchpoint.LOGGER.warn("Could not read {}", from, e);
-			}
-		}
+		Data saved = Vault.read(stats.file, Data.class);
+		if (saved == null || saved.players == null) return stats;
+		saved.players.values().removeIf(java.util.Objects::isNull);
+		saved.players.forEach((id, line) -> line.whole(id));
+		if (saved.brought == null) saved.brought = new HashSet<>();
+		stats.data = saved;
 		return stats;
 	}
 
-	private Path copy() {
-		return file.resolveSibling(file.getFileName() + ".bak");
-	}
-
 	void save() {
-		try {
-			Files.createDirectories(file.getParent());
-			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-			Files.writeString(temp, Settings.GSON.toJson(data));
-			if (Files.exists(file)) Files.copy(file, copy(), StandardCopyOption.REPLACE_EXISTING);
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, data);
 	}
 
 	/** Everything a world remembered from before there were lifetime stats. Once for every world. */

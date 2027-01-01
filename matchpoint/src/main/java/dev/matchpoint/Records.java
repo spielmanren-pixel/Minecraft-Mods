@@ -1,16 +1,14 @@
 package dev.matchpoint;
 
-import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
 
-/** How everyone has done in this world, over all rounds. Reset doesn't touch it. */
+/** How everyone has done in this world, over all rounds, and the best they ever did in the lobby. Reset doesn't touch it. */
 class Records {
 	static class Entry {
 		String name = "";
@@ -31,25 +29,44 @@ class Records {
 
 	private static class Data {
 		Map<String, Entry> players = new LinkedHashMap<>();
+		/** Before 6.2 every world had its own. They aren't touched any more. */
+		Map<String, Map<String, Best>> bests;
+	}
+
+	private static class Lobby {
 		Map<String, Map<String, Best>> bests = new LinkedHashMap<>();
 	}
 
-	private final Path file;
-	private Data data = new Data();
+	/** Where more is better. Everything else is a time. */
+	private static final Set<String> MORE = Set.of("dropper", "ring", "pit", "goals");
 
-	Records(Path file) {
+	private final Path file, lobbyFile;
+	private Data data = new Data();
+	private Lobby lobby = new Lobby();
+
+	/** @param lobbyFile the same one for all worlds @param bring whether what this world has of its own still has to go in there */
+	Records(Path file, Path lobbyFile, boolean bring) {
 		this.file = file;
-		try {
-			if (!Files.exists(file)) return;
-			Data saved = Settings.GSON.fromJson(Files.readString(file), Data.class);
-			if (saved != null && saved.players != null) data = saved;
-			data.players.values().removeIf(e -> e == null || e.name == null);
-			if (data.bests == null) data.bests = new LinkedHashMap<>();
-			data.bests.values().removeIf(java.util.Objects::isNull);
-			data.bests.values().forEach(all -> all.values().removeIf(b -> b == null || b.name == null));
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", file, e);
-		}
+		this.lobbyFile = lobbyFile;
+		Data saved = Vault.read(file, Data.class);
+		if (saved != null && saved.players != null) data = saved;
+		data.players.values().removeIf(e -> e == null || e.name == null);
+		Lobby there = Vault.read(lobbyFile, Lobby.class);
+		if (there != null && there.bests != null) lobby = there;
+		clean(lobby.bests);
+		if (!bring || data.bests == null) return;
+		clean(data.bests);
+		data.bests.forEach((what, all) -> all.forEach((id, b) -> put(what, id, b.name, b.value)));
+		saveLobby();
+	}
+
+	private static void clean(Map<String, Map<String, Best>> bests) {
+		bests.values().removeIf(java.util.Objects::isNull);
+		bests.values().forEach(all -> all.values().removeIf(b -> b == null || b.name == null));
+	}
+
+	static boolean low(String what) {
+		return !MORE.contains(what);
 	}
 
 	/** Counts a round. Says what was a first or a best, such as "Your first win here!", or null. */
@@ -69,29 +86,47 @@ class Records {
 		return null;
 	}
 
-	/** Remembers it when they never did better. @param low whether less is better, like a time. Says whether it was their best */
-	boolean best(String what, String id, String name, int value, boolean low) {
-		Map<String, Best> all = data.bests.computeIfAbsent(what, w -> new LinkedHashMap<>());
+	private boolean put(String what, String id, String name, int value) {
+		Map<String, Best> all = lobby.bests.computeIfAbsent(what, w -> new LinkedHashMap<>());
 		Best best = all.get(id);
-		if (best != null && (low ? best.value <= value : best.value >= value)) return false;
+		if (best != null && (low(what) ? best.value <= value : best.value >= value)) return false;
 		best = new Best();
 		best.name = name;
 		best.value = value;
 		all.put(id, best);
-		save();
 		return true;
+	}
+
+	/** Remembers it when they never did better. Says whether it was their best. */
+	boolean best(String what, String id, String name, int value) {
+		if (!put(what, id, name, value)) return false;
+		saveLobby();
+		if (told != null) told.accept(what, id);
+		return true;
+	}
+
+	/** Who wants to know about every new best: what it's in, and whose it is. */
+	BiConsumer<String, String> told;
+
+	/** All of them, by what they're in and then by player. */
+	Map<String, Map<String, Best>> bests() {
+		return lobby.bests;
+	}
+
+	private void saveLobby() {
+		Vault.keep(lobbyFile, lobby);
 	}
 
 	/** What someone did best at this, or -1. */
 	int best(String what, String id) {
-		Best best = data.bests.getOrDefault(what, Map.of()).get(id);
+		Best best = lobby.bests.getOrDefault(what, Map.of()).get(id);
 		return best == null ? -1 : best.value;
 	}
 
-	/** The best at this in this world. */
-	List<Best> top(String what, boolean low, int most) {
+	/** The best at this on this computer. */
+	List<Best> top(String what, int most) {
 		Comparator<Best> order = Comparator.comparingInt(b -> b.value);
-		return data.bests.getOrDefault(what, Map.of()).values().stream().sorted(low ? order : order.reversed()).limit(most).toList();
+		return lobby.bests.getOrDefault(what, Map.of()).values().stream().sorted(low(what) ? order : order.reversed()).limit(most).toList();
 	}
 
 	/** Everyone there is, for counting them into the lifetime stats. */
@@ -119,12 +154,6 @@ class Records {
 	}
 
 	void save() {
-		try {
-			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-			Files.writeString(temp, Settings.GSON.toJson(data));
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, data);
 	}
 }

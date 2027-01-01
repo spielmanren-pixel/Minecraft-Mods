@@ -13,7 +13,7 @@ final class BarView {
 	record Bar(Object id, Component text, String side, float full, int color, boolean hurry) {
 	}
 
-	static final float HIGH = 23;
+	static final float HIGH = 18;
 
 	private static final class One {
 		Bar bar;
@@ -84,7 +84,7 @@ final class BarView {
 		return wideAt;
 	}
 
-	/** Where the widest one ends, and the last one, so something beside them can keep out of their way. */
+	/** Where the widest one ends, and the last one, so something beside them can keep out of their way. In real dots. */
 	float right, bottom;
 
 	void forget() {
@@ -94,7 +94,7 @@ final class BarView {
 
 	void draw(GuiGraphicsExtractor g, float screenWide, float screenHigh) {
 		Taste taste = Taste.get();
-		float y = taste.barX < 0 ? 7 : (screenHigh - HIGH) * taste.barY, before = Draw.alpha;
+		float y = taste.barX < 0 ? 4 : (screenHigh - HIGH) * taste.barY, before = Draw.alpha;
 		wideAt = 0;
 		right = bottom = 0;
 		List<Object> over = new ArrayList<>();
@@ -107,19 +107,19 @@ final class BarView {
 			}
 			boolean side = one.sideWide > 0;
 			// Only as wide as in steps, so a word that changes doesn't make it tremble.
-			float needs = one.wordsWide + (side ? one.sideWide + 19 : 0) + 26;
-			float w = one.wide.to(Math.clamp((float) Math.ceil(needs / 6) * 6, 132, Math.max(132, screenWide * 0.6f))), x = (screenWide - w) * (taste.barX < 0 ? 0.5f : taste.barX), at = one.y.to(y) - (1 - Motion.out(here)) * (HIGH + 10);
+			float needs = one.wordsWide + (side ? one.sideWide + 17 : 0) + 20;
+			float w = one.wide.to(Math.clamp((float) Math.ceil(needs / 6) * 6, 108, Math.max(108, screenWide * 0.6f))), x = (screenWide - w) * (taste.barX < 0 ? 0.5f : taste.barX), at = one.y.to(y) - (1 - Motion.out(here)) * (HIGH + 10);
 			Draw.alpha = before * here;
-			Overlay.glass(g, x, at, w, HIGH, 9);
+			Overlay.glass(g, x, at, w, HIGH, 7);
 			int tone = tone(one);
-			float middle = at + 9.5f, room = w - 26 - (side ? one.sideWide + 19 : 0);
+			float middle = at + 7.5f, room = w - 20 - (side ? one.sideWide + 17 : 0);
 			if (side) {
-				words(g, one, x + 13, middle, room, false);
-				float right = x + w - 13 - one.sideWide, pulse = one.bar.hurry ? Motion.wave(1) : 0;
-				Draw.rect(g, right - 9.5f, middle - 4, 1 / (float) Type.scale, 8, 0x50FFFFFF);
+				words(g, one, x + 10, middle, room, false);
+				float right = x + w - 10 - one.sideWide, pulse = one.bar.hurry ? Motion.wave(1) : 0;
+				Draw.rect(g, right - 8.5f, middle - 4, 1 / (float) Type.scale, 8, 0x50FFFFFF);
 				Type.STRONG.clock(g, one.bar.side, right, middle + Type.STRONG.caps() / 2, one.bar.hurry ? Look.mix(Look.BAD, 0xFFFFFFFF, pulse * 0.55f) : 0xFFE2E4E6);
 			} else words(g, one, x + w / 2, middle, room, true);
-			float lx = x + 12, lw = w - 24, ly = at + HIGH - 5.5f, full = Math.clamp(one.full.to(one.bar.full), 0, 1);
+			float lx = x + 9, lw = w - 18, ly = at + HIGH - 4.5f, full = Math.clamp(one.full.to(one.bar.full), 0, 1);
 			Draw.round(g, lx, ly, lw, 2, 1, 0x38FFFFFF);
 			if (full * lw > 1) Draw.round(g, lx, ly, Math.max(2, full * lw), 2, 1, tone);
 			if (!one.gone) {
@@ -129,9 +129,9 @@ final class BarView {
 					topAt = at * Type.scale;
 					wideAt = w * Type.scale;
 				}
-				y += HIGH + 5;
-				right = Math.max(right, x + w);
-				bottom = y;
+				y += HIGH + 4;
+				right = Math.max(right, (x + w) * Type.scale);
+				bottom = y * Type.scale;
 			}
 		}
 		over.forEach(all::remove);

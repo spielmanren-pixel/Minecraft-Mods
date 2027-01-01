@@ -64,6 +64,7 @@ public class Matchpoint implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Net.StatsMessage.TYPE, Net.StatsMessage.CODEC, Net.MAX_BYTES);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Net.RecapMessage.TYPE, Net.RecapMessage.CODEC, Net.MAX_BYTES);
 		PayloadTypeRegistry.clientboundPlay().register(Net.ReplayMessage.TYPE, Net.ReplayMessage.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(Net.FlightMessage.TYPE, Net.FlightMessage.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(Net.Action.TYPE, (message, context) -> {
 			if (game != null) Guard.run("the panel asked for " + message.action(), () -> game.onAction(context.player(), message.action(), message.data()));
 		});

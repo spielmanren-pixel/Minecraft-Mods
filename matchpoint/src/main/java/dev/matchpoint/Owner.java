@@ -2,8 +2,6 @@ package dev.matchpoint;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -111,8 +109,7 @@ class Owner {
 	void load(Path file) {
 		this.file = file;
 		try {
-			if (!Files.exists(file)) return;
-			Saved saved = Settings.GSON.fromJson(Files.readString(file), Saved.class);
+			Saved saved = Vault.read(file, Saved.class);
 			if (saved == null) return;
 			if (saved.owner != null) ownerId = UUID.fromString(saved.owner);
 			ownerName = saved.name == null ? "" : saved.name;
@@ -121,7 +118,7 @@ class Owner {
 				if (names != null) names.stream().map(Limit::named).filter(l -> l != null).forEach(set::add);
 				if (!set.isEmpty()) limits.put(UUID.fromString(id), set);
 			});
-		} catch (IOException | JsonParseException | IllegalArgumentException e) {
+		} catch (IllegalArgumentException e) {
 			Matchpoint.LOGGER.warn("Could not read {}", file, e);
 		}
 	}
@@ -134,11 +131,7 @@ class Owner {
 		limits.forEach((id, set) -> {
 			if (!set.isEmpty()) saved.limits.put(id.toString(), set.stream().map(Limit::name).toList());
 		});
-		try {
-			Files.writeString(file, Settings.GSON.toJson(saved));
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, saved);
 	}
 
 	/** Only one person is the owner, also when others have the mod or are operators. */
