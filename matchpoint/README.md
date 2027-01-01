@@ -7,7 +7,7 @@ Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecra
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 6.2.3](#new-in-623)
+- [New in 6.2.4](#new-in-624)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,7 +27,11 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 6.2.3
+## New in 6.2.4
+
+- **A new Haunted Manor**, built from a plan: one dark house with two floors, an attic and a cellar, doors on all four sides, and a tunnel into it from every crypt
+
+### New in 6.2.3
 
 - **A new Castle Siege**, built from a plan: a castle with a walk on its walls, and a camp around it. Get in through a gate, over a broken wall, up a siege tower or up a ladder
 

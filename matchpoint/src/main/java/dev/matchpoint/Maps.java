@@ -14,6 +14,8 @@ final class Maps {
 			case "TOWN" -> TownMap.starts(radius, players);
 			case "VOLCANO" -> VolcanoMap.starts(radius, players);
 			case "CASTLE" -> CastleMap.starts(radius, players);
+			case "HAUNTED_MANOR" -> ManorMap.starts(radius, players);
+			case "SKY_ISLANDS" -> SkyMap.starts(radius, players);
 			default -> null;
 		};
 	}

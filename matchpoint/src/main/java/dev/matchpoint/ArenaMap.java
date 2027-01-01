@@ -4,7 +4,7 @@ package dev.matchpoint;
 public enum ArenaMap implements Settings.Named {
 	MY_WORLD("My world", "Right where you're standing.", 0),
 	COLOSSEUM("Colosseum", "An obelisk, four arches and full stands.", 0.65),
-	SKY_ISLANDS("Sky Islands", "A temple and a mill on islands in the sky.", 0.8),
+	SKY_ISLANDS("Sky Islands", "Houses in the sky, and bridges to the middle.", 0.8),
 	JUNGLE("Jungle", "A temple with a face, a river and treetops.", 0.7),
 	CANYON("Canyon", "A deep canyon with a town in its walls.", 0.75),
 	TOWN("Town", "A clock tower and houses joined by bridges.", 0.75),
@@ -12,7 +12,7 @@ public enum ArenaMap implements Settings.Named {
 	CASTLE("Castle Siege", "Climb the walls, or hold them.", 0.82),
 	ROOFTOPS("Rooftops", "City roofs, trampolines and big gaps.", 0.75),
 	GIANTS_ROOM("Giant's Room", "You're tiny. Climb the toys and the bed.", 0.75),
-	HAUNTED_MANOR("Haunted Manor", "An old white house and a graveyard.", 0.8),
+	HAUNTED_MANOR("Haunted Manor", "One dark house, and a tunnel from every crypt.", 0.8),
 	VOTE("Players vote", "Everyone votes on a few maps.", 0),
 	RANDOM("Random map", "A new one every round.", 0),
 	/** One that somebody built. Which one is in the settings. */
