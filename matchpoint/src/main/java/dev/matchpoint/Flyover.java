@@ -208,10 +208,9 @@ public final class Flyover {
 
 	/** Whether everyone's game has the map and drew it. @param arrived whether every game has the parts of the world around its player */
 	boolean ready(boolean arrived) {
-		if (!arrived || views.isEmpty()) {
-			if (!arrived) drawn.clear();
-			return false;
-		}
+		if (!arrived) drawn.clear();
+		// Nobody may be there to look, and then the round still has to begin.
+		if (!arrived || views.isEmpty()) return arrived && age >= MOST;
 		// Without the mod nobody tells, so there it's simply a little longer.
 		return age >= MOST || age >= LEAST && views.values().stream().allMatch(v -> v.own ? drawn.contains(v.player.getUUID()) : age > BLIND);
 	}

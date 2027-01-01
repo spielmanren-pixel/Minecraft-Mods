@@ -156,6 +156,8 @@ final class Pockets {
 		for (int[] side : Site.SIDES) if (with == null && s.solid(x + side[0], y, z + side[1])) with = s.get(x + side[0], y, z + side[1]);
 		if (with == null && s.solid(x, y - 1, z)) with = s.get(x, y - 1, z);
 		for (int[] side : Site.SIDES) if (with == null && s.get(x + side[0], y, z + side[1]) != null && s.get(x + side[0], y, z + side[1]).contains("leaves")) with = s.get(x + side[0], y, z + side[1]);
+		for (int down = 2; with == null && down < 12; down++) with = s.get(x, y - down, z);
+		if (with != null && (with.equals("sand") || with.equals("red_sand"))) with += "stone";
 		if (with == null || with.contains("sand") && !with.contains("stone") || with.contains("gravel") || with.contains("powder")) with = "stone";
 		s.set(x, y, z, with);
 		full[at(x, z, h / 2 * 2)] = full[at(x, z, h / 2 * 2 + 1)] = true;

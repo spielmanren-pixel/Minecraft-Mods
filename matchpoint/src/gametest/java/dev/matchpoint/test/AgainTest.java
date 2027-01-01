@@ -79,7 +79,11 @@ public class AgainTest implements FabricClientGameTest {
 	}
 
 	private static void plays(TestServerContext server, String what) {
-		until(server, s -> Matchpoint.game().phase() == Phase.FIGHT, 1200);
+		try {
+			until(server, s -> Matchpoint.game().phase() == Phase.FIGHT, 1200);
+		} catch (AssertionError e) {
+			throw new AssertionError(what + " doesn't start anything: " + server.computeOnServer(s -> Peek.earlyState()), e);
+		}
 		check(true, what + " starts the game once more");
 	}
 
@@ -97,6 +101,7 @@ public class AgainTest implements FabricClientGameTest {
 		}
 		waitFor(server, Phase.ENDED, 200);
 		context.waitFor(c -> c.gui.screen() != null && c.gui.screen().getClass().getSimpleName().equals("SummaryScreen"), 2400);
-		context.waitTicks(20);
+		// It doesn't listen to clicks in the first moment, and that goes by a real clock. Ticks can be a lot faster here.
+		for (long since = System.nanoTime(); System.nanoTime() - since < 1_500_000_000L; ) context.waitTicks(5);
 	}
 }
