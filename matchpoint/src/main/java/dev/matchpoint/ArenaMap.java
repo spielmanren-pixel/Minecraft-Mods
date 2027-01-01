@@ -9,7 +9,7 @@ public enum ArenaMap implements Settings.Named {
 	CANYON("Canyon", "A deep canyon with a town in its walls.", 0.75),
 	TOWN("Town", "A clock tower and houses joined by bridges.", 0.75),
 	VOLCANO("Volcano Island", "Lava splits the island. Go over or through.", 0.8),
-	CASTLE("Castle Siege", "A white castle. Everyone starts outside.", 0.82),
+	CASTLE("Castle Siege", "Climb the walls, or hold them.", 0.82),
 	ROOFTOPS("Rooftops", "City roofs, trampolines and big gaps.", 0.75),
 	GIANTS_ROOM("Giant's Room", "You're tiny. Climb the toys and the bed.", 0.75),
 	HAUNTED_MANOR("Haunted Manor", "An old white house and a graveyard.", 0.8),

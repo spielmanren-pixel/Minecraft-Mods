@@ -13,6 +13,7 @@ final class Maps {
 			case "CANYON" -> CanyonMap.starts(radius, players);
 			case "TOWN" -> TownMap.starts(radius, players);
 			case "VOLCANO" -> VolcanoMap.starts(radius, players);
+			case "CASTLE" -> CastleMap.starts(radius, players);
 			default -> null;
 		};
 	}
