@@ -133,6 +133,7 @@ public final class Probe {
 	}
 
 	private static void tick(Minecraft mc) {
+		Sends.tick();
 		if (mc.level == null || mc.player == null) return;
 		Glitches.tick(mc);
 		if (mc.gui.screen() != null && at <= 0 && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen)) mc.gui.setScreen(null);
