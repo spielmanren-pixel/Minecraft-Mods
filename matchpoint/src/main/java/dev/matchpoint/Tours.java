@@ -1,8 +1,5 @@
 package dev.matchpoint;
 
-import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,13 +30,8 @@ public final class Tours {
 	Tours(Game game, Path folder) {
 		this.game = game;
 		file = folder.resolve("matchpoint").resolve("shown-around.json");
-		try {
-			if (!Files.exists(file)) return;
-			String[] ids = Settings.GSON.fromJson(Files.readString(file), String[].class);
-			if (ids != null) seen.addAll(List.of(ids));
-		} catch (IOException | JsonParseException | NullPointerException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", file, e);
-		}
+		String[] ids = Vault.read(file, String[].class);
+		if (ids != null) for (String id : ids) if (id != null) seen.add(id);
 	}
 
 	boolean needs(ServerPlayer p) {
@@ -58,12 +50,7 @@ public final class Tours {
 	}
 
 	private void save() {
-		try {
-			Files.createDirectories(file.getParent());
-			Files.writeString(file, Settings.GSON.toJson(new ArrayList<>(seen)));
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, new ArrayList<>(seen));
 	}
 
 	void onJoin(ServerPlayer p) {

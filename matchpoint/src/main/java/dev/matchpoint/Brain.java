@@ -43,19 +43,19 @@ import net.minecraft.world.phys.Vec3;
  */
 final class Brain {
 	/** Degrees it turns in a tick, how far off it aims, how long it takes to swing again, and more, from very easy to ultra. */
-	private static final float[] TURN = {9, 12, 19, 30, 50}, WOBBLE = {13, 10, 5.5f, 2.4f, 0.8f}, LEAD = {0.1f, 0.35f, 0.7f, 0.95f, 1}, SCATTER = {25, 18, 9, 4, 1.5f};
-	private static final int[] REACT = {12, 9, 5, 2, 0}, CLICK = {9, 7, 4, 2, 1};
+	private static final float[] TURN = {9, 12, 19, 38, 75}, WOBBLE = {13, 10, 5.5f, 1.5f, 0.2f}, LEAD = {0.1f, 0.35f, 0.7f, 1, 1}, SCATTER = {25, 18, 9, 2.6f, 0.6f};
+	private static final int[] REACT = {12, 9, 5, 1, 0}, CLICK = {9, 7, 4, 1, 1};
 	/** How far it lets its arm come back before the next hit, and how well it keeps to that. */
-	private static final float[] WAITS = {0.5f, 0.7f, 0.85f, 0.92f, 0.95f}, SLIPS = {0.22f, 0.12f, 0.06f, 0.03f, 0.01f};
+	private static final float[] WAITS = {0.5f, 0.7f, 0.85f, 0.95f, 0.97f}, SLIPS = {0.22f, 0.12f, 0.06f, 0.02f, 0};
 	/** How much of the way to a spot its hand makes up for in a tick, and how much it keeps going when it's nearly there. */
-	private static final float[] PULL = {0.25f, 0.3f, 0.38f, 0.5f, 0.68f}, GLIDE = {0.5f, 0.45f, 0.38f, 0.28f, 0.16f};
+	private static final float[] PULL = {0.25f, 0.3f, 0.38f, 0.6f, 0.86f}, GLIDE = {0.5f, 0.45f, 0.38f, 0.22f, 0.06f};
 	/** How many ticks late it sees what someone does, like everybody's eyes, and how well it guesses where they are by now. */
-	private static final int[] LATE = {8, 6, 4, 3, 2};
-	private static final float[] GUESS = {0.3f, 0.5f, 0.75f, 0.9f, 1};
+	private static final int[] LATE = {8, 6, 4, 2, 1};
+	private static final float[] GUESS = {0.3f, 0.5f, 0.75f, 1, 1};
 	/** How often it steps out of reach while its arm rests, and how often it jumps for a harder hit. */
-	private static final float[] STEPS = {0, 0, 0.3f, 0.6f, 0.8f}, LEAPS = {0, 0.05f, 0.2f, 0.4f, 0.55f};
+	private static final float[] STEPS = {0, 0, 0.3f, 0.8f, 1}, LEAPS = {0, 0.05f, 0.2f, 0.5f, 0.6f};
 	/** For how long someone has to hide behind a shield before it thinks of its axe. */
-	private static final int[] AXE = {1000, 70, 28, 10, 5};
+	private static final int[] AXE = {1000, 70, 28, 6, 1};
 
 	final Game game;
 	final Bots bots;
@@ -119,7 +119,7 @@ final class Brain {
 	private final Vec3[] seen = new Vec3[12];
 	private UUID seenOf;
 	private int seenAt;
-	private int moodAt, rushUntil, guardAt, backUntil, biteAt;
+	private int moodAt, rushUntil, guardAt, backUntil, biteAt, reelAt, reelUntil;
 	private UUID sized;
 	/** Until when it leaves someone alone that it only just saw. */
 	private final Map<UUID, Integer> leaves = new HashMap<>();
@@ -217,7 +217,7 @@ final class Brain {
 		mark = null;
 		until = step = stuck = tries = actAt = 0;
 		dodgeUntil = runUntil = blockUntil = foeAt = strikeAt = bows = awayAt = 0;
-		moodAt = rushUntil = guardAt = backUntil = biteAt = 0;
+		moodAt = rushUntil = guardAt = backUntil = biteAt = reelAt = reelUntil = 0;
 		holds = false;
 		sized = null;
 		leaves.clear();
@@ -425,7 +425,7 @@ final class Brain {
 		}
 		if (bites(who, far)) return;
 		if (powers(who, far, sees)) return;
-		if (!guarding() && shoots(who, far, sees)) return;
+		if (!guarding() && (reels(who, far, sees) || shoots(who, far, sees))) return;
 		if (me.isUsingItem() && me.getUsedItemHand() == InteractionHand.MAIN_HAND && !eating() && !guarding()) me.stopUsingItem();
 		// Nothing gets through a shield, except an axe.
 		hides = who.isBlocking() && far < 5 ? hides + 1 : Math.max(0, hides - 3);
@@ -459,12 +459,12 @@ final class Brain {
 		if (now < rushUntil || !(who instanceof ServerPlayer) || game.play instanceof Shoves) return false;
 		if (!who.getUUID().equals(sized)) {
 			sized = who.getUUID();
-			holds = me.hurtTime == 0 && random.nextFloat() < (grade == 0 ? 0.3f : 0.85f) - brave * 0.35f;
+			holds = me.hurtTime == 0 && random.nextFloat() < new float[] {0.3f, 0.85f, 0.85f, 0.5f, 0.2f}[grade] - brave * 0.35f;
 			moodAt = now + 16 + random.nextInt(level(50, 42, 32, 22));
 		}
 		boolean open = opening(who, far);
 		if (now >= moodAt) {
-			holds = !holds && !open && random.nextFloat() < (grade == 0 ? 0.3f : level(0.75f, 0.65f, 0.5f, 0.4f)) - brave * 0.25f;
+			holds = !holds && !open && random.nextFloat() < (grade == 0 ? 0.3f : level(0.75f, 0.65f, 0.35f, 0.15f)) - brave * 0.25f;
 			moodAt = now + (holds ? 18 + random.nextInt(level(48, 38, 28, 20)) : 44 + random.nextInt(70));
 		} else if (holds && (me.hurtTime > 0 || open && level > 0)) {
 			// Whoever hits it, or can't hit back right now, has it coming.
@@ -498,18 +498,18 @@ final class Brain {
 			move(away(who.position()), false);
 			return true;
 		}
-		if (far > 12 || now < biteAt || health() > 0.5f - brave * 0.15f || cure() < 0) {
+		if (far > 12 || now < biteAt || health() > (level > 2 ? 0.6f : 0.5f) - brave * 0.15f || cure() < 0) {
 			backUntil = 0;
 			return false;
 		}
-		if (backUntil == 0) backUntil = now + 16 + random.nextInt(level(34, 28, 22, 18));
+		if (backUntil == 0) backUntil = now + level(16, 16, 11, 6) + random.nextInt(level(34, 28, 14, 7));
 		if (now < backUntil && far < 6) {
 			run(who.position());
 			return true;
 		}
 		backUntil = 0;
 		// Not every time, or nobody would ever get it.
-		biteAt = now + level(220, 160, 110, 80) + random.nextInt(80);
+		biteAt = now + level(220, 160, 70, 25) + random.nextInt(level(80, 80, 50, 15));
 		if (guarding()) lower();
 		if (!mend()) return false;
 		looks = middle(who);
@@ -581,14 +581,20 @@ final class Brain {
 		float rested = old ? 1 : me.getAttackStrengthScale(0);
 		Vec3 to = flat(who.position().subtract(me.position()));
 		if (now >= turnAt || stung && random.nextInt(level(5, 3, 2, 2)) == 0) {
-			circles = random.nextInt(5) == 0 ? 0 : circles != 0 && random.nextInt(3) > 0 ? -circles : random.nextBoolean() ? 1 : -1;
+			circles = level < 3 && random.nextInt(5) == 0 ? 0 : circles != 0 && random.nextInt(3) > 0 ? -circles : random.nextBoolean() ? 1 : -1;
 			// Good ones never keep going the same way for long, and never for equally long.
 			turnAt = now + (grade > 2 ? 5 : 7) + random.nextInt(grade > 2 ? 17 : 24);
 		}
 		// Out of their reach while its arm rests, and back in for the next hit.
 		boolean out = steps && !old && rested < 0.45f && !who.isUsingItem() && faced(who);
-		double wants = reach() - (level > 1 ? 0.35 : 0.8), in = out ? -0.9 : far > wants ? 1 : far < 1.3 ? level > 0 ? -0.6 : 0 : far < wants - 0.7 && level > 1 ? -0.25 : 0.35;
-		Vec3 side = new Vec3(-to.z, 0, to.x).scale(circles * (grade == 0 ? 0.08 : level == 0 ? 0.3 : 0.85));
+		double wants = reach() - (level > 1 ? 0.35 : 0.8);
+		// The best know how long their arm still needs, and are only as close as they have to be when it's ready.
+		double away = level < 2 || old || leaps ? 0 : Math.min(level > 2 ? 1 : 0.6, (1 - rested) * (level > 2 ? 2.4 : 1.4));
+		if (away > 0 && !who.isUsingItem() && faced(who)) wants += away;
+		double in = out ? -0.9 : far > wants ? 1 : far < 1.3 ? level > 0 ? level > 1 ? -1 : -0.6 : 0 : far < wants - 0.5 && level > 1 ? level > 2 ? -0.8 : -0.5 : 0.35;
+		// Nobody good stays where someone's sword already points.
+		if (level > 1 && now > turnAt - 12 && aimedAt(who) && random.nextInt(level > 2 ? 3 : 7) == 0) turnAt = now;
+		Vec3 side = new Vec3(-to.z, 0, to.x).scale(circles * (grade == 0 ? 0.08 : level == 0 ? 0.3 : level > 1 ? 1 : 0.85));
 		// Letting go of the run for a moment makes the next hit push them away again, and nobody who runs hits harder in the air.
 		move(to.scale(in).add(side), in > 0.9 && now >= runUntil && (!leaps || me.onGround()));
 		if (me.onGround() && headroom()) {
@@ -603,6 +609,11 @@ final class Brain {
 		guard(who, far);
 	}
 
+	/** Their eyes are right on it. */
+	private boolean aimedAt(LivingEntity who) {
+		return middle(me).subtract(who.getEyePosition()).normalize().dot(who.getLookAngle()) > 0.985;
+	}
+
 	private boolean headroom() {
 		return me.level().getBlockState(BlockPos.containing(me.getX(), me.getY() + me.getBbHeight() + 0.6, me.getZ())).getCollisionShape(me.level(), me.blockPosition()).isEmpty();
 	}
@@ -614,7 +625,7 @@ final class Brain {
 
 	private void lower() {
 		me.releaseUsingItem();
-		guardAt = now + level(34, 20, 12, 7) + random.nextInt(level(50, 34, 22, 14));
+		guardAt = now + level(34, 20, 7, 2) + random.nextInt(level(50, 34, 12, 4));
 	}
 
 	/** What it can hold up against a hit, or null. */
@@ -631,13 +642,15 @@ final class Brain {
 		boolean aimed = who.isUsingItem() && (who.getUseItem().is(Items.BOW) || who.getUseItem().is(Items.CROSSBOW) || who.getUseItem().is(Items.TRIDENT)) && who.getTicksUsingItem() > 4;
 		boolean rests = !game.combat.on() && me.getAttackStrengthScale(0) < 0.7f && far < 4.5;
 		boolean wants = aimed || rests || far > reach() && far < 7 && (holds || game.combat.on() && who instanceof ServerPlayer p && p.getAttackStrengthScale(0) < 1 && far < 4.2);
+		// The next hit is on its way.
+		if (level > 1 && !game.combat.on() && far < 4.2 && who instanceof ServerPlayer p && p.getAttackStrengthScale(0) > 0.85f && faced(who) && me.getAttackStrengthScale(0) < (level > 2 ? 0.92f : 0.8f)) wants = true;
 		// No reason to hide from someone whose own arm rests.
 		if (level > 1 && !aimed && !holds && who instanceof ServerPlayer p && p.getAttackStrengthScale(0) < 0.3f) wants = false;
 		if (guarding()) {
 			if (now > blockUntil || !wants) lower();
 			return;
 		}
-		if (!wants || now < guardAt || me.isUsingItem() || random.nextInt(grade == 0 ? 30 : level(10, 6, 3, 2)) > 0) return;
+		if (!wants || now < guardAt || me.isUsingItem() || random.nextInt(grade == 0 ? 30 : level(10, 6, 2, 1)) > 0) return;
 		InteractionHand hand = cover();
 		if (hand == null) return;
 		blockUntil = now + 14 + random.nextInt(level(12, 18, 24, 28));
@@ -670,7 +683,7 @@ final class Brain {
 			if ((level > 1 || leaps) && !me.onGround() && me.getDeltaMovement().y > 0 && !me.isInWater()) return false;
 		}
 		if (now < strikeAt) return false;
-		strikeAt = now + (clicks ? CLICK[grade] + random.nextInt(grade == 0 ? 6 : 3) : 1);
+		strikeAt = now + (clicks ? CLICK[grade] + random.nextInt(grade == 0 ? 6 : level > 2 ? 1 : 3) : 1);
 		ready = false;
 		patience = (float) Math.clamp(WAITS[grade] + random.nextGaussian() * SLIPS[grade], 0.25, 0.98);
 		steps = random.nextFloat() < STEPS[grade];
@@ -809,6 +822,29 @@ final class Brain {
 			return false;
 		}
 		if (sees && aims(5) || me.getTicksUsingItem() > full + 25) me.releaseUsingItem();
+		return true;
+	}
+
+	/** A fishing rod before the sword, the way people who are good at the old fighting open a combo. */
+	private boolean reels(LivingEntity who, double far, boolean sees) {
+		if (level < 2 || !game.combat.on() || !(who instanceof ServerPlayer)) return false;
+		if (now < reelUntil) {
+			looks = eyes(who);
+			go(who.position(), 1.2);
+			looks = eyes(who);
+			return true;
+		}
+		if (now < reelAt || !sees || far < 3.4 || far > 8 || me.isUsingItem()) return false;
+		int slot = find(s -> s.is(Items.FISHING_ROD));
+		if (slot < 0) return false;
+		hold(slot);
+		looks = lead(who, 1.5, 0.03);
+		go(who.position(), 1.2);
+		looks = lead(who, 1.5, 0.03);
+		if (!aims(6)) return true;
+		me.gameMode.useItem(me, me.level(), me.getMainHandItem(), InteractionHand.MAIN_HAND);
+		reelUntil = now + 5;
+		reelAt = now + level(0, 0, 60, 22) + random.nextInt(level(1, 1, 60, 16));
 		return true;
 	}
 
@@ -1358,7 +1394,7 @@ final class Brain {
 
 	Walk walk() {
 		boolean builds = builds();
-		return new Walk(me.level()).lays(builds ? Math.min(blocks(), 64) : 0).digs(builds && !strolls && (stuck > 1 || eager && stuck > 0) ? this::work : null).tall(me.getBbHeight()).eager(eager && builds && blocks() > 0).keeps(at -> game.play != null && game.play.firm(at))
+		return new Walk(me.level()).lays(builds ? Math.min(blocks(), 100) : 0).digs(builds && !strolls && (stuck > 1 || eager && stuck > 0) ? this::work : null).tall(me.getBbHeight()).eager(eager && builds && blocks() > 0).keeps(at -> game.play != null && game.play.firm(at))
 			.drops((int) me.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) + (health() > 0.7f && stuck > 0 ? 3 : 0)).avoids(this::shuns);
 	}
 

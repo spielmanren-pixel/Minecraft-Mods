@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where everything is in a game of Bed Wars: one island for every team, small ones with diamonds between them and a
- * big one with emeralds in the middle. Worked out before anything is drawn, so the drawing and the rules agree.
+ * Where everything is in a game of Bed Wars: one island for every team, small ones with diamonds between them, others
+ * with emeralds further in, and something big to look at in the middle. None of them touch. Worked out before anything
+ * is drawn, so the drawing and the rules agree.
  *
  * <p>Like a map, 0, 0, 0 is the first open air in the middle.
  */
@@ -157,34 +158,35 @@ public final class BedPlan {
 		return own == null ? 0 : Math.min(0, own.teams.stream().mapToInt(t -> t.home()[1]).min().orElse(0));
 	}
 
-	BedPlan(int teams, Theme theme, double size, boolean bridges) {
+	/**
+	 * From the middle of the map to the middle of an island. The same for any number of teams: with eight of them it's 37
+	 * blocks to the one next to you, and with four you build about as far to the diamonds as to the emeralds.
+	 */
+	static final double RING = 76;
+	/** From the middle to the islands with the emeralds, and how big those and the ones with the diamonds are. */
+	static final double GEMS = 34, GEM = 6.6, DIAMOND = 6;
+
+	BedPlan(int teams, Theme theme, boolean bridges) {
 		own = null;
 		this.teams = Math.clamp(teams, 2, 10);
 		this.theme = theme;
 		this.bridges = bridges;
-		middle = this.teams <= 3 ? 12 : this.teams <= 5 ? 14 : 16;
-		double wide = switch (this.teams) {
-			case 2, 3 -> 37;
-			case 4 -> 40;
-			case 5 -> 42;
-			case 6 -> 45;
-			case 7 -> 48;
-			case 8 -> 53;
-			case 9 -> 56;
-			default -> 60;
-		};
-		ring = Math.max(wide * size, this.teams <= 3 ? 32 : wide * 0.91);
+		middle = 15;
+		ring = RING;
 		for (int i = 0; i < this.teams; i++) {
 			double angle = Math.TAU * i / this.teams;
 			int x = (int) Math.round(Math.cos(angle) * ring), z = (int) Math.round(Math.sin(angle) * ring);
 			bases.add(new Base(x, z, Sketch.lookIn(x, z)));
 		}
-		// As many as there are gaps, or one for every two teams once there are a lot of them.
-		int stops = this.teams >= 6 && this.teams % 2 == 0 ? this.teams / 2 : this.teams;
-		double first = Math.PI / this.teams;
-		for (int i = 0; i < stops; i++) diamonds.add(spot(first + Math.TAU * i / stops, ring * (this.teams <= 3 ? 0.72 : this.teams <= 5 ? 0.76 : 0.71)));
-		int gems = Math.min(4, this.teams);
-		for (int i = 0; i < gems; i++) emeralds.add(spot(first + Math.TAU * i / gems, middle - 4.5));
+		// Everyone has as far to go. Two teams share the diamonds between them once there are a lot of teams.
+		double between = Math.PI / this.teams;
+		boolean pairs = this.teams >= 6 && this.teams % 2 == 0;
+		if (this.teams == 2) for (int i = 0; i < 4; i++) diamonds.add(spot(Math.PI / 4 + Math.PI / 2 * i, 56));
+		else if (this.teams == 3) for (int i = 0; i < 3; i++) diamonds.add(spot(Math.toRadians(42) + Math.TAU * i / 3, 58));
+		else for (int i = 0; i < this.teams; i += pairs ? 2 : 1) diamonds.add(spot(between + Math.TAU * i / this.teams, this.teams == 4 ? 64 : this.teams == 5 ? 62 : this.teams < 8 ? 58 : 54));
+		// The emeralds are where no diamonds are.
+		if (this.teams == 2) for (int i = 0; i < 2; i++) emeralds.add(spot(Math.PI / 2 + Math.PI * i, GEMS));
+		else for (int i = pairs ? 1 : 0; i < this.teams; i += this.teams % 2 == 0 ? 2 : 1) emeralds.add(spot(between + Math.TAU * i / this.teams, GEMS));
 	}
 
 	private static int[] spot(double angle, double far) {
@@ -193,7 +195,7 @@ public final class BedPlan {
 
 	/** From the middle to the edge of it all. */
 	int radius() {
-		return own != null ? own.map.size : (int) Math.ceil(ring) + BACK + 5;
+		return own != null ? own.map.size : (int) Math.ceil(ring) + 34;
 	}
 
 	/** Half as wide as the island is, this far from its own middle. Outside of it, less than 0. */

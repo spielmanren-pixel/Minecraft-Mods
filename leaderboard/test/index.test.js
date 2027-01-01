@@ -144,3 +144,48 @@ test('sorts by everything it offers', async () => {
 test('says so when the database is missing', async () => {
 	assert.equal((await worker.fetch(new Request('https://board.example/'), {})).status, 500);
 });
+
+const best = (host, bests) => post('/best', { host: id(host), secret: `${secret}-${host}`, bests });
+const did = (n, name, what, value) => ({ id: id(n), name, what, value });
+
+test('the lobby has the ten best of everyone, the fastest first', async () => {
+	assert.deepEqual((await get('/bests')).body, { bests: {} });
+	assert.equal((await best(1, Array.from({ length: 12 }, (_, i) => did(i + 1, `P${i + 1}`, 'parkour', 500 + i)))).status, 200);
+	await best(2, [did(50, 'Quick', 'parkour', 450), did(50, 'Quick', 'pit', 7), did(1, 'P1', 'pit', 9), did(1, 'P1', 'practice_platforms', 300)]);
+	const { bests } = (await get('/bests')).body;
+	assert.deepEqual(Object.keys(bests).sort(), ['parkour', 'pit', 'practice_platforms']);
+	assert.equal(bests.parkour.length, 10);
+	assert.deepEqual(bests.parkour.slice(0, 2), [{ id: id(50), name: 'Quick', value: 450 }, { id: id(1), name: 'P1', value: 500 }]);
+	assert.deepEqual(bests.pit.map((b) => b.value), [9, 7]);
+});
+
+test('only something better changes a best, and it can be sent twice', async () => {
+	await best(1, [did(1, 'A', 'sky', 900), did(1, 'A', 'dropper', 4)]);
+	await best(1, [did(1, 'A', 'sky', 950), did(1, 'A', 'dropper', 3)]);
+	await best(1, [did(1, 'A', 'sky', 900), did(1, 'A', 'dropper', 4)]);
+	await best(2, [did(1, 'A', 'sky', 800), did(1, 'A', 'dropper', 2)]);
+	const { bests } = (await get('/bests')).body;
+	assert.deepEqual(bests.sky, [{ id: id(1), name: 'A', value: 800 }]);
+	assert.deepEqual(bests.dropper, [{ id: id(1), name: 'A', value: 4 }]);
+});
+
+test('goals from everywhere someone plays count together', async () => {
+	await best(1, [did(1, 'A', 'goals', 3)]);
+	await best(1, [did(1, 'A', 'goals', 5)]);
+	await best(2, [did(1, 'A', 'goals', 2), did(2, 'B', 'goals', 6)]);
+	assert.deepEqual((await get('/bests')).body.bests.goals, [{ id: id(1), name: 'A', value: 7 }, { id: id(2), name: 'B', value: 6 }]);
+});
+
+test('what nobody could have done in the lobby is left out', async () => {
+	await best(1, [did(1, 'A', 'parkour', 3), did(1, 'A', 'parkour', 1.5), did(1, 'A', 'pit', 5000), did(1, 'A', 'constructor', 5), did(1, 'A', "x'; DROP TABLE lobby", 500), { what: 'pit' }, null, did('x', 'A', 'pit', 5)]);
+	assert.deepEqual((await get('/bests')).body, { bests: {} });
+	assert.equal((await post('/best', { host: id(1), secret: 'somebody-else-entirely', bests: [did(1, 'A', 'pit', 5)] })).status, 403);
+	assert.equal((await best(1, 'all of them')).status, 400);
+});
+
+test('whoever is hidden is not in the lobby either, and nobody in it is on the other board without a round', async () => {
+	await best(1, [did(1, 'A', 'pit', 5), did(2, 'B', 'pit', 4)]);
+	await post('/hide', { host: id(1), secret: `${secret}-1`, player: id(1), hidden: true });
+	assert.deepEqual((await get('/bests')).body.bests.pit, [{ id: id(2), name: 'B', value: 4 }]);
+	assert.equal((await get('/')).body.players, 0);
+});

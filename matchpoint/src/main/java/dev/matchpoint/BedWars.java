@@ -205,7 +205,7 @@ final class BedWars extends Play {
 				case IRON -> 48;
 				case GOLD -> 16;
 				case DIAMOND -> perTeam() >= 3 ? 8 : 4;
-				case EMERALD -> team != null ? 2 : perTeam() >= 3 ? 6 : 2;
+				case EMERALD -> perTeam() >= 3 ? 6 : 2;
 			};
 		}
 
@@ -213,10 +213,11 @@ final class BedWars extends Play {
 		double every() {
 			double pace = settings().bedSpeed.factor;
 			if (team == null) return (coin == Coin.DIAMOND ? new double[] {30, 23, 12} : perTeam() >= 3 ? new double[] {55, 40, 27} : new double[] {65, 50, 35})[tier() - 1] / Math.min(pace, 3);
-			double forge = new double[] {1, 1.5, 2, 2, 3}[team.forge], many = perTeam() >= 3 ? 1.6 : 1;
+			double forge = new double[] {1, 1.5, 2, 2, 3}[team.forge];
+			boolean many = perTeam() >= 3;
 			return switch (coin) {
-				case IRON -> 1.25 / (pace * forge * many);
-				case GOLD -> 7.5 / (pace * forge * many);
+				case IRON -> (many ? 0.5 : 2 / 3.0) / (pace * forge);
+				case GOLD -> (many ? 5 : 7.5) / (pace * forge);
 				default -> team.forge < 3 ? Double.MAX_VALUE : (perTeam() >= 3 ? team.forge > 3 ? 27 : 55 : team.forge > 3 ? 35 : 65) / Math.min(pace, 3);
 			};
 		}
@@ -243,7 +244,7 @@ final class BedWars extends Play {
 			if (team == null && game.clock % 20 == 0) label();
 		}
 
-		/** Whoever stands on it gets all of it. At home, everyone of the team who's there gets as much. */
+		/** Whoever stands on it gets all of it. At the forge, every teammate who's there gets as much iron and gold, but only one gets the emeralds. */
 		private void collect() {
 			List<ServerPlayer> near = new ArrayList<>();
 			game.eachFighter((c, p) -> {
@@ -254,7 +255,7 @@ final class BedWars extends Play {
 			ServerPlayer first = near.getFirst();
 			int side = team(first).index, most = 0;
 			for (ServerPlayer p : near) {
-				if (p != first && (team == null || !settings().bedShare || team(p).index != side)) continue;
+				if (p != first && (team == null || coin == Coin.EMERALD || !settings().bedShare || team(p).index != side)) continue;
 				ItemStack stack = new ItemStack(coin.item(), have);
 				p.getInventory().add(stack);
 				int got = have - stack.getCount();
@@ -398,7 +399,7 @@ final class BedWars extends Play {
 			}
 			theme = game.nextIslands;
 		}
-		return new BedPlan(teams, theme, s.bedDistance.factor, s.bedBridges);
+		return new BedPlan(teams, theme, s.bedBridges);
 	}
 
 	@Override

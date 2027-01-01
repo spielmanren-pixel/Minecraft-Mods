@@ -76,7 +76,7 @@ final class FeedView {
 	void draw(GuiGraphicsExtractor g, float wide, float high, float top, float bottom, BarView bars) {
 		float before = Draw.alpha;
 		// In a small window there's no room beside the bar, so they begin under it.
-		for (Kill kill : kills) if (kill.wide > 0 && wide - 7 - kill.wide < bars.right + 5) top = Math.max(top, bars.bottom + 1);
+		for (Kill kill : kills) if (kill.wide > 0 && wide - 7 - kill.wide < bars.right / Type.scale + 5) top = Math.max(top, bars.bottom / Type.scale + 1);
 		double now = Motion.now();
 		// A small cross around the crosshair says it was you.
 		float since = (float) ((now - hit) / 0.45);

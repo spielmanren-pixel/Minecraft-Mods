@@ -5,7 +5,7 @@ public enum ArenaMap implements Settings.Named {
 	MY_WORLD("My world", "Right where you're standing.", 0),
 	COLOSSEUM("Colosseum", "An obelisk, four arches and full stands.", 0.65),
 	SKY_ISLANDS("Sky Islands", "A temple and a mill on islands in the sky.", 0.8),
-	JUNGLE("Jungle", "A temple with a jade face, a river and huts.", 0.7),
+	JUNGLE("Jungle", "A temple with a face, a river and treetops.", 0.7),
 	CANYON("Canyon", "Red cliffs, a stone arch and a river.", 0.75),
 	TOWN("Town", "A square, a church, a canal and old houses.", 0.75),
 	VOLCANO("Volcano Island", "A black mountain, lava and stone faces.", 0.8),
@@ -29,7 +29,9 @@ public enum ArenaMap implements Settings.Named {
 	GLASS_BRIDGE("The glass bridge", "Two panes in every row, between crystals.", 0.9),
 	BRIDGE_ISLES("Two islands", "Two islands under balloons, and a bridge.", 0.6),
 	SKY_RING("Sky wars islands", "Islands around a model of the planets.", 0.7),
-	LOBBY("The lobby", "Where you wait between games.", 0.5);
+	LOBBY("The lobby", "Where you wait between games.", 0.5),
+	/** Only to look at. */
+	DETAILS("Details", "Small things for the other maps.", 0.5);
 
 	/** The maps that get built in the sky. */
 	public static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, SKY_ISLANDS, JUNGLE, CANYON, TOWN, VOLCANO, CASTLE, ROOFTOPS, GIANTS_ROOM, HAUNTED_MANOR);

@@ -56,6 +56,12 @@ public class State {
 
 	/** They're alone in the pit and say how good the bot should be: what they said the last time, or null. */
 	public String pit;
+	/** How far the island and the places for maps are from each other. */
+	public static final int AWAY = Lobby.AWAY;
+	/** How far south of the island's middle its fountain is. */
+	public static final int FOUNTAIN = LobbyMap.SQUARE_Z;
+	/** The place all others are counted from, or null when a game is played in the world itself. See {@link Lobby#AWAY}. */
+	public int[] spots;
 	/** The owner goes through everything there is, and that's where they are. */
 	public String walk;
 
@@ -90,6 +96,8 @@ public class State {
 	public List<String> events = new ArrayList<>();
 	/** Only for the owner: up to three recent powers, newest first. */
 	public List<String> recent = new ArrayList<>();
+	/** Only for the owner: the recordings that the game has already. */
+	public List<String> clips = List.of();
 
 	/** Where the worldwide leaderboard is, so the rounds friends host themselves count on it too. */
 	public String leaderboard = "";
@@ -142,6 +150,10 @@ public class State {
 		public List<String> boosts = new ArrayList<>();
 		/** Slow-burn pranks on them, see {@link dev.matchpoint.Sneaky}. */
 		public List<String> sneaky = new ArrayList<>();
+		/** Which of the game's sounds they hear something else for, see {@link dev.matchpoint.SoundSwaps}. */
+		public java.util.Map<String, String> sounds = java.util.Map.of();
+		/** They have the mod, so they can. */
+		public boolean hears;
 		/** The owner watches through their eyes. */
 		public boolean watched;
 		/** Isn't in this round, but could be. */
@@ -168,7 +180,7 @@ public class State {
 		/** Everything that should make the panel draw itself again. */
 		@Override
 		public String toString() {
-			return id + name + in + frozen + safe + flying + glowing + size + limits + owner + canJoin + boosts + watched + sneaky;
+			return id + name + in + frozen + safe + flying + glowing + size + limits + owner + canJoin + boosts + watched + sneaky + sounds + hears;
 		}
 	}
 }

@@ -2,10 +2,7 @@ package dev.matchpoint;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -80,29 +77,19 @@ public final class Presets {
 
 	private List<Preset> load() {
 		List<Preset> found = new ArrayList<>();
-		try {
-			if (Files.exists(file)) {
-				Preset[] saved = Settings.GSON.fromJson(Files.readString(file), Preset[].class);
-				if (saved != null) for (Preset p : saved) if (p != null && p.name != null && p.settings != null) found.add(whole(p));
-				return found;
-			}
-			// Before 1.4 there were three, one file each.
-			for (int i = 1; i <= 3; i++) {
-				Path old = file.resolveSibling("setup-" + i + ".json");
-				if (!Files.exists(old)) continue;
-				Preset p = new Preset();
-				p.name = "My preset " + i;
-				p.settings = tree(Settings.fromJson(Files.readString(old)));
-				found.add(whole(p));
-			}
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read the presets", e);
-			// Never write over presets that might still be rescued.
-			try {
-				if (Files.exists(file)) Files.copy(file, file.resolveSibling("setups-unreadable.json"), StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException ignored) {
-				Matchpoint.LOGGER.warn("Could not keep a copy of {}", file);
-			}
+		Preset[] saved = Vault.read(file, Preset[].class);
+		if (saved != null) {
+			for (Preset p : saved) if (p != null && p.name != null && p.settings != null) found.add(whole(p));
+			return found;
+		}
+		// Before 1.4 there were three, one file each.
+		for (int i = 1; i <= 3; i++) {
+			JsonObject old = Vault.read(file.resolveSibling("setup-" + i + ".json"), JsonObject.class);
+			if (old == null) continue;
+			Preset p = new Preset();
+			p.name = "My preset " + i;
+			p.settings = tree(Settings.fromJson(old.toString()));
+			found.add(whole(p));
 		}
 		return found;
 	}
@@ -118,14 +105,7 @@ public final class Presets {
 
 	private void save() {
 		version++;
-		try {
-			Files.createDirectories(file.getParent());
-			Path temp = file.resolveSibling("setups.json.tmp");
-			Files.writeString(temp, Settings.GSON.toJson(all()));
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, all());
 	}
 
 	private static JsonObject tree(Settings s) {

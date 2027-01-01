@@ -803,28 +803,6 @@ public class Settings {
 		}
 	}
 
-	public enum BedDistance implements Named {
-		CLOSE("Close", 0.86), NORMAL("Normal", 1), FAR("Far", 1.3);
-
-		public final String label;
-		final double factor;
-
-		BedDistance(String label, double factor) {
-			this.label = label;
-			this.factor = factor;
-		}
-
-		@Override
-		public String label() {
-			return label;
-		}
-
-		@Override
-		public String help() {
-			return "How far apart the islands are.";
-		}
-	}
-
 	public enum BedCover implements Named {
 		NONE("Nothing", null), WOOL("Wool", null), FORT("A small fort", "Wood, wool and end stone. For longer games.");
 
@@ -1301,7 +1279,6 @@ public class Settings {
 	public String skyMap = "";
 	public BedSpeed bedSpeed = BedSpeed.NORMAL;
 	public BedPace bedPace = BedPace.NORMAL;
-	public BedDistance bedDistance = BedDistance.NORMAL;
 	public BedCover bedCover = BedCover.NONE;
 	public BedStart bedStart = BedStart.NOTHING;
 	public Rotating bedExtras = Rotating.WEEKLY;

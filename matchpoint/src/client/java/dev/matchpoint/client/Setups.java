@@ -3,17 +3,17 @@ package dev.matchpoint.client;
 import dev.matchpoint.Loadout;
 import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Settings;
+import dev.matchpoint.Vault;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import net.fabricmc.loader.api.FabricLoader;
 
 /** What this computer keeps for itself, and the loadouts that come with a preset. */
 final class Setups {
-	private static final Path FOLDER = FabricLoader.getInstance().getConfigDir().resolve("matchpoint");
+	private static final Path FOLDER = Vault.folder().resolve("matchpoint");
 	private static final Path FILE = FOLDER.resolve("setups.json");
 	private static final Path SHOWN = FOLDER.resolve("shown-around.txt");
 

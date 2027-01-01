@@ -21,7 +21,6 @@ record Spot(String key, String label, String icon) {
 			case FIREBALLS -> "fire_charge";
 			case BOW -> "bow";
 			case BEDS -> "red_bed";
-			default -> "ladder";
 		};
 	}
 }

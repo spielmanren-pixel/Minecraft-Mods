@@ -8,6 +8,11 @@ const SUMS = { xp: 2000, rounds: 1, wins: 1, kills: 300, deaths: 300, assists: 3
 /** What only ever goes up to someone's best. */
 const BESTS = { streak: 300, shot: 500 };
 const COLUMNS = [...Object.keys(SUMS), ...Object.keys(BESTS)];
+/** What people do in the lobby. More is better in these, and everything else is a time in ticks. */
+const LOBBY = { goals: 1000000, pit: 1000, dropper: 1000 };
+/** Games in the lobby that are about time, and the fastest anyone could ever be. */
+const TIMED = /^(parkour|sky|practice_[a-z_]{1,24})$/;
+const FASTEST = 20, SLOWEST = 1728000;
 /** What the board can be sorted by. */
 const SORTS = [...COLUMNS, 'rate', 'ratio'];
 /** Rounds one host can send in a day. The mod keeps what's over for the next day. */
@@ -20,6 +25,7 @@ const TABLES = [
 	'CREATE TABLE IF NOT EXISTS rounds (id TEXT PRIMARY KEY, at INTEGER NOT NULL)',
 	'CREATE TABLE IF NOT EXISTS hosts (id TEXT PRIMARY KEY, secret TEXT NOT NULL, day INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0)',
 	'CREATE TABLE IF NOT EXISTS brought (host TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (host, id))',
+	'CREATE TABLE IF NOT EXISTS lobby (what TEXT NOT NULL, id TEXT NOT NULL, host TEXT NOT NULL, value INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (what, id, host))',
 ];
 
 let ready = null;
@@ -146,6 +152,44 @@ async function bring(db, body) {
 	return answer({ ok: true, brought });
 }
 
+/** What counts as a best there, or null when nobody could have done that. */
+function bestOf(what, value) {
+	if (typeof what !== 'string' || !Number.isInteger(value)) return null;
+	if (Object.hasOwn(LOBBY, what)) return value > 0 && value <= LOBBY[what] ? value : null;
+	return TIMED.test(what) && value >= FASTEST && value <= SLOWEST ? value : null;
+}
+
+/** The best some players ever did in a host's lobby. It can be sent as often as anyone likes: only something better changes it. */
+async function best(db, body) {
+	const from = await host(db, body);
+	if (!Array.isArray(body.bests)) throw new Refused(400, 'The best at what?');
+	const now = Date.now();
+	const good = body.bests.slice(0, 400).filter((b) => b && isId(b.id) && bestOf(b.what, b.value) !== null);
+	if (good.length === 0) return answer({ ok: true });
+	const more = good.filter((b) => Object.hasOwn(LOBBY, b.what)), less = good.filter((b) => !Object.hasOwn(LOBBY, b.what));
+	// Everything in a few statements, however many there are.
+	const scores = (list, better) => db.prepare(`INSERT INTO lobby (what, id, host, value, at) SELECT value ->> 'what', value ->> 'id', ?, value ->> 'value', ? FROM json_each(?) WHERE true ON CONFLICT (what, id, host) DO UPDATE SET value = excluded.value, at = excluded.at WHERE excluded.value ${better} lobby.value`)
+		.bind(from.id, now, JSON.stringify(list.map(({ what, id, value }) => ({ what, id, value }))));
+	const names = Object.entries(Object.fromEntries(good.map((b) => [b.id, nameOf(b.name)]))).map(([id, name]) => ({ id, name }));
+	await db.batch([
+		scores(more, '>'),
+		scores(less, '<'),
+		db.prepare("INSERT INTO players (id, name, first, seen) SELECT value ->> 'id', value ->> 'name', ?, ? FROM json_each(?) WHERE true ON CONFLICT (id) DO UPDATE SET name = CASE WHEN excluded.name = '?' THEN players.name ELSE excluded.name END").bind(now, now, JSON.stringify(names)),
+	]);
+	return answer({ ok: true });
+}
+
+/** The ten best at everything in the lobby. Goals are counted together from wherever someone plays, and of everything else only the best counts. */
+async function bests(db) {
+	const more = Object.keys(LOBBY).map((w) => `'${w}'`).join(', ');
+	const { results } = await db.prepare(`WITH mine AS (SELECT what, id, CASE WHEN what = 'goals' THEN SUM(value) WHEN what IN (${more}) THEN MAX(value) ELSE MIN(value) END AS value, MIN(at) AS at FROM lobby GROUP BY what, id),
+		placed AS (SELECT m.what, m.id, p.name, m.value, ROW_NUMBER() OVER (PARTITION BY m.what ORDER BY CASE WHEN m.what IN (${more}) THEN -m.value ELSE m.value END, m.at, m.id) AS place FROM mine m JOIN players p ON p.id = m.id WHERE p.hidden = 0)
+		SELECT what, id, name, value FROM placed WHERE place <= 10 ORDER BY what, place`).all();
+	const all = {};
+	for (const { what, ...one } of results) (all[what] ??= []).push(one);
+	return answer({ bests: all }, 200, { 'cache-control': 'public, max-age=30' });
+}
+
 /** Someone who doesn't want to be on it, or does again. Their numbers stay, in case they change their mind. */
 async function hide(db, body) {
 	await host(db, body);
@@ -200,12 +244,14 @@ export default {
 					return answer({ name: 'Matchpoint leaderboard', works: true, players: total });
 				}
 				if (path === '/top') return await top(env.DB, url);
+				if (path === '/bests') return await bests(env.DB);
 				if (path.startsWith('/player/')) return await player(env.DB, path.slice(8), url);
 			}
 			if (request.method === 'POST') {
 				const body = await read(request);
 				if (path === '/round') return await round(env.DB, body);
 				if (path === '/bring') return await bring(env.DB, body);
+				if (path === '/best') return await best(env.DB, body);
 				if (path === '/hide') return await hide(env.DB, body);
 			}
 			throw new Refused(404, 'Nothing here');

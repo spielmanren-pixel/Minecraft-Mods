@@ -45,6 +45,7 @@ public class LobbyTest implements FabricClientGameTest {
 				arrives(context, server);
 				climbs(context, server);
 				climbsHigh(context, server);
+				water(context, server);
 				kicks(context, server);
 				drops(context, server);
 				houses(context, server);
@@ -120,6 +121,12 @@ public class LobbyTest implements FabricClientGameTest {
 		// Down into the pond.
 		put(context, server, () -> Peek.step(1).add(3, -1, 0), 8);
 		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.step(rests.get(1))) < 1.5, "Whoever falls is back on their checkpoint: " + host(s).position().subtract(Peek.step(rests.get(1)))));
+		// Up there is a lot of wood that isn't part of the way.
+		Vec3 wood = server.computeOnServer(s -> Peek.wood());
+		Matchpoint.LOGGER.info("LOBBY: wood next to the way at {}", wood);
+		check(wood != null, "There's wood to cheat on");
+		put(context, server, () -> wood, 8);
+		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.step(rests.get(1))) < 1.5 && Peek.doing(host(s)).equals("Climb"), "Nobody walks on the wood: " + host(s).position().subtract(Peek.step(rests.get(1)))));
 		for (int i = 2; i < rests.size(); i++) {
 			int at = rests.get(i);
 			put(context, server, () -> Peek.step(at), 6);
@@ -136,6 +143,9 @@ public class LobbyTest implements FabricClientGameTest {
 		put(context, server, () -> Peek.sky(0), 6);
 		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Climb"), "The hard parkour has a plate of its own"));
 		List<Integer> rests = server.computeOnServer(s -> Peek.skyRests());
+		// The first jump is the one most people miss.
+		put(context, server, () -> Peek.sky(1).add(1.5, -1, -2.5), 30);
+		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Climb") && host(s).position().distanceTo(Peek.sky(0)) < 1.5, "Whoever misses the first jump tries it again: " + Peek.doing(host(s)) + " " + host(s).position().subtract(Peek.sky(0))));
 		put(context, server, () -> Peek.sky(rests.get(1)), 6);
 		context.takeScreenshot("lobby-sky");
 		put(context, server, () -> Peek.sky(rests.get(1) + 1).add(1.5, 0, -1.5), 30);
@@ -148,8 +158,30 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(Peek.best("sky", host(s)) > 0 && Peek.doing(host(s)).isEmpty(), "It has times of its own: " + Peek.best("sky", host(s))));
 	}
 
+	/** The fountain's water is drawn, and it never stands still. */
+	private static void water(ClientGameTestContext context, TestServerContext server) {
+		put(context, server, () -> Vec3.atBottomCenterOf(Peek.island()).add(-5.5, 0, 12.5), 10);
+		context.runOnClient(c -> {
+			c.player.setYRot(-145);
+			c.player.setXRot(-8);
+		});
+		context.waitTicks(4);
+		java.awt.image.BufferedImage one = Shots.bare(context, "lobby-fountain-1");
+		context.waitTicks(4);
+		java.awt.image.BufferedImage two = Shots.bare(context, "lobby-fountain-2");
+		int w = one.getWidth(), h = one.getHeight(), pale = 0;
+		for (int x = w / 4; x < w * 3 / 4; x++) for (int y = h / 4; y < h * 3 / 4; y++) {
+			int c = one.getRGB(x, y);
+			if ((c & 255) > 225 && (c >> 8 & 255) > 205 && (c >> 16 & 255) > 165 && (c & 255) > (c >> 16 & 255) + 8) pale++;
+		}
+		double moves = Shots.changed(one.getSubimage(w / 4, h / 4, w / 2, h / 2), two.getSubimage(w / 4, h / 4, w / 2, h / 2), 30);
+		Matchpoint.LOGGER.info("LOBBY the fountain: {} of the picture moves, {} dots of pale water", String.format(java.util.Locale.ROOT, "%.3f", moves), pale);
+		check(moves > 0.04, "The water of the fountain moves: " + moves);
+	}
+
 	/** A run at the ball, and a shot at the goal. */
 	private static void kicks(ClientGameTestContext context, TestServerContext server) {
+		double before = Math.max(0, server.computeOnServer(s -> Peek.best("goals", host(s))));
 		put(context, server, () -> Peek.pitch().add(-2, 0, 0), 6);
 		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Kickabout") && Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "The ball waits in the middle: " + Peek.lobbyBall()));
 		context.runOnClient(c -> {
@@ -163,7 +195,10 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(Peek.lobbyBall() == null || Peek.lobbyBall().x > Peek.pitch().x + 2, "A swing shoots it: " + Peek.lobbyBall()));
 		until(server, s -> Peek.lobbyBall() == null, 100);
 		until(server, s -> Peek.lobbyBall() != null, 60);
-		server.runOnServer(s -> check(Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "After a goal it's back in the middle"));
+		server.runOnServer(s -> {
+			check(Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "After a goal it's back in the middle");
+			check(Peek.best("goals", host(s)) == before + 1, "And it counts for good: " + Peek.best("goals", host(s)));
+		});
 		put(context, server, () -> Peek.pitch().add(-1, 0, -9), 4);
 		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty(), "Walking off is all it takes to stop"));
 	}
@@ -230,6 +265,8 @@ public class LobbyTest implements FabricClientGameTest {
 			ServerPlayer bot = s.getPlayerList().getPlayers().stream().filter(Peek::isBot).findFirst().orElseThrow();
 			check(Peek.fighters().contains(bot.getPlainTextName()), "A bot comes when nobody else does");
 			check(Peek.grade(bot) == 4 && !Peek.pitAsks(host(s)), "And it's as good as they wanted: " + Peek.grade(bot));
+			bot.hurtServer(bot.level(), bot.damageSources().playerAttack(host(s)), 1000);
+			check(Peek.best("pit", host(s)) < 0, "A bot is no one to count");
 			check(bot.entityInteractionRange() == host(s).entityInteractionRange() && bot.getMaxHealth() == host(s).getMaxHealth() && bot.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) <= host(s).getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) + 0.01, "But no stronger than they are, and it reaches no further");
 			friend(s, "Friend1").teleportTo(Peek.ring().x, Peek.ring().y, Peek.ring().z);
 		});
@@ -249,6 +286,17 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerPlayer friend = friend(s, "Friend1");
 			check(!friend.isSpectator() && Peek.fighters().contains("Friend1") && friend.getInventory().getItem(0).is(Items.IRON_SWORD), "And back a second later");
+			check(Peek.best("pit", host(s)) < 0, "One is no row yet");
+		});
+		// Nobody can be hit the moment they're back.
+		int back = server.computeOnServer(MinecraftServer::getTickCount);
+		until(server, s -> s.getTickCount() > back + 32, 80);
+		server.runOnServer(s -> {
+			ServerPlayer friend = friend(s, "Friend1");
+			friend.setInvulnerableTime(0);
+			friend.damageCooldownTime = 0;
+			friend.hurtServer(friend.level(), friend.damageSources().playerAttack(host(s)), 1000);
+			check(Peek.best("pit", host(s)) == 2, "Two people in a row are: " + Peek.best("pit", host(s)));
 			ItemStack door = ItemStack.EMPTY;
 			for (int i = 0; i < 9; i++) if (host(s).getInventory().getItem(i).is(Items.OAK_DOOR)) door = host(s).getInventory().getItem(i);
 			check(Matchpoint.game().onUse(host(s), door), "The door is there");
@@ -297,6 +345,50 @@ public class LobbyTest implements FabricClientGameTest {
 		context.waitTicks(3);
 	}
 
+	/** Runs up to the edge, jumps, and throws a fireball at the ground behind them. Whether they come down on the platform. */
+	private static boolean flies(ClientGameTestContext context, TestServerContext server, int to, int ticks, int down) {
+		Vec3 edge = server.computeOnServer(s -> Peek.edge(to)), goal = server.computeOnServer(s -> Peek.platform(to));
+		put(context, server, () -> edge.add(-4.5, 0, 0), 6);
+		context.runOnClient(c -> {
+			c.player.getInventory().setSelectedSlot(0);
+			c.player.setYRot(-90);
+			c.player.setXRot(20);
+			c.options.keyUp.setDown(true);
+			c.options.keySprint.setDown(true);
+		});
+		boolean jumped = false, there = false;
+		int since = 0;
+		for (int i = 0; i < 70 && !there; i++) {
+			context.waitTicks(1);
+			Vec3 at = context.computeOnClient(c -> c.player.position());
+			if (!jumped && at.x > edge.x - 1.1) {
+				jumped = true;
+				context.runOnClient(c -> c.options.keyJump.setDown(true));
+			} else if (jumped) {
+				int now = ++since;
+				context.runOnClient(c -> {
+					c.options.keyJump.setDown(false);
+					// Down and back, so it pushes them on.
+					if (now == ticks - 1) {
+						c.player.setYRot(90);
+						c.player.setXRot(down);
+					}
+					if (now == ticks) c.gameMode.useItem(c.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+					if (now == ticks + 1) {
+						c.player.setYRot(-90);
+						c.player.setXRot(20);
+					}
+				});
+				there = context.computeOnClient(c -> c.player.onGround()) && at.y > goal.y - 0.6 && Math.abs(at.x - goal.x) < 5;
+			}
+		}
+		context.runOnClient(c -> {
+			c.options.keyUp.setDown(false);
+			c.options.keySprint.setDown(false);
+		});
+		return there;
+	}
+
 	private static net.minecraft.world.scores.Team.CollisionRule pushes(ServerPlayer p) {
 		return p.getTeam() == null ? net.minecraft.world.scores.Team.CollisionRule.ALWAYS : p.getTeam().getCollisionRule();
 	}
@@ -305,8 +397,20 @@ public class LobbyTest implements FabricClientGameTest {
 		host(s).gameMode.useItemOn(host(s), s.overworld(), host(s).getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), net.minecraft.core.Direction.NORTH, at, false));
 	}
 
-	private static void power(TestServerContext server, String what, String text) {
+	static void power(TestServerContext server, String what, String text) {
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "owner", "{\"do\":\"" + what + "\",\"text\":\"" + text + "\"}"));
+	}
+
+	/** Ideas for the maps, each on a plot with a number. */
+	private static void ideas(ClientGameTestContext context, TestServerContext server) {
+		power(server, "visit", "DETAILS");
+		until(server, s -> "DETAILS".equals(Peek.visiting()) && Peek.doing(host(s)).equals("Visit"), 1200);
+		context.waitTicks(20);
+		context.takeScreenshot("visit-details");
+		server.runOnServer(s -> check(Peek.ideas()[0] == Peek.ideas()[1] && Peek.ideas()[1] > 40, "Every idea has its name: " + Peek.ideas()[0] + " of " + Peek.ideas()[1]));
+		server.runOnServer(s -> check(host(s).onGround() && Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(1)), "The compass leads to the next row"));
+		context.waitTicks(5);
+		server.runOnServer(s -> check(host(s).onGround() && Math.abs(net.minecraft.util.Mth.wrapDegrees(host(s).getYRot() - 180)) < 1, "They look at the row: " + host(s).getYRot()));
 	}
 
 	/** The owner looks at maps without a game, and gets around in the lobby. */
@@ -334,6 +438,7 @@ public class LobbyTest implements FabricClientGameTest {
 			friend(s, "Friend1").teleportTo(host(s).getX(), host(s).getY(), host(s).getZ());
 		});
 		context.waitTicks(4);
+		ideas(context, server);
 		server.runOnServer(s -> {
 			check(Peek.doing(friend(s, "Friend1")).equals("Visit") && friend(s, "Friend1").getInventory().getItem(2).isEmpty(), "Whoever is brought along looks around, too, but the owner says where");
 			for (ServerPlayer p : List.of(host(s), friend(s, "Friend1"))) {
@@ -342,6 +447,7 @@ public class LobbyTest implements FabricClientGameTest {
 			}
 		});
 		until(server, s -> Peek.visitBlocks() <= none, 1200);
+		server.runOnServer(s -> check(Peek.ideas()[0] == 0, "The names are gone with the plots"));
 		power(server, "spot", "treenext");
 		context.waitTicks(5);
 		power(server, "spot", "treenext");
@@ -356,8 +462,20 @@ public class LobbyTest implements FabricClientGameTest {
 		power(server, "ways", "");
 		context.waitTicks(30);
 		context.takeScreenshot("lobby-numbers");
+		// Nothing of this counts, and everything does again after it.
+		int goals = server.computeOnServer(s -> Peek.best("goals", host(s)));
+		server.runOnServer(s -> {
+			check(Peek.testing(), "Trying things out is test mode");
+			check(!Peek.keeps(host(s), "goals", goals + 5) && Peek.best("goals", host(s)) == goals, "Nothing the owner does in it counts");
+			check(Peek.keeps(friend(s, "Friend1"), "goals", 3) && Peek.best("goals", friend(s, "Friend1")) == 3, "But what a friend does still does");
+		});
+		power(server, "testing", "");
+		server.runOnServer(s -> check(!Peek.testing(), "A click ends it"));
+		power(server, "testing", "");
+		server.runOnServer(s -> check(Peek.testing(), "And another one begins it"));
 		power(server, "undoall", "");
 		context.waitTicks(3);
+		server.runOnServer(s -> check(!Peek.testing() && Peek.keeps(host(s), "goals", goals + 1), "Then everything counts again"));
 	}
 
 	private static void practices(ClientGameTestContext context, TestServerContext server) {
@@ -387,33 +505,26 @@ public class LobbyTest implements FabricClientGameTest {
 
 		// Fireballs, thrown for real
 		put(context, server, () -> Peek.dock("FIREBALLS", false), 8);
-		context.runOnClient(c -> {
-			c.player.getInventory().setSelectedSlot(0);
-			c.player.setYRot(-90);
-			c.player.setXRot(80);
-			c.options.keyUp.setDown(true);
-			c.options.keySprint.setDown(true);
+		server.runOnServer(s -> {
+			for (int i = 0; i < 3; i++) check(!s.overworld().getBlockState(BlockPos.containing(Peek.platform(i)).below()).isAir() && s.overworld().getBlockState(BlockPos.containing(Peek.platform(i))).isAir(), "There's a platform to stand on: " + i);
 		});
-		context.waitTicks(3);
-		context.runOnClient(c -> c.options.keyJump.setDown(true));
-		context.waitTicks(1);
-		context.runOnClient(c -> {
-			c.options.keyJump.setDown(false);
-			c.gameMode.useItem(c.player, net.minecraft.world.InteractionHand.MAIN_HAND);
-		});
-		double[] far = {0};
-		for (int i = 0; i < 60; i++) {
-			context.waitTicks(1);
-			double x = server.computeOnServer(s -> host(s).getY() < Peek.island().getY() - 0.5 ? -99 : host(s).getX() - Peek.dock("FIREBALLS", false).x);
-			if (x > far[0]) far[0] = x;
+		// Only the last of the three ends it
+		put(context, server, () -> Peek.dock("FIREBALLS", false), 8);
+		for (int i = 0; i < 3; i++) {
+			int at = i;
+			put(context, server, () -> Peek.platform(at), 8);
+			server.runOnServer(s -> check(Peek.best("practice_platforms", host(s)) > 0 == (at == 2), "Platform " + (at + 1) + ": " + Peek.practice(host(s))));
 		}
-		context.runOnClient(c -> {
-			c.options.keyUp.setDown(false);
-			c.options.keySprint.setDown(false);
-		});
-		Matchpoint.LOGGER.info("LOBBY a fireball jump goes {} blocks from the plate, the goal begins at {}", far[0], server.computeOnServer(s -> Peek.dock("FIREBALLS", true).x - 3.4 - Peek.dock("FIREBALLS", false).x));
+		for (int i = 0; i < 3; i++) {
+			String how = null;
+			for (int[] way : new int[][] {{3, 78}, {5, 74}, {4, 70}, {6, 80}, {2, 74}, {5, 66}, {7, 72}}) {
+				if (how == null && flies(context, server, i, way[0], way[1])) how = way[0] + " ticks after the jump, looking " + way[1] + " down";
+			}
+			int at = i;
+			Matchpoint.LOGGER.info("LOBBY fireball platform " + (i + 1) + " is " + server.computeOnServer(s -> Peek.gap(at)) + " blocks away: " + how);
+			check(how != null, "One fireball is enough to get to platform " + (i + 1));
+		}
 		server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8)));
-		check(far[0] > 6, "A fireball throws them: " + far[0]);
 		context.waitTicks(6);
 
 		// The bow
@@ -428,50 +539,64 @@ public class LobbyTest implements FabricClientGameTest {
 		});
 		for (int i = 0; i < 5; i++) {
 			int target = i;
-			server.runOnServer(s -> {
-				Vec3 at = Vec3.atCenterOf(Peek.targets().get(target)).add(-2.5, 0, 0);
-				Arrow arrow = new Arrow(s.overworld(), host(s), new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
-				arrow.setPos(at);
-				arrow.setDeltaMovement(1.5, 0, 0);
-				s.overworld().addFreshEntity(arrow);
-			});
-			// The world can be a few ticks behind the game that shows it. The last one brings them all back.
-			until(server, s -> target < 4 ? s.overworld().getBlockState(Peek.targets().get(target)).isAir() : Peek.best("practice_bow", host(s)) > 0, 100);
+			server.runOnServer(s -> shoot(s, Vec3.atCenterOf(Peek.targets().get(target))));
+			// The world can be a few ticks behind the game that shows it.
+			until(server, s -> s.overworld().getBlockState(Peek.targets().get(target)).isAir(), 100);
 		}
+		// The one that moves is still there
+		Vec3 first = server.computeOnServer(s -> Peek.swinging());
+		context.waitTicks(20);
 		server.runOnServer(s -> {
-			check(Peek.best("practice_bow", host(s)) > 0, "Hitting every target counts: " + Peek.practice(host(s)) + " " + Peek.doing(host(s)) + " " + s.overworld().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(Peek.targets().getFirst()).inflate(60)).stream().map(a -> a.position().toString()).toList());
+			check(Peek.best("practice_moving_bow", host(s)) < 0, "Five of them aren't all of them");
+			check(Peek.swinging().distanceTo(first) > 1, "The last one moves: " + first + " " + Peek.swinging());
+		});
+		context.takeScreenshot("lobby-bow");
+		server.runOnServer(s -> shoot(s, Peek.swinging().add(0, 0.5, 0)));
+		until(server, s -> Peek.best("practice_moving_bow", host(s)) > 0, 60);
+		server.runOnServer(s -> {
 			Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8));
-			check(Peek.targets().stream().noneMatch(t -> s.overworld().getBlockState(t).isAir()), "And they're all back");
+			check(Peek.targets().stream().noneMatch(t -> s.overworld().getBlockState(t).isAir()) && Peek.swinging() != null, "And they're all back");
 		});
 		context.waitTicks(4);
 
-		// Beds
+		// Three beds, with the same three covers in another order every time
 		put(context, server, () -> Peek.dock("BEDS", false), 6);
-		put(context, server, () -> Peek.dock("BEDS", true).add(-4, 0, 0), 6);
+		put(context, server, () -> Peek.dock("BEDS", false).add(5, 0, 0), 6);
 		context.takeScreenshot("lobby-bed");
 		server.runOnServer(s -> {
 			ServerPlayer p = host(s);
-			BlockPos bed = BlockPos.containing(Peek.dock("BEDS", true));
-			check(s.overworld().getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock, "There's a bed under it");
-			check(!p.gameMode.destroyBlock(bed.offset(-4, -1, 0)), "The ground stays");
-			check(p.gameMode.destroyBlock(bed.offset(-2, 0, 0)) && p.gameMode.destroyBlock(bed.offset(-1, 0, 0)), "The cover doesn't");
-			p.gameMode.destroyBlock(bed);
-			check(Peek.best("practice_beds", p) > 0, "Breaking the bed counts: " + Peek.best("practice_beds", p));
+			for (int i = 0; i < 3; i++) {
+				BlockPos bed = Peek.bed(i);
+				check(s.overworld().getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock, "There's a bed under it: " + i);
+				p.teleportTo(bed.getX() - 3, bed.getY(), bed.getZ() + 0.5);
+				check(!p.gameMode.destroyBlock(bed.offset(-4, -1, 0)), "The ground stays");
+				check(p.gameMode.destroyBlock(bed.offset(-2, 0, 0)) && p.gameMode.destroyBlock(bed.offset(-1, 0, 0)), "The cover doesn't");
+				check(Peek.best("practice_three_beds", p) < 0, "It takes all three");
+				p.gameMode.destroyBlock(bed);
+			}
+			check(Peek.best("practice_three_beds", p) > 0, "Breaking all the beds counts: " + Peek.practice(p));
 			Matchpoint.game().onUse(p, p.getInventory().getItem(8));
-			check(s.overworld().getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock, "And it's there again");
+			for (int i = 0; i < 3; i++) check(s.overworld().getBlockState(Peek.bed(i)).getBlock() instanceof net.minecraft.world.level.block.BedBlock, "And they're there again");
 		});
+		java.util.Set<String> orders = new java.util.HashSet<>(), kinds = new java.util.HashSet<>();
+		for (int i = 0; i < 12; i++) {
+			put(context, server, () -> Peek.dock("BEDS", false), 3);
+			String covers = server.computeOnServer(s -> Peek.covers());
+			orders.add(covers);
+			kinds.add(java.util.Arrays.stream(covers.split(" ")).sorted().toList().toString());
+			server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8)));
+			context.waitTicks(2);
+		}
+		check(orders.size() > 1 && kinds.size() == 1, "The same three in another order: " + orders);
 		context.waitTicks(4);
-
-		// Clutches
-		put(context, server, () -> Peek.dock("CLUTCHES", false), 6);
-		server.runOnServer(s -> check(host(s).position().distanceTo(Peek.dock("CLUTCHES", true)) < 2, "It begins on the island in the air"));
-		context.waitTicks(56);
-		server.runOnServer(s -> {
-			check(host(s).position().distanceTo(Peek.dock("CLUTCHES", true)) > 1, "And something throws them off: " + host(s).position().subtract(Peek.dock("CLUTCHES", true)));
-			Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8));
-		});
-		context.waitTicks(6);
 		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty(), "And out again"));
+	}
+
+	private static void shoot(MinecraftServer s, Vec3 at) {
+		Arrow arrow = new Arrow(s.overworld(), host(s), new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+		arrow.setPos(at.add(-2.5, 0, 0));
+		arrow.setDeltaMovement(1.5, 0, 0);
+		s.overworld().addFreshEntity(arrow);
 	}
 
 	private static void fields(ClientGameTestContext context, TestServerContext server) {

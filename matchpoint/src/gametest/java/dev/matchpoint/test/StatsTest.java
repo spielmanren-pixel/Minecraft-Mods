@@ -102,6 +102,14 @@ public class StatsTest implements FabricClientGameTest {
 			check(Peek.statsBackup("Player0").wins == 1, "The copy is one round behind, in case the file breaks");
 		});
 		reset(server);
+		// Trying something out never counts, for nobody.
+		LobbyTest.power(server, "testing", "");
+		server.runOnServer(s -> check(Peek.testing(), "Test mode is on"));
+		round(context, server);
+		server.runOnServer(s -> check(Peek.stats("Player0").wins == 2 && Peek.stats("Player0").rounds == 2 && Peek.stats("Friend1").kills == 2 && Peek.stats("Friend2").deaths == 2, "A round in test mode isn't in any stats: " + Peek.stats("Player0").rounds + " rounds, " + Peek.stats("Friend1").kills + " kills"));
+		reset(server);
+		LobbyTest.power(server, "testing", "");
+		server.runOnServer(s -> check(!Peek.testing(), "Test mode is off again"));
 		context.waitTicks(25);
 		server.runOnServer(s -> {
 			check("Player0  2 wins in a row".equals(Peek.tab(host(s))) && Peek.tab(friend(s, "Friend1")) == null, "Tab has how many games in a row someone won: " + Peek.tab(host(s)));

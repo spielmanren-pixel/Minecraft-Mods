@@ -1,12 +1,9 @@
 package dev.matchpoint;
 
-import com.google.gson.JsonParseException;
 import dev.matchpoint.Recap.Column;
 import dev.matchpoint.Recap.Down;
 import dev.matchpoint.Recap.Part;
 import dev.matchpoint.Recap.Person;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -70,30 +67,35 @@ final class Recaps {
 
 	private final Map<UUID, View> views = new HashMap<>();
 
-	Recaps(Game game, Path file) {
+	/** @param world the file of a world that still has its own, or null */
+	Recaps(Game game, Path file, Path world) {
 		this.game = game;
 		this.file = file;
-		try {
-			if (Files.exists(file)) {
-				Data saved = Settings.GSON.fromJson(Files.readString(file), Data.class);
-				if (saved != null && saved.rounds != null) {
-					saved.rounds.removeIf(r -> r == null || !r.sound());
-					if (saved.match != null && !saved.match.sound()) saved.match = null;
-					data = saved;
-				}
-			}
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", file, e);
+		data = read(file);
+		if (world != null) {
+			Data old = read(world);
+			// What's older goes first, as long as there's room.
+			while (old.rounds.size() + data.rounds.size() > KEPT && !old.rounds.isEmpty()) old.rounds.removeFirst();
+			old.rounds.addAll(data.rounds);
+			data.rounds = old.rounds;
+			data.next = 1;
+			for (Recap r : data.rounds) r.id = data.next++;
+			if (data.match == null) data.match = old.match;
+			save();
 		}
 		evening = data.next;
 	}
 
+	private static Data read(Path file) {
+		Data saved = Vault.read(file, Data.class);
+		if (saved == null || saved.rounds == null) return new Data();
+		saved.rounds.removeIf(r -> r == null || !r.sound());
+		if (saved.match != null && !saved.match.sound()) saved.match = null;
+		return saved;
+	}
+
 	private void save() {
-		try {
-			Files.writeString(file, Settings.GSON.toJson(data));
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, data);
 	}
 
 	/** What the summaries show, as it was changed since the round began, or null. */

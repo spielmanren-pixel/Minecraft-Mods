@@ -38,8 +38,20 @@ class OwnerMenus {
 	private record Group(String name, String help, List<Power> powers) {
 	}
 
+	/** Only the mod has a page to choose sounds on. */
+	private boolean panel;
+
 	/** The same powers for the panel, so both menus always offer the same. Null when they aren't here any more. */
 	List<State.PowerGroup> forPanel(ServerPlayer me, String target) {
+		panel = true;
+		try {
+			return panelFor(me, target);
+		} finally {
+			panel = false;
+		}
+	}
+
+	private List<State.PowerGroup> panelFor(ServerPlayer me, String target) {
 		List<Group> groups;
 		if (target.equals("all")) groups = everyone();
 		else if (target.equals("world")) groups = List.of(world());
@@ -169,6 +181,7 @@ class OwnerMenus {
 
 
 
+		if (self && panel) groups.add(new Group("Sounds", "", List.of(new Power("Swap sounds", "", "sounds", "me", false))));
 		if (!self) groups.add(new Group("Give them", "A copy of your item.", List.of(Power.of("What I hold", "A copy of the item in your hand.", "givehand"), Power.of("A surprise", "One random item.", "surprise"))));
 
 		List<Power> round = new ArrayList<>();
@@ -261,6 +274,7 @@ class OwnerMenus {
 		}
 		List<Power> quick = new ArrayList<>(List.of(new Power("Random prank", "Picks a small one for you.", "troll", "random", false)));
 		if (who.size() > 1) quick.add(Power.of("Prank machine: " + (owner.machine() ? "On" : "Off"), "A small prank on a random friend every few minutes. You hear who got it.", "machine"));
+		if (panel) quick.add(new Power("Swap sounds", "They need the mod to hear it.", "sounds", "other", false));
 		groups.add(new Group("Random pranks", "", quick));
 		groups.add(new Group("Slow burn", "Small pranks that keep going until you turn them off.", slow));
 		for (String name : Trolls.GROUPS) {
@@ -292,6 +306,7 @@ class OwnerMenus {
 		walk.add(new Power("From the start", "", "walk", "ALL", false));
 		for (Walkthrough.Part part : Walkthrough.Part.values()) walk.add(new Power(part.label, "", "walk", part.name(), false));
 		List<Group> groups = new ArrayList<>(List.of(new Group("Test everything", "", walk), new Group("Right now", "", List.of(
+			Power.of("Test mode: " + (game.testing.on() ? "On" : "Off"), "Nothing counts for the leaderboards.", "testing"),
 			Power.of("Bots stand still: " + (game.bots.still ? "On" : "Off"), "", "still"),
 			new Power("All bots: " + (all == null ? "As set" : all.label), "", "skill", next < skills.size() ? skills.get(next).name() : "set", false),
 			Power.of("Bot paths: " + (game.testing.ways() ? "On" : "Off"), "", "ways"),
@@ -303,6 +318,7 @@ class OwnerMenus {
 			if (!round.isEmpty()) groups.add(new Group("This round", "", round));
 		}
 		if (game.phase().running()) return groups;
+		groups.add(new Group("Ideas for the maps", "", visits(List.of(Visit.details()))));
 		groups.add(new Group("Go to a map", "", visits(Visit.maps())));
 		if (!game.ownMaps.all().isEmpty()) groups.add(new Group("Go to one of your maps", "", visits(Visit.own(game))));
 		groups.add(new Group("Go to a Bed Wars map", "", visits(Visit.beds())));

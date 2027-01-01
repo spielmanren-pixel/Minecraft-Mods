@@ -7,7 +7,11 @@ final class Maps {
 
 	/** Where everyone starts on this one, or null where that's simply a circle. */
 	static int[][] starts(String map, int radius, int players) {
-		return map.equals("COLOSSEUM") ? ColosseumMap.starts(radius, players) : null;
+		return switch (map) {
+			case "COLOSSEUM" -> ColosseumMap.starts(radius, players);
+			case "JUNGLE" -> JungleMap.starts(radius, players);
+			default -> null;
+		};
 	}
 
 	static void draw(String map, Sketch s) {

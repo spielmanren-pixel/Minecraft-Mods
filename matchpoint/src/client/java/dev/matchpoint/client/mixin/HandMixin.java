@@ -1,5 +1,6 @@
 package dev.matchpoint.client.mixin;
 
+import dev.matchpoint.client.Opening;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +14,6 @@ abstract class HandMixin {
 	@Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true, require = 0)
 	private void matchpoint$onlyTheirOwn(CallbackInfo info) {
 		Minecraft client = Minecraft.getInstance();
-		if (client.player != null && client.getCameraEntity() != client.player) info.cancel();
+		if (client.player != null && client.getCameraEntity() != client.player || !Opening.hands()) info.cancel();
 	}
 }

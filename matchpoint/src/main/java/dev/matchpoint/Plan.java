@@ -81,6 +81,39 @@ abstract class Plan extends Site {
 		for (int i = 0; i < 4; i++) what.at(new Turn(i));
 	}
 
+	/** Twice the same, on opposite sides of the middle. */
+	static void halves(Turned what) {
+		for (int i = 0; i < 4; i += 2) what.at(new Turn(i));
+	}
+
+	/**
+	 * Everyone the same way apart on a circle, turned until nobody starts in a piece or right next to one.
+	 *
+	 * @param away how far from the middle, @param taken what takes up ground there: x, z, and how far it goes that way
+	 */
+	static int[][] around(double away, int players, List<int[]> taken) {
+		double best = -1, turn = 0;
+		for (int i = 0; i < 120; i++) {
+			double t = Math.TAU / players * i / 120, nearest = 6;
+			for (int p = 0; p < players && nearest > best; p++) {
+				double x = Math.cos(t + Math.TAU * p / players) * away, z = Math.sin(t + Math.TAU * p / players) * away;
+				for (int[] at : taken) nearest = Math.min(nearest, Math.hypot(Math.max(0, Math.max(at[0] - x, x - at[0] - at[2] + 1)), Math.max(0, Math.max(at[1] - z, z - at[1] - at[3] + 1))));
+			}
+			if (nearest > best + 0.01) {
+				best = nearest;
+				turn = t;
+			}
+		}
+		int[][] starts = new int[players][];
+		for (int p = 0; p < players; p++) starts[p] = new int[] {(int) Math.round(Math.cos(turn + Math.TAU * p / players) * away), (int) Math.round(Math.sin(turn + Math.TAU * p / players) * away)};
+		return starts;
+	}
+
+	/** The same place on the other side of the middle. */
+	static int[] across(int[] at) {
+		return new int[] {1 - at[0] - at[2], 1 - at[1] - at[3], at[2], at[3]};
+	}
+
 	/** Something of the part towards the north, turned. */
 	void set(Turn t, int x, int y, int z, String block) {
 		s.set(t.x(x, z), y, t.z(x, z), block);

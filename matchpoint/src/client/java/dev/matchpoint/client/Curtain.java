@@ -1,5 +1,6 @@
 package dev.matchpoint.client;
 
+import dev.matchpoint.State;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
@@ -12,13 +13,15 @@ public final class Curtain {
 	/** That far away at once is another place. */
 	private static final double JUMP = 64;
 	/** It never stays down longer than this, in seconds. */
-	private static final double MOST = 9, LIFTS = 0.3;
+	private static final double MOST = 6, LIFTS = 0.3;
 	/** Most of the time it's gone before anyone could read a word on it. */
-	private static final double WORDS = 0.7;
+	private static final double WORDS = 1.2;
 	/** After that long it asks for the land once more. When nothing at all happens for a while, it has everything drawn anew. */
 	private static final double ASKS = 2.5, ANEW = 1.5;
 
 	private static Vec3 was;
+	/** Which place they were on. */
+	private static long place;
 	private static Object level;
 	/** When it came down, when it began to lift, and when there was a game the last time. */
 	private static double fell = -1, lifts = -1, played = -100;
@@ -35,6 +38,23 @@ public final class Curtain {
 		return fell >= 0;
 	}
 
+	/** They just died and come back on the land they died on. */
+	private static boolean stays;
+
+	/** Someone comes back to life. @param same whether that's in the world they were in */
+	public static void back(boolean same) {
+		stays = same && MatchpointClient.on();
+	}
+
+	/** A moment later they're back for good. */
+	static void tick() {
+		stays = false;
+	}
+
+	public static boolean stays() {
+		return stays;
+	}
+
 	/** Looks at every picture whether they're somewhere else now, and covers it as long as there's nothing to see. */
 	static void draw(GuiGraphicsExtractor g) {
 		Minecraft client = Minecraft.getInstance();
@@ -45,8 +65,11 @@ public final class Curtain {
 		double now = Motion.now();
 		if (MatchpointClient.on()) played = now;
 		Vec3 eye = client.getCameraEntity().getEyePosition();
-		boolean jumped = was != null && level == client.level && eye.distanceTo(was) > JUMP && now - played < 4;
+		long here = place(eye);
+		// Whoever dies, comes back or watches someone is still on the same map, and that one is there.
+		boolean jumped = was != null && level == client.level && here != place && eye.distanceTo(was) > JUMP && now - played < 4;
 		was = eye;
+		place = here;
 		level = client.level;
 		if (jumped && !WorldDrawing.done(client)) {
 			WorldDrawing.elsewhere();
@@ -63,6 +86,13 @@ public final class Curtain {
 		if (dark <= 0) lifts = -1;
 		else g.fill(0, 0, g.guiWidth(), g.guiHeight(), Math.round(dark * 255) << 24);
 		if (fell >= 0 && now - fell > WORDS) Overlay.scaled(g, (wide, high) -> wait(g, wide, high, client, now));
+	}
+
+	/** The island, each of the maps, or anything else that's as far away. */
+	private static long place(Vec3 eye) {
+		int[] spots = MatchpointClient.state.spots;
+		if (spots == null) return 0;
+		return Math.round((eye.x - spots[0]) / State.AWAY) << 32 | Math.round((eye.z - spots[1]) / State.AWAY) & 0xFFFFFFFFL;
 	}
 
 	/** When the land never came, or it's there and nothing draws it. Both are rare, and neither goes away by itself. */

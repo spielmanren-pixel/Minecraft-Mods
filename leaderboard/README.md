@@ -41,4 +41,6 @@ playing with friends, so someone who really wants to cheat still can.
 | `GET /player/<id>` | One player, and their place |
 | `POST /round` | One finished round |
 | `POST /bring` | What a host's players did before there was a leaderboard, once |
+| `GET /bests` | The ten best at everything in the lobby |
+| `POST /best` | The best some players ever did there |
 | `POST /hide` | Takes someone off, or puts them back |

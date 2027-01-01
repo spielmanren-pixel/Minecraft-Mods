@@ -1,9 +1,6 @@
 package dev.matchpoint;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -42,14 +39,22 @@ public final class Prefs {
 	private final Map<UUID, List<String>> bar = new HashMap<>();
 	private boolean changed;
 
-	Prefs(Path file) {
+	/** @param world the file of a world that still has its own, or null */
+	Prefs(Path file, Path world) {
 		this.file = file;
-		try {
-			if (!Files.exists(file)) return;
-			JsonObject saved = Settings.GSON.fromJson(Files.readString(file), JsonObject.class);
-			if (saved == null) return;
-			for (var e : saved.entrySet()) {
-				if (!e.getValue().isJsonObject()) continue;
+		JsonObject mine = Vault.read(file, JsonObject.class), old = world == null ? null : Vault.read(world, JsonObject.class);
+		if (old != null) {
+			if (mine != null) mine.entrySet().forEach(e -> old.add(e.getKey(), e.getValue()));
+			mine = old;
+			changed = true;
+		}
+		if (mine != null) take(mine);
+	}
+
+	private void take(JsonObject saved) {
+		for (var e : saved.entrySet()) {
+			if (!e.getValue().isJsonObject()) continue;
+			try {
 				Map<Pref, Integer> mine = new EnumMap<>(Pref.class);
 				list(e, "QUICK", quick);
 				list(e, "BAR", bar);
@@ -60,9 +65,9 @@ public final class Prefs {
 					if (i > 0) mine.put(pref, i);
 				}
 				if (!mine.isEmpty()) all.put(UUID.fromString(e.getKey()), mine);
+			} catch (RuntimeException problem) {
+				Matchpoint.LOGGER.warn("Could not read what {} chose", e.getKey(), problem);
 			}
-		} catch (IOException | JsonParseException | IllegalArgumentException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", file, e);
 		}
 	}
 
@@ -82,11 +87,7 @@ public final class Prefs {
 			one.add(what, page);
 			saved.add(id.toString(), one);
 		}));
-		try {
-			Files.writeString(file, Settings.GSON.toJson(saved));
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, saved);
 	}
 
 	private static void list(Map.Entry<String, com.google.gson.JsonElement> e, String what, Map<UUID, List<String>> into) {

@@ -6,8 +6,6 @@ import com.google.gson.JsonParseException;
 import dev.matchpoint.Options.Option;
 import dev.matchpoint.Options.Page;
 import dev.matchpoint.Options.Section;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -86,17 +84,13 @@ public class Menus {
 		every = new SettingsPage(game, this);
 		sharedFile = file.resolveSibling("matchpoint-settings.json");
 		try {
-			if (Files.exists(sharedFile)) shared = Settings.fromJson(Files.readString(sharedFile));
-		} catch (IOException | RuntimeException e) {
+			JsonObject there = Vault.read(sharedFile, JsonObject.class);
+			if (there != null) shared = Settings.fromJson(there.toString());
+		} catch (RuntimeException e) {
 			Matchpoint.LOGGER.warn("Could not read {}", sharedFile, e);
 		}
-		try {
-			if (!Files.exists(file)) return;
-			JsonObject saved = Settings.GSON.fromJson(Files.readString(file), JsonObject.class);
-			if (saved != null) saved.entrySet().stream().filter(e -> e.getValue().isJsonObject()).forEach(e -> own.put(e.getKey(), e.getValue().getAsJsonObject()));
-		} catch (IOException | JsonParseException e) {
-			Matchpoint.LOGGER.warn("Could not read {}", file, e);
-		}
+		JsonObject saved = Vault.read(file, JsonObject.class);
+		if (saved != null) saved.entrySet().stream().filter(e -> e.getValue().isJsonObject()).forEach(e -> own.put(e.getKey(), e.getValue().getAsJsonObject()));
 	}
 
 	// Who may do what
@@ -264,19 +258,11 @@ public class Menus {
 	void saveShared() {
 		if (!sharedChanged || shared == null) return;
 		sharedChanged = false;
-		try {
-			Files.writeString(sharedFile, shared.toJson());
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", sharedFile, e);
-		}
+		Vault.keep(sharedFile, shared.toJson());
 	}
 
 	private void save() {
-		try {
-			Files.writeString(file, Settings.GSON.toJson(own));
-		} catch (IOException e) {
-			Matchpoint.LOGGER.warn("Could not save {}", file, e);
-		}
+		Vault.keep(file, own);
 	}
 
 	/** Whoever's panel these settings come from, or null when they aren't here. */

@@ -36,9 +36,11 @@ final class Visit extends Lobby.Fun {
 	/** What stood there before still has to be cleared away. */
 	private boolean dirty;
 	private int spot, empty;
+	final Details details;
 
 	Visit(Lobby lobby) {
 		super(lobby);
+		details = new Details(lobby);
 	}
 
 	/** Every map there is, from the ones for fights to the ones that belong to one game. */
@@ -47,7 +49,14 @@ final class Visit extends Lobby.Fun {
 		all.addAll(own(game));
 		all.addAll(beds());
 		all.addAll(arenas());
+		all.add(details());
 		return all;
+	}
+
+	/** Small things for the maps, each on a plot with a number. */
+	static Stop details() {
+		return new Stop(Details.KEY, ArenaMap.DETAILS.label, Icons.map(ArenaMap.DETAILS), s -> {
+		});
 	}
 
 	static List<Stop> maps() {
@@ -127,6 +136,7 @@ final class Visit extends Lobby.Fun {
 		builder = null;
 		built = false;
 		spot = empty = 0;
+		details.close();
 		stop = to;
 	}
 
@@ -158,7 +168,7 @@ final class Visit extends Lobby.Fun {
 			}
 			if (builder == null) {
 				if (game.journal().tidying() || !lobby.ready(lobby.visiting())) return;
-				builder = game.mapFor(settings(game, stop), lobby.visiting());
+				builder = stop.key().equals(Details.KEY) ? new MapBuilder(game.arenaLevel(), lobby.visiting(), ArenaMap.DETAILS, DetailMap.RADIUS, 8, 1) : game.mapFor(settings(game, stop), lobby.visiting());
 				if (builder == null) {
 					close();
 					return;
@@ -167,6 +177,7 @@ final class Visit extends Lobby.Fun {
 			}
 			built = game.bots.people().size() == 1 ? builder.tick() : builder.quietly();
 			if (!built) return;
+			if (stop.key().equals(Details.KEY)) details.open(builder.center);
 			for (UUID id : List.copyOf(coming)) {
 				ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 				if (p != null) arrive(p, 0);
@@ -192,7 +203,7 @@ final class Visit extends Lobby.Fun {
 
 	/** That one is probably next, so it's drawn already. */
 	static void draws(Game game, String key) {
-		stops(game).stream().filter(s -> s.key().equals(key)).findFirst().ifPresent(s -> game.draws(settings(game, s)));
+		if (!key.equals(Details.KEY)) stops(game).stream().filter(s -> s.key().equals(key)).findFirst().ifPresent(s -> game.draws(settings(game, s)));
 	}
 
 	/** At one of the places where a game would begin. */
@@ -207,7 +218,8 @@ final class Visit extends Lobby.Fun {
 		}
 		List<Vec3> starts = builder.starts();
 		spot = Math.floorMod(at, starts.size());
-		lobby.put(p, starts.get(spot), Vec3.atBottomCenterOf(builder.center));
+		// There every row faces the same way.
+		lobby.put(p, starts.get(spot), details.open() ? starts.get(spot).add(0, 0, -10) : Vec3.atBottomCenterOf(builder.center));
 		game.hud.gone(p, Hud.Line.LOADING);
 		Game.soundFor(p, SoundEvents.PLAYER_TELEPORT, 1.2f);
 	}

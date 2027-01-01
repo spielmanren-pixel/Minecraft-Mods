@@ -171,6 +171,8 @@ public class Game {
 	/** The same powers in the game's own dialogs, for an owner without the mod. */
 	final OwnerMenus ownerMenus = new OwnerMenus(this, owner);
 	final Testing testing = new Testing(this);
+	/** The owner tried something out in this match, so it doesn't count for anyone. */
+	private boolean tested;
 
 	Owner owner() {
 		return owner;
@@ -231,17 +233,23 @@ public class Game {
 		hud = new Hud(server);
 		board = new Board(server);
 		bar.setVisible(false);
-		prefs = new Prefs(file().resolveSibling("matchpoint-prefs.json"));
-		records = new Records(file().resolveSibling("matchpoint-records.json"));
-		stats = Stats.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		// Everything that isn't about this one world is in the same place for all of them.
+		Path everything = Vault.folder(), world = file().toAbsolutePath().normalize().getParent(), kept = Vault.world(world);
+		boolean bring = Vault.fresh(world);
+		prefs = new Prefs(kept.resolve("matchpoint-prefs.json"), bring ? world.resolve("matchpoint-prefs.json") : null);
+		records = new Records(world.resolve("matchpoint-records.json"), kept.resolve("matchpoint-bests.json"), bring || !Files.exists(kept.resolve("matchpoint-bests.json")));
+		stats = Stats.load(everything);
 		stats.bring(file().toAbsolutePath().normalize().toString(), records);
-		presets = new Presets(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
-		ownMaps = new OwnMaps(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		presets = new Presets(everything);
+		ownMaps = new OwnMaps(everything);
 		ownMaps.changed = () -> server.getPlayerList().getPlayers().forEach(this::sendState);
-		tours = new Tours(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
-		online = new Online(this, net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+		tours = new Tours(this, everything);
+		online = new Online(this, everything);
+		records.told = online::best;
 		menus = new Menus(this, file().resolveSibling("matchpoint-menus.json"));
-		recaps = new Recaps(this, file().resolveSibling("matchpoint-summaries.json"));
+		recaps = new Recaps(this, kept.resolve("matchpoint-summaries.json"), bring ? world.resolve("matchpoint-summaries.json") : null);
+		if (bring) replays.bring(world.resolve("matchpoint-replays"));
+		Vault.done(world);
 		owner.load(file().resolveSibling("matchpoint-owner.json"));
 		load();
 		loadQuiet();
@@ -439,6 +447,7 @@ public class Game {
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
 				case "menu" -> menus.open(player, data.equals("preview"));
 				case "owner" -> owner.act(player, data);
+				case "sounds" -> owner.sounds.act(player, data);
 				case "target" -> powersFor = data;
 				case "me" -> menus.me(player, new String[] {"me"});
 				case "replay" -> {
@@ -488,6 +497,7 @@ public class Game {
 		state.leaderboard = online.address();
 		state.vote = mapVote(player);
 		Settings.BotSkill skill = phase == Phase.LOBBY && lobby != null ? lobby.ring.asks(player.getUUID()) : null;
+		state.spots = lobby == null ? null : lobby.corner();
 		state.pit = skill == null ? null : skill.name();
 		state.walk = testing.walk.leads(player.getUUID()) ? testing.walk.now() : null;
 		state.deeds = menus.you.deeds(player);
@@ -547,6 +557,7 @@ public class Game {
 				state.powers = ownerMenus.forPanel(player, powersFor);
 			}
 			state.recent = owner.recentLabels();
+			state.clips = owner.sounds.known();
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				Contestant c = contestants.get(p.getUUID());
 				State.PlayerInfo info = new State.PlayerInfo(p.getStringUUID(), p.getPlainTextName());
@@ -558,6 +569,8 @@ public class Game {
 				info.size = owner.size(p);
 				info.boosts = List.copyOf(owner.boosts(p));
 				info.sneaky = List.copyOf(owner.sneaky.of(p.getUUID()));
+				info.sounds = owner.sounds.of(p.getUUID());
+				info.hears = SoundSwaps.hears(p);
 				info.watched = p.getUUID().equals(owner.watched());
 				info.limits = owner.limitsOf(p);
 				info.owner = mayControl(p);
@@ -651,6 +664,8 @@ public class Game {
 	void start(ServerPlayer host, Settings chosen, ServerPlayer by) {
 		recaps.forget();
 		if (phase == Phase.RESTORING || phase.running()) return;
+		testing.plays();
+		tested = testing.on();
 		// It's on its way already.
 		if (lobby != null && (lobby.middle == null || lobby.starting())) return;
 		opening = null;
@@ -2001,16 +2016,13 @@ public class Game {
 		tellVote();
 	}
 
-	/** How many ticks it took until this map stood there. */
-	private int builtIn;
 	/** Everyone has seen this map from above already, and it's on their screen. */
 	private boolean flown;
 
 	/** Looks at the map from above until it's there and drawn. In the lobby everyone keeps running around until it's built. */
 	private void fly(Vec3 middle, Sketch map) {
 		if (flyover != null || flown || Flyover.off || !settings.flyover) return;
-		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, random().nextDouble() * Math.TAU);
-		flyover.waited = builtIn;
+		flyover = new Flyover(arenaLevel(), middle, mapRadius(), map, settings.countdown);
 		note(Mark.on(Component.literal(settings.mapLabel()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), Mark.PLACE), Component.literal(settings.goal.label).withStyle(ChatFormatting.WHITE));
 	}
 
@@ -2044,7 +2056,6 @@ public class Game {
 			return;
 		}
 		center = builder.center;
-		builtIn = clock;
 		replays.arenaAt(center);
 		starts = builder.starts();
 		ground = builder.ground();
@@ -2499,17 +2510,15 @@ public class Game {
 				return p == null || c.spot == null || hasChunksAround(p, BlockPos.containing(c.spot), 2);
 			});
 			if (flyover != null) {
-				if (!flyover.over(ready)) return;
-				flyover = null;
-				loadedAt = clock - READY_TICKS + 6;
-				return;
-			}
-			if (!ready) {
+				if (!flyover.ready(ready)) return;
+				// The first number comes the moment the camera sets off.
+				loadedAt = clock - READY_TICKS;
+			} else if (!ready) {
 				if (clock % 10 == 0) eachContestant((c, p) -> steady(p, Hud.Line.LOADING, Component.literal("Loading the map...").withStyle(ChatFormatting.AQUA)));
 				return;
 			}
 			// A moment more, so their game can draw what just arrived.
-			loadedAt = clock + 10;
+			if (flyover == null) loadedAt = clock + 10;
 		}
 		int counting = clock - loadedAt - READY_TICKS;
 		if (counting < 0 || counting % 20 != 0) return;
@@ -2522,6 +2531,8 @@ public class Game {
 				number = 4;
 			} else eachContestant((c, p) -> Menus.close(p));
 		}
+		// It lands exactly when the numbers are over, also when that's sooner than it was.
+		if (flyover != null && number > 0) flyover.go(number * 20);
 		if (number > 0) {
 			// Which side you're on, right under the numbers.
 			if (settings.teams > 0) eachContestant((c, p) -> {
@@ -2545,6 +2556,8 @@ public class Game {
 	// Fighting
 
 	private void startFight() {
+		if (flyover != null) flyover.stop();
+		flyover = null;
 		ladder = new ArrayList<>();
 		for (int i = 0; i < settings.weapons; i++) ladder.add(LADDER.get(Math.round(i * (LADDER.size() - 1f) / (settings.weapons - 1))));
 		eachContestant((c, p) -> {
@@ -2656,6 +2669,7 @@ public class Game {
 		if (settings.safeTimer && clock % 10 == 0) eachFighter((c, p) -> {
 			int left = c.safeUntil - clock;
 			if (left > 0 && p.isAlive()) steady(p, Hud.Line.WAIT, Component.literal("Safe for " + (left + 19) / 20 + "s").withStyle(ChatFormatting.GREEN));
+			else if (left > -20) hud.gone(p, Hud.Line.WAIT);
 		});
 		if (settings.autoArmor && clock % 20 == 10) eachFighter((c, p) -> {
 			if (p.isAlive() && !Goals.isPartOfGoal(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) putOnArmor(p);
@@ -3375,7 +3389,7 @@ public class Game {
 			.append(Component.literal("  " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.mapLabel())).withStyle(st -> st.withColor(ChatFormatting.DARK_GRAY).withBold(false))));
 		if (siege) {
 			sendResults(winner);
-			stats.round(this, contestants.values(), c -> winner.isPresent());
+			if (!tested) stats.round(this, contestants.values(), c -> winner.isPresent());
 			recaps.round(winner, play != null ? play.verdict(winner.isPresent()) : winner.isPresent() ? "You survived!" : "The monsters won!", winner.isPresent() ? 0xFFC94D : 0xFF6B6B, true);
 		}
 		boolean through = false;
@@ -3388,20 +3402,23 @@ public class Game {
 			sendResults(winner);
 			List<String> firsts = new ArrayList<>();
 			contestants.values().forEach(c -> {
-				if (Bots.is(c.id)) return;
+				if (Bots.is(c.id) || tested) return;
 				String best = records.add(c.id.toString(), c.name, won(c, winner), c.kills, c.deaths, c.bestStreak);
 				if (best != null) firsts.add(c.name + ": " + best);
 			});
-			records.save();
-			stats.round(this, contestants.values(), c -> won(c, winner));
+			if (!tested) {
+				records.save();
+				stats.round(this, contestants.values(), c -> won(c, winner));
+			}
 			recaps.round(winner, winner.isPresent() ? sideName(winner.get()) + (through && match.bracket.champion() == null ? many(winner.get()) ? " go on!" : " goes on!" : wins(winner.get())) : "It's a draw!", winner.isPresent() ? colorOf(winner.get()) : 0xFFE66B, false);
 			firsts.forEach(recaps::news);
+			if (tested) recaps.news("Test mode, so this round doesn't count");
 		}
 		String champion = null;
 		List<String> champions = matchRunning && contested ? match.champions() : List.of();
 		if (!champions.isEmpty()) {
 			matchRunning = false;
-			stats.match(this, contestants.values(), champions);
+			if (!tested) stats.match(this, contestants.values(), champions);
 			String names = String.join(" and ", champions);
 			String won = (champions.size() == 1 ? "wins" : "win") + (match.bracket != null ? " the tournament!" : " the match!");
 			champion = names + " " + won;
@@ -3934,8 +3951,8 @@ public class Game {
 		if (c.takenFrom.size() > 1) more.add("Damage you took: " + String.join(", ", c.takenFrom.entrySet().stream().sorted(Map.Entry.<UUID, Float>comparingByValue().reversed()).limit(4)
 			.map(e -> (contestants.containsKey(e.getKey()) ? contestants.get(e.getKey()).name : "?") + " " + hearts(e.getValue())).toList()));
 		// Old rivals: how it stands between these two in this world, counting this one.
-		if (!Bots.is(killer) && !Bots.is(player)) records.addTakedown(killer.getStringUUID(), player.getStringUUID());
-		if (!Bots.is(killer) && !Bots.is(player)) stats.took(killer.getStringUUID(), killer.getPlainTextName(), player.getStringUUID());
+		if (!tested && !Bots.is(killer) && !Bots.is(player)) records.addTakedown(killer.getStringUUID(), player.getStringUUID());
+		if (!tested && !Bots.is(killer) && !Bots.is(player)) stats.took(killer.getStringUUID(), killer.getPlainTextName(), player.getStringUUID());
 		int[] between = records.between(killer.getStringUUID(), player.getStringUUID());
 		if (between[0] + between[1] >= 3) more.add("They've killed you " + between[0] + (between[0] == 1 ? " time" : " times") + ", you've killed them " + between[1]);
 		MutableComponent line = Component.literal(killer.getPlainTextName() + " killed you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left.").withStyle(ChatFormatting.GRAY);
@@ -4752,6 +4769,9 @@ public class Game {
 
 	private void comeBack(Contestant c, ServerPlayer player) {
 		c.backAt = 0;
+		// They're back, so nothing says any more that they aren't.
+		hud.gone(player, Hud.Line.BACK);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(false));
 		Contestant at = safestSpot(c);
 		Vec3 back = play == null ? null : play.backAt(c);
 		moveTo(player, back != null ? back : at.spot, back != null ? yawTowards(back, Vec3.atBottomCenterOf(center)) : at.yaw);
@@ -5508,6 +5528,7 @@ public class Game {
 		}
 		owner.tick();
 		testing.tick();
+		if (testing.on()) tested = true;
 		// While everyone looks at how it was, the lobby and the world wait. The lobby would bring them all back to it.
 		if (replays.playing()) {
 			if (lobby != null) lobby.stay();
@@ -5987,6 +6008,8 @@ public class Game {
 	static void freeze(ServerPlayer player, boolean on) {
 		setModifier(player, Attributes.MOVEMENT_SPEED, FREEZE, on ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		setModifier(player, Attributes.JUMP_STRENGTH, FREEZE, on ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		// The game would say that they can walk again a moment after it says how wide their view is, and it would jump in between.
+		if (!on && player.connection != null) player.connection.send(new net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket(player.getId(), player.getAttributes().getSyncableAttributes()));
 		wideView(player, on);
 	}
 

@@ -42,8 +42,9 @@ final class Climb extends Lobby.Fun {
 		show();
 	}
 
-	private void show() {
-		board = lobby.words(board, lobby.at(course.start().midX() - 2.6, 2.7, course.start().midZ() - 1.6), lobby.board(course.label, course.key, true, 5), 1);
+	@Override
+	void show() {
+		board = lobby.words(board, lobby.at(course.start().midX() - 2.6, 2.7, course.start().midZ() - 1.6), lobby.board(course.label, course.key, 5), 1);
 	}
 
 	private Vec3 on(int i) {
@@ -62,15 +63,6 @@ final class Climb extends Lobby.Fun {
 		}
 		Course.Step end = course.end();
 		return Math.abs(at.y - end.y()) < 1.6 && Math.hypot(at.x - end.midX(), at.z - end.midZ()) < course.top ? course.steps.size() - 1 : -1;
-	}
-
-	/** On a branch or something else right next to where they are anyway, so nobody has to bring them back. */
-	private boolean beside(Run r, Vec3 at) {
-		for (int i = r.last; i <= Math.min(r.last + 1, course.steps.size() - 1); i++) {
-			Course.Step s = course.steps.get(i);
-			if (at.y > s.y() - 1.7 && Math.hypot(at.x - s.midX(), at.z - s.midZ()) < s.wide() / 2.0 + 2.5) return true;
-		}
-		return false;
 	}
 
 	@Override
@@ -105,13 +97,14 @@ final class Climb extends Lobby.Fun {
 		}
 		if (at >= r.step) r.last = at;
 		Vec3 here = lobby.from(p);
-		// Only when they really landed somewhere else. The moment they touch the edge of something doesn't count.
-		boolean off = p.isInWater() || p.onGround() && (at < 0 ? !beside(r, here) : at < r.step);
+		// Nothing but the steps counts, not even the wood that holds them. Only the moment they touch an edge doesn't matter.
+		boolean off = p.isInWater() || p.onGround() && at < r.step;
 		r.off = off ? r.off + 1 : 0;
 		if (r.last == 0) {
-			// Nobody jumped yet. They just walk on.
-			if (r.off > 1) leave(p);
-		} else if (r.off > 1 || here.y < Math.min(course.steps.get(r.last).y(), course.steps.get(Math.min(r.last + 1, course.steps.size() - 1)).y()) - 4) back(p, r, r.step);
+			// Whoever misses the very first jump tries it again. Whoever just walks on does that.
+			if (p.isInWater() || here.y < course.start().y() - 1.5) back(p, r, 0);
+			else if (r.off > 1) leave(p);
+		} else if (r.off > 2 || here.y < Math.min(course.steps.get(r.last).y(), course.steps.get(Math.min(r.last + 1, course.steps.size() - 1)).y()) - 4) back(p, r, r.step);
 		if (runs.containsKey(p.getUUID())) game.steady(p, Hud.Line.RUN, Component.literal(Lobby.time(now - r.from)).withStyle(ChatFormatting.WHITE));
 	}
 

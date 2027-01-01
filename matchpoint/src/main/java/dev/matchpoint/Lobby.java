@@ -3,15 +3,20 @@ package dev.matchpoint;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -54,6 +59,10 @@ final class Lobby {
 
 		/** Everyone's on the island now. */
 		abstract void open();
+
+		/** Its board changed. */
+		void show() {
+		}
 
 		abstract void tick(ServerPlayer p, int now);
 
@@ -142,6 +151,11 @@ final class Lobby {
 		s.weather = Settings.Weather.CLEAR;
 		s.chaos = Settings.Chaos.OFF;
 		return s;
+	}
+
+	/** The place the island and the maps are counted from, and how high the island is. */
+	int[] corner() {
+		return new int[] {anchor.getX(), anchor.getZ(), (middle != null ? middle : anchor).getY()};
 	}
 
 	// Where everything is
@@ -335,9 +349,8 @@ final class Lobby {
 	/** Whether that part of the island always stays the way it is. The dropper's floors, and what people hit or break at the docks, don't. */
 	boolean fixed(BlockPos at) {
 		int x = at.getX() - middle.getX(), y = at.getY() - middle.getY(), z = at.getZ() - middle.getZ();
-		int[] bed = Lane.BEDS.goal();
 		for (int[] target : Lane.TARGETS) if (target[0] == x && target[1] == y && target[2] == z) return false;
-		return !(y < 0 && Math.hypot(x - Well.X, z - Well.Z) <= Well.WIDE) && !(y >= bed[1] && y <= bed[1] + 2 && Math.abs(x - bed[0]) <= 3 && Math.abs(z - bed[2]) <= 2);
+		return !(y < 0 && Math.hypot(x - Well.X, z - Well.Z) <= Well.WIDE) && !(y >= 0 && y <= 2 && Math.abs(z - Lane.BEDS.z) <= 2 && java.util.Arrays.stream(Lane.ISLES).anyMatch(isle -> Math.abs(x - isle) <= 3));
 	}
 
 	// On the island
@@ -396,10 +409,11 @@ final class Lobby {
 	}
 
 	/** A name, and the best there are under it. */
-	Component board(String title, String what, boolean time, int most) {
+	Component board(String title, String what, int most) {
+		boolean time = Records.low(what);
 		MutableComponent text = Component.literal(title).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
 		int i = 0;
-		for (Records.Best best : game.records.top(what, time, most)) text.append(Component.literal("\n" + (most > 1 ? ++i + ". " : "") + best.name + "  ").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false)))
+		for (Records.Best best : game.online.best(what, most)) text.append(Component.literal("\n" + (most > 1 ? ++i + ". " : "") + best.name + "  ").withStyle(s -> s.withColor(ChatFormatting.GRAY).withBold(false)))
 			.append(Component.literal(time ? time(best.value) : "" + best.value).withStyle(s -> s.withColor(ChatFormatting.GOLD).withBold(false)));
 		return text;
 	}
@@ -409,15 +423,25 @@ final class Lobby {
 		return ticks / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d.%02d", ticks / 20 % 60, ticks % 20 * 5);
 	}
 
+	/** Writes it down when it's the best they ever did. What the owner does to try things out isn't. */
+	boolean keeps(ServerPlayer p, String what, int value) {
+		return !Bots.is(p) && !game.testing.tries(p) && game.records.best(what, p.getStringUUID(), p.getPlainTextName(), value);
+	}
+
 	/** Someone did well. Says so to them, and to everyone when nobody here did better. */
 	void done(ServerPlayer p, String what, String title, int value, boolean time) {
 		String id = p.getStringUUID(), says = time ? time(value) : "" + value;
-		List<Records.Best> before = Bots.is(p) ? List.of() : game.records.top(what, time, 1);
-		boolean mine = !Bots.is(p) && game.records.best(what, id, p.getPlainTextName(), value, time);
+		List<Records.Best> before = Bots.is(p) ? List.of() : game.records.top(what, 1);
+		boolean mine = keeps(p, what, value);
 		boolean first = mine && !before.isEmpty() && (time ? value < before.getFirst().value : value > before.getFirst().value);
-		game.flash(p, Component.literal(says).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(mine && time ? "  Your best time" : "").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(false))));
+		game.flash(p, Component.literal(says).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(game.testing.tries(p) ? "  Test mode" : mine && time ? "  Your best time" : "").withStyle(s -> s.withColor(game.testing.tries(p) ? ChatFormatting.GRAY : ChatFormatting.GREEN).withBold(false))));
 		Game.soundFor(p, mine ? SoundEvents.PLAYER_LEVELUP : SoundEvents.EXPERIENCE_ORB_PICKUP, 1);
 		if (first) game.broadcast(Component.literal(p.getPlainTextName() + " has the best " + (time ? "time" : "streak") + " in " + title + ": " + says).withStyle(ChatFormatting.GRAY));
+	}
+
+	/** The boards say what's true now. */
+	void boards() {
+		for (Fun f : fun) f.show();
 	}
 
 	/** What they're doing here, or null. */
@@ -484,9 +508,23 @@ final class Lobby {
 			if (now % 10 == 0 && at(p) == null && (p.getInventory().getItem(0).isEmpty() || !Goals.marked(p.getInventory().getItem(0), "menu"))) carry(p);
 		}
 		catchFallers();
+		fountain(all, now);
 		if (now % 20 == 5) apart(all);
 		if (now % 10 == 4) fields.tick();
 		if (now % 40 == 20 && next == null) game.bots.fill(game.menus.startSettings());
+	}
+
+	/** What the fountain sounds like from close by. Whoever has the mod sees their own water in it, and the others get splashes. */
+	private void fountain(List<ServerPlayer> all, int now) {
+		Vec3 top = at(0, 4.1, LobbyMap.SQUARE_Z);
+		for (ServerPlayer p : all) {
+			double far = p.position().distanceTo(top);
+			if (now % 50 == 0 && far < 15 && !Game.QUIET.contains(p.getUUID())) p.connection.send(new ClientboundSoundPacket(Holder.direct(SoundEvents.WATER_AMBIENT), SoundSource.AMBIENT, top.x, top.y - 2, top.z, 0.35f, 1.1f, game.random().nextLong()));
+			if (now % 2 != 0 || far > 40 || ServerPlayNetworking.canSend(p, Net.StateMessage.TYPE)) continue;
+			game.arenaLevel().sendParticles(p, ParticleTypes.SPLASH, false, false, top.x, top.y, top.z, 14, 0.25, 0.1, 0.25, 0.4);
+			double a = now * 0.13;
+			for (int i = 0; i < 4; i++) game.arenaLevel().sendParticles(p, ParticleTypes.FALLING_WATER, false, false, top.x + Math.cos(a + i * Math.PI / 2) * 2.7, top.y - 1.6, top.z + Math.sin(a + i * Math.PI / 2) * 2.7, 3, 0.35, 0.05, 0.35, 0);
+		}
 	}
 
 	// What they do

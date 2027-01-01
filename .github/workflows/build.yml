@@ -61,7 +61,7 @@ jobs:
           - "fly jungle,canyon nextgames tools,freshtwists combat"
           - "soak1 display fun races sports"
           - "botfights heads twists rewards"
-          - "botballs modes replays nextmaps"
+          - "botballs modes replays nextmaps swaps"
           - "monkey2 botsecrets botbuild floorgames jokes"
           - "botparty castle botbeds cards nexttwists"
           - "colosseum,sky_islands paintbuild,hidebluff extras bedlooks sologoals nextrest"
@@ -98,6 +98,8 @@ jobs:
           PACKED: 1
           # The virtual screen has no sRGB support.
           SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
+          # There's no speaker. The test of the sounds gets one that only pretends.
+          ALSOFT_DRIVERS: ${{ contains(matrix.tests, 'swaps') && 'null' || '' }}
         run: |
           bad=""
           for group in $TESTS; do

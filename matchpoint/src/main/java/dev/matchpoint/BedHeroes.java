@@ -280,7 +280,7 @@ final class BedHeroes {
 			for (int i = 0; i < 4; i++) {
 				double x = Math.cos(o + Math.PI / 2 * i) * 6.6 * q, z = Math.sin(o + Math.PI / 2 * i) * 6.6 * q;
 				for (int[] e : map.plan.emeralds) least = Math.min(least, far(e[0] - x, e[2] - z));
-				for (BedPlan.Base b : map.plan.bases) if (x * b.x() + z * b.z() > 0) least = Math.min(least, Sketch.fromLine((int) x, (int) z, 0, 0, b.x(), b.z()) + 1);
+				for (double[] w : map.ways) if (x * w[0] + z * w[1] > 0) least = Math.min(least, Math.abs(x * w[1] - z * w[0]) + 1);
 			}
 			if (least > best) {
 				best = least;

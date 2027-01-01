@@ -1,7 +1,6 @@
 package dev.matchpoint;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,7 +21,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -42,13 +40,8 @@ public final class Sneaky {
 	public static final List<Troll> ALL = List.of(
 		new Troll("swap", "Item swap", "2 of their items swap places every minute.", "Hands"),
 		new Troll("drift", "Hotbar drift", "Their hotbar slot moves over now and then.", "Hands"),
-		new Troll("roulette", "Hand roulette", "Their item swaps with one from their bag now and then.", "Hands"),
 		new Troll("shrink", "Slowly shrinking", "A little smaller every minute.", "Body"),
 		new Troll("grow", "Slowly growing", "A little bigger every minute.", "Body"),
-		new Troll("sticky", "Sticky shoes", "They walk a bit slower.", "Body"),
-		new Troll("arms", "Short arms", "They can't reach as far.", "Hands"),
-		new Troll("heavy", "Heavy pockets", "Their jumps are a bit lower.", "Body"),
-		new Troll("peckish", "Always peckish", "They get hungry faster.", "Body"),
 		new Troll("hiccups", "Hiccups", "A little hop and a hic now and then.", "Body"),
 		new Troll("sneeze", "Sneezes", "A sneeze pushes them back now and then.", "Body"),
 		new Troll("footsteps", "Footsteps", "Footsteps behind them. Only they hear them.", "Sounds"),
@@ -56,22 +49,15 @@ public final class Sneaky {
 		new Troll("ouch", "Phantom ouch", "Their screen shakes as if they got hit.", "Sights"),
 		new Troll("cloud", "Own little cloud", "It rains, but only for them.", "Sights"),
 		new Troll("phantom", "Phantom blocks", "Blocks appear that aren't really there.", "Sights"),
-		new Troll("wobble", "Wobbly view", "Their view turns a tiny bit now and then.", "Sights"),
 		new Troll("lag", "Lag spikes", "They snap back a few steps now and then.", "Body"),
-		new Troll("chilly", "Chilly", "Their screen frosts over now and then.", "Sights"),
-		new Troll("levelup", "Fake level up", "They hear a level up that didn't happen.", "Sounds"),
-		new Troll("slowhands", "Slow hands", "Their hits charge a bit slower.", "Hands"),
 		new Troll("twitch", "Twitchy arm", "Their arm swings by itself.", "Hands"),
-		new Troll("squelch", "Squelchy shoes", "A wet squelch every few steps.", "Sounds"),
 		new Troll("knock", "Knock knock", "Someone knocks on a door that isn't there.", "Sounds"),
 		new Troll("moo", "Moo", "They hear a cow. There is no cow.", "Sounds"),
 		new Troll("ding", "Phantom ding", "It sounds like someone said their name in chat.", "Sounds"),
 		new Troll("hum", "Stuck in their head", "The same 3 notes, again and again.", "Sounds"),
 		new Troll("blink", "Heavy eyelids", "Their screen goes black for a blink.", "Sights"),
 		new Troll("shadow", "Someone there?", "A dark shape far away. Only they see it.", "Sights"),
-		new Troll("petals", "Petals", "Petals keep falling around them.", "Sights"),
 		new Troll("stink", "Stink cloud", "Everyone sees it but them.", "Sights"),
-		new Troll("glitter", "Glitter", "They sparkle. Everyone sees it but them.", "Sights"),
 		new Troll("squeaky", "Squeaky shoes", "Everyone hears them but them.", "Sounds"),
 		new Troll("trombone", "Sad trombone", "4 sad notes for everyone when they die.", "Sounds"),
 		new Troll("echo", "Echo", "What they type comes back a bit later.", "Sounds"),
@@ -85,10 +71,6 @@ public final class Sneaky {
 	}
 
 	private static final Identifier SCALE = Matchpoint.id("sneaky_scale");
-	private static final Identifier SPEED = Matchpoint.id("sneaky_speed");
-	private static final Identifier REACH = Matchpoint.id("sneaky_reach");
-	private static final Identifier GRAVITY = Matchpoint.id("sneaky_gravity");
-	private static final Identifier HANDS = Matchpoint.id("sneaky_hands");
 
 	private final Game game;
 	private final Map<UUID, Set<String>> on = new HashMap<>();
@@ -102,7 +84,7 @@ public final class Sneaky {
 	private final Map<UUID, BlockPos> fake = new HashMap<>();
 	private final Map<UUID, Boolean> raining = new HashMap<>();
 	private int ticks;
-	/** Where they were at the last squelch. */
+	/** Where they were at the last squeak. */
 	private final Map<UUID, Vec3> walked = new HashMap<>();
 
 	/** One note of the tune in someone's head. */
@@ -157,7 +139,7 @@ public final class Sneaky {
 
 	private static int first(String key, RandomSource random) {
 		return switch (key) {
-			case "sticky", "arms", "heavy", "slowhands", "stink", "glitter", "squeaky" -> 1;
+			case "stink", "squeaky" -> 1;
 			default -> 200 + random.nextInt(400);
 		};
 	}
@@ -166,9 +148,7 @@ public final class Sneaky {
 	private static int again(String key, RandomSource random) {
 		int base = switch (key) {
 			case "swap", "shrink", "grow" -> 1200;
-			case "roulette" -> 2400;
 			case "drift" -> 900;
-			case "peckish" -> 200;
 			case "hiccups" -> 700;
 			case "sneeze" -> 1300;
 			case "footsteps" -> 600;
@@ -176,18 +156,14 @@ public final class Sneaky {
 			case "ouch" -> 1000;
 			case "cloud" -> 2400;
 			case "phantom" -> 900;
-			case "wobble" -> 500;
 			case "lag" -> 1300;
-			case "chilly" -> 1600;
-			case "levelup" -> 2400;
 			case "twitch" -> 800;
-			case "squelch" -> 24;
 			case "knock", "moo", "ding" -> 1500;
 			case "hum" -> 900;
 			case "blink" -> 700;
 			case "shadow" -> 1500;
-			case "petals", "squeaky" -> 12;
-			case "stink", "glitter" -> 8;
+			case "squeaky" -> 12;
+			case "stink" -> 8;
 			case "narrator" -> 900;
 			default -> 1200;
 		};
@@ -231,11 +207,6 @@ public final class Sneaky {
 	/** The ones that are always there, kept up through respawns. */
 	private void keep(ServerPlayer player) {
 		Set<String> mine = of(player.getUUID());
-		Game.setModifier(player, Attributes.MOVEMENT_SPEED, SPEED, mine.contains("sticky") ? -0.08 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-		Game.setModifier(player, Attributes.BLOCK_INTERACTION_RANGE, REACH, mine.contains("arms") ? -1.2 : 0, AttributeModifier.Operation.ADD_VALUE);
-		Game.setModifier(player, Attributes.ENTITY_INTERACTION_RANGE, REACH, mine.contains("arms") ? -0.8 : 0, AttributeModifier.Operation.ADD_VALUE);
-		Game.setModifier(player, Attributes.GRAVITY, GRAVITY, mine.contains("heavy") ? 0.15 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-		Game.setModifier(player, Attributes.ATTACK_SPEED, HANDS, mine.contains("slowhands") ? -0.12 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		int step = steps.getOrDefault(player.getUUID(), 0);
 		Game.setModifier(player, Attributes.SCALE, SCALE, step * 0.02, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
@@ -258,22 +229,11 @@ public final class Sneaky {
 				inventory.setSelectedSlot(slot);
 				player.connection.send(new ClientboundSetHeldSlotPacket(slot));
 			}
-			case "roulette" -> {
-				int hand = inventory.getSelectedSlot();
-				List<Integer> bag = new ArrayList<>();
-				for (int i = 9; i < 36; i++) if (!inventory.getItem(i).isEmpty()) bag.add(i);
-				if (bag.isEmpty()) return;
-				int other = bag.get(random.nextInt(bag.size()));
-				ItemStack held = inventory.getItem(hand);
-				inventory.setItem(hand, inventory.getItem(other));
-				inventory.setItem(other, held);
-			}
 			case "shrink", "grow" -> {
 				int step = steps.getOrDefault(player.getUUID(), 0) + (key.equals("grow") ? 1 : -1);
 				steps.put(player.getUUID(), Math.clamp(step, -12, 12));
 				keep(player);
 			}
-			case "peckish" -> player.causeFoodExhaustion(1.5f);
 			case "hiccups" -> {
 				if (!player.onGround()) return;
 				game.lift(player, 0.32);
@@ -310,8 +270,6 @@ public final class Sneaky {
 					return;
 				}
 			}
-			case "wobble" -> player.teleportTo(player.level(), 0, 0, 0, EnumSet.of(Relative.X, Relative.Y, Relative.Z, Relative.Y_ROT, Relative.X_ROT, Relative.DELTA_X, Relative.DELTA_Y, Relative.DELTA_Z),
-				(random.nextBoolean() ? 1 : -1) * (4 + random.nextInt(5)), 0, false);
 			case "lag" -> {
 				List<Vec3> t = trail.get(player.getUUID());
 				if (t == null || t.isEmpty() || !player.onGround()) return;
@@ -319,16 +277,7 @@ public final class Sneaky {
 				if (back.distanceTo(player.position()) > 6 || back.distanceTo(player.position()) < 0.5) return;
 				player.teleportTo(player.level(), back.x, back.y, back.z, Set.of(), player.getYRot(), player.getXRot(), false);
 			}
-			case "chilly" -> {
-				// The frost shows from 1 tick on, and only hurts once it's full, which this never gets near.
-				player.setTicksFrozen(Math.max(player.getTicksFrozen(), 100));
-			}
-			case "levelup" -> hear(player, SoundEvents.PLAYER_LEVELUP, 0.6f, 1, player.position());
 			case "twitch" -> Flair.swingUnseen(player);
-			case "squelch" -> {
-				Vec3 was = walked.put(player.getUUID(), player.position());
-				if (player.onGround() && was != null && was.distanceToSqr(player.position()) > 2) hear(player, "entity.slime.squish_small", 0.35f, 1.1f + random.nextFloat() * 0.3f, player.position());
-			}
 			case "knock" -> {
 				Vec3 behind = player.position().subtract(player.getLookAngle().multiply(4, 0, 4));
 				hear(player, "entity.zombie.attack_wooden_door", 0.35f, 1.5f, behind);
@@ -353,7 +302,6 @@ public final class Sneaky {
 				player.level().sendParticles(player, net.minecraft.core.particles.ParticleTypes.SMOKE, true, true, at.x, y + 1, at.z, 90, 0.18, 0.55, 0.18, 0);
 			}
 			case "stink" -> others(player, net.minecraft.core.particles.ParticleTypes.SNEEZE, 0.9, 3, 0.35);
-			case "glitter" -> others(player, net.minecraft.core.particles.ParticleTypes.WAX_ON, 1, 2, 0.4);
 			case "squeaky" -> {
 				Vec3 was = walked.put(player.getUUID(), player.position());
 				if (!player.onGround() || was == null || was.distanceToSqr(player.position()) < 1.5) return;
@@ -362,7 +310,6 @@ public final class Sneaky {
 				});
 			}
 			case "narrator" -> player.sendSystemMessage(net.minecraft.network.chat.Component.literal(tale(player)).withStyle(net.minecraft.ChatFormatting.DARK_GRAY, net.minecraft.ChatFormatting.ITALIC));
-			case "petals" -> player.level().sendParticles(player, net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES, true, true, player.getX(), player.getY() + 2.6, player.getZ(), 1, 1.2, 0.2, 1.2, 0);
 			default -> {
 			}
 		}
@@ -444,7 +391,6 @@ public final class Sneaky {
 			case "cloud" -> {
 				if (Boolean.TRUE.equals(raining.remove(id))) sendRain(player, false);
 			}
-			case "chilly" -> player.setTicksFrozen(0);
 			default -> {
 			}
 		}

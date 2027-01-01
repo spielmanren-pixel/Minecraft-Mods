@@ -270,7 +270,7 @@ public class FreshTest implements FabricClientGameTest {
 			p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
 			p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STICK));
 		});
-		for (Trolls.Troll troll : Trolls.ALL) if (!List.of("nearby", "butter", "yeet").contains(troll.key())) owner(server, "troll", "Friend2", troll.key());
+		for (Trolls.Troll troll : Trolls.ALL) if (!List.of("butter", "yeet").contains(troll.key())) owner(server, "troll", "Friend2", troll.key());
 		owner(server, "troll", "Friend2", "pumpkin");
 		for (Sneaky.Troll troll : Sneaky.ALL) owner(server, "sneaky", "Friend2", troll.key());
 		context.waitTicks(40);

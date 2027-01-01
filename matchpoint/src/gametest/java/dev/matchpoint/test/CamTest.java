@@ -105,10 +105,21 @@ public class CamTest implements FabricClientGameTest {
 			me.hurtServer(me.level(), me.damageSources().playerAttack(by), 10_000);
 			check(me.isDeadOrDying(), "A bot got the player");
 		});
+		// All of it is there already, so nothing says that it has to be loaded.
+		String[] loads = {null};
+		context.waitTicks(1);
+		for (int i = 0; i < 25; i++) {
+			context.runOnClient(c -> {
+				if (c.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen) loads[0] = "the game's own screen";
+				if (dev.matchpoint.client.Curtain.down()) loads[0] = "the dark one";
+			});
+			context.waitTicks(1);
+		}
+		check(loads[0] == null, "Dying never shows a loading screen: " + loads[0]);
 	}
 
 	private static boolean rolling(ClientGameTestContext context, TestServerContext server) {
-		for (int i = 0; i < 60; i++) {
+		for (int i = 0; i < 40; i++) {
 			if (context.computeOnClient(c -> c.getCameraEntity() != null && c.getCameraEntity().getType() == EntityTypes.ITEM_DISPLAY)) return true;
 			context.waitTicks(1);
 		}

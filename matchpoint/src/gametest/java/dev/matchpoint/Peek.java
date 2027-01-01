@@ -38,7 +38,7 @@ public final class Peek {
 	public static java.util.Set<String> bedMapProblems() {
 		java.util.Set<String> wrong = new java.util.TreeSet<>();
 		for (BedPlan.Theme theme : BedPlan.BUILT) for (int teams : new int[] {2, 3, 5, 10}) {
-			BedPlan plan = new BedPlan(teams, theme, 1, teams == 3);
+			BedPlan plan = new BedPlan(teams, theme, teams == 3);
 			Sketch sketch = new Sketch(plan.radius(), teams, plan.ring, 77L * teams + theme.ordinal());
 			BedMaps.draw(sketch, plan);
 			for (String words : new java.util.HashSet<>(sketch.finish().values())) {
@@ -121,6 +121,11 @@ public final class Peek {
 		return Matchpoint.game().lobby.visit.at();
 	}
 
+	/** How many names hang in front of the plots with the ideas, and how many plots there are. */
+	public static int[] ideas() {
+		return new int[] {Matchpoint.game().lobby.visit.details.count(), DetailMap.spots().size()};
+	}
+
 	/** The walk through everything: what it's at, whether that has begun, and how many there are. Empty when it's over. */
 	public static String walk() {
 		return Matchpoint.game().testing.walk.now();
@@ -199,7 +204,7 @@ public final class Peek {
 		Game game = Matchpoint.game();
 		net.minecraft.core.BlockPos at = game.lobby.visiting();
 		int count = 0;
-		for (int x = -60; x <= 60; x += 3) for (int z = -60; z <= 60; z += 3) for (int y = game.lobby.middle.getY() - 30; y < game.lobby.middle.getY() + 40; y += 3) if (!game.arenaLevel().getBlockState(at.offset(x, 0, z).atY(y)).isAir()) count++;
+		for (int x = -60; x <= 60; x += 3) for (int z = -60; z <= 60; z += 3) for (int y = game.lobby.middle.getY() - 54; y < game.lobby.middle.getY() + 40; y += 3) if (!game.arenaLevel().getBlockState(at.offset(x, 0, z).atY(y)).isAir()) count++;
 		return count;
 	}
 
@@ -615,11 +620,64 @@ public final class Peek {
 		return java.util.Arrays.stream(Lane.TARGETS).map(t -> Matchpoint.game().lobby.block(t[0], t[1], t[2])).toList();
 	}
 
+	/** Somewhere on the big tree that isn't one of the steps, but that someone could stand on. */
+	public static net.minecraft.world.phys.Vec3 wood() {
+		Lobby lobby = Matchpoint.game().lobby;
+		for (int y = 6; y < 40; y++) for (int x = -16; x <= 16; x++) for (int z = -16; z <= 16; z++) {
+			net.minecraft.core.BlockPos at = lobby.block(Course.TREE_X + x, y, Course.TREE_Z + z);
+			var level = Matchpoint.game().arenaLevel();
+			if (!level.getBlockState(at.below()).is(net.minecraft.tags.BlockTags.LOGS) || !level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir()) continue;
+			int px = Course.TREE_X + x, pz = Course.TREE_Z + z, py = y;
+			if (Course.TREE.steps.stream().anyMatch(s -> Math.abs(s.y() - py) < 2 && Math.abs(s.midX() - px) < s.wide() / 2.0 + 3 && Math.abs(s.midZ() - pz) < s.wide() / 2.0 + 3)) continue;
+			if (Math.hypot(px - Course.TREE.end().midX(), pz - Course.TREE.end().midZ()) < Course.TREE.top + 2) continue;
+			return net.minecraft.world.phys.Vec3.atBottomCenterOf(at);
+		}
+		return null;
+	}
+
+	/** Where the target is that moves, or null once it's hit. */
+	public static net.minecraft.world.phys.Vec3 swinging() {
+		return Matchpoint.game().lobby.docks.swinging();
+	}
+
+	/** The bed on one of the three islands, and what's over all of them. */
+	public static net.minecraft.core.BlockPos bed(int island) {
+		return Matchpoint.game().lobby.block(Lane.ISLES[island], 0, Lane.BEDS.z);
+	}
+
+	public static String covers() {
+		return Matchpoint.game().lobby.docks.covers();
+	}
+
+	/** The middle of one of the fireball platforms, and how far it is from the edge of the one before to its own. */
+	public static net.minecraft.world.phys.Vec3 platform(int i) {
+		return Matchpoint.game().lobby.at(Lane.PLATFORMS[i][0], Lane.PLATFORMS[i][1], Lane.FIREBALLS.z);
+	}
+
+	/** Where the ground ends before the way to that platform, as high as someone stands there. */
+	public static net.minecraft.world.phys.Vec3 edge(int i) {
+		return platform(i).add(-Lane.PLATFORMS[i][2] / 10.0 - gap(i), i == 0 ? -Lane.PLATFORMS[0][1] : Lane.PLATFORMS[i - 1][1] - Lane.PLATFORMS[i][1], 0);
+	}
+
+	public static double gap(int i) {
+		return Lane.PLATFORMS[i][0] - Lane.PLATFORMS[i][2] / 10.0 - (i == 0 ? Lane.END + 1 : Lane.PLATFORMS[i - 1][0] + Lane.PLATFORMS[i - 1][2] / 10.0);
+	}
+
 	public static String practice(net.minecraft.server.level.ServerPlayer p) {
 		return Matchpoint.game().lobby.docks.state(p.getUUID());
 	}
 
 	/** The best at something in the lobby, or -1. */
+	/** Whether the owner is only trying things out. */
+	public static boolean testing() {
+		return Matchpoint.game().testing.on();
+	}
+
+	/** Writes it down like the lobby does. */
+	public static boolean keeps(net.minecraft.server.level.ServerPlayer p, String what, int value) {
+		return Matchpoint.game().lobby.keeps(p, what, value);
+	}
+
 	public static int best(String what, net.minecraft.server.level.ServerPlayer p) {
 		return Matchpoint.game().records.best(what, p.getStringUUID());
 	}

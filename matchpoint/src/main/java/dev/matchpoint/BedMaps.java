@@ -23,10 +23,14 @@ final class BedMaps extends Site {
 	final BedPlan plan;
 	private final Kit kit;
 	private final Mason mason;
+	/** Where people come from to the island in the middle. */
+	final java.util.List<double[]> ways = new java.util.ArrayList<>();
 
 	private BedMaps(Sketch s, BedPlan plan) {
 		super(s);
 		this.plan = plan;
+		for (int[] e : plan.emeralds) ways.add(new double[] {e[0] / far(e[0], e[2]), e[2] / far(e[0], e[2])});
+		if (plan.bridges) for (Base b : plan.bases) ways.add(new double[] {b.x() / far(b.x(), b.z()), b.z() / far(b.x(), b.z())});
 		kit = kit(plan.theme);
 		mason = new Mason(s);
 	}
@@ -40,7 +44,8 @@ final class BedMaps extends Site {
 	void draw() {
 		s.bottom = -26;
 		for (int team = 0; team < plan.teams; team++) base(plan.bases.get(team), COLORS[team]);
-		for (int i = 0; i < plan.diamonds.size(); i++) diamond(plan.diamonds.get(i)[0], plan.diamonds.get(i)[2]);
+		for (int i = 0; i < plan.diamonds.size(); i++) gems(plan.diamonds.get(i), BedPlan.DIAMOND, "diamond_block");
+		for (int[] at : plan.emeralds) gems(at, BedPlan.GEM, "emerald_block");
 		middle();
 		tidy();
 		if (is(Theme.PUMPKIN)) shade(r, (x, z) -> s.noise(x, z, 7, 34) - 0.45, "grass_block", "podzol");
@@ -184,7 +189,7 @@ final class BedMaps extends Site {
 		return (x, z) -> far(x - cx, z - cz) - size - shore(Math.atan2(z - cz, x - cx), size, x, z, layer);
 	}
 
-	/** The one in the middle. It looks the same from every team's island, but between them it's free to do what it wants. */
+	/** The one in the middle. It looks the same from every team's island. */
 	private double middle(double x, double z, double size) {
 		double a = Math.atan2(z, x), off = 9, half = Math.PI / plan.teams;
 		for (Base b : plan.bases) off = Math.min(off, apart(a, Math.atan2(b.z(), b.x())));
@@ -612,13 +617,14 @@ case NEON -> {
 
 	// Diamonds and emeralds
 
-	private void diamond(int cx, int cz) {
-		land(cx, cz, 8, round(cx, cz, 5.4, cx * 3 + cz), 10, 0);
-		pad(cx, cz, "diamond_block", kit.path);
-		double a = Math.atan2(cz, cx), x = cx + Math.cos(a) * 4, z = cz + Math.sin(a) * 4;
+	private void gems(int[] at, double wide, String gem) {
+		int cx = at[0], cz = at[2];
+		land(cx, cz, wide + 2.6, round(cx, cz, wide, cx * 3 + cz), 10, 0);
+		pad(cx, cz, gem, kit.path);
+		double a = Math.atan2(cz, cx), out = wide - 1.4, x = cx + Math.cos(a) * out, z = cz + Math.sin(a) * out;
 		prop(x, z, a);
-		if (!is(Theme.COPPER) && !is(Theme.NEON)) beside(cx + Math.cos(a + 2.1) * 4.1, cz + Math.sin(a + 2.1) * 4.1, 1);
-		if (!is(Theme.COPPER) && !is(Theme.NEON)) beside(cx + Math.cos(a - 1.7) * 4.4, cz + Math.sin(a - 1.7) * 4.4, 0.7);
+		if (!is(Theme.COPPER) && !is(Theme.NEON)) beside(cx + Math.cos(a + 2.1) * (out + 0.1), cz + Math.sin(a + 2.1) * (out + 0.1), 1);
+		if (!is(Theme.COPPER) && !is(Theme.NEON)) beside(cx + Math.cos(a - 1.7) * (out + 0.4), cz + Math.sin(a - 1.7) * (out + 0.4), 0.7);
 		for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int y = 0; y < 5; y++) s.clear(cx + dx, y, cz + dz);
 		s.light(cx, 4, cz, 14);
 	}
@@ -640,22 +646,17 @@ case NEON -> {
 		});
 		s.disc(size - 0.6, (x, z, d) -> {
 			double arm = 9;
-			for (Base b : plan.bases) if (x * b.x() + z * b.z() > 0) arm = Math.min(arm, Sketch.fromLine(x, z, 0, 0, b.x(), b.z()));
+			for (double[] w : ways) if (x * w[0] + z * w[1] > 0) arm = Math.min(arm, Math.abs(x * w[1] - z * w[0]));
 			if (arm <= 1.45) s.set(x, -1, z, kit.path);
 		});
 		posts(size);
 		new BedHeroes(this, size - 7).draw(plan.theme);
-		for (int[] at : plan.emeralds) {
-			for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y < 5; y++) s.clear(at[0] + x, y, at[2] + z);
-			pad(at[0], at[2], "emerald_block", kit.path);
-			s.light(at[0], 4, at[2], 14);
-		}
 	}
 
 	/** Lights on both sides of every way, where it reaches the middle. */
 	private void posts(double size) {
-		for (Base b : plan.bases) {
-			double l = far(b.x(), b.z()), ux = b.x() / l, uz = b.z() / l;
+		for (double[] w : ways) {
+			double ux = w[0], uz = w[1];
 			for (int side : new int[] {-1, 1}) {
 				double d = size - 1.6, off = 2.6 * side;
 				int x = (int) Math.round(ux * d - uz * off), z = (int) Math.round(uz * d + ux * off);
@@ -834,7 +835,7 @@ case NEON -> {
 	/** Whether this is far enough from the emeralds and from every way in. */
 	boolean open(double x, double z, double gem, double way) {
 		for (int[] e : plan.emeralds) if (far(e[0] - x, e[2] - z) < gem) return false;
-		for (Base b : plan.bases) if (x * b.x() + z * b.z() > 0 && Sketch.fromLine((int) x, (int) z, 0, 0, b.x(), b.z()) < way) return false;
+		for (double[] w : ways) if (x * w[0] + z * w[1] > 0 && Math.abs(x * w[1] - z * w[0]) < way) return false;
 		return s.free(x, z, 0);
 	}
 
@@ -1054,6 +1055,6 @@ case NEON -> {
 				s.light((int) x + 2, y + 2, (int) z, 14);
 			}
 		}
-		if (is(Theme.COPPER)) clouds(4 + plan.teams / 2, r * 0.5, r + 8, -33);
+		if (is(Theme.COPPER)) clouds(4 + plan.teams / 2, r * 0.5, r + 4, -33);
 	}
 }

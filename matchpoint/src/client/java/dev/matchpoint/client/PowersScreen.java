@@ -267,6 +267,10 @@ final class PowersScreen extends Stage {
 	}
 
 	private void run(State.Power power) {
+		if (power.what.equals("sounds")) {
+			minecraft.gui.setScreen(new SoundsScreen(this, target));
+			return;
+		}
 		boolean say = power.what.equals("say") || power.what.equals("tell");
 		if (say && typed.isBlank()) return;
 		MatchpointScreen.power(power.what, nobody() ? null : target, say ? typed : power.text.isEmpty() ? null : power.text);
@@ -297,6 +301,7 @@ final class PowersScreen extends Stage {
 		if (!p.limits.isEmpty()) parts.add(p.limits.size() == 1 ? "1 thing stopped" : p.limits.size() + " things stopped");
 		if (!p.boosts.isEmpty()) parts.add(p.boosts.size() == 1 ? "1 boost" : p.boosts.size() + " boosts");
 		if (!p.sneaky.isEmpty()) parts.add(p.sneaky.size() == 1 ? "1 slow prank" : p.sneaky.size() + " slow pranks");
+		if (!p.sounds.isEmpty()) parts.add(p.sounds.size() == 1 ? "1 sound swapped" : p.sounds.size() + " sounds swapped");
 		if (p.watched) parts.add("you're watching");
 		return String.join(", ", parts);
 	}
