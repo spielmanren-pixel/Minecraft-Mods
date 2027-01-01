@@ -5,16 +5,8 @@ on:
 permissions:
   contents: read
 jobs:
-  look:
+  names:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - probe: "lobby wait:3 game:COLOSSEUM:LAST_STANDING die:8 win home replay back"
-            far: 12
-          - probe: "wait:5 game:CASTLE:BED_WARS:LARGE wait:10 stop wait:5 game:JUNGLE:LAST_STANDING wait:8"
-            far: 12
     defaults:
       run:
         working-directory: matchpoint
@@ -25,30 +17,37 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
-      - name: Download Minecraft
+      - run: ./gradlew help > /dev/null 2>&1 || true
+      - name: Names
         run: |
-          ./gradlew help || ./gradlew help
-          for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
-          exit 1
-      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
-      - name: A normal world
-        run: |
-          mkdir -p /tmp/srv && cd /tmp/srv
-          I=$(curl -s https://meta.fabricmc.net/v2/versions/installer | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['version'])")
-          curl -s -o srv.jar https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/$I/server/jar
-          echo eula=true > eula.txt; printf 'online-mode=false\nlevel-seed=matchpoint\n' > server.properties
-          (sleep 40; echo stop) | timeout 120 java -Xmx2G -jar srv.jar nogui > out.txt 2>&1 || true
-          grep -n "Done\|ERROR" out.txt | head -5; ls world
-          mkdir -p $GITHUB_WORKSPACE/matchpoint/run/saves && cp -a world $GITHUB_WORKSPACE/matchpoint/run/saves/look
-      - name: Look
-        timeout-minutes: 12
-        env:
-          PROBE: ${{ matrix.probe }}
-          SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
-          LP_NUM_THREADS: 2
-        run: |
-          printf 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:${{ matrix.far }}\nsimulationDistance:8\npauseOnLostFocus:false\nnarrator:0\nenableVsync:false\nmaxFps:120\nskipMultiplayerWarning:true\nsoundCategory_master:0.0\n' > run/options.txt
-          nproc; free -m | head -2
-          xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClient --args="--quickPlaySingleplayer look --width 320 --height 180" > /tmp/look.txt 2>&1 || true
-          grep -a "PROBE" /tmp/look.txt | sed 's/.*PROBE/PROBE/' || true
-          echo "-----"; grep -a "error:\|ERROR\|Exception\|Caused by\|^\s*at knot" /tmp/look.txt | grep -v "OpenAL\|ALSA\|JWT\|Realms\|yggdrasil" | cut -c1-260 | head -60; tail -15 /tmp/look.txt | cut -c1-300
+          J=$(realpath $(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1))
+          C=$(realpath $(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1))
+          names() { echo "NAMES $1"; javap -p -cp "$J:$C" "$1" | grep -E "$2" | sed 's/net\.minecraft\.//g; s/com\.mojang\.blaze3d\.//g' | cut -c1-260; }
+          names net.minecraft.client.multiplayer.ClientPacketListener 'startWaiting|determineLevel|handleRespawn|levelLoad'
+          names net.minecraft.client.multiplayer.LevelLoadTracker .
+          names net.minecraft.client.gui.screens.LevelLoadingScreen .
+          names net.minecraft.client.Camera .
+          names net.minecraft.network.RateKickingConnection .
+          names net.minecraft.server.MinecraftServer 'RateLimit|Rate'
+          names net.minecraft.client.server.IntegratedServer 'RateLimit|Rate|publish'
+          names net.minecraft.server.network.ServerConnectionListener .
+          names net.minecraft.client.sounds.SoundEngine .
+          names net.minecraft.client.sounds.SoundManager .
+          names net.minecraft.client.sounds.WeighedSoundEvents .
+          names net.minecraft.client.resources.sounds.Sound .
+          names net.minecraft.client.resources.sounds.SoundInstance .
+          names net.minecraft.client.resources.sounds.AbstractSoundInstance .
+          names net.minecraft.client.sounds.SoundBufferLibrary .
+          names net.minecraft.client.sounds.AudioStream .
+          names com.mojang.blaze3d.audio.SoundBuffer .
+          names com.mojang.blaze3d.audio.Channel .
+          calls() { echo "CALLS $1"; javap -p -c -cp "$J:$C" "$1" | awk -v w="$2" '/^  [a-z].*\(/{m=$0} m ~ w' | grep -oE "Method [^ ]+" | sed 's/net\/minecraft\///g; s/com\/mojang\/blaze3d\///g' | uniq | head -80; }
+          calls net.minecraft.client.multiplayer.ClientPacketListener 'handleRespawn'
+          calls net.minecraft.client.multiplayer.LevelLoadTracker 'isLevelReady'
+          calls net.minecraft.client.gui.screens.LevelLoadingScreen 'tick'
+          calls net.minecraft.server.network.ServerConnectionListener 'initChannel|startTcp|startMemory'
+          calls net.minecraft.client.sounds.SoundEngine ' play'
+          calls net.minecraft.client.Camera 'update|setup|align'
+          (cd /tmp && mkdir -p cls && cd cls && for f in $J $C; do unzip -qo $f '*ServerConnectionListener$*' '*ServerProperties*' '*IntegratedServer.class' '*MinecraftServer.class' 2>/dev/null || true; done; grep -rl "getRateLimitPacketsPerSecond\|rateLimitPacketsPerSecond" . || true)
+          javap -p -c -cp "$J:$C" net.minecraft.server.MinecraftServer | grep -A4 "getRateLimitPacketsPerSecond()" | head -6
+          javap -p -c -cp "$J:$C" net.minecraft.client.server.IntegratedServer | grep -A4 "getRateLimitPacketsPerSecond()" | head -6
