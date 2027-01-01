@@ -1,13 +1,13 @@
 <img src="art/banner.png" alt="Matchpoint" width="640">
 
-# Matchpoint 6.1.2
+# Matchpoint 6.2
 
 Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecraft world, with friends or bots. When it's over, your world and everyone's items are back to exactly how they were.
 
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 6.1.2](#new-in-612)
+- [New in 6.2](#new-in-62)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -23,11 +23,28 @@ For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can 
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1 and the Matchpoint jar in your `mods` folder.
 3. Open a world and press **K**, or press Esc and click **Matchpoint**.
 
-Updating? Replace the old jar with the new one. Your settings, presets, loadouts, maps, stats and replays stay.
+Updating? Replace the old jar with the new one. Your settings, presets, loadouts, maps, stats and replays stay, and every other modpack on the same computer has them too.
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 6.1.2
+## New in 6.2
+
+- **Everything you save stays for good**: records, stats, loadouts, presets, own maps and replays have one home on your computer, outside of Minecraft. They're there in every modpack and after every update, with a copy from every day
+- **Bed Wars plays the way you know it**: one big map with islands far apart, one shared pile per team, and drops and prices that go by team size
+- **A new Jungle**, built from a plan: a temple with a face, a river and bridges between the trees
+- **A new opening**: the camera glides down into your eyes while the countdown runs, and you can move the moment it ends
+- **The lobby is tidied up**: everything has a place of its own at the end of its own path, and the fountain really flows
+- New practice in the lobby: three platforms to reach with fireballs, a bow target that moves, and three bed covers in random order
+- The best times and scores of the lobby are worldwide, and soccer counts the most goals ever
+- The number in the pit is for players you beat in a row. Bots don't count
+- Hard bots are harder, and Ultra is much harder. They still hit and reach like everyone else
+- No loading bar when you die, or when everything is already there. The respawn countdown goes the moment it ends
+- The line at the top is smaller and higher
+- Both parkours only count where you're meant to stand, and falling early never sends you back to spawn
+- For the owner: **Swap sounds** puts your own recording or file in place of 108 sounds of the game. A third of the pranks is gone, and the best ones stayed
+- For the owner: **Test mode** keeps everything you try out of the leaderboards, and **Ideas for the maps** on the Testing page shows 45 details on plots with numbers
+
+### New in 6.1.2
 
 - **A new Colosseum**, built from a plan: an obelisk in the middle, four arches to climb and full stands around it. Small, medium and large each have a plan of their own
 - **Ten main maps** instead of sixteen
@@ -97,7 +114,7 @@ Every map comes in small, medium, large or any size you set. You can also play i
 
 ## The lobby
 
-An island in the sky where everyone waits for the next game. It has two parkours, a dropper, slime soccer, quick PvP, houses to walk into, and practice for bridging, clutches, bow, bed breaking and fireball jumps. Alone in the pit? A bot joins you, as good as you like.
+An island in the sky where everyone waits for the next game. It has two parkours, a dropper, slime soccer, quick PvP, houses to walk into, and practice for bow, fireball jumps, bridging and bed breaking. Alone in the pit? A bot joins you, as good as you like.
 
 ## Build your own
 
@@ -126,7 +143,7 @@ To run your own on a free Cloudflare account, follow the steps in the [leaderboa
 Only you see this page. The server refuses anyone else, even operators and friends with the mod.
 
 - A page for every player: bring them to you, freeze, heal, protect, let fly, shrink, message, or watch through their eyes
-- Pranks, from loud to so slow that they take a while to notice. All harmless, and one click undoes everything
+- Pranks, from loud to so slow that they take a while to notice, and your own sounds in place of the game's. All harmless, and one click undoes everything
 - Events during a fight, slow motion, time and weather
 - **Testing**: look around on any map without a game, go to any checkpoint, dock or house in the lobby, set how good every bot is, freeze them or see where they walk, end a round, break beds, and see how busy the game is
 

@@ -29,7 +29,9 @@ public enum ArenaMap implements Settings.Named {
 	GLASS_BRIDGE("The glass bridge", "Two panes in every row, between crystals.", 0.9),
 	BRIDGE_ISLES("Two islands", "Two islands under balloons, and a bridge.", 0.6),
 	SKY_RING("Sky wars islands", "Islands around a model of the planets.", 0.7),
-	LOBBY("The lobby", "Where you wait between games.", 0.5);
+	LOBBY("The lobby", "Where you wait between games.", 0.5),
+	/** Only to look at. */
+	DETAILS("Details", "Small things for the other maps.", 0.5);
 
 	/** The maps that get built in the sky. */
 	public static final java.util.List<ArenaMap> BUILT = java.util.List.of(COLOSSEUM, SKY_ISLANDS, JUNGLE, CANYON, TOWN, VOLCANO, CASTLE, ROOFTOPS, GIANTS_ROOM, HAUNTED_MANOR);

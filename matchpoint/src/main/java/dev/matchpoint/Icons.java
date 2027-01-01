@@ -126,7 +126,7 @@ public final class Icons {
 	/** For one of the owner's powers. */
 	public static String power(String what, String text) {
 		String icon = POWERS.get(what + ":" + text);
-		if (what.equals("visit")) return Stream.of(Visit.maps(), Visit.beds(), Visit.arenas()).flatMap(List::stream).filter(s -> s.key().equals(text)).map(Visit.Stop::icon).findFirst().orElse("filled_map");
+		if (what.equals("visit")) return Stream.of(Visit.maps(), Visit.beds(), Visit.arenas(), List.of(Visit.details())).flatMap(List::stream).filter(s -> s.key().equals(text)).map(Visit.Stop::icon).findFirst().orElse("filled_map");
 		if (what.equals("walk")) return java.util.Arrays.stream(Walkthrough.Part.values()).filter(p -> p.name().equals(text)).map(p -> p.icon).findFirst().orElse("writable_book");
 		if (what.equals("spot")) return Spot.all().stream().filter(s -> s.key().equals(text)).map(Spot::icon).findFirst().orElse("compass");
 		if (icon == null && what.equals("event") && Events.named(text) != null) {

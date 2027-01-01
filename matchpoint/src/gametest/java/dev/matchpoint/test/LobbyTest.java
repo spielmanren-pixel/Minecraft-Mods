@@ -401,6 +401,18 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "owner", "{\"do\":\"" + what + "\",\"text\":\"" + text + "\"}"));
 	}
 
+	/** Ideas for the maps, each on a plot with a number. */
+	private static void ideas(ClientGameTestContext context, TestServerContext server) {
+		power(server, "visit", "DETAILS");
+		until(server, s -> "DETAILS".equals(Peek.visiting()) && Peek.doing(host(s)).equals("Visit"), 1200);
+		context.waitTicks(20);
+		context.takeScreenshot("visit-details");
+		server.runOnServer(s -> check(Peek.ideas()[0] == Peek.ideas()[1] && Peek.ideas()[1] > 40, "Every idea has its name: " + Peek.ideas()[0] + " of " + Peek.ideas()[1]));
+		server.runOnServer(s -> check(host(s).onGround() && Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(1)), "The compass leads to the next row"));
+		context.waitTicks(5);
+		server.runOnServer(s -> check(host(s).onGround() && Math.abs(net.minecraft.util.Mth.wrapDegrees(host(s).getYRot() - 180)) < 1, "They look at the row: " + host(s).getYRot()));
+	}
+
 	/** The owner looks at maps without a game, and gets around in the lobby. */
 	private static void visits(ClientGameTestContext context, TestServerContext server) {
 		int none = server.computeOnServer(s -> Peek.visitBlocks());
@@ -426,6 +438,7 @@ public class LobbyTest implements FabricClientGameTest {
 			friend(s, "Friend1").teleportTo(host(s).getX(), host(s).getY(), host(s).getZ());
 		});
 		context.waitTicks(4);
+		ideas(context, server);
 		server.runOnServer(s -> {
 			check(Peek.doing(friend(s, "Friend1")).equals("Visit") && friend(s, "Friend1").getInventory().getItem(2).isEmpty(), "Whoever is brought along looks around, too, but the owner says where");
 			for (ServerPlayer p : List.of(host(s), friend(s, "Friend1"))) {
@@ -434,6 +447,7 @@ public class LobbyTest implements FabricClientGameTest {
 			}
 		});
 		until(server, s -> Peek.visitBlocks() <= none, 1200);
+		server.runOnServer(s -> check(Peek.ideas()[0] == 0, "The names are gone with the plots"));
 		power(server, "spot", "treenext");
 		context.waitTicks(5);
 		power(server, "spot", "treenext");

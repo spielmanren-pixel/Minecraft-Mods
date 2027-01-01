@@ -121,6 +121,11 @@ public final class Peek {
 		return Matchpoint.game().lobby.visit.at();
 	}
 
+	/** How many names hang in front of the plots with the ideas, and how many plots there are. */
+	public static int[] ideas() {
+		return new int[] {Matchpoint.game().lobby.visit.details.count(), DetailMap.spots().size()};
+	}
+
 	/** The walk through everything: what it's at, whether that has begun, and how many there are. Empty when it's over. */
 	public static String walk() {
 		return Matchpoint.game().testing.walk.now();

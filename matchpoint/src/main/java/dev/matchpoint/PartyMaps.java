@@ -18,6 +18,7 @@ final class PartyMaps {
 			case "BRIDGE_ISLES" -> new BalloonMap(s);
 			case "SKY_RING" -> new OrreryMap(s);
 			case "LOBBY" -> new LobbyMap(s);
+			case "DETAILS" -> new DetailMap(s);
 			default -> throw new IllegalArgumentException(map + " doesn't belong to a goal");
 		};
 		place.draw();
@@ -26,6 +27,7 @@ final class PartyMaps {
 	/** Where everyone starts, sideways and towards the south, or null where that's simply a circle. */
 	static int[][] starts(String map, int players) {
 		if (map.equals("LOBBY")) return LobbyMap.starts(players);
+		if (map.equals("DETAILS")) return DetailMap.starts(players);
 		int[][] starts = new int[players][];
 		for (int i = 0; i < players; i++) {
 			if (map.equals("PLOTS")) {

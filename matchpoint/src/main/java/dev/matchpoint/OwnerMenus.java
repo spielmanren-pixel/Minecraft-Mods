@@ -318,6 +318,7 @@ class OwnerMenus {
 			if (!round.isEmpty()) groups.add(new Group("This round", "", round));
 		}
 		if (game.phase().running()) return groups;
+		groups.add(new Group("Ideas for the maps", "", visits(List.of(Visit.details()))));
 		groups.add(new Group("Go to a map", "", visits(Visit.maps())));
 		if (!game.ownMaps.all().isEmpty()) groups.add(new Group("Go to one of your maps", "", visits(Visit.own(game))));
 		groups.add(new Group("Go to a Bed Wars map", "", visits(Visit.beds())));
