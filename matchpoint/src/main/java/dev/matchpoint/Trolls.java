@@ -1,7 +1,6 @@
 package dev.matchpoint;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
@@ -28,7 +27,6 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Relative;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -49,30 +47,19 @@ public final class Trolls {
 	public static final List<Troll> ALL = List.of(
 		new Troll("jumpscare", "Jumpscare", "A ghost face and a scream.", "Scares"),
 		new Troll("creeper", "Fake creeper", "A creeper blows up behind them. Only they see it.", "Scares"),
-		new Troll("tnt", "Fake TNT", "TNT blows up at their feet. Only they see it.", "Scares"),
-		new Troll("cave", "Cave noise", "Only they hear it.", "Scares"),
-		new Troll("dark", "Lights out", "It gets dark for 10 seconds.", "Scares"),
 		new Troll("stare", "Being watched", "An enderman stares at them. Only they see it.", "Scares"),
 		new Troll("warden", "Something's coming", "A heartbeat that gets faster and faster.", "Scares"),
 		new Troll("twin", "Evil twin", "A copy of them sneaks up while they look away.", "Scares"),
 		new Troll("herobrine", "Herobrine joined", "He says hi, and leaves. Only they see it.", "Scares"),
-		new Troll("thunder", "Lightning strike", "Right next to them. Only they see it.", "Scares"),
 		new Troll("spin", "Spin", "Spins them around for 3 seconds.", "Mess with them"),
-		new Troll("dizzy", "Dizzy", "Their screen wobbles for 10 seconds.", "Mess with them"),
 		new Troll("pumpkin", "Pumpkin head", "A pumpkin on their head for 15 seconds.", "Mess with them"),
-		new Troll("shuffle", "Shuffle hotbar", "Mixes up the items in their hotbar.", "Mess with them"),
 		new Troll("butter", "Butterfingers", "They drop what they hold.", "Mess with them"),
 		new Troll("yeet", "Yeet", "They fly off and land softly.", "Mess with them"),
 		new Troll("cage", "Glass cage", "Stuck in glass for 10 seconds.", "Mess with them"),
-		new Troll("hands", "Wrong hand", "Their item jumps to their other hand.", "Mess with them"),
 		new Troll("banana", "Banana peel", "They slip and slide forward.", "Mess with them"),
 		new Troll("fish", "Fish slap", "A fish slaps them.", "Mess with them"),
 		new Troll("balloon", "Balloon", "They float up for 3 seconds.", "Mess with them"),
 		new Troll("chickens", "Chicken rain", "Chickens fall from the sky.", "Silly"),
-		new Troll("snail", "Snail", "Very slow for 10 seconds.", "Silly"),
-		new Troll("moon", "Moon jump", "Huge jumps for 15 seconds.", "Silly"),
-		new Troll("hungry", "Hungry", "Their food bar drops low.", "Silly"),
-		new Troll("nearby", "Teleport nearby", "Up to 20 blocks away.", "Silly"),
 		new Troll("demo", "Demo screen", "The Minecraft demo screen pops up.", "Silly"),
 		new Troll("gold", "Fool's diamonds", "The ground looks like diamonds for 10 seconds.", "Silly"),
 		new Troll("win", "Fake victory", "They think they won. They didn't.", "Silly"),
@@ -82,7 +69,7 @@ public final class Trolls {
 		new Troll("bats", "Bats", "A cloud of bats for 10 seconds.", "Silly"));
 
 	/** The ones that don't cost anyone the fight they're in, for pranks that come at random. */
-	static final List<String> GENTLE = List.of("jumpscare", "creeper", "tnt", "cave", "stare", "warden", "thunder", "twin", "herobrine", "boss", "hands", "fish", "chickens", "moon", "gold", "win", "villagers", "bats");
+	static final List<String> GENTLE = List.of("jumpscare", "creeper", "stare", "warden", "twin", "herobrine", "boss", "fish", "chickens", "gold", "win", "villagers", "bats");
 
 	public static Troll named(String key) {
 		for (Troll troll : ALL) if (troll.key().equals(key)) return troll;
@@ -210,28 +197,10 @@ public final class Trolls {
 					boom(p, behind);
 				});
 			}
-			case "tnt" -> {
-				var tnt = EntityTypes.TNT.create(level, EntitySpawnReason.COMMAND);
-				if (tnt == null) return false;
-				Vec3 at = player.position();
-				tnt.snapTo(at.x, at.y, at.z, 0, 0);
-				tnt.setFuse(60);
-				show(player, tnt);
-				hear(player, SoundEvents.TNT_PRIMED, 1, 1, at);
-				later(player, 60, null, () -> {
-					ServerPlayer p = find(id);
-					if (p == null) return;
-					p.connection.send(new ClientboundRemoveEntitiesPacket(tnt.getId()));
-					boom(p, at);
-				});
-			}
-			case "cave" -> hear(player, SoundEvents.AMBIENT_CAVE, 1, 1, player.position().add(2, 1, 2));
-			case "dark" -> effect(player, 200, 0, List.of(MobEffects.DARKNESS));
 			case "spin" -> later(player, 60, () -> {
 				ServerPlayer p = find(id);
 				if (p != null) p.teleportTo(p.level(), 0, 0, 0, EnumSet.of(Relative.X, Relative.Y, Relative.Z, Relative.Y_ROT, Relative.X_ROT, Relative.DELTA_X, Relative.DELTA_Y, Relative.DELTA_Z), 30, 0, false);
 			}, null);
-			case "dizzy" -> effect(player, 200, 0, List.of(MobEffects.NAUSEA));
 			case "pumpkin" -> {
 				// A flag someone carries on their head is part of the game.
 				if (Goals.isPartOfGoal(player.getItemBySlot(EquipmentSlot.HEAD))) return false;
@@ -247,13 +216,6 @@ public final class Trolls {
 						Game.hand(p, helmet);
 					}
 				});
-			}
-			case "shuffle" -> {
-				Inventory inventory = player.getInventory();
-				List<ItemStack> hotbar = new ArrayList<>();
-				for (int i = 0; i < 9; i++) hotbar.add(inventory.getItem(i));
-				Collections.shuffle(hotbar);
-				for (int i = 0; i < 9; i++) inventory.setItem(i, hotbar.get(i));
 			}
 			case "butter" -> {
 				if (player.getMainHandItem().isEmpty()) return false;
@@ -294,11 +256,6 @@ public final class Trolls {
 				later(player, 260, null, () -> chickens.forEach(c -> {
 					if (c.isAlive()) c.discard();
 				}));
-			}
-			case "snail" -> effect(player, 200, 3, List.of(MobEffects.SLOWNESS));
-			case "moon" -> {
-				effect(player, 300, 5, List.of(MobEffects.JUMP_BOOST));
-				effect(player, 320, 0, List.of(MobEffects.SLOW_FALLING));
 			}
 			case "balloon" -> {
 				effect(player, 60, 2, List.of(MobEffects.LEVITATION));
@@ -390,23 +347,6 @@ public final class Trolls {
 					hear(p, SoundEvents.WARDEN_HEARTBEAT, 1, 1, p.position());
 				}, null);
 			}
-			case "thunder" -> {
-				var bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.COMMAND);
-				if (bolt == null) return false;
-				bolt.setVisualOnly(true);
-				bolt.snapTo(player.position().add(2.5, 0, 2.5));
-				show(player, bolt);
-				later(player, 30, null, () -> {
-					ServerPlayer p = find(id);
-					if (p != null) p.connection.send(new ClientboundRemoveEntitiesPacket(bolt.getId()));
-				});
-			}
-			case "hands" -> {
-				ItemStack main = player.getMainHandItem().copy(), off = player.getItemBySlot(EquipmentSlot.OFFHAND).copy();
-				if (main.isEmpty() && off.isEmpty()) return false;
-				player.setItemSlot(EquipmentSlot.MAINHAND, off);
-				player.setItemSlot(EquipmentSlot.OFFHAND, main);
-			}
 			case "banana" -> {
 				Vec3 look = player.getLookAngle().multiply(1, 0, 1);
 				if (look.lengthSqr() < 0.01) look = new Vec3(1, 0, 0);
@@ -472,21 +412,6 @@ public final class Trolls {
 				later(player, 200, null, () -> bats.forEach(b -> {
 					if (b.isAlive()) b.discard();
 				}));
-			}
-			case "hungry" -> player.getFoodData().setFoodLevel(Math.min(player.getFoodData().getFoodLevel(), 4));
-			case "nearby" -> {
-				for (int tries = 0; tries < 16; tries++) {
-					int x = player.getBlockX() + player.getRandom().nextInt(41) - 20;
-					int z = player.getBlockZ() + player.getRandom().nextInt(41) - 20;
-					int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-					if (y <= level.getMinY() || Math.abs(y - player.getBlockY()) > 24) continue;
-					BlockState ground = level.getBlockState(new BlockPos(x, y - 1, z));
-					if (!ground.getFluidState().isEmpty()) continue;
-					player.teleportTo(level, x + 0.5, y, z + 0.5, java.util.Set.of(), player.getYRot(), player.getXRot(), true);
-					player.resetFallDistance();
-					return true;
-				}
-				return false;
 			}
 			case "demo" -> player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.DEMO_EVENT, 0));
 			default -> {

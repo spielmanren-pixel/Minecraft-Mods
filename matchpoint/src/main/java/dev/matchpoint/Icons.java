@@ -106,7 +106,7 @@ public final class Icons {
 
 	static {
 		powers("bring", "ender_pearl", "goto", "compass", "swapme", "ender_eye", "start", "respawn_anchor", "freeze", "ice", "watch", "spyglass", "fly", "elytra", "heal", "golden_apple", "protect", "shield", "life", "totem_of_undying", "lesslife", "wither_rose", "repair", "anvil",
-			"hearts:more", "red_dye", "hearts:less", "gray_dye", "hearts:normal", "pink_dye", "boost:speed", "sugar", "boost:strength", "blaze_powder", "boost:jump", "rabbit_foot", "boost:invisible", "glass", 
+			"hearts:more", "red_dye", "hearts:less", "gray_dye", "hearts:normal", "pink_dye", "boost:speed", "sugar", "boost:strength", "blaze_powder", "boost:jump", "rabbit_foot", "boost:invisible", "glass",
 			"glow", "glowstone_dust", "size", "cake", "givehand", "bundle", "surprise", "chest", "tell", "oak_sign", "say", "oak_hanging_sign", "out", "barrier", "in", "lime_dye", "empty", "lava_bucket", "kick", "iron_door", "undoall", "milk_bucket", "unlimit", "lime_concrete",
 			"supplies", "barrel", "wave", "zombie_head", "swaptwo", "popped_chorus_fruit", "twist", "nether_star", "loot", "chest_minecart", "reveal", "spectral_arrow", "minute:more", "clock", "minute:less", "clock", "sudden", "wither_skeleton_skull", "finish", "golden_helmet",
 			"event", "tnt", "event:random", "ghast_tear", "event:meteors", "fire_charge", "event:creepers", "creeper_head", "event:chickens", "egg", "event:swap", "chorus_fruit", "event:apples", "golden_apple", "event:heal", "glistering_melon_slice",
@@ -114,13 +114,13 @@ public final class Icons {
 			"limit:BUILD", "bricks", "limit:OPEN", "chest", "limit:ITEMS", "bow", "limit:FIGHT", "iron_sword", "limit:CHAT", "writable_book", "machine", "dispenser", "troll:random", "ghast_tear",
 			"still", "armor_stand", "skill", "target", "ways", "lead", "numbers", "clock", "winnow", "golden_helmet", "coins", "emerald", "hurry", "diamond", "beds", "red_bed", "walkon", "lime_dye", "walkoff", "barrier");
 		// Pranks
-		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:tnt", "tnt", "troll:cave", "jukebox", "troll:dark", "black_concrete", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:thunder", "lightning_rod", "troll:spin", "music_disc_cat",
-			"troll:dizzy", "pufferfish", "troll:pumpkin", "carved_pumpkin", "troll:shuffle", "hopper", "troll:butter", "honey_bottle", "troll:yeet", "piston", "troll:cage", "glass", "troll:hands", "shield", "troll:banana", "yellow_dye", "troll:fish", "cod",
-			"troll:balloon", "red_wool", "troll:chickens", "chicken", "troll:snail", "nautilus_shell", "troll:moon", "end_stone", "troll:hungry", "rotten_flesh", "troll:nearby", "chorus_fruit", "troll:demo", "painting", "troll:gold", "diamond_ore", "troll:win", "golden_helmet", "troll:shutdown", "redstone_torch",
+		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:spin", "music_disc_cat",
+			"troll:pumpkin", "carved_pumpkin", "troll:butter", "honey_bottle", "troll:yeet", "piston", "troll:cage", "glass", "troll:banana", "yellow_dye", "troll:fish", "cod",
+			"troll:balloon", "red_wool", "troll:chickens", "chicken", "troll:demo", "painting", "troll:gold", "diamond_ore", "troll:win", "golden_helmet", "troll:shutdown", "redstone_torch",
 			"troll:villagers", "emerald", "troll:bats", "black_dye", "troll:twin", "armor_stand", "troll:herobrine", "player_head", "troll:boss", "wither_skeleton_skull", "sic", "bone");
-		powers("sneaky:swap", "ender_pearl", "sneaky:drift", "hopper", "sneaky:roulette", "crossbow", "sneaky:shrink", "red_mushroom", "sneaky:grow", "brown_mushroom", "sneaky:sticky", "slime_ball", "sneaky:arms", "stick", "sneaky:heavy", "iron_ingot", "sneaky:peckish", "bread", "sneaky:hiccups", "honey_bottle",
-			"sneaky:sneeze", "dandelion", "sneaky:footsteps", "leather_boots", "sneaky:bee", "honeycomb", "sneaky:ouch", "red_dye", "sneaky:cloud", "water_bucket", "sneaky:phantom", "phantom_membrane", "sneaky:wobble", "spyglass", "sneaky:lag", "clock", "sneaky:chilly", "snowball", "sneaky:levelup", "experience_bottle",
-			"sneaky:slowhands", "wooden_sword", "sneaky:twitch", "bone", "sneaky:squelch", "kelp", "sneaky:knock", "oak_door", "sneaky:moo", "leather", "sneaky:ding", "bell", "sneaky:hum", "music_disc_cat", "sneaky:blink", "black_wool", "sneaky:shadow", "coal", "sneaky:petals", "pink_petals", "sneaky:stink", "rotten_flesh", "sneaky:glitter", "gold_nugget", "sneaky:squeaky", "leather_boots", "sneaky:trombone", "note_block", "sneaky:echo", "goat_horn", "sneaky:narrator", "writable_book");
+		powers("sneaky:swap", "ender_pearl", "sneaky:drift", "hopper", "sneaky:shrink", "red_mushroom", "sneaky:grow", "brown_mushroom", "sneaky:hiccups", "honey_bottle",
+			"sneaky:sneeze", "dandelion", "sneaky:footsteps", "leather_boots", "sneaky:bee", "honeycomb", "sneaky:ouch", "red_dye", "sneaky:cloud", "water_bucket", "sneaky:phantom", "phantom_membrane", "sneaky:lag", "clock",
+			"sneaky:twitch", "bone", "sneaky:knock", "oak_door", "sneaky:moo", "leather", "sneaky:ding", "bell", "sneaky:hum", "music_disc_cat", "sneaky:blink", "black_wool", "sneaky:shadow", "coal", "sneaky:stink", "rotten_flesh", "sneaky:squeaky", "leather_boots", "sneaky:trombone", "note_block", "sneaky:echo", "goat_horn", "sneaky:narrator", "writable_book");
 	}
 
 	/** For one of the owner's powers. */

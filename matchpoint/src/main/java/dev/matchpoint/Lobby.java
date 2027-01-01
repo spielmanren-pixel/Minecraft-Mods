@@ -345,7 +345,7 @@ final class Lobby {
 	boolean fixed(BlockPos at) {
 		int x = at.getX() - middle.getX(), y = at.getY() - middle.getY(), z = at.getZ() - middle.getZ();
 		for (int[] target : Lane.TARGETS) if (target[0] == x && target[1] == y && target[2] == z) return false;
-		return !(y < 0 && Math.hypot(x - Well.X, z - Well.Z) <= Well.WIDE) && !(y >= 0 && y <= 2 && Math.abs(z - Lane.BEDS.z) <= 2 && java.util.Arrays.stream(Lane.ISLES).anyMatch(at -> Math.abs(x - at) <= 3));
+		return !(y < 0 && Math.hypot(x - Well.X, z - Well.Z) <= Well.WIDE) && !(y >= 0 && y <= 2 && Math.abs(z - Lane.BEDS.z) <= 2 && java.util.Arrays.stream(Lane.ISLES).anyMatch(isle -> Math.abs(x - isle) <= 3));
 	}
 
 	// On the island

@@ -608,14 +608,14 @@ public class HostTest implements FabricClientGameTest {
 			Peek.click(host(s), "close");
 		});
 		// 2.3: harmless pranks.
-		for (String troll : List.of("jumpscare", "creeper", "tnt", "thunder", "cave", "spin", "yeet", "shuffle", "demo", "chickens", "moon")) owner(server, "troll", "Friend2", troll);
+		for (String troll : List.of("jumpscare", "creeper", "stare", "spin", "yeet", "demo", "chickens", "balloon")) owner(server, "troll", "Friend2", troll);
 		owner(server, "troll", "Friend1", "pumpkin");
 		owner(server, "troll", "Friend3", "cage");
 		server.runOnServer(s -> {
 			check(friend(s, "Friend1").getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.CARVED_PUMPKIN), "Pumpkin head puts a pumpkin on");
 			BlockPos feet = friend(s, "Friend3").blockPosition();
 			check(s.overworld().getBlockState(feet.north()).is(net.minecraft.world.level.block.Blocks.GLASS), "A glass cage goes around them");
-			check(friend(s, "Friend2").hasEffect(MobEffects.JUMP_BOOST), "Moon jump");
+			check(friend(s, "Friend2").hasEffect(MobEffects.LEVITATION), "Up like a balloon");
 		});
 		context.waitTicks(320);
 		server.runOnServer(s -> {
@@ -628,18 +628,16 @@ public class HostTest implements FabricClientGameTest {
 			friend(s, "Friend2").removeAllEffects();
 		});
 		// 2.4: slow-burn pranks stay on until they're turned off, and turning them off puts everything back.
-		for (String sneaky : List.of("sticky", "arms", "heavy", "swap", "lag", "cloud", "phantom")) owner(server, "sneaky", "Friend3", sneaky);
+		for (String sneaky : List.of("swap", "lag", "cloud", "phantom", "squeaky")) owner(server, "sneaky", "Friend3", sneaky);
 		owner(server, "sneaky", null, "hiccups");
 		context.waitTicks(25);
 		server.runOnServer(s -> {
-			ServerPlayer c = friend(s, "Friend3");
-			check(c.getAttributeValue(Attributes.MOVEMENT_SPEED) < host(s).getAttributeValue(Attributes.MOVEMENT_SPEED) && c.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) < host(s).getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE), "Sticky shoes and short arms are on");
 			check(Peek.sneaky("Friend3").containsAll(List.of("swap", "lag", "cloud")) && Peek.sneaky("Friend1").contains("hiccups") && !Peek.sneaky(host(s).getPlainTextName()).contains("hiccups"), "Slow burn for everyone leaves the owner alone");
 			Matchpoint.game().onAction(friend(s, "Friend1"), "owner", power(s, "sneaky", "Friend2", "swap"));
 			check(!Peek.sneaky("Friend2").contains("swap"), "Friends can't turn slow burn on either");
 		});
-		owner(server, "sneaky", "Friend3", "sticky");
-		server.runOnServer(s -> check(!Peek.sneaky("Friend3").contains("sticky") && friend(s, "Friend3").getAttributeValue(Attributes.MOVEMENT_SPEED) == host(s).getAttributeValue(Attributes.MOVEMENT_SPEED), "Clicking again turns one off"));
+		owner(server, "sneaky", "Friend3", "squeaky");
+		server.runOnServer(s -> check(!Peek.sneaky("Friend3").contains("squeaky") && Peek.sneaky("Friend3").contains("swap"), "Clicking again turns one off"));
 		// 2.5: a message for one player, and sounds off for yourself.
 		owner(server, "tell", "Friend2", "Nice shot!");
 		server.runOnServer(s -> {
