@@ -16,7 +16,7 @@ import java.util.Set;
 final class Painter {
 	/** What the blocks look like from far away: a color, and whatever has it. */
 	private static final String COLORS = "6A8A2C acacia_leaves A85A32 acacia_planks 676056 acacia_wood 8561BF amethyst_block B48AE0 amethyst_cluster large_amethyst_bud medium_amethyst_bud "
-			+ "888889 andesite 444444 anvil 667A30 azalea flowering_azalea 5A732C azalea_leaves 5D9013 bamboo C1AD50 bamboo_mosaic bamboo_planks 86643A barrel 505156 "
+			+ "888889 andesite 444444 anvil 667A30 azalea flowering_azalea 5A732C azalea_leaves 5D9013 bamboo 7F9039 bamboo_block C1AD50 bamboo_mosaic bamboo_planks 86643A barrel 505156 "
 			+ "basalt 555555 bedrock FCE577 bell 6F8D33 big_dripleaf 6A8B45 birch_leaves D8D7D2 birch_log birch_wood C0AF79 birch_planks 251610 black_terracotta "
 			+ "2A2328 blackstone 5A5A5E blast_furnace 74A7FD blue_ice 2FA8E0 blue_orchid 4A3B5B blue_terracotta D1CEB3 bone_block 755E3B bookshelf CF5B9F brain_coral "
 			+ "brain_coral_block brain_coral_fan 7A6A5A brewing_stand 966153 bricks 9A755C brown_mushroom 957050 brown_mushroom_block 4D3323 brown_terracotta A51AA2 "

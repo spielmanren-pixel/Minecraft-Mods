@@ -85,7 +85,7 @@ public final class Events {
 		// Some maps have something of their own up their sleeve.
 		onMap(ArenaMap.VOLCANO, "eruption", "Eruption", "Lava bombs are falling everywhere!", e -> {
 			e.rumble();
-			e.game.arenaLevel().sendParticles(ParticleTypes.LAVA, e.game.center.getX() + 0.5, e.game.center.getY() + 10, e.game.center.getZ() + 0.5, 200, 2, 3, 2, 0);
+			e.game.arenaLevel().sendParticles(ParticleTypes.LAVA, e.game.center.getX() + 0.5, e.game.center.getY() + VolcanoMap.high(e.game.mapRadius()), e.game.center.getZ() + 0.5, 200, 2, 3, 2, 0);
 			for (int wave = 0; wave < 5; wave++) e.later(wave * 30, () -> e.meteors(1));
 		});
 		onMap(ArenaMap.SKY_ISLANDS, "gusts", "Gusts", "Strong wind! Don't get blown off.", e -> {

@@ -68,12 +68,6 @@ final class TownMap extends Plan {
 		return r >= 32 && what == HOUSE;
 	}
 
-	private static int[] turned(Turn t, boolean flip, int[] at) {
-		int a = flip ? -at[0] - at[2] + 1 : at[0], b = a + at[2] - 1, c = at[1], d = at[1] + at[3] - 1;
-		int x0 = t.x(a, c), z0 = t.z(a, c), x1 = t.x(b, d), z1 = t.z(b, d);
-		return new int[] {Math.min(x0, x1), Math.min(z0, z1), Math.abs(x1 - x0) + 1, Math.abs(z1 - z0) + 1};
-	}
-
 	static int[][] starts(int radius, int players) {
 		List<int[]> taken = new ArrayList<>();
 		for (int what = HOUSE; what <= WALL; what++) for (int[] at : plan(radius, what)) {
@@ -114,22 +108,6 @@ final class TownMap extends Plan {
 		all(WALL, this::wall);
 		townWall();
 		quarters(this::gate);
-	}
-
-	/** Something of the part towards the north, in the mirror or not, and turned. */
-	private void put(Turn t, boolean flip, int x, int y, int z, String block) {
-		if (block == null) {
-			s.clear(t.x(flip ? -x : x, z), y, t.z(flip ? -x : x, z));
-			return;
-		}
-		int at = block.indexOf("facing=");
-		if (at >= 0) {
-			String side = Sketch.value(block, "facing", "north");
-			String now = t.side(flip ? side.equals("east") ? "west" : side.equals("west") ? "east" : side : side);
-			block = block.replace("facing=" + side, "facing=" + now);
-		}
-		if ((t.quarters() & 1) == 1) block = block.contains("axis=x") ? block.replace("axis=x", "axis=z") : block.replace("axis=z", "axis=x");
-		s.set(t.x(flip ? -x : x, z), y, t.z(flip ? -x : x, z), block);
 	}
 
 	// The ground

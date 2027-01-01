@@ -40,9 +40,14 @@ abstract class Plan extends Site {
 	}
 
 	Piece piece(String name, Job job, int x0, int z0, int x1, int z1) {
-		Piece piece = new Piece(pieces.size() + 1, name, job, Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1));
+		Piece piece = new Piece(pieces.isEmpty() ? 1 : pieces.getLast().number + 1, name, job, Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1));
 		pieces.add(piece);
 		return piece;
+	}
+
+	/** More ground that belongs to the same piece. */
+	void more(Piece piece, int[] at) {
+		pieces.add(new Piece(piece.number, piece.name, piece.job, at[0], at[1], at[0] + at[2] - 1, at[1] + at[3] - 1));
 	}
 
 	/** Four times the same, each turned a quarter further around the middle. A quarter turn takes 12 to 3 o'clock. */
@@ -79,6 +84,15 @@ abstract class Plan extends Site {
 
 	static void quarters(Turned what) {
 		for (int i = 0; i < 4; i++) what.at(new Turn(i));
+	}
+
+	/** Once in every corner, each in the mirror of the next. Written for the one between 12 and 3 o'clock. */
+	interface Mirrored {
+		void at(Turn turn, boolean flip);
+	}
+
+	static void corners(Mirrored what) {
+		for (int i = 0; i < 4; i += 2) for (boolean flip : new boolean[] {false, true}) what.at(new Turn(i), flip);
 	}
 
 	/** Twice the same, on opposite sides of the middle. */
@@ -124,6 +138,29 @@ abstract class Plan extends Site {
 		set(t, x, y, z, block + "[facing=" + t.side(facing) + more + "]");
 	}
 
+	/** Something of the part towards the north, in the mirror or not, and turned. */
+	void put(Turn t, boolean flip, int x, int y, int z, String block) {
+		if (block == null) {
+			s.clear(t.x(flip ? -x : x, z), y, t.z(flip ? -x : x, z));
+			return;
+		}
+		int at = block.indexOf("facing=");
+		if (at >= 0) {
+			String side = Sketch.value(block, "facing", "north");
+			String now = t.side(flip ? side.equals("east") ? "west" : side.equals("west") ? "east" : side : side);
+			block = block.replace("facing=" + side, "facing=" + now);
+		}
+		if ((t.quarters() & 1) == 1) block = block.contains("axis=x") ? block.replace("axis=x", "axis=z") : block.replace("axis=z", "axis=x");
+		s.set(t.x(flip ? -x : x, z), y, t.z(flip ? -x : x, z), block);
+	}
+
+	/** Where a piece of the part towards the north ends up: x, z, and how far it goes that way. */
+	static int[] turned(Turn t, boolean flip, int[] at) {
+		int a = flip ? -at[0] - at[2] + 1 : at[0], b = a + at[2] - 1, c = at[1], d = at[1] + at[3] - 1;
+		int x0 = t.x(a, c), z0 = t.z(a, c), x1 = t.x(b, d), z1 = t.z(b, d);
+		return new int[] {Math.min(x0, x1), Math.min(z0, z1), Math.abs(x1 - x0) + 1, Math.abs(z1 - z0) + 1};
+	}
+
 	/**
 	 * What's wrong with this plan by its own rules. Empty when it's fine. What hangs over someone's head, like the edge
 	 * of a roof, isn't in anyone's way.
@@ -149,6 +186,7 @@ abstract class Plan extends Site {
 		// Two pieces touch, or two people can pass between them.
 		List<Piece> stand = List.copyOf(ground.keySet());
 		for (int i = 0; i < stand.size(); i++) for (int j = 0; j < i; j++) {
+			if (stand.get(i).number == stand.get(j).number) continue;
 			int gap = 99;
 			for (int[] a : ground.get(stand.get(i))) for (int[] b : ground.get(stand.get(j))) gap = Math.min(gap, Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) - 1);
 			if (gap > 0 && gap < 3) wrong.add(stand.get(j).number + " and " + stand.get(i).number + " are only " + gap + " apart");
