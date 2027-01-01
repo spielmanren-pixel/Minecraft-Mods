@@ -8,7 +8,7 @@ public enum ArenaMap implements Settings.Named {
 	JUNGLE("Jungle", "A temple with a face, a river and treetops.", 0.7),
 	CANYON("Canyon", "A deep canyon with a town in its walls.", 0.75),
 	TOWN("Town", "A clock tower and houses joined by bridges.", 0.75),
-	VOLCANO("Volcano Island", "A black mountain, lava and stone faces.", 0.8),
+	VOLCANO("Volcano Island", "Lava splits the island. Go over or through.", 0.8),
 	CASTLE("Castle Siege", "A white castle. Everyone starts outside.", 0.82),
 	ROOFTOPS("Rooftops", "City roofs, trampolines and big gaps.", 0.75),
 	GIANTS_ROOM("Giant's Room", "You're tiny. Climb the toys and the bed.", 0.75),
@@ -49,7 +49,7 @@ public enum ArenaMap implements Settings.Named {
 			case JUNGLE -> "Sneak and ambush";
 			case CANYON -> "Bows and high ground";
 			case TOWN -> "House to house";
-			case VOLCANO -> "Fight for the top";
+			case VOLCANO -> "Cross the lava";
 			case CASTLE -> "Storm it, then hold it";
 			case ROOFTOPS -> "Leaps and trampolines";
 			case GIANTS_ROOM -> "Climb everything";

@@ -545,11 +545,9 @@ public class LobbyTest implements FabricClientGameTest {
 		}
 		// The one that moves is still there
 		Vec3 first = server.computeOnServer(s -> Peek.swinging());
-		context.waitTicks(20);
-		server.runOnServer(s -> {
-			check(Peek.best("practice_moving_bow", host(s)) < 0, "Five of them aren't all of them");
-			check(Peek.swinging().distanceTo(first) > 1, "The last one moves: " + first + " " + Peek.swinging());
-		});
+		server.runOnServer(s -> check(Peek.best("practice_moving_bow", host(s)) < 0, "Five of them aren't all of them"));
+		// It's slow where it turns around.
+		until(server, s -> Peek.swinging().distanceTo(first) > 1, 80);
 		context.takeScreenshot("lobby-bow");
 		server.runOnServer(s -> shoot(s, Peek.swinging().add(0, 0.5, 0)));
 		until(server, s -> Peek.best("practice_moving_bow", host(s)) > 0, 60);

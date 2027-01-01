@@ -101,6 +101,7 @@ public class AgainTest implements FabricClientGameTest {
 		}
 		waitFor(server, Phase.ENDED, 200);
 		context.waitFor(c -> c.gui.screen() != null && c.gui.screen().getClass().getSimpleName().equals("SummaryScreen"), 2400);
-		context.waitTicks(20);
+		// It doesn't listen to clicks in the first moment, and that goes by a real clock. Ticks can be a lot faster here.
+		for (long since = System.nanoTime(); System.nanoTime() - since < 1_500_000_000L; ) context.waitTicks(5);
 	}
 }

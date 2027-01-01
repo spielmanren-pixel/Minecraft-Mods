@@ -533,8 +533,15 @@ public class BedTest implements FabricClientGameTest {
 		settings.bots = 6;
 		settings.bedStart = Settings.BedStart.RICH;
 		settings.bedSpeed = Settings.BedSpeed.CRAZY;
-		start(context, server, settings, "bed-bots");
-		String boss = server.computeOnServer(s -> EVERYONE.stream().filter(n -> n.startsWith("Friend") && !Peek.botsFromBed(friend(s, n)).isEmpty()).findFirst().orElseThrow());
+		String found = "";
+		// Teams are drawn by lot. Once in twenty times, no friend gets a bot.
+		for (int go = 0; go < 4 && found.isEmpty(); go++) {
+			if (go > 0) reset(server);
+			start(context, server, settings, "bed-bots");
+			found = server.computeOnServer(s -> EVERYONE.stream().filter(n -> n.startsWith("Friend") && !Peek.botsFromBed(friend(s, n)).isEmpty()).findFirst().orElse(""));
+		}
+		String boss = found;
+		check(!boss.isEmpty(), "A friend has a bot on their team");
 		say(server, boss, "Defend our bed!");
 		context.waitTicks(240);
 		server.runOnServer(s -> check(Peek.botsFromBed(friend(s, boss)).stream().allMatch(far -> far < 18), "They stay with the bed: " + Peek.botsFromBed(friend(s, boss))));

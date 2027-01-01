@@ -13,15 +13,10 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "again again again again again again"
-          - "again again again again again again again"
-          - "again again again again again"
-          - "soak1 again again again"
-          - "again soak2 again again"
-          - "again again soak3 again"
-          - "bedteams bedextras ladder"
-          - "jungle,canyon again again"
-          - "town,volcano again again"
+          - "town,volcano"
+          - "fly"
+          - "botplaces"
+          - "soak2"
     defaults:
       run:
         working-directory: matchpoint

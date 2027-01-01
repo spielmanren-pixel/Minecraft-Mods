@@ -7,7 +7,7 @@ Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own Minecra
 For Minecraft Java 26.4.1 with Fabric. Only the host needs the mod. Friends can join with plain Minecraft and get the same menus as pictures in a chest.
 
 - [Install](#install)
-- [New in 6.2](#new-in-62)
+- [New in 6.2.2](#new-in-622)
 - [Games](#games)
 - [Bed Wars](#bed-wars)
 - [Maps](#maps)
@@ -27,7 +27,16 @@ Updating? Replace the old jar with the new one. Your settings, presets, loadouts
 
 On a dedicated server, put both jars on the server. The first operator who joins becomes the owner. `/mp owner <name>` hands it to someone else.
 
-## New in 6.2
+## New in 6.2.2
+
+- **A new Volcano Island**, built from a plan: lava runs down both sides of the volcano and splits the island. Cross it on a bridge, high up on the mountain, or through the tunnel
+
+### New in 6.2.1
+
+- **A new Canyon**, built from a plan: a balanced rock in the middle, arches that lead to it, houses in the cliffs and a mine behind them
+- **A new Town**, built from a plan: a clock tower, and eight houses joined by bridges, so you can cross it without touching the ground
+
+### New in 6.2
 
 - **Everything you save stays for good**: records, stats, loadouts, presets, own maps and replays have one home on your computer, outside of Minecraft. They're there in every modpack and after every update, with a copy from every day
 - **Bed Wars plays the way you know it**: one big map with islands far apart, one shared pile per team, and drops and prices that go by team size
