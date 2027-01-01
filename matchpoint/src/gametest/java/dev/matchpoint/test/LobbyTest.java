@@ -499,7 +499,8 @@ public class LobbyTest implements FabricClientGameTest {
 			for (int[] way : new int[][] {{3, 78}, {5, 74}, {4, 70}, {6, 80}, {2, 74}, {5, 66}, {7, 72}}) {
 				if (how == null && flies(context, server, i, way[0], way[1])) how = way[0] + " ticks after the jump, looking " + way[1] + " down";
 			}
-			Matchpoint.LOGGER.info("LOBBY fireball platform {} is {} blocks away: {}", i + 1, server.computeOnServer(s -> Peek.gap(0)), how);
+			int at = i;
+			Matchpoint.LOGGER.info("LOBBY fireball platform " + (i + 1) + " is " + server.computeOnServer(s -> Peek.gap(at)) + " blocks away: " + how);
 			check(how != null, "One fireball is enough to get to platform " + (i + 1));
 		}
 		// Only the last of the three ends it

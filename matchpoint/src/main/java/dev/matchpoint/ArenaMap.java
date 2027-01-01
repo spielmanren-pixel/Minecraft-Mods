@@ -5,7 +5,7 @@ public enum ArenaMap implements Settings.Named {
 	MY_WORLD("My world", "Right where you're standing.", 0),
 	COLOSSEUM("Colosseum", "An obelisk, four arches and full stands.", 0.65),
 	SKY_ISLANDS("Sky Islands", "A temple and a mill on islands in the sky.", 0.8),
-	JUNGLE("Jungle", "A temple with a jade face, a river and huts.", 0.7),
+	JUNGLE("Jungle", "A temple with a face, a river and treetops.", 0.7),
 	CANYON("Canyon", "Red cliffs, a stone arch and a river.", 0.75),
 	TOWN("Town", "A square, a church, a canal and old houses.", 0.75),
 	VOLCANO("Volcano Island", "A black mountain, lava and stone faces.", 0.8),

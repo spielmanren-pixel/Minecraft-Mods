@@ -23,7 +23,7 @@ public class SoundTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			List<String> wrong = context.computeOnClient(c -> Heard.wrong());
 			check(wrong.isEmpty(), "Every sound on the list is one the game has: " + wrong);
-			Matchpoint.LOGGER.info("SOUND {}", context.computeOnClient(c -> Heard.device()));
+			Matchpoint.LOGGER.info("SOUND " + context.computeOnClient(c -> Heard.device()));
 			String me = server.computeOnServer(s -> host(s).getStringUUID()), friend = server.computeOnServer(s -> friend(s, "Friend1").getStringUUID());
 
 			context.runOnClient(c -> Heard.page(me));
@@ -53,7 +53,7 @@ public class SoundTest implements FabricClientGameTest {
 			int before = context.computeOnClient(c -> Heard.heard());
 			context.runOnClient(c -> Heard.play(SoundEvents.CHEST_OPEN));
 			context.waitTicks(4);
-			Matchpoint.LOGGER.info("SOUND heard {} more, {}", context.computeOnClient(c -> Heard.heard()) - before, context.computeOnClient(c -> Heard.device()));
+			Matchpoint.LOGGER.info("SOUND heard " + (context.computeOnClient(c -> Heard.heard()) - before) + " more, " + context.computeOnClient(c -> Heard.device()));
 			click(context, "Doors");
 			context.waitTicks(25);
 			check(context.computeOnClient(c -> Heard.swapped()) == 2, "A second click brings the normal one back");

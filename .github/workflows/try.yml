@@ -73,17 +73,8 @@ jobs:
           J=$(realpath $(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1))
           C=$(realpath $(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1))
           names() { echo "NAMES $1"; javap -p -cp "$J:$C" "$1" | grep -E "$2" | sed 's/net\.minecraft\.//g; s/com\.mojang\.blaze3d\.//g' | cut -c1-260; }
-          P=net.minecraft.client.particle
-          for c in $P.Particle $P.SingleQuadParticle '$P.SingleQuadParticle$Layer' $P.ParticleEngine $P.ParticleRenderType $P.WaterDropParticle net.minecraft.client.resources.model.sprite.AtlasManager net.minecraft.client.renderer.texture.atlas.AtlasManager net.minecraft.data.AtlasIds net.minecraft.client.renderer.texture.TextureAtlasSprite net.minecraft.client.renderer.SubmitNodeCollector net.minecraft.client.renderer.OrderedSubmitNodeCollector net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer com.mojang.blaze3d.vertex.VertexConsumer net.minecraft.client.renderer.LightTexture net.minecraft.util.LightCoordsUtil; do names $(eval echo $c) . 2>/dev/null || true; done
-          names net.minecraft.client.renderer.rendertype.RenderTypes 'public static'
-          names net.minecraft.client.Minecraft 'particle|Atlas|gameRenderer|public .*level|setScreen|soundManager|SoundManager'
-          names net.minecraft.client.renderer.GameRenderer 'amera|public'
-          F=$(find ~/.gradle . -name 'fabric-rendering-v1*.jar' | head -3); echo "JAR $F"; for f in $F; do unzip -l $f | grep -i "level\|world" | awk '{print $4}'; done
-          R=$(echo $F | tr ' ' '\n' | head -1)
-          for c in $(for f in $F; do unzip -l $f | awk '{print $4}'; done | grep -i "LevelRender\|WorldRender" | grep class | sed 's/.class//; s#/#.#g' | sort -u); do echo "NAMES $c"; javap -p -cp "$J:$C:$(echo $F | tr ' ' ':')" "$c" | sed 's/net\.minecraft\.//g' | cut -c1-240; done
-          find ~/.gradle ~/.m2 -name '*tinyfd*' -o -name '*lwjgl-stb*' 2>/dev/null | grep jar$ | head
-          calls() { echo "CALLS $1"; javap -p -c -cp "$J:$C" "$1" | awk -v w="$2" '/^  [a-z].*\(/{m=$0} m ~ w' | grep -oE "Method [^ ]+" | sed 's/net\/minecraft\///g; s/com\/mojang\/blaze3d\///g' | uniq | head -80; }
-          calls net.minecraft.client.multiplayer.ClientPacketListener 'startWaitingForNewLevel|void tick'
-          calls net.minecraft.client.particle.ParticleEngine 'add|createParticle|void tick'
-          calls net.minecraft.client.particle.SingleQuadParticle 'extract'
-          calls net.minecraft.client.particle.WaterDropParticle 'tick|WaterDrop'
+          mkdir /tmp/x; cd /tmp/x; unzip -qo $J; unzip -qo $C; grep -rlE "xdg-open|rundll32|SDL_OpenURL" . | head -20
+          for f in $(grep -rlE "xdg-open|rundll32|SDL_OpenURL" . --include=*.class | sed 's#^\./##; s#\.class$##; s#/#.#g' | head -6); do names "$f" 'open|browse|public'; done
+          names net.minecraft.client.gui.screens.ConfirmLinkScreen 'static'
+          names net.minecraft.client.sounds.SoundManager 'public'
+          names net.minecraft.client.sounds.SoundBufferLibrary 'public'
