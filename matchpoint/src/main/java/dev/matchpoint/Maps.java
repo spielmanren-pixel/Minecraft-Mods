@@ -10,6 +10,8 @@ final class Maps {
 		return switch (map) {
 			case "COLOSSEUM" -> ColosseumMap.starts(radius, players);
 			case "JUNGLE" -> JungleMap.starts(radius, players);
+			case "CANYON" -> CanyonMap.starts(radius, players);
+			case "TOWN" -> TownMap.starts(radius, players);
 			default -> null;
 		};
 	}

@@ -135,8 +135,8 @@ abstract class Plan extends Site {
 		for (int x = -reach; x <= reach; x++) for (int z = -reach; z <= reach; z++) {
 			if (Math.hypot(x, z) > edge) continue;
 			String block = null;
-			int y = 0;
-			for (; y < 4 && block == null; y++) {
+			int from = s.lay.applyAsInt(x, z), y = from;
+			for (; y < from + 4 && block == null; y++) {
 				block = s.get(x, y, z);
 				if (block != null && (block.startsWith("light") || block.startsWith("barrier"))) block = null;
 			}

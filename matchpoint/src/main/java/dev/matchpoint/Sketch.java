@@ -46,6 +46,8 @@ final class Sketch {
 	int[][] ownStarts;
 	/** How high the place is that everyone fights over, when that isn't simply the ground in the middle. */
 	Integer heart;
+	/** How high the bare ground is, before anything is built on it. */
+	java.util.function.IntBinaryOperator lay = (x, z) -> 0;
 	/** What a planned map is made of, piece by piece. */
 	List<Plan.Piece> pieces = List.of();
 
