@@ -208,7 +208,7 @@ final class LobbyMap extends Site {
 				s.set(x, -1, z, d < 2 ? "sea_lantern" : "prismarine_bricks");
 			}
 		});
-		// A bowl in the middle, and water that wells up over it.
+		// A bowl in the middle. The water that moves isn't made of blocks, see Fountain.
 		sculpt.make(Forms.turned(0, SQUARE_Z, 0, 3.4, h -> h < 1.2 ? 1.15 : 0.6), -4, 0, SQUARE_Z - 4, 4, 5, SQUARE_Z + 4, (x, y, z, up, in) -> PAVE);
 		s.around(0, SQUARE_Z, -1, 2.6, (x, z, d) -> {
 			if (d < 0.7) return;
@@ -217,7 +217,6 @@ final class LobbyMap extends Site {
 			else s.add(x, 1, z, "smooth_sandstone_slab[type=top]");
 		});
 		s.set(0, 3, SQUARE_Z, "chiseled_sandstone");
-		s.set(0, 4, SQUARE_Z, "water");
 		// Beds of one kind of flower each, behind a clipped hedge, and open wherever a way leaves.
 		String[] kinds = {"red_tulip", "white_tulip", "pink_tulip", "oxeye_daisy"};
 		s.around(0, SQUARE_Z, SQUARE + 0.5, SQUARE + 4.2, (x, z, d) -> {

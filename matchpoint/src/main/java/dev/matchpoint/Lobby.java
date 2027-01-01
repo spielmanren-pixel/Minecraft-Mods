@@ -3,15 +3,20 @@ package dev.matchpoint;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -150,7 +155,7 @@ final class Lobby {
 
 	/** The place the island and the maps are counted from. */
 	int[] corner() {
-		return new int[] {anchor.getX(), anchor.getZ()};
+		return new int[] {anchor.getX(), anchor.getZ(), anchor.getY()};
 	}
 
 	// Where everything is
@@ -498,9 +503,23 @@ final class Lobby {
 			if (now % 10 == 0 && at(p) == null && (p.getInventory().getItem(0).isEmpty() || !Goals.marked(p.getInventory().getItem(0), "menu"))) carry(p);
 		}
 		catchFallers();
+		fountain(all, now);
 		if (now % 20 == 5) apart(all);
 		if (now % 10 == 4) fields.tick();
 		if (now % 40 == 20 && next == null) game.bots.fill(game.menus.startSettings());
+	}
+
+	/** What the fountain sounds like from close by. Whoever has the mod sees their own water in it, and the others get splashes. */
+	private void fountain(List<ServerPlayer> all, int now) {
+		Vec3 top = at(0, 4.1, LobbyMap.SQUARE_Z);
+		for (ServerPlayer p : all) {
+			double far = p.position().distanceTo(top);
+			if (now % 50 == 0 && far < 15 && !Game.QUIET.contains(p.getUUID())) p.connection.send(new ClientboundSoundPacket(Holder.direct(SoundEvents.WATER_AMBIENT), SoundSource.AMBIENT, top.x, top.y - 2, top.z, 0.35f, 1.1f, game.random().nextLong()));
+			if (now % 2 != 0 || far > 40 || ServerPlayNetworking.canSend(p, Net.StateMessage.TYPE)) continue;
+			game.arenaLevel().sendParticles(p, ParticleTypes.SPLASH, false, false, top.x, top.y, top.z, 14, 0.25, 0.1, 0.25, 0.4);
+			double a = now * 0.13;
+			for (int i = 0; i < 4; i++) game.arenaLevel().sendParticles(p, ParticleTypes.FALLING_WATER, false, false, top.x + Math.cos(a + i * Math.PI / 2) * 2.7, top.y - 1.6, top.z + Math.sin(a + i * Math.PI / 2) * 2.7, 3, 0.35, 0.05, 0.35, 0);
+		}
 	}
 
 	// What they do

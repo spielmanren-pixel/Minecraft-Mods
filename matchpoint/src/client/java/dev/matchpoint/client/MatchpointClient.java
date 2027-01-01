@@ -57,6 +57,7 @@ public class MatchpointClient implements ClientModInitializer {
 		Probe.start();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> Stage.safely(() -> receive(Settings.GSON.fromJson(message.json(), State.class))));
 		Opening.register();
+		Fountain.register();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> Stage.safely(() -> receiveStats(message.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> Stage.safely(() -> {
 			// Nothing on it means that the next round begins.
@@ -125,6 +126,7 @@ public class MatchpointClient implements ClientModInitializer {
 		}
 		ReplayHud.tick(client);
 		Opening.tick(client);
+		Fountain.tick(client);
 		Curtain.tick();
 		tickPit(client);
 		tickDrawn(client);

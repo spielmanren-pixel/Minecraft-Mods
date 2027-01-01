@@ -45,6 +45,7 @@ public class LobbyTest implements FabricClientGameTest {
 				arrives(context, server);
 				climbs(context, server);
 				climbsHigh(context, server);
+				water(context, server);
 				kicks(context, server);
 				drops(context, server);
 				houses(context, server);
@@ -157,8 +158,30 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(Peek.best("sky", host(s)) > 0 && Peek.doing(host(s)).isEmpty(), "It has times of its own: " + Peek.best("sky", host(s))));
 	}
 
+	/** The fountain's water is drawn, and it never stands still. */
+	private static void water(ClientGameTestContext context, TestServerContext server) {
+		put(context, server, () -> Vec3.atBottomCenterOf(Peek.island()).add(-5.5, 0, 12.5), 10);
+		context.runOnClient(c -> {
+			c.player.setYRot(-145);
+			c.player.setXRot(-8);
+		});
+		context.waitTicks(4);
+		java.awt.image.BufferedImage one = Shots.bare(context, "lobby-fountain-1");
+		context.waitTicks(4);
+		java.awt.image.BufferedImage two = Shots.bare(context, "lobby-fountain-2");
+		int w = one.getWidth(), h = one.getHeight(), pale = 0;
+		for (int x = w / 4; x < w * 3 / 4; x++) for (int y = h / 4; y < h * 3 / 4; y++) {
+			int c = one.getRGB(x, y);
+			if ((c & 255) > 225 && (c >> 8 & 255) > 205 && (c >> 16 & 255) > 165 && (c & 255) > (c >> 16 & 255) + 8) pale++;
+		}
+		double moves = Shots.changed(one.getSubimage(w / 4, h / 4, w / 2, h / 2), two.getSubimage(w / 4, h / 4, w / 2, h / 2), 30);
+		Matchpoint.LOGGER.info("LOBBY the fountain: {} of the picture moves, {} dots of pale water", String.format(java.util.Locale.ROOT, "%.3f", moves), pale);
+		check(moves > 0.04, "The water of the fountain moves: " + moves);
+	}
+
 	/** A run at the ball, and a shot at the goal. */
 	private static void kicks(ClientGameTestContext context, TestServerContext server) {
+		double before = Math.max(0, server.computeOnServer(s -> Peek.best("goals", host(s))));
 		put(context, server, () -> Peek.pitch().add(-2, 0, 0), 6);
 		server.runOnServer(s -> check(Peek.doing(host(s)).equals("Kickabout") && Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "The ball waits in the middle: " + Peek.lobbyBall()));
 		context.runOnClient(c -> {
@@ -174,7 +197,7 @@ public class LobbyTest implements FabricClientGameTest {
 		until(server, s -> Peek.lobbyBall() != null, 60);
 		server.runOnServer(s -> {
 			check(Peek.lobbyBall().distanceTo(Peek.pitch()) < 1.5, "After a goal it's back in the middle");
-			check(Peek.best("goals", host(s)) == 1, "And it counts for good: " + Peek.best("goals", host(s)));
+			check(Peek.best("goals", host(s)) == before + 1, "And it counts for good: " + Peek.best("goals", host(s)));
 		});
 		put(context, server, () -> Peek.pitch().add(-1, 0, -9), 4);
 		server.runOnServer(s -> check(Peek.doing(host(s)).isEmpty(), "Walking off is all it takes to stop"));

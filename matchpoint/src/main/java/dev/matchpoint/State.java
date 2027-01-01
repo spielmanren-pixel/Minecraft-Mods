@@ -58,6 +58,8 @@ public class State {
 	public String pit;
 	/** How far the island and the places for maps are from each other. */
 	public static final int AWAY = Lobby.AWAY;
+	/** How far south of the island's middle its fountain is. */
+	public static final int FOUNTAIN = LobbyMap.SQUARE_Z;
 	/** The place all others are counted from, or null when a game is played in the world itself. See {@link Lobby#AWAY}. */
 	public int[] spots;
 	/** The owner goes through everything there is, and that's where they are. */
