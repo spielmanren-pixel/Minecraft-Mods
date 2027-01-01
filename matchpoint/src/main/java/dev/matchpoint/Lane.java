@@ -2,12 +2,12 @@ package dev.matchpoint;
 
 /** The docks in the lobby where people practice, each on its own stretch of the shore. Only where everything is. */
 enum Lane {
-	BOW("Bow", "practice_moving_bow", -26), FIREBALLS("Fireball jumps", "practice_platforms", -12), BRIDGING("Bridging", "practice_bridging", 2), BEDS("Bed breaking", "practice_three_beds", 16);
+	BOW("Bow", "practice_moving_bow", -17), FIREBALLS("Fireball jumps", "practice_platforms", -3), BRIDGING("Bridging", "practice_bridging", 11), BEDS("Bed breaking", "practice_three_beds", 25);
 
 	/** Where the planks begin and end. */
-	static final int FROM = 27, END = 38;
+	static final int FROM = 31, END = 42;
 	/** The walk along the shore that all of them start from. */
-	static final int NORTH = -29, SOUTH = 19;
+	static final int NORTH = -20, SOUTH = 29;
 
 	final String label, key;
 	final int z;
@@ -41,7 +41,7 @@ enum Lane {
 	static final int[] ISLES = {END + 9, END + 21, END + 33};
 
 	/** Where the targets for the bow hang. */
-	static final int[][] TARGETS = {{END + 11, 1, -27}, {END + 16, 4, -22}, {END + 21, 2, -30}, {END + 25, 6, -25}, {END + 19, 7, -33}};
+	static final int[][] TARGETS = {{END + 11, 1, -18}, {END + 16, 4, -13}, {END + 21, 2, -21}, {END + 25, 6, -16}, {END + 19, 7, -24}};
 	/** The one that never stays where it is: under which beam, how high, and how far it goes to both sides. */
 	static final int RAIL = END + 29, HIGH = 9, SWING = 6;
 }

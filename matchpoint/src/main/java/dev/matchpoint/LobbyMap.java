@@ -5,9 +5,9 @@ final class LobbyMap extends Site {
 	/** The middle of the paved square, and how wide it is. */
 	static final int SQUARE_Z = 4, SQUARE = 10;
 	/** The ring: its middle, how wide it is, and how far down the floor is. */
-	static final int RING_X = -25, RING_Z = 6, RING = 7, DOWN = 4;
+	static final int RING_X = -25, RING_Z = SQUARE_Z, RING = 7, DOWN = 4;
 	/** The pitch: its middle, half of its length and width, and half of a goal. */
-	static final int PITCH_X = 27, PITCH_Z = 29, PITCH_HALF = 8, PITCH_WIDE = 5, PITCH_GOAL = 1;
+	static final int PITCH_X = -29, PITCH_Z = 28, PITCH_HALF = 8, PITCH_WIDE = 5, PITCH_GOAL = 1;
 	/** Where people arrive. */
 	static final int ARRIVE_Z = 27;
 	private static final int TX = Course.TREE_X, TZ = Course.TREE_Z;
@@ -33,50 +33,45 @@ final class LobbyMap extends Site {
 		double a = Math.atan2(z, x), d = far(x, z) - 35.5 - 1.8 * Math.sin(a * 3 + 0.6) - 1.2 * Math.sin(a * 5 + 2) - s.noise(Math.cos(a) * 14, Math.sin(a) * 14, 5, 140) * 1.4;
 		// It carries the ring, the walk along the docks and the way to the pitch, too.
 		d = Math.min(d, far(x - RING_X, z - RING_Z) - RING - 6);
-		d = Math.min(d, Math.max(Math.abs(x - 24) - 5.5, Math.max(Lane.NORTH - 1.5 - z, z - Lane.SOUTH - 0.5)));
+		d = Math.min(d, Math.max(Math.abs(x - Lane.FROM + 3) - 5.5, Math.max(Lane.NORTH - 1.5 - z, z - Lane.SOUTH - 0.5)));
+		d = Math.min(d, far(x - Well.X, z - Well.Z) - Well.WIDE - 5);
 		// Nothing under the docks but air.
 		return z > Lane.NORTH - 1 && z < Lane.SOUTH ? Math.max(d, x - Lane.FROM - 2.6) : d;
-	}
-
-	/** 0 where it has to be flat, 1 where the ground may rise. */
-	private double loose(double x, double z) {
-		double near = far(x, z - SQUARE_Z) - SQUARE - 4;
-		near = Math.min(near, far(x - RING_X, z - RING_Z) - RING - 5);
-		near = Math.min(near, far(x - TX, z - TZ) - 13);
-		near = Math.min(near, Math.max(Math.abs(x) - 9, Math.abs(z - 22) - 12));
-		near = Math.min(near, Math.max(Lane.FROM - 5 - x, Math.max(Lane.NORTH - 2 - z, z - Lane.SOUTH - 1)));
-		for (int[] h : HOMES) near = Math.min(near, far(x - h[0], z - h[1] - (h[2] == 0 ? -4 : 4)) - 8);
-		near = Math.min(near, Math.max(Math.abs(x - PITCH_X) - PITCH_HALF - 5, Math.abs(z - PITCH_Z) - PITCH_WIDE - 3));
-		near = Math.min(near, far(x - Well.X, z - Well.Z) - Well.WIDE - 4);
-		near = Math.min(near, far(x - Course.SKY.start().midX(), z - Course.SKY.start().midZ()) - 4);
-		near = Math.min(near, ways.at(x, z) - 1.5);
-		return Sketch.smooth(near, 0, 5);
 	}
 
 	/** From the square to everything else. */
 	private Forms.Flat ways;
 	/** Where the houses stand, and which way they look. */
-	static final int[][] HOMES = {{-17, -11, 0}, {18, -12, 0}, {20, 4, 2}};
+	static final int[][] HOMES = {{-17, -10, 0}, {17, -10, 0}, {20, 9, 2}};
 
 	@Override
 	void draw() {
 		s.bottom = -30;
 		double sx = Course.SKY.start().midX(), sz = Course.SKY.start().midZ();
-		Forms.Flat[] w = {way(1.7, new double[] {-SQUARE + 1, SQUARE_Z + 1}, new double[] {RING_X + RING + 3, RING_Z}), way(1.7, new double[] {SQUARE - 1, SQUARE_Z - 1}, new double[] {17, 0}, new double[] {Lane.FROM, 1}),
-			way(1.4, new double[] {-5, SQUARE_Z - SQUARE + 1.5}, new double[] {-7.5, -8}, new double[] {Course.TREE.start().midX(), Course.TREE.start().midZ()}), way(1.3, new double[] {-9, -8.5}, new double[] {-20, -8.5}, new double[] {sx, sz}), way(1.5, new double[] {-6.5, SQUARE_Z + SQUARE - 3}, new double[] {-11, 18}, new double[] {Well.X, Well.Z - 5}),
-			way(1.2, new double[] {18, 0}, new double[] {18, -11}), way(1.2, new double[] {20, 0}, new double[] {20, 3}), way(1.2, new double[] {-17, -8.5}, new double[] {-17, -11})};
+		Forms.Flat[] w = {
+			// Past the two houses on both sides of the tree: to the parkours on one, to the docks on the other.
+			way(1.4, new double[] {-6, SQUARE_Z - SQUARE + 2}, new double[] {-9, -7.5}, new double[] {-17, -8}, new double[] {-25, -8}, new double[] {sx, sz}),
+			way(1.4, new double[] {6, SQUARE_Z - SQUARE + 2}, new double[] {9, -7.5}, new double[] {17, -8}, new double[] {25, -8}, new double[] {Lane.FROM, -9}),
+			way(1.4, new double[] {-8, -7}, new double[] {Course.TREE.start().midX(), Course.TREE.start().midZ()}),
+			// From where everyone arrives to the pitch on one side, and to the dropper on the other.
+			way(1.4, new double[] {-5, ARRIVE_Z + 1}, new double[] {-11, ARRIVE_Z + 1}, new double[] {-15, 25}, new double[] {-16, 20}, new double[] {-20, 18}, new double[] {PITCH_X + 2, 18}, new double[] {PITCH_X, PITCH_Z - PITCH_WIDE - 2}),
+			way(1.4, new double[] {RING_X, 18}, new double[] {RING_X, RING_Z + RING + 3}),
+			way(1.4, new double[] {5, ARRIVE_Z + 1}, new double[] {11, ARRIVE_Z + 1}, new double[] {Well.X - 5, Well.Z}),
+			way(1.4, new double[] {Well.X + 3, Well.Z - 4}, new double[] {Lane.FROM, Lane.SOUTH - 5}),
+			way(1.2, new double[] {HOMES[2][0], SQUARE_Z + 3}, new double[] {HOMES[2][0], HOMES[2][1]})};
 		ways = (x, z) -> {
 			double best = 99;
 			for (Forms.Flat f : w) best = Math.min(best, f.at(x, z));
 			return best;
 		};
-		isle(0, 0, 44, this::shore, 26, (x, z) -> Math.round(loose(x, z) * (0.9 + 2.4 * Math.max(0, s.noise(x, z, 11, 141) + 0.25)) * Sketch.smooth(-shore(x, z), 0.5, 4)), "grass_block", ROCK);
+		isle(0, 0, 44, this::shore, 26, (x, z) -> 0, "grass_block", ROCK);
 		shade(46, (x, z) -> s.noise(x, z, 12, 142) * 0.9 - 0.25, "grass_block", "moss_block");
 		hem(46, "grass_block", "moss_block");
 		pond();
 		greatTree();
 		paths();
 		square();
+		avenue();
 		fightRing();
 		docks();
 		arrival();
@@ -240,7 +235,21 @@ final class LobbyMap extends Site {
 		}
 	}
 
-	/** An inn by the pond, a library by the docks, and a bakery on the way to the pitch. */
+	/** Straight from the square to the pit on one side and to the docks on the other, like the one from the gate. */
+	private void avenue() {
+		for (int x = RING_X + RING + 4; x < Lane.FROM - 2; x++) for (int side = -3; side <= 3; side++) {
+			int z = SQUARE_Z + side, along = Math.floorMod(x, 6) - 3, diamond = Math.abs(side) + Math.abs(along);
+			if (far(x, side) < SQUARE + 0.4) continue;
+			s.open(x, z, 0);
+			s.set(x, -1, z, Math.abs(side) == 3 || diamond == 0 ? LINE : diamond <= 2 ? EDGE : PAVE);
+			for (int y = -2; y > -5; y--) s.add(x, y, z, "stone");
+			s.floor(x, z, 0);
+			s.take(x, z, 0.8);
+		}
+		for (int x : new int[] {14, 27}) for (int side : new int[] {-4, 4}) lamp(x, SQUARE_Z + side);
+	}
+
+	/** An inn and a library on both sides of the tree, and a bakery on the way to the docks. */
 	private void homes() {
 		Homes homes = new Homes(s);
 		for (int i = 0; i < HOMES.length; i++) {
@@ -423,11 +432,9 @@ final class LobbyMap extends Site {
 		// The gate: four pillars, and a roof of its own.
 		int z = ARRIVE_Z + 4;
 		// Urns with flowers on both sides of where everyone arrives.
-		for (int sgn : new int[] {-1, 1}) for (int d : new int[] {-3, 1}) {
-			int x = sgn * 5;
-			if (far(x, d) > 6.2 || !s.empty(x, 0, ARRIVE_Z + d)) continue;
-			s.set(x, 0, ARRIVE_Z + d, "chiseled_sandstone");
-			s.set(x, 1, ARRIVE_Z + d, Trees.leaves("flowering_azalea"));
+		for (int x : new int[] {-5, 5}) {
+			s.set(x, 0, ARRIVE_Z - 3, "chiseled_sandstone");
+			s.set(x, 1, ARRIVE_Z - 3, Trees.leaves("flowering_azalea"));
 		}
 		for (int side : new int[] {-1, 1}) {
 			for (int u = 4; u <= 5; u++) for (int d = -1; d <= 2; d++) for (int y = -4; y < 6; y++) s.set(side * u, y, z + d, y == 0 || y == 5 ? "chiseled_sandstone" : d == -1 || d == 2 ? EDGE : PAVE);
@@ -582,8 +589,7 @@ final class LobbyMap extends Site {
 			}
 			for (int z = -wide; z <= wide; z++) if (Math.abs(z) > PITCH_GOAL + 1) board(cx + side * (PITCH_HALF + 1), cz + z);
 		}
-		// The way in is on the side of the docks.
-		for (int x = -PITCH_HALF; x <= PITCH_HALF; x++) for (int side : new int[] {-1, 1}) if (side > 0 || Math.abs(x + 1) > 1) board(cx + x, cz + side * wide);
+		for (int x = -PITCH_HALF; x <= PITCH_HALF; x++) for (int side : new int[] {-1, 1}) if (side > 0 || Math.abs(x) > 1) board(cx + x, cz + side * wide);
 		for (int side : new int[] {-1, 1}) for (int z : new int[] {-wide, wide}) {
 			int x = cx + side * (PITCH_HALF + 1);
 			s.column(x, 0, 3, cz + z, "stripped_spruce_log[axis=y]");
@@ -595,13 +601,6 @@ final class LobbyMap extends Site {
 			int z = cz + wide + 1 + row;
 			for (int y = row - 1; y > -3; y--) s.set(cx + x, y, z, y == -1 ? EDGE : "stone");
 			s.set(cx + x, row, z, "spruce_stairs[facing=south]");
-		}
-		s.lane(cx - 1, 16, cx - 1, cz - wide, 2.2);
-		for (int z = 17; z < cz - wide; z++) for (int x = cx - 2; x <= cx; x++) {
-			s.open(x, z, 0);
-			s.set(x, -1, z, WOOD);
-			for (int k = 2; k < 5; k++) s.add(x, -k, z, "stone");
-			s.floor(x, z, 0);
 		}
 		for (int x = -far; x <= far; x++) for (int z = -wide; z <= wide; z++) s.take(cx + x, cz + z, 0.6);
 	}
@@ -663,7 +662,7 @@ final class LobbyMap extends Site {
 	// Everything that grows
 
 	private void garden() {
-		double[][] at = {{-28, -13, 1.1, 0}, {-5, 34, 0.9, 1}, {-31, 22, 0.95, 0}, {21, -25, 0.95, 0}, {-22, 17, 0.7, 2}, {9, -9, 0.6, 2}, {11, 34, 0.8, 1}, {-26, 29, 0.8, 1}, {-9, -2.5, 0.6, 2}, {27, -23, 0.7, 1}};
+		double[][] at = {{-27, -17, 1.1, 0}, {-5, 34, 0.9, 1}, {20.5, -3.5, 0.62, 2}, {21, -25, 0.95, 0}, {-13, -19, 0.7, 2}, {9, -9, 0.6, 2}, {11, 34, 0.8, 1}, {-26, 29, 0.8, 1}, {-9, -2.5, 0.6, 2}, {27, -23, 0.7, 1}};
 		for (double[] t : at) {
 			int x = (int) Math.round(t[0]), z = (int) Math.round(t[1]), y = s.floor(x, z);
 			if (!s.solid(x, y - 1, z) || !s.free(x, z, 1.2) || shore(x, z) > -1.5) continue;

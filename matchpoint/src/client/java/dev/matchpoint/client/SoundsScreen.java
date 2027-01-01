@@ -99,7 +99,8 @@ final class SoundsScreen extends Sheet {
 			if (sounds != null) sounds.jump(0);
 			make();
 		});
-		addRenderableWidget(new Mic(split, top, side));
+		addRenderableWidget(new Mic(split, top, side - 29));
+		addRenderableWidget(Flat.builder("Your files", b -> SoundFiles.open()).bounds(split + side - 24, top, 24, 24).icon("chest").alone().tip("Open the folder").build());
 		bar("Swap all", 0, 104, null, b -> order(shown().stream().map(Enum::name).toList(), true));
 		bar("Back to normal", 1, 104, null, b -> order(java.util.Arrays.stream(Noise.values()).map(Enum::name).toList(), false));
 		line = addRenderableWidget(new Still.Words(left, y0 + high - BAR + 6, room - 230, 22, Component.empty(), Look.QUIET));

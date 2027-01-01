@@ -494,6 +494,13 @@ public class LobbyTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			for (int i = 0; i < 3; i++) check(!s.overworld().getBlockState(BlockPos.containing(Peek.platform(i)).below()).isAir() && s.overworld().getBlockState(BlockPos.containing(Peek.platform(i))).isAir(), "There's a platform to stand on: " + i);
 		});
+		// Only the last of the three ends it
+		put(context, server, () -> Peek.dock("FIREBALLS", false), 8);
+		for (int i = 0; i < 3; i++) {
+			int at = i;
+			put(context, server, () -> Peek.platform(at), 8);
+			server.runOnServer(s -> check(Peek.best("practice_platforms", host(s)) > 0 == (at == 2), "Platform " + (at + 1) + ": " + Peek.practice(host(s))));
+		}
 		for (int i = 0; i < 3; i++) {
 			String how = null;
 			for (int[] way : new int[][] {{3, 78}, {5, 74}, {4, 70}, {6, 80}, {2, 74}, {5, 66}, {7, 72}}) {
@@ -502,13 +509,6 @@ public class LobbyTest implements FabricClientGameTest {
 			int at = i;
 			Matchpoint.LOGGER.info("LOBBY fireball platform " + (i + 1) + " is " + server.computeOnServer(s -> Peek.gap(at)) + " blocks away: " + how);
 			check(how != null, "One fireball is enough to get to platform " + (i + 1));
-		}
-		// Only the last of the three ends it
-		put(context, server, () -> Peek.dock("FIREBALLS", false), 8);
-		for (int i = 0; i < 3; i++) {
-			int at = i;
-			put(context, server, () -> Peek.platform(at), 8);
-			server.runOnServer(s -> check(Peek.best("practice_platforms", host(s)) > 0 == (at == 2), "Platform " + (at + 1) + ": " + Peek.practice(host(s))));
 		}
 		server.runOnServer(s -> Matchpoint.game().onUse(host(s), host(s).getInventory().getItem(8)));
 		context.waitTicks(6);

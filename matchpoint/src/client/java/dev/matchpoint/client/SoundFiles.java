@@ -1,5 +1,6 @@
 package dev.matchpoint.client;
 
+import com.mojang.blaze3d.Blaze3D;
 import dev.matchpoint.Matchpoint;
 import dev.matchpoint.Vault;
 import java.io.IOException;
@@ -39,6 +40,18 @@ final class SoundFiles {
 
 	static Path folder() {
 		return Vault.folder().resolve("matchpoint").resolve("sounds");
+	}
+
+	/** Shows it on the computer, to put files in. */
+	static void open() {
+		READER.execute(() -> {
+			try {
+				Files.createDirectories(folder());
+				Blaze3D.openPath(folder());
+			} catch (IOException e) {
+				Matchpoint.LOGGER.warn("Couldn't open the folder", e);
+			}
+		});
 	}
 
 	/** Has a look at what's in the folder. */

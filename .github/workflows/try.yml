@@ -14,7 +14,7 @@ jobs:
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
           - "lobby"
-          - "swaps owner"
+          - "lobbygames swaps"
     defaults:
       run:
         working-directory: matchpoint
@@ -54,27 +54,3 @@ jobs:
             echo "GROUP $group $how in $((SECONDS - from)) seconds"
           done
           [ -z "$bad" ] || { echo "GROUPS THAT FAILED:$bad"; exit 1; }
-
-  names:
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: matchpoint
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: gradle
-      - run: ./gradlew help > /dev/null 2>&1 || true
-      - name: Names
-        run: |
-          J=$(realpath $(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1))
-          C=$(realpath $(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1))
-          names() { echo "NAMES $1"; javap -p -cp "$J:$C" "$1" | grep -E "$2" | sed 's/net\.minecraft\.//g; s/com\.mojang\.blaze3d\.//g' | cut -c1-260; }
-          mkdir /tmp/x; cd /tmp/x; unzip -qo $J; unzip -qo $C; grep -rlE "xdg-open|rundll32|SDL_OpenURL" . | head -20
-          for f in $(grep -rlE "xdg-open|rundll32|SDL_OpenURL" . --include=*.class | sed 's#^\./##; s#\.class$##; s#/#.#g' | head -6); do names "$f" 'open|browse|public'; done
-          names net.minecraft.client.gui.screens.ConfirmLinkScreen 'static'
-          names net.minecraft.client.sounds.SoundManager 'public'
-          names net.minecraft.client.sounds.SoundBufferLibrary 'public'
