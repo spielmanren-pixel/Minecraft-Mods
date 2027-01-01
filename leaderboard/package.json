@@ -1,0 +1,14 @@
+{
+	"name": "matchpoint-leaderboard",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "The worldwide leaderboard of the Minecraft mod Matchpoint. Runs on Cloudflare's free plan.",
+	"scripts": {
+		"deploy": "wrangler deploy",
+		"test": "node --test"
+	},
+	"devDependencies": {
+		"wrangler": "^4.0.0"
+	}
+}

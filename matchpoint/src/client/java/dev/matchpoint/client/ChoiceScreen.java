@@ -1,38 +1,34 @@
 package dev.matchpoint.client;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractScrollArea;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.StringWidget;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
 
-/** A list to pick from, with every choice explained. For settings with too many choices to click through. */
-class ChoiceScreen<T> extends Screen {
-	private final Screen parent;
+/** Things to pick from. For settings with too many choices to click through. */
+final class ChoiceScreen<T> extends Sheet {
 	private final List<T> values;
 	private final Predicate<T> on;
 	private final Function<T, String> name;
 	private final Function<T, String> help;
 	private final Consumer<T> onPick;
-	/** Set when any number can be on: the heading above each choice, and what turns them all off. */
+	/** The heading above each choice, for long lists. */
 	private Function<T, String> group;
+	/** Turns everything off. Set when any number can be on. */
 	private Runnable clear;
+	/** What comes of closing it without picking anything. */
+	private Runnable skipped;
+	private Scroller scroll;
+	private double scrolled = -1;
+	private String find = "";
 
 	ChoiceScreen(Screen parent, String title, List<T> values, T current, Function<T, String> name, Function<T, String> help, Consumer<T> onPick) {
-		super(Component.literal(title));
-		this.parent = parent;
+		super(parent, title);
 		this.values = values;
 		this.on = v -> v.equals(current);
 		this.name = name;
@@ -40,10 +36,26 @@ class ChoiceScreen<T> extends Screen {
 		this.onPick = onPick;
 	}
 
+	ChoiceScreen<T> grouped(Function<T, String> group) {
+		this.group = group;
+		return this;
+	}
+
+	ChoiceScreen<T> skipped(Runnable skipped) {
+		this.skipped = skipped;
+		return this;
+	}
+
+	@Override
+	public void removed() {
+		super.removed();
+		if (skipped != null) skipped.run();
+		skipped = null;
+	}
+
 	/** Several can be on at once. A click turns one on or off, and the list stays open. */
 	ChoiceScreen(Screen parent, String title, List<T> values, Predicate<T> on, Function<T, String> group, Function<T, String> name, Function<T, String> help, Consumer<T> onPick, Runnable clear) {
-		super(Component.literal(title));
-		this.parent = parent;
+		super(parent, title);
 		this.values = values;
 		this.on = on;
 		this.name = name;
@@ -54,105 +66,120 @@ class ChoiceScreen<T> extends Screen {
 	}
 
 	@Override
-	protected void init() {
-		int listWidth = Math.min(340, width - 16);
-		int left = (width - listWidth) / 2;
-		addRenderableWidget(new StringWidget(left, 8, listWidth, 12, title.copy().withStyle(ChatFormatting.YELLOW), font));
-		Choices list = addRenderableWidget(new Choices(left, 24, listWidth, height - 24 - 32));
-		list.showCurrent();
-		if (group == null) {
-			addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(width / 2 - 75, height - 26, 150, 20).build());
-			return;
-		}
-		addRenderableWidget(Button.builder(Component.literal("All off"), b -> clear.run()).bounds(width / 2 - 102, height - 26, 100, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 + 2, height - 26, 100, 20).build());
+	int most() {
+		return values.size() > 6 ? 500 : 340;
 	}
 
 	@Override
-	public boolean isPauseScreen() {
-		return false;
+	int highest() {
+		return values.size() > 6 ? 420 : 46 + (values.size() * (One.HIGH + 5)) + bar();
 	}
 
 	@Override
-	public void onClose() {
-		minecraft.gui.setScreen(parent);
+	int bar() {
+		return clear == null ? 10 : BAR;
 	}
 
-	private class Choices extends AbstractScrollArea {
-		private static final int ROW = 32;
-		private static final int HEADING = 14;
-		/** Where each choice starts. */
-		private final List<Integer> tops = new ArrayList<>();
-		private int total;
-		private final List<List<FormattedCharSequence>> lines;
+	@Override
+	void fill() {
+		boolean pictures = values.stream().anyMatch(Scenery::has);
+		int columns = values.size() > 6 && room >= 330 ? 2 : 1, column = (room - 8 - 5 * (columns - 1)) / columns, y = top;
+		if (values.size() > 14) {
+			Field box = addRenderableWidget(new Field(left, y, room - 6, 20, "Search in these", "Search", "spyglass"));
+			box.setValue(find);
+			box.setResponder(text -> {
+				find = text;
+				list(columns, column, top + 26, pictures);
+			});
+			y += 26;
+		}
+		list(columns, column, y, pictures);
+		if (clear == null) return;
+		bar("Done", 0, 84, null, b -> onClose()).tone(Look.GOOD);
+		bar("All off", 1, 84, null, b -> {
+			clear.run();
+			scrolled = scroll.getScrollAmount();
+			list(columns, column, top + (values.size() > 14 ? 26 : 0), pictures);
+		});
+	}
 
-		Choices(int x, int y, int width, int height) {
-			super(x, y, width, height, Component.literal("Choices"), defaultSettings(ROW));
-			String above = null;
-			for (T value : values) {
-				if (group != null && !group.apply(value).equals(above)) {
-					above = group.apply(value);
-					total += HEADING;
-				}
-				tops.add(total);
-				total += ROW;
+	private void list(int columns, int column, int y, boolean pictures) {
+		if (scroll != null) removeWidget(scroll);
+		GridLayout grid = new GridLayout().spacing(5);
+		GridLayout.RowHelper rows = grid.createRowHelper(columns);
+		String above = null, words = find.strip().toLowerCase(java.util.Locale.ROOT);
+		One<T> chosen = null;
+		for (T value : values) {
+			if (!words.isEmpty() && !(name.apply(value) + " " + help.apply(value)).toLowerCase(java.util.Locale.ROOT).contains(words)) continue;
+			if (group != null && !group.apply(value).equals(above)) {
+				above = group.apply(value);
+				rows.addChild(new Still.Heading(column * columns + 5 * (columns - 1), above), columns);
 			}
-			lines = values.stream().map(v -> font.split(Component.literal(help.apply(v)), width - 20)).toList();
+			One<T> one = new One<>(this, value, column, pictures);
+			if (chosen == null && on.test(value)) chosen = one;
+			rows.addChild(one);
+		}
+		scroll = addRenderableWidget(new Scroller(grid, left, y, room - 2, y0 + high - bar() - 2 - y));
+		if (scrolled >= 0) scroll.jump(scrolled);
+		else {
+			// It opens with what's chosen now in view.
+			if (chosen != null) scroll.jump(chosen.getY() - scroll.getY() - scroll.getHeight() / 2.0 + One.HIGH / 2.0);
+			scroll.come(1);
+		}
+		scrolled = -1;
+	}
+
+	/** One of them. */
+	private static final class One<T> extends Piece {
+		static final int HIGH = 34;
+		private final ChoiceScreen<T> screen;
+		private final T value;
+		private final ItemStack icon;
+		private final boolean picture;
+		private final Motion.Glide lit = new Motion.Glide(0.16);
+
+		One(ChoiceScreen<T> screen, T value, int width, boolean pictures) {
+			super(width, HIGH, Component.literal(screen.name.apply(value)));
+			this.screen = screen;
+			this.value = value;
+			String of = dev.matchpoint.Icons.value(value);
+			picture = pictures;
+			icon = of.equals("paper") ? null : Look.picture(of);
+			String about = dev.matchpoint.Hints.value(value);
+			tip(about != null ? about : screen.help.apply(value).length() <= dev.matchpoint.Hints.LONGEST ? screen.help.apply(value) : null);
 		}
 
-		void showCurrent() {
-			int first = values.stream().filter(on).findFirst().map(values::indexOf).orElse(0);
-			setScrollAmount(tops.get(first) - height / 2.0 + ROW / 2.0);
-		}
-
-		@Override
-		protected int contentHeight() {
-			return total;
-		}
-
-		private int rowAt(double x, double y) {
-			if (!isMouseOver(x, y) || x >= getRight() - scrollbarWidth()) return -1;
-			int at = (int) (y - getY() + scrollAmount());
-			for (int i = 0; i < tops.size(); i++) if (at >= tops.get(i) && at < tops.get(i) + ROW) return i;
-			return -1;
-		}
-
-		@Override
-		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-			Font font = Minecraft.getInstance().font;
-			graphics.fill(getX(), getY(), getRight(), getBottom(), 0x80000000);
-			graphics.enableScissor(getX(), getY(), getRight(), getBottom());
-			int hovered = rowAt(graphics.mouseX(), graphics.mouseY());
-			int right = getRight() - scrollbarWidth() - 1;
-			for (int i = 0; i < values.size(); i++) {
-				int y = getY() + tops.get(i) - (int) scrollAmount();
-				if (y + ROW < getY() || y - HEADING > getBottom()) continue;
-				if (group != null && (i == 0 || tops.get(i) - tops.get(i - 1) > ROW)) graphics.text(font, group.apply(values.get(i)), getX() + 6, y - 10, 0xFFFFFF55, true);
-				boolean chosen = on.test(values.get(i));
-				if (chosen) graphics.fill(getX(), y, right, y + ROW - 1, 0x6030A040);
-				if (i == hovered) graphics.fill(getX(), y, right, y + ROW - 1, 0x30FFFFFF);
-				graphics.text(font, name.apply(values.get(i)), getX() + 6, y + 3, chosen ? 0xFF55FF55 : 0xFFFFFFFF, true);
-				for (int line = 0; line < Math.min(2, lines.get(i).size()); line++) graphics.text(font, lines.get(i).get(line), getX() + 6, y + 13 + line * 9, 0xFFAAAAAA, false);
-			}
-			graphics.disableScissor();
-			extractScrollbar(graphics);
+		private int left() {
+			return picture ? 58 : icon != null ? 34 : 10;
 		}
 
 		@Override
-		public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-			if (!isMouseOver(event.x(), event.y())) return false;
-			if (updateScrolling(event)) return true;
-			int row = rowAt(event.x(), event.y());
-			if (row < 0) return false;
-			playDownSound(Minecraft.getInstance().getSoundManager());
-			if (group == null) onClose();
-			onPick.accept(values.get(row));
-			return true;
+		void press(int button) {
+			screen.skipped = null;
+			if (screen.clear == null) screen.onClose();
+			else Sounds.click();
+			screen.onPick.accept(value);
 		}
 
 		@Override
-		protected void updateWidgetNarration(NarrationElementOutput output) {
-			defaultButtonNarrationText(output);
+		float round() {
+			return 6;
+		}
+
+		@Override
+		void paint(GuiGraphicsExtractor g, float over) {
+			float on = lit.to(screen.on.test(value) ? 1 : 0);
+			int x = getX(), y = getY(), accent = Look.accent();
+			int fill = Look.mix(Look.mix(Look.CARD, Look.CARD_OVER, over), Look.mix(Look.CARD, accent, 0.24f), on);
+			Draw.round(g, x, y, width, height, Look.ROUND, fill);
+			if (over + on > 0) Draw.ring(g, x, y, width, height, Look.ROUND, Look.fade(on > 0 ? accent : Look.EDGE_OVER, Math.max(over * 0.7f, on * 0.8f)));
+			if (picture) {
+				Scenery.still(g, value, x + 4, y + 4, 46, 26);
+				Draw.cut(g, x + 4, y + 4, 46, 26, Look.ROUND, fill, Draw.ALL);
+			} else if (icon != null) Look.item(g, icon, x + 10, y + 9, 1);
+			float at = x + left();
+			Type.STRONG.left(g, getMessage(), at, y + height / 2f, width - left() - 20, Look.mix(Look.TEXT, Look.mix(accent, 0xFFFFFFFF, 0.6f), on));
+			if (on > 0) Type.icon(g, Glyph.CHECK, getRight() - 11, y + height / 2f, Look.fade(Look.mix(accent, 0xFFFFFFFF, 0.3f), on));
 		}
 	}
 }

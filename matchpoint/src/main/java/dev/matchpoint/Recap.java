@@ -1,0 +1,469 @@
+package dev.matchpoint;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * How a round, a whole match or a whole evening went. The game makes one when a round ends, and everything the summary
+ * shows comes from it. It holds only plain numbers and names, so it can be sent to the panel and kept in a file.
+ */
+public final class Recap {
+	/** What a summary is made of. Which of these it shows, and in which order, is up to the settings. */
+	public enum Part implements Settings.Named {
+		BRACKET("Tournament tree", "Only in a tournament.", "oak_sapling", true, true, true),
+		PODIUM("Podium", "The top 3.", "golden_helmet", true, true, true),
+		TABLE("Everyone's scores", "A line per player. You pick the numbers.", "paper", true, true, true),
+		STORY("How it went", "Who died when, or the score round by round.", "clock", true, true, true),
+		ROUNDS("Round by round", "Every round and who won it.", "filled_map", true, false, true),
+		YOU("Your own round", "Your place and your numbers.", "player_head", false, true, true),
+		DUELS("Who killed whom", "The biggest rivals.", "iron_sword", false, true, true),
+		TEAMS("Teams", "The numbers of each team.", "white_banner", false, true, true),
+		NEWS("New records", "Records from this game.", "experience_bottle", false, true, true);
+
+		public final String label, help, icon;
+		/** Needs room, so it goes in the wide column. */
+		public final boolean wide;
+		public final boolean inRound, inMatch;
+
+		Part(String label, String help, String icon, boolean wide, boolean inRound, boolean inMatch) {
+			this.label = label;
+			this.help = help;
+			this.icon = icon;
+			this.wide = wide;
+			this.inRound = inRound;
+			this.inMatch = inMatch;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+
+		public boolean fits(boolean whole) {
+			return whole ? inMatch : inRound;
+		}
+	}
+
+	/** A number in everyone's line. */
+	public enum Column implements Settings.Named {
+		SCORE("Score", "Score", "Their score in the game.", "compass"),
+		KILLS("Kills", "Kills", "Players they killed.", "iron_sword"),
+		DEATHS("Deaths", "Deaths", "Times they died.", "skeleton_skull"),
+		ASSISTS("Assists", "Helps", "Kills they helped with.", "shield"),
+		RATIO("Kills per death", "K/D", "Kills divided by deaths.", "comparator"),
+		DAMAGE("Damage done", "Dealt", "In hearts.", "red_dye"),
+		TAKEN("Damage taken", "Taken", "In hearts.", "gray_dye"),
+		HITS("Hits", "Hits", "Times they hit someone.", "arrow"),
+		STREAK("Best streak", "Streak", "Most kills without dying.", "blaze_powder"),
+		ALIVE("Time alive", "Alive", "Time they were in the fight.", "totem_of_undying"),
+		SHOT("Furthest kill", "Furthest", "In blocks.", "bow"),
+		WALKED("Distance", "Walked", "In blocks.", "leather_boots");
+
+		public final String label, head, help, icon;
+
+		Column(String label, String head, String help, String icon) {
+			this.label = label;
+			this.head = head;
+			this.help = help;
+			this.icon = icon;
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public String help() {
+			return help;
+		}
+
+		/** What it says in someone's line. */
+		public String text(Person p) {
+			return switch (this) {
+				case SCORE -> p.score == null || p.score.isEmpty() ? "-" : p.score;
+				case KILLS -> String.valueOf(p.kills);
+				case DEATHS -> String.valueOf(p.deaths);
+				case ASSISTS -> String.valueOf(p.assists);
+				case RATIO -> String.format(Locale.ROOT, "%.1f", p.ratio());
+				case DAMAGE -> half(p.dealt);
+				case TAKEN -> half(p.taken);
+				case HITS -> String.valueOf(p.hits);
+				case STREAK -> String.valueOf(p.streak);
+				case ALIVE -> Recap.time(p.alive);
+				case SHOT -> p.shot == 0 ? "-" : String.valueOf(p.shot);
+				case WALKED -> String.valueOf(p.walked);
+			};
+		}
+
+		/** For putting everyone in order by it. */
+		public double value(Person p) {
+			return switch (this) {
+				case SCORE -> -p.place;
+				case KILLS -> p.kills;
+				case DEATHS -> -p.deaths;
+				case ASSISTS -> p.assists;
+				case RATIO -> p.ratio();
+				case DAMAGE -> p.dealt;
+				case TAKEN -> p.taken;
+				case HITS -> p.hits;
+				case STREAK -> p.streak;
+				case ALIVE -> p.alive;
+				case SHOT -> p.shot;
+				case WALKED -> p.walked;
+			};
+		}
+	}
+
+	public static final List<Part> ROUND = List.of(Part.BRACKET, Part.PODIUM, Part.TABLE, Part.STORY, Part.YOU, Part.DUELS, Part.TEAMS, Part.NEWS);
+	public static final List<Part> MATCH = List.of(Part.PODIUM, Part.BRACKET, Part.STORY, Part.TABLE, Part.ROUNDS, Part.YOU, Part.DUELS, Part.TEAMS, Part.NEWS);
+	public static final List<Column> COLUMNS = List.of(Column.SCORE, Column.KILLS, Column.DEATHS, Column.ASSISTS, Column.DAMAGE, Column.STREAK);
+
+	/** How one player did. */
+	public static final class Person {
+		public String id = "", name = "";
+		/** The color of their name. */
+		public int color = 0xFFFFFF;
+		/** Their team or side, or empty when everyone plays for themselves. */
+		public String side = "";
+		/** From 1 for the best. 0 when there are sides, because then places mean nothing. */
+		public int place;
+		public boolean won;
+		/** What the round was about, in words, such as "2 flags". */
+		public String score = "";
+		public int kills, deaths, assists, streak, hits, shot, walked, firsts, doubles, triples, finals, beds, close, combo, goals;
+		/** Seconds in the fight. */
+		public int alive;
+		/** In half hearts. */
+		public float dealt, taken;
+		/** What they took most people out with. */
+		public String weapon = "";
+		/** Rounds won and played, over a whole match. */
+		public int wins, rounds;
+		/** Their score in the match after this. */
+		public int total;
+		/** The same after each round. Only in a summary of more than one. */
+		public List<Integer> path = new ArrayList<>();
+
+		public double ratio() {
+			return kills / (double) Math.max(1, deaths);
+		}
+	}
+
+	/** Someone went down. */
+	public static final class Down {
+		/** Seconds since the fight began. */
+		public int at;
+		public String who = "", by = "", with = "";
+		/** They didn't come back after this one. */
+		public boolean last;
+
+		public Down() {
+		}
+
+		Down(int at, String who, String by, String with, boolean last) {
+			this.at = at;
+			this.who = who;
+			this.by = by;
+			this.with = with;
+			this.last = last;
+		}
+	}
+
+	/** One round, in the list of all of them. */
+	public static final class Played {
+		public int id, number, seconds, color;
+		public String goal = "", icon = "", map = "", winner = "";
+	}
+
+	/** Two sides who meet in a tournament. */
+	public static final class Tie {
+		public String label = "", a = "", b = "", idA = "", idB = "";
+		public int stage, number, winsA, winsB;
+		/** 1 or 2 for whoever won, or 0 while nobody did. */
+		public int winner;
+		/** For third place, without a fight, and the one that's up next. */
+		public boolean third, free, next;
+	}
+
+	/** Which one of all there are. It only goes up. */
+	public int id;
+	/** More than one round. */
+	public boolean whole;
+	/** Such as "Alex wins!" */
+	public String title = "";
+	public int color = 0xFFC94D;
+	/** Such as "Last one standing on Volcano Island". */
+	public String line = "";
+	public String icon = "compass";
+	/** Such as "Round 2 of 5", or empty. */
+	public String label = "";
+	public String goal = "", map = "", winner = "";
+	/** What a match is counted in, such as "wins". */
+	public String unit = "";
+	public int seconds;
+	/** Teams, or sides the game makes. */
+	public boolean sides;
+	/** When it ended, in milliseconds. */
+	public long when;
+	/** Best first. */
+	public List<Person> people = new ArrayList<>();
+	public List<Down> downs = new ArrayList<>();
+	public List<Played> rounds = new ArrayList<>();
+	/** The tree of a tournament, first stage first. Empty for everything else. */
+	public List<Tie> ties = new ArrayList<>();
+	public List<String> news = new ArrayList<>();
+
+	public Person of(String id) {
+		for (Person p : people) if (p.id.equals(id)) return p;
+		return null;
+	}
+
+	/** Older or damaged files may miss some of it. */
+	boolean sound() {
+		if (title == null || line == null || people == null || people.contains(null) || downs == null || rounds == null || news == null || ties == null || ties.contains(null)) return false;
+		downs.removeIf(java.util.Objects::isNull);
+		rounds.removeIf(java.util.Objects::isNull);
+		news.removeIf(java.util.Objects::isNull);
+		return people.stream().allMatch(p -> p.id != null && p.name != null);
+	}
+
+	// Words
+
+	static String half(float health) {
+		int half = Math.round(health);
+		return half / 2 + (half % 2 == 1 ? ".5" : "");
+	}
+
+	/** Such as 0:45 or 3:07. */
+	public static String time(int seconds) {
+		return seconds / 60 + ":" + String.format(Locale.ROOT, "%02d", seconds % 60);
+	}
+
+	static String many(int n, String one) {
+		return n + " " + one + (n == 1 ? "" : one.endsWith("s") ? "es" : "s");
+	}
+
+	/** Everything in a few lines of plain text, to paste somewhere else. */
+	public String copied() {
+		StringBuilder text = new StringBuilder("Matchpoint: " + title + "\n" + line + (label.isEmpty() ? "" : ", " + label) + ", " + time(seconds) + "\n");
+		for (int i = 0; i < people.size(); i++) {
+			Person p = people.get(i);
+			text.append("\n").append(p.place > 0 ? p.place + ". " : p.won ? "* " : "- ").append(p.name).append(p.side.isEmpty() ? "" : " (" + p.side + ")").append(": ");
+			if (whole) text.append(p.total).append(" ").append(unit).append(", ");
+			else if (!p.score.isEmpty()) text.append(p.score).append(", ");
+			text.append(many(p.kills, "kill")).append(", ").append(many(p.deaths, "death")).append(", ").append(half(p.dealt)).append(" hearts of damage");
+		}
+		return text.toString();
+	}
+
+	// More than one round
+
+	/**
+	 * Several rounds as one.
+	 *
+	 * @param totals whether everyone's total is already right, as in a match. Otherwise it's the rounds they won.
+	 */
+	static Recap whole(List<Recap> of, String title, String line, String unit, boolean totals) {
+		Recap all = new Recap();
+		all.whole = true;
+		all.title = title;
+		all.line = line;
+		all.unit = unit;
+		all.icon = "golden_helmet";
+		all.when = of.isEmpty() ? 0 : of.getLast().when;
+		Map<String, Person> people = new LinkedHashMap<>();
+		Map<String, Map<String, Integer>> weapons = new HashMap<>();
+		int number = 0;
+		for (Recap r : of) {
+			number++;
+			for (Person p : r.people) {
+				Person sum = people.computeIfAbsent(p.id, i -> {
+					Person made = new Person();
+					made.id = p.id;
+					return made;
+				});
+				sum.name = p.name;
+				sum.color = p.color;
+				sum.side = p.side;
+				sum.rounds++;
+				if (p.won) sum.wins++;
+				sum.kills += p.kills;
+				sum.deaths += p.deaths;
+				sum.assists += p.assists;
+				sum.hits += p.hits;
+				sum.walked += p.walked;
+				sum.firsts += p.firsts;
+				sum.doubles += p.doubles;
+				sum.triples += p.triples;
+				sum.finals += p.finals;
+				sum.beds += p.beds;
+				sum.close += p.close;
+				sum.goals += p.goals;
+				sum.combo = Math.max(sum.combo, p.combo);
+				sum.alive += p.alive;
+				sum.dealt += p.dealt;
+				sum.taken += p.taken;
+				sum.streak = Math.max(sum.streak, p.streak);
+				sum.shot = Math.max(sum.shot, p.shot);
+				if (p.weapon != null && !p.weapon.isEmpty()) weapons.computeIfAbsent(p.id, i -> new HashMap<>()).merge(p.weapon, Math.max(1, p.kills), Integer::sum);
+				sum.total = totals ? p.total : sum.wins;
+				// Whoever joined later starts at nothing.
+				while (sum.path.size() < number - 1) sum.path.add(sum.path.isEmpty() ? 0 : sum.path.getLast());
+				sum.path.add(sum.total);
+			}
+			for (Down d : r.downs) all.downs.add(new Down(all.seconds + d.at, d.who, d.by, d.with, d.last));
+			all.seconds += r.seconds;
+			all.news.addAll(r.news);
+			Played played = new Played();
+			played.id = r.id;
+			played.number = number;
+			played.seconds = r.seconds;
+			played.color = r.color;
+			played.goal = r.goal;
+			played.icon = r.icon;
+			played.map = r.map;
+			played.winner = r.winner;
+			all.rounds.add(played);
+		}
+		for (Person p : people.values()) {
+			while (p.path.size() < number) p.path.add(p.path.isEmpty() ? 0 : p.path.getLast());
+			p.weapon = weapons.getOrDefault(p.id, Map.of()).entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("");
+			p.score = p.total + " " + unit;
+		}
+		all.people.addAll(people.values());
+		all.order();
+		return all;
+	}
+
+	/** Puts a summary of more than one round in order, once everyone's total is right. */
+	void order() {
+		people.sort(Comparator.comparingInt((Person p) -> -p.total).thenComparingInt(p -> -p.wins).thenComparingInt(p -> -p.kills).thenComparing(p -> p.name));
+		int top = people.isEmpty() ? 0 : people.getFirst().total;
+		for (int i = 0; i < people.size(); i++) {
+			Person p = people.get(i);
+			// Whoever has as many shares the place.
+			p.place = i > 0 && people.get(i - 1).total == p.total ? people.get(i - 1).place : i + 1;
+			p.won = top > 0 && p.total == top;
+			if (p.path.isEmpty()) p.path.add(p.total);
+			else p.path.set(p.path.size() - 1, p.total);
+			p.score = p.total + " " + unit;
+		}
+	}
+
+	/** Puts everyone in the place they have in a tournament, whatever they won on the way there. */
+	void placed(java.util.function.ToIntFunction<String> place) {
+		people.sort(Comparator.comparingInt((Person p) -> place.applyAsInt(p.id)).thenComparingInt(p -> -p.kills).thenComparing(p -> p.name));
+		for (Person p : people) {
+			p.place = place.applyAsInt(p.id);
+			p.won = p.place == 1;
+		}
+	}
+
+	/** Two players who had something to settle, most of it first: who, against whom, and how that ended. */
+	public record Duel(Person a, Person b, int won, int lost) {
+	}
+
+	public List<Duel> duels() {
+		Map<String, int[]> pairs = new LinkedHashMap<>();
+		for (Down d : downs) {
+			if (d.by.isEmpty() || d.by.equals(d.who)) continue;
+			boolean straight = d.by.compareTo(d.who) < 0;
+			int[] n = pairs.computeIfAbsent(straight ? d.by + " " + d.who : d.who + " " + d.by, i -> new int[2]);
+			n[straight ? 0 : 1]++;
+		}
+		List<Duel> all = new ArrayList<>();
+		pairs.forEach((ids, n) -> {
+			String[] two = ids.split(" ");
+			Person a = of(two[0]), b = two.length > 1 ? of(two[1]) : null;
+			if (a == null || b == null) return;
+			all.add(n[0] >= n[1] ? new Duel(a, b, n[0], n[1]) : new Duel(b, a, n[1], n[0]));
+		});
+		all.sort(Comparator.comparingInt((Duel d) -> -(d.won + d.lost)).thenComparingInt(d -> d.won - d.lost));
+		return all;
+	}
+
+	/** What one side did together. */
+	public static final class Side {
+		public String name = "";
+		public int color, kills, deaths, players;
+		public float dealt;
+		public boolean won;
+	}
+
+	public List<Side> teams() {
+		Map<String, Side> all = new LinkedHashMap<>();
+		for (Person p : people) {
+			if (p.side == null || p.side.isEmpty()) continue;
+			Side side = all.computeIfAbsent(p.side, n -> new Side());
+			side.name = p.side;
+			side.color = p.color;
+			side.players++;
+			side.kills += p.kills;
+			side.deaths += p.deaths;
+			side.dealt += p.dealt;
+			side.won |= p.won;
+		}
+		return all.size() < 2 ? List.of() : List.copyOf(all.values());
+	}
+
+	/** A made-up one, for trying out what a summary can look like. */
+	public static Recap example(boolean whole) {
+		List<Recap> rounds = new ArrayList<>();
+		String[] names = {"Alex", "Steve", "Sunny", "Zuri"};
+		String[] goals = {"Last one standing", "Hot potato", "Most kills", "Knock-off", "Last one standing"}, icons = {"iron_sword", "baked_potato", "diamond_sword", "slime_ball", "iron_sword"}, maps = {"Volcano Island", "Colosseum", "Cherry Grove", "", "Harbor"};
+		int[] winners = {0, 2, 0, 1, 0}, wins = new int[4];
+		for (int r = 0; r < 5; r++) {
+			Recap one = new Recap();
+			int won = winners[r];
+			one.title = names[won] + " wins!";
+			one.winner = names[won];
+			one.goal = goals[r];
+			one.icon = icons[r];
+			one.map = maps[r];
+			one.line = goals[r] + (maps[r].isEmpty() ? "" : " on " + maps[r]);
+			one.label = "Round " + (r + 1) + " of 5";
+			one.seconds = 150 + r * 23;
+			wins[won]++;
+			for (int i = 0; i < 4; i++) {
+				Person p = new Person();
+				p.id = "00000000-0000-0000-0000-00000000000" + i;
+				p.name = names[i];
+				p.color = new int[] {0xFF7B7B, 0x7FB2FF, 0xFFD75E, 0x8EE69A}[i];
+				p.won = i == won;
+				p.kills = i == won ? 5 - r % 2 : (i * 2 + r) % 4;
+				p.deaths = i == won ? 1 : 1 + (i + r) % 3;
+				p.assists = (i + r) % 3;
+				p.dealt = p.kills * 19 + 7 + i * 3;
+				p.taken = p.deaths * 20 + r;
+				p.hits = p.kills * 4 + 5;
+				p.streak = Math.max(1, p.kills - 1);
+				p.shot = i == 2 ? 31 : 0;
+				p.walked = 180 + i * 60;
+				p.alive = i == won ? one.seconds : one.seconds - 25 * (i + 1);
+				p.total = wins[i];
+				p.firsts = i == won ? 1 : 0;
+				p.weapon = i == 2 ? "bow" : "iron_sword";
+				one.people.add(p);
+			}
+			one.people.sort(Comparator.comparing((Person p) -> !p.won).thenComparingInt(p -> -p.kills));
+			for (int i = 0; i < 4; i++) one.people.get(i).place = i + 1;
+			for (int i = 0; i < 9; i++) {
+				int down = i % 3 == 0 ? (won + 2) % 4 : (won + 1 + i % 3) % 4;
+				one.downs.add(new Down(18 + i * (one.seconds - 25) / 9, "00000000-0000-0000-0000-00000000000" + down, i == 4 ? "" : "00000000-0000-0000-0000-00000000000" + (i % 4 == down ? won : i % 4 == 0 ? won : i % 4), "iron_sword", i > 5));
+			}
+			rounds.add(one);
+		}
+		return whole ? whole(rounds, "Alex wins the match!", "First to 3 wins", "wins", true) : rounds.getFirst();
+	}
+}

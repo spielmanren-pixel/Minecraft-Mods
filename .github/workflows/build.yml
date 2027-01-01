@@ -29,14 +29,45 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: matchpoint
-          path: matchpoint/build/libs/*.jar
+          # Only the one to play with, not the one with the code in it.
+          path: matchpoint/build/libs/*[0-9].jar
+
+  leaderboard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+        working-directory: leaderboard
 
   play-test:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        tests: [round, match, panel, modes, goals, newgoals, extras, twists, friends, owner, teamgoals, sologoals, moretwists, rewards, "colosseum,frozen_lake,sky_islands,lava_bridges", "jungle,maze,canyon", "town,mushrooms,volcano"]
+        # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
+        # with commas between them share a game. They're spread so that every computer takes about as long.
+        tests:
+          - "speed cup icons killcam"
+          - "soak3 again bedteams bedextras ladder"
+          - "soak2 quick match bots"
+          - "surprises round stats moretwists ownmaps ownbeds workshop"
+          - "panel rooftops,giants_room botrain hunt isles"
+          - "soak4 haunted_manor teamgoals bedwars"
+          - "monkey1 goals rejoin guard"
+          - "summary partygames friends feel"
+          - "fly jungle,canyon nextgames tools,freshtwists combat"
+          - "soak1 display fun races sports"
+          - "botfights heads twists rewards"
+          - "botballs modes replays nextmaps swaps"
+          - "monkey2 botsecrets botbuild floorgames jokes"
+          - "botparty castle botbeds cards nexttwists"
+          - "colosseum,sky_islands paintbuild,hidebluff extras bedlooks sologoals nextrest"
+          - "bottogether heroes newgoals botraces owner bedrules"
+          - "botteams botplaces newmenus lobby bossfight"
+          - "town,volcano botislands tour pairs lobbygames"
     defaults:
       run:
         working-directory: matchpoint
@@ -57,9 +88,23 @@ jobs:
           for try in 1 2 3 4; do ./gradlew downloadAssets && exit 0; done
           exit 1
       - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
-      - run: xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest
-        timeout-minutes: 15
+      - run: ./gradlew compileGametestJava
+      # When one group fails, the others still run, so that one look at the results shows everything.
+      - name: Play
+        timeout-minutes: 20
         env:
-          MATCHPOINT_TESTS: ${{ matrix.tests }}
+          TESTS: ${{ matrix.tests }}
+          # With the jar itself, the way everyone else has it.
+          PACKED: 1
           # The virtual screen has no sRGB support.
           SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: skip
+          # There's no speaker. The test of the sounds gets one that only pretends.
+          ALSOFT_DRIVERS: ${{ contains(matrix.tests, 'swaps') && 'null' || '' }}
+        run: |
+          bad=""
+          for group in $TESTS; do
+            from=$SECONDS
+            MATCHPOINT_TESTS=$group xvfb-run -a -s "-screen 0 1280x960x24 +extension GLX +render" ./gradlew runClientGameTest && how=passed || { how=FAILED; bad="$bad $group"; }
+            echo "GROUP $group $how in $((SECONDS - from)) seconds"
+          done
+          [ -z "$bad" ] || { echo "GROUPS THAT FAILED:$bad"; exit 1; }

@@ -1,0 +1,398 @@
+package dev.matchpoint;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/** Things that suddenly happen in a fight, by chance or because the owner wants them to. */
+public final class Events {
+	/** The moment between the announcement and the thing itself. */
+	private static final int WARNING = 50;
+
+	/**
+	 * @param gentle also fits places with a drop on every side, and goals that hand out their own things
+	 * @param map    only happens there, or null for anywhere
+	 */
+	public record Event(String key, String label, String about, boolean gentle, ArenaMap map) {
+	}
+
+	private static final Map<String, Consumer<Events>> RUNS = new HashMap<>();
+	private static final Map<String, Predicate<Game>> ONLY = new HashMap<>();
+	public static final List<Event> ALL = new ArrayList<>();
+
+	private static void event(String key, String label, String about, boolean gentle, Predicate<Game> only, Consumer<Events> run) {
+		ALL.add(new Event(key, label, about, gentle, null));
+		RUNS.put(key, run);
+		if (only != null) ONLY.put(key, only);
+	}
+
+	/** A twist for a little while. */
+	private static void twist(Twist twist, int seconds, boolean gentle) {
+		event(twist.name().toLowerCase(java.util.Locale.ROOT), twist.label, twist.description + " For " + seconds + " seconds.", gentle, g -> !g.twists.stays(twist) && (twist.opposite() == null || !g.twists.stays(twist.opposite())) && (twist != Twist.TNT_RAIN || g.settings.tntExplodes),
+			e -> e.game.twists.borrow(twist, seconds * 20));
+	}
+
+	private static void onMap(ArenaMap map, String key, String label, String about, Consumer<Events> run) {
+		ALL.add(new Event(key, label, about, false, map));
+		RUNS.put(key, run);
+		ONLY.put(key, g -> g.settings.map == map && g.settings.goal.arena == null);
+	}
+
+	static {
+		event("meteors", "Meteor shower", "Burning rocks fall. Get off the marked ground!", false, null, e -> e.meteors(5));
+		event("creepers", "Creepers", "Everyone gets a creeper.", false, g -> g.settings.difficulty != Settings.Difficulty.PEACEFUL, e -> e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CREEPER, p, 5)));
+		event("swap", "Swap places", "Everyone swaps places.", true, g -> g.fighters().size() > 1, e -> e.game.swapNow());
+		event("wanted", "Wanted", "Whoever is winning glows. Kill them for 3 golden apples.", false, g -> g.settings.usesItems() && g.fighters().size() > 2, Events::wanted);
+		event("gifts", "Random items", "Everyone gets a random item.", false, g -> g.settings.usesItems(), e -> e.game.eachFighter((c, p) -> {
+			ItemStack item = e.game.itemRules.randomItem(e.game.random(), p.registryAccess());
+			if (item.isEmpty()) return;
+			Game.hand(p, item);
+			e.game.flash(p, Component.literal("You got ").append(item.getHoverName()).withStyle(ChatFormatting.LIGHT_PURPLE));
+		}));
+		event("tornado", "Whirlwind", "Everyone flies to the middle.", false, null, e -> e.game.eachFighter((c, p) -> {
+			Vec3 way = Play.away(p.position(), Vec3.atCenterOf(e.game.center));
+			Play.push(p, way.x * 1.6, 0.8, way.z * 1.6);
+		}));
+
+		twist(Twist.MOON, 30, true);
+		twist(Twist.SPEED, 25, true);
+		twist(Twist.TNT_RAIN, 16, false);
+
+		// Some maps have something of their own up their sleeve.
+		onMap(ArenaMap.VOLCANO, "eruption", "Eruption", "Lava bombs are falling everywhere!", e -> {
+			e.rumble();
+			e.game.arenaLevel().sendParticles(ParticleTypes.LAVA, e.game.center.getX() + 0.5, e.game.center.getY() + VolcanoMap.high(e.game.mapRadius()), e.game.center.getZ() + 0.5, 200, 2, 3, 2, 0);
+			for (int wave = 0; wave < 5; wave++) e.later(wave * 30, () -> e.meteors(1));
+		});
+		onMap(ArenaMap.SKY_ISLANDS, "gusts", "Gusts", "Strong wind! Don't get blown off.", e -> {
+			for (int gust = 0; gust < 4; gust++) e.later(gust * 60, () -> {
+				double angle = e.game.random().nextDouble() * Math.TAU;
+				e.game.eachFighter((c, p) -> Play.push(p, e.game.speed(p).x + Math.cos(angle) * 0.7, 0.3, e.game.speed(p).z + Math.sin(angle) * 0.7));
+				e.noise("entity.breeze.wind_burst", 1);
+			});
+		});
+		onMap(ArenaMap.HAUNTED_MANOR, "walls", "The lights go out", "Something is in here with you.", e -> {
+			e.game.eachFighter((c, p) -> p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 300, 0, false, false)));
+			if (e.game.settings.difficulty != Settings.Difficulty.PEACEFUL) e.game.eachFighter((c, p) -> e.spawn(EntityTypes.CAVE_SPIDER, p, 8));
+		});
+		onMap(ArenaMap.CANYON, "stampede", "Stampede", "Get out of the way!", e -> {
+			double angle = e.game.random().nextDouble() * Math.TAU;
+			e.rumble();
+			for (int i = 0; i < 10; i++) {
+				double side = (i - 4.5) * 2.2, back = e.game.mapRadius() * 0.6;
+				Mob horse = e.spawnAt(i % 3 == 0 ? EntityTypes.GOAT : EntityTypes.HORSE, Vec3.atBottomCenterOf(e.game.surface(e.game.arenaLevel(), e.game.center.offset((int) (-Math.cos(angle) * back - Math.sin(angle) * side), 0, (int) (-Math.sin(angle) * back + Math.cos(angle) * side)))));
+				if (horse == null) continue;
+				for (int step = 0; step < 24; step++) e.later(step * 5, () -> {
+					if (!horse.isAlive()) return;
+					horse.setDeltaMovement(Math.cos(angle) * 0.75, horse.horizontalCollision ? 0.55 : horse.getDeltaMovement().y, Math.sin(angle) * 0.75);
+					e.game.eachFighter((c, p) -> {
+						if (p.distanceToSqr(horse) > 3.5) return;
+						p.hurtServer(p.level(), p.damageSources().mobAttack(horse), 3);
+						Play.push(p, Math.cos(angle) * 1.1, 0.5, Math.sin(angle) * 1.1);
+					});
+				});
+				e.later(130, horse::discard);
+			}
+		});
+		onMap(ArenaMap.COLOSSEUM, "sandstorm", "Sandstorm", "You can hardly see for 12 seconds.", e -> e.weather(240, ParticleTypes.POOF, p -> {
+			if (e.game.clock % 40 == 0) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false));
+			if (e.game.clock % 10 == 0) e.game.nudge(p, 0.12, 0, 0.05);
+		}));
+		onMap(ArenaMap.TOWN, "raid", "Raid", "Pillagers attack the town!", e -> {
+			e.noise("block.bell.use", 0.8f);
+			for (int i = 0; i < 2 + e.game.fighters().size(); i++) e.spawnAt(i % 3 == 0 ? EntityTypes.VINDICATOR : EntityTypes.PILLAGER, Vec3.atBottomCenterOf(e.game.supplySpot(e.game.arenaLevel())));
+		});
+		onMap(ArenaMap.CASTLE, "siege", "Under siege", "Arrows are raining down! Find a roof.", e -> e.weather(260, null, p -> {
+			if (e.game.clock % 60 == 0) e.game.twists.arrows(p);
+		}));
+	}
+
+
+	static {
+		// Without monsters in the world these would be over before anyone saw them.
+		ONLY.merge("raid", g -> g.settings.difficulty != Settings.Difficulty.PEACEFUL, java.util.function.Predicate::and);
+	}
+
+	public static Event named(String key) {
+		return ALL.stream().filter(e -> e.key.equals(key)).findFirst().orElse(null);
+	}
+
+	/** Something that happens a little later. */
+	private record Later(int when, Runnable what) {
+	}
+
+	private record Weather(int until, ParticleOptions looks, Consumer<ServerPlayer> does) {
+	}
+
+	private record Meteor(Vec3 at, int lands) {
+	}
+
+	private final Game game;
+	private final List<Later> later = new ArrayList<>();
+	private final List<Meteor> meteors = new ArrayList<>();
+	/** Who can't move, and until when. */
+	private final Map<UUID, Integer> stopped = new HashMap<>();
+	private Weather weather;
+	private UUID wanted;
+	private int wantedUntil;
+	private int nextAt;
+	private final List<String> recent = new ArrayList<>();
+	private int happened;
+
+	Events(Game game) {
+		this.game = game;
+	}
+
+	// When
+
+	/** A new fight. */
+	void start() {
+		end();
+		happened = 0;
+		nextAt = Math.max(game.settings.graceSeconds * 20 + 200, game.settings.chaosSeconds * 20);
+	}
+
+	void end() {
+		later.clear();
+		meteors.clear();
+		weather = null;
+		wanted = null;
+		for (UUID id : List.copyOf(stopped.keySet())) {
+			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
+			if (p != null) release(p);
+		}
+		stopped.clear();
+	}
+
+	/** Nobody moves this player for so long, themselves included. */
+	void hold(ServerPlayer p, int ticks) {
+		Game.freeze(p, true);
+		// Held again while they still are: the longer one counts.
+		stopped.merge(p.getUUID(), game.clock + ticks, Math::max);
+		later(ticks, () -> {
+			ServerPlayer now = game.server.getPlayerList().getPlayer(p.getUUID());
+			if (now != null && game.clock >= stopped.getOrDefault(now.getUUID(), 0)) release(now);
+		});
+	}
+
+	private void release(ServerPlayer p) {
+		if (stopped.remove(p.getUUID()) != null && !game.owner().isFrozen(p)) Game.freeze(p, false);
+	}
+
+	/** Goals that are about something else entirely are left in peace. */
+	static boolean fits(Settings.Goal goal) {
+		return goal != Settings.Goal.BUILD && goal != Settings.Goal.MYSTERY && goal != Settings.Goal.DISGUISE;
+	}
+
+	boolean can(Event event) {
+		return fits(game.settings.goal) && (event.gentle || game.settings.goal.arena == null && !game.settings.goal.ownGear()) && (!ONLY.containsKey(event.key) || ONLY.get(event.key).test(game));
+	}
+
+	/** What can happen now, never one of the last few. */
+	List<Event> possible() {
+		List<Event> all = new ArrayList<>(ALL.stream().filter(e -> !recent.contains(e.key) && can(e)).toList());
+		Collections.shuffle(all);
+		return all;
+	}
+
+	void tick() {
+		for (Later l : List.copyOf(later)) if (game.clock >= l.when) {
+			later.remove(l);
+			l.what.run();
+			if (game.phase() != Phase.FIGHT) return;
+		}
+		tickMeteors();
+		if (weather != null) {
+			if (game.clock >= weather.until) weather = null;
+			else {
+				Weather now = weather;
+				game.eachFighter((c, p) -> {
+					now.does.accept(p);
+					if (now.looks != null && game.clock % 2 == 0) p.level().sendParticles(p, now.looks, false, false, p.getX(), p.getY() + 2, p.getZ(), 14, 6, 3, 6, 0.05);
+				});
+			}
+		}
+		if (wanted != null && game.clock % 20 == 0) {
+			Contestant c = game.contestants.get(wanted);
+			ServerPlayer p = c == null ? null : game.player(c);
+			if (p == null || c.lives <= 0 || game.clock > wantedUntil) wanted = null;
+			else p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
+		}
+		if (game.settings.chaos == Settings.Chaos.OFF || !fits(game.settings.goal)) return;
+		if (game.clock < nextAt || game.inSuddenDeath()) return;
+		List<Event> choices = possible();
+		if (choices.isEmpty()) {
+			nextAt = game.clock + 200;
+			return;
+		}
+		launch(choices.getFirst());
+		nextAt = game.clock + game.settings.chaosSeconds * 20;
+	}
+
+	int happened() {
+		return happened;
+	}
+
+	/** For /mp event: what the owner can make happen now, a click away. */
+	void list(ServerPlayer p) {
+		p.sendSystemMessage(Component.literal("Events").withStyle(ChatFormatting.GOLD));
+		MutableComponent line = Component.literal(" ");
+		int i = 0;
+		for (Event e : ALL) {
+			if (!can(e)) continue;
+			line.append(Component.literal("[" + e.label + "]").withStyle(s -> s.withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent.RunCommand("/mp event " + e.key))).withStyle(s -> Hints.hover(s, Hints.power("event", e.key)))).append(" ");
+			if (++i % 5 == 0) {
+				p.sendSystemMessage(line);
+				line = Component.literal(" ");
+			}
+		}
+		if (i % 5 != 0) p.sendSystemMessage(line);
+	}
+
+	/** By its key, its name or the start of it. */
+	static Event find(String text) {
+		String wanted = text.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", "");
+		if (wanted.isEmpty()) return null;
+		Event exact = ALL.stream().filter(e -> e.key.replace("_", "").equals(wanted)).findFirst().orElse(null);
+		return exact != null ? exact : ALL.stream().filter(e -> e.label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", "").startsWith(wanted)).findFirst().orElse(null);
+	}
+
+	/** The owner makes something happen. Gives back what went wrong, or null. */
+	String now(String text) {
+		if (game.phase() != Phase.FIGHT) return "You can only do that during a fight.";
+		Event event;
+		if (text.equalsIgnoreCase("random")) event = possible().stream().findFirst().orElse(null);
+		else event = find(text);
+		if (event == null) return text.equalsIgnoreCase("random") ? "Surprises don't work with this goal." : "There's nothing called " + text + ". Type /mp event to see them all.";
+		if (!can(event)) return event.label + " can't happen in this round.";
+		launch(event);
+		return null;
+	}
+
+	// What
+
+	/** Says what's coming, and a moment later it's there. */
+	private void launch(Event event) {
+		happened++;
+		recent.add(event.key);
+		while (recent.size() > 3) recent.removeFirst();
+		game.note(Component.literal(event.label + "!").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), Component.literal(event.about).withStyle(ChatFormatting.GRAY));
+		game.broadcast(Component.literal(event.label + "! ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(event.about).withStyle(ChatFormatting.GRAY)));
+		later(WARNING, () -> RUNS.get(event.key).accept(this));
+	}
+
+	private void later(int ticks, Runnable what) {
+		later.add(new Later(game.clock + ticks, what));
+	}
+
+	private ServerPlayer nearest(Vec3 to) {
+		List<ServerPlayer> all = new ArrayList<>();
+		game.eachFighter((c, p) -> all.add(p));
+		return all.stream().min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(to))).orElse(null);
+	}
+
+	private double spread(double by) {
+		return (game.random().nextDouble() * 2 - 1) * by;
+	}
+
+	void noise(String sound, float pitch) {
+		net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(net.minecraft.resources.Identifier.withDefaultNamespace(sound)).ifPresent(s -> game.sound(s.value(), pitch));
+	}
+
+	private void rumble() {
+		noise("entity.ravager.roar", 0.6f);
+		game.eachFighter((c, p) -> p.connection.send(new net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket(p)));
+	}
+
+	private void weather(int ticks, ParticleOptions looks, Consumer<ServerPlayer> does) {
+		weather = new Weather(game.clock + ticks, looks, does);
+	}
+
+	void meteors(int each) {
+		ServerLevel level = game.arenaLevel();
+		game.eachFighter((c, p) -> {
+			for (int i = 0; i < each; i++) {
+				BlockPos.MutableBlockPos pos = BlockPos.containing(p.getX() + spread(6), p.getY() + 4, p.getZ() + spread(6)).mutable();
+				for (int down = 0; down < 14 && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty(); down++) pos.move(0, -1, 0);
+				meteors.add(new Meteor(Vec3.atBottomCenterOf(pos), game.clock + 30 + i * 12 + game.random().nextInt(8)));
+			}
+		});
+	}
+
+	private void tickMeteors() {
+		if (meteors.isEmpty()) return;
+		ServerLevel level = game.arenaLevel();
+		for (Meteor m : List.copyOf(meteors)) {
+			int left = m.lands - game.clock;
+			if (left > 0) {
+				if (left <= 24) level.sendParticles(ParticleTypes.FLAME, m.at.x + left * 0.35, m.at.y + left * 0.9, m.at.z, 6, 0.25, 0.25, 0.25, 0.01);
+				if (left % 5 == 0) for (int i = 0; i < 12; i++) level.sendParticles(ParticleTypes.FLAME, m.at.x + Math.cos(i * Math.TAU / 12) * 2.5, m.at.y + 0.15, m.at.z + Math.sin(i * Math.TAU / 12) * 2.5, 1, 0, 0, 0, 0);
+				continue;
+			}
+			meteors.remove(m);
+			level.explode(null, m.at.x, m.at.y + 0.5, m.at.z, 2.2f, Level.ExplosionInteraction.NONE);
+			level.sendParticles(ParticleTypes.LAVA, m.at.x, m.at.y + 0.5, m.at.z, 14, 0.6, 0.3, 0.6, 0);
+		}
+	}
+
+	void spawn(EntityType<? extends Mob> type, ServerPlayer near, double away) {
+		double angle = game.random().nextDouble() * Math.TAU;
+		Vec3 at = near.position().add(Math.cos(angle) * away, 0, Math.sin(angle) * away);
+		ServerLevel level = near.level();
+		BlockPos.MutableBlockPos pos = BlockPos.containing(at).above(4).mutable();
+		for (int down = 0; down < 10 && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty(); down++) pos.move(0, -1, 0);
+		Mob mob = spawnAt(type, Vec3.atBottomCenterOf(pos));
+		if (mob != null) mob.setTarget(near);
+	}
+
+	Mob spawnAt(EntityType<? extends Mob> type, Vec3 at) {
+		game.goals.summoning = true;
+		try {
+			Mob mob = type.spawn(game.arenaLevel(), BlockPos.containing(at), EntitySpawnReason.EVENT);
+			if (mob != null) game.goals.guests.add(mob);
+			return mob;
+		} finally {
+			game.goals.summoning = false;
+		}
+	}
+
+	private void wanted() {
+		Contestant best = game.fighters().stream().max(java.util.Comparator.comparingInt((Contestant c) -> c.kills).thenComparingDouble(c -> c.dealt)).orElse(null);
+		if (best == null) return;
+		wanted = best.id;
+		wantedUntil = game.clock + 900;
+		game.broadcast(Component.literal(best.name + " is wanted! Kill them for 3 golden apples.").withStyle(ChatFormatting.GOLD));
+	}
+
+	void onKill(Contestant killer, Contestant victim) {
+		if (!victim.id.equals(wanted)) return;
+		wanted = null;
+		ServerPlayer p = game.player(killer);
+		if (p != null) Game.hand(p, new ItemStack(Items.GOLDEN_APPLE, 3));
+		game.broadcast(Component.literal(killer.name + " got the reward for killing " + victim.name).withStyle(ChatFormatting.GOLD));
+	}
+}

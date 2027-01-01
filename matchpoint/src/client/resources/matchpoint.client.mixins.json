@@ -1,0 +1,26 @@
+{
+	"required": true,
+	"package": "dev.matchpoint.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BackMixin",
+		"BossAccess",
+		"BufferMixin",
+		"CameraMixin",
+		"DrawMixin",
+		"FadeMixin",
+		"GhostMixin",
+		"HandMixin",
+		"HudAccess",
+		"LightMixin",
+		"LoadingMixin",
+		"MadeMixin",
+		"SightMixin",
+		"SkinMixin",
+		"SwapMixin",
+		"TabAccess"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

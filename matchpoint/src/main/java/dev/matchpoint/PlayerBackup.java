@@ -3,7 +3,9 @@ package dev.matchpoint;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Set;
+import dev.matchpoint.mixin.ShoulderAccess;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,9 +29,17 @@ final class PlayerBackup {
 	}
 
 	static CompoundTag save(ServerPlayer player) {
+		if (player.isSleeping()) player.stopSleepInBed(true, true);
+		player.stopRiding();
+		((ShoulderAccess) player).matchpoint$offShoulder();
+		// What they were holding with the mouse or had on the crafting squares goes in their pockets first.
+		player.closeContainer();
+		player.inventoryMenu.removed(player);
 		try (ProblemReporter.ScopedCollector problems = new ProblemReporter.ScopedCollector(player.problemPath(), Matchpoint.LOGGER)) {
 			TagValueOutput out = TagValueOutput.createWithContext(problems, player.registryAccess());
-			player.getInventory().save(out.list("inventory", ItemStackWithSlot.CODEC));
+			// The game's own way of saving this leaves out what they wear and hold in their other hand.
+			saveContainer(player.getInventory(), out.list("inventory", ItemStackWithSlot.CODEC));
+			out.putInt("selected", player.getInventory().getSelectedSlot());
 			saveContainer(player.getEnderChestInventory(), out.list("ender_chest", ItemStackWithSlot.CODEC));
 			out.store("effects", EFFECTS, List.copyOf(player.getActiveEffects()));
 			player.getFoodData().addAdditionalSaveData(out.child("food"));
@@ -47,7 +57,7 @@ final class PlayerBackup {
 			out.putFloat("pitch", player.getXRot());
 			out.storeNullable("respawn", ServerPlayer.RespawnConfig.CODEC, player.getRespawnConfig());
 			PlayerTeam team = player.level().getScoreboard().getPlayersTeam(player.getScoreboardName());
-			if (team != null) out.putString("team", team.getName());
+			if (team != null && !team.getName().startsWith("matchpoint_")) out.putString("team", team.getName());
 			return out.buildResult();
 		}
 	}
@@ -68,7 +78,12 @@ final class PlayerBackup {
 				player.onUpdateAbilities();
 			}
 			if (items) {
-				player.getInventory().load(in.listOrEmpty("inventory", ItemStackWithSlot.CODEC));
+				for (ItemStackWithSlot stack : in.listOrEmpty("inventory", ItemStackWithSlot.CODEC)) {
+					if (stack.isValidInContainer(player.getInventory().getContainerSize())) player.getInventory().setItem(stack.slot(), stack.stack());
+				}
+				int selected = in.getIntOr("selected", 0);
+				player.getInventory().setSelectedSlot(selected);
+				player.connection.send(new ClientboundSetHeldSlotPacket(selected));
 				player.experienceLevel = in.getIntOr("xp_level", 0);
 				player.totalExperience = in.getIntOr("xp_total", 0);
 				player.experienceProgress = in.getFloatOr("xp_progress", 0);
@@ -83,15 +98,31 @@ final class PlayerBackup {
 			player.setHealth(in.getFloatOr("health", 20));
 			player.setRespawnPosition(in.read("respawn", ServerPlayer.RespawnConfig.CODEC).orElse(null), false);
 			PlayerTeam team = in.getString("team").map(server.getScoreboard()::getPlayerTeam).orElse(null);
+			PlayerTeam now = server.getScoreboard().getPlayersTeam(player.getScoreboardName());
 			if (team != null) server.getScoreboard().addPlayerToTeam(player.getScoreboardName(), team);
+			else if (now != null && now.getName().equals("matchpoint_lobby")) server.getScoreboard().removePlayerFromTeam(player.getScoreboardName(), now);
 		}
 		player.inventoryMenu.broadcastChanges();
+	}
+
+	/** What they were carrying then, slot by slot. */
+	static List<ItemStack> items(ServerPlayer player, CompoundTag tag) {
+		List<ItemStack> items = new java.util.ArrayList<>(java.util.Collections.nCopies(player.getInventory().getContainerSize(), ItemStack.EMPTY));
+		try (ProblemReporter.ScopedCollector problems = new ProblemReporter.ScopedCollector(player.problemPath(), Matchpoint.LOGGER)) {
+			for (ItemStackWithSlot stack : TagValueInput.create(problems, player.registryAccess(), tag).listOrEmpty("inventory", ItemStackWithSlot.CODEC)) if (stack.isValidInContainer(items.size())) items.set(stack.slot(), stack.stack());
+		}
+		return items;
+	}
+
+	/** Closes the chest they're in. A menu that only their own game knows about stays open. */
+	static void shut(ServerPlayer player) {
+		if (player.containerMenu != player.inventoryMenu) player.closeContainer();
 	}
 
 	/** Empties everything the player carries and returns them to full health. */
 	static void clear(ServerPlayer player) {
 		player.stopRiding();
-		player.closeContainer();
+		shut(player);
 		player.getInventory().clearContent();
 		player.inventoryMenu.getCraftSlots().clearContent();
 		player.containerMenu.setCarried(ItemStack.EMPTY);

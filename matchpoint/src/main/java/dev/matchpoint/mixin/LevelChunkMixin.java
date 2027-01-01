@@ -22,11 +22,14 @@ abstract class LevelChunkMixin {
 
 	@Inject(method = "setBlockState", at = @At("HEAD"))
 	private void matchpoint$remember(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> cir) {
-		if (Matchpoint.JOURNAL.isRecording() && this.level instanceof ServerLevel server) {
-			BlockState old = ((LevelChunk) (Object) this).getBlockState(pos);
-			if (old != state) {
-				Matchpoint.JOURNAL.recordBlock(server, pos, old);
-			}
-		}
+		if (!(this.level instanceof ServerLevel server)) return;
+		boolean journal = Matchpoint.JOURNAL.isRecording();
+		dev.matchpoint.Game game = Matchpoint.game();
+		boolean replay = game != null && game.replays.recording();
+		if (!journal && !replay) return;
+		BlockState old = ((LevelChunk) (Object) this).getBlockState(pos);
+		if (old == state) return;
+		if (journal) Matchpoint.JOURNAL.recordBlock(server, pos, old);
+		if (replay) game.replays.onBlock(server, pos, old, state);
 	}
 }

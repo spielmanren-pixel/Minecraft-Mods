@@ -4,6 +4,7 @@ import static dev.matchpoint.test.TestWorld.*;
 
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import java.util.List;
@@ -15,7 +16,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -39,6 +39,7 @@ public class MatchTest implements FabricClientGameTest {
 			replay(server);
 			randomLoot(server);
 			match(context, server);
+			fast(server);
 			teams(server);
 			action(server, "reset", null);
 			waitFor(server, Phase.IDLE, 400);
@@ -94,6 +95,25 @@ public class MatchTest implements FabricClientGameTest {
 		check(seen.size() > 300, "Random loot really is random: " + seen.size() + " different items");
 	}
 
+	/** With faster rounds, the winner shows for two seconds, and the next round starts. */
+	private static void fast(TestServerContext server) {
+		Settings settings = kit();
+		settings.matchMode = Settings.MatchMode.ROUNDS;
+		settings.matchTarget = 2;
+		settings.breakSeconds = 60;
+		settings.fastRounds = true;
+		action(server, "reset", null);
+		waitFor(server, Phase.IDLE, 400);
+		action(server, "start", settings);
+		waitFor(server, Phase.FIGHT, 1200);
+		for (String name : List.of("Friend1", "Friend2", "Friend3")) slay(server, name, "Player0");
+		waitFor(server, Phase.ENDED, 40);
+		server.runOnServer(s -> check(Peek.untilNext() <= 40, "The next round comes after 2 seconds: " + Peek.untilNext()));
+		waitFor(server, Phase.FIGHT, 1200);
+		for (String name : List.of("Friend1", "Friend2", "Friend3")) slay(server, name, "Player0");
+		waitFor(server, Phase.ENDED, 40);
+	}
+
 	private static void match(ClientGameTestContext context, TestServerContext server) {
 		Settings settings = kit();
 		settings.matchMode = Settings.MatchMode.FIRST_TO;
@@ -102,7 +122,6 @@ public class MatchTest implements FabricClientGameTest {
 		settings.healOnKill = 4;
 		settings.map = ArenaMap.RANDOM;
 		settings.supplyMinutes = 1;
-		settings.reveal = Settings.Reveal.LAST_TWO;
 		action(server, "reset", null);
 		waitFor(server, Phase.IDLE, 400);
 		action(server, "start", settings);
@@ -118,8 +137,15 @@ public class MatchTest implements FabricClientGameTest {
 		server.runOnServer(s -> check(friend(s, "Friend2").getHealth() == 13, "A kill gives health back"));
 		slay(server, "Friend3", "Friend2");
 		context.waitTicks(25);
-		server.runOnServer(s -> check(friend(s, "Friend2").hasEffect(MobEffects.GLOWING), "The last two are outlined"));
 		context.takeScreenshot("scoreboard");
+		server.runOnServer(s -> {
+			var board = s.getScoreboard();
+			var objective = board.getDisplayObjective(DisplaySlot.SIDEBAR);
+			List<String> lines = board.listPlayerScores(objective).stream().map(e -> e.owner()).toList();
+			check(lines.containsAll(List.of("Friend1", "Friend2", "Friend3", "Player0")), "Everyone who plays has a line on the scoreboard");
+			check(board.listPlayerScores(objective).stream().filter(e -> e.owner().equals("Friend2")).findFirst().orElseThrow().value() > board.listPlayerScores(objective).stream().filter(e -> e.owner().equals("Friend1")).findFirst().orElseThrow().value(),
+				"Who has more kills stands higher");
+		});
 		slay(server, "Player0", "Friend2");
 		waitFor(server, Phase.ENDED, 20);
 		context.waitTicks(20);
@@ -128,14 +154,57 @@ public class MatchTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isAlive), "The next round starts by itself with everyone alive");
 			check(friend(s, "Friend1").getInventory().getItem(0).is(Items.BOW), "Everyone has the kit again");
+			friend(s, "Friend3").setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+			friend(s, "Friend1").setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
 		});
-		context.waitTicks(70);
+		context.waitTicks(6);
+		server.runOnServer(s -> {
+			check(Peek.heads() == 2 * (s.getPlayerList().getPlayerCount() - 1), "Everyone sees the head of whoever watches, other watchers too: " + Peek.heads());
+			check(!Peek.sees(host(s), friend(s, "Friend3")) && !Peek.sees(friend(s, "Friend1"), friend(s, "Friend3")), "And nobody sees the game's own see-through version");
+			friend(s, "Friend3").setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			friend(s, "Friend1").setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		});
+		context.waitTicks(6);
+		server.runOnServer(s -> check(Peek.heads() == 0 && Peek.sees(host(s), friend(s, "Friend3")), "Once they play, everyone sees them again as they are"));
+		context.waitTicks(64);
 		for (String name : List.of("Friend1", "Friend3", "Player0")) slay(server, name, "Friend2");
 		waitFor(server, Phase.ENDED, 20);
 		context.waitTicks(10);
 		context.takeScreenshot("match-won");
 		context.waitTicks(230);
 		server.runOnServer(s -> check(Matchpoint.game().phase() == Phase.ENDED, "The match stops once someone has won it"));
+		replay(context, server);
+	}
+
+	private static void replay(ClientGameTestContext context, TestServerContext server) {
+		java.util.Map<String, net.minecraft.world.level.GameType> modes = new java.util.HashMap<>();
+		server.runOnServer(s -> {
+			int[] size = Peek.recorded();
+			check(size[2] == 2 && size[0] > 200, "The whole match was recorded, both rounds");
+			s.getPlayerList().getPlayers().forEach(p -> modes.put(p.getPlainTextName(), p.gameMode()));
+			Peek.replay(host(s), "watch");
+		});
+		until(server, s -> Peek.replayStarted(), 400);
+		context.waitTicks(20);
+		server.runOnServer(s -> {
+			check(Matchpoint.game().replaying(), "The owner can watch the last match");
+			check(s.getPlayerList().getPlayers().stream().allMatch(ServerPlayer::isSpectator), "Everyone watches in spectator mode");
+			check(Peek.puppets() > 0, "The players show up in the replay");
+			Peek.replay(host(s), "faster");
+			Peek.replay(host(s), "round:1");
+			Peek.replay(host(s), "fight");
+			Peek.replay(host(s), "back");
+			Peek.replay(host(s), "pause");
+			Peek.replay(host(s), "saveround");
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("replay");
+		server.runOnServer(s -> {
+			check(Matchpoint.game().replaying() && Peek.puppets() > 0, "Switching rounds, speed and pausing keep it going");
+			Peek.replay(host(s), "stop");
+			check(!Matchpoint.game().replaying(), "The owner can stop it");
+			check(s.getPlayerList().getPlayers().stream().allMatch(p -> p.gameMode() == modes.get(p.getPlainTextName())), "Afterwards everyone is back the way they were");
+		});
 	}
 
 	private static int chests(net.minecraft.server.level.ServerLevel level, BlockPos middle, int reach) {

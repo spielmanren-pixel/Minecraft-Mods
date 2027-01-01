@@ -1,0 +1,75 @@
+package dev.matchpoint.client;
+
+import dev.matchpoint.Kits;
+import dev.matchpoint.Loadout;
+import dev.matchpoint.Settings;
+import java.util.List;
+import java.util.stream.IntStream;
+import net.minecraft.util.RandomSource;
+
+/** Loadouts: exactly what everyone fights with. */
+final class LoadoutsScreen extends KitScreen {
+	private static final List<Integer> LEVELS = IntStream.rangeClosed(0, 10).boxed().toList();
+	private static String editing = "";
+
+	LoadoutsScreen(MatchpointScreen panel) {
+		super(panel, "Loadouts", Loadouts.GAME);
+	}
+
+	private static Settings s() {
+		return MatchpointClient.settings();
+	}
+
+	@Override
+	String editing() {
+		return editing;
+	}
+
+	@Override
+	void edit(String id) {
+		editing = id;
+	}
+
+	@Override
+	List<Integer> levels() {
+		return LEVELS;
+	}
+
+	@Override
+	void empty(int y) {
+		int half = (LoadoutView.wide() - 4) / 2;
+		put("Copy what I carry", null, left, y, half, () -> fill(mine(), current == null || current.name.startsWith("Loadout") ? Kits.name(mine()) : null));
+		put("Random items", null, left + half + 4, y, LoadoutView.wide() - half - 4, () -> {
+			Loadout made = Kits.surprise(minecraft.level.registryAccess(), RandomSource.create());
+			fill(made.read(minecraft.level.registryAccess()), made.name);
+		});
+	}
+
+	@Override
+	void under(int y) {
+		if (s().gatherMode == Settings.GatherMode.LOADOUT) {
+			var who = panel.loadoutChoice(LoadoutView.wide());
+			who.setX(left);
+			who.setY(y);
+			addRenderableWidget(who);
+			return;
+		}
+		put("Use it in the next round", null, left, y, LoadoutView.wide(), () -> {
+			s().gatherMode = Settings.GatherMode.LOADOUT;
+			s().loadout = editing;
+			panel.changedElsewhere();
+			again();
+		}).tone(Look.GOOD);
+	}
+
+	@Override
+	void extra(int at, int width) {
+		bar("Duplicate", at, width, null, b -> open(from.copy(current))).active = current != null;
+	}
+
+	@Override
+	void gone(Loadout loadout) {
+		s().loadoutPicks.values().removeIf(loadout.id::equals);
+		if (s().loadout.equals(loadout.id)) s().loadout = "";
+	}
+}

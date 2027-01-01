@@ -31,6 +31,12 @@ public class MapTest implements FabricClientGameTest {
 				return host(s).blockPosition();
 			});
 			Map<String, String> before = server.computeOnServer(s -> snapshot(s.overworld(), middle, 70));
+			server.runOnServer(s -> {
+				java.util.Set<String> wrong = dev.matchpoint.Peek.mapProblems();
+				for (String problem : wrong) dev.matchpoint.Matchpoint.LOGGER.error("MAP BLOCK {}", problem);
+				check(wrong.isEmpty(), "Every block on every map exists");
+				if (maps.contains(ArenaMap.COLOSSEUM)) check(dev.matchpoint.Peek.planProblems().isEmpty(), "Every block of a planned map belongs to one of its pieces: " + dev.matchpoint.Peek.planProblems());
+			});
 			for (ArenaMap map : maps) {
 				for (Settings.MapSize size : Settings.MapSize.values()) {
 					if (size == Settings.MapSize.AUTO) continue;
@@ -47,18 +53,22 @@ public class MapTest implements FabricClientGameTest {
 					dev.matchpoint.Matchpoint.LOGGER.info("{} built in {} ms", name, (System.nanoTime() - started) / 1_000_000);
 					server.runOnServer(s -> checkStarts(s.getPlayerList().getPlayers(), name));
 					waitFor(server, Phase.FIGHT, 200);
-					server.waitFor(s -> true, 5);
+					until(server, s -> true, 5);
 					context.waitTicks(20);
 					server.runOnServer(s -> {
 						for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && p.getHealth() == p.getMaxHealth(), name + ": " + p.getPlainTextName() + " starts unharmed");
 					});
 					if (size == Settings.MapSize.MEDIUM) picture(context, world, map);
+					server.runOnServer(s -> {
+						BlockPos spot = dev.matchpoint.Peek.middle();
+						check(s.overworld().getBlockState(spot).getCollisionShape(s.overworld(), spot).isEmpty() && s.overworld().getBlockState(spot.below()).isSolid(), name + ": there's a place to stand in the middle, at " + spot);
+					});
 					if (map == ArenaMap.SKY_ISLANDS && size == Settings.MapSize.SMALL) {
 						server.runOnServer(s -> {
 							ServerPlayer p = friend(s, "Friend1");
 							p.teleportTo(p.getX(), p.getY() - 17, p.getZ());
 						});
-						server.waitFor(s -> friend(s, "Friend1").isDeadOrDying(), 20);
+						until(server, s -> friend(s, "Friend1").isDeadOrDying(), 20);
 					}
 					action(server, "reset", null);
 					waitFor(server, Phase.IDLE, 1200);

@@ -3,7 +3,7 @@
 	"id": "matchpoint",
 	"version": "${version}",
 	"name": "Matchpoint",
-	"description": "Host fair, repeatable PvP rounds: gather items, get spread out, fight, then restore the world with one click. Only the host needs it.",
+	"description": "Bed Wars, Sky wars, Spleef, Murder mystery and 20 more games in your own world, with friends or bots. Your world and everyone's items come back afterwards. Only the host needs it.",
 	"authors": [
 		"spielmanren-pixel"
 	],
@@ -19,7 +19,11 @@
 		]
 	},
 	"mixins": [
-		"matchpoint.mixins.json"
+		"matchpoint.mixins.json",
+		{
+			"config": "matchpoint.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

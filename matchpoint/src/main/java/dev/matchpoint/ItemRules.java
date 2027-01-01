@@ -10,13 +10,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -68,8 +66,8 @@ class ItemRules {
 		return n;
 	}
 
-	/** Removes anything the player isn't allowed to have, and tells them why. */
-	void enforce(ServerPlayer player, boolean gathering) {
+	/** Removes anything the player isn't allowed to have, and says why, or gives null when nothing was taken. */
+	String enforce(ServerPlayer player, boolean gathering) {
 		// While fighting, "only allow these" would eat every block and drop people pick up.
 		boolean checkList = listApplies() && (gathering || settings.listMode == Settings.ListMode.BAN);
 		Inventory inventory = player.getInventory();
@@ -80,19 +78,35 @@ class ItemRules {
 			ItemStack problem = checkList ? notAllowed(stack) : null;
 			if (problem != null) {
 				String name = problem.getHoverName().getString();
-				message = problem == stack ? name + " is banned this round" : stack.getHoverName().getString() + " has something banned inside: " + name;
+				message = problem == stack ? name + " is banned this round" : stack.getHoverName().getString() + " has a banned item inside: " + name;
 				inventory.setItem(i, ItemStack.EMPTY);
-			} else if (settings.noEnchantments && listApplies() && stack.isEnchanted()) {
-				stack.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+			} else if (settings.noEnchantments && listApplies()) {
+				plain(stack);
 			}
 		}
 		ItemStack carried = player.containerMenu.getCarried();
-		if (checkList && !carried.isEmpty() && notAllowed(carried) != null) player.containerMenu.setCarried(ItemStack.EMPTY);
+		if (settings.noEnchantments && listApplies() && !carried.isEmpty()) plain(carried);
+		ItemStack carriedProblem = checkList && !carried.isEmpty() ? notAllowed(carried) : null;
+		if (carriedProblem != null) {
+			message = carriedProblem.getHoverName().getString() + " is banned this round";
+			player.containerMenu.setCarried(ItemStack.EMPTY);
+		}
 		if (gathering && listApplies()) {
 			String limit = enforceLimits(player, inventory);
 			if (limit != null) message = limit;
 		}
-		if (message != null) player.sendOverlayMessage(Component.literal(message).withStyle(ChatFormatting.RED));
+		return message;
+	}
+
+	/** Takes the enchantments off, also off what's inside a shulker box or a bundle. */
+	private static void plain(ItemStack stack) {
+		if (stack.isEnchanted()) stack.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+		ItemContainerContents box = stack.get(DataComponents.CONTAINER);
+		if (box != null && box.nonEmptyItemCopyStream().anyMatch(ItemStack::isEnchanted)) {
+			List<ItemStack> inside = new ArrayList<>(box.nonEmptyItemCopyStream().toList());
+			inside.forEach(ItemRules::plain);
+			stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(inside));
+		}
 	}
 
 	private String enforceLimits(ServerPlayer player, Inventory inventory) {
@@ -107,7 +121,7 @@ class ItemRules {
 		String message = null;
 		for (int slot : order) {
 			ItemStack stack = inventory.getItem(slot);
-			if (stack.isEmpty()) continue;
+			if (stack.isEmpty() || Walkthrough.is(stack)) continue;
 			if (settings.maxSameItem > 0 && sameItem.merge(stack.getItem(), 1, Integer::sum) > settings.maxSameItem) {
 				message = "Limit: " + settings.maxSameItem + " of the same item";
 				inventory.setItem(slot, ItemStack.EMPTY);
@@ -194,7 +208,7 @@ class ItemRules {
 	}
 
 	/** A ban applies here too. "Only allow these" is about gathering, so it doesn't. */
-	private boolean banned(Item item) {
+	boolean banned(Item item) {
 		return settings.listMode == Settings.ListMode.BAN && listApplies() && !isAllowed(item);
 	}
 
@@ -210,11 +224,13 @@ class ItemRules {
 	}
 
 	private void give(Inventory inventory, ItemStack stack) {
-		if (!banned(stack.getItem())) inventory.add(stack);
+		if (banned(stack.getItem()) || inventory.add(stack)) return;
+		// With a full bag it lands at their feet instead of being lost.
+		Game.hand((ServerPlayer) inventory.player, stack);
 	}
 
 	/** Loadouts are exactly what the host picked, and an arms race brings its own, so the list has no say in them. */
 	private boolean listApplies() {
-		return settings.usesItems() && settings.gatherMode != Settings.GatherMode.LOADOUT;
+		return settings.usesItems() && settings.gatherMode != Settings.GatherMode.LOADOUT && settings.gatherMode != Settings.GatherMode.NOTHING;
 	}
 }

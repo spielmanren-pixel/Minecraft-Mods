@@ -1,5 +1,6 @@
 package dev.matchpoint.client;
 
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import dev.matchpoint.ItemGroups;
 import java.util.List;
 import java.util.Locale;
@@ -16,13 +17,18 @@ import net.minecraft.world.item.Items;
 
 /** A scrolling grid of items to click. What a click does is up to whoever made it. */
 abstract class ItemGrid extends AbstractScrollArea {
-	private static final int CELL = 18;
+	private static final int CELL = 20;
 
 	private record Entry(String id, String search, ItemStack icon) {
 	}
 
 	private final List<Entry> all;
 	private List<Entry> shown = List.of();
+	private final Motion.Glide at = new Motion.Glide(0.13);
+	private final Scroller.Line line = new Scroller.Line();
+	/** The one under the mouse, and since when. */
+	private Entry on;
+	private double since;
 
 	ItemGrid(int width, int height, List<ItemStack> items) {
 		super(0, 0, width, height, Component.literal("Items"), defaultSettings(CELL));
@@ -39,7 +45,7 @@ abstract class ItemGrid extends AbstractScrollArea {
 		return new Entry(ItemGroups.id(stack.getItem()), text.toLowerCase(Locale.ROOT), stack);
 	}
 
-	/** The outline of an item that is marked, or 0. */
+	/** The color of an item that is marked, or 0. */
 	abstract int color(ItemStack stack);
 
 	abstract List<Component> tooltip(ItemStack stack);
@@ -50,52 +56,76 @@ abstract class ItemGrid extends AbstractScrollArea {
 		String wanted = search.toLowerCase(Locale.ROOT).trim();
 		shown = all.stream().filter(e -> ids.test(e.id)).filter(e -> e.search.contains(wanted) || e.id.contains(wanted.replace(' ', '_'))).toList();
 		setScrollAmount(0);
+		at.jump(0);
+	}
+
+	/** Goes there without gliding. */
+	void jump(double to) {
+		setScrollAmount(to);
+		at.jump((float) scrollAmount());
 	}
 
 	private int columns() {
-		return Math.max(1, (width - scrollbarWidth() - 2) / CELL);
+		return Math.max(1, (width - scrollbarWidth() - 4) / CELL);
+	}
+
+	/** What's left over goes to both sides. */
+	private int left() {
+		return getX() + (width - scrollbarWidth() - columns() * CELL) / 2;
 	}
 
 	private Entry entryAt(double x, double y) {
 		if (!isMouseOver(x, y)) return null;
-		int column = (int) (x - getX()) / CELL;
-		int row = (int) (y - getY() + scrollAmount()) / CELL;
+		int column = Math.floorDiv((int) Math.floor(x - left()), CELL);
+		int row = (int) (y - getY() - 3 + scrollAmount()) / CELL;
 		int index = row * columns() + column;
-		return column < columns() && index >= 0 && index < shown.size() ? shown.get(index) : null;
+		return column >= 0 && column < columns() && index >= 0 && index < shown.size() ? shown.get(index) : null;
 	}
 
 	@Override
 	protected int contentHeight() {
-		return (shown.size() + columns() - 1) / columns() * CELL;
+		return (shown.size() + columns() - 1) / columns() * CELL + 6;
+	}
+
+	@Override
+	public void setScrollAmount(double to) {
+		super.setScrollAmount(to);
+		if (line != null) line.moved();
 	}
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-		graphics.fill(getX(), getY(), getRight(), getBottom(), 0x60000000);
-		graphics.enableScissor(getX(), getY(), getRight(), getBottom());
-		int scroll = (int) scrollAmount();
-		int first = scroll / CELL * columns();
-		int last = Math.min(shown.size(), first + (height / CELL + 2) * columns());
+		Draw.round(graphics, getX(), getY(), width, height, Look.ROUND, Look.DEEP);
+		graphics.enableScissor(getX(), getY() + 1, getRight(), getBottom() - 1);
+		float scroll = at.to((float) scrollAmount());
+		int columns = columns(), first = Math.max(0, (int) (scroll - 3) / CELL * columns), last = Math.min(shown.size(), first + (height / CELL + 2) * columns);
+		Entry hovered = isHovered() ? entryAt(graphics.mouseX(), graphics.mouseY()) : null;
+		if (hovered != on) {
+			on = hovered;
+			since = Motion.now();
+		}
+		graphics.pose().pushMatrix();
+		float whole = Draw.snap(scroll);
+		graphics.pose().translate(0, -whole);
 		for (int i = first; i < last; i++) {
 			Entry entry = shown.get(i);
-			int x = getX() + i % columns() * CELL;
-			int y = getY() + i / columns() * CELL - scroll;
-			int color = color(entry.icon);
-			if (color != 0) graphics.fill(x, y, x + CELL, y + CELL, color & 0xFFFFFF | 0x70000000);
-			graphics.fakeItem(entry.icon, x + 1, y + 1);
-			if (color != 0) graphics.outline(x, y, CELL, CELL, color);
+			Look.slot(graphics, entry.icon, left() + i % columns * CELL, getY() + 3 + i / columns * CELL, CELL, entry == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, color(entry.icon));
 		}
-		Entry hovered = entryAt(graphics.mouseX(), graphics.mouseY());
-		if (hovered != null) {
-			int index = shown.indexOf(hovered);
-			int x = getX() + index % columns() * CELL;
-			int y = getY() + index / columns() * CELL - scroll;
-			graphics.fill(x, y, x + CELL, y + CELL, 0x50FFFFFF);
-			graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tooltip(hovered.icon), graphics.mouseX(), graphics.mouseY());
+		graphics.pose().popMatrix();
+		if (shown.isEmpty()) Type.STRONG.mid(graphics, "Nothing found", getX() + width / 2f, getY() + height / 2f, width, Look.QUIET);
+		int most = maxScrollAmount();
+		if (most > 0) {
+			if (scroll > 1) Draw.down(graphics, getX(), getY(), width, Math.min(12, scroll), Look.DEEP, Look.DEEP & 0xFFFFFF);
+			if (scroll < most - 1) Draw.down(graphics, getX(), getBottom() - 14, width, 14, Look.DEEP & 0xFFFFFF, Look.DEEP);
+			line.draw(graphics, this, isHovered(), scroll, most, contentHeight());
 		}
-		if (shown.isEmpty()) graphics.centeredText(Minecraft.getInstance().font, "Nothing found", getX() + width / 2, getY() + height / 2 - 4, 0xFFAAAAAA);
 		graphics.disableScissor();
-		extractScrollbar(graphics);
+		if (hovered != null) Stage.tipNow(hovered, Look.words(tooltip(hovered.icon)));
+	}
+
+	@Override
+	protected void handleCursor(GuiGraphicsExtractor g) {
+		if (on != null && isHovered()) g.requestCursor(CursorTypes.POINTING_HAND);
 	}
 
 	@Override
@@ -105,7 +135,7 @@ abstract class ItemGrid extends AbstractScrollArea {
 		Entry entry = entryAt(event.x(), event.y());
 		if (entry == null) return false;
 		clicked(entry.icon);
-		playDownSound(Minecraft.getInstance().getSoundManager());
+		Sounds.click();
 		return true;
 	}
 

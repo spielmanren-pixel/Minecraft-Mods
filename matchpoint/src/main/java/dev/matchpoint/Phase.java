@@ -7,7 +7,11 @@ public enum Phase {
 	COUNTDOWN("Counting down"),
 	FIGHT("Fighting"),
 	ENDED("Round over"),
-	RESTORING("Restoring the world");
+	RESTORING("Resetting the world"),
+	/** No game is on, and everyone's in the lobby. */
+	LOBBY("In the lobby"),
+	/** Somebody goes on building a map they saved. */
+	EDITING("Changing a map");
 
 	public final String label;
 

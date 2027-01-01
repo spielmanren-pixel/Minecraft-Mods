@@ -3,8 +3,10 @@ package dev.matchpoint.test;
 import static dev.matchpoint.test.ModesTest.*;
 import static dev.matchpoint.test.TestWorld.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.matchpoint.ArenaMap;
 import dev.matchpoint.Matchpoint;
+import dev.matchpoint.Peek;
 import dev.matchpoint.Phase;
 import dev.matchpoint.Settings;
 import dev.matchpoint.Twist;
@@ -15,7 +17,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
@@ -53,7 +54,6 @@ public class ExtrasTest implements FabricClientGameTest {
 			}
 			if (wanted("twists")) {
 				twists(context, server);
-				waves(context, server);
 			}
 			reset(server);
 			server.runOnServer(s -> {
@@ -160,7 +160,7 @@ public class ExtrasTest implements FabricClientGameTest {
 		settings.goal = Settings.Goal.JUGGERNAUT;
 		settings.hillSeconds = 15;
 		fight(context, server, settings);
-		server.waitFor(s -> EVERYONE.stream().anyMatch(n -> friend(s, n).getMaxHealth() == 40), 40);
+		until(server, s -> EVERYONE.stream().anyMatch(n -> friend(s, n).getMaxHealth() == 40), 40);
 		String first = server.computeOnServer(s -> EVERYONE.stream().filter(n -> friend(s, n).getMaxHealth() == 40).findFirst().orElseThrow());
 		String killer = first.equals("Friend1") ? "Friend2" : "Friend1";
 		slay(server, first, killer);
@@ -181,24 +181,40 @@ public class ExtrasTest implements FabricClientGameTest {
 		Settings settings = withLoadouts(server);
 		settings.map = ArenaMap.VOTE;
 		settings.mapSize = Settings.MapSize.SMALL;
-		settings.tracker = true;
 		action(server, "start", settings);
 		waitFor(server, Phase.GATHER, 100);
 		context.waitTicks(10);
+		check(open(context, "MapScreen"), "The vote opens by itself, with pictures");
 		context.takeScreenshot("map-vote");
+		context.getInput().pressKey(InputConstants.KEY_1);
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerPlayer p = friend(s, "Friend1");
+			var pictures = Peek.pictures(p);
+			check(Peek.voters(0).equals(List.of("Player0")), "A number key votes " + Peek.voters(0));
+			int second = pictures.entrySet().stream().filter(o -> o.getValue().startsWith(Peek.mapBallot().get(1))).map(java.util.Map.Entry::getKey).findFirst().orElse(-1);
+			Peek.press(p, second);
+			check(Peek.voters(0).size() + Peek.voters(1).size() == 2, "Without the mod it's a page of pictures: " + pictures);
+		});
+		context.waitTicks(25);
+		context.takeScreenshot("map-vote-two");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitTicks(30);
+		check(!open(context, "MapScreen"), "It doesn't come back when it was closed");
+		server.runOnServer(s -> s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "mapvote"));
+		context.waitTicks(5);
+		check(open(context, "MapScreen"), "/mapvote opens it again");
 		server.runOnServer(s -> {
 			for (ServerPlayer p : List.copyOf(s.getPlayerList().getPlayers())) s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), p.getPlainTextName().equals("Friend3") ? "mapvote 1" : "mapvote 2");
 		});
+		waitFor(server, Phase.BUILDING, 1200);
+		context.waitTicks(10);
+		check(!open(context, "MapScreen") && server.computeOnServer(s -> Peek.pictures(friend(s, "Friend1")).isEmpty()), "The vote closes for everyone once it's decided");
 		waitFor(server, Phase.FIGHT, 1200);
 		context.waitTicks(25);
 		server.runOnServer(s -> {
 			ServerPlayer p = friend(s, "Friend1");
 			check(p.getInventory().getItem(0).is(Items.DIAMOND_SWORD), "Voting keeps the loadouts");
-			ItemStack compass = ItemStack.EMPTY;
-			for (int i = 0; i < 41; i++) if (p.getInventory().getItem(i).is(Items.COMPASS)) compass = p.getInventory().getItem(i);
-			var target = compass.get(DataComponents.LODESTONE_TRACKER).target().orElseThrow().pos();
-			double nearest = s.getPlayerList().getPlayers().stream().filter(o -> o != p).mapToDouble(o -> o.blockPosition().distSqr(p.blockPosition())).min().orElse(0);
-			check(Math.abs(target.distSqr(p.blockPosition()) - nearest) < 1, "The tracker points at the nearest enemy");
 		});
 		reset(server);
 	}
@@ -210,7 +226,6 @@ public class ExtrasTest implements FabricClientGameTest {
 		settings.respawnSeconds = 3;
 		settings.bounty = true;
 		settings.useHandicaps = true;
-		settings.trophies = true;
 		settings.supplyMinutes = 1;
 		server.runOnServer(s -> {
 			settings.handicaps.put(friend(s, "Friend1").getStringUUID(), 3);
@@ -222,61 +237,42 @@ public class ExtrasTest implements FabricClientGameTest {
 			slay(server, "Friend1", "Friend2");
 			respawn(server, context, "Friend1");
 			server.runOnServer(s -> check(friend(s, "Friend1").gameMode() == GameType.SPECTATOR, "You watch before you come back"));
-			server.waitFor(s -> friend(s, "Friend1").gameMode() == GameType.SURVIVAL, 80);
+			until(server, s -> friend(s, "Friend1").gameMode() == GameType.SURVIVAL, 80);
 			context.waitTicks(65);
 		}
 		slay(server, "Friend2", "Friend3");
 		server.runOnServer(s -> {
 			check(friend(s, "Friend3").getInventory().hasAnyMatching(x -> x.is(Items.GOLDEN_APPLE) && x.getCount() == 2), "Ending a streak pays a bounty");
-			check(!s.overworld().getEntities(EntityTypes.ITEM, e -> e.getItem().is(Items.PLAYER_HEAD)).isEmpty(), "Killed players drop their head");
 		});
 		respawn(server, context, "Friend2");
-		server.waitFor(s -> friend(s, "Friend2").gameMode() == GameType.SURVIVAL, 80);
+		until(server, s -> friend(s, "Friend2").gameMode() == GameType.SURVIVAL, 80);
 		waitFor(server, Phase.ENDED, 1300);
-		// slay leaves the killer hurt and handicaps just ended, so start from full health to see what the fireworks do.
-		server.runOnServer(s -> s.getPlayerList().getPlayers().forEach(p -> p.setHealth(p.getMaxHealth())));
-		server.waitFor(s -> !s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 5);
-		server.waitFor(s -> s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), 80);
-		context.takeScreenshot("fireworks");
+		context.waitTicks(10);
 		server.runOnServer(s -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.getHealth() == p.getMaxHealth() && !p.hurtServer(p.level(), p.damageSources().source(net.minecraft.world.damagesource.DamageTypes.FIREWORKS), 5), "Fireworks don't hurt " + p.getPlainTextName() + ": " + p.getHealth() + " of " + p.getMaxHealth() + ", last hurt by " + p.getLastDamageSource());
-			s.getCommands().performPrefixedCommand(host(s).createCommandSourceStack(), "records");
+			check(s.overworld().getEntities(EntityTypes.FIREWORK_ROCKET, e -> true).isEmpty(), "A round ends without fireworks");
 		});
-		context.waitTicks(5);
-		context.takeScreenshot("records");
 		reset(server);
 	}
 
 	private static void twists(ClientGameTestContext context, TestServerContext server) {
-		for (Twist twist : List.of(Twist.GLASS, Twist.GHOSTS, Twist.TNT_RAIN, Twist.LUCKY, Twist.BLACKOUT)) {
+		for (Twist twist : List.of(Twist.GHOSTS, Twist.TNT_RAIN)) {
 			Settings settings = withLoadouts(server);
 			settings.twists.add(twist);
 			settings.supplyMinutes = 1;
 			settings.supplyAnywhere = true;
 			fight(context, server, settings);
 			switch (twist) {
-				case GLASS -> server.runOnServer(s -> check(friend(s, "Friend1").getMaxHealth() == 2, "Glass hearts means one heart"));
 				case GHOSTS -> {
 					server.runOnServer(s -> friend(s, "Friend1").setShiftKeyDown(true));
 					context.waitTicks(6);
 					server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.INVISIBILITY) && !friend(s, "Friend2").hasEffect(MobEffects.INVISIBILITY), "Only sneaking makes you invisible"));
 				}
-				case TNT_RAIN -> {
-					server.waitFor(s -> s.overworld().getEntities(EntityTypes.TNT, e -> true).size() >= 4, 100);
+				default -> {
+					until(server, s -> s.overworld().getEntities(EntityTypes.TNT, e -> true).size() >= 4, 100);
 					context.waitTicks(15);
 					context.takeScreenshot("tnt-rain");
-					context.waitTicks(60);
-				}
-				case LUCKY -> {
-					int items = server.computeOnServer(s -> count(friend(s, "Friend1")));
-					server.waitFor(s -> count(friend(s, "Friend1")) > items || !s.overworld().getEntities(EntityTypes.ITEM, e -> true).isEmpty(), 620);
-					check(true, "Everyone gets a random item");
-				}
-				default -> {
-					context.waitTicks(20);
-					server.runOnServer(s -> check(friend(s, "Friend1").hasEffect(MobEffects.DARKNESS), "Blackout is dark"));
-					context.takeScreenshot("blackout");
 					server.runOnServer(s -> Matchpoint.game().dropSupplies());
+					context.waitTicks(60);
 				}
 			}
 			action(server, "stop", null);
@@ -290,16 +286,4 @@ public class ExtrasTest implements FabricClientGameTest {
 		return n;
 	}
 
-	private static void waves(ClientGameTestContext context, TestServerContext server) {
-		Settings settings = withLoadouts(server);
-		settings.waveMinutes = 1;
-		settings.fightMinutes = 5;
-		settings.passiveMobs = false;
-		fight(context, server, settings);
-		server.waitFor(s -> s.overworld().getEntities(EntityTypes.HUSK, e -> true).size() + s.overworld().getEntities(EntityTypes.SPIDER, e -> true).size() >= 6, 230);
-		context.waitTicks(20);
-		context.takeScreenshot("wave");
-		check(true, "A monster wave arrives");
-		action(server, "stop", null);
-	}
 }

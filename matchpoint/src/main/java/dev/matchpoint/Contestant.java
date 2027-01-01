@@ -2,13 +2,30 @@ package dev.matchpoint;
 
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /** Someone playing this round, and everything the round remembers about them. */
 final class Contestant {
 	/** Sides that a goal makes by itself. */
-	enum Camp { SURVIVORS, INFECTED, DEFENDERS }
+	enum Camp {
+		SURVIVORS("Survivors", false), INFECTED("Infected", true), DEFENDERS("Everyone", false), RUNNERS("Runners", false), TAGGERS("Taggers", true),
+		HIDERS("Hiders", false), SEEKERS("Seekers", true), INNOCENTS("Innocents", false), MURDERERS("The murderer", true);
+
+		final String label;
+		/** The side that goes after the other one. */
+		final boolean hunts;
+
+		Camp(String label, boolean hunts) {
+			this.label = label;
+			this.hunts = hunts;
+		}
+
+		ChatFormatting color() {
+			return hunts ? ChatFormatting.RED : ChatFormatting.GREEN;
+		}
+	}
 
 	final UUID id;
 	final String name;
@@ -26,17 +43,18 @@ final class Contestant {
 	float health;
 	int deaths;
 	int bestStreak;
+	/** Damage done to others this round, in half hearts. */
+	float dealt;
 	Camp camp;
 	int infectedAt = -1;
 	/** Weapons finished in an arms race. */
 	int level;
 	/** Kills with the current weapon in an arms race. */
 	int levelKills;
-	/** Kills since coming back, for the twist that makes you grow. */
-	int grown;
-	boolean king;
-	/** Who this assassin is after. */
-	UUID target;
+	/** How many lucky blocks they've had this round. */
+	int lucky;
+	/** Who killed them last. */
+	UUID nemesis;
 	/** Watching until this tick before coming back, or 0. */
 	int backAt;
 	String loadout;
@@ -45,6 +63,41 @@ final class Contestant {
 	Vec3 spot;
 	float yaw;
 	Vec3 diedAt;
+	/** Damage done to each other player since they last came back, for the recap when one of them gets you. */
+	final java.util.Map<UUID, Float> dealtTo = new java.util.HashMap<>();
+	/** Who hurt them, and when last, for assists. */
+	final java.util.Map<UUID, Integer> hurtBy = new java.util.HashMap<>();
+	int assists;
+	// For the lifetime stats.
+	float taken;
+	/** Beds they broke, and players they took out for good, in Bed Wars. */
+	int beds, finals;
+	/** Their own bed was broken by someone. */
+	boolean bedless;
+	/** Goals in soccer, points on the bridge. */
+	int goals;
+	/** The furthest kill, in blocks, when it was from far. */
+	int longest;
+	int firsts, doubles, triples, close, hits;
+	/** Blocks they ran, and where they were when that was last added up. */
+	double walked;
+	Vec3 walkedFrom;
+	final java.util.Map<String, Integer> weapons = new java.util.HashMap<>();
+	/** How much each player has hurt them since they last came back, for the recap when they go down. */
+	final java.util.Map<UUID, Float> takenFrom = new java.util.HashMap<>();
+	/** When they last got a kill, and how many came close together, for double and triple kills. */
+	/** Hits in a row without being hit, when the last one was, and the longest row. */
+	int combo, comboAt = -1000, bestCombo;
+	int lastKillAt = -10000;
+	int quickKills;
+	/** Tick they lost their connection, or -1 while they're here. Their place is kept for a while. */
+	int goneAt = -1;
+	/** What they carried when they left, in case the world didn't remember it. */
+	List<ItemStack> carried = List.of();
+	/** Got their gear when the fight started. Someone who was gone just then gets it when they're back. */
+	boolean started;
+	/** How the game itself describes what just killed them, like "Friend fell from a high place". */
+	net.minecraft.network.chat.Component deathNote;
 
 	Contestant(UUID id, String name) {
 		this.id = id;

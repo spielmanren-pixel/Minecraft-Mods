@@ -78,7 +78,9 @@ public class RoundTest implements FabricClientGameTest {
 		context.setScreen(() -> new PauseScreen(true));
 		context.waitTicks(3);
 		context.takeScreenshot("pause-menu");
-		context.clickScreenButton("Matchpoint");
+		context.waitTicks(3);
+		context.takeScreenshot("pause-menu");
+		click(context, "Matchpoint");
 		context.waitForScreen(MatchpointScreen.class);
 		context.waitTicks(3);
 		context.setScreen(() -> null);
@@ -88,17 +90,17 @@ public class RoundTest implements FabricClientGameTest {
 	private static void buttons(ClientGameTestContext context, TestServerContext server) {
 		context.setScreen(() -> new MatchpointScreen(null));
 		context.waitTicks(3);
-		context.clickScreenButton("Go!");
+		click(context, "Go!");
 		waitFor(server, Phase.GATHER, 40);
 		// Starting closes any open menu. Creative mode is sent after that, so once it arrives the panel stays open.
 		context.waitFor(c -> c.gameMode.getPlayerMode() == GameType.CREATIVE);
 		context.setScreen(() -> new MatchpointScreen(null));
 		context.waitTicks(25);
 		context.takeScreenshot("panel-during-round");
-		context.clickScreenButton("Reset");
+		click(context, "Reset world");
 		context.waitTicks(3);
 		context.takeScreenshot("reset-question");
-		context.clickScreenButton("Reset world");
+		click(context, "Reset world");
 		waitFor(server, Phase.IDLE, 100);
 	}
 
@@ -119,6 +121,14 @@ public class RoundTest implements FabricClientGameTest {
 			host.experienceLevel = 7;
 			s.getGameRules().set(GameRules.KEEP_INVENTORY, true, s);
 			join(s, "Friend1").getInventory().setItem(2, new ItemStack(Items.APPLE, 3));
+			// Also what they wear, hold in their other hand, have on the crafting squares, and hold with the mouse.
+			ServerPlayer dressed = friend(s, "Friend1");
+			dressed.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			dressed.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+			dressed.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+			dressed.inventoryMenu.getCraftSlots().setItem(1, new ItemStack(Items.STICK, 2));
+			dressed.inventoryMenu.setCarried(new ItemStack(Items.COAL, 4));
+			dressed.getInventory().setSelectedSlot(5);
 			friend(s, "Friend1").setGameMode(GameType.SURVIVAL);
 			join(s, "Friend2");
 		});
@@ -216,6 +226,8 @@ public class RoundTest implements FabricClientGameTest {
 			if (friend != null) {
 				for (ServerPlayer p : s.getPlayerList().getPlayers()) check(p.isAlive() && p.connection.player == p, p.getPlainTextName() + " is alive and in control");
 				check(friend.getInventory().getItem(2).is(Items.APPLE) && friend.gameMode() == GameType.SURVIVAL && friend.getMaxHealth() == 20, "Friends get their things back too");
+				check(friend.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.IRON_HELMET) && friend.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(Items.GOLDEN_BOOTS) && friend.getOffhandItem().is(Items.SHIELD), "Also what they wore and held");
+				check(friend.getInventory().countItem(Items.STICK) == 2 && friend.getInventory().countItem(Items.COAL) == 4 && friend.getInventory().getSelectedSlot() == 5, "And what was on the crafting squares or in the mouse's hand");
 			}
 		});
 	}
@@ -262,9 +274,9 @@ public class RoundTest implements FabricClientGameTest {
 			inventory.setItem(1, new ItemStack(Items.DIAMOND_SWORD));
 			inventory.setItem(2, new ItemStack(Items.ARROW, 64));
 		});
-		server.waitFor(s -> friend(s, "Friend1").getInventory().getItem(1).isEmpty(), 10);
+		until(server, s -> friend(s, "Friend1").getInventory().getItem(1).isEmpty(), 10);
 		server.runOnServer(s -> friend(s, "Friend1").getInventory().setItem(5, new ItemStack(Items.BREAD)));
-		server.waitFor(s -> friend(s, "Friend1").getInventory().getItem(5).isEmpty(), 10);
+		until(server, s -> friend(s, "Friend1").getInventory().getItem(5).isEmpty(), 10);
 		server.runOnServer(s -> {
 			check(friend(s, "Friend1").getInventory().getItem(2).is(Items.ARROW), "Only-allow list and item limit work");
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) s.getCommands().performPrefixedCommand(p.createCommandSourceStack(), "ready");
@@ -298,6 +310,6 @@ public class RoundTest implements FabricClientGameTest {
 		action(server, "start", settings);
 		waitFor(server, Phase.GATHER, 20);
 		wreck(server);
-		server.waitFor(s -> s.getTickCount() % 40 == 0, 60);
+		until(server, s -> s.getTickCount() % 40 == 0, 60);
 	}
 }

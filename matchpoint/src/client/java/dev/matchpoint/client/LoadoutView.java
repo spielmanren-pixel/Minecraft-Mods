@@ -5,11 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -19,18 +17,35 @@ import net.minecraft.world.item.equipment.Equippable;
 
 /** An inventory to fill in: armor on the left, backpack, hotbar, and the off hand on the right. */
 class LoadoutView extends AbstractWidget {
-	private static final int CELL = 18;
-	static final int WIDTH = CELL * 11 + 8;
-	static final int HEIGHT = CELL * 4 + 4;
+	/** How big a place is. A little smaller on a small window. */
+	static int cell() {
+		return Minecraft.getInstance().getWindow().getGuiScaledHeight() < 270 ? 18 : 20;
+	}
+
+	static int wide() {
+		return cell() * 11 + 8;
+	}
+
+	static int high() {
+		return cell() * 4 + 4;
+	}
+
+	private final int CELL = cell();
 
 	private final Loadouts from;
 	private final Loadout loadout;
 	private final List<ItemStack> items;
 	/** Where the next item goes, or -1 to pick a fitting slot. */
 	private int selected = -1;
+	/** What the mouse was on when it was last drawn. */
+	private int hovered = -1;
+	private double since;
+	/** A double click on something that can be enchanted. */
+	java.util.function.IntConsumer onEnchant = slot -> {
+	};
 
 	LoadoutView(Loadouts from, Loadout loadout) {
-		super(0, 0, WIDTH, HEIGHT, Component.literal("Loadout"));
+		super(0, 0, wide(), high(), Component.literal("Loadout"));
 		this.from = from;
 		this.loadout = loadout;
 		this.items = loadout == null ? List.of() : new ArrayList<>(loadout.read(Minecraft.getInstance().level.registryAccess()));
@@ -41,14 +56,40 @@ class LoadoutView extends AbstractWidget {
 		from.save();
 	}
 
-	void copy(List<ItemStack> from) {
-		for (int i = 0; i < Loadout.SLOTS; i++) items.set(i, i < from.size() ? from.get(i).copy() : ItemStack.EMPTY);
+	List<ItemStack> items() {
+		return items;
+	}
+
+	boolean isEmpty() {
+		return items.stream().allMatch(ItemStack::isEmpty);
+	}
+
+	int selected() {
+		return selected;
+	}
+
+	ItemStack get(int slot) {
+		return items.get(slot);
+	}
+
+	void set(int slot, ItemStack stack) {
+		items.set(slot, stack.copy());
+		save();
+	}
+
+	private void swap(int a, int b) {
+		ItemStack was = items.get(a);
+		items.set(a, items.get(b));
+		items.set(b, was);
 		selected = -1;
 		save();
 	}
 
-	List<ItemStack> items() {
-		return items;
+	/** Puts what's under the mouse on the hotbar, and what was there where it came from. */
+	boolean toHotbar(int place) {
+		if (hovered < 0 || hovered == place || items.get(hovered).isEmpty() && items.get(place).isEmpty()) return false;
+		swap(hovered, place);
+		return true;
 	}
 
 	void add(ItemStack stack) {
@@ -99,30 +140,32 @@ class LoadoutView extends AbstractWidget {
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-		Font font = Minecraft.getInstance().font;
 		if (loadout == null) {
-			graphics.fill(getX(), getY(), getRight(), getBottom(), 0x60000000);
-			graphics.centeredText(font, "Click New to start", getX() + width / 2, getY() + height / 2 - 4, 0xFFAAAAAA);
+			Draw.round(graphics, getX(), getY(), width, height, Look.ROUND, Look.DEEP);
+			Type.BODY.mid(graphics, "Click the plus, or an item", getX() + width / 2f, getY() + height / 2f, width, Look.QUIET);
 			return;
 		}
-		int hovered = slotAt(graphics.mouseX(), graphics.mouseY());
+		int now = isHovered() ? slotAt(graphics.mouseX(), graphics.mouseY()) : -1;
+		if (now != hovered) since = Motion.now();
+		hovered = now;
 		for (int i = 0; i < items.size(); i++) {
 			int x = slotX(i), y = slotY(i);
-			graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, i == hovered ? 0x90909090 : 0x90404040);
-			graphics.fakeItem(items.get(i), x + 1, y + 1);
-			graphics.itemDecorations(font, items.get(i), x + 1, y + 1);
-			if (i == selected) graphics.outline(x, y, CELL, CELL, 0xFFFFFF55);
+			ItemStack stack = items.get(i);
+			Draw.round(graphics, x + 0.5f, y + 0.5f, CELL - 1, CELL - 1, Look.ROUND, Look.CARD);
+			if (stack.isEmpty() && i >= Loadout.FIRST_ARMOR) Look.empty(graphics, i == Loadout.OFF_HAND ? "shield" : List.of("boots", "leggings", "chestplate", "helmet").get(i - 36), x + CELL / 2 - 8, y + CELL / 2 - 8);
+			Look.slot(graphics, stack, x, y, CELL, i == hovered ? Motion.out(Motion.since(since, 0.12)) : 0, i == selected ? Look.accent() : 0);
+			if (!stack.isEmpty()) graphics.itemDecorations(Type.font(), stack, x + CELL / 2 - 8, y + CELL / 2 - 8);
 		}
 		if (hovered < 0) return;
 		List<Component> help = new ArrayList<>();
 		if (items.get(hovered).isEmpty()) {
 			help.add(Component.literal(hovered == Loadout.OFF_HAND ? "Off hand" : hovered >= Loadout.FIRST_ARMOR ? List.of("Boots", "Leggings", "Chestplate", "Helmet").get(hovered - 36) : hovered < 9 ? "Hotbar" : "Backpack"));
-			help.add(gray("Click, then pick an item for this slot"));
 		} else {
-			help.addAll(Screen.getTooltipFromItem(Minecraft.getInstance(), items.get(hovered)));
-			help.add(gray("Right-click to remove, scroll to change the amount"));
+			help.addAll(Look.about(items.get(hovered)));
+			help.add(gray("Right-click to remove, scroll for the amount"));
+			if (EnchantScreen.fits(items.get(hovered))) help.add(gray("Double-click to enchant it"));
 		}
-		graphics.setComponentTooltipForNextFrame(font, help, graphics.mouseX(), graphics.mouseY());
+		Stage.tipNow(items.get(hovered).isEmpty() ? hovered + "" : items.get(hovered), Look.words(help));
 	}
 
 	private static Component gray(String text) {
@@ -134,12 +177,16 @@ class LoadoutView extends AbstractWidget {
 		int slot = visible ? slotAt(event.x(), event.y()) : -1;
 		if (slot < 0) return false;
 		if (event.buttonInfo().isLeftMouse()) {
-			selected = selected == slot ? -1 : slot;
+			if (doubleClick && EnchantScreen.fits(items.get(slot))) {
+				selected = slot;
+				onEnchant.accept(slot);
+			} else if (selected >= 0 && selected != slot && !items.get(selected).isEmpty()) swap(selected, slot);
+			else selected = selected == slot ? -1 : slot;
 		} else {
 			items.set(slot, ItemStack.EMPTY);
 			save();
 		}
-		playDownSound(Minecraft.getInstance().getSoundManager());
+		Sounds.click();
 		return true;
 	}
 
@@ -148,7 +195,8 @@ class LoadoutView extends AbstractWidget {
 		int slot = visible ? slotAt(x, y) : -1;
 		if (slot < 0 || items.get(slot).isEmpty() || scrollY == 0) return false;
 		ItemStack stack = items.get(slot);
-		stack.setCount(Math.clamp(stack.getCount() + (scrollY > 0 ? 1 : -1), 1, stack.getMaxStackSize()));
+		int by = Minecraft.getInstance().hasShiftDown() ? 8 : 1;
+		stack.setCount(Math.clamp(stack.getCount() + (scrollY > 0 ? by : -by), 1, stack.getMaxStackSize()));
 		save();
 		return true;
 	}

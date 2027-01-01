@@ -1,0 +1,86 @@
+package dev.matchpoint;
+
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** The pictures of the maps that come with the mod. It paints them itself, so none of them have to be in its file. */
+public final class Pictures {
+	public static final int WIDE = 512, HIGH = 320;
+	/**
+	 * What's on them: the name, how big the map is, for how many players, how far out they start, the time of day, where
+	 * the eye is and what it looks at, how wide it sees, and the colors of grass, leaves, water and the sky.
+	 */
+	private static final Map<String, String[]> SCENES = new LinkedHashMap<>();
+
+	static {
+		"""
+		colosseum 40 6 0.65 6000 0,21,38,0,7,-4 58 79C05A,59AE30,3F76E4
+		sky_islands 40 6 0.8 1500 34,20,-30,0,4,0 54 B6DB61,B6DB61,5DB7EF
+		jungle 40 6 0.7 6000 20,28,35,0,8,0 58 507A32,59AE30,3F76E4
+		canyon 40 6 0.75 6000 28,22,32,-3,2,-4 55 91BD59,77AB2F,3F76E4
+		town 40 6 0.75 6000 20,18,26,-1,7,-3 62 79C05A,59AE30,3F76E4
+		volcano 40 6 0.8 11000 10,16,36,0,6,-1 60 8EB971,71A74D,43D5EE
+		castle 40 6 0.82 11000 7,20,44,0,6,0 56 79C05A,59AE30,3F76E4
+		rooftops 40 6 0.75 13000 -28,22,32,0,5,0 58 91BD59,77AB2F,3F76E4
+		giants_room 40 6 0.75 6000 29,24,34,0,3,0 55 91BD59,77AB2F,3F76E4
+		haunted_manor 40 6 0.8 12300 24,20,38,-2,7,0 50 778272,878D76,76889D
+		stage 14 2 .7 1500 24,13,30,0,2,-2 50 B6DB61,B6DB61,5DB7EF
+		ring 9 2 .7 1500 9,8,12,-2,2,-5 66 B6DB61,B6DB61,5DB7EF
+		snow_tower 12 2 .7 12900 26,18,32,0,5,0 52 80B497,60A17B,3D57D6
+		plots 24 4 .7 6000 -34,20,40,2,6,-12 60 79C05A,59AE30,3F76E4
+		stadium 24 2 .7 6000 28,13,1,-6,0,0 64 79C05A,59AE30,3F76E4
+		anvil_yard 9 2 .7 6000 26,30,26,0,3,0 56 79C05A,59AE30,3F76E4
+		glass_bridge 30 6 .7 13200 -31,5,0,0,1,0 66 79C05A,59AE30,3F76E4
+		bridge_isles 38 2 .7 1500 -34,20,36,2,2,-4 64 B6DB61,B6DB61,5DB7EF
+		sky_ring 38 8 .7 1500 34,22,36,0,2,0 58 B6DB61,B6DB61,5DB7EF
+		bed_blossom 14 4 0 1500 58,30,22,0,1,0 48 B6DB61,B6DB61,5DB7EF
+		bed_candy 14 4 0 1500 58,30,22,0,1,0 48 B6DB61,B6DB61,5DB7EF
+		bed_ember 14 4 0 13000 58,30,22,0,1,0 48 BFB755,AEA42A,905957,200808,330303
+		bed_endless 14 4 0 18000 58,30,22,0,1,0 48 8EB971,71A74D,3F76E4,000000,000000
+		bed_frost 14 4 0 6000 50,24,28,0,6,0 53 80B497,60A17B,3D57D6
+		bed_oasis 14 4 0 11000 58,30,22,0,1,0 48 8EB971,71A74D,45ADF2
+		bed_ruins 14 4 0 6000 58,22,8,0,4,0 50 507A32,59AE30,3F76E4
+		bed_pumpkin 14 4 0 12600 44,20,-18,0,3,0 52 778272,878D76,76889D
+		bed_neon 14 4 0 13000 48,24,30,0,8,0 62 79C05A,59AE30,3F76E4
+		bed_cove 14 4 0 6000 58,30,22,0,1,0 48 8EB971,71A74D,3F76E4
+		bed_copper 14 4 0 6000 48,24,30,0,6,0 57 79C05A,59AE30,3F76E4
+		""".lines().map(line -> line.split(" ")).forEach(scene -> SCENES.put(scene[0], scene));
+	}
+
+	private Pictures() {
+	}
+
+	public static Collection<String> names() {
+		return SCENES.keySet();
+	}
+
+	/** One of them, as a file. That takes about half a second. */
+	public static byte[] paint(String name) {
+		String[] scene = SCENES.get(name);
+		double[] eye = Arrays.stream(scene[5].split(",")).mapToDouble(Double::parseDouble).toArray();
+		int[] tint = Arrays.stream(scene[7].split(",")).mapToInt(c -> Integer.parseInt(c, 16)).toArray();
+		int[] seen = new Painter(blocks(scene), Double.parseDouble(scene[4]), tint).paint(WIDE, HIGH, eye, Double.parseDouble(scene[6]), 2);
+		for (int i = 0; i < seen.length; i++) seen[i] |= 0xFF000000;
+		return Png.of(seen, WIDE, HIGH);
+	}
+
+	private static Map<Long, String> blocks(String[] scene) {
+		int size = Integer.parseInt(scene[1]), players = Integer.parseInt(scene[2]);
+		String name = scene[0].toUpperCase(Locale.ROOT);
+		if (name.startsWith("BED_")) {
+			BedPlan plan = new BedPlan(players, BedPlan.Theme.valueOf(name.substring(4)), false);
+			Sketch sketch = new Sketch((int) plan.ring + size, players, plan.ring, 7);
+			BedMaps.draw(sketch, plan);
+			return sketch.finish();
+		}
+		Sketch sketch = new Sketch(size, players, size * Double.parseDouble(scene[3]), 7);
+		if (ArenaMap.valueOf(name).special()) {
+			sketch.ownStarts = PartyMaps.starts(name, players);
+			PartyMaps.draw(name, sketch, name.endsWith("TOWER") ? 3 : 1);
+		} else Maps.draw(name, sketch);
+		return sketch.finish();
+	}
+}

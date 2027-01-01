@@ -71,6 +71,11 @@ public class WorldJournal {
 	private final Set<UUID> away = new HashSet<>();
 	/** Leftovers in unloaded chunks, removed whenever they load. Outlives the round. */
 	private final Set<UUID> purge = new HashSet<>();
+	/** What was there when a map was finished, for every block that changed since, and what else belongs to that moment. */
+	private record Marked(ServerLevel level, Long2ObjectOpenHashMap<BlockState> blocks, long[] contents, Set<UUID> there, java.util.function.Predicate<BlockPos> within) {
+	}
+
+	private Marked marked;
 	private boolean active;
 	private boolean applying;
 	private Restore restore;
@@ -97,6 +102,7 @@ public class WorldJournal {
 
 	public void begin(MinecraftServer server) {
 		if (active) return;
+		marked = null;
 		dims.clear();
 		originals.clear();
 		originalIds.clear();
@@ -114,6 +120,7 @@ public class WorldJournal {
 	/** Stops recording and forgets everything, keeping the world as it is now. */
 	public void forget() {
 		active = false;
+		marked = null;
 		restore = null;
 		dims.clear();
 		originals.clear();
@@ -124,6 +131,7 @@ public class WorldJournal {
 
 	public void recordBlock(ServerLevel level, BlockPos pos, BlockState old) {
 		dim(level.dimension()).blocks.putIfAbsent(pos.asLong(), old);
+		if (marked != null && marked.level == level && marked.within.test(pos)) marked.blocks.putIfAbsent(pos.asLong(), old);
 	}
 
 	public void onChunkLoad(ServerLevel level, LevelChunk chunk) {
@@ -231,11 +239,135 @@ public class WorldJournal {
 
 	// Restoring
 
+	/** From here on it also knows how to get back to how a map is right now. @param map everything that's part of it, @param within where that map is */
+	void mark(ServerLevel level, long[] map, java.util.function.Predicate<BlockPos> within) {
+		if (!active) return;
+		long[] contents = java.util.Arrays.stream(map).filter(pos -> level.getBlockState(BlockPos.of(pos)).hasBlockEntity()).toArray();
+		marked = new Marked(level, new Long2ObjectOpenHashMap<>(), contents, new HashSet<>(spawned), within);
+	}
+
+	/** That map isn't needed any more. */
+	void unmark() {
+		marked = null;
+	}
+
+	/** Takes away what came since then, or everything that's new, where this says so. */
+	void sweep(ServerLevel level, java.util.function.Predicate<BlockPos> where) {
+		for (Entity entity : com.google.common.collect.Lists.newArrayList(level.getAllEntities())) {
+			if (entity instanceof ServerPlayer || !spawned.contains(entity.getUUID()) || marked != null && marked.there.contains(entity.getUUID()) || !where.test(entity.blockPosition())) continue;
+			entity.discard();
+		}
+	}
+
+	/** Whether there's such a moment to go back to. */
+	boolean marked() {
+		return active && marked != null && restore == null;
+	}
+
+	/** How many blocks that would be. */
+	int since() {
+		return marked == null ? 0 : marked.blocks.size();
+	}
+
+	/**
+	 * Back to the moment a map was finished. That's only what people did to it, so it takes a blink where putting all
+	 * of the world back and building the same map again takes seconds. The start of it all can still be put back later.
+	 */
+	void rewind(MinecraftServer server) {
+		if (!marked()) return;
+		boolean frozen = server.tickRateManager().isFrozen();
+		server.tickRateManager().setFrozen(true);
+		applying = true;
+		try {
+			for (Entity entity : com.google.common.collect.Lists.newArrayList(marked.level.getAllEntities())) {
+				if (!(entity instanceof ServerPlayer) && spawned.contains(entity.getUUID()) && !marked.there.contains(entity.getUUID())) {
+					entity.discard();
+					spawned.remove(entity.getUUID());
+				}
+			}
+			long[] positions = marked.blocks.keySet().toLongArray();
+			LongArrays.quickSort(positions, (a, b) -> Integer.compare(BlockPos.getY(b), BlockPos.getY(a)));
+			for (long pos : positions) marked.level.setBlock(BlockPos.of(pos), marked.blocks.get(pos), RESTORE_FLAGS);
+			// Nothing anyone put into a chest or a barrel of the map stays in there.
+			for (long at : marked.contents) {
+				BlockPos pos = BlockPos.of(at);
+				BlockState state = marked.level.getBlockState(pos);
+				if (!(state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock block)) continue;
+				marked.level.removeBlockEntity(pos);
+				BlockEntity fresh = block.newBlockEntity(pos, state);
+				if (fresh != null) marked.level.setBlockEntity(fresh);
+				marked.level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+			}
+			marked.blocks.clear();
+		} finally {
+			applying = false;
+			server.tickRateManager().setFrozen(frozen);
+		}
+	}
+
 	private static final class Restore {
 		final Deque<Work> work = new ArrayDeque<>();
 		boolean keepRecording;
 		boolean wasFrozen;
 		Runnable whenDone;
+		/** How many blocks there were to put back when it began. */
+		int total;
+	}
+
+	// Clearing part of it while people keep playing somewhere else
+
+	private Work tidying;
+	private java.util.function.Predicate<BlockPos> keeping;
+	/** How often it looks again for what flowed or fell meanwhile. The world never stands still, so there has to be an end to it. */
+	private static final int LOOKS = 5;
+	private int looks;
+
+	/** Puts back every changed block, except where this says to keep them. A little each tick, and nothing else stops for it. */
+	public void startTidying(ServerLevel level, java.util.function.Predicate<BlockPos> keep) {
+		keeping = keep;
+		looks = 0;
+		tidying = changed(level);
+	}
+
+	private Work changed(ServerLevel level) {
+		Dim dim = dims.get(level.dimension());
+		if (dim == null) return null;
+		long[] positions = dim.blocks.keySet().longStream().filter(pos -> !keeping.test(BlockPos.of(pos))).toArray();
+		if (positions.length == 0) return null;
+		// Piece by piece, because they may have to come from the disk, and each from the top down so nothing is left hanging.
+		LongArrays.quickSort(positions, (a, b) -> {
+			int byChunk = Long.compare(chunkOf(a), chunkOf(b));
+			return byChunk != 0 ? byChunk : Integer.compare(BlockPos.getY(b), BlockPos.getY(a));
+		});
+		return new Work(level, positions, new int[1]);
+	}
+
+	public boolean tidying() {
+		return tidying != null;
+	}
+
+	public void tickTidying() {
+		if (tidying == null) return;
+		if (restore != null || !active) {
+			tidying = null;
+			return;
+		}
+		Dim dim = dims.get(tidying.level.dimension());
+		long deadline = System.nanoTime() + RESTORE_BUDGET_NANOS / 2;
+		while (dim != null && tidying.next[0] < tidying.positions.length) {
+			if (System.nanoTime() > deadline) return;
+			long key = tidying.positions[tidying.next[0]++];
+			BlockState old = dim.blocks.remove(key);
+			if (old != null) restoreBlock(tidying.level, dim, BlockPos.of(key), old);
+		}
+		// Something may have flowed or fallen meanwhile.
+		tidying = ++looks < LOOKS ? changed(tidying.level) : null;
+	}
+
+	/** How far putting things back has come, from 0 to 1. */
+	public float restoreProgress() {
+		if (restore == null || restore.total <= 0) return 1;
+		return Math.clamp(1 - (float) changedBlocks() / restore.total, 0f, 1f);
 	}
 
 	private record Work(ServerLevel level, long[] positions, int[] next) {
@@ -247,6 +379,7 @@ public class WorldJournal {
 	 * @param keepRecording carry on recording against the same starting point afterwards
 	 */
 	public void startRestore(MinecraftServer server, boolean keepRecording, Runnable whenDone) {
+		marked = null;
 		restore = new Restore();
 		restore.keepRecording = keepRecording;
 		restore.whenDone = whenDone;
@@ -255,9 +388,10 @@ public class WorldJournal {
 		server.tickRateManager().setFrozen(true);
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			player.stopRiding();
-			player.closeContainer();
+			PlayerBackup.shut(player);
 		}
 		removeEntities(server);
+		restore.total = changedBlocks();
 		queueBlocks(server);
 	}
 
@@ -323,7 +457,7 @@ public class WorldJournal {
 		}
 	}
 
-	private static void restoreContainer(ServerLevel level, BlockPos pos, CompoundTag tag) {
+	static void restoreContainer(ServerLevel level, BlockPos pos, CompoundTag tag) {
 		BlockState state = level.getBlockState(pos);
 		BlockEntity container = BlockEntity.loadStatic(pos, state, tag.copy(), level.registryAccess());
 		if (container == null) return;

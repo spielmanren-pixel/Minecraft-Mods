@@ -2,6 +2,28 @@
 	"required": true,
 	"package": "dev.matchpoint.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": ["CustomClickMixin", "LevelChunkMixin"],
-	"injectors": { "defaultRequire": 1 }
+	"mixins": [
+		"BoomMixin",
+		"BotAwardMixin",
+		"BotMixin",
+		"BotPushMixin",
+		"ChunkSendMixin",
+		"CustomClickMixin",
+		"HandsMixin",
+		"HearMixin",
+		"HiddenMixin",
+		"LevelChunkMixin",
+		"LightLineMixin",
+		"OldCombatMixin",
+		"PageMixin",
+		"ProjectileMixin",
+		"ShoulderAccess",
+		"StatusMixin",
+		"SwingMixin",
+		"TabNameMixin",
+		"WatcherMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
 }
