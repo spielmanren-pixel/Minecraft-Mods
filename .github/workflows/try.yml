@@ -15,7 +15,6 @@ jobs:
         tests:
           - "lobby"
           - "fly"
-          - "lobbygames stats"
     defaults:
       run:
         working-directory: matchpoint

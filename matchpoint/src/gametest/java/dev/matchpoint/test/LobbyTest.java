@@ -166,16 +166,23 @@ public class LobbyTest implements FabricClientGameTest {
 			c.player.setXRot(-8);
 		});
 		context.waitTicks(4);
-		java.awt.image.BufferedImage one = Shots.bare(context, "lobby-fountain-1");
+		double moves = 0;
+		for (int way : new int[] {0, 1, 2, 3, 4, 5}) {
+			context.runOnClient(c -> dev.matchpoint.client.Fountain.way = way);
+			context.waitTicks(2);
+		java.awt.image.BufferedImage one = Shots.bare(context, "lobby-fountain-1-" + way);
 		context.waitTicks(4);
-		java.awt.image.BufferedImage two = Shots.bare(context, "lobby-fountain-2");
+		java.awt.image.BufferedImage two = Shots.bare(context, "lobby-fountain-2-" + way);
 		int w = one.getWidth(), h = one.getHeight(), pale = 0;
 		for (int x = w / 4; x < w * 3 / 4; x++) for (int y = h / 4; y < h * 3 / 4; y++) {
 			int c = one.getRGB(x, y);
 			if ((c & 255) > 225 && (c >> 8 & 255) > 205 && (c >> 16 & 255) > 165 && (c & 255) > (c >> 16 & 255) + 8) pale++;
 		}
-		double moves = Shots.changed(one.getSubimage(w / 4, h / 4, w / 2, h / 2), two.getSubimage(w / 4, h / 4, w / 2, h / 2), 30);
-		Matchpoint.LOGGER.info("LOBBY the fountain: {} of the picture moves, {} dots of pale water", String.format(java.util.Locale.ROOT, "%.3f", moves), pale);
+		moves = Shots.changed(one.getSubimage(w / 4, h / 4, w / 2, h / 2), two.getSubimage(w / 4, h / 4, w / 2, h / 2), 30);
+		Matchpoint.LOGGER.info("LOBBY the fountain " + way + ": {} of the picture moves, {} dots of pale water", String.format(java.util.Locale.ROOT, "%.3f", moves), pale);
+			Matchpoint.LOGGER.info("LOBBY the fountain: {}", dev.matchpoint.client.Fountain.why);
+			
+		}
 		check(moves > 0.04, "The water of the fountain moves: " + moves);
 	}
 

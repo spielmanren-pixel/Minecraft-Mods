@@ -5996,6 +5996,8 @@ public class Game {
 	static void freeze(ServerPlayer player, boolean on) {
 		setModifier(player, Attributes.MOVEMENT_SPEED, FREEZE, on ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		setModifier(player, Attributes.JUMP_STRENGTH, FREEZE, on ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		// The game would say that they can walk again a moment after it says how wide their view is, and it would jump in between.
+		if (!on && player.connection != null) player.connection.send(new net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket(player.getId(), player.getAttributes().getSyncableAttributes()));
 		wideView(player, on);
 	}
 
