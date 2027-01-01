@@ -301,7 +301,7 @@ final class Ring extends Lobby.Fun {
 		game.flash(by, Component.literal("You killed " + p.getPlainTextName() + (counts && b.streak >= 2 ? ", " + b.streak + " in a row" : "")).withStyle(ChatFormatting.GREEN));
 		game.flash(p, Component.literal(by.getPlainTextName() + " killed you").withStyle(ChatFormatting.RED));
 		Game.soundFor(by, SoundEvents.EXPERIENCE_ORB_PICKUP, 1);
-		if (counts && b.streak >= 2 && game.records.best(BEST, by.getStringUUID(), by.getPlainTextName(), b.streak)) show();
+		if (counts && b.streak >= 2 && lobby.keeps(by, BEST, b.streak)) show();
 	}
 
 	@Override

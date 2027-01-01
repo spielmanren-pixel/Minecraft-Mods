@@ -1394,7 +1394,7 @@ final class Brain {
 
 	Walk walk() {
 		boolean builds = builds();
-		return new Walk(me.level()).lays(builds ? Math.min(blocks(), 64) : 0).digs(builds && !strolls && (stuck > 1 || eager && stuck > 0) ? this::work : null).tall(me.getBbHeight()).eager(eager && builds && blocks() > 0).keeps(at -> game.play != null && game.play.firm(at))
+		return new Walk(me.level()).lays(builds ? Math.min(blocks(), 100) : 0).digs(builds && !strolls && (stuck > 1 || eager && stuck > 0) ? this::work : null).tall(me.getBbHeight()).eager(eager && builds && blocks() > 0).keeps(at -> game.play != null && game.play.firm(at))
 			.drops((int) me.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) + (health() > 0.7f && stuck > 0 ? 3 : 0)).avoids(this::shuns);
 	}
 

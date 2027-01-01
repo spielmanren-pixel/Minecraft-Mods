@@ -292,6 +292,7 @@ class OwnerMenus {
 		walk.add(new Power("From the start", "", "walk", "ALL", false));
 		for (Walkthrough.Part part : Walkthrough.Part.values()) walk.add(new Power(part.label, "", "walk", part.name(), false));
 		List<Group> groups = new ArrayList<>(List.of(new Group("Test everything", "", walk), new Group("Right now", "", List.of(
+			Power.of("Test mode: " + (game.testing.on() ? "On" : "Off"), "Nothing counts for the leaderboards.", "testing"),
 			Power.of("Bots stand still: " + (game.bots.still ? "On" : "Off"), "", "still"),
 			new Power("All bots: " + (all == null ? "As set" : all.label), "", "skill", next < skills.size() ? skills.get(next).name() : "set", false),
 			Power.of("Bot paths: " + (game.testing.ways() ? "On" : "Off"), "", "ways"),

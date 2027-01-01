@@ -166,23 +166,16 @@ public class LobbyTest implements FabricClientGameTest {
 			c.player.setXRot(-8);
 		});
 		context.waitTicks(4);
-		double moves = 0;
-		for (int way : new int[] {0, 1, 2, 3, 4, 5}) {
-			context.runOnClient(c -> dev.matchpoint.client.Fountain.way = way);
-			context.waitTicks(2);
-		java.awt.image.BufferedImage one = Shots.bare(context, "lobby-fountain-1-" + way);
+		java.awt.image.BufferedImage one = Shots.bare(context, "lobby-fountain-1");
 		context.waitTicks(4);
-		java.awt.image.BufferedImage two = Shots.bare(context, "lobby-fountain-2-" + way);
+		java.awt.image.BufferedImage two = Shots.bare(context, "lobby-fountain-2");
 		int w = one.getWidth(), h = one.getHeight(), pale = 0;
 		for (int x = w / 4; x < w * 3 / 4; x++) for (int y = h / 4; y < h * 3 / 4; y++) {
 			int c = one.getRGB(x, y);
 			if ((c & 255) > 225 && (c >> 8 & 255) > 205 && (c >> 16 & 255) > 165 && (c & 255) > (c >> 16 & 255) + 8) pale++;
 		}
-		moves = Shots.changed(one.getSubimage(w / 4, h / 4, w / 2, h / 2), two.getSubimage(w / 4, h / 4, w / 2, h / 2), 30);
-		Matchpoint.LOGGER.info("LOBBY the fountain " + way + ": {} of the picture moves, {} dots of pale water", String.format(java.util.Locale.ROOT, "%.3f", moves), pale);
-			Matchpoint.LOGGER.info("LOBBY the fountain: {}", dev.matchpoint.client.Fountain.why);
-			
-		}
+		double moves = Shots.changed(one.getSubimage(w / 4, h / 4, w / 2, h / 2), two.getSubimage(w / 4, h / 4, w / 2, h / 2), 30);
+		Matchpoint.LOGGER.info("LOBBY the fountain: {} of the picture moves, {} dots of pale water", String.format(java.util.Locale.ROOT, "%.3f", moves), pale);
 		check(moves > 0.04, "The water of the fountain moves: " + moves);
 	}
 
@@ -360,7 +353,7 @@ public class LobbyTest implements FabricClientGameTest {
 		host(s).gameMode.useItemOn(host(s), s.overworld(), host(s).getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), net.minecraft.core.Direction.NORTH, at, false));
 	}
 
-	private static void power(TestServerContext server, String what, String text) {
+	static void power(TestServerContext server, String what, String text) {
 		server.runOnServer(s -> Matchpoint.game().onAction(host(s), "owner", "{\"do\":\"" + what + "\",\"text\":\"" + text + "\"}"));
 	}
 
@@ -411,8 +404,20 @@ public class LobbyTest implements FabricClientGameTest {
 		power(server, "ways", "");
 		context.waitTicks(30);
 		context.takeScreenshot("lobby-numbers");
+		// Nothing of this counts, and everything does again after it.
+		int goals = server.computeOnServer(s -> Peek.best("goals", host(s)));
+		server.runOnServer(s -> {
+			check(Peek.testing(), "Trying things out is test mode");
+			check(!Peek.keeps(host(s), "goals", goals + 5) && Peek.best("goals", host(s)) == goals, "Nothing the owner does in it counts");
+			check(Peek.keeps(friend(s, "Friend1"), "goals", 3) && Peek.best("goals", friend(s, "Friend1")) == 3, "But what a friend does still does");
+		});
+		power(server, "testing", "");
+		server.runOnServer(s -> check(!Peek.testing(), "A click ends it"));
+		power(server, "testing", "");
+		server.runOnServer(s -> check(Peek.testing(), "And another one begins it"));
 		power(server, "undoall", "");
 		context.waitTicks(3);
+		server.runOnServer(s -> check(!Peek.testing() && Peek.keeps(host(s), "goals", goals + 1), "Then everything counts again"));
 	}
 
 	private static void practices(ClientGameTestContext context, TestServerContext server) {

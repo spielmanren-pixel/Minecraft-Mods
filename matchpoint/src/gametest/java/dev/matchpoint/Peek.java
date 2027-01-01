@@ -38,7 +38,7 @@ public final class Peek {
 	public static java.util.Set<String> bedMapProblems() {
 		java.util.Set<String> wrong = new java.util.TreeSet<>();
 		for (BedPlan.Theme theme : BedPlan.BUILT) for (int teams : new int[] {2, 3, 5, 10}) {
-			BedPlan plan = new BedPlan(teams, theme, 1, teams == 3);
+			BedPlan plan = new BedPlan(teams, theme, teams == 3);
 			Sketch sketch = new Sketch(plan.radius(), teams, plan.ring, 77L * teams + theme.ordinal());
 			BedMaps.draw(sketch, plan);
 			for (String words : new java.util.HashSet<>(sketch.finish().values())) {
@@ -658,6 +658,16 @@ public final class Peek {
 	}
 
 	/** The best at something in the lobby, or -1. */
+	/** Whether the owner is only trying things out. */
+	public static boolean testing() {
+		return Matchpoint.game().testing.on();
+	}
+
+	/** Writes it down like the lobby does. */
+	public static boolean keeps(net.minecraft.server.level.ServerPlayer p, String what, int value) {
+		return Matchpoint.game().lobby.keeps(p, what, value);
+	}
+
 	public static int best(String what, net.minecraft.server.level.ServerPlayer p) {
 		return Matchpoint.game().records.best(what, p.getStringUUID());
 	}

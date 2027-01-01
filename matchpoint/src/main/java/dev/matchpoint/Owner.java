@@ -584,7 +584,7 @@ class Owner {
 				game.broadcast(Component.literal(owner.getPlainTextName() + ": ").withStyle(ChatFormatting.GOLD).append(shown));
 			}
 			case "gear" -> gear(owner, text);
-			case "walk", "walkon", "walkoff", "visit", "spot", "still", "skill", "ways", "numbers", "winnow", "coins", "hurry", "beds" -> {
+			case "testing", "walk", "walkon", "walkoff", "visit", "spot", "still", "skill", "ways", "numbers", "winnow", "coins", "hurry", "beds" -> {
 				result = game.testing.act(owner, what, text);
 				if (result != null) Mark.tell(owner, Component.literal(result).withStyle(ChatFormatting.YELLOW));
 			}

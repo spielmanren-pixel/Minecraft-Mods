@@ -21,7 +21,7 @@ public final class Icons {
 
 	static {
 		options("filled_map", "map", "voteMaps", "bedTheme", "skyTheme");
-		options("spyglass", "mapSize", "mapRadius", "spacing", "bedDistance");
+		options("spyglass", "mapSize", "mapRadius", "spacing");
 		options("clock", "gatherSeconds", "limitSeconds", "fightMinutes", "respawnSeconds", "voteSeconds", "chooseSeconds", "suddenSeconds", "breakSeconds", "fastRounds", "summarySeconds", "chaosSeconds", "twistMinutes", "countdown", "bedPace", "bedRespawn", "hillSeconds", "hillMoveSeconds",
 			"siegeBreak", "hideSeconds", "ideaSeconds", "lavaSeconds", "fuseSeconds", "killEffectSeconds", "supplyMinutes", "borderMinutes", "borderDelay", "tidySeconds", "rejoinSeconds", "time");
 		options("chest", "gatherMode", "itemSlots", "randomItems", "sameLoot", "supplyLoot", "supplyCount", "supplyItems", "supplyAnywhere", "loadout", "lootChests", "lootRefill");
@@ -112,7 +112,7 @@ public final class Icons {
 			"event", "tnt", "event:random", "ghast_tear", "event:meteors", "fire_charge", "event:creepers", "creeper_head", "event:chickens", "egg", "event:swap", "chorus_fruit", "event:apples", "golden_apple", "event:heal", "glistering_melon_slice",
 			"event:half", "paper", "event:wanted", "gold_ingot", "event:stop", "ice", "event:liftoff", "firework_rocket", "event:lights", "glowstone", "event:unseen", "glass", "event:butter", "honey_bottle", "event:gifts", "chest", "event:tornado", "wind_charge", "event:pinata", "pink_wool", "event:bat", "gold_nugget", "event:bees", "honeycomb", "event:lottery", "red_mushroom", "event:next", "diamond_sword", "event:trade", "red_dye", "event:nothing", "gray_dye", "countdown", "repeater", "flip", "gold_nugget", "dice", "quartz_block", "pick", "name_tag", "speed", "minecart", "day", "sunflower", "night", "black_bed", "clear", "feather", "rain", "water_bucket", "storm", "trident",
 			"limit:BUILD", "bricks", "limit:OPEN", "chest", "limit:ITEMS", "bow", "limit:FIGHT", "iron_sword", "limit:CHAT", "writable_book", "machine", "dispenser", "troll:random", "ghast_tear",
-			"still", "armor_stand", "skill", "target", "ways", "lead", "numbers", "clock", "winnow", "golden_helmet", "coins", "emerald", "hurry", "diamond", "beds", "red_bed", "walkon", "lime_dye", "walkoff", "barrier");
+			"testing", "comparator", "still", "armor_stand", "skill", "target", "ways", "lead", "numbers", "clock", "winnow", "golden_helmet", "coins", "emerald", "hurry", "diamond", "beds", "red_bed", "walkon", "lime_dye", "walkoff", "barrier");
 		// Pranks
 		powers("troll:jumpscare", "ghast_spawn_egg", "troll:creeper", "creeper_head", "troll:stare", "ender_eye", "troll:warden", "echo_shard", "troll:spin", "music_disc_cat",
 			"troll:pumpkin", "carved_pumpkin", "troll:butter", "honey_bottle", "troll:yeet", "piston", "troll:cage", "glass", "troll:banana", "yellow_dye", "troll:fish", "cod",

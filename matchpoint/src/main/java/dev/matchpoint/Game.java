@@ -171,6 +171,8 @@ public class Game {
 	/** The same powers in the game's own dialogs, for an owner without the mod. */
 	final OwnerMenus ownerMenus = new OwnerMenus(this, owner);
 	final Testing testing = new Testing(this);
+	/** The owner tried something out in this match, so it doesn't count for anyone. */
+	private boolean tested;
 
 	Owner owner() {
 		return owner;
@@ -658,6 +660,8 @@ public class Game {
 	void start(ServerPlayer host, Settings chosen, ServerPlayer by) {
 		recaps.forget();
 		if (phase == Phase.RESTORING || phase.running()) return;
+		testing.plays();
+		tested = testing.on();
 		// It's on its way already.
 		if (lobby != null && (lobby.middle == null || lobby.starting())) return;
 		opening = null;
@@ -3381,7 +3385,7 @@ public class Game {
 			.append(Component.literal("  " + settings.goal.label + (settings.map == ArenaMap.MY_WORLD ? "" : " on " + settings.mapLabel())).withStyle(st -> st.withColor(ChatFormatting.DARK_GRAY).withBold(false))));
 		if (siege) {
 			sendResults(winner);
-			stats.round(this, contestants.values(), c -> winner.isPresent());
+			if (!tested) stats.round(this, contestants.values(), c -> winner.isPresent());
 			recaps.round(winner, play != null ? play.verdict(winner.isPresent()) : winner.isPresent() ? "You survived!" : "The monsters won!", winner.isPresent() ? 0xFFC94D : 0xFF6B6B, true);
 		}
 		boolean through = false;
@@ -3394,20 +3398,23 @@ public class Game {
 			sendResults(winner);
 			List<String> firsts = new ArrayList<>();
 			contestants.values().forEach(c -> {
-				if (Bots.is(c.id)) return;
+				if (Bots.is(c.id) || tested) return;
 				String best = records.add(c.id.toString(), c.name, won(c, winner), c.kills, c.deaths, c.bestStreak);
 				if (best != null) firsts.add(c.name + ": " + best);
 			});
-			records.save();
-			stats.round(this, contestants.values(), c -> won(c, winner));
+			if (!tested) {
+				records.save();
+				stats.round(this, contestants.values(), c -> won(c, winner));
+			}
 			recaps.round(winner, winner.isPresent() ? sideName(winner.get()) + (through && match.bracket.champion() == null ? many(winner.get()) ? " go on!" : " goes on!" : wins(winner.get())) : "It's a draw!", winner.isPresent() ? colorOf(winner.get()) : 0xFFE66B, false);
 			firsts.forEach(recaps::news);
+			if (tested) recaps.news("Test mode, so this round doesn't count");
 		}
 		String champion = null;
 		List<String> champions = matchRunning && contested ? match.champions() : List.of();
 		if (!champions.isEmpty()) {
 			matchRunning = false;
-			stats.match(this, contestants.values(), champions);
+			if (!tested) stats.match(this, contestants.values(), champions);
 			String names = String.join(" and ", champions);
 			String won = (champions.size() == 1 ? "wins" : "win") + (match.bracket != null ? " the tournament!" : " the match!");
 			champion = names + " " + won;
@@ -3940,8 +3947,8 @@ public class Game {
 		if (c.takenFrom.size() > 1) more.add("Damage you took: " + String.join(", ", c.takenFrom.entrySet().stream().sorted(Map.Entry.<UUID, Float>comparingByValue().reversed()).limit(4)
 			.map(e -> (contestants.containsKey(e.getKey()) ? contestants.get(e.getKey()).name : "?") + " " + hearts(e.getValue())).toList()));
 		// Old rivals: how it stands between these two in this world, counting this one.
-		if (!Bots.is(killer) && !Bots.is(player)) records.addTakedown(killer.getStringUUID(), player.getStringUUID());
-		if (!Bots.is(killer) && !Bots.is(player)) stats.took(killer.getStringUUID(), killer.getPlainTextName(), player.getStringUUID());
+		if (!tested && !Bots.is(killer) && !Bots.is(player)) records.addTakedown(killer.getStringUUID(), player.getStringUUID());
+		if (!tested && !Bots.is(killer) && !Bots.is(player)) stats.took(killer.getStringUUID(), killer.getPlainTextName(), player.getStringUUID());
 		int[] between = records.between(killer.getStringUUID(), player.getStringUUID());
 		if (between[0] + between[1] >= 3) more.add("They've killed you " + between[0] + (between[0] == 1 ? " time" : " times") + ", you've killed them " + between[1]);
 		MutableComponent line = Component.literal(killer.getPlainTextName() + " killed you" + (weapon.isEmpty() ? "" : " with " + weapon.getHoverName().getString()) + ". They had " + hearts(killer.getHealth()) + " left.").withStyle(ChatFormatting.GRAY);
@@ -5517,6 +5524,7 @@ public class Game {
 		}
 		owner.tick();
 		testing.tick();
+		if (testing.on()) tested = true;
 		// While everyone looks at how it was, the lobby and the world wait. The lobby would bring them all back to it.
 		if (replays.playing()) {
 			if (lobby != null) lobby.stay();

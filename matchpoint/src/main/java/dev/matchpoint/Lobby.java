@@ -153,9 +153,9 @@ final class Lobby {
 		return s;
 	}
 
-	/** The place the island and the maps are counted from. */
+	/** The place the island and the maps are counted from, and how high the island is. */
 	int[] corner() {
-		return new int[] {anchor.getX(), anchor.getZ(), anchor.getY()};
+		return new int[] {anchor.getX(), anchor.getZ(), (middle != null ? middle : anchor).getY()};
 	}
 
 	// Where everything is
@@ -423,13 +423,18 @@ final class Lobby {
 		return ticks / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d.%02d", ticks / 20 % 60, ticks % 20 * 5);
 	}
 
+	/** Writes it down when it's the best they ever did. What the owner does to try things out isn't. */
+	boolean keeps(ServerPlayer p, String what, int value) {
+		return !Bots.is(p) && !game.testing.tries(p) && game.records.best(what, p.getStringUUID(), p.getPlainTextName(), value);
+	}
+
 	/** Someone did well. Says so to them, and to everyone when nobody here did better. */
 	void done(ServerPlayer p, String what, String title, int value, boolean time) {
 		String id = p.getStringUUID(), says = time ? time(value) : "" + value;
 		List<Records.Best> before = Bots.is(p) ? List.of() : game.records.top(what, 1);
-		boolean mine = !Bots.is(p) && game.records.best(what, id, p.getPlainTextName(), value);
+		boolean mine = keeps(p, what, value);
 		boolean first = mine && !before.isEmpty() && (time ? value < before.getFirst().value : value > before.getFirst().value);
-		game.flash(p, Component.literal(says).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(mine && time ? "  Your best time" : "").withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(false))));
+		game.flash(p, Component.literal(says).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).append(Component.literal(game.testing.tries(p) ? "  Test mode" : mine && time ? "  Your best time" : "").withStyle(s -> s.withColor(game.testing.tries(p) ? ChatFormatting.GRAY : ChatFormatting.GREEN).withBold(false))));
 		Game.soundFor(p, mine ? SoundEvents.PLAYER_LEVELUP : SoundEvents.EXPERIENCE_ORB_PICKUP, 1);
 		if (first) game.broadcast(Component.literal(p.getPlainTextName() + " has the best " + (time ? "time" : "streak") + " in " + title + ": " + says).withStyle(ChatFormatting.GRAY));
 	}

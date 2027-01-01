@@ -1,5 +1,6 @@
 package dev.matchpoint;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -15,6 +16,8 @@ import net.minecraft.world.phys.Vec3;
 final class Testing {
 	private final Game game;
 	private boolean ways, numbers;
+	/** Whether this is only to try things out, and whether the owner said so. Without that it ends with the next normal game. */
+	private boolean trying, said;
 	private final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.PROGRESS);
 	/** What comes as soon as the lobby is there, and until when anyone still waits for it. */
 	private Runnable then;
@@ -30,6 +33,21 @@ final class Testing {
 
 	boolean ways() {
 		return ways;
+	}
+
+	/** Nothing counts for any stats, records or leaderboards while this is on. */
+	boolean on() {
+		return trying || walk.on() || ways || game.bots.still || game.bots.all != null;
+	}
+
+	/** Friends in the lobby still get what they're due while the owner tries things out. */
+	boolean tries(ServerPlayer p) {
+		return on() && game.mayControl(p);
+	}
+
+	/** They start a game to play it. */
+	void plays() {
+		if (!said && !walk.on()) trying = false;
 	}
 
 	boolean numbers() {
@@ -95,7 +113,15 @@ final class Testing {
 	/** Gives back what happened, or null when there's nothing to say about it. */
 	String act(ServerPlayer owner, String what, String text) {
 		UUID id = owner.getUUID();
+		if (!List.of("testing", "numbers", "walkoff").contains(what)) trying = true;
 		switch (what) {
+			case "testing" -> {
+				boolean off = on();
+				if (off) {
+					off();
+					game.bots.sort(game.phase().running() ? game.settings : game.menus.startSettings());
+				} else trying = said = true;
+			}
 			case "visit" -> {
 				return there(owner, () -> with(id, p -> say(p, game.lobby.visit.go(p, text))));
 			}
@@ -146,7 +172,7 @@ final class Testing {
 
 	/** Everything the way it is without this. */
 	void off() {
-		ways = numbers = game.bots.still = false;
+		ways = numbers = trying = said = game.bots.still = false;
 		game.bots.all = null;
 		then = null;
 		walk.stop();
@@ -160,6 +186,7 @@ final class Testing {
 		if (game.phase() != was && (was = game.phase()) == Phase.IDLE) {
 			game.bots.still = false;
 			game.bots.all = null;
+			if (!said) trying = false;
 		}
 		if (then != null) {
 			if (game.phase() == Phase.LOBBY && game.lobby != null && game.lobby.middle != null) {

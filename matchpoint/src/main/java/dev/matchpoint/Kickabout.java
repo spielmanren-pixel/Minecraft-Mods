@@ -105,10 +105,7 @@ final class Kickabout extends Lobby.Fun {
 		if (in == 0) return;
 		ball.burst();
 		ServerPlayer by = last == null ? null : game.server.getPlayerList().getPlayer(last);
-		if (by != null && !Bots.is(by)) {
-			game.records.best(GOALS, by.getStringUUID(), by.getPlainTextName(), Math.max(0, game.records.best(GOALS, by.getStringUUID())) + 1);
-			show();
-		}
+		if (by != null && lobby.keeps(by, GOALS, Math.max(0, game.records.best(GOALS, by.getStringUUID())) + 1)) show();
 		for (UUID id : on) {
 			ServerPlayer p = game.server.getPlayerList().getPlayer(id);
 			if (p == null) continue;

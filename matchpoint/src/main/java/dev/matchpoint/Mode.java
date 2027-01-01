@@ -37,7 +37,7 @@ public record Mode(Goal goal, String line, String icon, int least, List<String> 
 		of(Goal.ARMS_RACE, "Every kill gives you a worse weapon", "wooden_sword", 2, "weapons", "killsPerWeapon", "armsArmor", "map"),
 		of(Goal.JUGGERNAUT, "One giant against everyone", "netherite_chestplate", 3, "hillSeconds", "juggernautHearts", "juggernautDamage", "juggernautSize", "map", "fightMinutes"),
 
-		small(Goal.BEDWARS, "Guard your bed and break theirs", "red_bed", 2, "bedLineup", "bedTheme", "combat", "bedSpeed", "bedPace", "bedStart", "bedCover", "bedDistance", "bedRespawn", "bedSale", "bedBridges"),
+		small(Goal.BEDWARS, "Guard your bed and break theirs", "red_bed", 2, "bedLineup", "bedTheme", "combat", "bedSpeed", "bedPace", "bedStart", "bedCover", "bedRespawn", "bedSale", "bedBridges"),
 		small(Goal.BRIDGE, "Jump into their hole to score", "red_terracotta", 2, "bridgeTarget", "combat", "fightMinutes"),
 		of(Goal.FLAG, "Bring their flag to your base", "red_banner", 2, "flagTarget", "flagGround", "flagHome", "map", "teams", "fightMinutes"),
 		of(Goal.HILL, "Hold the ring the longest", "golden_helmet", 2, "hillSeconds", "hillRadius", "hillMoveSeconds", "map", "teams", "fightMinutes"),

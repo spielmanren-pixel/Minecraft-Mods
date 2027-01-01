@@ -28,6 +28,8 @@ final class BedBrain {
 	private int island = -1;
 	/** When it came home, or left. */
 	private int since, deaths, buyAt, tries;
+	/** How many blocks it takes to get to the closest bed that isn't its own. */
+	private int enough = 48;
 	private Team target;
 	private Gen trip;
 	/** What it was last told, so it only sets off once. */
@@ -122,6 +124,9 @@ final class BedBrain {
 			island = mine.island;
 			covered = false;
 			tries = 0;
+			Vec3 bed = war.spot(mine, BedPlan.Spot.HEAD);
+			double near = war.teams.stream().filter(t -> t != mine && !t.gone).mapToDouble(t -> war.spot(t, BedPlan.Spot.HEAD).distanceTo(bed)).min().orElse(60);
+			enough = (int) Math.clamp(near - 12, 32, 100);
 		}
 		Vec3 shop = war.spot(mine, BedPlan.Spot.SHOP), upgrades = war.spot(mine, BedPlan.Spot.UPGRADES);
 		int waited = war.game.clock - since;
@@ -158,8 +163,7 @@ final class BedBrain {
 			return;
 		}
 		int patience = (int) (new int[] {1500, 1000, 640, 420}[b.level] / Math.max(1, war.settings().bedSpeed.factor));
-		boolean ready = b.blocks() >= 40 && armed() && waited > patience / 3;
-		if (b.blocks() >= 16 && (ready || waited > patience)) {
+		if (b.blocks() >= enough && waited > (armed() ? patience / 3 : patience) || b.blocks() >= 32 && waited > patience * 2) {
 			away = true;
 			since = war.game.clock;
 			trip = b.level > 0 && b.random.nextInt(3) == 0 ? treasure() : null;
@@ -185,7 +189,7 @@ final class BedBrain {
 		if (kit.armor < 3) list.add("diamond");
 		if (kit.armor < 2) list.add("iron");
 		if (kit.armor < 1 && b.level > 0) list.add("chain");
-		if (b.blocks() < 56) list.add("wool");
+		if (b.blocks() < enough) list.add("wool");
 		if (b.level > 1 && !kit.shears) list.add("shears");
 		if (b.level > 0 && kit.pick < (b.level > 1 ? 2 : 1)) list.add("pickaxe");
 		if (b.level > 0 && Play.count(b.me, s -> s.is(Items.GOLDEN_APPLE)) < b.level) list.add("golden_apple");
@@ -232,7 +236,7 @@ final class BedBrain {
 		b.eager = true;
 		int gone = war.game.clock - since;
 		if (trip != null) {
-			if (gone > 900 || b.go(trip.at, 1) && trip.have == 0) goHome();
+			if (gone > 1800 || b.go(trip.at, 1) && trip.have == 0) goHome();
 			return;
 		}
 		if (target == null || target.gone || !target.bed && war.standing(target) == 0) {
@@ -250,7 +254,7 @@ final class BedBrain {
 			goHome();
 			return;
 		}
-		if (gone > 2400) {
+		if (gone > 3600) {
 			goHome();
 			return;
 		}

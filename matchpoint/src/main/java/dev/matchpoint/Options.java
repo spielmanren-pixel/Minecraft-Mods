@@ -493,7 +493,6 @@ public final class Options {
 			choice("skyTheme", "Map", SkyTheme.BUILT.toArray(SkyTheme[]::new)).list().when(s -> s.goal == Goal.SKYWARS),
 			choice("bedSpeed", "Resource speed", Settings.BedSpeed.values()).when(Options::beds),
 			choice("bedPace", "Game speed", Settings.BedPace.values()).when(Options::beds),
-			choice("bedDistance", "Island distance", Settings.BedDistance.values()).when(Options::beds),
 			choice("bedCover", "Bed cover", Settings.BedCover.values()).when(Options::beds),
 			choice("bedStart", "Starting gear", Settings.BedStart.values()).when(Options::beds),
 			choice("bedExtras", "Rotating items", Settings.Rotating.values()).when(Options::beds),
