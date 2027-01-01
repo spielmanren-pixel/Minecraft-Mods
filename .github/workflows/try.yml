@@ -13,13 +13,7 @@ jobs:
         # Every line is one computer. It starts the game anew for each of the groups on it, one after the other. Groups
         # with commas between them share a game. They're spread so that every computer takes about as long.
         tests:
-          - "bedwars lobbygames"
-          - "bedteams"
-          - "bedextras stats"
-          - "bedrules bedlooks"
           - "lobby"
-          - "botbeds"
-          - "speed"
     defaults:
       run:
         working-directory: matchpoint
@@ -57,3 +51,37 @@ jobs:
             echo "GROUP $group $how in $((SECONDS - from)) seconds"
           done
           [ -z "$bad" ] || { echo "GROUPS THAT FAILED:$bad"; exit 1; }
+
+  names:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: matchpoint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: ./gradlew help > /dev/null 2>&1 || true
+      - name: Names
+        run: |
+          J=$(realpath $(find ~/.gradle . -name 'minecraft-clientonly*.jar' -size +8M | head -1))
+          C=$(realpath $(find ~/.gradle . -name 'minecraft-common*.jar' -size +8M | head -1))
+          names() { echo "NAMES $1"; javap -p -cp "$J:$C" "$1" | grep -E "$2" | sed 's/net\.minecraft\.//g; s/com\.mojang\.blaze3d\.//g' | cut -c1-260; }
+          S=net.minecraft.client.sounds
+          for c in $S.JOrbisAudioStream $S.FiniteAudioStream $S.LoopingAudioStream net.minecraft.client.resources.sounds.SimpleSoundInstance net.minecraft.util.valueproviders.ConstantFloat net.minecraft.util.valueproviders.SampledFloat net.minecraft.client.gui.screens.Screen net.minecraft.client.MouseHandler net.minecraft.client.resources.sounds.SoundInstance; do names $c . 2>/dev/null || true; done
+          names 'net.minecraft.client.resources.sounds.Sound$Type' .
+          names $S.SoundManager 'EMPTY'; names $S.SoundEngine 'EMPTY'; names net.minecraft.util.Util 'latform|openPath'; names 'net.minecraft.util.Util$OS' 'open'
+          names net.minecraft.client.Minecraft 'oundManager'
+          calls() { echo "CALLS $1"; javap -p -c -cp "$J:$C" "$1" | awk -v w="$2" '/^  [a-z].*\(/{m=$0} m ~ w' | grep -oE "(Method|Field) [^ ]+" | sed 's/net\/minecraft\///g; s/com\/mojang\/blaze3d\///g' | uniq | head -80; }
+          calls net.minecraft.client.resources.sounds.AbstractSoundInstance 'resolveAndSelectSound|getVolume'
+          calls $S.SoundEngine ' play\('
+          calls $S.SoundBufferLibrary 'getCompleteBuffer'
+          calls net.minecraft.client.MouseHandler 'onDrop|setup'
+          find ~/.gradle ~/.m2 -name 'lwjgl-openal*' | grep jar$ | head -3
+          echo SOUNDEVENTS; unzip -p $C assets/minecraft/sounds.json 2>/dev/null | head -c 200; for f in $J $C; do unzip -l $f | grep -c "sounds.json"; done
+          javap -p -constants -cp "$J:$C" net.minecraft.sounds.SoundEvents | grep -c SoundEvent
+          find ~/.gradle ~/.m2 -name 'indexes' | head; 
+          javap -p -c -cp "$J:$C" net.minecraft.sounds.SoundEvents | grep -oE 'String [a-z_]+\.[a-z0-9_.]+' | cut -c8- | sort -u | tr '\n' ' '

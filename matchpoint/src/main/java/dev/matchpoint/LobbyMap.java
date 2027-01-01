@@ -86,8 +86,12 @@ final class LobbyMap extends Site {
 		clouds();
 		well();
 		homes();
+		java.util.List<int[]> rooms = new java.util.ArrayList<>();
+		for (int[] h : HOMES) for (int x = h[0] - Homes.HALF + 1; x < h[0] + Homes.HALF; x++) for (int v = 1; v < Homes.DEEP; v++) for (int y = 0; y < Homes.EAVES + 6; y++) if (s.empty(x, y, h[1] + (h[2] == 0 ? -v : v))) rooms.add(new int[] {x, y, h[1] + (h[2] == 0 ? -v : v)});
 		garden();
 		around();
+		// Trees grow next to the houses, not into them.
+		for (int[] at : rooms) if (!String.valueOf(s.get(at[0], at[1], at[2])).startsWith("light")) s.clear(at[0], at[1], at[2]);
 	}
 
 	/** Around the back of the tree, with a stream that falls off the island. */
