@@ -87,6 +87,18 @@ public final class Net {
 		}
 	}
 
+	/** Recordings of the owner's that are heard in place of the game's sounds. See {@link SoundSwaps.Told}. */
+	public record SoundsMessage(String json) implements CustomPacketPayload {
+		public static final Type<SoundsMessage> TYPE = new Type<>(id("sounds"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, SoundsMessage> CODEC = StreamCodec.composite(
+			ByteBufCodecs.stringUtf8(MAX_TEXT), SoundsMessage::json, SoundsMessage::new);
+
+		@Override
+		public Type<SoundsMessage> type() {
+			return TYPE;
+		}
+	}
+
 	/** Game to panel. See {@link State}. */
 	public record StateMessage(String json) implements CustomPacketPayload {
 		public static final Type<StateMessage> TYPE = new Type<>(id("state"));

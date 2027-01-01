@@ -345,6 +345,50 @@ public class LobbyTest implements FabricClientGameTest {
 		context.waitTicks(3);
 	}
 
+	/** Runs up to the edge, jumps, and throws a fireball at the ground behind them. Whether they come down on the platform. */
+	private static boolean flies(ClientGameTestContext context, TestServerContext server, int to, int ticks, int down) {
+		Vec3 edge = server.computeOnServer(s -> Peek.edge(to)), goal = server.computeOnServer(s -> Peek.platform(to));
+		put(context, server, () -> edge.add(-4.5, 0, 0), 6);
+		context.runOnClient(c -> {
+			c.player.getInventory().setSelectedSlot(0);
+			c.player.setYRot(-90);
+			c.player.setXRot(20);
+			c.options.keyUp.setDown(true);
+			c.options.keySprint.setDown(true);
+		});
+		boolean jumped = false, there = false;
+		int since = 0;
+		for (int i = 0; i < 70 && !there; i++) {
+			context.waitTicks(1);
+			Vec3 at = context.computeOnClient(c -> c.player.position());
+			if (!jumped && at.x > edge.x - 1.1) {
+				jumped = true;
+				context.runOnClient(c -> c.options.keyJump.setDown(true));
+			} else if (jumped) {
+				int now = ++since;
+				context.runOnClient(c -> {
+					c.options.keyJump.setDown(false);
+					// Down and back, so it pushes them on.
+					if (now == ticks - 1) {
+						c.player.setYRot(90);
+						c.player.setXRot(down);
+					}
+					if (now == ticks) c.gameMode.useItem(c.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+					if (now == ticks + 1) {
+						c.player.setYRot(-90);
+						c.player.setXRot(20);
+					}
+				});
+				there = context.computeOnClient(c -> c.player.onGround()) && at.y > goal.y - 0.6 && Math.abs(at.x - goal.x) < 5;
+			}
+		}
+		context.runOnClient(c -> {
+			c.options.keyUp.setDown(false);
+			c.options.keySprint.setDown(false);
+		});
+		return there;
+	}
+
 	private static net.minecraft.world.scores.Team.CollisionRule pushes(ServerPlayer p) {
 		return p.getTeam() == null ? net.minecraft.world.scores.Team.CollisionRule.ALWAYS : p.getTeam().getCollisionRule();
 	}
@@ -447,35 +491,17 @@ public class LobbyTest implements FabricClientGameTest {
 
 		// Fireballs, thrown for real
 		put(context, server, () -> Peek.dock("FIREBALLS", false), 8);
-		context.runOnClient(c -> {
-			c.player.getInventory().setSelectedSlot(0);
-			c.player.setYRot(-90);
-			c.player.setXRot(80);
-			c.options.keyUp.setDown(true);
-			c.options.keySprint.setDown(true);
-		});
-		context.waitTicks(3);
-		context.runOnClient(c -> c.options.keyJump.setDown(true));
-		context.waitTicks(1);
-		context.runOnClient(c -> {
-			c.options.keyJump.setDown(false);
-			c.gameMode.useItem(c.player, net.minecraft.world.InteractionHand.MAIN_HAND);
-		});
-		double[] far = {0};
-		for (int i = 0; i < 60; i++) {
-			context.waitTicks(1);
-			double x = server.computeOnServer(s -> host(s).getY() < Peek.island().getY() - 0.5 ? -99 : host(s).getX() - Peek.dock("FIREBALLS", false).x);
-			if (x > far[0]) far[0] = x;
-		}
-		context.runOnClient(c -> {
-			c.options.keyUp.setDown(false);
-			c.options.keySprint.setDown(false);
-		});
-		Matchpoint.LOGGER.info("LOBBY a fireball jump goes {} blocks from the plate, and the gaps are {}, {} and {}", far[0], server.computeOnServer(s -> Peek.gap(0)), server.computeOnServer(s -> Peek.gap(1)), server.computeOnServer(s -> Peek.gap(2)));
 		server.runOnServer(s -> {
-			for (int i = 0; i < 3; i++) check(far[0] > Peek.gap(i) + 3, "A jump is enough for the gap to platform " + (i + 1) + ": " + far[0] + " and " + Peek.gap(i));
 			for (int i = 0; i < 3; i++) check(!s.overworld().getBlockState(BlockPos.containing(Peek.platform(i)).below()).isAir() && s.overworld().getBlockState(BlockPos.containing(Peek.platform(i))).isAir(), "There's a platform to stand on: " + i);
 		});
+		for (int i = 0; i < 3; i++) {
+			String how = null;
+			for (int[] way : new int[][] {{3, 78}, {5, 74}, {4, 70}, {6, 80}, {2, 74}, {5, 66}, {7, 72}}) {
+				if (how == null && flies(context, server, i, way[0], way[1])) how = way[0] + " ticks after the jump, looking " + way[1] + " down";
+			}
+			Matchpoint.LOGGER.info("LOBBY fireball platform {} is {} blocks away: {}", i + 1, server.computeOnServer(s -> Peek.gap(0)), how);
+			check(how != null, "One fireball is enough to get to platform " + (i + 1));
+		}
 		// Only the last of the three ends it
 		put(context, server, () -> Peek.dock("FIREBALLS", false), 8);
 		for (int i = 0; i < 3; i++) {

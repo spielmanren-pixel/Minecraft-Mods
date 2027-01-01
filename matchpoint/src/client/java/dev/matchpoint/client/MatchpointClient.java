@@ -58,6 +58,7 @@ public class MatchpointClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Net.StateMessage.TYPE, (message, context) -> Stage.safely(() -> receive(Settings.GSON.fromJson(message.json(), State.class))));
 		Opening.register();
 		Fountain.register();
+		Swaps.register();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatsMessage.TYPE, (message, context) -> Stage.safely(() -> receiveStats(message.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.RecapMessage.TYPE, (message, context) -> Stage.safely(() -> {
 			// Nothing on it means that the next round begins.
@@ -66,6 +67,7 @@ public class MatchpointClient implements ClientModInitializer {
 		}));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			StatsTab.forget();
+			Swaps.forget();
 			SummaryScreen.forget();
 			state = new State();
 			presets = List.of();

@@ -199,7 +199,7 @@ public final class Peek {
 		Game game = Matchpoint.game();
 		net.minecraft.core.BlockPos at = game.lobby.visiting();
 		int count = 0;
-		for (int x = -60; x <= 60; x += 3) for (int z = -60; z <= 60; z += 3) for (int y = game.lobby.middle.getY() - 30; y < game.lobby.middle.getY() + 40; y += 3) if (!game.arenaLevel().getBlockState(at.offset(x, 0, z).atY(y)).isAir()) count++;
+		for (int x = -60; x <= 60; x += 3) for (int z = -60; z <= 60; z += 3) for (int y = game.lobby.middle.getY() - 54; y < game.lobby.middle.getY() + 40; y += 3) if (!game.arenaLevel().getBlockState(at.offset(x, 0, z).atY(y)).isAir()) count++;
 		return count;
 	}
 
@@ -647,6 +647,11 @@ public final class Peek {
 	/** The middle of one of the fireball platforms, and how far it is from the edge of the one before to its own. */
 	public static net.minecraft.world.phys.Vec3 platform(int i) {
 		return Matchpoint.game().lobby.at(Lane.PLATFORMS[i][0], Lane.PLATFORMS[i][1], Lane.FIREBALLS.z);
+	}
+
+	/** Where the ground ends before the way to that platform, as high as someone stands there. */
+	public static net.minecraft.world.phys.Vec3 edge(int i) {
+		return platform(i).add(-Lane.PLATFORMS[i][2] / 10.0 - gap(i), i == 0 ? -Lane.PLATFORMS[0][1] : Lane.PLATFORMS[i - 1][1] - Lane.PLATFORMS[i][1], 0);
 	}
 
 	public static double gap(int i) {

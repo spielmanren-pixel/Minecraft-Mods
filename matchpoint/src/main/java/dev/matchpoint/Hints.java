@@ -167,6 +167,7 @@ public final class Hints {
 			"reveal", "Through walls, for 10 seconds",
 			"finish", "Whoever is ahead wins",
 			"machine", "A small prank every few minutes",
+			"sounds:other", "They need the mod to hear it",
 			"coins", "Iron, gold, diamonds and emeralds",
 			"hurry", "It comes in 3 seconds",
 			"numbers", "How busy the game is",

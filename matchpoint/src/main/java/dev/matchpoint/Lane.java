@@ -36,7 +36,7 @@ enum Lane {
 	}
 
 	/** From one of these to the next with nothing but fireballs: where, how high, and ten times how wide from the middle. They get further apart and smaller. */
-	static final int[][] PLATFORMS = {{END + 16, 2, 33}, {END + 34, 3, 29}, {END + 52, 5, 25}};
+	static final int[][] PLATFORMS = {{END + 20, 2, 33}, {END + 40, 3, 29}, {END + 61, 5, 25}};
 	/** The islands with a bed on each. */
 	static final int[] ISLES = {END + 9, END + 21, END + 33};
 

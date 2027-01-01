@@ -45,7 +45,7 @@ public final class TestWorld {
 		dev.matchpoint.Guard.strict = true;
 		// These look at the picture, or measure how long it takes. The others only need one now and then.
 		boolean looks = false;
-		for (String group : List.of("quick", "display", "panel", "newmenus", "tour", "fly", "speed", "summary", "feel", "heads", "icons")) looks |= wanted(group);
+		for (String group : List.of("quick", "display", "panel", "newmenus", "tour", "fly", "speed", "swaps", "summary", "feel", "heads", "icons")) looks |= wanted(group);
 		if (!looks) {
 			Frames.each = 4;
 			// The game does twenty steps a second, however quick the computer is. With a clock that runs faster it does more.

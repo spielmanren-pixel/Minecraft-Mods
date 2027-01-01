@@ -5,6 +5,7 @@
 	"client": [
 		"BackMixin",
 		"BossAccess",
+		"BufferMixin",
 		"CameraMixin",
 		"DrawMixin",
 		"FadeMixin",
@@ -22,6 +23,7 @@
 		"ProbeLevelAccess",
 		"SightMixin",
 		"SkinMixin",
+		"SwapMixin",
 		"TabAccess"
 	],
 	"injectors": {

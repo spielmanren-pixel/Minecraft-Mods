@@ -447,6 +447,7 @@ public class Game {
 				case "sync" -> menus.sync(player, Settings.fromJson(data));
 				case "menu" -> menus.open(player, data.equals("preview"));
 				case "owner" -> owner.act(player, data);
+				case "sounds" -> owner.sounds.act(player, data);
 				case "target" -> powersFor = data;
 				case "me" -> menus.me(player, new String[] {"me"});
 				case "replay" -> {
@@ -556,6 +557,7 @@ public class Game {
 				state.powers = ownerMenus.forPanel(player, powersFor);
 			}
 			state.recent = owner.recentLabels();
+			state.clips = owner.sounds.known();
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				Contestant c = contestants.get(p.getUUID());
 				State.PlayerInfo info = new State.PlayerInfo(p.getStringUUID(), p.getPlainTextName());
@@ -567,6 +569,8 @@ public class Game {
 				info.size = owner.size(p);
 				info.boosts = List.copyOf(owner.boosts(p));
 				info.sneaky = List.copyOf(owner.sneaky.of(p.getUUID()));
+				info.sounds = owner.sounds.of(p.getUUID());
+				info.hears = SoundSwaps.hears(p);
 				info.watched = p.getUUID().equals(owner.watched());
 				info.limits = owner.limitsOf(p);
 				info.owner = mayControl(p);

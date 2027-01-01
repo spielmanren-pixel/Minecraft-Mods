@@ -38,8 +38,20 @@ class OwnerMenus {
 	private record Group(String name, String help, List<Power> powers) {
 	}
 
+	/** Only the mod has a page to choose sounds on. */
+	private boolean panel;
+
 	/** The same powers for the panel, so both menus always offer the same. Null when they aren't here any more. */
 	List<State.PowerGroup> forPanel(ServerPlayer me, String target) {
+		panel = true;
+		try {
+			return panelFor(me, target);
+		} finally {
+			panel = false;
+		}
+	}
+
+	private List<State.PowerGroup> panelFor(ServerPlayer me, String target) {
 		List<Group> groups;
 		if (target.equals("all")) groups = everyone();
 		else if (target.equals("world")) groups = List.of(world());
@@ -169,6 +181,7 @@ class OwnerMenus {
 
 
 
+		if (self && panel) groups.add(new Group("Sounds", "", List.of(new Power("Swap sounds", "", "sounds", "me", false))));
 		if (!self) groups.add(new Group("Give them", "A copy of your item.", List.of(Power.of("What I hold", "A copy of the item in your hand.", "givehand"), Power.of("A surprise", "One random item.", "surprise"))));
 
 		List<Power> round = new ArrayList<>();
@@ -261,6 +274,7 @@ class OwnerMenus {
 		}
 		List<Power> quick = new ArrayList<>(List.of(new Power("Random prank", "Picks a small one for you.", "troll", "random", false)));
 		if (who.size() > 1) quick.add(Power.of("Prank machine: " + (owner.machine() ? "On" : "Off"), "A small prank on a random friend every few minutes. You hear who got it.", "machine"));
+		if (panel) quick.add(new Power("Swap sounds", "They need the mod to hear it.", "sounds", "other", false));
 		groups.add(new Group("Random pranks", "", quick));
 		groups.add(new Group("Slow burn", "Small pranks that keep going until you turn them off.", slow));
 		for (String name : Trolls.GROUPS) {

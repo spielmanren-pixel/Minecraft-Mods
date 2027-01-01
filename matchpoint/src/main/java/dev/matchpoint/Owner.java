@@ -91,11 +91,13 @@ class Owner {
 	final Trolls trolls;
 	/** Slow-burn pranks that stay on, see {@link Sneaky}. */
 	final Sneaky sneaky;
+	final SoundSwaps sounds;
 
 	Owner(Game game) {
 		this.game = game;
 		this.trolls = new Trolls(game);
 		this.sneaky = new Sneaky(game);
+		this.sounds = new SoundSwaps(game);
 	}
 
 	// Who the owner is
@@ -678,6 +680,7 @@ class Owner {
 				}
 				machine = false;
 				sneaky.clear(null);
+				sounds.clear();
 				trolls.undo(null);
 				if (watched != null) stopWatching();
 				game.testing.off();
@@ -925,6 +928,7 @@ class Owner {
 		for (ServerPlayer p : game.server.getPlayerList().getPlayers()) if (frozen.remove(p.getUUID())) hold(p, false);
 		trolls.undo(null);
 		sneaky.clear(null);
+		sounds.clear();
 		if (speed != 1) {
 			speed = 1;
 			game.server.tickRateManager().setTickRate(20);
@@ -958,6 +962,7 @@ class Owner {
 		if (isOwner(player)) ownerLeft();
 		trolls.undo(player.getUUID());
 		sneaky.forget(player);
+		sounds.forget(player);
 		if (player.getUUID().equals(watched)) stopWatching();
 		if (isOwner(player) && watched != null) {
 			watched = null;
